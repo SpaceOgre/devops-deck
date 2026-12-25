@@ -21,12 +21,12 @@ public sealed class AutoCompleteWaitTests
     [Test]
     public async Task What_is_not_certain_is_not_said()
     {
-        var unknown = new AutoCompleteWait.NotKnown();
-        await Assert.That(Of(_clean with { MergesCleanly = null })).IsEqualTo(unknown);
-        await Assert.That(Of(With(vote: -5))).IsEqualTo(unknown);
-        await Assert.That(Of(With(vote: 0, isRequired: true, hasDeclined: true))).IsEqualTo(unknown);
-        await Assert.That(Of(_clean, new PolicyEvaluationRecord(Guid.NewGuid(), PolicyEvaluationStatus.Queued))).IsEqualTo(unknown);
-        await Assert.That(Of(_clean, Policy(PolicyTypes.MergeStrategy, PolicyEvaluationStatus.Rejected))).IsEqualTo(unknown);
+        await Assert.That(Why(_clean with { MergesCleanly = null })).IsEquivalentTo([AutoCompleteDoubt.MergeStatus]);
+        await Assert.That(Why(With(vote: -5))).IsEquivalentTo([AutoCompleteDoubt.VoteAgainst]);
+        await Assert.That(Why(With(vote: 0, isRequired: true, hasDeclined: true))).IsEquivalentTo([AutoCompleteDoubt.Declined]);
+        await Assert.That(Why(_clean, new PolicyEvaluationRecord(Guid.NewGuid(), PolicyEvaluationStatus.Queued))).IsEquivalentTo([AutoCompleteDoubt.Policy]);
+        await Assert.That(Why(With(vote: -10) with { MergesCleanly = null }, Policy(PolicyTypes.MergeStrategy, PolicyEvaluationStatus.Rejected)))
+            .IsEquivalentTo([AutoCompleteDoubt.Policy, AutoCompleteDoubt.MergeStatus, AutoCompleteDoubt.VoteAgainst]);
         await Assert.That(Of(With(vote: 0))).IsEqualTo(new AutoCompleteWait.AtOnce());
     }
 
@@ -45,9 +45,24 @@ public sealed class AutoCompleteWaitTests
     public async Task A_reviewer_alone_does_not_make_it_sure()
     {
         var pr = With(vote: 0, isRequired: true);
-        await Assert.That(Of(pr) is AutoCompleteWait.Open { IsSure: false, What: ["Noor Sample"] }).IsTrue();
-        await Assert.That(Of(pr, Policy(PolicyTypes.Build, PolicyEvaluationStatus.Running)) is AutoCompleteWait.Open { IsSure: true }).IsTrue();
-        await Assert.That(Of(pr with { HasConflicts = true, MergesCleanly = false }) is AutoCompleteWait.Open { IsSure: true }).IsTrue();
+        await Assert.That(Of(pr) is AutoCompleteWait.NotKnown { Why: [AutoCompleteDoubt.NotVoted], NotVoted: ["Noor Sample"] }).IsTrue();
+        await Assert.That(Open(pr, Policy(PolicyTypes.Build, PolicyEvaluationStatus.Running))).IsEquivalentTo(["Noor Sample", "sample CI"]);
+        await Assert.That(Open(pr with { HasConflicts = true, MergesCleanly = false })).IsEquivalentTo(["Noor Sample", "The merge conflicts to be solved"]);
+    }
+
+    /// <summary>One whom an open policy names is there once; another required one beside them.</summary>
+    [Test]
+    public async Task A_reviewer_a_policy_names_is_not_named_twice()
+    {
+        var noor = Guid.NewGuid();
+        var policy = new PolicyEvaluationRecord(Guid.NewGuid(), PolicyEvaluationStatus.Queued, new PolicyConfiguration(8, true, true, new(PolicyTypes.RequiredReviewers, "Policy"),
+            new PolicySettings(null, null, null, RequiredReviewerIds: [noor.ToString()])));
+        var pr = _clean with
+        {
+            Reviewers = [new ReviewerSnapshot("Noor Sample", 0, true, false, false, noor.ToString()), new ReviewerSnapshot("Ivo Sample", 0, true, false, false, Guid.NewGuid().ToString())],
+        };
+        var wait = AutoCompleteRules.WaitsFor(pr, [policy], [new IdentityRefWithVote(noor.ToString(), "Noor Sample", null, 0, true, false, false)]);
+        await Assert.That(((AutoCompleteWait.Open)wait).What).IsEquivalentTo(["Ivo Sample", "Required reviewers added automatically: Noor Sample"]);
     }
 
     /// <summary>Azure DevOps waits for an optional policy too, unless the pull request's options leave it out.</summary>
@@ -67,6 +82,8 @@ public sealed class AutoCompleteWaitTests
         _clean with { Reviewers = [new ReviewerSnapshot("Noor Sample", vote, isRequired, false, false, HasDeclined: hasDeclined)] };
 
     private static AutoCompleteWait Of(PullRequestSnapshot pr, params PolicyEvaluationRecord[] evaluations) => AutoCompleteRules.WaitsFor(pr, evaluations, []);
+
+    private static IReadOnlyList<AutoCompleteDoubt> Why(PullRequestSnapshot pr, params PolicyEvaluationRecord[] evaluations) => ((AutoCompleteWait.NotKnown)Of(pr, evaluations)).Why;
 
     private static IReadOnlyList<string> Open(PullRequestSnapshot pr, params PolicyEvaluationRecord[] evaluations) =>
         Of(pr, evaluations) is AutoCompleteWait.Open { What: var what } ? what : [];

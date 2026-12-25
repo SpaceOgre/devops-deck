@@ -111,6 +111,9 @@ public static class AutoCompleteRules
     public static string DoneSet(int id, PullRequestMergeStrategy strategy) =>
         $"Auto-complete set on !{id.ToString(CultureInfo.InvariantCulture)} ({MergeStrategyRules.Describe(strategy).ToLowerInvariant()}).";
 
+    /// <summary>What is said when setting it merged the pull request.</summary>
+    public static string DoneMerged(int id) => $"Auto-complete was set, and !{id.ToString(CultureInfo.InvariantCulture)} is merged.";
+
     /// <summary>What cancelling does, with what it does to the merge queue of <paramref name="queue"/>.</summary>
     public static string EffectOfCancel(PullRequestSnapshot pr, MergeQueueSettings? queue)
     {
@@ -130,19 +133,21 @@ public static class AutoCompleteRules
         ArgumentNullException.ThrowIfNull(pr);
         ArgumentNullException.ThrowIfNull(evaluations);
         ArgumentNullException.ThrowIfNull(reviewers);
-        var isCertain = pr.MergesCleanly == true && !pr.Reviewers.Any(r => r.Vote < PullRequestRules.NoVote || r is { IsRequired: true, HasDeclined: true });
-        List<string> open = [.. pr.Reviewers.Where(r => r is { IsRequired: true, HasDeclined: false, Vote: PullRequestRules.NoVote }).Select(r => r.Name)];
-        var isSure = pr.HasConflicts;
+        List<string> open = [];
+        List<AutoCompleteDoubt> doubts = [];
+        HashSet<Guid> named = [];
         foreach (var evaluation in evaluations.Where(e => IsWaitedFor(pr, e)))
         {
-            if (PullRequestRules.OpenPolicyName(evaluation, reviewers) is { } name)
+            if (PullRequestRules.OpenPolicyName(evaluation, reviewers) is not { } name)
             {
-                open.Add(name);
-                isSure = true;
+                doubts.Add(AutoCompleteDoubt.Policy);
+                continue;
             }
-            else
+
+            open.Add(name);
+            if (evaluation.Configuration is { Type.Id: var type, Settings.RequiredReviewerIds: { } ids } && type == PolicyTypes.RequiredReviewers)
             {
-                isCertain = false;
+                named.UnionWith(ids.Select(id => Guid.TryParse(id, out var one) ? one : Guid.Empty));
             }
         }
 
@@ -151,7 +156,34 @@ public static class AutoCompleteRules
             open.Add("The merge conflicts to be solved");
         }
 
-        return open.Count > 0 ? new AutoCompleteWait.Open([.. open.Distinct(StringComparer.Ordinal)], isSure) : isCertain ? new AutoCompleteWait.AtOnce() : new AutoCompleteWait.NotKnown();
+        // One whom an open policy names is not said again.
+        List<string> notVoted = [.. pr.Reviewers.Where(r => r is { IsRequired: true, HasDeclined: false, Vote: PullRequestRules.NoVote } && !(Guid.TryParse(r.Id, out var id) && named.Contains(id))).Select(r => r.Name)];
+        if (open.Count > 0)
+        {
+            return new AutoCompleteWait.Open([.. notVoted.Concat(open).Distinct(StringComparer.Ordinal)]);
+        }
+
+        if (pr.MergesCleanly != true)
+        {
+            doubts.Add(AutoCompleteDoubt.MergeStatus);
+        }
+
+        if (pr.Reviewers.Any(r => r.Vote < PullRequestRules.NoVote))
+        {
+            doubts.Add(AutoCompleteDoubt.VoteAgainst);
+        }
+
+        if (pr.Reviewers.Any(r => r is { IsRequired: true, HasDeclined: true }))
+        {
+            doubts.Add(AutoCompleteDoubt.Declined);
+        }
+
+        if (notVoted.Count > 0)
+        {
+            doubts.Add(AutoCompleteDoubt.NotVoted);
+        }
+
+        return doubts.Count == 0 ? new AutoCompleteWait.AtOnce() : new AutoCompleteWait.NotKnown([.. doubts.Distinct()], notVoted);
     }
 
     // Azure DevOps waits for an optional policy too, unless the options say that it does not.
@@ -170,11 +202,31 @@ public closed record AutoCompleteWait
     public sealed record AtOnce : AutoCompleteWait;
 
     /// <param name="What">What is open, as each is named elsewhere.</param>
-    /// <param name="IsSure">A policy or a conflict holds it. Only a required reviewer without a vote does not say so: Azure DevOps does not document that it waits for one no policy asks for.</param>
-    public sealed record Open(IReadOnlyList<string> What, bool IsSure) : AutoCompleteWait;
+    public sealed record Open(IReadOnlyList<string> What) : AutoCompleteWait;
 
-    /// <summary>It is not certain whether something is open.</summary>
-    public sealed record NotKnown : AutoCompleteWait;
+    /// <summary>It is not certain whether something holds it.</summary>
+    /// <param name="Why">Each reason once; at least one.</param>
+    /// <param name="NotVoted">The required reviewers without a vote whom no open policy asks for.</param>
+    public sealed record NotKnown(IReadOnlyList<AutoCompleteDoubt> Why, IReadOnlyList<string> NotVoted) : AutoCompleteWait;
+}
+
+/// <summary>Why it is not certain whether something holds a merge.</summary>
+public enum AutoCompleteDoubt
+{
+    /// <summary>A policy that is not met has no name to say.</summary>
+    Policy,
+
+    /// <summary>Azure DevOps does not say now whether it merges without conflicts.</summary>
+    MergeStatus,
+
+    /// <summary>Somebody rejected it or waits for the author.</summary>
+    VoteAgainst,
+
+    /// <summary>A required reviewer declined to review it.</summary>
+    Declined,
+
+    /// <summary>A required reviewer has not voted. Azure DevOps does not document that it waits for one no policy asks for.</summary>
+    NotVoted,
 }
 
 /// <summary>A pull request as it is now, with what its policies say of auto-complete.</summary>

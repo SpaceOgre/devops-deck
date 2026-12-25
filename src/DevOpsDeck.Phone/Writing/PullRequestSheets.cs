@@ -36,6 +36,7 @@ internal sealed class PullRequestSheets<TQuestion, TChange>
         write.Asks += question => Ask(session, question);
         write.Changed += () => Close(session);
         write.Stopped += (change, stop) => Stopped(session, change, stop);
+        write.Found += words => Found(session, words);
         write.Ended += (question, result) => Ended(session, question, result);
     }
 
@@ -85,6 +86,15 @@ internal sealed class PullRequestSheets<TQuestion, TChange>
         _app.RaiseChanged();
     }
 
+    private void Found(PhoneSession session, string words)
+    {
+        if (_app.Session == session)
+        {
+            _app.Say(words);
+            _app.RaiseChanged();
+        }
+    }
+
     // The page says why too; this is over whatever is on the screen by now.
     private void Ended(PhoneSession session, TQuestion question, SendResult result)
     {
@@ -109,9 +119,10 @@ internal sealed class PullRequestSheets<TQuestion, TChange>
         }
 
         var isOnTop = IsOnTop(session, id);
+        var done = result.Text.Length > 0 ? result.Text : write.DoneWords(question);
         var words = result.Outcome switch
         {
-            SendOutcome.Sent => write.DoneWords(question),
+            SendOutcome.Sent => done,
             SendOutcome.MayHaveBeenSent => $"{write.MayBeWords(question.Change, id)}: the app did not hear from Azure DevOps. {(isOnTop ? "It is read again." : $"Open it to see {write.SeenIn}.")}",
             SendOutcome.Refused when isOnTop => null,
             SendOutcome.Refused => write.RefusedWords(question.Change, id),
@@ -132,7 +143,7 @@ internal sealed class PullRequestSheets<TQuestion, TChange>
 
         _app.PullRequestWriteEnded(result.Outcome switch
         {
-            SendOutcome.Sent => write.DoneWords(question),
+            SendOutcome.Sent => done,
             SendOutcome.MayHaveBeenSent => write.NotHeardWords,
             SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused => write.NotSentWords,
         });

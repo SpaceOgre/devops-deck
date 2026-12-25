@@ -346,13 +346,20 @@ internal sealed class SendStep
             "Nothing was sent.",
             ex => PullRequestResultOf(ex, "Azure DevOps did not take it."),
             // A yes that does not show it on this pull request says nothing.
-            yes => yes.Outcome == SendOutcome.Sent && (answer is null || answer.PullRequestId != id || !hasIt(answer)) ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
+            yes => yes.Outcome == SendOutcome.Sent && (answer is null || answer.PullRequestId != id || !hasIt(answer)) ? new SendResult(SendOutcome.MayHaveBeenSent)
+                : yes.Outcome == SendOutcome.Sent && answer!.Status == PullRequestStatus.Completed ? yes with { Text = AutoCompleteRules.DoneMerged(id) } : yes);
         return result is null ? new SendIsBusy() : result;
     }
 
     // What keeps back a write that needs Vote and merge. Null: the permission is used up, and it goes.
     private PullRequestAnswered? WhyNot(Permission permission, Func<bool> tryUse)
     {
+        // First: a session that another took the place of may not vote either, and there the switch is not the reason.
+        if (permission.IsOver)
+        {
+            return new SendResult(SendOutcome.NotSent, PullRequestTurn.GoneWords);
+        }
+
         if (!MayVote())
         {
             permission.End();

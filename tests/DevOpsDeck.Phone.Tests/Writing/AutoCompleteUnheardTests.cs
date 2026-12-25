@@ -62,10 +62,26 @@ public sealed class AutoCompleteUnheardTests
 
         wire.OnRead = null;
         await Page(phone, Own).RefreshAsync();
-        await Assert.That(Auto(phone).WordsOf(Own)).IsEqualTo($"It was read again, and auto-complete is {(change == AutoCompleteChange.Set ? "not" : "still")} set. That may yet change.");
+        await Assert.That(Auto(phone).WordsOf(Own)).IsEqualTo($"It was read again, and auto-complete is {(change == AutoCompleteChange.Set ? "not set" : "set by Alex Example")}. That may yet change.");
         await Assert.That(Auto(phone).Check(Page(phone, Own), change).CanRun).IsTrue();
         await Assert.That(phone.App.Session.Votes.Check(Page(phone, Own), PullRequestVote.Approve).CanRun).IsTrue();
         await Assert.That(wire.Written).HasSingleItem();
+    }
+
+    /// <summary>Somebody else set it meanwhile, or closed it: that is what is said, beside the button that is there then.</summary>
+    [Test]
+    [Arguments("set by Noor", "It was read again, and Noor Sample has set auto-complete. Yours is not there.", true)]
+    [Arguments("closed", "It was read again. This pull request is abandoned.", false)]
+    public async Task What_is_there_instead_is_said(string what, string words, bool canCancel)
+    {
+        var wire = Silent();
+        using var phone = await OpenAsync(wire, Own, Pretend.NoAutoComplete);
+        _ = await AskAsync(phone, Own, AutoCompleteChange.Set);
+        await ConfirmAsync(phone);
+        wire.OnRead = null;
+        Change(wire, what);
+        await Page(phone, Own).RefreshAsync();
+        await Assert.That((Auto(phone).WordsOf(Own), Auto(phone).Check(Page(phone, Own), AutoCompleteChange.Cancel).CanRun)).IsEqualTo((words, canCancel));
     }
 
     /// <summary>It did arrive, though nobody said so: the read after it shows that, also when it merged the pull request.</summary>
@@ -116,7 +132,7 @@ public sealed class AutoCompleteUnheardTests
         await Assert.That(phone.App.TakeWords()).Contains("uto-complete on !4821");
         await Assert.That(phone.App.TakeWords()).IsNull();
         await Page(phone, Own).OpenAsync();
-        await Assert.That(Auto(phone).WordsOf(Own)).IsEqualTo("It was read again, and auto-complete is still set. That may yet change.");
+        await Assert.That(Auto(phone).WordsOf(Own)).IsEqualTo("It was read again, and auto-complete is set by Alex Example. That may yet change.");
         await AnewAsync(phone, isRestart: false);
         await Assert.That((Auto(phone).WordsOf(Own), wire.Written.Count)).IsEqualTo((null, 1));
     }

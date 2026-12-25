@@ -110,7 +110,19 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
 
     private protected override string SendingWords(AutoCompleteChange change) => $"Auto-complete is being {Done(change)}";
 
-    private protected override string NotThereWords(AutoCompleteChange change) => $"It was read again, and auto-complete is {(change == AutoCompleteChange.Set ? "not set" : "still set")}. That may yet change.";
+    private protected override string NotThereWords(PullRequestSnapshot pr, AutoCompleteChange change) => change switch
+    {
+        AutoCompleteChange.Set when PullRequestRules.Closed(pr) is { Reason: { } closed } => $"It was read again. {closed}",
+        AutoCompleteChange.Set when pr.AutoCompleteSetBy is null => "It was read again, and auto-complete is not set. That may yet change.",
+        AutoCompleteChange.Set => $"It was read again, and {pr.AutoCompleteSetBy} has set auto-complete. Yours is not there.",
+
+        // Whether it is the one that was to be cancelled, or was set anew since, is not known.
+        AutoCompleteChange.Cancel => $"It was read again, and auto-complete is set by {pr.AutoCompleteSetBy}. That may yet change.",
+    };
+
+    private protected override string? WordsOnceRead(AutoCompleteQuestion question) =>
+        question.Change == AutoCompleteChange.Set && question.Page.Details is { Trouble: null, Value.Snapshot: { State: PullRequestState.Completed } }
+            ? AutoCompleteRules.DoneMerged(question.PullRequest.Id) : null;
 
     private protected override string UnsaidWords(IReadOnlyList<int> ids) => ids is [var id]
         ? $"The app did not hear whether your last change of auto-complete on !{id} arrived. Open it to see whether it is set."
@@ -179,7 +191,8 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
             : now.MergePolicy != shown.MergePolicy ? NotSet(now, $"{now.TargetBranch} allows other ways to merge now.")
             : AutoCompleteQuestion.TextOf(AutoCompleteRules.OptionsOf(now, AutoCompleteDefaults.Default)) != AutoCompleteQuestion.TextOf(AutoCompleteRules.OptionsOf(shown, AutoCompleteDefaults.Default))
                 ? NotSet(now, "How it is merged, or what happens after that, was changed meanwhile.")
-            : question.Merges is null && read.Wait is not AutoCompleteWait.Open { IsSure: true } ? NotSet(now, "What it waited for is there now, so this could merge it at once.")
+            : read.Wait is AutoCompleteWait.AtOnce && question.Wait is not AutoCompleteWait.AtOnce ? NotSet(now, "Nothing holds it any more, so this would merge it at once.")
+            : read.Wait is AutoCompleteWait.NotKnown && question.Wait is AutoCompleteWait.Open ? NotSet(now, "It is not certain any more that something holds it, so this could merge it at once.")
             : null;
     }
 

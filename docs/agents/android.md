@@ -92,11 +92,11 @@ Measured on the fixtures. None in the background.
 | Search | None while typing or when a tab is chosen. 1 for each time Azure DevOps is asked, 1 for Show more, and only for the tab that is shown | Enter, or the button |
 | Search in one repository | As Search, only the code; and 1 for the repositories when they are not read yet, when it opens | As Search |
 | Code | 1: the repositories; once 1 for [the wiki](android-wiki.md#what-is-read) | As My work |
-| A folder | 1, never what is in the folders under it, and 1 for its README when there is one and it is another than the one read. 1 for the repositories when its name is not known yet | As Code |
+| A folder | 1, never what is in the folders under it, and 1 for its README when that is another than the one read. 1 for the repositories when its name is unknown | As Code |
 | The branches | 1 | The chooser is opened, by the same rule |
 | Code from another app's link | 1: the repositories, when not read yet or due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
-| [Voting](android-writing.md#a-vote-on-a-pull-request); [auto-complete](android-writing.md#auto-complete) | 2 or 3, 2, then 4; 2, 3, then 4 | The button |
+| [Voting](android-writing.md#a-vote-on-a-pull-request); [auto-complete](android-writing.md#auto-complete) | 2 or 3, 2, then 4; 2, 3, then 4; a cancel 0 or 1, 2, then 4 | The button |
 | Writing a comment | What its item needs, when due. The preview and [typing](android-writing.md#suggesting-while-typing): 1 at the first `@` of a run, 1 per [picture already there](android-writing.md#images). [Sending](android-writing.md#the-send-step): the write (on a work item 1 read of its project first; both for each [image](android-writing.md#images)), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
 | [Changing a comment](android-writing.md#changing-an-own-comment) | 1; saving: 2, or 4 with images, and as above | Edit; Save |
 | Changing a state | 1 read of its project and [the change](android-writing.md#the-state-of-a-work-item), then the item: 2 | A state, its question or Undo is tapped |

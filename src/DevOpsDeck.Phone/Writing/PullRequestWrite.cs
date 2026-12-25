@@ -58,6 +58,9 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
     /// <summary>One was stopped before it was sent, or asked about, as the pull request is another now.</summary>
     internal event Action<TChange, StoppedWrite>? Stopped;
 
+    /// <summary>The read after one that is there says more of it.</summary>
+    internal event Action<string>? Found;
+
     /// <summary>One has ended in any other way, whether its page is still shown or not.</summary>
     internal event Action<TQuestion, SendResult>? Ended;
 
@@ -125,7 +128,10 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
     private protected abstract string SendingWords(TChange change);
 
     /// <summary>It was read again and is not there.</summary>
-    private protected abstract string NotThereWords(TChange change);
+    private protected abstract string NotThereWords(PullRequestSnapshot pr, TChange change);
+
+    /// <summary>What more there is to say of one that is there, once its page was read after it; else null.</summary>
+    private protected virtual string? WordsOnceRead(TQuestion question) => null;
 
     /// <summary>What the person was not told yet, of these pull requests.</summary>
     private protected abstract string UnsaidWords(IReadOnlyList<int> ids);
@@ -293,7 +299,7 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
         else
         {
             // A read right after a time-out can be before the write: more than what was read is not known.
-            _problems[pr.Id] = NotThereWords(sent.Change);
+            _problems[pr.Id] = NotThereWords(pr, sent.Change);
         }
 
         Changed?.Invoke();
@@ -446,6 +452,11 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
         // Not a moment later: an app that is stopped now would say at its next start that this may have been sent.
         await Task.Run(_unsure.Flush);
         await reading;
+        if (result is { Outcome: SendOutcome.Sent, Text.Length: 0 } && WordsOnceRead(question) is { } more)
+        {
+            Found?.Invoke(more);
+        }
+
         if (result.Outcome == SendOutcome.ChangedMeanwhile && !IsBusy)
         {
             // Why it was not taken stays beside what was read since.

@@ -42,7 +42,7 @@ internal interface IPullRequestWrite
 internal sealed class PullRequestTurn
 {
     /// <summary>What is said when the yes was worth nothing any more.</summary>
-    internal const string GoneWords = "Nothing was sent: the app was left, or it took too long. Try again.";
+    internal const string GoneWords = "Nothing was sent: the app was left, the connection was changed, or it took too long. Try again.";
 
     private readonly List<IPullRequestWrite> _all = [];
 

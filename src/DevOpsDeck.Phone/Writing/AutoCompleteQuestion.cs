@@ -112,8 +112,7 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
     public VoteNote? Merges => Wait switch
     {
         AutoCompleteWait.AtOnce => new("This merges it at once", $"Nothing that {PullRequest.TargetBranch} asks for is open, so Azure DevOps merges it right away."),
-        AutoCompleteWait.NotKnown => new("This can merge it", $"It is not certain whether something that {PullRequest.TargetBranch} asks for is still open."),
-        AutoCompleteWait.Open { IsSure: false } => new("This can merge it", $"A required reviewer has not voted, but nothing that {PullRequest.TargetBranch} asks for is open. It is not certain that Azure DevOps waits for the vote."),
+        AutoCompleteWait.NotKnown { Why: var why } => new("This can merge it", string.Join(" ", why.Select(WordsOf))),
         AutoCompleteWait.Open or null => null,
     };
 
@@ -149,6 +148,11 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
             {
                 facts.Add(new("Waits for", what));
             }
+            else if (Wait is AutoCompleteWait.NotKnown { NotVoted: { Count: > 0 } names })
+            {
+                // Not "Waits for": that is what is not certain.
+                facts.Add(new("Has not voted yet", names));
+            }
 
             return facts;
         }
@@ -162,6 +166,15 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
         AutoCompleteRules.Options(PullRequest, Strategy ?? throw new InvalidOperationException("No way to merge is chosen."), AutoCompleteDefaults.Default);
 
     private MergeStrategyChoice? Decided { get; init; }
+
+    private string WordsOf(AutoCompleteDoubt doubt) => doubt switch
+    {
+        AutoCompleteDoubt.Policy => $"It is not certain whether something that {PullRequest.TargetBranch} asks for is still open.",
+        AutoCompleteDoubt.MergeStatus => "Azure DevOps does not say now whether it merges without conflicts.",
+        AutoCompleteDoubt.VoteAgainst => "A reviewer rejected it or waits for the author, and it is not certain that this holds the merge.",
+        AutoCompleteDoubt.Declined => "A required reviewer declined to review it, and it is not certain that this holds the merge.",
+        AutoCompleteDoubt.NotVoted => "A required reviewer has not voted, and it is not certain that Azure DevOps waits for the vote.",
+    };
 
     /// <summary>The options as they go over the wire: two that read the same are the same.</summary>
     internal static string TextOf(GitPullRequestCompletionOptions options) => JsonSerializer.Serialize(options, AdoJsonContext.Default.GitPullRequestCompletionOptions);

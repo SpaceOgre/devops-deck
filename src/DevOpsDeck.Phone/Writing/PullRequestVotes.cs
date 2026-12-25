@@ -83,7 +83,7 @@ public sealed class PullRequestVotes : PullRequestWrite<VoteQuestion, PullReques
 
     private protected override string SendingWords(PullRequestVote change) => "Your vote is being sent";
 
-    private protected override string NotThereWords(PullRequestVote change) => "It was read again, and your last vote is not there. It may yet arrive.";
+    private protected override string NotThereWords(PullRequestSnapshot pr, PullRequestVote change) => "It was read again, and your last vote is not there. It may yet arrive.";
 
     private protected override string UnsaidWords(IReadOnlyList<int> ids) => ids is [var id]
         ? $"The app did not hear whether your last vote on !{id} arrived. Open it to see your vote."

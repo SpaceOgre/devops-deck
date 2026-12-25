@@ -214,7 +214,7 @@ public sealed class AutoCompleteTests
         await Assert.That(question.Facts.Select(f => f.Name)).DoesNotContain("Waits for");
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).IsEquivalentTo([Sent(Own, SetBody)]);
-        await Assert.That(phone.App.TakeWords()).IsEqualTo("Auto-complete set on !4821 (squash commit).");
+        await Assert.That(phone.App.TakeWords()).IsEqualTo("Auto-complete was set, and !4821 is merged.");
         await Assert.That(Page(phone, Own).Details.Value!.Snapshot.State).IsEqualTo(PullRequestState.Completed);
     }
 
@@ -227,7 +227,71 @@ public sealed class AutoCompleteTests
         using var phone = await OpenAsync(wire, Own, Pretend.NoAutoComplete);
         var question = await AskAsync(phone, Own, AutoCompleteChange.Set);
         await Assert.That(question.Merges!.Title).IsEqualTo("This can merge it");
-        await Assert.That(question.Facts.Single(f => f.Name == "Waits for").Lines).IsEquivalentTo(["Noor Sample"]);
+        await Assert.That(question.Facts.Select(f => f.Name)).DoesNotContain("Waits for");
+        await Assert.That(question.Facts.Single(f => f.Name == "Has not voted yet").Lines).IsEquivalentTo(["Noor Sample"]);
+        await Assert.That(question.Merges.Text).IsEqualTo("A required reviewer has not voted, and it is not certain that Azure DevOps waits for the vote.");
+    }
+
+    /// <summary>It was asked as one that can merge, and now it is certain that it does: asked anew, with that.</summary>
+    [Test]
+    public async Task Certain_only_after_the_yes_it_is_asked_anew()
+    {
+        var wire = new Wire();
+        Change(wire, "merge not tried");
+        using var phone = await OpenAsync(wire, Own, Pretend.NothingOpen);
+        var question = await AskAsync(phone, Own, AutoCompleteChange.Set);
+        await Assert.That((question.Merges!.Title, question.Merges.Text)).IsEqualTo(("This can merge it", "Azure DevOps does not say now whether it merges without conflicts."));
+        wire.Rewrite = null;
+        await ConfirmAsync(phone);
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(((StoppedWriteSheet)phone.App.Navigation.Top).Stop.Text).IsEqualTo("Nothing holds it any more, so this would merge it at once.");
+        phone.App.Back();
+        question = await AskAsync(phone, Own, AutoCompleteChange.Set);
+        await Assert.That(question.Merges!.Title).IsEqualTo("This merges it at once");
+        await ConfirmAsync(phone);
+        await Assert.That(wire.Written).HasSingleItem();
+    }
+
+    /// <summary>That it is merged is said by the answer itself, also when nothing can be read after it; or by the read, when the answer still says that it is open.</summary>
+    [Test]
+    [Arguments("completed", false)]
+    [Arguments("active", true)]
+    public async Task That_it_is_merged_is_said(string status, bool isReadAfter)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, Own, Pretend.NothingOpen);
+        _ = await AskAsync(phone, Own, AutoCompleteChange.Set);
+        wire.Answer = _ =>
+        {
+            if (isReadAfter)
+            {
+                Change(wire, "completed");
+            }
+            else
+            {
+                wire.OnRead = ("/pullrequests/4821", () => throw new HttpRequestException("gone"));
+            }
+
+            return new(HttpStatusCode.OK) { Content = new StringContent($$$"""{"pullRequestId":4821,"status":"{{{status}}}","autoCompleteSetBy":{"id":"{{{Me}}}"},"completionOptions":{"mergeStrategy":"squash"}}""", Encoding.UTF8, "application/json") };
+        };
+        await ConfirmAsync(phone);
+        await Assert.That(phone.App.TakeWords()).IsEqualTo("Auto-complete was set, and !4821 is merged.");
+    }
+
+    /// <summary>The session ended between storing and sending: the switch, which is on, is not the reason. For a vote too.</summary>
+    [Test]
+    public async Task An_ended_permission_is_not_blamed_on_the_switch()
+    {
+        using var phone = await OpenAsync(new Wire(), Own);
+        var send = phone.App.Session!.Send;
+        await phone.App.SaveAsync(phone.Invented.Connection, InventedAzureDevOps.Token);
+        await Assert.That((phone.App.Settings.VoteAndMerge, send.MayVote())).IsEqualTo((true, false));
+        var cancel = new AutoCompletePermission(Own, AutoCompleteChange.Cancel, string.Empty, string.Empty, TimeProvider.System);
+        cancel.End();
+        await Assert.That(ResultOf(await send.CancelAutoCompleteAsync(cancel, Guid.NewGuid(), Own))).IsEqualTo((SendOutcome.NotSent, PullRequestTurn.GoneWords));
+        var vote = new VotePermission(Own, PullRequestVote.Approve, "c1", TimeProvider.System);
+        vote.End();
+        await Assert.That(ResultOf(await send.VoteAsync(vote, Guid.NewGuid(), Own, PullRequestVote.Approve, "c1", Guid.Parse(Me)))).IsEqualTo((SendOutcome.NotSent, PullRequestTurn.GoneWords));
     }
 
     /// <summary>What was shown is what is sent: another one now, and nothing is, and the sheet says what is new.</summary>
@@ -244,8 +308,8 @@ public sealed class AutoCompleteTests
     [Arguments("another strategy", "How it is merged, or what happens after that, was changed meanwhile.")]
     [Arguments("not allowed", "Main does not allow this way to merge any more: Squash commit.")]
     [Arguments("other ways", "Main allows other ways to merge now.")]
-    [Arguments("nothing open", "What it waited for is there now, so this could merge it at once.")]
-    [Arguments("only the reviewer left", "What it waited for is there now, so this could merge it at once.")]
+    [Arguments("nothing open", "Nothing holds it any more, so this would merge it at once.")]
+    [Arguments("only the reviewer left", "It is not certain any more that something holds it, so this could merge it at once.")]
     public async Task Another_one_than_was_shown_gets_nothing(string what, string why)
     {
         var wire = new Wire();
@@ -541,7 +605,7 @@ public sealed class AutoCompleteTests
     };
 
     // From now on every read of the one pull request says this.
-    private static void Change(Wire wire, string what) => wire.Rewrite = (path, body) =>
+    internal static void Change(Wire wire, string what) => wire.Rewrite = (path, body) =>
     {
         if (!path.Contains("/pullrequests/4821?", StringComparison.OrdinalIgnoreCase))
         {
@@ -559,6 +623,9 @@ public sealed class AutoCompleteTests
                 break;
             case "draft":
                 pr["isDraft"] = true;
+                break;
+            case "completed":
+                pr["status"] = "completed";
                 break;
             case "closed":
                 pr["status"] = "abandoned";
