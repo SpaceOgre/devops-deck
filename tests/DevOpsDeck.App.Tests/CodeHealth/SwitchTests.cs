@@ -168,6 +168,7 @@ public sealed class SwitchTests
         ["src/DevOpsDeck.Core/Shared/Profiles/MergeQueueText.cs"] = 2,
         ["src/DevOpsDeck.Phone/Code/CodePlace.cs"] = 1,
         ["src/DevOpsDeck.Phone/Connection/PhoneSession.cs"] = 3,
+        ["src/DevOpsDeck.Phone/Connection/TokenCheckPage.cs"] = 1,
         ["src/DevOpsDeck.Phone/Connection/TokenReport.cs"] = 3,
         ["src/DevOpsDeck.Phone/Links/LinkScreens.cs"] = 1,
         ["src/DevOpsDeck.Phone/Lists/MyWork.cs"] = 2,
