@@ -58,7 +58,6 @@ public sealed class SwitchTests
         ["src/DevOpsDeck.App/Features/PullRequests/ReactivatePullRequest.cs"] = 1,
         ["src/DevOpsDeck.App/Features/PullRequests/RequeueCheck.cs"] = 3,
         ["src/DevOpsDeck.App/Features/PullRequests/ThreadStatusChange.cs"] = 2,
-        ["src/DevOpsDeck.App/Features/PullRequests/VotePullRequest.cs"] = 1,
         ["src/DevOpsDeck.App/Features/Wiki/WikiPageViewModel.cs"] = 1,
         ["src/DevOpsDeck.App/Features/WorkItems/EditReview.cs"] = 1,
         ["src/DevOpsDeck.App/Features/WorkItems/EditedText.cs"] = 1,

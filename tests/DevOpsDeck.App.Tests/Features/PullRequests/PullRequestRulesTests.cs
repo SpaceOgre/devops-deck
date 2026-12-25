@@ -290,16 +290,4 @@ public class PullRequestRulesTests
         await Assert.That(PullRequestRules.RowStatus(pr with { ChecksSummary = CheckState.Failed, IsDraft = true })).IsEqualTo(StatusKind.Neutral);
         await Assert.That(PullRequestRules.RowStatus(pr with { ChecksSummary = CheckState.None })).IsEqualTo(StatusKind.Neutral);
     }
-
-    [Test]
-    public async Task The_creators_vote_counts_as_the_minimum_reviewer_policy_says()
-    {
-        await Assert.That(PullRequestRules.CreatorVoteCounts([MinimumReviewers(false)])).IsFalse();
-        await Assert.That(PullRequestRules.CreatorVoteCounts([MinimumReviewers(true)])).IsTrue();
-        await Assert.That(PullRequestRules.CreatorVoteCounts([MinimumReviewers(true), MinimumReviewers(false)])).IsFalse();
-        await Assert.That(PullRequestRules.CreatorVoteCounts([MinimumReviewers(null)])).IsNull();
-        await Assert.That(PullRequestRules.CreatorVoteCounts([MinimumReviewers(false, enabled: false)])).IsNull();
-        await Assert.That(PullRequestRules.CreatorVoteCounts([MinimumReviewers(false, status: PolicyEvaluationStatus.NotApplicable)])).IsNull();
-        await Assert.That(PullRequestRules.CreatorVoteCounts([Policy(PolicyTypes.Build, PolicyEvaluationStatus.Approved)])).IsNull();
-    }
 }

@@ -64,6 +64,21 @@ public enum Pretend
     /// <summary>No pull requests, no work items, nothing ran and nothing waits.</summary>
     EmptyDay,
 
+    /// <summary>Noor Sample has set auto-complete on !4830, and mine is the last approval it waits for.</summary>
+    VoteMerges,
+
+    /// <summary>The policy of !4821, which is mine, counts my approval.</summary>
+    OwnVoteCounts,
+
+    /// <summary>It counts mine, and not that of who pushed last: me.</summary>
+    IPushedLast,
+
+    /// <summary>The policies of a pull request are read once, and refused after that.</summary>
+    PoliciesFailLater,
+
+    /// <summary>Somebody pushes to a pull request after it was first read.</summary>
+    PushedMeanwhile,
+
     /// <summary>Every pull request of the lists four times over; a copy has no auto-complete, so some are ready to complete.</summary>
     LongDay,
 }
@@ -92,6 +107,7 @@ public sealed class InventedAzureDevOps : IDisposable
         _waiting = Path.Combine(folder, "pipelines", "approvals-pending.json");
         WorkItems = new InventedWorkItems(FindAsync);
         Approvals = new InventedApprovals(FindApprovalAsync, Time);
+        Votes = new InventedVotes(() => Pretends);
     }
 
     public PhoneConnection Connection { get; }
@@ -105,6 +121,8 @@ public sealed class InventedAzureDevOps : IDisposable
     private InventedWorkItems WorkItems { get; }
 
     private InventedApprovals Approvals { get; }
+
+    private InventedVotes Votes { get; }
 
     /// <summary>Answers every request from the folder, or as <see cref="Pretends"/> says; nothing reaches a network.</summary>
     public HttpMessageHandler Network => new PretendingHandler(this, _handler);
@@ -249,8 +267,10 @@ public sealed class InventedAzureDevOps : IDisposable
                 ? await invented.WorkItems.TakeAsync(request, cancellationToken)
                 : InventedApprovals.IsAnswer(request)
                 ? await invented.Approvals.TakeAsync(request, cancellationToken)
-                : await invented.Approvals.WithAnswersAsync(request, await invented.WorkItems.WithChangedAsync(
-                    request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken), cancellationToken);
+                : InventedVotes.IsVote(request)
+                ? await invented.Votes.TakeAsync(request, cancellationToken)
+                : await invented.Votes.WithVotesAsync(request, await invented.Approvals.WithAnswersAsync(request, await invented.WorkItems.WithChangedAsync(
+                    request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken), cancellationToken), cancellationToken);
 
         private async Task<HttpResponseMessage> TakeImageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -263,7 +283,7 @@ public sealed class InventedAzureDevOps : IDisposable
             return answer;
         }
 
-        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request);
+        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request) || InventedVotes.IsVote(request);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 

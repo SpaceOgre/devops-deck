@@ -2036,7 +2036,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         {
             var refresh = RefreshOf(Selected!);
             return await _actions.UserIdAsync(_lists.Connection) is { } me && await FreshPolicies.ForVoteAsync(_lists.Connection, pr, vote, () => Selection.IsShown ? Selected?.Id : null) is { } read
-                ? Comments.Drafts.Naming(VotePullRequest.Create(_lists.Connection, read, me, vote, refresh), vote == PullRequestVote.Approve ? "Approving" : "Your vote")
+                ? Comments.Drafts.Naming(VotePullRequest.Create(_lists.Connection, read.PullRequest, me, vote, read.Count, refresh), vote == PullRequestVote.Approve ? "Approving" : "Your vote")
                 : null;
         });
 

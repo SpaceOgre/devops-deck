@@ -8,6 +8,8 @@ public sealed partial class PhoneApp
 {
     internal const string NotHeard = "The app did not hear whether your last answer to an approval arrived. Look at the run in the browser.";
 
+    internal const string VoteNotHeard = "The app did not hear whether your last vote arrived. Look at the pull request in the browser.";
+
     // How many times it began to wait: the limit of one that was called off does not end the next.
     private int _waits;
 
@@ -29,6 +31,8 @@ public sealed partial class PhoneApp
             return;
         }
 
+        // A vote that has not gone out does not go any more either.
+        Session?.Votes.Leave();
         if (Session?.Answers is { IsAnySending: true } answers)
         {
             // One that has not gone out yet does not go any more. Of one that has, nothing would be left that says that it may have been sent.
@@ -48,6 +52,7 @@ public sealed partial class PhoneApp
     {
         IsDisconnecting = false;
         var key = KeyOf(Settings.Connection?.Organisation);
+        var vote = Session?.Votes.IsAnyOut == true ? VoteNotHeard : null;
         var isTokenGone = Try(() => Environment.Secrets.Delete(key));
         Session?.Dispose();
         Session = null;
@@ -65,7 +70,7 @@ public sealed partial class PhoneApp
 
         // Also from the lock, on a phone without a screen lock any more: there is nothing left to lock.
         (IsLocked, _isStarted) = (false, true);
-        Begin(ConnectFlow.New(this, Joined(LeftWords(isTokenGone, isRestGone), answer)));
+        Begin(ConnectFlow.New(this, Joined(Joined(LeftWords(isTokenGone, isRestGone), answer), vote)));
     }
 
     private static string? Joined(string? first, string? second) => first is null ? second : second is null ? first : $"{first} {second}";

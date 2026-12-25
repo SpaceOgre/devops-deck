@@ -97,10 +97,14 @@ public class PullRequestPaneTopTests
     public async Task The_note_is_on_my_own_only_and_says_only_what_is_known()
     {
         var mine = Snapshot.Sample(mine: true);
-        var queued = mine with { AutoCompleteSetBy = "Alex Example", CreatorVoteCounts = false, MergeQueue = SampleMergeQueue.Read("Car 2: inspection under way") };
+        VotePolicy[] own = [new(VotePolicyKind.Minimum, 1, CreatorCounts: false, BlocksLastPusher: false, EveryPush: false, IsMet: false)];
+        var queued = mine with { AutoCompleteSetBy = "Alex Example", VotePolicies = own, MergeQueue = SampleMergeQueue.Read("Car 2: inspection under way") };
 
         await Assert.That(PullRequestPresenter.OwnNote(queued)).IsEqualTo("2nd in the merge queue");
-        await Assert.That(PullRequestPresenter.OwnNote(mine with { CreatorVoteCounts = false })).IsEqualTo("your own vote does not count here");
+        await Assert.That(PullRequestPresenter.OwnNote(mine with { VotePolicies = own })).IsEqualTo("your own vote does not count here");
+        await Assert.That(PullRequestPresenter.OwnNote(mine with { VotePolicies = [own[0] with { CreatorCounts = true }, own[0] with { Kind = VotePolicyKind.Included }] }))
+            .IsEqualTo("your own vote does not count for the added reviewers");
+        await Assert.That(PullRequestPresenter.OwnNote(mine with { VotePolicies = [own[0] with { CreatorCounts = null }] })).IsNull();
         await Assert.That(PullRequestPresenter.OwnNote(mine)).IsNull();
         await Assert.That(PullRequestPresenter.OwnNote(queued with { CreatedByMe = false })).IsNull();
         await Assert.That(PullRequestPresenter.OwnNote(queued with { IsDraft = true })).IsNull();

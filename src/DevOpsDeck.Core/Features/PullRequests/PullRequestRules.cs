@@ -74,27 +74,6 @@ public static class PullRequestRules
     ];
 
     /// <summary>
-    /// Whether the author's own approval counts toward the minimum-reviewer policy (its <c>creatorVoteCounts</c>
-    /// setting): false when an enabled, applicable one says it does not, true when every such one says it does, null
-    /// when there is none or one leaves the setting out.
-    /// </summary>
-    public static bool? CreatorVoteCounts(IReadOnlyList<PolicyEvaluationRecord> evaluations)
-    {
-        ArgumentNullException.ThrowIfNull(evaluations);
-        var settings = evaluations
-            .Where(e => e.Configuration is { IsEnabled: true, Type.Id: var type } && type == PolicyTypes.MinimumReviewers
-                && e.Status != PolicyEvaluationStatus.NotApplicable)
-            .Select(e => e.Configuration!.Settings?.CreatorVoteCounts)
-            .ToList();
-        if (settings.Contains(false))
-        {
-            return false;
-        }
-
-        return settings.Count > 0 && settings.All(v => v == true) ? true : null;
-    }
-
-    /// <summary>
     /// Where the reviews stand: changes requested when anyone rejected or waits for the author; else waiting while a
     /// required reviewer has not voted or a <b>blocking</b> reviewer policy has not passed (a non-blocking one, such as
     /// optional reviewers added automatically, never makes it wait); else approved when anyone approved (the author too:
@@ -189,7 +168,7 @@ public static class PullRequestRules
     }
 
     /// <summary>
-    /// A reviewer policy in words: "At least 2 approvals" (with "(the author's own does not count)" when it says so), or
+    /// A reviewer policy in words: "At least 2 approvals" (with whose does not count, when it says so), or
     /// "Required reviewers added automatically" / "Optional reviewers added automatically" (the automatically included
     /// reviewers policy, by whether it blocks) with the reviewers it adds that are on the pull request ("…: Noor Sample,
     /// Orders team"; their count when none of them is) and the paths it applies to ("for /src/Export/*").
@@ -202,7 +181,7 @@ public static class PullRequestRules
         {
             var count = configuration.Settings?.MinimumApproverCount is > 0 and var n ? n : 1;
             var name = count == 1 ? "At least 1 approval" : $"At least {count.ToString(CultureInfo.InvariantCulture)} approvals";
-            return configuration.Settings?.CreatorVoteCounts == false ? $"{name} (the author's own does not count)" : name;
+            return name + WhoDoesNotCount(configuration.Settings);
         }
 
         var kind = configuration.IsBlocking == true ? "Required reviewers added automatically" : "Optional reviewers added automatically";
@@ -221,11 +200,20 @@ public static class PullRequestRules
             : ids.Count > 1 ? $" ({ids.Count.ToString(CultureInfo.InvariantCulture)} reviewers)"
             : string.Empty;
         var paths = configuration.Settings?.FilenamePatterns is { Count: > 0 } patterns ? $" for {string.Join(", ", patterns)}" : string.Empty;
-        return kind + paths + who;
+        return kind + paths + who + WhoDoesNotCount(configuration.Settings);
     }
 
+    // Whose approval a reviewer policy does not count, as far as it says so.
+    private static string? WhoDoesNotCount(PolicySettings? settings) => settings switch
+    {
+        { CreatorVoteCounts: false, BlockLastPusherVote: true } => " (the author's own and the last pusher's do not count)",
+        { CreatorVoteCounts: false } => " (the author's own does not count)",
+        { BlockLastPusherVote: true } => " (the last pusher's does not count)",
+        _ => null,
+    };
+
     // The enabled, applicable minimum-reviewer and automatically-included-reviewer evaluations.
-    private static IEnumerable<PolicyEvaluationRecord> ReviewerEvaluations(IReadOnlyList<PolicyEvaluationRecord>? evaluations) =>
+    internal static IEnumerable<PolicyEvaluationRecord> ReviewerEvaluations(IReadOnlyList<PolicyEvaluationRecord>? evaluations) =>
         (evaluations ?? []).Where(e => e.Configuration is { IsEnabled: true, Type: { } type }
             && (type.Id == PolicyTypes.MinimumReviewers || type.Id == PolicyTypes.RequiredReviewers)
             && e.Status != PolicyEvaluationStatus.NotApplicable);

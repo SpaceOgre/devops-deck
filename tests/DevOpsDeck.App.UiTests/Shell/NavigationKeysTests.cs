@@ -204,6 +204,7 @@ public class NavigationKeysTests
 
             // A confirm dialog open over the page keeps its focus.
             shell.StartAction("approve");
+            await Layouts.UntilAsync(window, () => window.GetVisualDescendants().OfType<ConfirmDialog>().Any(d => d.IsEffectivelyVisible), "the vote is asked about");
             await Layouts.SettleAsync(window);
             var dialogFocus = window.FocusManager?.GetFocusedElement() as Visual;
             if (dialogFocus?.FindAncestorOfType<ConfirmDialog>() is null)

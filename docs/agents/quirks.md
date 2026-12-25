@@ -257,9 +257,9 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   `--allow-rebase-merge`, and the deprecated `--use-squash-merge`), and its display name is "Require a merge strategy".
   How an optional one counts beside a required one is **not verified**.
   Microsoft Learn does not print the type id `fa4e907d-c16b-4a4c-9dfa-4916e5d171ab`.
-- The minimum-reviewer policy's `creatorVoteCounts` is from the `az repos policy approver-count` option
-  `--creator-vote-counts` ("Allow requestors to approve their own changes"). Without it, the author can still vote
-  Approve but the vote does not count toward the minimum.
+- [Whether my approval counts](pull-requests.md#whether-my-approval-counts): the settings' names are those of Microsoft's public Terraform
+  provider (its two reviewer policies, read 2026-12-25); Learn prints no JSON. **Not known**: what a setting left out of an answer
+  means. Assumed: an iteration's `author` pushed it. A vote takes no version.
 - Reviewer policies and blocking (the review state, see [Review state](pull-requests.md#review-state)):
   - Documented (Microsoft Learn, branch policies, "Automatically include reviewers"): the automatically included
     reviewers policy is **Optional** ("add reviewers automatically, but not require their approval to complete the
@@ -268,10 +268,8 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     "Allow requestors to approve their own changes", and each applies only to its own policy. The approver count's CLI
     option is `--minimum-approver-count`.
   - Assumed: the configuration's `isBlocking` is that Optional/Required choice (the CLI's `--blocking`), the
-    automatically included reviewers policy is the type `fd2167ab-…` ("Required reviewers") whether optional or not, and
-    the settings' JSON names are `minimumApproverCount`, `requiredReviewerIds` (read as text, an id that is not a GUID
-    skipped), `filenamePatterns`, `message` and `creatorVoteCounts`
-    (the CLI names in camel case; Learn prints no JSON). Also assumed: an optional policy's evaluation stays queued or
+    automatically included reviewers policy is the type `fd2167ab-…` ("Required reviewers") whether optional or not (an id in
+    `requiredReviewerIds` that is not a GUID is skipped). Also assumed: an optional policy's evaluation stays queued or
     running until its reviewers vote, which would
     leave a pull request waiting for people nobody requires. Not yet checked.
   - Assumed: which policy evaluation status an unmet minimum shows (queued, running or rejected) is not documented; the

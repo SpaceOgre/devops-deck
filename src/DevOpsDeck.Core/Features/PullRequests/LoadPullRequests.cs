@@ -117,14 +117,13 @@ public static class LoadPullRequests
         await connection.Git.ListLabelsAsync(connection.Project, repository, pullRequestId, cancellationToken);
 
     /// <summary>
-    /// <paramref name="row"/> with what its branch policies say for a write (the merge strategies, whether its author's vote
-    /// counts) read now, in one request, when the list kept them from an earlier read; else as it is. A row whose details
-    /// were never read, or failed, looks as one without policies: <paramref name="whenNotRead"/> reads those too.
+    /// <paramref name="row"/> with what its branch policies say for auto-complete (the merge strategies) read now,
+    /// in one request, when the list kept them from an earlier read, or they were never read, or failed: not read is not "no
+    /// policy". Else as it is.
     /// </summary>
-    internal static async Task<PullRequestSnapshot> WithPoliciesReadAsync(
-        ActiveConnection connection, PullRequestSnapshot row, bool whenNotRead, CancellationToken cancellationToken)
+    internal static async Task<PullRequestSnapshot> WithPoliciesReadAsync(ActiveConnection connection, PullRequestSnapshot row, CancellationToken cancellationToken)
     {
-        if (row.DetailsReadAt is null && (row.DetailsLoaded || !whenNotRead))
+        if (row is { DetailsReadAt: null, VotePolicies: not null })
         {
             return row;
         }
@@ -133,7 +132,7 @@ public static class LoadPullRequests
         return row with
         {
             MergePolicy = MergeStrategyRules.FindPolicy(evaluations),
-            CreatorVoteCounts = PullRequestRules.CreatorVoteCounts(evaluations),
+            VotePolicies = ApprovalCountRules.Policies(evaluations, await connection.GetUserIdAsync(cancellationToken)),
         };
     }
 
@@ -509,7 +508,6 @@ public static class LoadPullRequests
                 : null,
             loaded,
             evaluations is null ? null : MergeStrategyRules.FindPolicy(evaluations),
-            evaluations is null ? null : PullRequestRules.CreatorVoteCounts(evaluations),
             pr.Labels is null ? null : PullRequestRules.Tags(pr.Labels),
             pr.CreatedBy?.Id,
             pr.AutoCompleteSetBy?.Id,
@@ -522,6 +520,7 @@ public static class LoadPullRequests
             review.WaitingFor)
         {
             ClosedAt = pr.ClosedDate,
+            VotePolicies = evaluations is null ? null : ApprovalCountRules.Policies(evaluations, me),
             SourceCommit = pr.LastMergeSourceCommit?.CommitId,
             MergeCommit = pr.Status == PullRequestStatus.Completed ? pr.LastMergeCommit?.CommitId : null,
             IsFromFork = pr.ForkSource is not null,

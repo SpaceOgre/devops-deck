@@ -213,11 +213,11 @@ finished checks**, so:
   `SyncSchedule.HiddenInterval`), so the row has the comment a toast spoke of once the window is shown.
 - A failed read is not kept.
 - **No write goes by kept details.** Re-queue and Make optional are off with them, until the pane's own read is in.
-  Auto-complete (the merge strategies allowed) and an approval of my own (whether it counts) read the evaluations
-  themselves then, one request (`FreshPolicies`). Auto-complete does so too for a row whose details were never read or
+  Auto-complete (the merge strategies allowed) reads the evaluations itself then, one request (`FreshPolicies`), and an approval
+  ([whether it counts](#whether-my-approval-counts)) always does. Auto-complete does so too for a row whose details were never read or
   failed (`DetailsLoaded` false: All active, Other, C pressed before the pane's read is in), as "not read" is not "no
-  policy"; a row with its own details costs none. Auto-complete is not asked for when the read fails, the approval leaves its
-  note out, and no dialog opens once the pull request is no longer the one the pane shows. What else a write checks
+  policy"; a row with its own details costs none. Auto-complete is not asked for when the read fails, the approval says that it is
+  not known whether it counts, and no dialog opens once the pull request is no longer the one the pane shows. What else a write checks
   (votes, draft, auto-complete, tags) is the list's row, read at every poll. A new write that uses checks, policies,
   statuses or threads needs one of the two.
 - A row with kept details has `PullRequestSnapshot.DetailsReadAt`: it is stamped with that time, not the list's, and a
@@ -274,9 +274,8 @@ built by one method so that the dialog shows what is sent:
    has not passed. A non-blocking one (reviewers added automatically as optional) never makes it wait.
 3. Else **approved** when anyone approved, or a blocking reviewer policy passed. Else waiting for "an approval".
 
-- The author's approval counts here; whether it counts for completion is the policy's `creatorVoteCounts`, and the
-  evaluation already says whether it passed. The confirm text of an approving vote on my own pull request says when it
-  does not count: only when an enabled policy says false, never when none is known.
+- The author's approval counts here; whether it counts for completion is [the policies' to say](#whether-my-approval-counts), and the
+  evaluation already says whether it passed.
 - What it waits for, in words, is empty until the evaluations are read: "an approval" could turn into approved when
   they come.
 - Reviewer policies are lines under the reviewers, never checks.
@@ -292,6 +291,22 @@ built by one method so that the dialog shows what is sent:
 - Never a vote, `isRequired` or `hasDeclined` with it. An answer without `isFlagged` is unknown, not "not set": only
   an explicit other value withholds Undo.
 - The row shows the flag at once (`MarkFlagged`), so a second press before the refresh does not send again.
+
+### Whether my approval counts
+
+One rule for both apps, in Core (`ApprovalCountRules`, `ApprovalCount`, the words in `VoteRules`). It is read from the policy evaluations of
+**this** pull request, always read right before the question of an approval (a row's own can be as old as its list, or from the last start), and from nothing else: not another pull request, the profile or a default.
+
+- Only policies that are enabled, blocking and apply to it say anything: the minimum number of reviewers, and the reviewers that are added automatically.
+  Each has its own "Allow requestors to approve their own changes", so they can disagree, and both are told; that the second counts mine only when I am named in it.
+- **"Counts toward the 2 approvals that main needs"** is said on my own pull request only when every setting that could say no was read, and none does. A setting that the answer
+  leaves out is **not known, never "off"** ([quirks.md](quirks.md)): then the text says that the approval shows on the pull request, and no more.
+- Said when it is certain: it does not count because I made the pull request, or because I pushed last (`blockLastPusherVote`, also on somebody else's); it may not be enough where every push
+  needs an approval by somebody else and I pushed. Who pushed is read (the iterations, one request) only when a policy asks it.
+- A read that fails says "Not known whether it counts". The vote can be sent all the same: Azure DevOps records it and decides.
+- After the vote the evaluations decide what is shown, not this rule.
+- The settings read: `minimumApproverCount`, `creatorVoteCounts`, `blockLastPusherVote` and `requireVoteOnEachIteration` of the first, `creatorVoteCounts` and `requiredReviewerIds` of the
+  second. Learn documents that the last pusher's vote does not count with the option on, even when requestors may approve their own changes.
 
 ## Drafts, auto-complete and the merge
 

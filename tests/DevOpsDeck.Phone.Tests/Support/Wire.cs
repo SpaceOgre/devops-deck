@@ -67,7 +67,7 @@ internal sealed class Wire
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.PathAndQuery;
-            if (request.Method == HttpMethod.Patch
+            if (request.Method == HttpMethod.Patch || request.Method == HttpMethod.Put
                 || request.Method == HttpMethod.Post && (path.Contains("/comments?", StringComparison.Ordinal) || path.Contains("/threads?", StringComparison.Ordinal) || IsUpload(path)))
             {
                 var bytes = await request.Content!.ReadAsByteArrayAsync(cancellationToken);

@@ -109,7 +109,8 @@ public sealed record CommentScreen(CommentOn On, int Id, OwnComment? Edit = null
 public sealed record OwnComment(int Id, int Thread = 0);
 
 /// <summary>Azure DevOps refused a write: what the token needs for one.</summary>
-public sealed record WriteRefusedSheet : Screen
+/// <param name="IsVote">It was a vote.</param>
+public sealed record WriteRefusedSheet(bool IsVote = false) : Screen
 {
     public override bool IsSheet => true;
 }
@@ -145,6 +146,27 @@ public sealed record ApprovalScreen(Guid Id) : Screen;
 /// (<see cref="Writing.ApprovalAnswers.Asking"/>). Never saved: after a restart nobody has just tapped anything.
 /// </summary>
 public sealed record ApprovalAskSheet(Writing.AnswerQuestion Question) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>The choice of a vote on a pull request. Never saved: a tap opens it.</summary>
+public sealed record VoteSheet(int Id) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>
+/// The question before a vote is sent: of this vote and no other. It is asked for as long as this is open
+/// (<see cref="Writing.PullRequestVotes.Asking"/>). Never saved: after a restart nobody has just tapped anything.
+/// </summary>
+public sealed record VoteAskSheet(Writing.VoteQuestion Question) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>A vote that was not sent, as the pull request is not as it was shown. Never saved.</summary>
+public sealed record VoteStoppedSheet(Writing.VoteStop Stop) : Screen
 {
     public override bool IsSheet => true;
 }
@@ -464,7 +486,7 @@ public sealed class Navigation
     }
 
     /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun, nor a diagram, which is its text.</summary>
-    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or DiagramScreen))], NavigationJsonContext.Default.ListScreen);
+    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or VoteStoppedSheet or DiagramScreen))], NavigationJsonContext.Default.ListScreen);
 
     /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
     public void Restore(string? saved)

@@ -151,7 +151,8 @@ public class PullRequestViewModelTests
 
         // The keyboard and the palette start actions by name, as here.
         await Assert.That(detail.StartAction("approve")).IsTrue();
-        await Assert.That(test.Services.Actions.Pending!.Consequence).Contains("does not count toward the required reviewers on main");
+        await Wait.UntilAsync(() => test.Services.Actions.Pending is not null, "the policies are read and the vote is asked about");
+        await Assert.That(test.Services.Actions.Pending!.Consequence).Contains("will not count on main");
         test.Services.Actions.Cancel();
     }
 

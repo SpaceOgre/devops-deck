@@ -59,6 +59,12 @@ public partial class OtherTeamWindowTests
                         await check.WaitAsync($"{stop.Name}, {action}");
                     }
 
+                    if (stop.OverThePage)
+                    {
+                        // Some read what they say first.
+                        await Layouts.UntilAsync(window, () => OtherTeamTour.HasDialog(shell), $"{stop.Name} is open");
+                    }
+
                     found.AddRange(Wrong(window, seen).Distinct().Select(w => $"{stop.Name}: {w}"));
                     OtherTeamTour.CloseDialogs(shell);
                     await check.WaitAsync($"{stop.Name}, closed");

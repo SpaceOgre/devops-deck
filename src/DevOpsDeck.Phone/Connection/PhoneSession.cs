@@ -78,6 +78,7 @@ public sealed class PhoneSession : IDisposable
         Images = new OrganisationImages(http);
         Pictures = new PersonPictures(_connection);
         States = new StateChanges(_send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id), Outdate, ReadItemAgainAsync);
+        Votes = new PullRequestVotes(_send, _connection, time, Lists.OutdatePullRequests);
         OwnComments = new OwnComments(_connection, texts, KeptFor);
         Answers = new ApprovalAnswers(
             _send, unsure, texts, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, id),
@@ -98,7 +99,7 @@ public sealed class PhoneSession : IDisposable
     /// Something is being written, asked about, or can still be undone: the session is not opened anew under it, as its button
     /// would go dead.
     /// </summary>
-    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || _comments.Values.Any(c => c.IsBusy);
+    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || Votes.Asking is not null || Votes.IsBusy || _comments.Values.Any(c => c.IsBusy);
 
     public TimeProvider Time { get; }
 
@@ -127,6 +128,9 @@ public sealed class PhoneSession : IDisposable
 
     /// <summary>Changing the state of a work item.</summary>
     public StateChanges States { get; }
+
+    /// <summary>My vote on a pull request.</summary>
+    public PullRequestVotes Votes { get; }
 
     /// <summary>The own comments of an item, and the way to change them.</summary>
     public OwnComments OwnComments { get; }
@@ -190,7 +194,8 @@ public sealed class PhoneSession : IDisposable
     {
         if (!_pullRequests.TryGetValue(id, out var page))
         {
-            _pullRequests[id] = page = new PullRequestPage(id, _connection, Lists, Time);
+            _pullRequests[id] = page = new PullRequestPage(id, _connection, Lists, Time) { Moment = () => Votes.Moment };
+            page.WasRead += Votes.Seen;
         }
 
         return page;
@@ -581,10 +586,11 @@ public sealed class PhoneSession : IDisposable
             CommentScreen { On: CommentOn.PullRequest } comment => comment.Id,
             _ => 0,
         }).ToHashSet();
-        foreach (var (id, page) in _pullRequests.Where(p => !open.Contains(p.Key)).ToList())
+        foreach (var (id, page) in _pullRequests.Where(p => !open.Contains(p.Key) && !Votes.IsOnItsWay(p.Key)).ToList())
         {
             page.Close();
             _pullRequests.Remove(id);
+            Votes.Forget(id);
         }
     }
 
@@ -632,6 +638,7 @@ public sealed class PhoneSession : IDisposable
         MyRuns.Stop();
         Team?.Stop();
         Answers.Leave();
+        Votes.Leave();
         foreach (var page in _approvals.Values)
         {
             page.Close();

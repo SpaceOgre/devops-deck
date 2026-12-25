@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
@@ -64,6 +65,9 @@ internal sealed record SendIsBusy;
 /// <summary>What came of trying to send the answer to an approval.</summary>
 internal union ApprovalAnswered(ApprovalSent, SendIsBusy);
 
+/// <summary>What came of trying to send a vote.</summary>
+internal union VoteAnswered(SendResult, SendIsBusy);
+
 /// <summary>An image is in Azure DevOps.</summary>
 /// <param name="Address">The address a text shows it by: the organisation's own, and exactly this file's.</param>
 internal sealed record ImageSent(Uri Address);
@@ -111,6 +115,12 @@ internal sealed class SendStep
     /// Not told of one that stopped at what is read before it.
     /// </summary>
     internal Action<PhoneWrite, SendOutcome>? Ended { get; set; }
+
+    /// <summary>
+    /// Whether the person has turned Vote and merge on, for the connection of now. Asked right before each write that needs it: with a
+    /// no it gets no permit, whatever the screens show. No until the app says otherwise.
+    /// </summary>
+    internal Func<bool> MayVote { get; set; } = static () => false;
 
     /// <summary>A write is on its way: no other goes beside it.</summary>
     internal bool IsBusy { get; private set; }
@@ -263,6 +273,43 @@ internal sealed class SendStep
         ? steps.All(s => s is not null) && steps.Any(s => s.Status == status && PersonKey.IsSame(s.ActualApprover?.Id, me))
         : updated.Status == status;
 
+    /// <summary>
+    /// The vote of <paramref name="me"/>, the person the token belongs to, on a pull request. It goes only while
+    /// <see cref="MayVote"/>, and with <paramref name="permission"/>, given for exactly this vote on this pull request at
+    /// <paramref name="commit"/>, which this uses up. It counts as sent only when Azure DevOps answers with this vote of this person.
+    /// </summary>
+    internal async Task<VoteAnswered> VoteAsync(VotePermission permission, Guid repository, int id, PullRequestVote vote, string commit, Guid me)
+    {
+        if (!MayVote())
+        {
+            permission.End();
+            return new SendResult(SendOutcome.NotSent, $"Nothing was sent: {WriteScopes.VoteAndMerge} is off in Settings.");
+        }
+
+        if (IsBusy)
+        {
+            return new SendIsBusy();
+        }
+
+        if (!permission.TryUse(id, vote, commit))
+        {
+            return new SendResult(SendOutcome.NotSent, VotePermission.GoneWords);
+        }
+
+        IdentityRefWithVote? answer = null;
+        var result = await SendAsync(
+            "PUT",
+            _http.BuildUri(GitClient.VotePath(_project, repository, id, me)),
+            Json(GitClient.VoteBody((int)vote), AdoJsonContext.Default.ReviewerVoteUpdate),
+            async () => answer = await _git.SetVoteAsync(_project, repository, id, me, (int)vote),
+            "Nothing was sent.",
+            VoteResultOf,
+            // A yes that does not show this vote of this person says nothing.
+            yes => yes.Outcome == SendOutcome.Sent && (answer is null || !PersonKey.IsSame(answer.Id, me) || answer.Vote != (int)vote)
+                ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
+        return result is null ? new SendIsBusy() : result;
+    }
+
     private static byte[] Json<T>(T body, JsonTypeInfo<T> type) => JsonSerializer.SerializeToUtf8Bytes(body, type);
 
     // finalOf: what the answer means where a yes alone does not say it.
@@ -363,6 +410,15 @@ internal sealed class SendStep
             WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
                 or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
         } => new(SendOutcome.ChangedMeanwhile, "Azure DevOps did not take your answer. It may have been answered meanwhile, or no longer waits. It is read again."),
+        _ => ResultOf(ex),
+    };
+
+    private SendResult VoteResultOf(AdoApiException ex) => ex switch
+    {
+        {
+            WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
+                or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
+        } => new(SendOutcome.ChangedMeanwhile, "Azure DevOps did not take your vote. The pull request may have been closed or changed meanwhile."),
         _ => ResultOf(ex),
     };
 
