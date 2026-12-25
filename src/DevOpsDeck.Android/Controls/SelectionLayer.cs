@@ -15,6 +15,7 @@ internal sealed class SelectionLayer : Panel
     private readonly Handle _start;
     private readonly Handle _end;
     private readonly Border _bar;
+    private readonly WrapPanel _actions;
     private readonly Dictionary<Control, Point> _places = [];
 
     // Where the bar goes to follows from how large it is.
@@ -26,10 +27,13 @@ internal sealed class SelectionLayer : Panel
         _highlight = new Highlight(selection).Token(Highlight.ColourProperty, "Accent");
         _start = new(selection, isStart: true);
         _end = new(selection, isStart: false);
-        var actions = Ui.Row(Sizes.SmallGap, Button("Copy", selection.Copy), Button("Select all", selection.SelectAll), Button("Share", selection.Share));
+
+        // With large words the bar has two lines: none of them is cut.
+        _actions = Ui.Wrapped(Button("Copy", selection.Copy), Button("Select all", selection.SelectAll), Button("Share", selection.Share));
+        (_actions.ItemSpacing, _actions.LineSpacing) = (Sizes.SmallGap, 0);
         _bar = new Border
         {
-            Child = actions,
+            Child = _actions,
             CornerRadius = new CornerRadius(Sizes.Touch / 2),
             BorderThickness = new Thickness(1),
             BoxShadow = new BoxShadows(new BoxShadow { OffsetY = 4, Blur = 12, Color = Color.FromArgb(0x66, 0, 0, 0) }),
@@ -45,30 +49,39 @@ internal sealed class SelectionLayer : Panel
         return button;
     }
 
+    /// <summary>The finger rested on a link: its address can be copied as well.</summary>
+    internal void AddCopyLink() => _actions.Children.Add(Button("Copy link", _selection.CopyLink));
+
     /// <summary>Follows the selection and the text under it.</summary>
     internal void Place()
     {
         var lines = _selection.Lines().ToList();
         var (hasStart, hasEnd) = _selection.HasEnds();
         var page = _selection.Page;
-        Put(_start, hasStart && lines.Count > 0 ? (lines[0].Line.BottomLeft, lines[0].Sight) : null);
-        Put(_end, hasEnd && lines.Count > 0 ? (lines[^1].Line.BottomRight, lines[^1].Sight) : null);
+        Put(_start, hasStart && lines.Count > 0 ? lines[0] : null);
+        Put(_end, hasEnd && lines.Count > 0 ? lines[^1] : null);
 
         // What is far away counts as beyond the edge it is behind.
         _around = lines.Count == 0 ? (page.Top, page.Bottom, page.Center.X, page)
-            : (hasStart ? lines[0].Line.Top : double.NegativeInfinity, hasEnd ? lines[^1].Line.Bottom : double.PositiveInfinity, lines[^1].Line.Right, page);
+            : (hasStart ? lines[0].Line.Top : double.NegativeInfinity, hasEnd ? BottomOf(lines[^1]) : double.PositiveInfinity, lines[^1].Line.Right, page);
         _bar.IsVisible = !_selection.IsPulled;
         PutBar();
         _highlight.InvalidateVisual();
     }
 
-    private void Put(Handle handle, (Point Tip, Rect Sight)? end)
+    // A line that is cut in its middle, by the fold of a long text or the page's end, has its handle where it is cut.
+    private static double BottomOf((Rect Line, Rect Sight) end) =>
+        end.Line.Top < end.Sight.Bottom ? Math.Min(end.Line.Bottom, end.Sight.Bottom) : end.Line.Bottom;
+
+    private void Put(Handle handle, (Rect Line, Rect Sight)? end)
     {
         // One that is pulled stays there while its line is out of sight: the finger is on it.
-        handle.IsShown = end is var (tip, sight) && tip.Y > sight.Top && tip.Y <= sight.Bottom + 1 && tip.X >= sight.Left - 1 && tip.X <= sight.Right + 1;
-        if (end is var (at, _))
+        handle.IsShown = false;
+        if (end is var (line, sight))
         {
-            handle.Tip = at;
+            var tip = new Point(ReferenceEquals(handle, _start) ? line.Left : line.Right, BottomOf((line, sight)));
+            handle.IsShown = tip.Y > sight.Top && tip.Y <= sight.Bottom && tip.X >= sight.Left - 1 && tip.X <= sight.Right + 1;
+            handle.Tip = tip;
             Move(handle, handle.Corner(Bounds.Width));
         }
     }
@@ -101,7 +114,7 @@ internal sealed class SelectionLayer : Panel
         var room = (Parent as Control)?.Bounds.Size ?? default;
         foreach (var child in Children)
         {
-            child.Measure(room);
+            child.Measure(ReferenceEquals(child, _bar) ? room.Deflate(new Thickness(Sizes.Gap)) : room);
         }
 
         return room;
@@ -164,7 +177,7 @@ internal sealed class SelectionLayer : Panel
         private readonly TextSelection _selection;
         private readonly bool _isStart;
         private readonly Border _drop;
-        private Point? _held;
+        private (IPointer Finger, Point Away)? _held;
 
         internal Handle(TextSelection selection, bool isStart)
         {
@@ -209,21 +222,27 @@ internal sealed class SelectionLayer : Panel
             base.OnPointerPressed(e);
             e.Handled = true;
             e.PreventGestureRecognition();
+            if (_selection.IsPulled)
+            {
+                // By another finger.
+                return;
+            }
+
             e.Pointer.Capture(this);
 
             // The finger is under the line it moves: what counts is as far from it as it was when it came down.
-            _held = Tip - e.GetPosition(Parent as Visual) - new Point(0, 4);
+            _held = (e.Pointer, Tip - e.GetPosition(Parent as Visual) - new Point(0, 4));
             _selection.Grab(_isStart);
         }
 
         protected override void OnPointerMoved(PointerEventArgs e)
         {
             base.OnPointerMoved(e);
-            if (_held is { } held)
+            if (_held is var (finger, away) && ReferenceEquals(finger, e.Pointer))
             {
                 e.Handled = true;
                 e.PreventGestureRecognition();
-                _selection.PullTo(e.GetPosition(Parent as Visual) + held);
+                _selection.PullTo(e.GetPosition(Parent as Visual) + away);
             }
         }
 
@@ -231,18 +250,18 @@ internal sealed class SelectionLayer : Panel
         {
             base.OnPointerReleased(e);
             e.Handled = true;
-            Let();
+            Let(e.Pointer);
         }
 
         protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
         {
             base.OnPointerCaptureLost(e);
-            Let();
+            Let(e.Pointer);
         }
 
-        private void Let()
+        private void Let(IPointer finger)
         {
-            if (_held is not null)
+            if (_held is { } held && ReferenceEquals(held.Finger, finger))
             {
                 _held = null;
                 _selection.Let();

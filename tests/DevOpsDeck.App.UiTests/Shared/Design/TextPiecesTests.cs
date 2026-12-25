@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.UiTests.Support;
@@ -25,6 +26,8 @@ public class TextPiecesTests
 
         Two *lines* of a paragraph
         with a [link](https://example.com/docs), `code`, a path src/Orders.Api/Generated/Prices/PriceTables.cs and ~~old~~.
+
+        Ask @<5a3c1e00-0000-4000-8000-000000000001> about #4102.
 
         - one
           and more of it
@@ -76,12 +79,13 @@ public class TextPiecesTests
     [Test]
     public async Task The_whole_text_is_copied_as_MarkView_copies_it()
     {
-        List<(string Name, string Text)> texts = [("everything", Everything), .. TextsOf("wiki", "content"), .. TextsOf("pullrequests", "description", "content")];
+        var far = string.Join("\n\n", Enumerable.Range(1, 300).Select(i => $"Paragraph {i} of a long page."));
+        List<(string Name, string Text)> texts = [("everything", Everything), ("long", far), .. TextsOf("wiki", "content"), .. TextsOf("pullrequests", "description", "content")];
         await Assert.That(texts.Count).IsGreaterThan(20);
 
         var copied = await HeadlessApp.RunAsync(() =>
         {
-            var view = new MarkdownView();
+            var view = new MarkdownView { Mentions = new Mentioned() };
             var window = new Window { Width = 400, Height = 600, Content = new ScrollViewer { Content = view } };
             window.Show();
             List<(string Name, string Ours, string Theirs)> all = [];
@@ -104,7 +108,9 @@ public class TextPiecesTests
 
         var whole = copied[0].Ours;
         await Assert.That(whole).Contains("src/Orders.Api/Generated/Prices/PriceTables.cs").And.Contains("Name\tDays\nweb and more\t3\n").And.Contains("Inside, with a list:");
+        await Assert.That(whole).Contains("Ask @Alex Example about #4102.").And.Contains("a --> b");
         await Assert.That(whole).DoesNotContain("Not in sight");
+        await Assert.That(copied[1].Ours).StartsWith("Paragraph 1 of").And.EndsWith("Paragraph 300 of a long page.");
         await Assert.That(copied).Count().IsEqualTo(texts.Count);
     }
 
@@ -177,6 +183,38 @@ public class TextPiecesTests
         var text = PathBreaksExtension.Strip(viewer.SelectedText);
         viewer.ClearSelection();
         return text;
+    }
+
+    /// <summary>A link's address is where it leads, and what is not a web address has none.</summary>
+    [Test]
+    public async Task The_links_of_a_text_are_known_with_their_places()
+    {
+        var links = await HeadlessApp.RunAsync(() =>
+        {
+            var view = new MarkdownView { Markdown = "See **[the *page*](https://example.com/docs)** and <https://example.com/x>, not [this](file:///c:/a)." };
+            var window = new Window { Width = 400, Height = 600, Content = view };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var piece = TextPieces.Of(view).Single().Piece;
+            window.Close();
+            return Task.FromResult(piece.Links!.Select(l => (piece.Text[l.Part.Start..l.Part.End], l.Address)).ToList());
+        });
+
+        await Assert.That(links).IsEquivalentTo([("the page", "https://example.com/docs"), ("https://example.com/x", "https://example.com/x")]);
+    }
+
+    private sealed class Mentioned : IMarkdownMentions
+    {
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public MarkdownMention? Find(MentionKind kind, int id) =>
+            kind == MentionKind.WorkItem ? new(kind, id, "Write the CSV writer", "Icon.Task", null, "Active", null, StatusKind.Running) : null;
+
+        public MarkdownPerson? FindPerson(Guid id) => new(id, new(id.ToString("D"), "Alex Example"));
     }
 
     private sealed class Moved : IMarkViewExtension

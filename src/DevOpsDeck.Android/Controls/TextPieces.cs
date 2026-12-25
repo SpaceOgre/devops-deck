@@ -3,9 +3,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.Phone.Reading;
 using MarkView.Avalonia;
 using MarkView.Avalonia.Rendering;
+using MarkView.Avalonia.Rendering.Inlines;
 
 namespace DevOpsDeck.PhoneUi.Controls;
 
@@ -172,11 +174,12 @@ internal static class TextPieces
 
         var text = new StringBuilder();
         var written = new Dictionary<int, string>();
-        Read(inlines, text, written);
-        return new(words, new(text.ToString(), "\n", written.Count == 0 ? null : written));
+        var links = new List<TextLink>();
+        Read(inlines, text, written, links);
+        return new(words, new(text.ToString(), "\n", written.Count == 0 ? null : written, links.Count == 0 ? null : links));
     }
 
-    private static void Read(InlineCollection inlines, StringBuilder text, Dictionary<int, string> written)
+    private static void Read(InlineCollection inlines, StringBuilder text, Dictionary<int, string> written, List<TextLink> links)
     {
         foreach (var inline in inlines)
         {
@@ -189,7 +192,13 @@ internal static class TextPieces
                     text.Append(Environment.NewLine);
                     break;
                 case Span span:
-                    Read(span.Inlines, text, written);
+                    var start = text.Length;
+                    Read(span.Inlines, text, written, links);
+                    if (span is MarkdownHyperlink { NavigateUri: { } to } && MarkdownLinks.ToWeb(to.OriginalString) is { } address)
+                    {
+                        links.Add(new(new(start, text.Length), address.AbsoluteUri));
+                    }
+
                     break;
                 case InlineUIContainer { Child: var child }:
                     written[text.Length] = (child is null ? null : MarkdownSelection.GetCopyText(child)) ?? string.Empty;

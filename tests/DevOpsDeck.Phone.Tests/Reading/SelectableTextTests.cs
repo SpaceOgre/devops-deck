@@ -63,15 +63,42 @@ public sealed class SelectableTextTests
         await Assert.That(whole.Copy(whole.Word(0, 4)!.Value)).IsEqualTo("#4102");
     }
 
+    /// <summary>A finger that rests on a link can copy where it leads: a word of it is enough, and one beside it is not.</summary>
+    [Test]
+    [Arguments(1, null)]
+    [Arguments(5, "https://example.com/a")]
+    [Arguments(9, "https://example.com/a")]
+    [Arguments(14, null)]
+    [Arguments(19, "https://example.com/b")]
+    public async Task A_word_of_a_link_has_its_address(int place, string? address)
+    {
+        TextLink[] links = [new(new(4, 12), "https://example.com/a"), new(new(17, 21), "https://example.com/b")];
+        var whole = Text(new TextPiece("Before", "\n"), new TextPiece("See the page and that", "\n", Links: links));
+
+        await Assert.That(whole.Link(whole.Word(1, place)!.Value)).IsEqualTo(address);
+    }
+
+    /// <summary>A picture without a text: nothing would be copied, and the clipboard would keep what it had.</summary>
+    [Test]
+    public async Task A_picture_without_a_text_copies_as_nothing()
+    {
+        var whole = Text(new TextPiece(TextPiece.Drawn.ToString(), "\n", new Dictionary<int, string> { [0] = string.Empty }));
+
+        await Assert.That(whole.Copy(whole.Word(0, 0)!.Value)).IsEmpty();
+    }
+
     [Test]
     public async Task Drawn_anew_it_is_the_same_text_only_when_it_reads_the_same()
     {
+        static SelectableText Linked(string address) => Text(new TextPiece("a", "\n", Links: [new(new(0, 1), address)]));
         static SelectableText Named(string written) => Text(new TextPiece(TextPiece.Drawn.ToString(), "\n", new Dictionary<int, string> { [0] = written }));
 
         await Assert.That(Named("#4102").Reads(Named("#4102"))).IsTrue();
         await Assert.That(Named("#4102").Reads(Named("#4103"))).IsFalse();
         await Assert.That(Text(new TextPiece("a", "\n")).Reads(Text(new TextPiece("a", "\t")))).IsFalse();
         await Assert.That(Text(new TextPiece("a", "\n")).Reads(Text())).IsFalse();
+        await Assert.That(Linked("https://example.com/a").Reads(Linked("https://example.com/a"))).IsTrue();
+        await Assert.That(Linked("https://example.com/a").Reads(Linked("https://example.com/b"))).IsFalse();
     }
 
     [Test]

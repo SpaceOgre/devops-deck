@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -36,6 +37,9 @@ internal sealed class TextSelection
     private Point _finger;
     private bool _isScrolling;
     private bool _isOver;
+
+    // What the finger rested on, when that was a link.
+    private string? _link;
 
     private TextSelection(Control text, TopLevel top, OverlayLayer over)
     {
@@ -79,7 +83,10 @@ internal sealed class TextSelection
         return current is not null;
     }
 
-    /// <summary>Selects the word at <paramref name="at"/>, which is in <paramref name="text"/>. Null where there is none.</summary>
+    /// <summary>
+    /// Selects the word at <paramref name="at"/>, which is in <paramref name="text"/>. Null where there is none, as on a picture
+    /// without a text: nothing of it could be copied.
+    /// </summary>
     internal static TextSelection? Begin(Control text, Point at)
     {
         End();
@@ -94,7 +101,7 @@ internal sealed class TextSelection
         viewer?.ClearSelection();
 
         var selection = new TextSelection(text, top, over);
-        if (text.TranslatePoint(at, over) is not { } finger || selection.WordAt(finger) is not { } word)
+        if (text.TranslatePoint(at, over) is not { } finger || selection.WordAt(finger) is not { } word || selection._whole.Copy(word).Length == 0)
         {
             return null;
         }
@@ -133,22 +140,42 @@ internal sealed class TextSelection
         _layer.Place();
     }
 
-    internal bool IsPulled => _kept is not null;
+    /// <summary>A finger pulls it. Another one that comes down meanwhile does nothing to it.</summary>
+    internal bool IsPulled => _kept is not null && !_isOver;
 
-    internal void SelectAll() => Select(_whole.All);
+    /// <summary>Selects the whole text, and shows what of it is folded away: what is copied is what is seen.</summary>
+    internal void SelectAll()
+    {
+        _text.FindAncestorOfType<Folded>()?.Open();
+        Select(_whole.All);
+    }
 
     internal void Copy() => Give((activity, text) => activity.Copy("Text", text));
 
     internal void Share() => Give((activity, text) => activity.Share(null, text));
 
+    internal void CopyLink()
+    {
+        var link = _link!;
+        Close();
+        MainActivity.Current?.Copy("Link", link);
+    }
+
     // Android takes no more than about a megabyte from an app at once.
     private void Give(Action<MainActivity, string> give)
     {
         var text = _whole.Copy(_part);
+        if (text.Length == 0)
+        {
+            // Closed without a word, it would seem copied, and the clipboard would still have what it had.
+            PhoneShell.Current?.Notice("There is no text in what is selected.");
+            return;
+        }
+
         Close();
         try
         {
-            if (MainActivity.Current is { } activity && text.Length > 0)
+            if (MainActivity.Current is { } activity)
             {
                 give(activity, text);
             }
@@ -163,6 +190,12 @@ internal sealed class TextSelection
     {
         Current = this;
         (_part, _kept, _byWord, _finger) = (word, word, true, finger);
+        _link = _whole.Link(word);
+        if (_link is not null)
+        {
+            _layer.AddCopyLink();
+        }
+
         _over.Children.Add(_layer);
         _text.LayoutUpdated += OnLayout;
         _text.DetachedFromVisualTree += OnGone;
@@ -206,7 +239,7 @@ internal sealed class TextSelection
     // A finger that taps anywhere but on the handles and the bar stops it. One that scrolls does not tap.
     private void OnTapped(object? sender, TappedEventArgs e)
     {
-        if (e.Source is not Visual source || !(ReferenceEquals(source, _layer) || _layer.IsVisualAncestorOf(source)))
+        if (!IsPulled && (e.Source is not Visual source || !(ReferenceEquals(source, _layer) || _layer.IsVisualAncestorOf(source))))
         {
             Close();
         }
@@ -280,14 +313,15 @@ internal sealed class TextSelection
 
     private TextPart? WordAt(Point finger) => PlaceAt(finger) is { } at ? _whole.Word(at.Piece, at.Place) : null;
 
-    // What of a long text is far away is not in the tree, and so has no place.
+    // Only what is seen has a place: not what is folded away or moved out sideways, and not what of a long text is far away,
+    // which is not in the tree.
     private (int Piece, int Place)? PlaceAt(Point finger)
     {
         (int Piece, Rect Bounds)? nearest = null;
         var least = (Down: double.PositiveInfinity, Aside: double.PositiveInfinity);
         for (var i = 0; i < _pieces.Count; i++)
         {
-            if (BoundsOf(_pieces[i].Control) is not { Width: > 0, Height: > 0 } bounds)
+            if (Seen(_pieces[i].Control) is not { Width: > 0, Height: > 0 } bounds)
             {
                 continue;
             }
@@ -320,11 +354,15 @@ internal sealed class TextSelection
     private Rect? BoundsOf(Control control) =>
         control.GetVisualParent() is not null && control.TransformToVisual(_over) is { } to ? new Rect(control.Bounds.Size).TransformToAABB(to) : null;
 
+    private Rect? Seen(Control control) => BoundsOf(control)?.Intersect(Sight(control));
+
     /// <summary>What of the screen shows <paramref name="control"/>: not what scrolled away under a header, or sideways.</summary>
-    private Rect Sight(Visual control)
+    private Rect Sight(Visual control) => Clipped(new(_over.Bounds.Size), control, _top);
+
+    // What is left of a place inside everything that clips it, from a control up to one around it.
+    private Rect Clipped(Rect sight, Visual control, Visual? end)
     {
-        var sight = new Rect(_over.Bounds.Size);
-        for (var around = control; around is not null && !ReferenceEquals(around, _top); around = around.GetVisualParent())
+        for (var around = control; around is not null && !ReferenceEquals(around, end); around = around.GetVisualParent())
         {
             if (around.ClipToBounds && around.TransformToVisual(_over) is { } to)
             {
@@ -404,14 +442,23 @@ internal sealed class TextSelection
     {
         var page = Page;
         var speed = SelectionBar.Speed(_finger.Y, page.Top, page.Bottom, Sizes.Touch, 900);
-        return BoundsOf(_text) is { } text && (speed < 0 ? text.Top < page.Top : text.Bottom > page.Bottom) ? speed : 0;
+
+        // As far as the text is shown: not into what is folded away under it.
+        if (speed == 0 || BoundsOf(_text) is not { } all)
+        {
+            return 0;
+        }
+
+        var text = Clipped(all, _text, _text.FindAncestorOfType<ScrollContentPresenter>());
+        return (speed < 0 ? text.Top < page.Top : text.Bottom > page.Bottom) ? speed : 0;
     }
 }
 
 /// <summary>What begins a selection: a finger that rests on a text.</summary>
 internal sealed class TextSelectionStarter
 {
-    // One finger at a time: the pointer that came down on a text last, and the selection it began.
+    // One finger at a time: the pointer that came down on a text last, and the selection it began. Another one that comes down
+    // while a selection is pulled is nobody's.
     private IPointer? _pointer;
     private TextSelection? _pulled;
 
@@ -429,7 +476,7 @@ internal sealed class TextSelectionStarter
             text.AddHandler(MarkView.Avalonia.MarkdownViewer.SelectionChangedEvent, (_, _) => TextPieces.Viewer(text)?.ClearSelection());
         }
 
-        text.AddHandler(InputElement.PointerPressedEvent, (_, e) => (_pointer, _pulled) = (e.Pointer, null), RoutingStrategies.Tunnel, handledEventsToo: true);
+        text.AddHandler(InputElement.PointerPressedEvent, (_, e) => Press(e.Pointer), RoutingStrategies.Tunnel, handledEventsToo: true);
         text.AddHandler(InputElement.HoldingEvent, (_, e) => Hold(text, e), RoutingStrategies.Bubble, handledEventsToo: true);
         text.AddHandler(InputElement.PointerMovedEvent, (_, e) => Move(text, e), RoutingStrategies.Tunnel, handledEventsToo: true);
         text.AddHandler(InputElement.PointerReleasedEvent, (_, e) => e.Handled |= Let(e.Pointer), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -439,9 +486,18 @@ internal sealed class TextSelectionStarter
         text.AddHandler(InputElement.ContextRequestedEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
     }
 
+    private void Press(IPointer pointer)
+    {
+        if (TextSelection.Current is not { IsPulled: true })
+        {
+            (_pointer, _pulled) = (pointer, null);
+        }
+    }
+
     private void Hold(Control text, HoldingRoutedEventArgs e)
     {
-        if (e.HoldingState != HoldingState.Started || _pointer is not { } pointer || e.Source is not Visual source || source.TranslatePoint(e.Position, text) is not { } at)
+        if (e.HoldingState != HoldingState.Started || TextSelection.Current is { IsPulled: true }
+            || _pointer is not { } pointer || e.Source is not Visual source || source.TranslatePoint(e.Position, text) is not { } at)
         {
             return;
         }
@@ -451,7 +507,9 @@ internal sealed class TextSelectionStarter
             // From here the finger is the selection's: what it rests on is not tapped when it is lifted, and nothing scrolls.
             e.Handled = true;
             pointer.Capture(text);
-            _pulled = selection;
+
+            // Set again: what had the finger until now lost it, which lets go of it here too.
+            (_pointer, _pulled) = (pointer, selection);
         }
     }
 
@@ -469,7 +527,13 @@ internal sealed class TextSelectionStarter
 
     private bool Let(IPointer pointer)
     {
-        if (_pulled is not { } selection || !ReferenceEquals(pointer, _pointer))
+        if (!ReferenceEquals(pointer, _pointer))
+        {
+            return false;
+        }
+
+        _pointer = null;
+        if (_pulled is not { } selection)
         {
             return false;
         }

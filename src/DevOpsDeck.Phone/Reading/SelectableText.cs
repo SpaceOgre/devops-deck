@@ -8,7 +8,8 @@ namespace DevOpsDeck.Phone.Reading;
 /// <param name="Text">What it says, one character for each that is drawn.</param>
 /// <param name="After">What is between it and the next one when both are copied.</param>
 /// <param name="Written">What is copied for a character that is drawn as something else (a mention, a diagram), by its place.</param>
-public sealed record TextPiece(string Text, string After, IReadOnlyDictionary<int, string>? Written = null)
+/// <param name="Links">The links in it, with their places in <paramref name="Text"/>.</param>
+public sealed record TextPiece(string Text, string After, IReadOnlyDictionary<int, string>? Written = null, IReadOnlyList<TextLink>? Links = null)
 {
     /// <summary>The character that stands for something drawn.</summary>
     public const char Drawn = '\uFFFC';
@@ -17,11 +18,15 @@ public sealed record TextPiece(string Text, string After, IReadOnlyDictionary<in
     public bool Reads(TextPiece other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return Text == other.Text && After == other.After && (Written ?? _nothing).SequenceEqual(other.Written ?? _nothing);
+        return Text == other.Text && After == other.After && (Written ?? _nothing).SequenceEqual(other.Written ?? _nothing)
+            && (Links ?? []).SequenceEqual(other.Links ?? []);
     }
 
     private static readonly Dictionary<int, string> _nothing = [];
 }
+
+/// <summary>A link in a piece of a text, and the web address it leads to.</summary>
+public sealed record TextLink(TextPart Part, string Address);
 
 /// <summary>A part of a text, from its first character to the one after its last.</summary>
 public readonly record struct TextPart(int Start, int End)
@@ -113,6 +118,21 @@ public sealed class SelectableText
         }
 
         return new(At(piece, start), At(piece, end));
+    }
+
+    /// <summary>The address of the first link that has something of <paramref name="part"/> in it; null when none has.</summary>
+    public string? Link(TextPart part)
+    {
+        for (var i = 0; i < Pieces.Count; i++)
+        {
+            if (In(i, part) is { } within
+                && Pieces[i].Links?.FirstOrDefault(l => l.Part.Start < within.End && within.Start < l.Part.End) is { } link)
+            {
+                return link.Address;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>What is copied of <paramref name="part"/>: plain text, as it reads.</summary>

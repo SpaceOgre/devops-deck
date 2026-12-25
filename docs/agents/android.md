@@ -421,10 +421,7 @@ need no button (pull down).
 - `RowsPanel` draws a file: Avalonia's own list guesses the height of rows that are not built, and with comments between
   lines the screen jumped while scrolling. A line has a fixed height here, and comments and gaps are always built.
 - **A part of a text is selected** by holding a word: titles (`Ui.Title`), descriptions, comments and wiki pages, each made with
-  `TextSelection.In`. MarkView 12.5.0 can only select all, so `TextPieces` finds the blocks it made and `SelectionLayer` draws over
-  the page. `TextPiecesTests` compares a whole copy with MarkView's own: an upgrade that changes its blocks fails there. A mention, a
-  picture or a diagram is taken whole. Back, a tap beside it, another page or a text that changed ends it. What is copied is never
-  logged.
+  `TextSelection.In` ([Selecting on the phone](markdown.md#selecting-on-the-phone)).
 - A finger that moves scrolls, it does not select (`TextSelectionStarter`). Sideways in a file is `SideDrag`.
 - Sizes: `PhoneType` sets the design's font sizes to a phone's, times Android's font size setting; when that changes the
   activity is made anew. The words of the bar at the bottom stop growing at 1.3, with a size of their own (`TextSize.InBar`):
