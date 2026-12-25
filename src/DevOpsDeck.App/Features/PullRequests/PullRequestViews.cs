@@ -84,7 +84,7 @@ public sealed partial class PullRequestViews : ObservableObject
         PullRequestViewDialog.Save => "Save view",
         PullRequestViewDialog.Rename => $"Rename “{Selected?.Name}”",
         PullRequestViewDialog.Delete => $"Delete the view “{Selected?.Name}”?",
-        _ => string.Empty,
+        PullRequestViewDialog.None => string.Empty,
     };
 
     /// <summary>What the dialog does, in one sentence, and why it cannot yet when the name does not do.</summary>
@@ -97,15 +97,15 @@ public sealed partial class PullRequestViews : ObservableObject
         PullRequestViewDialog.Rename when NameProblem(DialogName, Selected?.Name) is { } problem => problem,
         PullRequestViewDialog.Rename => "Only the name changes. Nothing is sent to Azure DevOps.",
         PullRequestViewDialog.Delete => "The view goes from the switcher and the palette; the pull requests are not touched, and nothing is sent to Azure DevOps. It cannot be undone, but saving the same filters again brings it back.",
-        _ => string.Empty,
+        PullRequestViewDialog.None => string.Empty,
     };
 
     /// <summary>What the view holds: <c>All active · Repository: orders-api · Draft: no drafts</c>.</summary>
     public string DialogDetails => Dialog switch
     {
         PullRequestViewDialog.Save => PullRequestFilterRules.Describe(_panel.Scope, _panel.Filter),
-        PullRequestViewDialog.Rename or PullRequestViewDialog.Delete when Selected is { } view => PullRequestFilterRules.Describe(view.Scope, view.Filter),
-        _ => string.Empty,
+        PullRequestViewDialog.Rename or PullRequestViewDialog.Delete => Selected is { } view ? PullRequestFilterRules.Describe(view.Scope, view.Filter) : string.Empty,
+        PullRequestViewDialog.None => string.Empty,
     };
 
     /// <summary>The name field's label; null hides it (Delete).</summary>
@@ -116,7 +116,7 @@ public sealed partial class PullRequestViews : ObservableObject
         PullRequestViewDialog.Save => "Save view",
         PullRequestViewDialog.Rename => "Rename",
         PullRequestViewDialog.Delete => "Delete view",
-        _ => string.Empty,
+        PullRequestViewDialog.None => string.Empty,
     };
 
     public bool IsDialogDestructive => Dialog == PullRequestViewDialog.Delete;
@@ -244,7 +244,7 @@ public sealed partial class PullRequestViews : ObservableObject
         PullRequestViewDialog.Save => NameProblem(DialogName, null) is null,
         PullRequestViewDialog.Rename => NameProblem(DialogName, Selected?.Name) is null,
         PullRequestViewDialog.Delete => IsSavedSelected,
-        _ => false,
+        PullRequestViewDialog.None => false,
     };
 
     partial void OnSelectedChanged(PullRequestViewOption? value)

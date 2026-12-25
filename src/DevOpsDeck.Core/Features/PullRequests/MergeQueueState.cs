@@ -122,7 +122,7 @@ public sealed record MergeQueueState(MergeQueueStanding Standing, int? Place, st
         MergeQueueStanding.NotPickedUp or MergeQueueStanding.NotKnown => Activity,
         MergeQueueStanding.Failed => $"Merge queue: {Status.Sentence ?? Activity}",
         MergeQueueStanding.Waiting when Status.IsAsWritten => $"Merge queue: {Status.Sentence ?? Activity}",
-        _ => Status.Sentence ?? Activity,
+        MergeQueueStanding.Placed or MergeQueueStanding.Waiting or MergeQueueStanding.Removed => Status.Sentence ?? Activity,
     };
 
     /// <summary>The row badge's text: "Queue 2nd", "Queue", "Removed from queue", "Queue failed".</summary>
@@ -131,19 +131,18 @@ public sealed record MergeQueueState(MergeQueueStanding Standing, int? Place, st
         MergeQueueStanding.Placed => $"Queue {MergeQueueStatus.Ordinal(Place!.Value)}",
         MergeQueueStanding.Removed => "Removed from queue",
         MergeQueueStanding.Failed => "Queue failed",
-        _ => "Queue",
+        MergeQueueStanding.Waiting or MergeQueueStanding.NotPickedUp or MergeQueueStanding.NotKnown => "Queue",
     };
 
     /// <summary>The badge's compact text: "2nd", "Q".</summary>
     public string CompactText => Place is { } place ? MergeQueueStatus.Ordinal(place) : "Q";
 
     /// <summary>The tone of a status by itself, whatever the pull request's auto-complete says.</summary>
-    internal static BadgeTone ToneOf(MergeQueuePlace status) => status switch
+    internal static BadgeTone ToneOf(MergeQueuePlace status) => status.Kind switch
     {
-        { Kind: MergeQueueStatusKind.Removed } => BadgeTone.Failed,
-        { Kind: MergeQueueStatusKind.InQueue, Place: not null } => PlacedTone(status),
-        { Kind: MergeQueueStatusKind.InQueue } => WaitingTone(status),
-        _ => BadgeTone.Neutral,
+        MergeQueueStatusKind.Removed => BadgeTone.Failed,
+        MergeQueueStatusKind.InQueue => status.Place is not null ? PlacedTone(status) : WaitingTone(status),
+        MergeQueueStatusKind.NotInQueue or MergeQueueStatusKind.NoStatus or MergeQueueStatusKind.NotRead => BadgeTone.Neutral,
     };
 
     /// <summary>The dot of a tone, where a list shows one beside the words.</summary>
@@ -153,7 +152,7 @@ public sealed record MergeQueueState(MergeQueueStanding Standing, int? Place, st
         BadgeTone.Running => StatusKind.Running,
         BadgeTone.Failed => StatusKind.Failed,
         BadgeTone.Waiting => StatusKind.Waiting,
-        _ => StatusKind.Neutral,
+        BadgeTone.Neutral or BadgeTone.Orange or BadgeTone.Green or BadgeTone.Teal or BadgeTone.Slate or BadgeTone.Draft => StatusKind.Neutral,
     };
 
     private static BadgeTone PlacedTone(MergeQueuePlace status) =>

@@ -247,7 +247,7 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
             PullRequestGroup.CreatedByMe => CreatedSource,
             PullRequestGroup.AllActive => AllPullRequestLists.Peek(Connection)?.Source,
             PullRequestGroup.Abandoned => (AbandonedPullRequestLists.Peek(Connection, wholeProject: false) ?? AbandonedPullRequestLists.Peek(Connection, wholeProject: true))?.Source,
-            _ => ReviewingSource,
+            PullRequestGroup.NeedsMyReview or PullRequestGroup.Other => ReviewingSource,
         };
         return (source?.LastUpdated, source?.LastError is not null);
     }

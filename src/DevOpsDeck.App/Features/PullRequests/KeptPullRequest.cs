@@ -66,7 +66,7 @@ public sealed class KeptPullRequest(PullRequestPanel panel, ActiveConnection con
     {
         PullRequestState.Completed => "Completed",
         PullRequestState.Abandoned => "Abandoned",
-        _ => null,
+        PullRequestState.Active or null => null,
     };
 
     // As far as what was read says; null when it does not. A vote is the reason only where it took it out of the group.

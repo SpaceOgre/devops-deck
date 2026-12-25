@@ -50,7 +50,7 @@ public sealed record DiffThreadAnchor(
         {
             DiffSide.Left => left,
             DiffSide.Right => right,
-            _ => right ?? left,
+            null => right ?? left,
         };
         if (position is not { } p)
         {

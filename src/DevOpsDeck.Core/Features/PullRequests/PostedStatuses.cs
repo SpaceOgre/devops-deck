@@ -130,7 +130,7 @@ public sealed class PostedStatuses
             {
                 PostedListing.All => _kept.Keys.Where(id => !ids.Contains(id)),
                 PostedListing.Mine => _mine.Where(id => !ids.Contains(id)),
-                _ => [],
+                PostedListing.Some => [],
             };
             foreach (var id in gone.Where(id => _kept.TryGetValue(id, out var kept) && kept.Read <= mark).ToList())
             {

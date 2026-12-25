@@ -128,7 +128,7 @@ public sealed partial class PullRequestFilterBar : ObservableObject, IDisposable
         PullRequestFilterField.Tag => _panel.Filter with { Tag = null },
         PullRequestFilterField.FlaggedByMe => _panel.Filter with { FlaggedByMe = false },
         PullRequestFilterField.Abandoned => _panel.Filter with { Abandoned = false },
-        _ => _panel.Filter with { Text = null },
+        PullRequestFilterField.Text => _panel.Filter with { Text = null },
     };
 
     public void Dispose()

@@ -48,7 +48,7 @@ public partial class PullRequestDetailView : UserControl
         PullRequestTab.Comments => CommentsScroll,
         PullRequestTab.Files => BesideTree.ScrollViewer,
         PullRequestTab.Commits => CommitsScroll,
-        _ => OverviewScroll,
+        PullRequestTab.Overview => OverviewScroll,
     };
 
     protected override void OnDataContextChanged(EventArgs e)
