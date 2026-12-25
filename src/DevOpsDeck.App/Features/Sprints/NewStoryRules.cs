@@ -157,7 +157,7 @@ public static class NewStoryRules
         {
             (StoryPlace.Top, { First: { } first }) => new ReorderOperation([id], parentId, 0, first),
             (StoryPlace.Bottom, { Last: { } last }) => new ReorderOperation([id], parentId, last, 0),
-            _ => null,
+            (StoryPlace.Top or StoryPlace.Bottom, _) => null,
         };
     }
 

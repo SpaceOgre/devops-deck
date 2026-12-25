@@ -151,6 +151,14 @@ public class WorkItemEnvironmentRulesTests
     }
 
     [Test]
+    public async Task A_cell_reads_as_not_known_where_nothing_is_known_to_run()
+    {
+        await Assert.That(new EnvironmentCell(EnvironmentCellState.NothingDeployed, string.Empty).Text).IsEqualTo("?");
+        await Assert.That(new EnvironmentCell(EnvironmentCellState.Unknown, string.Empty).Text).IsEqualTo("?");
+        await Assert.That(new EnvironmentCell(EnvironmentCellState.NotIn, string.Empty).Text).IsEqualTo("–");
+    }
+
+    [Test]
     public async Task The_item_on_an_environment_is_on_partly_off_or_unknown()
     {
         var @in = EnvironmentCellState.In;

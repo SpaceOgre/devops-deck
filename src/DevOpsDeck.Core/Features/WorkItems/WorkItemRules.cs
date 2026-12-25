@@ -235,7 +235,7 @@ public static class WorkItemRules
         WorkItemStateCategory.InProgress => StatusKind.Running,
         WorkItemStateCategory.Resolved => StatusKind.Waiting,
         WorkItemStateCategory.Completed => StatusKind.Succeeded,
-        _ => StatusKind.Neutral,
+        WorkItemStateCategory.Unknown or WorkItemStateCategory.Proposed or WorkItemStateCategory.Removed => StatusKind.Neutral,
     };
 
     /// <summary>

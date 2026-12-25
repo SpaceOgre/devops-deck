@@ -29,7 +29,7 @@ public static class WorkItemTextLinks
                 ItemAddressKind.PullRequest => of.Item(PullRequestsFeature.ItemKind, id),
                 ItemAddressKind.PipelineRun => of.Item(PipelinesFeature.RunItemKind, id),
                 ItemAddressKind.WikiPage => of.Item(WikiLink.ItemKind, id),
-                _ => (ItemRef?)null,
+                ItemAddressKind.Commit or ItemAddressKind.Pipeline or ItemAddressKind.Page => (ItemRef?)null,
             }
             : null;
 

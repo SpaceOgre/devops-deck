@@ -41,20 +41,15 @@ public sealed record EnvironmentChip(string Text, BadgeTone Tone, HexColour? Col
         ArgumentNullException.ThrowIfNull(column);
         return summary?.State switch
         {
-            null => null,
             EnvironmentPresence.On => new($"{run.Environment} {run.Current?.Label}".TrimEnd(), column.Tone, column.Colour, column.ToolTip),
-            var state => new(
-                $"{run.Environment}: {state switch
-                {
-                    EnvironmentPresence.Pending => "pending",
-                    EnvironmentPresence.Partly => "partly",
-                    EnvironmentPresence.Off => "not yet",
-                    _ => "not known",
-                }}",
-                BadgeTone.Neutral,
-                null,
-                column.ToolTip),
+            EnvironmentPresence.Pending => NotOn("pending"),
+            EnvironmentPresence.Partly => NotOn("partly"),
+            EnvironmentPresence.Off => NotOn("not yet"),
+            EnvironmentPresence.Unknown => NotOn("not known"),
+            null => null,
         };
+
+        EnvironmentChip NotOn(string words) => new($"{run.Environment}: {words}", BadgeTone.Neutral, null, column.ToolTip);
     }
 }
 
@@ -71,13 +66,14 @@ public sealed record EnvironmentCell(EnvironmentCellState State, string ToolTip,
     /// <summary>Whether the plain text shows: neither the dot (in) nor the coming deployment.</summary>
     public bool ShowsText => !IsIn && !IsComing;
 
-    /// <summary>What shows instead of a dot: <c>–</c> not there, <c>?</c> not known, the version on its way when coming.</summary>
+    /// <summary>What shows instead of a dot: <c>–</c> not there, <c>?</c> not known (also where nothing is known to run), the version on its way when coming.</summary>
     public string Text => State switch
     {
         EnvironmentCellState.In => string.Empty,
         EnvironmentCellState.Unknown => "?",
         EnvironmentCellState.Coming => Incoming?.Label ?? "–",
-        _ => "–",
+        EnvironmentCellState.NotIn => "–",
+        EnvironmentCellState.NothingDeployed => "?",
     };
 
     /// <summary>The coming deployment's status: waiting for approval, neutral while queued (as the Deployments page shows it), else running.</summary>
@@ -85,7 +81,8 @@ public sealed record EnvironmentCell(EnvironmentCellState State, string ToolTip,
     {
         DeployStageState.Waiting => StatusKind.Waiting,
         DeployStageState.Queued => StatusKind.Neutral,
-        _ => StatusKind.Running,
+        DeployStageState.Running or DeployStageState.NotRun or DeployStageState.Succeeded
+            or DeployStageState.Failed or DeployStageState.Canceled or null => StatusKind.Running,
     };
 }
 
@@ -175,7 +172,6 @@ public sealed class EnvironmentChangeRow
             ChangeStatus.OtherRepository => "other repo",
             ChangeStatus.ReadFailed => "unread",
             ChangeStatus.NotRead => "not read",
-            _ => string.Empty,
         };
     }
 
@@ -206,7 +202,6 @@ public sealed class EnvironmentChangeRow
             ChangeStatus.OtherRepository => "not in the versioned repository: what is deployed is not built from it",
             ChangeStatus.ReadFailed => $"could not be read: {change.Error}",
             ChangeStatus.NotRead => "not read",
-            _ => string.Empty,
         };
     }
 
@@ -234,7 +229,7 @@ public sealed class EnvironmentChangeRow
                 $"Not known for {run.Environment}: the runs read do not say what runs there. {WorkItemEnvironmentsRule.DeploymentText(coming)}, {DeploymentPresenter.InFlightText(coming)}, contains it.",
             EnvironmentCellState.Coming when cell.Incoming is { } incoming =>
                 $"Not on {run.Environment} yet: {run.Label} does not contain it, but {WorkItemEnvironmentsRule.DeploymentText(incoming)}, {DeploymentPresenter.InFlightAside(incoming)}, does.",
-            _ => $"Not known for {run.Environment} ({run.Label}): the check could not be made.",
+            EnvironmentCellState.Coming or EnvironmentCellState.Unknown => $"Not known for {run.Environment} ({run.Label}): the check could not be made.",
         };
         return result.IsPort && cell.State != EnvironmentCellState.In
             ? $"{text} A port to {result.Branch.Name}: it goes out with {(result.FirstVersion ?? result.Expected?.Version ?? "the next minor version")}; the fix it ports counts on its own."
@@ -516,7 +511,7 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
             { State: EnvironmentPresence.On } on when WorkItemEnvironmentsRule.SinceText(on) is { Length: > 0 } since => $"{text} The item is on it {since}.",
             { State: EnvironmentPresence.Pending, Open: { } open } => $"{text} What is merged into {summary.Branch} is there; {string.Join(", ", open)} is still open.",
             { State: EnvironmentPresence.Unknown, Unchecked: { Count: > 0 } reasons } => $"{text} Not known: {string.Join("; ", reasons)}.",
-            _ => text,
+            { State: EnvironmentPresence.On or EnvironmentPresence.Pending or EnvironmentPresence.Partly or EnvironmentPresence.Off or EnvironmentPresence.Unknown } or null => text,
         };
     }
 
@@ -527,7 +522,7 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
         EnvironmentPresence.Partly => $"partly {summary.In.ToString(CultureInfo.InvariantCulture)}/{summary.Of.ToString(CultureInfo.InvariantCulture)}",
         EnvironmentPresence.Off => "off",
         EnvironmentPresence.Unknown => "not known",
-        _ => string.Empty,
+        null => string.Empty,
     };
 
     private static bool IsLeftOut(Shared.Settings.AppSettings settings, ProjectKey project) =>
