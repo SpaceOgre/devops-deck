@@ -16,6 +16,7 @@ Optional, and what you miss without it:
 - **Graph**: read. Without it you see initials instead of pictures.
 - **Test Management**: read. Without it there are no test results or coverage.
 - **Wiki**: read. Without it there is no Wiki page, and the search finds no wiki pages.
+- **Variable Groups**: read. Without it the Pipelines page has no Library tab.
 - **Code for tag messages**: Code: read, write & manage, in place of read and write. Only a message on a new tag needs it, and it also lets the token create and manage repositories. Without it a new tag has no message.
 
 Microsoft is retiring tokens made for all organisations. Make one for yours only.

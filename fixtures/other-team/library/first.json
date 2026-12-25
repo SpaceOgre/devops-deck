@@ -1,0 +1,43 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 31,
+      "type": "Vsts",
+      "name": "Close the month",
+      "description": "",
+      "isShared": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "createdOn": "2026-03-02T09:00:00Z",
+      "modifiedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "modifiedOn": "2026-12-10T15:20:00Z",
+      "variables": {
+        "rounding": {
+          "value": "half-even"
+        },
+        "archive_url": {
+          "value": "https://archive.example.com/billing"
+        }
+      },
+      "variableGroupProjectReferences": [
+        {
+          "projectReference": {
+            "id": "5a3c1e00-0000-4000-8000-000000000112",
+            "name": "Billing Engine"
+          },
+          "name": "Close the month"
+        }
+      ]
+    }
+  ]
+}

@@ -64,6 +64,10 @@ public static class TokenScopes
         "Wiki", "Read", "the wiki's pages and their search",
         "no Wiki page, and the search finds no wiki pages.", "The wiki", IsOptional: true);
 
+    public static TokenScope VariableGroups { get; } = new(
+        "Variable Groups", "Read", "the variable groups of the project's Library",
+        "no Library tab on the Pipelines page.", "The Library", IsOptional: true);
+
     /// <summary>Every scope, the needed ones first.</summary>
     /// <summary>
     /// The wider Code scope, for one thing only: a message on a new tag. It holds everything of <see cref="Code"/>, and more
@@ -75,5 +79,5 @@ public static class TokenScopes
     { OnPage = "Code" };
 
     public static IReadOnlyList<TokenScope> All { get; } =
-        [Code, Build, WorkItems, ProjectAndTeam, PipelineResources, Identity, Graph, TestManagement, Wiki, TagMessages];
+        [Code, Build, WorkItems, ProjectAndTeam, PipelineResources, Identity, Graph, TestManagement, Wiki, VariableGroups, TagMessages];
 }

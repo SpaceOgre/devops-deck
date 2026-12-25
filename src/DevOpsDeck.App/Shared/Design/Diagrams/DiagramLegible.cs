@@ -11,8 +11,8 @@ internal static class DiagramLegible
     // How far something may reach into the space of a word: letters seldom fill it.
     private const double Slack = 2;
 
-    // Pale lines that the library lets run behind words: from a person down, and up from a date.
-    private static readonly string[] _behind = ["lifeline", "drop-line", "gantt-axis"];
+    // What is pale and runs behind words: lines up from a date, and the edge of a box around some of a sequence.
+    private static readonly string[] _behind = ["drop-line", "gantt-axis", "actor-box"];
 
     private static readonly string[] _links = ["edge", "class-relationship", "er-relationship", "req-relation"];
 

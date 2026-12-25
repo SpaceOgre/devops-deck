@@ -13,6 +13,22 @@ public sealed record OtherChange(string Field, string Name, string Before, strin
 {
     public bool IsText => Lines.Count > 0;
 
+    /// <summary>Who changed the item to <paramref name="theirs"/>, and what the form does about it.</summary>
+    /// <param name="theirs">The item as it is now.</param>
+    /// <param name="me">The signed-in person's unique name, or null.</param>
+    /// <param name="isOtherType">Its type changed too.</param>
+    /// <param name="count">How many fields differ.</param>
+    public static string InWords(EditedItem theirs, string? me, bool isOtherType, int count)
+    {
+        ArgumentNullException.ThrowIfNull(theirs);
+        var by = theirs.Read.GetIdentity(WorkItem.ChangedByField);
+        var mine = by?.UniqueName is { } name && string.Equals(name, me, StringComparison.OrdinalIgnoreCase);
+        var who = by is null ? string.Empty : mine ? "The last change is your own, made elsewhere. " : $"The last change is by {by.DisplayName ?? by.UniqueName}. ";
+        return who + (isOtherType ? $"Its type is now {theirs.Type}: cancel and choose Edit again, your text is kept."
+            : count == 0 ? "No field differs, so it may be a comment."
+            : "Nothing is saved before you have seen it.");
+    }
+
     // What Azure DevOps writes itself with every change, or works out from another field listed beside it.
     private static readonly HashSet<string> _own = new(StringComparer.OrdinalIgnoreCase)
     {

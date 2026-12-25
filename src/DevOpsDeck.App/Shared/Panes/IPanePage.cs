@@ -92,6 +92,9 @@ public interface IPaneLinks
     /// <summary>How many links there are; 0 when none.</summary>
     int Count { get; }
 
+    /// <summary>What one of them is, in a notice: <c>link</c>.</summary>
+    string Noun => "link";
+
     /// <summary>Moves the cursor by <paramref name="delta"/> links (from none: down to the first, up to the last); false without links.</summary>
     bool Move(int delta);
 

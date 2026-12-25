@@ -375,6 +375,42 @@ public sealed class AdoHttp
             cancellationToken,
             retryUnavailable: false);
 
+    /// <summary>
+    /// POSTs a file's bytes (<c>application/octet-stream</c>), as <see cref="PostOnceAsync"/>: never sent again after a 503,
+    /// nor to where a redirect points, which can be another host.
+    /// </summary>
+    /// <param name="path">Where to, with the file's name in it when the service wants it there.</param>
+    /// <param name="shownPath">The path an error and the log name instead, without the file's name.</param>
+    /// <param name="body">The bytes, sent as they are.</param>
+    /// <param name="resultType">What the answer is read as.</param>
+    /// <param name="query">The query, or null.</param>
+    /// <param name="cancellationToken">Stops it.</param>
+    public async Task<TResult> PostBytesOnceAsync<TResult>(
+        string path,
+        string shownPath,
+        ReadOnlyMemory<byte> body,
+        JsonTypeInfo<TResult> resultType,
+        AdoQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(resultType);
+        ArgumentException.ThrowIfNullOrWhiteSpace(shownPath);
+        var named = $"POST {shownPath.TrimStart('/')}";
+        var response = await SendAsync(
+            HttpMethod.Post,
+            path,
+            query,
+            null,
+            () => new ReadOnlyMemoryContent(body) { Headers = { ContentType = new MediaTypeHeaderValue(BytesMediaType) } },
+            (message, requestPath, ct) => ReadAsync(message, resultType, requestPath, ct),
+            JsonMediaType,
+            cancellationToken,
+            retryUnavailable: false,
+            named,
+            followRedirects: false).ConfigureAwait(false);
+        return response.Value!;
+    }
+
     private async Task<TResult> SendOnceAsync<TResult>(
         HttpMethod method, string path, Func<HttpContent> body, JsonTypeInfo<TResult> resultType, CancellationToken cancellationToken)
     {
@@ -988,11 +1024,13 @@ public sealed class AdoHttp
         Func<HttpResponseMessage, string, CancellationToken, Task<Response<T>>> read,
         string accept,
         CancellationToken cancellationToken,
-        bool retryUnavailable = true)
+        bool retryUnavailable = true,
+        string? shownRequest = null,
+        bool followRedirects = true)
     {
         try
         {
-            return await SendCoreAsync(method, path, query, apiVersion, body, read, accept, retryUnavailable, cancellationToken).ConfigureAwait(false);
+            return await SendCoreAsync(method, path, query, apiVersion, body, read, accept, retryUnavailable, shownRequest, followRedirects, cancellationToken).ConfigureAwait(false);
         }
         catch (AdoApiException ex) when (Reported(ex))
         {
@@ -1024,10 +1062,12 @@ public sealed class AdoHttp
         Func<HttpResponseMessage, string, CancellationToken, Task<Response<T>>> read,
         string accept,
         bool retryUnavailable,
+        string? shownRequest,
+        bool followRedirects,
         CancellationToken cancellationToken)
     {
         var uri = BuildUri(path, query, apiVersion);
-        var requestPath = $"{method.Method} {path.TrimStart('/')}";
+        var requestPath = shownRequest ?? $"{method.Method} {path.TrimStart('/')}";
 
         for (var attempt = 0; ; attempt++)
         {
@@ -1037,6 +1077,7 @@ public sealed class AdoHttp
                 VersionPolicy = _http.DefaultVersionPolicy,
                 Content = body?.Invoke(),
             };
+            request.Options.Set(_noRedirects, !followRedirects);
             request.Headers.Authorization = await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
             request.Headers.UserAgent.Add(_userAgent);
@@ -1081,6 +1122,11 @@ public sealed class AdoHttp
 
                     await _options.Delay(wait, cancellationToken).ConfigureAwait(false);
                     continue;
+                }
+
+                if (!followRedirects && (int)response.StatusCode is >= 300 and < 400)
+                {
+                    throw Redirected(response, requestPath);
                 }
 
                 try
@@ -1304,6 +1350,20 @@ public sealed class AdoHttp
         {
             return null;
         }
+    }
+
+    // A request that follows no redirect: one to the sign-in page says what following it would have shown.
+    private static AdoApiException Redirected(HttpResponseMessage response, string requestPath)
+    {
+        var to = response.Headers.Location is { } location ? location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString.Split('?', '#')[0] : string.Empty;
+        return to.Split('/').Contains("_signin", StringComparer.OrdinalIgnoreCase)
+            ? SignInRequired(response.StatusCode, requestPath)
+            : new AdoApiException(
+                AdoErrorKind.Unexpected,
+                $"Azure DevOps answered with a redirect (HTTP {(int)response.StatusCode}), which is not followed here.",
+                response.StatusCode,
+                requestPath)
+            { IsRedirectNotFollowed = true };
     }
 
     private static AdoApiException SignInRequired(HttpStatusCode status, string requestPath) =>

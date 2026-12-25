@@ -29,6 +29,11 @@ internal sealed class DiagramPlaces
     private readonly List<(string Name, Box Box)> _groups = [];
     private readonly List<PlacedTask> _tasks = [];
     private readonly Dictionary<XElement, List<double>> _splits = [];
+    private readonly Dictionary<XElement, List<(double Y, string Words)>> _headings = [];
+    private readonly List<(XElement Owner, List<DiagramPoint> Points)> _messages = [];
+    private readonly List<(string? Actor, Box Box)> _lives = [];
+    private readonly List<(string? Actor, Box Box)> _bars = [];
+    private readonly List<(string Title, Box Box)> _around = [];
     private readonly DiagramFacts _facts = new();
     private bool _isWrong;
 
@@ -43,7 +48,7 @@ internal sealed class DiagramPlaces
 
     private DiagramPlaces(IReadOnlyList<PlacedShape> shapes)
     {
-        foreach (var owned in shapes.Where(s => !Is(s.From, "drop-line") && !Is(s.From, "lifeline")).GroupBy(s => Owner(s.From)))
+        foreach (var owned in shapes.Where(s => !Is(s.From, "drop-line")).GroupBy(s => Owner(s.From)))
         {
             Take(owned.Key, [.. owned]);
         }
@@ -57,6 +62,8 @@ internal sealed class DiagramPlaces
         places.Edges();
         places.Members();
         places.Order();
+        places.Reaches();
+        places.Standing();
         places.Lanes();
         places.Columns();
         places.Dates();
@@ -133,10 +140,11 @@ internal sealed class DiagramPlaces
         switch (kind)
         {
             case "message":
-                // Its line, and its words in their frame.
+                // Its line, and its words above it.
                 var line = shapes.Where(s => s.From.Name.LocalName is "line" or "polyline" or "path").Select(s => Box.Of(s.Shape)).Aggregate(Box.With);
                 _items.Add(new(kind, owner, line, words, false));
-                _items.AddRange(boxes.Where(b => b.From.Name.LocalName == "rect").Select(b => new Item(kind, owner, b.Box, words, true)));
+                _items.AddRange(boxes.Where(b => b.From.Name.LocalName == "text" && b.From.Parent == owner).Select(b => new Item(kind, owner, b.Box, words, true)));
+                _messages.Add((owner, [.. shapes.Where(s => s.From.Name.LocalName == "polyline").SelectMany(s => ((DiagramOutline)s.Shape).Points.Select(p => new DiagramPoint(p.X + ((DiagramOutline)s.Shape).Offset.X, p.Y + ((DiagramOutline)s.Shape).Offset.Y)))]));
                 break;
             case "edge-label" or "commit" or "gantt-task" or "gitgraph-branch" or "diagram-title":
                 // Things beside each other: words are in their frame, if they have one.
@@ -156,6 +164,7 @@ internal sealed class DiagramPlaces
                 if (kind == "block")
                 {
                     _splits[owner] = [.. shapes.Where(s => s.From.Name.LocalName == "line").Select(s => Box.Of(s.Shape).Top)];
+                    _headings[owner] = [.. shapes.Where(s => s.Shape is DiagramWords).Select(s => (Box.Of(s.Shape).Middle.Y, DiagramText.Drawn(((DiagramWords)s.Shape).Text)))];
                 }
 
                 if (kind == "note" && shapes.FirstOrDefault(s => s.From.Name.LocalName == "line").Shape is DiagramOutline { Points: [.., var end] } tie)
@@ -179,6 +188,14 @@ internal sealed class DiagramPlaces
             if (_lines.Any(l => Is(from, l)) || Is(from, "gitgraph-link"))
             {
                 _edges.Add(new(_lines.FirstOrDefault(l => Is(from, l)) ?? "gitgraph-link", from, [.. outline.Points.Select(p => new DiagramPoint(p.X + outline.Offset.X, p.Y + outline.Offset.Y))], outline.Pen?.Dashes.Count > 0));
+            }
+            else if (Is(from, "lifeline") || Is(from, "activation"))
+            {
+                (Is(from, "lifeline") ? _lives : _bars).Add((Data(from, "actor"), box));
+            }
+            else if (from.Parent is { } around && Is(around, "actor-box"))
+            {
+                _around.Add((string.Concat(around.Elements().Where(e => e.Name.LocalName == "text").Select(t => DiagramText.Drawn(t.Value))), box));
             }
             else if (from.Name.LocalName == "rect" && from.Parent is { } group && Is(group, "subgraph"))
             {
@@ -322,7 +339,7 @@ internal sealed class DiagramPlaces
             steps.Add((box.Top, box.Bottom, "message " + message.First().Words));
         }
 
-        if (steps.Count == 0)
+        if (_lives.Count == 0)
         {
             return;
         }
@@ -330,17 +347,15 @@ internal sealed class DiagramPlaces
         steps.AddRange(_items.Where(i => i.Kind == "note").Select(i => (i.Box.Top, i.Box.Bottom, "note " + i.Words)));
         foreach (var block in _items.Where(i => i.Kind == "block"))
         {
-            var words = block.Owner.Elements().Where(e => e.Name.LocalName == "text").Select(t => DiagramText.Drawn(t.Value)).ToList();
+            // After its type, a heading is that of the part it stands in.
             var parts = _splits[block.Owner];
             var type = Data(block.Owner, "type");
-            var heads = words.Skip(1).ToList();
-
-            // Only as many headings as there are parts can be told apart.
-            var hasFirst = heads.Count > parts.Count;
-            steps.Add((block.Box.Top, block.Box.Top + 20, $"{type} {(hasFirst ? heads[0] : null)}"));
-            Refuse(heads.Count != parts.Count + 1 && heads.Count > 0 && parts.Count > 0);
-            steps.AddRange(parts.Select((y, i) => (y, y + 20, $"part {heads.ElementAtOrDefault(i + 1)}")));
+            var heads = _headings[block.Owner].Skip(type == "rect" ? 0 : 1).ToList();
+            steps.Add((block.Box.Top, block.Box.Top + 20, $"{type} {Heading(double.MinValue, parts.FirstOrDefault(double.MaxValue))}"));
+            steps.AddRange(parts.Select((y, i) => (y, y + 20, $"part {Heading(y, parts.ElementAtOrDefault(i + 1) is > 0 and var next ? next : double.MaxValue)}")));
             steps.Add((block.Box.Bottom, block.Box.Bottom, "end"));
+
+            string Heading(double top, double bottom) => string.Concat(heads.Where(h => h.Y > top && h.Y < bottom).Select(h => h.Words));
         }
 
         steps = [.. steps.OrderBy(s => s.Top).ThenBy(s => s.Bottom)];
@@ -353,10 +368,61 @@ internal sealed class DiagramPlaces
         // Inside a block is also between its sides.
         foreach (var block in _items.Where(i => i.Kind == "block").Select(i => i.Box))
         {
-            Refuse(_items.Exists(i => i.Kind is "note" or "message" && i.IsAlone && i.Box.Top > block.Top && i.Box.Bottom < block.Bottom + Slack && !block.Holds(i.Box)));
+            Refuse(_items.Exists(i => i.Kind is "note" or "message" && i.Box.Top > block.Top && i.Box.Bottom < block.Bottom + Slack && !block.Holds(i.Box)));
         }
 
         _facts.Add("order", InOrder(steps.Select(s => s.What)));
+    }
+
+    // A message starts and ends at the line of whom it names, where that line is: at its edge if there is a bar on it, or at the
+    // head of one that comes in with it. One that does not is a fact that the text does not say.
+    private void Reaches()
+    {
+        foreach (var (owner, points) in _messages)
+        {
+            foreach (var (point, actor) in ((DiagramPoint, string?)[])[(points[0], Data(owner, "from")), (points[^1], Data(owner, "to"))])
+            {
+                if (!_items.Exists(i => i.Kind == "actor" && Data(i.Owner, "id") == actor && i.Box.IsAtEdge(point)) && !IsOnLine(actor, point))
+                {
+                    _facts.Add("a message beside its line", actor);
+                }
+            }
+        }
+
+        bool IsOnLine(string? actor, DiagramPoint point)
+        {
+            var bars = _bars.Where(b => b.Actor == actor && point.Y >= b.Box.Top - Slack && point.Y <= b.Box.Bottom + Slack).Select(b => b.Box).ToList();
+            return _lives.Exists(l => l.Actor == actor && point.Y >= l.Box.Top - Slack && point.Y <= l.Box.Bottom + Slack
+                && (Math.Abs(l.Box.Left - point.X) <= Slack ? bars.Count == 0 : bars.Exists(b => Math.Min(Math.Abs(b.Left - point.X), Math.Abs(b.Right - point.X)) <= Slack)));
+        }
+    }
+
+    // Who takes part stands from the left in the order of the text, over their own line, and in the box the text puts them in.
+    private void Standing()
+    {
+        if (_lives.Count == 0)
+        {
+            return;
+        }
+
+        var heads = _items.Where(i => i.Kind == "actor").ToList();
+        _facts.Add("columns", heads.OrderBy(h => h.Box.Middle.X).Select(h => Data(h.Owner, "id")).Distinct());
+        foreach (var head in heads)
+        {
+            var id = Data(head.Owner, "id");
+            Refuse(!_lives.Exists(l => l.Actor == id && Math.Abs(l.Box.Left - head.Box.Middle.X) <= Slack && (Math.Abs(l.Box.Top - head.Box.Bottom) <= Slack || Math.Abs(l.Box.Bottom - head.Box.Top) <= Slack)));
+            if (!Is(head.Owner, "actor-bottom") && _around.Find(a => a.Box.Overlaps(head.Box)) is { Box: { } box, Title: var title })
+            {
+                _facts.Add("in", id, title);
+                Refuse(!box.Holds(head.Box));
+            }
+        }
+
+        // The bars of one stand on its line.
+        foreach (var (actor, bar) in _bars)
+        {
+            Refuse(!_lives.Exists(l => l.Actor == actor && l.Box.Left >= bar.Left - Slack - (SequenceColumns.HalfBar * _bars.Count) && l.Box.Left <= bar.Right + Slack && l.Box.Top <= bar.Top + Slack && l.Box.Bottom >= bar.Bottom - Slack));
+        }
     }
 
     /// <summary>The steps of a sequence to compare: of notes that follow each other, none is before the other.</summary>

@@ -55,6 +55,7 @@ with an error naming the path, so a missing fixture is never silent.
   request attachment), one ending in `.txt` as `text/plain` (a job log), one ending in `.blob` as its bytes with
   `application/octet-stream` (a file's content for the diff viewer; `.gitattributes` marks `*.blob` binary so line
   endings and byte order marks stay as written); any other file as JSON.
+- `*` ends [an upload's path](images.md#fixtures-and---action).
 - `"now"` (an ISO 8601 time) fixes the clock: fixture mode gives the app a `FixtureClock` (`Shell/Fixtures/`) that
   starts there and runs on at the real pace, used by the sync engine and `AppServices.Time`, so everything clock-driven
   (pull request ages, sprint phases, days left, work item ages, "Updated" times) looks the same whatever day the
@@ -173,6 +174,7 @@ seldom touch the same line.
 - **Connect**: `connect` (Next or Check it, never the last button), `connect:address:<text>`, `connect:step:1|2|3` (fixture
   mode: with the address typed, or `fabrikam-other`), `another-organisation` (step 1 again) and `import-profile`.
 - **Any page, dialog and pane**: `preview` in an open reply or comment dialog (Write/Preview, as Ctrl+Shift+P),
+  [`add-image:<path>`](images.md#fixtures-and---action),
   `save-draft`, `publish-drafts`, `show-drafts` ([drafts](draft-comments.md#publishing)),
   `mention-suggest` (in a pull request comment or reply: the list of people for the `@` at the end of the typed text,
   so `reply,comment:Hi @ro,mention-suggest`) and `mention-pick[:<name>]` (inserts the selected person, or the one named),
@@ -217,17 +219,18 @@ seldom touch the same line.
   `clear-filters`, and the pull request pane's own actions.
 - **The Sprints page**: `scope:everyone|mine`, `filter:<field>=<value>` (`sprint`, `assignee` (`Unassigned` for none),
   `type`, `state`, `text`; an empty value removes it), `clear-filters`, `show-filters` and `select-work-item[:id]`.
-- **The Releases page** ([new tag](tags.md#fixtures)): `select-version[:<name>]` (the first row, or that version: `select-version:v2.8.0`, a next one
-  too, `select-version:v2.9.0`), `show-earlier-sprint` and `show-later-sprint` (one sprint more, as the page's
-  buttons; false when there is none), then `open`, `copy-id` and `copy-link`.
+- **The Releases page** ([new tag](tags.md#fixtures)): `select-version[:<name>]` (the first row, or that version:
+  `select-version:v2.8.0`), `show-earlier-sprint` and `show-later-sprint` (one sprint more;
+  false when there is none), then `open`, `copy-id` and `copy-link`.
 - **The Pipelines page**: `select-run:<id>`, `select-failed-run`, `scope:mine` or `scope:everyone`, `window:7|30|90`,
   `hide-pipeline:<name or id>`, `show-pipeline:<name or id>`, `hide-selected-pipeline`, `show-all-pipelines`,
-  `pick-pipelines` (opens the pipelines picker), `show-more`, `filter:<field>=<value>` (`pipeline` (only that one, in
+  `pick-pipelines`, `show-more`, `filter:<field>=<value>` (`pipeline` (only that one, in
   memory), `branch`, `requested-by`, `result=succeeded|failed|cancelled|partially-succeeded|running|waiting`,
-  `reason=manual|ci|pull-request|schedule`, `text`; an empty value removes it), `clear-filters` and `show-filters`.
-  `view:pipelines` and `view:runs` switch the view (remembered); in the Pipelines view: `select-pipeline:<id>`,
+  `reason=manual|ci|pull-request|schedule`, `text`), `clear-filters` and `show-filters`.
+  `view:pipelines` and `view:runs` switch the view; in the Pipelines view: `select-pipeline:<id>`,
   `filter:text=<text>`, `clear-filters`, `run-pipeline:<id>` (selects it and opens Run new), `pipeline-run-new` and
-  `pipeline-open`.
+  `pipeline-open`. In `view:library`: `select-group:<id>`, `select-variable:<name>`, `filter:text=<text>`,
+  `copy-value`, `copy-lines`.
 - **The Deployments page**: `select-target[:<app>/<environment>]` (the first target, or that one), `select-approval`,
   `show-new-items`, `select-superseded-approval`, `show-other-approvals`, `hide-other-approvals`, `select-other-approval[:<n>]` (opens
   "Waiting for others" and selects its first or nth row; then `approve-deployment` or `reject-deployment`),
@@ -417,6 +420,7 @@ publish/win-x64/DevOpsDeck.exe --fixtures fixtures/default --view pipelines --ac
 publish/win-x64/DevOpsDeck.exe --fixtures fixtures/default --view pipelines --action select-run:9142 --theme dark --screenshot artifacts/screenshots/pipelines-failed-dark.png
 publish/win-x64/DevOpsDeck.exe --fixtures fixtures/default --view pipelines --action "view:pipelines,select-pipeline:41" --theme dark --screenshot artifacts/screenshots/pipelines-view-dark.png
 publish/win-x64/DevOpsDeck.exe --fixtures fixtures/default --view pipelines --action "view:pipelines,select-pipeline:50" --theme light --screenshot artifacts/screenshots/pipelines-view-deploy-light.png
+publish/win-x64/DevOpsDeck.exe --fixtures fixtures/default --view pipelines --action "view:library,select-group:18" --theme dark --screenshot artifacts/screenshots/library-dark.png
 publish/win-x64/DevOpsDeck.exe --fixtures fixtures/default --view pipelines --action window:30,pick-pipelines --theme dark --screenshot artifacts/screenshots/pipelines-picker-dark.png
 publish/win-x64/DevOpsDeck.exe --fixtures fixtures/default --view pipelines --action "window:30,hide-pipeline:orders-api Merge queue" --theme dark --screenshot artifacts/screenshots/pipelines-hidden-dark.png
 publish/win-x64/DevOpsDeck.exe --fixtures fixtures/default --view pipelines --action window:30 --theme dark --full-height --screenshot artifacts/screenshots/pipelines-show-more-dark.png

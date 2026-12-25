@@ -27,6 +27,9 @@ public sealed class MessageDraft(Func<DraftText, string> save)
     /// <summary>Told what was sent once Azure DevOps took it: a draft with the same text did not become that comment.</summary>
     public Action<string>? Sent { get; init; }
 
+    /// <summary>Whether the dialog opens again with the text after this failure, so nothing has to be kept.</summary>
+    internal Func<Exception, bool>? ComesBack { get; set; }
+
     /// <summary>What was typed when the dialog was confirmed.</summary>
     internal DraftText? Typed { get; set; }
 }

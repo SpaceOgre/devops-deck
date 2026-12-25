@@ -162,13 +162,13 @@ public class PageViewTabsTests
                 .Select(t => ControlAutomationPeer.CreatePeerForElement(t))
                 .Select(p => (Type: p.GetAutomationControlType(), Name: p.GetName(), p.GetProvider<ISelectionItemProvider>()?.IsSelected))
                 .ToList();
-            if (!heard.SequenceEqual([(AutomationControlType.TabItem, "Runs", true), (AutomationControlType.TabItem, "Pipelines, 4 not sent", false)]))
+            if (!heard.SequenceEqual([(AutomationControlType.TabItem, "Runs", true), (AutomationControlType.TabItem, "Pipelines, 4 not sent", false), (AutomationControlType.TabItem, "Library", false)]))
             {
                 found.Add("the tabs are " + string.Join("; ", heard));
             }
 
             var tips = Tabs(window).Select(t => ToolTip.GetTip(t) as string).ToList();
-            if (!tips.SequenceEqual(["Runs (Ctrl+1)", "Pipelines: 4 not sent (Ctrl+2)"]))
+            if (!tips.SequenceEqual(["Runs (Ctrl+1)", "Pipelines: 4 not sent (Ctrl+2)", "Library (Ctrl+3)"]))
             {
                 found.Add("the tooltips are " + string.Join("; ", tips));
             }

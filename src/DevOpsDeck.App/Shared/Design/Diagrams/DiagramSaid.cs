@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace DevOpsDeck.App.Shared.Design.Diagrams;
 
@@ -36,6 +37,9 @@ internal abstract class DiagramSaid
 
     /// <summary>Hands the statement on, in the form the drawing library takes.</summary>
     public virtual void Keep(KeptStatements kept, string line, Match statement, bool isOutermost) => kept.Add(line, statement, isOutermost);
+
+    /// <summary>The drawing of a kind the app places itself, in the form the library writes, or null for one the library places.</summary>
+    public virtual XElement? Draw(DiagramColours colours) => null;
 
     /// <summary>Adds what is known only when all is read.</summary>
     public virtual void End()

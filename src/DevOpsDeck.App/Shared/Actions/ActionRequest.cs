@@ -3,6 +3,7 @@ using System.Text.Json.Serialization.Metadata;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Drafts;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.AzureDevOps;
 
@@ -227,6 +228,10 @@ public sealed record ActionRequest(
     public ActionRequest WithMentions(MentionLookup? mentions) =>
         Comment is { } comment && mentions is not null ? this with { Comment = comment with { Mentions = mentions } } : this;
 
+    /// <summary>This request with images taken in its message (<see cref="ActionComment.Images"/>).</summary>
+    public ActionRequest WithImages(ImageTarget images) =>
+        Comment is { } comment ? this with { Comment = comment with { Images = images } } : this;
+
     /// <summary>
     /// This request with "Save as draft" in its dialog. A send that fails keeps the text with <see cref="MessageDraft.Keep"/>
     /// before the failure is said, so what was typed is never lost.
@@ -250,7 +255,7 @@ public sealed record ActionRequest(
                 draft.Sent?.Invoke(text);
                 throw;
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException && draft.Keep is not null)
+            catch (Exception ex) when (ex is not OutOfMemoryException && draft.Keep is not null && draft.ComesBack?.Invoke(ex) != true)
             {
                 var failure = ex as AdoApiException;
                 var kept = draft.Keep(draft.Typed ?? new DraftText(text, []), text, ex);
@@ -494,6 +499,9 @@ public sealed record ActionComment(
     /// request comment). Null: typing <c>@</c> does nothing.
     /// </summary>
     public MentionLookup? Mentions { get; init; }
+
+    /// <summary>Where images added to the message are uploaded, once it is confirmed and before it is sent; null: it takes none.</summary>
+    public ImageTarget? Images { get; init; }
 
     /// <summary>Lets the dialog keep the message on this computer ("Save as draft"); null: it can only be sent.</summary>
     public MessageDraft? Draft { get; init; }

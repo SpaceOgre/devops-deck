@@ -7,8 +7,8 @@ using Mermaider.Models;
 namespace DevOpsDeck.App.Shared.Design.Diagrams;
 
 /// <summary>
-/// Draws a diagram's text: checks it (<see cref="DiagramSource"/>), lets the drawing library place its parts, and reads the
-/// result into shapes (<see cref="DiagramSvg"/>). One at a time and off the UI thread, within fixed limits. Nothing is read
+/// Draws a diagram's text: checks it (<see cref="DiagramSource"/>), lets the drawing library place its parts, or places those of
+/// a sequence itself (<see cref="SequenceLayout"/>), and reads the result into shapes (<see cref="DiagramSvg"/>). One at a time and off the UI thread, within fixed limits. Nothing is read
 /// from a host or a file, nothing is stored on disk and nothing is logged.
 /// </summary>
 internal static class DiagramDrawing
@@ -141,9 +141,14 @@ internal static class DiagramDrawing
             : new(new DiagramPicture(source.Kind, source.Title, source.Lacks, width, height, [.. shapes.Select(s => s.Shape)]), null);
     }
 
-    /// <summary>What the drawing library makes of a text that was read, with its sizes put right.</summary>
+    /// <summary>What the drawing library makes of a text that was read, with its sizes put right, or what the app does itself.</summary>
     internal static async Task<XElement> PlaceAsync(DiagramSource source, DiagramColours colours, TimeSpan deadline, CancellationToken cancellationToken)
     {
+        if (source.Draw(colours) is { } own)
+        {
+            return own;
+        }
+
         using var svg = new MemoryStream();
         await MermaidRenderer.RenderSvgAsync(source.Text, svg, OptionsFor(DiagramStatements.All.First(s => s.Name == source.Kind).Type, colours, deadline), cancellationToken);
         svg.Position = 0;

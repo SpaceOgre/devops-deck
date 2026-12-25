@@ -86,6 +86,19 @@ public partial class PipelinesView : UserControl
 
             e.Handled = true;
         }
+        else if (e.Key == Key.Escape && e.Source == LibrarySearchBox)
+        {
+            if (Page?.Library.Detail.Selection.Selected is { } group)
+            {
+                ListKeyboard.FocusRow(this, group);
+            }
+            else
+            {
+                Focus();
+            }
+
+            e.Handled = true;
+        }
         else if (e.Key == Key.Escape && e.Source == SearchBox)
         {
             if (Page?.Panel.Detail.Selection.Selected is { } row)
@@ -113,7 +126,7 @@ public partial class PipelinesView : UserControl
 
     private void FocusSearch()
     {
-        var box = Page?.IsPipelinesView == true ? PipelineSearchBox : SearchBox;
+        var box = Page?.IsLibraryView == true ? LibrarySearchBox : Page?.IsPipelinesView == true ? PipelineSearchBox : SearchBox;
         box.Focus(NavigationMethod.Tab);
         box.SelectAll();
     }

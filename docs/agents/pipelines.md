@@ -1,6 +1,6 @@
 # Pipelines guide
 
-My pipeline runs on home, a run's pane and its stages, the Pipelines page with its two views, and Run new. The root
+My pipeline runs on home, a run's pane and its stages, the Pipelines page with its views, and Run new. The root
 [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 
 | You touch | Read also |
@@ -140,7 +140,8 @@ it old runs keep their old stages.
 
 ## Pipelines page
 
-Two views, tabs in the title's place ([Page views](shell-and-panes.md#page-views)), each with its own selection.
+Three views, tabs in the title's place ([Page views](shell-and-panes.md#page-views)), each with its own selection: Runs,
+Pipelines and [Library](library.md).
 **Only the shown view holds its lease.** While a view waits for its list again, nothing is emptied or selected anew
 (`PipelineListPanel.Apply`). An item opens beside as on every pane page.
 
