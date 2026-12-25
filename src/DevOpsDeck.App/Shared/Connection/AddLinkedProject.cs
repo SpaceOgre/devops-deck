@@ -44,7 +44,7 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
             ItemAddressKind.WorkItem => $"#{id}",
             ItemAddressKind.PullRequest => $"!{id}",
             ItemAddressKind.PipelineRun => $"run {id}",
-            _ => null,
+            ItemAddressKind.Commit or ItemAddressKind.Pipeline or ItemAddressKind.WikiPage or ItemAddressKind.Page => null,
         };
         if (what is null)
         {

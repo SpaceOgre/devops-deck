@@ -204,10 +204,11 @@ public abstract partial class ActionForm : ObservableObject
             : State switch
             {
                 DryRunState.Checking => $"The dry run is running; {ConfirmWord} enables once Azure DevOps accepts it.",
-                DryRunState.Refused when _wasNotAnswered => "The check did not go through, so nothing can be sent. Check again.",
-                DryRunState.Refused => "Azure DevOps refused the dry run, so nothing can be sent. Change the choices and check again.",
+                DryRunState.Refused => _wasNotAnswered
+                    ? "The check did not go through, so nothing can be sent. Check again."
+                    : "Azure DevOps refused the dry run, so nothing can be sent. Change the choices and check again.",
                 DryRunState.Changed => $"The choices changed since the dry run: check again before {ConfirmWord} enables.",
-                _ => $"{DryRunText} first: {ConfirmWord} enables once Azure DevOps accepts exactly these choices.",
+                DryRunState.NotChecked or DryRunState.Passed => $"{DryRunText} first: {ConfirmWord} enables once Azure DevOps accepts exactly these choices.",
             });
 
     /// <summary>What the toast says once sent (the run started); the form sets it in <see cref="SendCoreAsync"/>.</summary>

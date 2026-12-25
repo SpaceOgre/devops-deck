@@ -337,31 +337,31 @@ public static class PaneKeys
             case (Key.Escape, KeyModifiers.None):
                 return focused switch
                 {
-                    Pane.Detail when inMain => new KeyRoute(KeyRouteKind.BackFromMain, Name: BackName),
-
                     // The list hidden: Esc stays (an open diff still closes first) and says how to bring the list back.
-                    Pane.Detail when map.NoList => KeyRoute.None,
-                    Pane.Detail when listHidden => Focus(Pane.Detail) with { Name = BackName, Notice = ListHiddenNotice("Esc") },
-                    Pane.Detail => Focus(Pane.List) with { Name = BackName },
+                    Pane.Detail => inMain ? new KeyRoute(KeyRouteKind.BackFromMain, Name: BackName)
+                        : map.NoList ? KeyRoute.None
+                        : listHidden ? Focus(Pane.Detail) with { Name = BackName, Notice = ListHiddenNotice("Esc") }
+                        : Focus(Pane.List) with { Name = BackName },
                     Pane.Side => Focus(SideBack(side!.ReturnTo, selected, listHidden)) with { Name = BackName },
-                    _ => KeyRoute.None,
+                    Pane.List => KeyRoute.None,
                 };
             case (Key.H, KeyModifiers.None):
                 return focused switch
                 {
-                    Pane.Detail when inMain => new KeyRoute(KeyRouteKind.Refused, Notice: $"h does nothing here: {map.Subject} has the main area and nothing is left of it. Esc goes back to {map.BackTo}."),
-                    Pane.Detail when listHidden => new KeyRoute(KeyRouteKind.Refused, Notice: ListHiddenNotice("h")),
-                    Pane.Detail => Focus(Pane.List),
+                    Pane.Detail => inMain ? new KeyRoute(KeyRouteKind.Refused, Notice: $"h does nothing here: {map.Subject} has the main area and nothing is left of it. Esc goes back to {map.BackTo}.")
+                        : listHidden ? new KeyRoute(KeyRouteKind.Refused, Notice: ListHiddenNotice("h"))
+                        : Focus(Pane.List),
                     Pane.Side => Focus(selected || listHidden ? Pane.Detail : Pane.List),
-                    _ => KeyRoute.None,
+                    Pane.List => KeyRoute.None,
                 };
             case (Key.L, KeyModifiers.None):
                 return focused switch
                 {
-                    Pane.List when selected => Focus(Pane.Detail),
-                    Pane.List or Pane.Detail when sideShown => Focus(Pane.Side),
-                    Pane.Detail when hasSide => new KeyRoute(KeyRouteKind.Refused, Notice: $"The side pane is hidden ({side!.Subject} stays open in it): Ctrl+Alt+B shows it."),
-                    _ => KeyRoute.None,
+                    Pane.List => selected ? Focus(Pane.Detail) : sideShown ? Focus(Pane.Side) : KeyRoute.None,
+                    Pane.Detail => sideShown ? Focus(Pane.Side)
+                        : hasSide ? new KeyRoute(KeyRouteKind.Refused, Notice: $"The side pane is hidden ({side!.Subject} stays open in it): Ctrl+Alt+B shows it.")
+                        : KeyRoute.None,
+                    Pane.Side => KeyRoute.None,
                 };
             case (Key.F6, KeyModifiers.None or KeyModifiers.Shift):
                 return Cycle(focused, modifiers == KeyModifiers.Shift ? -1 : 1, selected || listHidden, sideShown, listHidden);
@@ -641,7 +641,7 @@ public static class PaneKeys
         {
             Pane.List => selected || !hasSide || sideHidden ? Pane.Detail : Pane.Side,
             Pane.Side => SideBack(sideReturn, selected, listHidden),
-            _ => focused,
+            Pane.Detail => focused,
         };
     }
 

@@ -460,6 +460,7 @@ public sealed class ConnectionDrafts
     {
         CommentDraftKind.Reply => draft.ThreadId is not null,
         CommentDraftKind.Line => draft.Lines is { FilePath: not null },
+        // The drafts file may hold a number that names no kind, so this switch keeps its arm for the rest.
         _ => true,
     };
 

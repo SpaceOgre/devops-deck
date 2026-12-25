@@ -398,7 +398,6 @@ public sealed partial class AdoOrganization
         AdoSearchKind.WorkItems => "workitemsearchresults",
         AdoSearchKind.Code => "codesearchresults",
         AdoSearchKind.Wiki => "wikisearchresults",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
     /// <inheritdoc />

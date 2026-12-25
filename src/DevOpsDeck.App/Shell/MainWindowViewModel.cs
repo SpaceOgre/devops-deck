@@ -442,13 +442,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 
     private Action? FocusedRefresh() => Panes.Focused switch
     {
-        Pane.Detail when SidePane.Main.Tab is { } main => () => RefreshFocusedTab(main),
-        Pane.List when CurrentPage is IPanePage { HasList: true } and IRefreshable page => page.Refresh,
-        Pane.Detail or Pane.Side when Panes.IsDetailFocused && (CurrentPage as IPanePage)?.SubjectContent is IPaneRefresh pane =>
-            () => pane.RefreshFocused(SelectionLoad.Mark()),
-        Pane.Side when ShowsSidePane && SidePane.ActiveTab is { } tab => () => RefreshFocusedTab(tab),
-        _ => null,
+        Pane.Detail => SidePane.Main.Tab is { } main ? () => RefreshFocusedTab(main) : SubjectRefresh(),
+        Pane.List => CurrentPage is IPanePage { HasList: true } and IRefreshable page ? page.Refresh : null,
+        Pane.Side => SubjectRefresh() ?? (ShowsSidePane && SidePane.ActiveTab is { } tab ? () => RefreshFocusedTab(tab) : null),
     };
+
+    // The page's selection, where the focused pane shows it.
+    private Action? SubjectRefresh() => Panes.IsDetailFocused && (CurrentPage as IPanePage)?.SubjectContent is IPaneRefresh pane ? () => pane.RefreshFocused(SelectionLoad.Mark()) : null;
 
     /// <summary>Whether the focused pane has something of its own to read again.</summary>
     internal bool CanRefreshFocusedPane => FocusedRefresh() is not null;

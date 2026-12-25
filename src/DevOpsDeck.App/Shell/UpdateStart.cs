@@ -141,7 +141,7 @@ internal sealed class UpdateStart(string program, string version, string setting
             SwapStep.Unpacking => SwapOutcome.Cancelled,
             SwapStep.Prepared or SwapStep.Replacing => SwapOutcome.None,
             SwapStep.PuttingBack => SwapOutcome.DidNotStart,
-            _ => null,
+            SwapStep.Unknown or SwapStep.Installed or SwapStep.Ended => null,
         };
         if (outcome is not { } reason)
         {

@@ -134,7 +134,7 @@ public sealed partial class EditedText : ObservableObject
                 EditTextKind.Html => OlderFormatting,
                 EditTextKind.Unmarked => "Azure DevOps does not say how this text is formatted, so it can only be changed in the browser. Saving your other changes leaves it as it is.",
                 EditTextKind.Empty => "What you type is saved as Markdown.",
-                _ => null,
+                EditTextKind.Markdown => null,
             };
         if (mine is null)
         {

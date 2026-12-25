@@ -77,6 +77,7 @@ public sealed class DiffText
         LineEndings.Lf => "LF",
         LineEndings.CrLf => "CRLF",
         LineEndings.Cr => "CR",
+        // Flags: every combination of endings is "mixed".
         _ => "mixed",
     };
 

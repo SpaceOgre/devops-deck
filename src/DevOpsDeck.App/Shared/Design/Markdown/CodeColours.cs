@@ -169,7 +169,7 @@ internal static class SyntaxBrushes
         SyntaxKind.Punctuation => "Syntax.Punctuation",
         SyntaxKind.Added => "Syntax.Added",
         SyntaxKind.Removed => "Syntax.Removed",
-        _ => null,
+        SyntaxKind.Plain => null,
     };
 
     /// <summary>Both themes' brushes of a kind; nulls for plain text, or when the tokens are not loaded.</summary>
