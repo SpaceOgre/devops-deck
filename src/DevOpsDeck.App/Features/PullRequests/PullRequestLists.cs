@@ -57,6 +57,7 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
             var items = _createdWritten.Over(list.Items);
             PullRequestRows.Apply(CreatedByMe, items, _time.GetUtcNow(), CreatedSource.LastUpdated, connection.ItemProject, keepOutdated: true);
             PullRequestSightings.Report(connection, items, CreatedSource.LastUpdated);
+            LetGoPullRequests.Read(connection, nameof(CreatedSource), items);
             RowsChanged?.Invoke(this, EventArgs.Empty);
         };
         ReviewingSource.ValueChanged += (_, list) =>
@@ -65,6 +66,7 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
             PullRequestRows.Apply(NeedsMyReview, [.. items.Where(p => p.Group == PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, connection.ItemProject, keepOutdated: true);
             PullRequestRows.Apply(Other, [.. items.Where(p => p.Group != PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, connection.ItemProject, keepOutdated: true);
             PullRequestSightings.Report(connection, items, ReviewingSource.LastUpdated);
+            LetGoPullRequests.Read(connection, nameof(ReviewingSource), items);
             RowsChanged?.Invoke(this, EventArgs.Empty);
         };
         CreatedSource.PropertyChanged += OnSourceChanged;

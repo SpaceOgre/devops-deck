@@ -393,6 +393,32 @@ Any other tag, or one with an attribute, shows as text: <u>not underlined</u> <b
     /// <summary>The open list of suggested people for <c>@ro</c>, with invented people.</summary>
     public MentionSuggestions MentionList { get; } = SampleMentions();
 
+    /// <summary>The open list of invented work items for <c>#exp</c>, with the search below them.</summary>
+    public MentionSuggestions ItemList { get; } = SampleItems();
+
+    private static MentionSuggestions SampleItems()
+    {
+        var draft = new MentionDraft();
+        var list = new MentionSuggestions(draft, new MentionLookup(null, []) { Items = new SampleMentionItems() });
+        draft.Update("#exp");
+        list.Update(4, typed: true);
+        return list;
+    }
+
+    private sealed class SampleMentionItems : IMentionItems
+    {
+        public IReadOnlyList<MentionItem> Held(MentionKind kind) =>
+        [
+            Item(4101, "Export invoices as CSV", "Icon.Story", "Active", StatusKind.Running),
+            Item(4117, "Export credit notes for the whole year, with a title too long for its row", "Icon.Bug", "New", StatusKind.Neutral),
+        ];
+
+        public Task<MentionSearch> SearchAsync(string words) => Task.FromResult<MentionSearch>(new MentionItemsFound([], null));
+
+        private static MentionItem Item(int id, string title, string icon, string state, StatusKind status) =>
+            new(new MarkdownMention(MentionKind.WorkItem, id, title, icon, null, state, null, status));
+    }
+
     private static MentionSuggestions SampleMentions()
     {
         static MentionPerson Person(int number, string name, string detail, bool isGroup = false)

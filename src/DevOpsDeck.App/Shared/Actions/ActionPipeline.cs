@@ -111,7 +111,7 @@ public sealed partial class ActionPipeline : ObservableObject
     /// <summary>Asks the view to open the suggestions for the text typed so far (<c>--action mention-suggest</c>).</summary>
     public event EventHandler? MentionSuggestRequested;
 
-    /// <summary>Asks the view to insert the selected suggestion (<c>--action mention-pick</c>).</summary>
+    /// <summary>Asks the view to choose the selected suggestion, as Tab does (<c>--action mention-pick</c>).</summary>
     public event EventHandler? MentionPickRequested;
 
     /// <summary>False when no open message takes mentions.</summary>
@@ -126,25 +126,27 @@ public sealed partial class ActionPipeline : ObservableObject
         return true;
     }
 
-    /// <summary>Inserts the selected suggestion, or the one named; false while the list is closed or has no such person.</summary>
+    /// <summary>Chooses the selected suggestion, or the one named (a person's name, <c>#4101</c>, <c>!4821</c>); false while the list is closed or has none such.</summary>
     public bool PickMention(string? name)
     {
-        if (Mentions?.Suggestions is not { IsOpen: true } suggestions)
+        if (Mentions?.Suggestions is not { IsOpen: true } suggestions || (name is not null && !suggestions.Select(name)))
         {
             return false;
         }
 
-        if (name is not null)
-        {
-            var index = suggestions.Rows.ToList().FindIndex(r => r is MentionPersonRow { Person.Name: var known } && string.Equals(known, name, StringComparison.OrdinalIgnoreCase));
-            if (index < 0)
-            {
-                return false;
-            }
+        MentionPickRequested?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
 
-            suggestions.Select(index);
+    /// <summary>Searches all work items for what is typed, as the list's last row does (<c>--action mention-search</c>); false when that is not offered.</summary>
+    public bool SearchMentions()
+    {
+        if (Mentions?.Suggestions is not { SearchFor: not null } suggestions)
+        {
+            return false;
         }
 
+        suggestions.Move(suggestions.Rows.Count + 1);
         MentionPickRequested?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -756,7 +758,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public Func<bool>? ViewTakesEscape { get; set; }
 
     /// <summary>
-    /// Esc: the view's when it takes it, else closes the list of suggested people or the form's own when one is open, else
+    /// Esc: the view's when it takes it, else closes the list of suggestions or the form's own when one is open, else
     /// cancels the dialog. The window binds the key to this: a key binding runs before the key reaches the box, so the box could not keep it from the dialog.
     /// </summary>
     [RelayCommand(CanExecute = nameof(IsConfirming))]
@@ -767,7 +769,7 @@ public sealed partial class ActionPipeline : ObservableObject
             return;
         }
 
-        if (Mentions?.Suggestions is { IsOpen: true } suggestions)
+        if (Mentions?.Suggestions is { IsShown: true } suggestions)
         {
             suggestions.Dismiss();
         }

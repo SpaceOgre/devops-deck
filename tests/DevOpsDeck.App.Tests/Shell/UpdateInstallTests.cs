@@ -825,7 +825,7 @@ public class UpdateInstallTests
         await trial.CloseAsync();
 
         var told = trial.Said.Skip(before).Where(l => l.Contains(" tells ", StringComparison.Ordinal)).ToList();
-        await Assert.That(told).IsEquivalentTo(tells is null ? [] : new[] { $"{version} tells {tells}" });
+        await Assert.That(told).IsEquivalentTo(tells is null ? [] : new[] { $"{version} tells {tells}" }).Because(string.Join(" | ", trial.Said));
         await Assert.That(trial.Said.Where(l => l.Contains(" box: ", StringComparison.Ordinal))).IsEmpty();
         await SameDataAsync(trial, version);
     }

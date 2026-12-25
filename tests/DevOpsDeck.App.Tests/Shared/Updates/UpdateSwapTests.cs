@@ -247,6 +247,37 @@ public sealed class UpdateSwapTests : IDisposable
     }
 
     [Test]
+    public async Task What_the_person_was_not_told_is_read_once_a_scanner_lets_go()
+    {
+        Next();
+        State.Write(Installed() with { Step = SwapStep.Ended, Outcome = SwapOutcome.DidNotStart });
+        using var scanner = new FileStream(InProgram(SwapFile.Name), FileMode.Open, FileAccess.Read, FileShare.None);
+        var reader = Environment.CurrentManagedThreadId;
+        AppDomain.CurrentDomain.FirstChanceException += LetGo;
+        SwapState? untold;
+        try
+        {
+            untold = Swap().Untold();
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= LetGo;
+        }
+
+        await Assert.That(scanner.CanRead).IsFalse();
+        await Assert.That(untold!.To).IsEqualTo("1.2.0");
+
+        // As soon as the first try was refused.
+        void LetGo(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs refused)
+        {
+            if (refused.Exception is IOException && Environment.CurrentManagedThreadId == reader)
+            {
+                scanner.Dispose();
+            }
+        }
+    }
+
+    [Test]
     public async Task An_exe_that_is_gone_is_held_by_nobody()
     {
         var files = new ProgramFiles(Program, Installed());

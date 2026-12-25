@@ -134,6 +134,99 @@ public class ImageInputWindowTests
     }
 
     [Test]
+    public async Task Undo_takes_back_a_chosen_person_a_chosen_work_item_and_an_image_one_by_one()
+    {
+        var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>
+        {
+            await StartAsync(window, shell, [.. _open, "new-comment"]);
+            var actions = shell.Services.Actions;
+            var box = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == ConfirmDialog.CommentPart);
+            box.Focus();
+            var steps = new List<(string Shown, string Sent)>();
+
+            await TypeAsync("Look @robin");
+            Keys.Press(window, Key.Enter, RawInputModifiers.None);
+            await KeepAsync();
+
+            // An image that is still being read when the next choice is made.
+            var read = new TaskCompletionSource();
+            var adding = actions.Imaging.Images!.AddAsync([new ImageFile("plan.png", async () =>
+            {
+                await read.Task;
+                return SampleImages.Png(3, 3);
+            })]);
+            await TypeAsync("and #41");
+            Keys.Press(window, Key.Enter, RawInputModifiers.None);
+            await SettleBoxAsync();
+            read.SetResult();
+            await adding;
+            await KeepAsync();
+            if (!steps[1].Shown.StartsWith("Look @Robin Sample and #41", StringComparison.Ordinal) || !steps[1].Shown.Contains("![plan](plan.png)", StringComparison.Ordinal)
+                || !steps[1].Sent.StartsWith("Look @<5A3C1E00-0000-4000-8000-000000000002> and #41", StringComparison.Ordinal))
+            {
+                found.Add($"Both: {steps[1]}");
+            }
+
+            // Back to the text before the person, and forward again: at every step nobody else is told.
+            for (var i = 0; i < 12 && box.Text!.Length > 0; i++)
+            {
+                Keys.Press(window, Key.Z, RawInputModifiers.Control);
+                await SettleBoxAsync();
+                Check("undo");
+            }
+
+            for (var i = 0; i < 12; i++)
+            {
+                Keys.Press(window, Key.Y, RawInputModifiers.Control);
+                await SettleBoxAsync();
+                Check("redo");
+            }
+
+            if (actions.Comment != steps[1].Shown)
+            {
+                found.Add($"Redone: {actions.Comment}");
+            }
+
+            actions.CancelCommand.Execute(null);
+
+            async Task TypeAsync(string text)
+            {
+                foreach (var c in text)
+                {
+                    window.KeyTextInput(c.ToString());
+                }
+
+                await SettleBoxAsync();
+            }
+
+            async Task KeepAsync()
+            {
+                await SettleBoxAsync();
+                steps.Add((actions.Comment, actions.SentComment));
+            }
+
+            // Told only while the whole name stands there.
+            void Check(string after)
+            {
+                var told = actions.SentComment.Contains("@<", StringComparison.Ordinal);
+                if (told && (!actions.Comment.Contains("@Robin Sample", StringComparison.Ordinal) || !actions.SentComment.Contains("Look @<5A3C1E00-0000-4000-8000-000000000002>", StringComparison.Ordinal)))
+                {
+                    found.Add($"After {after}: \"{actions.Comment}\" is sent as \"{actions.SentComment}\"");
+                }
+            }
+
+            // The image is still being read, which the shell would wait for.
+            async Task SettleBoxAsync()
+            {
+                await actions.Mentions!.Suggestions.WhenLoadedAsync();
+                await Layouts.SettleAsync(window);
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
     public async Task Each_text_of_the_Edit_form_takes_its_own()
     {
         var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>

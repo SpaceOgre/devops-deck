@@ -2,6 +2,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Images;
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Json;
 
@@ -21,7 +22,7 @@ public static class AddWorkItemComment
         return ActionAvailability.Available;
     }
 
-    public static ActionRequest Create(ActiveConnection connection, WorkItemSnapshot item, Action? refresh, IMarkdownMentions? people = null)
+    public static ActionRequest Create(ActiveConnection connection, WorkItemSnapshot item, Action? refresh, IMarkdownMentions? people = null, MentionLookup? mentions = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(item);
@@ -46,6 +47,6 @@ public static class AddWorkItemComment
             Name = "work-item-comment",
             SuccessMessage = $"Commented on {item.Name}.",
             Refresh = refresh,
-        }).WithPreviewMentions(people).WithImages(ImageTarget.ForWorkItem(connection, item.Id, item.Name));
+        }).WithPreviewMentions(people).WithMentions(mentions).WithImages(ImageTarget.ForWorkItem(connection, item.Id, item.Name));
     }
 }
