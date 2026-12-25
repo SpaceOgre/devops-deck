@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Tests.Support;
@@ -108,6 +109,49 @@ public class ProjectWritesTests
 
         await app.OpenAsync("wiki", 2);
         await Assert.That(((WikiViewModel)app.Page).Board.Editing.IsOpen).IsTrue();
+    }
+
+    [Test]
+    public async Task An_edited_description_is_kept_and_saved_for_its_own_project_though_the_other_has_the_same_number()
+    {
+        using var app = new CopiedProjects();
+        app.Shell.Start();
+        var pipeline = app.Test.Services.Actions;
+        var saved = new List<(int Project, int Id)>();
+        SavedDescriptions.For(app.Projects[0]).Saved += id => saved.Add((1, id));
+        SavedDescriptions.For(app.Projects[1]).Saved += id => saved.Add((2, id));
+        var there = await EditAsync(1);
+        pipeline.Cancel();
+        await EditAsync(2);
+        pipeline.Comment = "Only of the second";
+        pipeline.Cancel();
+        await pipeline.LastRun;
+
+        // What was typed and not saved is the second's alone.
+        await Assert.That(await EditAsync(1)).IsEqualTo(there);
+        pipeline.Cancel();
+        await Assert.That(await EditAsync(2)).IsEqualTo("Only of the second");
+        pipeline.Confirm();
+        await Assert.That(await pipeline.LastRun).IsEqualTo(ActionOutcome.Sent);
+        await app.SettleAsync();
+
+        // So is what was saved, which every row of that pull request is told.
+        await Assert.That(saved).IsEquivalentTo([(2, 4821)]);
+        await Assert.That(Elsewhere(app, of: 2)).IsEmpty();
+
+        async Task<string> EditAsync(int of)
+        {
+            await app.OpenAsync("pullrequests", of);
+            foreach (var action in new[] { "view:all", "select-pull-request:4821", "edit-description" })
+            {
+                await Wait.UntilAsync(() => app.Shell.StartAction(action), action, limit: TimeSpan.FromSeconds(15));
+                await app.SettleAsync();
+            }
+
+            await pipeline.WhenConfirmingAsync().WaitAsync(TimeSpan.FromSeconds(20));
+            await Assert.That(pipeline.Pending!.ShownProject).IsEqualTo($"Project: {app.Projects[of - 1].Project}");
+            return pipeline.Comment;
+        }
     }
 
     [Test]
