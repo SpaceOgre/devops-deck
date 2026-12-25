@@ -1,6 +1,6 @@
 # Pull request threads guide
 
-The Comments tab: which threads show and in which order, their actions, likes, mentions, and the people suggested
+The Comments tab: which threads show and in which order, their actions, likes, mentions, and what is suggested
 while typing. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. The page and the rest of the pane:
 [pull-requests.md](pull-requests.md). The same threads between a diff's lines:
 [diff-viewer.md](diff-viewer.md#comments-in-the-diff).
@@ -83,24 +83,40 @@ Before that, and when it cannot be read, the text stays as written.
   never the raw id in the line; a failed read is logged, not shown.
 - The preview of a comment knows the same people and reads nothing while typing.
 
-## Suggesting people while typing
+## Suggesting while typing
 
-Typing `@` in a new comment, a reply or a line comment suggests people (the field's part:
-[Actions](actions.md#actions)); a work item's comments do not. `PullRequestMentionSources.For` gives the groups, each
-an `IMentionSource`:
+In a comment on a pull request (new, reply, on a line, a draft) or a work item, `@` suggests people, `#` work items and `!`
+pull requests, in one list (the field's part: [Actions](actions.md#actions)).
 
-1. **The pull request's own people**, from what is loaded: author, reviewers, then the threads' authors and
-   `identities`.
+**People.** `PullRequestMentionSources.For` and `WorkItemMentionSources` give the groups, each an `IMentionSource`:
+
+1. **The item's own people**, from what is loaded: author, reviewers, then the threads' authors and
+   `identities`; on a work item who has it, then who commented.
 2. **The connection's team**: one page of 500, read the first time `@` is typed and once per connection
    (`ActiveConnection.TeamMembers`), never at start. A refusal is not asked again until the connection changes;
-   another failure is asked again by the next dialog. Either leaves group 1 working and shows one muted line.
+   another failure is asked again at the next `@`, never at a letter. Either leaves group 1 working and shows one muted line.
 
-- The phone app offers the same people, and suggests more than people ([there](android-writing.md#suggesting-while-typing)).
 - The whole organisation is not a group, on purpose: it would widen what the token is used for on the identity
   service, a decision for the review.
 - Each person is listed once, in the first group that has them, the signed-in user last. Only an id that is a GUID is
   offered. Groups and service accounts are offered only as reviewers.
 - Rows with the same name show the sign-in name instead of why the person is offered (`ActiveConnection.SignInNames`).
+
+**Work items and pull requests** (`SuggestedItems`, an `IMentionItems`; on [the phone](android-writing.md#suggesting-while-typing)
+`HeldItems`):
+
+- **Typing asks Azure DevOps for nothing.** Offered is what the app holds now, by number or words: first what is near the item
+  (a pull request's work items; a work item's parent, children, mentioned items and linked open pull requests), then the lists that are
+  running (My work, the sprints, the backlog; Mine and All active), then the latest 20 of each kind that a pane showed on this
+  connection (`ShownItems`, in memory only). At most `MentionSuggestions.MostHeld` rows.
+- **Never offered**: the item itself, another project's item, a pull request known to be closed, or that a list had and has no more
+  (`LetGoPullRequests`: the pane that showed it may still say active).
+- **"Search all work items for …"** is the last row, and only choosing it asks: one search with the palette's request
+  (`SearchWorkItems`). It is never selected by itself, so Enter in a text that matches nothing is a new line. What it finds goes
+  under the rows that are there; one that failed says so and keeps the row.
+- **A number that is only begun links nothing unseen**: after a mark alone, or a number no held item has exactly, no row is selected. Enter is a
+  new line then, Down selects the first row, Tab takes it.
+- Chosen, it is `#4101` or `!4821` with a space after it, plain text that Azure DevOps reads as a mention. A number that is not held stays as typed.
 
 ## What must change together
 
@@ -111,8 +127,8 @@ an `IMentionSource`:
   `WorkItems`, `MentionedPullRequests` and `MentionedPeople`, `CommentRendering`, `MentionChip`,
   `MentionsAndTagsTests`. People by id also: `IdentitiesClient`, the address and its check in `AdoOrganization`,
   `AdoHttpIdentitiesTests`, `IdentityNamesTests`.
-- **Suggesting**: `PullRequestMentionSources`, `MentionSources`, `Shared/Mentions/` (Core), `MentionInput` and `MentionList` in
-  `Shared/Actions/`, the three message actions (`WithMentions`), `CoreClient.ListTeamMembersAsync`,
-  `PullRequestMentionsTests` and the `Mention*Tests`.
+- **Suggesting**: `PullRequestMentionSources`, `WorkItemMentionSources`, `SuggestedItems`, `SuggestedPullRequests`, `ShownItems`, `MentionSources`, `Shared/Mentions/` (Core), `MentionInput` and `MentionList` in
+  `Shared/Actions/`, the four message actions (`WithMentions`), `CoreClient.ListTeamMembersAsync`,
+  `PullRequestMentionsTests`, `CommentSuggestionsTests` and the `Mention*Tests`.
 - Fixtures: !4821's `threads-4821.json` has a thread of every status, a deleted and a system one, likes, every kind of
   mention and a build service's coverage comment; !4833 the long thread.

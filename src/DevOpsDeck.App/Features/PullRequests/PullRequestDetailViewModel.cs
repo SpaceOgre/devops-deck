@@ -1613,12 +1613,8 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         }, "Could not load the names of the mentioned people");
     }
 
-    // Who a comment or reply suggests while @ is typed: read from the selection when the first @ is typed.
-    internal MentionLookup MentionLookup()
-    {
-        var row = Selected;
-        return PullRequestMentionSources.For(_lists.Connection, () => (row?.Snapshot, row?.Threads), _actions.Log);
-    }
+    // What a comment or reply suggests while @, # and ! are typed: people are read from the selection when the first @ is typed.
+    internal MentionLookup MentionLookup() => SuggestedPullRequests.For(Selected, _lists.Connection, WorkItemLinks, _actions.Log);
 
     // The mentions the selected row's texts can show: the work items mentioned or linked, the pull requests mentioned,
     // and the people the pull request and its threads carry (no request).
@@ -1630,6 +1626,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         }
 
         var connection = _lists.Connection;
+        SuggestedPullRequests.Shown(connection, row?.Snapshot);
         _mentions.Show(
             [.. row?.MentionedWorkItems ?? [], .. row?.WorkItems ?? []],
             row?.MentionedPullRequests,

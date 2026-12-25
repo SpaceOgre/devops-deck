@@ -49,6 +49,7 @@ public sealed class KeptPullRequest(PullRequestPanel panel, ActiveConnection con
         var read = await LoadPullRequests.ByIdAsync(connection, row.Id, cancellationToken);
         return now =>
         {
+            LetGoPullRequests.Read(connection, read.Snapshot);
             row.Update(read.Snapshot, now);
             row.ApplyDetails(read.Snapshot, now);
             row.RecordFetch(now);

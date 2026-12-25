@@ -40,6 +40,7 @@ public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList
         var items = _written.Over(value.Items);
         PullRequestSightings.Report(Connection, items, Source.LastUpdated);
         PullRequestRows.Apply(Rows, items, Now, Source.LastUpdated, Connection.ItemProject, keepOutdated: true);
+        LetGoPullRequests.Read(Connection, nameof(AllPullRequestLists), items);
         MayHaveMore = value.MayHaveMore;
         RowsChanged?.Invoke(this, EventArgs.Empty);
     }
