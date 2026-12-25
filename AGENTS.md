@@ -89,7 +89,7 @@ src/
       Panes/                    PaneFocus (which pane has the focus, which are hidden), PaneKeys (the key router),
                                 KeyRepeat and HeldKey (a held action key acts once),
                                 IPanePage, IPaneSubject (a pane page's row), LinkCursor, ISidePane, PaneLayout (the page
-                                area's columns), PaneFooterHints (what the one footer shows), FooterKey (a side pane
+                                area's columns), ProjectPanels (a page over all projects), PaneFooterHints (what the one footer shows), FooterKey (a side pane
                                 tab's own keys in it)
       Items/                    ItemRef, IItemTab, ItemTab<TData>: an item opened by id; SidePaneViewModel: the side pane's
                                 tabs; IItemOpener, ItemLinkList: links that open beside (see "Side pane"); ItemAddresses:
@@ -437,7 +437,7 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   each its own address builder, check and method. Two on Microsoft's identity service `vssps.dev.azure.com`: profile
   pictures (`GetGraphAvatarAsync`, `IsGraphAvatar`) and the names of people mentioned by id (`GetIdentitiesAsync`,
   `IsIdentitiesRead`). One on Microsoft's search host `almsearch.dev.azure.com`: the Search API's work item, code and
-  wiki search of the connected project (`PostSearchAsync`, `IsSearch`). The app's updates ask GitHub with a
+  wiki search of a connected project (`PostSearchAsync`, `IsSearch`). The app's updates ask GitHub with a
   client of their own that never has the token ([Asking GitHub](docs/agents/updates.md#asking-github)). Never widen `Owns`, `IsGraphAvatar`,
   `IsIdentitiesRead` or `IsSearch` in passing; a further exception needs a decision in review. See [Azure DevOps client](docs/agents/platform.md#azure-devops-client) and
   [Avatars](docs/agents/people-notifications.md#avatars).

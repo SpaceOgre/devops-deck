@@ -8,6 +8,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Shell;
@@ -23,7 +24,7 @@ namespace DevOpsDeck.App.Features.Pipelines;
 /// (<see cref="IsPageVisible"/>). The detail pane is the slice's own <see cref="PipelineRunDetailViewModel"/>, with the
 /// same actions and rules as on home.
 /// </summary>
-public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelineDetailHost, IDisposable
+public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelineDetailHost, IPipelineRunList, IProjectPanel
 {
     /// <summary><c>--action</c> prefix: <c>select-run:9117</c> selects that run (and waits for its stages).</summary>
     public const string SelectRunAction = "select-run:";
@@ -98,6 +99,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
         Hidden = options.HiddenIn(_projectKey);
         Picker.Changed += OnPickerChanged;
         UpdatePicker();
+        _settings.Changed += OnSettingsChanged;
         Detail.Selection.SelectionChanged += OnSelectionChanged;
         Detail.Selection.GoneReason = RowSelection.NoLongerListed;
         Detail.Selection.ReadKeptWith(services.Sync.Visibility, () => Lists?.Value, (row, ct) => KeptPipelineRun.ReadAsync(Connection, row, () => Now, ct), KeptPipelineRun.IsFinal);
@@ -114,6 +116,25 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     public IItemOpener? Opener { get; }
 
     public PipelineRunDetailViewModel Detail { get; }
+
+    /// <inheritdoc />
+    public IRowSelection Selection => Detail.Selection;
+
+    /// <summary>Whether nothing is known of the list yet: never read or stored, and no failure says why. Beside another project it may wait for its turn.</summary>
+    public bool IsUnread => Lists?.Source.LastUpdated is null && Error is null;
+
+    public bool IsReading => Lists?.IsRefreshing == true;
+
+    /// <inheritdoc />
+    public bool IsBeside
+    {
+        get;
+        set
+        {
+            field = value;
+            _lease?.IsBeside = value;
+        }
+    }
 
     /// <summary>The list, while the page is shown; null otherwise.</summary>
     public ProjectPipelineRunLists? Lists => _lease?.Value;
@@ -139,10 +160,13 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     [ObservableProperty]
     public partial int WindowDays { get; set; }
 
-    /// <summary>The hidden pipelines' ids, ascending (saved per project); a change is saved and reads again.</summary>
+    /// <summary>
+    /// The hidden pipelines' ids, ascending, as saved for the project (<see cref="SetHidden"/>): the page of the project and the
+    /// one of all projects each have a panel of it, and both follow the settings.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HiddenCount), nameof(HiddenText), nameof(HasHidden))]
-    public partial IReadOnlyList<int> Hidden { get; set; } = [];
+    public partial IReadOnlyList<int> Hidden { get; private set; } = [];
 
     /// <summary>What the list reads: the window and the hidden pipelines.</summary>
     public PipelineRunQuery Query => new(WindowDays, Hidden);
@@ -152,12 +176,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     public bool HasHidden => Hidden.Count > 0;
 
     /// <summary>The chip while pipelines are hidden: <c>3 pipelines hidden</c>; null when none.</summary>
-    public string? HiddenText => Hidden.Count switch
-    {
-        0 => null,
-        1 => "1 pipeline hidden",
-        var n => $"{n.ToString(CultureInfo.InvariantCulture)} pipelines hidden",
-    };
+    public string? HiddenText => PipelineRunListRules.HiddenText(Hidden.Count);
 
     /// <summary>The project's pipelines (read when the picker opens, and while some are hidden).</summary>
     public PipelineDefinitions Definitions { get; }
@@ -166,9 +185,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     public Shared.Design.Controls.CheckListItems Picker { get; } = new();
 
     /// <summary>What the picker's button says: <c>All pipelines</c>, <c>12 of 15 pipelines</c>.</summary>
-    public string PickerText => Hidden.Count == 0
-        ? "All pipelines"
-        : $"{Math.Max(0, Picker.Count - Picker.All.Count(i => !i.IsChecked)).ToString(CultureInfo.InvariantCulture)} of {Picker.Count.ToString(CultureInfo.InvariantCulture)} pipelines";
+    public string PickerText => PipelineRunListRules.PickerText(Picker, HasHidden);
 
     /// <summary>Completes once the pipelines the last opening of the picker read are listed (for tests and screenshots).</summary>
     public Task PickerRead { get; private set; } = Task.CompletedTask;
@@ -186,6 +203,9 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     /// <summary>The "Show more" row the keyboard is on (j/k stopped there), else null.</summary>
     [ObservableProperty]
     public partial ShowMoreRow? MoreStop { get; private set; }
+
+    /// <summary>The keyboard comes to <paramref name="more"/>, or leaves the row it was on.</summary>
+    internal void StopAt(ShowMoreRow? more) => MoreStop = more;
 
     /// <summary>Every run of the scope that matches, not completed (the header's count).</summary>
     public int RunningTotal { get; private set; }
@@ -236,6 +256,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
             if (value && _lease is null)
             {
                 _lease = ProjectPipelineRunLists.Acquire(Connection, _sync, Query);
+                _lease.IsBeside = IsBeside;
                 _lease.IsPageVisible = true;
                 _lease.Value.ValueChanged += OnValueChanged;
                 _lease.Value.PropertyChanged += OnListsChanged;
@@ -372,11 +393,15 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     }
 
     /// <summary>Hides <paramref name="ids"/> (as well as those hidden), saved at once.</summary>
-    public void Hide(IEnumerable<int> ids) => Hidden = [.. Hidden.Concat(ids).Distinct().Order()];
+    public void Hide(IEnumerable<int> ids) => SetHidden(hidden => hidden.Concat(ids));
+
+    /// <summary>Changes which pipelines are hidden, from what is saved: every panel of the project reads again.</summary>
+    public void SetHidden(Func<IReadOnlyList<int>, IEnumerable<int>> change) =>
+        _settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions.WithHidden(_projectKey, change(s.PipelineRunOptions.HiddenIn(_projectKey))) });
 
     /// <summary>Shows every hidden pipeline again.</summary>
     [RelayCommand]
-    public void ShowAllPipelines() => Hidden = [];
+    public void ShowAllPipelines() => SetHidden(_ => []);
 
     /// <summary>Opens the hide picker (the chip's click).</summary>
     [RelayCommand]
@@ -410,25 +435,9 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
             return Select(VisibleRows().FirstOrDefault(r => r.Id == id));
         }
 
-        if (name.StartsWith(ScopeAction, StringComparison.OrdinalIgnoreCase))
+        if (PipelineRunListRules.Switch(this, name) is { } isSwitched)
         {
-            switch (name[ScopeAction.Length..].Trim().ToUpperInvariant())
-            {
-                case "MINE":
-                    Scope = PipelineRunScope.Mine;
-                    return true;
-                case "EVERYONE" or "ALL":
-                    Scope = PipelineRunScope.Everyone;
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        if (name.StartsWith(WindowAction, StringComparison.OrdinalIgnoreCase))
-        {
-            return int.TryParse(name.AsSpan(WindowAction.Length).Trim().TrimEnd('d'), NumberStyles.None, CultureInfo.InvariantCulture, out var days)
-                && SetWindow(days);
+            return isSwitched;
         }
 
         if (name.StartsWith(RunPipelineAction, StringComparison.OrdinalIgnoreCase))
@@ -445,7 +454,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
         if (name.StartsWith(ShowPipelineAction, StringComparison.OrdinalIgnoreCase))
         {
             return PipelineIdOf(name[ShowPipelineAction.Length..]) is { } show && Hidden.Contains(show)
-                && Do(() => Hidden = [.. Hidden.Where(id => id != show)]);
+                && Do(() => SetHidden(hidden => hidden.Where(id => id != show)));
         }
 
         switch (name.ToLowerInvariant())
@@ -523,6 +532,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     public void Dispose()
     {
         IsPageVisible = false;
+        _settings.Changed -= OnSettingsChanged;
         Picker.Changed -= OnPickerChanged;
         Detail.Selection.SelectionChanged -= OnSelectionChanged;
         Detail.Dispose();
@@ -544,13 +554,17 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
 
     partial void OnHiddenChanged(IReadOnlyList<int> value)
     {
-        if (!_settings.Current.PipelineRunOptions.HiddenIn(_projectKey).SequenceEqual(value))
-        {
-            _settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions.WithHidden(_projectKey, value) });
-        }
-
         UpdatePicker();
         QueryChanged();
+    }
+
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        var hidden = settings.PipelineRunOptions.HiddenIn(_projectKey);
+        if (!hidden.SequenceEqual(Hidden))
+        {
+            Hidden = hidden;
+        }
     }
 
     partial void OnIsPickerOpenChanged(bool value)
@@ -573,12 +587,23 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
                 Apply(value);
                 return;
             }
+        }
 
+        // While the page is hidden too: what it held is not for the query now chosen when it is shown again.
+        if (Lists is not null || _loaded)
+        {
             _stale = true;
             _current = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
 
         ResetAndApply();
+    }
+
+    /// <summary>Reads every pipeline of the project (once a day); whether they are known then: a read that failed leaves an empty or an old list.</summary>
+    public async Task<bool> ReadPipelinesAsync()
+    {
+        await ReadDefinitionsAsync();
+        return Definitions is { Known: not null, LastFailure: null };
     }
 
     // On the UI thread: the read's continuation comes back here, and the picker lists what it brought.
@@ -587,6 +612,9 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
         await Definitions.GetAsync(_all.Select(r => r.Snapshot).OfType<PipelineRunSnapshot>().Select(r => r.PipelineId), CancellationToken.None);
         UpdatePicker();
     }
+
+    /// <summary>Whether the page knows a pipeline by <paramref name="text"/>, its id or its name.</summary>
+    public bool Knows(string text) => PipelineIdOf(text) is { } id && KnownPipelines().Any(p => p.Id == id);
 
     private void SelectShown(PipelineRunRowViewModel row) =>
         ((Shared.Lists.IRowSelection)Detail.Selection).SelectAt(VisibleRows().ToList().IndexOf(row));
@@ -611,7 +639,14 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
 
     // The user ticked or unticked in the picker: the unticked are the hidden ones.
     private void OnPickerChanged(object? sender, EventArgs e) =>
-        Hidden = [.. Picker.All.Where(i => !i.IsChecked).Select(i => (int)i.Key).Order()];
+        SetHidden(hidden => Unticked(hidden, Picker.All.Select(i => ((int)i.Key, i.IsChecked))));
+
+    /// <summary><paramref name="hidden"/> after the ticks of <paramref name="picker"/>, whose unticked pipelines are the hidden ones.</summary>
+    internal static IEnumerable<int> Unticked(IEnumerable<int> hidden, IEnumerable<(int Id, bool IsShown)> picker)
+    {
+        var ticks = picker.ToDictionary(p => p.Id, p => p.IsShown);
+        return hidden.Where(id => !ticks.ContainsKey(id)).Concat(ticks.Where(t => !t.Value).Select(t => t.Key));
+    }
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {

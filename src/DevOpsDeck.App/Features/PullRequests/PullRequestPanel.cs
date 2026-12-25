@@ -7,6 +7,7 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Shell;
@@ -25,7 +26,7 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// that match, updated in place once a whole refresh or a filter change is applied, and the selection is kept then (a row
 /// the filter hides gives way to the first one shown). Home sets neither: Mine, unfiltered.
 /// </summary>
-public sealed partial class PullRequestPanel : ObservableObject, IDisposable
+public sealed partial class PullRequestPanel : ObservableObject, IPullRequestList, IProjectPanel
 {
     private readonly ConnectionShared<PullRequestLists>.Lease _lease;
     private readonly ActiveConnection _connection;
@@ -94,6 +95,11 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
 
     public PullRequestDetailViewModel Detail { get; }
 
+    public ActiveConnection Connection => _connection;
+
+    /// <inheritdoc />
+    public IRowSelection Selection => Detail.Selection;
+
     /// <summary>"Needs my review" as shown: the rows that match the filter.</summary>
     public RowGroup<PullRequestRowViewModel> NeedsMyReview { get; } = [];
 
@@ -142,65 +148,11 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
     /// <summary>The group's title: which abandoned pull requests it holds, by the scope.</summary>
     public string AbandonedTitle => IsAllActive ? "Abandoned in the project" : "Abandoned";
 
-    /// <summary>
-    /// The group's line under its rows: loading, empty, cut at <see cref="LoadPullRequests.MaxAbandoned"/>, or null. Says
-    /// the window, so "nothing" is not read as "never".
-    /// </summary>
-    public string? AbandonedNote
-    {
-        get
-        {
-            if (!ShowsAbandoned || AbandonedLists is not { } lists)
-            {
-                return null;
-            }
+    /// <summary>The group's line under its rows (<see cref="AbandonedText.Note"/>).</summary>
+    public string? AbandonedNote => ShowsAbandoned && AbandonedLists is { } lists ? AbandonedText.Note(lists, Abandoned.Listed, IsFiltered) : null;
 
-            if (lists.Source.LastUpdated is null)
-            {
-                return lists.Error is null ? "Loading the pull requests abandoned in the last 30 days…" : null;
-            }
-
-            if (lists.Rows.Count == 0)
-            {
-                return IsAllActive
-                    ? "No pull request was abandoned in the project in the last 30 days."
-                    : "None of yours or those you review was abandoned in the last 30 days.";
-            }
-
-            if (Abandoned.Listed == 0 && IsFiltered)
-            {
-                return "No abandoned pull request matches the filters.";
-            }
-
-            return lists.MayHaveMore
-                ? $"Showing the newest {lists.Rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} abandoned in the last 30 days; older ones may be left out."
-                : null;
-        }
-    }
-
-    /// <summary>
-    /// What the "Abandoned" chip adds while the tick is on: the group is last and may be below the fold, so the chip says
-    /// that it is there and how many it shows ("2 at the end"), or why it shows none yet. Null without the group.
-    /// </summary>
-    public string? AbandonedCue
-    {
-        get
-        {
-            if (!ShowsAbandoned || AbandonedLists is not { } lists)
-            {
-                return null;
-            }
-
-            if (!lists.IsApplied)
-            {
-                return lists.Error is null ? "loading…" : "could not load";
-            }
-
-            return Abandoned.Listed == 0
-                ? "none"
-                : $"{Abandoned.Listed.ToString(System.Globalization.CultureInfo.InvariantCulture)} at the end";
-        }
-    }
+    /// <summary>What the "Abandoned" chip adds while the tick is on (<see cref="AbandonedText.Cue"/>). Null without the group.</summary>
+    public string? AbandonedCue => ShowsAbandoned && AbandonedLists is { } lists ? AbandonedText.Cue([lists], Abandoned.Listed) : null;
 
     /// <summary>Why the abandoned list's last refresh failed (shown in the group), or null.</summary>
     public string? AbandonedError => ShowsAbandoned ? AbandonedLists?.Error : null;
@@ -230,7 +182,8 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
     public IReadOnlyList<PullRequestRowViewModel> ChoiceRows() =>
         ShowsAbandoned && AbandonedLists is { } abandoned ? [.. ScopeRows(), .. abandoned.Rows] : ScopeRows();
 
-    private int ShownCount => IsAllActive ? AllActive.Listed : NeedsMyReview.Listed + CreatedByMe.Listed + (ShowOther ? Other.Listed : 0);
+    /// <summary>How many rows of the scope match the filter.</summary>
+    public int ShownCount => IsAllActive ? AllActive.Listed : NeedsMyReview.Listed + CreatedByMe.Listed + (ShowOther ? Other.Listed : 0);
 
     /// <summary>Whether the page offers the "Other" group at all.</summary>
     public bool ShowOther { get; }
@@ -249,10 +202,19 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsOtherExpanded { get; set; }
 
-    /// <summary>"Nothing waits for your review." shows: the group is empty and no filter hides its rows.</summary>
-    public bool IsNeedsMyReviewEmpty => NeedsMyReview.Count == 0 && !IsFiltered;
+    /// <summary>The count beside "Needs my review"; null while nothing was read, as 0 would say that there is none.</summary>
+    public string? NeedsMyReviewCount => CountOf(NeedsMyReview);
 
-    public bool IsCreatedByMeEmpty => CreatedByMe.Count == 0 && !IsFiltered;
+    /// <summary>The count beside "Created by me", as <see cref="NeedsMyReviewCount"/>.</summary>
+    public string? CreatedByMeCount => CountOf(CreatedByMe);
+
+    private string? CountOf(RowGroup<PullRequestRowViewModel> rows) =>
+        rows.Listed == 0 && ShownAt is null ? null : rows.Listed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>"Nothing waits for your review." shows: the group is empty and no filter hides its rows.</summary>
+    public bool IsNeedsMyReviewEmpty => NeedsMyReview.Count == 0 && !IsFiltered && (ShownAt is not null || Error is null);
+
+    public bool IsCreatedByMeEmpty => CreatedByMe.Count == 0 && !IsFiltered && (ShownAt is not null || Error is null);
 
     public string? Error => IsAllActive ? AllLists?.Error : Lists.Error;
 
@@ -275,11 +237,23 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
     public bool IsBeside
     {
         get => _lease.IsBeside;
-        set => _lease.IsBeside = value;
+        set
+        {
+            _lease.IsBeside = value;
+            _allLease?.IsBeside = value;
+            _abandonedLease?.IsBeside = value;
+        }
     }
 
     /// <summary>Whether nothing is known of the list yet: never read or stored, and no failure says why. Beside another project it may wait for its turn.</summary>
-    public bool IsUnread => (Lists.CreatedSource.LastUpdated is null || Lists.ReviewingSource.LastUpdated is null) && Error is null;
+    public bool IsUnread => ShownAt is null && Error is null;
+
+    /// <summary>When the lists of the scope were read, the older of them; null when one never was.</summary>
+    public DateTimeOffset? ShownAt => IsAllActive ? AllLists?.Source.LastUpdated
+        : Lists.CreatedSource.LastUpdated is { } created && Lists.ReviewingSource.LastUpdated is { } reviewing ? (created < reviewing ? created : reviewing) : null;
+
+    /// <summary>Whether a list of the scope is being read now.</summary>
+    public bool IsReading => IsAllActive ? AllLists?.IsRefreshing == true : Lists.IsRefreshing;
 
     [RelayCommand]
     public void Refresh()
@@ -346,6 +320,10 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
     /// shows (opening Other when it is there), and its whole description loads.
     /// </summary>
     public const string SelectPullRequestAction = "select-pull-request:";
+
+    /// <summary>Whether <paramref name="name"/> selects a row, rather than doing something with the selected one.</summary>
+    public static bool IsSelectAction(string name) => name is not null
+        && (name.StartsWith(SelectPullRequestAction, StringComparison.OrdinalIgnoreCase) || name.ToLowerInvariant() is SelectOtherAction or SelectDraftAction);
 
     /// <summary>
     /// Completes once both lists have loaded and the selected row's own loads (its details, its whole description, its
@@ -456,6 +434,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
         if (value == PullRequestScope.AllActive && _allLease is null)
         {
             _allLease = AllPullRequestLists.Acquire(_connection, _sync);
+            _allLease.IsBeside = IsBeside;
             _allLease.IsPageVisible = _lease.IsPageVisible;
             _allLease.Value.RowsChanged += OnAllRowsChanged;
             _allLease.Value.PropertyChanged += OnAllChanged;
@@ -498,6 +477,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
         if (want && _abandonedLease is null)
         {
             _abandonedLease = AbandonedPullRequestLists.Acquire(_connection, _sync, wholeProject);
+            _abandonedLease.IsBeside = IsBeside;
             _abandonedLease.IsPageVisible = true;
             _abandonedLease.Value.RowsChanged += OnAbandonedRowsChanged;
             _abandonedLease.Value.PropertyChanged += OnAbandonedChanged;
@@ -600,6 +580,8 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
         selection.Fill(AllActive, allActive);
         selection.Fill(Abandoned, abandonedRows);
 
+        OnPropertyChanged(nameof(NeedsMyReviewCount));
+        OnPropertyChanged(nameof(CreatedByMeCount));
         OnPropertyChanged(nameof(IsNeedsMyReviewEmpty));
         OnPropertyChanged(nameof(IsCreatedByMeEmpty));
         OnPropertyChanged(nameof(NoMatchText));
@@ -649,6 +631,8 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
 
     private void OnKeptLeft(object? sender, EventArgs e)
     {
+        OnPropertyChanged(nameof(NeedsMyReviewCount));
+        OnPropertyChanged(nameof(CreatedByMeCount));
         OnPropertyChanged(nameof(IsNeedsMyReviewEmpty));
         OnPropertyChanged(nameof(IsCreatedByMeEmpty));
         OnPropertyChanged(nameof(NoMatchText));
@@ -790,6 +774,10 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(NeedsMyReviewCount));
+        OnPropertyChanged(nameof(CreatedByMeCount));
+        OnPropertyChanged(nameof(IsNeedsMyReviewEmpty));
+        OnPropertyChanged(nameof(IsCreatedByMeEmpty));
         Detail.Top.RefreshRead();
     }
 }

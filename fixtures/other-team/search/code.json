@@ -1,0 +1,41 @@
+{
+  "count": 2,
+  "results": [
+    {
+      "fileName": "PaymentMatcher.cs",
+      "path": "/src/Ledger/PaymentMatcher.cs",
+      "project": {
+        "name": "Billing Engine",
+        "id": "5a3c1e00-0000-4000-8000-000000000112"
+      },
+      "repository": {
+        "name": "ledger-service",
+        "type": "git"
+      },
+      "versions": [
+        {
+          "branchName": "main",
+          "changeId": "1111111111111111111111111111111111111111"
+        }
+      ]
+    },
+    {
+      "fileName": "InvoiceBook.cs",
+      "path": "/src/Ledger/InvoiceBook.cs",
+      "project": {
+        "name": "Billing Engine",
+        "id": "5a3c1e00-0000-4000-8000-000000000112"
+      },
+      "repository": {
+        "name": "ledger-service",
+        "type": "git"
+      },
+      "versions": [
+        {
+          "branchName": "main",
+          "changeId": "1111111111111111111111111111111111111111"
+        }
+      ]
+    }
+  ]
+}

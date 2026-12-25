@@ -49,6 +49,12 @@ public sealed record PageDefinition(
     /// </summary>
     public bool IsOfOneProject { get; init; }
 
+    /// <summary>
+    /// Makes the view model of a page of one project that shows all of them together ("All" in its row, Alt+1), over
+    /// <see cref="Shared.Connection.ConnectionService.Projects"/>. Null (the default): the page has no "All".
+    /// </summary>
+    public Func<FeatureContext, object>? CreateForAll { get; init; }
+
     /// <summary>A shortcut shown next to the page in the palette, such as <c>Ctrl+,</c>.</summary>
     public string? Shortcut { get; init; }
 
@@ -304,8 +310,8 @@ public sealed record FeatureContext(AppServices Services, INavigator Navigator)
     /// </summary>
     public ActiveConnection? Connection => _of ?? Services.Shown.Connection;
 
-    /// <summary>This context for the first project: what the palette finds by a number or a search.</summary>
-    public FeatureContext OfFirst() => this with { _of = Services.Connection.Primary };
+    /// <summary>This context for <paramref name="project"/>: each project's part of a search.</summary>
+    public FeatureContext Of(ActiveConnection project) => this with { _of = project };
 
     /// <summary>
     /// This context for <paramref name="item"/>'s project; null when the app does not work with that project (any more), or is

@@ -106,6 +106,16 @@ def connection() -> None:
     for kind in ("workitem", "code", "wiki"):
         answer(f"{PROJECT}/_apis/search/{kind}searchresults", none, method="POST", host="almsearch.dev.azure.com")
 
+    # As in the default set, "invoice" finds something, so a search over both projects has results of each.
+    project = {"name": PROJECT, "id": PROJECT_ID}
+    found = [{"project": project, "fields": {"system.id": str(row[0]), "system.workitemtype": row[1], "system.title": row[2], "system.state": row[3]},
+              "hits": [], "url": f"{ORG}/_apis/wit/workItems/{row[0]}"} for row in ITEMS if "invoice" in row[9]]
+    code = [{"fileName": path.rsplit("/", 1)[1], "path": path, "project": project, "repository": {"name": "ledger-service", "type": "git"},
+             "versions": [{"branchName": "main", "changeId": "1" * 40}]} for path in ("/src/Ledger/PaymentMatcher.cs", "/src/Ledger/InvoiceBook.cs")]
+    for kind, results in (("workitem", found), ("code", code)):
+        answer(f"{PROJECT}/_apis/search/{kind}searchresults", write(f"search/{kind}.json", {"count": len(results), "results": results}),
+               method="POST", host="almsearch.dev.azure.com", body=['"searchText":"invoice"'])
+
 
 SPRINTS = [
     (0x322, "Sprint 22", "past", "2026-11-23", "2026-12-04"),

@@ -38,16 +38,16 @@ public partial class PipelinesView : UserControl
     {
         base.OnDataContextChanged(e);
         _page?.FilterFocusRequested -= OnFilterFocusRequested;
-        _page?.Panel.PropertyChanged -= OnPanelChanged;
+        _page?.OneProjectRuns?.PropertyChanged -= OnPanelChanged;
         _page = Page;
         _page?.FilterFocusRequested += OnFilterFocusRequested;
-        _page?.Panel.PropertyChanged += OnPanelChanged;
+        _page?.OneProjectRuns?.PropertyChanged += OnPanelChanged;
     }
 
     // j/k stopped on a "Show more" row: the keyboard goes there (Enter on it shows more, as a click).
     private void OnPanelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ProjectPipelineRunPanel.MoreStop) && _page?.Panel.MoreStop is { } stop)
+        if (e.PropertyName == nameof(ProjectPipelineRunPanel.MoreStop) && _page?.OneProjectRuns?.MoreStop is { } stop)
         {
             var button = stop.Group == ShowMoreGroup.Running ? RunningMoreButton : CompletedMoreButton;
             button.Focus(NavigationMethod.Directional);

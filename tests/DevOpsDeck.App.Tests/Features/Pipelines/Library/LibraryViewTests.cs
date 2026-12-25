@@ -112,7 +112,7 @@ public class LibraryViewTests
         await Assert.That(Names(page)).IsEquivalentTo(["billing-secrets"]);
         shell.StartAction("filter:text=not shown");
         await Assert.That(Names(page)).IsEmpty();
-        await Assert.That(page.Library.Entries.OfType<PipelineListNotice>().Single().Text).IsEqualTo("No variable group, variable or value matches \"not shown\".");
+        await Assert.That(page.Library.Entries.OfType<EntriesNotice>().Single().Text).IsEqualTo("No variable group, variable or value matches \"not shown\".");
         await Assert.That(page.SubjectName).IsNull();
 
         // A group the filter hides is still found by name.
