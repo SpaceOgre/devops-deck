@@ -828,6 +828,25 @@
     {
       "path": "Billing Engine/_apis/distributedtask/variablegroups",
       "file": "library/groups.json"
+    },
+    {
+      "path": "Billing Engine/_apis/distributedtask/variablegroups",
+      "file": "library/manageable.json",
+      "query": "actionFilter=manage"
+    },
+    {
+      "path": "Billing Engine/_apis/distributedtask/variablegroups/31",
+      "file": "library/group-31.json"
+    },
+    {
+      "path": "Billing Engine/_apis/distributedtask/variablegroups/27",
+      "file": "library/group-27.json"
+    },
+    {
+      "method": "PUT",
+      "path": "_apis/distributedtask/variablegroups/31",
+      "file": "library/group-31.json",
+      "echo": true
     }
   ]
 }

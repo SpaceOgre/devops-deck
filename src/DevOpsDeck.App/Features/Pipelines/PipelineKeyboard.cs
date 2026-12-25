@@ -26,9 +26,13 @@ public static class PipelineKeyboard
     /// </summary>
     public static KeyKind PipelineKind { get; } = new("pipeline", PipelineActionFor);
 
-    /// <summary>The Library's keys (a variable group): O opens it in the browser.</summary>
-    public static KeyKind LibraryKind { get; } = new("variable group", (key, modifiers) =>
-        (key, modifiers) == (Key.O, KeyModifiers.None) ? LibraryActions.Open.Name : null);
+    /// <summary>The Library's keys (a variable group): Shift+E edits it, O opens it in the browser.</summary>
+    public static KeyKind LibraryKind { get; } = new("variable group", (key, modifiers) => (key, modifiers) switch
+    {
+        (Key.E, KeyModifiers.Shift) => LibraryActions.Edit.Name,
+        (Key.O, KeyModifiers.None) => LibraryActions.Open.Name,
+        _ => null,
+    });
 
     /// <summary>The Pipelines page's keys now: those of the view shown.</summary>
     public static PaneKeyMap MapFor(PipelinesViewModel page)

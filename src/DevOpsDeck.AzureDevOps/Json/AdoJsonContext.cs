@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -23,6 +24,8 @@ namespace DevOpsDeck.AzureDevOps.Json;
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(long))]
 [JsonSerializable(typeof(double))]
+[JsonSerializable(typeof(JsonObject))]
+[JsonSerializable(typeof(AdoList<VariableGroupId>))]
 [JsonSerializable(typeof(AdoErrorResponse))]
 [JsonSerializable(typeof(GraphAvatar))]
 [JsonSerializable(typeof(AdoList<IdentityRead>))]

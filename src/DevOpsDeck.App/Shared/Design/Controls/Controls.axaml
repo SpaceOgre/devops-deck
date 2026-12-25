@@ -2228,6 +2228,9 @@
         <Style Selector="^:form">
             <Setter Property="Width" Value="{StaticResource Size.Dialog.Wide}" />
         </Style>
+        <Style Selector="^:table">
+            <Setter Property="Width" Value="{StaticResource Size.Dialog.Table}" />
+        </Style>
         <Style Selector="^:multiline /template/ TextBox#PART_Comment">
             <Setter Property="AcceptsReturn" Value="True" />
             <Setter Property="MaxLength" Value="150000" />

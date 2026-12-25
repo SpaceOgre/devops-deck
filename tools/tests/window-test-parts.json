@@ -49,6 +49,7 @@
     "DeployBranchDialogTests",
     "DeploymentTargetRowLayoutTests",
     "DiffFindViewTests",
+    "EditGroupWindowTests",
     "EditWorkItemWindowTests",
     "EnvironmentTableLayoutTests",
     "ErrorBannerTests",

@@ -484,6 +484,33 @@ public sealed class AdoHttp
         CancellationToken cancellationToken = default) =>
         SendWithResultAsync(HttpMethod.Put, path, JsonBody(body, bodyType, JsonMediaType), resultType, query, apiVersion, cancellationToken);
 
+    /// <summary>
+    /// A PUT that is sent once and never again, whatever the answer: it replaces what was read right before (a variable group), and
+    /// after the wait of a 429 that read is old. Nor does it go to where a redirect points, which can be another host.
+    /// </summary>
+    public async Task<TResult> PutOnceAsync<TBody, TResult>(
+        string path,
+        TBody body,
+        JsonTypeInfo<TBody> bodyType,
+        JsonTypeInfo<TResult> resultType,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(resultType);
+        var response = await SendAsync(
+            HttpMethod.Put,
+            path,
+            null,
+            null,
+            JsonBody(body, bodyType, JsonMediaType),
+            (message, requestPath, ct) => ReadAsync(message, resultType, requestPath, ct),
+            JsonMediaType,
+            cancellationToken,
+            retryUnavailable: false,
+            followRedirects: false,
+            retryThrottled: false).ConfigureAwait(false);
+        return response.Value!;
+    }
+
     /// <summary>DELETEs <paramref name="path"/> and ignores the response body.</summary>
     public Task DeleteAsync(
         string path,

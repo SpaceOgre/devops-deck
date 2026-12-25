@@ -68,6 +68,12 @@ public static class TokenScopes
         "Variable Groups", "Read", "the variable groups of the project's Library",
         "no Library tab on the Pipelines page.", "The Library", IsOptional: true);
 
+    /// <summary>The wider Variable Groups scope, for saving a group alone. It holds everything of <see cref="VariableGroups"/>.</summary>
+    public static TokenScope VariableGroupsManage { get; } = new(
+        "Variable Groups for editing", "Read, create & manage", "changing a variable group; it lets the token change every group you may change",
+        "the Library can be read and not changed.", "Editing the Library", IsOptional: true)
+    { OnPage = "Variable Groups" };
+
     /// <summary>Every scope, the needed ones first.</summary>
     /// <summary>
     /// The wider Code scope, for one thing only: a message on a new tag. It holds everything of <see cref="Code"/>, and more
@@ -79,5 +85,5 @@ public static class TokenScopes
     { OnPage = "Code" };
 
     public static IReadOnlyList<TokenScope> All { get; } =
-        [Code, Build, WorkItems, ProjectAndTeam, PipelineResources, Identity, Graph, TestManagement, Wiki, VariableGroups, TagMessages];
+        [Code, Build, WorkItems, ProjectAndTeam, PipelineResources, Identity, Graph, TestManagement, Wiki, VariableGroups, VariableGroupsManage, TagMessages];
 }

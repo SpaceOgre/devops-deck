@@ -45,12 +45,12 @@ with an error naming the path, so a missing fixture is never silent.
 - `"host"` makes an entry answer on another host, the identity service `vssps.dev.azure.com` (profile pictures); its path
   is relative to `/{organisation name}/` there. A request to a host or path with no entry is unmapped and fails loudly
   like any other (stderr and `Unmapped` name the host).
+- `"after"` (a count) makes an entry answer after that many requests of its path (somebody else's change).
+  `"echo": true` answers with the request's own body.
 - `"delay"` (milliseconds) makes an entry answer only after that long, for a screenshot of a loading state: a screenshot
   waits at most `Screenshot.ReadyTimeout` (15 s) for its data, so an entry delayed longer is still on its way when it is
   taken. Only !4874 has one (30 s: task 4138's Pull requests section shows it "Reading…"). Only the app waits for it:
-  tests load the fixtures with `FixtureHandler.HonoursDelays` off (`DefaultFixtures`, `FixtureModeTests`), so no test,
-  layout sweep or palette run waits, whichever item it selects (`FixtureModeTests.A_delay_holds_the_answer_in_the_app_and_never_in_tests`
-  also checks that !4874's is the manifest's only delay).
+  tests turn it off (`FixtureHandler.HonoursDelays`; `FixtureModeTests`).
 - A response file ending in `.png`, `.jpg`/`.jpeg` or `.gif` is served as its bytes with that image type (a pull
   request attachment), one ending in `.txt` as `text/plain` (a job log), one ending in `.blob` as its bytes with
   `application/octet-stream` (a file's content for the diff viewer; `.gitattributes` marks `*.blob` binary so line
@@ -228,10 +228,10 @@ seldom touch the same line.
   `pick-pipelines`, `show-more`, `filter:<field>=<value>` (`pipeline` (only that one, in
   memory), `branch`, `requested-by`, `result=succeeded|failed|cancelled|partially-succeeded|running|waiting`,
   `reason=manual|ci|pull-request|schedule`, `text`), `clear-filters` and `show-filters`.
-  `view:pipelines` and `view:runs` switch the view; in the Pipelines view: `select-pipeline:<id>`,
+  `view:pipelines` and `view:runs` switch; in Pipelines: `select-pipeline:<id>`,
   `filter:text=<text>`, `clear-filters`, `run-pipeline:<id>` (selects it and opens Run new), `pipeline-run-new` and
   `pipeline-open`. In `view:library`: `select-group:<id>`, `select-variable:<name>`, `filter:text=<text>`,
-  `copy-value`, `copy-lines`.
+  `copy-value`, `copy-lines`, `edit` ([its names](library.md#fixtures-and-tests)).
 - **The Deployments page**: `select-target[:<app>/<environment>]` (the first target, or that one), `select-approval`,
   `show-new-items`, `select-superseded-approval`, `show-other-approvals`, `hide-other-approvals`, `select-other-approval[:<n>]` (opens
   "Waiting for others" and selects its first or nth row; then `approve-deployment` or `reject-deployment`),

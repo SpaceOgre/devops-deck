@@ -62,6 +62,8 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
 
     public IRelayCommand RefreshCommand { get; }
 
+    public TimeProvider Clock => _sync.Time;
+
     /// <summary>The time rows are aged against.</summary>
     public DateTimeOffset Now => _sync.Time.GetUtcNow();
 
@@ -94,7 +96,10 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
     }
 
     /// <summary>Refresh and F5.</summary>
-    public void Refresh() => _lease?.Value.RefreshNow();
+    public void Refresh() => _lease?.Value.RefreshAll();
+
+    /// <summary>After a save: what the person may change is not asked again.</summary>
+    public void RefreshAfterWrite() => _lease?.Value.RefreshNow();
 
     public Task WhenLoadedAsync() => _lease?.Value.WhenLoadedAsync() ?? Task.CompletedTask;
 
