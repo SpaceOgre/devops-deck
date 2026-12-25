@@ -2,9 +2,9 @@ The app can hold up to four projects of one organisation. One token and one orga
 
 ## Add and remove
 
-**Add a project…** in [Settings › Connection](place:settings-connection) asks for the project, its team and how much of it you want. Pasting a link to an item of another project of your organisation offers **Add this project** in the notice, and links to it then open in the app. A project added that way has no team profile and shows only what needs you. Links in a pull request's description and comments keep opening in the browser.
+**Add a project…** in [Settings › Connection](place:settings-connection) asks for the project, its team and how much of it you want. Pasting a link to an item of another project of your organisation offers **Add this project** in the notice, and links to it then open in the app. A project added that way has no team profile and shows only what needs you. Links in a pull request's description and comments still open in the browser, except links to wiki pages.
 
-**Remove from this app…**, in the project's menu or the palette (Ctrl+K), deletes what is stored of that project on this computer. Your draft comments, viewed marks and unsaved wiki pages stay. The first project cannot be removed: change it instead, or disconnect.
+**Remove from this app…**, in the project's menu or the palette (Ctrl+K), deletes what is stored of that project on this computer. Your draft comments, viewed marks and unsaved wiki pages stay. What you typed for it and have not sent, such as a plan, is lost, and the question names it. The first project cannot be removed: change it instead, or disconnect.
 
 ## How much of one you see
 

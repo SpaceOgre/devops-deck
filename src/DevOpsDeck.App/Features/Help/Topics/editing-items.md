@@ -1,10 +1,10 @@
-You can change a work item, your own comments and a pull request's description. Nobody else's text is overwritten.
+You can change a work item, your own comments and a pull request's description. Nobody else's change is overwritten without you seeing it first.
 
 ## A work item
 
 **Shift+E** or **Edit…** opens one form: title, assignee, state, parent, tags, and the description and acceptance criteria. Only what you changed is sent, after a review that names each change, and there is no Undo. It needs **Work Items** (Read & write).
 
-The app reads the item again when the form opens. If somebody changed it meanwhile, nothing is saved: **Show their change** lists the differences, **Use theirs** takes their value for one field, and **Put my changes on the new version** keeps your own.
+The app reads the item again when the form opens. If somebody changed it meanwhile, nothing is saved: **Show their change** lists the differences, **Use theirs** takes their value for a field you both changed, and **Put my changes on the new version** keeps your own.
 
 What you typed and did not save is kept until the app closes.
 

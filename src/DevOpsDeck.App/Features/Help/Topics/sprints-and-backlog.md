@@ -1,4 +1,4 @@
-The Sprints page has three views: **Sprints** (Ctrl+1), **Backlog** (Ctrl+2) and **Plan** (Ctrl+3). What they need from the token is **Work Items** (Read & write), and **Project and Team** (Read).
+The Sprints page has three views: **Sprints** (Ctrl+1), **Backlog** (Ctrl+2) and **Plan** (Ctrl+3). To show them the token needs **Work Items** (Read); moving, ordering and changing need **Work Items** (Read & write). It also needs **Project and Team** (Read), as every connection does.
 
 ## Backlog
 

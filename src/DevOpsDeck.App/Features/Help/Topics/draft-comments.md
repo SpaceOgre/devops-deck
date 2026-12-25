@@ -1,4 +1,4 @@
-Write a comment on a pull request now and publish it later. Azure DevOps has no such drafts, so **only you see them, and only on this computer**.
+Write a comment on a pull request now and publish it later. The app saves it on this computer and **nobody else sees it**. A comment you began in the browser does not show here.
 
 **Ctrl+S** or **Save as draft** in a new comment, reply or comment on a line saves it without sending anything. A draft cannot hold images.
 
@@ -12,4 +12,4 @@ Write a comment on a pull request now and publish it later. Azure DevOps has no 
 
 A comment you sent directly and that failed is kept as a draft too.
 
-Discard removes a draft at once, with Undo. Drafts survive Clear stored lists and a change of project. **Disconnect deletes them** and says how many first. A completed pull request keeps them, to copy or discard.
+Discard removes a draft at once, with Undo; **Discard all…** asks first and has no Undo. Drafts survive Clear stored lists and a change of project. **Disconnect deletes them** and says how many first. A completed pull request keeps them, to copy or discard.
