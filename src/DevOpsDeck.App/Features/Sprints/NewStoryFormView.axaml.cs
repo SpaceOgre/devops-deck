@@ -52,7 +52,7 @@ public partial class NewStoryFormView : UserControl
         Preview.Children.Clear();
         if (_form is { IsPreviewing: true } form)
         {
-            Preview.Children.Add(new MarkdownView { Markdown = form.Description });
+            Preview.Children.Add(new MarkdownView { Markdown = form.DescriptionMentions.Sent, Mentions = form.DescriptionMentions.Preview });
         }
     }
 }

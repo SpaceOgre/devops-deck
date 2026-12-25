@@ -5,6 +5,7 @@
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:DevOpsDeck.App.Shared.Actions"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:design="using:DevOpsDeck.App.Shared.Design"
              xmlns:img="using:DevOpsDeck.App.Shared.Images"
@@ -148,13 +149,14 @@
                             </c:AttentionBox>
                             <c:AttentionBox Status="Failed" Title="{Binding Refusal}" />
                             <Panel IsVisible="{Binding IsWriting}">
-                                <TextBox Name="EntryBox" Classes="multiline" Text="{Binding Text, Mode=TwoWay}" img:ImageInput.Images="{Binding Images}"
+                                <TextBox Name="EntryBox" Classes="multiline" Text="{Binding Text, Mode=TwoWay}" img:ImageInput.Images="{Binding Images}" a:MentionBox.Mentions="{Binding Mentions}"
                                          AutomationProperties.Name="{Binding Name}" PlaceholderText="Markdown, with Write and Preview" />
                                 <c:TextHighlights Target="{Binding #EntryBox}" Ranges="{Binding Images.Ranges}" Fill="{DynamicResource Mention.Highlight}" />
+                                <c:TextHighlights Target="{Binding #EntryBox}" Ranges="{Binding MentionRanges, Mode=OneWay}" Fill="{DynamicResource Mention.Highlight}" />
                             </Panel>
                             <Border Classes="box limited" IsVisible="{Binding PreviewText, Converter={x:Static ObjectConverters.IsNotNull}}">
                                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                                    <c:MarkdownView Markdown="{Binding PreviewText}" Mentions="{Binding $parent[UserControl].((wi:EditWorkItemForm)DataContext).Mentions}"
+                                    <c:MarkdownView Markdown="{Binding PreviewText}" Mentions="{Binding Mentions.Preview}"
                                                     Images="{Binding Images.Preview}" Addresses="{Binding Images.Preview}" />
                                 </ScrollViewer>
                             </Border>

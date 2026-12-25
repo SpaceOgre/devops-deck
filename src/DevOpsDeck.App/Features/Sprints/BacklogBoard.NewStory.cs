@@ -192,7 +192,7 @@ public sealed partial class BacklogBoard
     private NewStoryForm OpenForm(NewStoryContext context)
     {
         NewStoryForm form = null!;
-        form = new NewStoryForm(context, _draft, _draftWarning)
+        form = new NewStoryForm(context, _draft, _draftWarning, WorkItemSuggestions.OfNewItem(context.Connection, _sync.Store, _time, _services.Log))
         {
             Success = item => Notice(context, form, item),
             Created = item => OnCreated(context, form, item),

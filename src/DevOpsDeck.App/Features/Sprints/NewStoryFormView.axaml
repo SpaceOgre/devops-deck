@@ -7,6 +7,7 @@
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:DevOpsDeck.App.Shared.Actions"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
              xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
@@ -72,9 +73,12 @@
                                       Command="{Binding ShowPreviewCommand}" />
                     </c:TabBar>
                 </Grid>
-                <TextBox x:Name="DescriptionBox" Classes="multiline" Text="{Binding Description, Mode=TwoWay}"
-                         IsVisible="{Binding IsWriting}" AutomationProperties.Name="Description"
-                         PlaceholderText="Markdown, with Write and Preview" />
+                <Panel IsVisible="{Binding IsWriting}">
+                    <TextBox x:Name="DescriptionBox" Classes="multiline" Text="{Binding Description, Mode=TwoWay}"
+                             a:MentionBox.Mentions="{Binding DescriptionMentions}" AutomationProperties.Name="Description"
+                             PlaceholderText="Markdown, with Write and Preview" />
+                    <c:TextHighlights Target="{Binding #DescriptionBox}" Ranges="{Binding DescriptionRanges, Mode=OneWay}" Fill="{DynamicResource Mention.Highlight}" />
+                </Panel>
                 <Border Classes="preview" IsVisible="{Binding IsPreviewing}">
                     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                         <Panel x:Name="Preview" />
@@ -84,7 +88,11 @@
 
             <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasAcceptanceCriteria}">
                 <TextBlock Classes="small secondary" Text="Acceptance criteria (optional)" />
-                <TextBox Classes="multiline" Text="{Binding AcceptanceCriteria, Mode=TwoWay}" AutomationProperties.Name="Acceptance criteria" PlaceholderText="Markdown" />
+                <Panel>
+                    <TextBox x:Name="AcceptanceBox" Classes="multiline" Text="{Binding AcceptanceCriteria, Mode=TwoWay}"
+                             a:MentionBox.Mentions="{Binding AcceptanceMentions}" AutomationProperties.Name="Acceptance criteria" PlaceholderText="Markdown" />
+                    <c:TextHighlights Target="{Binding #AcceptanceBox}" Ranges="{Binding AcceptanceRanges, Mode=OneWay}" Fill="{DynamicResource Mention.Highlight}" />
+                </Panel>
             </StackPanel>
             <TextBlock Classes="small muted" Text="{Binding AcceptanceNote}" TextWrapping="Wrap"
                        IsVisible="{Binding AcceptanceNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -120,6 +128,8 @@
                             <StackPanel Spacing="{StaticResource Space.1}">
                                 <TextBlock Classes="small secondary" Text="{Binding Heading}" />
                                 <SelectableTextBlock Classes="small" Text="{Binding Shown}" TextWrapping="Wrap" />
+                                <TextBlock Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap"
+                                           IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                 <Button Classes="ghost" HorizontalAlignment="Left" Content="{Binding ToggleText}"
                                         Command="{Binding ToggleCommand}" IsVisible="{Binding IsLong}"
                                         AutomationProperties.Name="{Binding ToggleName}" />

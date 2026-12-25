@@ -18,7 +18,7 @@ public static class MentionSources
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(own);
         ArgumentNullException.ThrowIfNull(log);
-        return new MentionLookup(connection.UserId, [new Own(own), new Team(connection, log)], id => connection.SignInNames.Find(id.ToString("D")));
+        return new MentionLookup(connection.UserId, [new Own(own), new Team(connection, log)], id => connection.SignInNames.Find(id.ToString("D"))) { Clip = connection.Session.MentionClip };
     }
 
     /// <summary>A build service or another account no person reads.</summary>

@@ -44,6 +44,9 @@ public sealed record MentionLookup(Guid? Me, IReadOnlyList<IMentionSource> Sourc
 
     /// <summary>The most rows shown of what matches, for a list that draws all of them; null: every one.</summary>
     public int? MostRows { get; init; }
+
+    /// <summary>What was cut or copied with its mentions, shared by every text of the organisation; alone, a text's own.</summary>
+    public MentionClip Clip { get; init; } = new();
 }
 
 /// <summary>A person that matches, and the part of their name that does.</summary>
