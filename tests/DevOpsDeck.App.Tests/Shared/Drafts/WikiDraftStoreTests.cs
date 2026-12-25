@@ -125,6 +125,60 @@ public sealed class WikiDraftStoreTests : IDisposable
     }
 
     [Test]
+    public async Task A_text_that_could_not_be_written_is_the_one_opened_again_and_is_written_then()
+    {
+        var drafts = Open();
+        drafts.Save(Draft("one"));
+        await using (new FileStream(File_(), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Assert.That(await drafts.KeepAsync(Draft("two") with { At = DateTimeOffset.UnixEpoch })).IsFalse();
+            using var locked = drafts.Open(_page);
+            await Assert.That(drafts.Find(_page)!.Text).IsEqualTo("two");
+            await Assert.That(drafts.IsUnwritten(_page)).IsTrue();
+        }
+
+        using var held = drafts.Open(_page);
+
+        await Assert.That(drafts.Find(_page)!.Text).IsEqualTo("two");
+        await Assert.That(drafts.IsUnwritten(_page)).IsFalse();
+        await Assert.That(Open().Find(_page)!.Text).IsEqualTo("two");
+    }
+
+    [Test]
+    public async Task A_later_text_of_another_window_counts_before_one_that_could_not_be_written()
+    {
+        var (first, second) = (Open(), Open());
+        first.Save(Draft("one"));
+        await using (new FileStream(File_(), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await first.KeepAsync(Draft("two") with { At = DateTimeOffset.UnixEpoch });
+        }
+
+        second.Save(Draft("three") with { At = DateTimeOffset.UnixEpoch.AddMinutes(1) });
+        using var held = first.Open(_page);
+
+        await Assert.That(first.Find(_page)!.Text).IsEqualTo("three");
+        await Assert.That(Open().Find(_page)!.Text).IsEqualTo("three");
+    }
+
+    [Test]
+    public async Task What_cannot_be_shown_is_said_for_its_page_with_where_its_file_is()
+    {
+        Open().Save(Draft("mine"));
+        var file = File_();
+        await File.WriteAllTextAsync(file, """{"version":99,"draft":{}}""");
+        await Assert.That(Open().ProblemOf(_page)).Contains("newer version").And.Contains(file);
+
+        await File.WriteAllTextAsync(file, "{ broken");
+        _ = Open().All;
+        var aside = Directory.GetFiles(_folder.Path, "*.unreadable-*", SearchOption.AllDirectories).Single();
+
+        // Also in a later start, which finds only the file set aside.
+        await Assert.That(Open().ProblemOf(_page)).Contains(aside);
+        await Assert.That(Open().ProblemOf(_page with { Path = "/other" })).IsNull();
+    }
+
+    [Test]
     public async Task Its_pictures_are_kept_with_it_and_go_with_it()
     {
         var drafts = Open();

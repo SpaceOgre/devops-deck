@@ -102,6 +102,12 @@ public sealed record LineMerge(IReadOnlyList<MergePart> Parts)
         return string.Join('\n', Parts.SelectMany(p => LinesOf(p, choose)));
     }
 
+    /// <summary>
+    /// The same with every change of mine to be chosen, for when mine may have been in the other text before and been taken out of
+    /// it: nothing tells that from a text that never had it.
+    /// </summary>
+    public LineMerge WithMineInDoubt() => new([.. Parts.Select(p => p.IsMine ? p with { IsTheirs = true } : p)]);
+
     /// <summary>The text with every change of both, or null when some of them touch.</summary>
     public string? Clean() => IsClean ? Text(_ => throw new System.Diagnostics.UnreachableException()) : null;
 

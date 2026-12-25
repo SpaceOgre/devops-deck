@@ -63,6 +63,20 @@ public class DiffModelTests
         await Assert.That(spans.Where(s => s.Kind != DiffSpanKind.Deleted).Sum(s => s.Length)).IsEqualTo(3000);
     }
 
+    // The one line they share is only found by a search that goes on long after its time.
+    [Test]
+    public async Task The_time_budget_ends_a_search_that_has_begun()
+    {
+        const int Lines = 40_000;
+        int[] a = [.. Enumerable.Range(0, Lines)];
+        int[] b = [.. Enumerable.Range(Lines, Lines)];
+        b[Lines / 2] = Lines / 2;
+
+        var spans = MyersDiff.Compute(a, b, TimeSpan.FromMilliseconds(20));
+
+        await Assert.That(spans.Any(s => s.Kind == DiffSpanKind.Equal)).IsFalse();
+    }
+
     [Test]
     public async Task A_change_in_the_middle_is_one_block_with_three_lines_of_context_and_gaps()
     {

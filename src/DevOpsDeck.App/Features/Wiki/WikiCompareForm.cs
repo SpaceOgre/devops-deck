@@ -16,10 +16,13 @@ public sealed partial class WikiComparePlace : ObservableObject
         Heading = heading;
         TheirHeading = $"{who} wrote";
         var before = string.Join('\n', part.Base);
-        Mine = part.IsMine ? Lines(before, part.Base, part.Mine) : [];
-        Theirs = part.IsTheirs ? Lines(before, part.Base, part.Theirs) : [];
+        var mine = part.IsMine ? Lines(before, part.Base, part.Mine) : [];
+        var theirs = part.IsTheirs ? Lines(before, part.Base, part.Theirs) : [];
+        (Mine, Theirs) = ([.. mine.Take(WikiChangesForm.MaxLines)], [.. theirs.Take(WikiChangesForm.MaxLines)]);
+        MoreText = Math.Max(mine.Count, theirs.Count) > WikiChangesForm.MaxLines ? $"Only the first {WikiChangesForm.MaxLines} lines of each are shown." : null;
         KeptText = part.IsTouching ? null : part.IsMine ? "Yours, kept" : $"{who}'s, kept";
         IsSame = part.IsTouching && part.Mine.SequenceEqual(part.Theirs);
+        TheirNote = part.IsTouching && Theirs.Count == 0 ? $"{who}'s version does not have this change." : null;
         Choice = IsSame ? MergeChoice.Theirs : null;
     }
 
@@ -32,11 +35,17 @@ public sealed partial class WikiComparePlace : ObservableObject
 
     public string TheirHeading { get; }
 
+    /// <summary>That their text is as it was before here, where the person chooses all the same; null else.</summary>
+    public string? TheirNote { get; }
+
     /// <summary>What the person changed here.</summary>
     public IReadOnlyList<ChangedLine> Mine { get; }
 
     /// <summary>What the other one did.</summary>
     public IReadOnlyList<ChangedLine> Theirs { get; }
+
+    /// <summary>That lines are left out, or null.</summary>
+    public string? MoreText { get; }
 
     public bool HasMine => Mine.Count > 0;
 
@@ -52,7 +61,7 @@ public sealed partial class WikiComparePlace : ObservableObject
     public bool IsToChoose => IsTouching && !IsSame;
 
     /// <summary>Whether both can stand there, one after the other.</summary>
-    public bool CanKeepBoth => IsToChoose && Part.Mine.Count > 0 && Part.Theirs.Count > 0;
+    public bool CanKeepBoth => IsToChoose && HasTheirs && Part.Mine.Count > 0 && Part.Theirs.Count > 0;
 
     /// <summary>What becomes of it; null: not chosen yet.</summary>
     [ObservableProperty]

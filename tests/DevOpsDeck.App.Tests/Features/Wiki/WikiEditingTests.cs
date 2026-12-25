@@ -17,7 +17,7 @@ namespace DevOpsDeck.App.Tests.Features.Wiki;
 /// has. What must never happen: a text is lost, or another person's work is written over.
 /// </summary>
 [TestExecutor<DedicatedThreadExecutor>]
-public sealed class WikiEditingTests
+public sealed partial class WikiEditingTests
 {
     private const string Alert = "/How we work/On call/When an alert comes";
     private const string States = "/Orders/Order states";

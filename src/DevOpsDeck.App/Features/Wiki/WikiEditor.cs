@@ -26,6 +26,7 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
     /// <summary>The most a text may take as it is sent: over it the app could not read the page again (<c>WikiClient</c> reads 4 MB of JSON).</summary>
     public const int MaxBytes = 1_500_000;
 
+    private const string NotKeptText = "Your text cannot be written to the disk now. It is still here: save it, or copy it before you close the app.";
     private const string KeptText = "Not saved. Kept on this computer as you write.";
 
     /// <summary>How long typing pauses before the text is drawn again.</summary>
@@ -65,6 +66,7 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
         SubPages = subPages;
         _drafts = services.WikiDrafts.For(owner.Connection.CacheKey);
         _kept = _drafts.Find(draft.Page);
+        KeepProblem = _drafts.IsUnwritten(draft.Page) ? NotKeptText : null;
         var connection = owner.Connection;
         _web = new WikiShown(place, Page).WebAddress(connection).AbsoluteUri;
         OpenLinkCommand = new AsyncRelayCommand<Uri?>(OpenLinkAsync);
@@ -192,6 +194,20 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
     /// <summary>Completes once the last change is on disk, or cannot be written.</summary>
     internal Task Kept { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Completes once a closed editor's last text is on disk and its page is free to be opened.</summary>
+    internal Task Released { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Completes when nothing is being read or written, whatever was typed while this waited: until the next await <see cref="Draft"/> is all there is.</summary>
+    internal async Task WhenKeptAsync()
+    {
+        await Restored;
+        while (!Images.WhenAddedAsync.IsCompleted || !Kept.IsCompleted)
+        {
+            await Images.WhenAddedAsync;
+            await Kept;
+        }
+    }
+
     /// <summary>Starts what the palette or a key names; false when it is not the editor's.</summary>
     public bool StartAction(string name)
     {
@@ -307,7 +323,7 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
         if (number == _keeping)
         {
             KeepProblem = isWritten && problem is null ? null
-                : problem ?? "Your text cannot be written to the disk now. It is still here: save it, or copy it before you close the app.";
+                : problem ?? NotKeptText;
         }
     }
 
@@ -337,7 +353,7 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
             var names = _draft.Pictures;
             var kept = await Task.Run(() => names.Select(n => (n, _drafts.ReadPicture(page, n))).ToList());
             await Images.RestoreAsync([.. kept.Where(k => k.Item2 is not null).Select(k => (k.n, k.Item2!))]);
-            _savedPictures.UnionWith(Images.Rows.Select(r => r.Name));
+            _savedPictures.UnionWith(Images.Rows.Select(r => r.Name).Where(n => !_drafts.IsUnwritten(page, n)));
         }
 
         var isTypedMeanwhile = Text != _draft.Text;
@@ -410,8 +426,14 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
     }
 
     /// <summary><paramref name="content"/> goes out now: on disk before it does, so the app knows after a crash what it sent.</summary>
+    /// <exception cref="ActionNotSentException">The page was closed: another editor may have its text by now, so nothing is written or sent.</exception>
     internal void Sending(string content)
     {
+        if (_isClosed)
+        {
+            throw new ActionNotSentException($"{Title} was not saved: it was closed before it was sent. Your text is kept on this computer.");
+        }
+
         _keeping++;
         _draft = _draft with { Text = Text, Sent = content, At = _services.Time.GetUtcNow() };
         _kept = _draft;
@@ -458,10 +480,27 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_isClosed)
+        {
+            return;
+        }
+
         _isClosed = true;
         Images.Changed -= OnImagesChanged;
         Images.Close();
         DrawLoad.Dispose();
-        _held.Dispose();
+        Released = ReleaseAsync();
+    }
+
+    private async Task ReleaseAsync()
+    {
+        try
+        {
+            await Kept;
+        }
+        finally
+        {
+            _held.Dispose();
+        }
     }
 }

@@ -5,13 +5,14 @@ using DevOpsDeck.AzureDevOps;
 namespace DevOpsDeck.App.Features.Wiki;
 
 /// <summary>The text is the page's now.</summary>
+/// <param name="Content">That text, as it was sent: what was typed since is not in it.</param>
 /// <param name="MayHaveReplaced">A new page was answered as one that was there: something made in that very moment may be in its history.</param>
-public sealed record WikiSaved(bool MayHaveReplaced = false);
+public sealed record WikiSaved(string Content, bool MayHaveReplaced = false);
 
 /// <summary>The page has a text this one was not written from: another person's, which is not overwritten.</summary>
 /// <param name="Content">That text.</param>
 /// <param name="Version">Its version.</param>
-/// <param name="MayHoldMine">This text was sent and no answer came: the other one may have been written on top of it.</param>
+/// <param name="MayHoldMine">This text was sent and no answer came: the other one may have been written on top of it, and have taken it out again.</param>
 public sealed record WikiChangedMeanwhile(string Content, string Version, bool MayHoldMine = false);
 
 /// <summary>The page is not in the wiki any more.</summary>
@@ -96,7 +97,7 @@ public sealed class WikiSave(ActiveConnection connection, WikiPlace place, strin
             var saved = from.Version is { } version
                 ? await connection.Wikis.SavePageAsync(connection.Project, place.Wiki.Id, path, place.Branch, content, version, comment, CancellationToken.None)
                 : await connection.Wikis.CreatePageAsync(connection.Project, place.Wiki.Id, path, place.Branch, content, comment, CancellationToken.None);
-            return new WikiSaved(from.Version is null && !saved.IsCreated);
+            return new WikiSaved(content, from.Version is null && !saved.IsCreated);
         }
         catch (AdoApiException ex)
         {
@@ -112,19 +113,19 @@ public sealed class WikiSave(ActiveConnection connection, WikiPlace place, strin
         WikiMissing when draft.IsNew => new From(string.Empty, null),
         WikiMissing => Ended(new WikiGone()),
         WikiThere { Version: null } => Ended(new WikiNotSaved("Nothing was sent: Azure DevOps did not say which version of the page there is, and without it a save could overwrite somebody's work.", IsUnseen: true)),
-        WikiThere there when WikiContent.AreSame(there.Content, draft.Text) => Ended(new WikiSaved()),
+        WikiThere there when WikiContent.AreSame(there.Content, draft.Text) => Ended(new WikiSaved(there.Content)),
         WikiThere there when !draft.IsNew && there.Content == draft.Base => new From(there.Content, there.Version),
 
         // An earlier save arrived after all, and the text went on from it.
         WikiThere there when draft.Sent is { } sent && WikiContent.AreSame(there.Content, sent) => new From(there.Content, there.Version),
-        WikiThere there => Ended(new WikiChangedMeanwhile(there.Content, there.Version)),
+        WikiThere there => Ended(new WikiChangedMeanwhile(there.Content, there.Version, draft.Sent is not null)),
     };
 
     private static Step Ended(WikiSaveOutcome outcome) => outcome;
 
     private WikiSaveOutcome After(From from, string content, AdoApiException error, WikiNow now) => now switch
     {
-        WikiThere there when WikiContent.AreSame(there.Content, content) => new WikiSaved(),
+        WikiThere there when WikiContent.AreSame(there.Content, content) => new WikiSaved(content),
         WikiThere there when from.Version is not null && there.Content == from.Content => NotSaved(error),
         WikiThere { Version: { } version } there => new WikiChangedMeanwhile(there.Content, version, error.WriteMayHaveArrived),
         WikiThere or WikiUnread => error.WriteMayHaveArrived ? new WikiSaveUnknown() : NotSaved(error),

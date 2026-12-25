@@ -28,6 +28,10 @@
                             <TextBlock Classes="small secondary" Text="{Binding TheirHeading}" TextWrapping="Wrap" />
                             <diff:ChangedLinesView Lines="{Binding Theirs}" />
                         </StackPanel>
+                        <TextBlock Classes="small secondary" Text="{Binding TheirNote}" TextWrapping="Wrap"
+                                   IsVisible="{Binding TheirNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="small secondary" Text="{Binding MoreText}" TextWrapping="Wrap"
+                                   IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <TextBlock Classes="small secondary" Text="Both of you wrote the same." IsVisible="{Binding IsSame}" />
                         <WrapPanel ItemSpacing="{StaticResource Space.4}" IsVisible="{Binding IsToChoose}">
                             <RadioButton Content="Keep mine" IsChecked="{Binding KeepsMine, Mode=TwoWay}" />

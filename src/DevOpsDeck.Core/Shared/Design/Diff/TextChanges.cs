@@ -22,6 +22,9 @@ public sealed record TextChanges(IReadOnlyList<ChangedLine> Lines)
     // Runs while the review opens: a text that takes longer shows as replaced.
     private static readonly TimeSpan _budget = TimeSpan.FromMilliseconds(100);
 
+    // Over it a line nobody touched may get another ending: that is worth a moment.
+    private static readonly TimeSpan _endingsBudget = TimeSpan.FromSeconds(1);
+
     /// <summary><c>2 lines added, 1 removed</c>.</summary>
     public string Summary
     {
@@ -73,7 +76,7 @@ public sealed record TextChanges(IReadOnlyList<ChangedLine> Lines)
         var endings = new string?[now.Length];
         List<int> removed = [];
         List<int> added = [];
-        foreach (var span in Compare(old, now))
+        foreach (var span in Compare(old, now, _endingsBudget))
         {
             switch (span.Kind)
             {

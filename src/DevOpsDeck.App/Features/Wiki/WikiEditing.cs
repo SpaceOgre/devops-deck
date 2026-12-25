@@ -24,6 +24,8 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
     private readonly ConnectionWikiDrafts _drafts;
     private readonly Dictionary<Guid, string> _repositories = [];
     private int _opening;
+    private IDisposable? _held;
+    private Task _released = Task.CompletedTask;
 
     /// <param name="connection">The project.</param>
     /// <param name="services">The app's services.</param>
@@ -93,11 +95,15 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
     /// <summary>Closes the editor. The text stays on this computer.</summary>
     public void Close()
     {
+        // One that is still being opened gives its page back now, not when its read is answered.
         _opening++;
+        _held?.Dispose();
+        _held = null;
         if (Editor is { } editor)
         {
             // First: a box that is taken away may still say that its text is another.
             editor.Dispose();
+            _released = editor.Released;
             Editor = null;
         }
     }
@@ -113,7 +119,7 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
         }
     }
 
-    // False: it did not open, and why is said. A new page starts with a text; one that is there never gets it.
+    // False: it did not open, and why is said; true also when something else was opened or closed meanwhile. A new page starts with a text; one that is there never gets it.
     private async Task<bool> OpenAsync(WikiPlace place, string path, string? newText, Shared.Design.Markdown.IMarkdownMentions? mentions)
     {
         if (Editor is { } open)
@@ -122,11 +128,16 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
             {
                 return true;
             }
-
-            Close();
         }
 
-        var opening = ++_opening;
+        Close();
+        var opening = _opening;
+        await _released;
+        if (opening != _opening)
+        {
+            return true;
+        }
+
         var key = KeyOf(Connection, place, path);
         if (_drafts.Open(key) is not { } held)
         {
@@ -134,6 +145,7 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
             return false;
         }
 
+        _held = held;
         Say($"Opening {TitleOf(path)}…");
         var now = await WikiNow.ReadAsync(Connection, place, path, CancellationToken.None);
         if (place.Wiki.IsCode)
@@ -143,15 +155,15 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
 
         if (opening != _opening)
         {
-            held.Dispose();
-            return false;
+            return true;
         }
 
+        _held = null;
         Say(null);
         switch (StartOf(key, now, newText))
         {
             case Ready ready:
-                Editor = new WikiEditor(this, _services, place, ready.Draft, _pages.Level(place, path) ?? [], mentions, held) { Note = ready.Note };
+                Editor = new WikiEditor(this, _services, place, ready.Draft, _pages.Level(place, path) ?? [], mentions, held) { Note = WithProblem(ready.Note, _drafts.ProblemOf(key)) };
                 return true;
             case Refused refused:
                 held.Dispose();
@@ -161,6 +173,12 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
                 throw new System.Diagnostics.UnreachableException();
         }
     }
+
+    // A text kept here that cannot be shown is said, never passed over as if there had been none.
+    private static WikiEditorNote? WithProblem(WikiEditorNote? note, string? problem) =>
+        problem is null ? note
+        : note is null ? new WikiEditorNote("A text of yours is not shown here", problem)
+        : note with { Detail = $"{note.Detail} {problem}" };
 
     // What the editor starts with: the text kept here before the page's own, unless the page already says it.
     private Opened StartOf(WikiDraftKey key, WikiNow now, string? newText)
@@ -327,13 +345,21 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
     private async Task<bool> MoveAsync(WikiEditor from, WikiPlace place, string path)
     {
         var key = KeyOf(Connection, place, path);
-        var old = from.Draft;
-        var isSame = key == old.Page;
+        var isSame = key == from.Draft.Page;
         if (await WikiNow.ReadAsync(Connection, place, path, CancellationToken.None) is WikiThere)
         {
             _services.Actions.ReportFailure($"There is a page {TitleOf(path)} there already. Nothing was changed.");
             return false;
         }
+
+        // What was typed until now goes along, and nothing is waited for from here to the end of the old one.
+        await from.WhenKeptAsync();
+        if (!ReferenceEquals(from, Editor))
+        {
+            return true;
+        }
+
+        var old = from.Draft;
 
         // Another text kept for that page is not written over.
         using var held = isSame ? null : _drafts.Open(key);
@@ -366,7 +392,6 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
             return true;
         }
 
-        await from.Kept;
         Close();
         if (!isSame)
         {
@@ -428,22 +453,27 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
         Say(null);
         var place = editor.Place;
         var save = new WikiSave(Connection, place, RepositoryOf(place));
-        var form = new WikiSaveForm(editor, comment => RequestsOf(editor, comment), (comment, ct) => save.RunAsync(
-            editor.Draft,
-            comment,
-            async upload =>
-            {
-                try
+        var form = new WikiSaveForm(editor, comment => RequestsOf(editor, comment), (comment, ct) =>
+        {
+            // What was confirmed goes out, whatever is typed from now on.
+            var draft = editor.Draft;
+            return save.RunAsync(
+                draft,
+                comment,
+                async upload =>
                 {
-                    return await editor.Images.UploadAsync(editor.Text, () => _services.Connection.Now(Connection) is not null, 0, upload);
-                }
-                finally
-                {
-                    editor.TakeAddresses();
-                }
-            },
-            editor.Sending,
-            ct));
+                    try
+                    {
+                        return await editor.Images.UploadAsync(draft.Text, () => _services.Connection.Now(Connection) is not null, 0, upload);
+                    }
+                    finally
+                    {
+                        editor.TakeAddresses();
+                    }
+                },
+                editor.Sending,
+                ct);
+        });
         var images = editor.Images.Consequence is { } uploads ? $" {uploads}" : string.Empty;
         await AskAsync(ActionRequest.ForForm(
             editor.IsNew ? "Save the new page" : "Save the page",
@@ -452,15 +482,21 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
             "Save") with
         { Name = WikiEditAccess.SaveName(place) });
 
-        if (!ReferenceEquals(editor, Editor) || form.Outcome is not { } outcome)
+        if (form.Outcome is not { } outcome)
         {
+            return;
+        }
+
+        if (!ReferenceEquals(editor, Editor))
+        {
+            await ForgetSavedAsync(editor, outcome);
             return;
         }
 
         await (outcome switch
         {
-            WikiSaved => FinishAsync(editor),
-            WikiChangedMeanwhile changed => SettleAsync(NotSent(editor), changed),
+            WikiSaved saved => FinishAsync(editor, saved),
+            WikiChangedMeanwhile changed => SettleAsync(changed.MayHoldMine ? editor : NotSent(editor), changed),
             WikiGone => GoneAsync(NotSent(editor)),
             WikiNotSaved refused => SayAsync(refused.IsUnseen ? editor : NotSent(editor), new WikiEditorNote("Not saved", refused.Reason, refused.OffersBrowser)),
             WikiSaveUnknown => SayAsync(editor, new WikiEditorNote("It is not known whether this was saved", UnknownText)),
@@ -500,31 +536,55 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
                 new AzureDevOps.Dtos.WikiPageText(content),
                 AzureDevOps.Json.AdoJsonContext.Default.WikiPageText,
                 WikiClient.SaveQuery(draft.Page.Path, editor.Place.Branch, comment)) with
-            { IfMatch = draft.Version },
+            {
+                // It is read once more before it goes out, and what that read says is what is named.
+                IfMatch = draft.IsNew && draft.Sent is null ? null
+                    : draft.Version is { } version ? $"{version} (or the one the page has when it is read right before the save)"
+                    : "the version the page has when it is read right before the save",
+            },
         ];
     }
 
-    private async Task FinishAsync(WikiEditor editor)
+    private async Task FinishAsync(WikiEditor editor, WikiSaved saved)
     {
         var (place, page) = (editor.Place, editor.Page);
-        if (editor.Draft.Sent is { } sent && !WikiContent.AreSame(sent, editor.Text))
+        _pages.Forget(place, page.Path);
+        await editor.WhenKeptAsync();
+        if (!ReferenceEquals(editor, Editor))
+        {
+            await ForgetSavedAsync(editor, saved);
+            return;
+        }
+
+        if (!WikiContent.AreSame(saved.Content, editor.Text))
         {
             // Something was typed after the text went out: that is not saved, and stays.
-            _pages.Forget(place, page.Path);
-            editor.GoOnFrom(sent, null, editor.Text);
+            editor.GoOnFrom(saved.Content, null, editor.Text);
             editor.Note = null;
             return;
         }
 
-        await editor.Kept;
         _drafts.Remove(editor.Draft.Page);
-        if (ReferenceEquals(editor, Editor))
+        Close();
+        Saved?.Invoke(this, new WikiShown(place, page));
+    }
+
+    // The page was closed while its save was on the way: its text goes when it is what was saved and nobody writes in it again.
+    private async Task ForgetSavedAsync(WikiEditor editor, WikiSaveOutcome outcome)
+    {
+        await editor.Released;
+        var key = editor.Draft.Page;
+        if (outcome is not WikiSaved saved || _held is not null || Editor?.Draft.Page == key)
         {
-            Close();
+            return;
         }
 
-        _pages.Forget(place, page.Path);
-        Saved?.Invoke(this, new WikiShown(place, page));
+        _pages.Forget(editor.Place, key.Path);
+        using var held = _drafts.Open(key);
+        if (held is not null && _drafts.Find(key) is { Pictures.Count: 0 } kept && WikiContent.AreSame(kept.Text, saved.Content))
+        {
+            _drafts.Remove(key);
+        }
     }
 
     // ---- Somebody else ----
@@ -543,90 +603,132 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
 
     private async Task SettleAsync(WikiEditor editor, WikiChangedMeanwhile changed)
     {
-        var isNew = editor.IsNew;
-        var draft = editor.Draft;
-        var (before, theirs) = (WikiContent.ToType(draft.Base), WikiContent.ToType(changed.Content));
-        var merge = LineMerge.Of(before, WikiContent.ToType(draft.Text), theirs);
-        _pages.Forget(editor.Place, draft.Page.Path);
-        var change = await _pages.LastChangeAsync(editor.Place, editor.Page with { File = WikiPageNames.FileOf(editor.Place.Wiki, draft.Page.Path) }, CancellationToken.None);
-        if (!ReferenceEquals(editor, Editor))
+        _pages.Forget(editor.Place, editor.Page.Path);
+        var change = await _pages.LastChangeAsync(editor.Place, editor.Page with { File = WikiPageNames.FileOf(editor.Place.Wiki, editor.Page.Path) }, CancellationToken.None);
+        var who = change?.Author ?? "Somebody else";
+        var saved = change is null ? $"{who} saved it." : $"{who} saved it {TimeText.Ago(change.At, _services.Time.GetUtcNow())}.";
+        while (await MergeAsync(editor, changed) is { } both)
         {
-            return;
+            if (await AskAboutAsync(editor, changed, both, who, saved))
+            {
+                return;
+            }
+        }
+    }
+
+    // The text of this moment with theirs: what is typed while they are compared is compared too. Null: the page was closed.
+    private async Task<Together?> MergeAsync(WikiEditor editor, WikiChangedMeanwhile changed)
+    {
+        while (ReferenceEquals(editor, Editor))
+        {
+            var (mine, before) = (editor.Text, editor.Draft.Base);
+            var both = await Task.Run(() =>
+            {
+                var (was, theirs) = (WikiContent.ToType(before), WikiContent.ToType(changed.Content));
+                var merge = LineMerge.Of(was, WikiContent.ToType(mine), theirs);
+                return new Together(mine, changed.MayHoldMine ? merge.WithMineInDoubt() : merge, TextChanges.Between(was, theirs));
+            });
+            if (ReferenceEquals(editor, Editor) && editor.Text == mine)
+            {
+                return both;
+            }
         }
 
-        var who = change?.Author ?? "Somebody else";
-        var title = isNew ? "Someone made this page while you wrote" : "Someone changed the page while you wrote";
+        return null;
+    }
+
+    // False: the text is another than the one that was asked about, so it is asked again.
+    private async Task<bool> AskAboutAsync(WikiEditor editor, WikiChangedMeanwhile changed, Together both, string who, string saved)
+    {
+        var isNew = editor.IsNew;
+
+        // After a save without an answer nothing tells whether they wrote over it, so nothing is put together by itself.
+        var isClean = both.Merge.IsClean && !changed.MayHoldMine;
+        var title = !isNew ? "Someone changed the page while you wrote"
+            : changed.MayHoldMine ? "The page has another text than yours"
+            : "Someone made this page while you wrote";
         var safe = changed.MayHoldMine
             ? "Azure DevOps did not say whether yours was saved before that. Your text is still here."
             : "Yours was not saved, and your text is still here.";
         editor.Note = new WikiEditorNote(title, $"{safe} Save to compare the two.");
-        var saved = change is null ? $"{who} saved it." : $"{who} saved it {TimeText.Ago(change.At, _services.Time.GetUtcNow())}.";
         var form = new WikiChangesForm(
             editor.Title,
             isNew ? $"Written by {who}" : $"Changed by {who}",
-            TextChanges.Between(before, theirs),
+            both.Theirs,
             isNew ? "Their page is not overwritten: yours can be another page, or the two can be put together."
-                : merge.IsClean ? $"Your changes and {who}'s are in different places, so both can be kept."
+                : changed.MayHoldMine ? $"Yours may have been there, and {who} may have taken it out again. So you choose for each of your changes."
+                : isClean ? $"Your changes and {who}'s are in different places, so both can be kept."
                 : $"You and {who} changed the same place, so you choose what to keep.");
 
         var compares = false;
-        var request = ActionRequest.ForForm(title, $"{saved} {safe}", form, isNew ? "Save as another page…" : merge.IsClean ? "Put mine into the new version" : "Compare both") with
+        var outcome = await AskAsync(ActionRequest.ForForm(title, $"{saved} {safe}", form, isNew ? "Save as another page…" : isClean ? "Put mine into the new version" : "Compare both") with
         {
             IsQuestion = true,
             CancelText = "Keep writing",
             Name = "wiki-page-changed",
-            Offer = !isNew && !merge.IsClean ? null : new ActionOffer("Compare both", () =>
+            Offer = !isNew && !isClean ? null : new ActionOffer("Compare both", () =>
             {
                 compares = true;
                 _services.Actions.Cancel();
                 return Task.CompletedTask;
             }),
-        };
-        var outcome = await AskAsync(request);
+        });
         if (!ReferenceEquals(editor, Editor))
         {
-            return;
+            return true;
         }
 
-        if (compares || (outcome == ActionOutcome.Sent && !isNew && !merge.IsClean))
+        if (compares || (outcome == ActionOutcome.Sent && !isNew && !isClean))
         {
-            await CompareAsync(editor, changed, merge, who);
+            return await CompareAsync(editor, changed, both, who);
         }
-        else if (outcome == ActionOutcome.Sent)
+
+        if (outcome != ActionOutcome.Sent)
         {
-            if (isNew)
-            {
-                await AskElsewhereAsync(editor);
-            }
-            else if (merge.Clean() is { } both)
-            {
-                PutTogether(editor, changed, both);
-            }
+            return true;
         }
+
+        if (isNew)
+        {
+            await AskElsewhereAsync(editor);
+            return true;
+        }
+
+        return both.Merge.Clean() is not { } text || PutTogether(editor, changed, both, text);
     }
 
-    private async Task CompareAsync(WikiEditor editor, WikiChangedMeanwhile changed, LineMerge merge, string who)
+    private async Task<bool> CompareAsync(WikiEditor editor, WikiChangedMeanwhile changed, Together both, string who)
     {
-        var form = new WikiCompareForm(editor.Title, merge, who);
+        var form = new WikiCompareForm(editor.Title, both.Merge, who);
+        var how = changed.MayHoldMine
+            ? "Choose for each of your changes. What only they changed is kept."
+            : "Where only one of you changed something, that is kept. Where you both did, choose.";
         var outcome = await AskAsync(ActionRequest.ForForm(
-            "Compare both", $"Where only one of you changed something, that is kept. Where you both did, choose. Nothing is sent: you see the text before you save it.", form, "Put them together") with
+            "Compare both", $"{how} Nothing is sent: you see the text before you save it.", form, "Put them together") with
         {
             IsQuestion = true,
             CancelText = "Keep writing",
             Name = "wiki-compare",
         });
-        if (outcome == ActionOutcome.Sent && ReferenceEquals(editor, Editor))
-        {
-            PutTogether(editor, changed, form.Text);
-        }
+        return outcome != ActionOutcome.Sent || !ReferenceEquals(editor, Editor) || PutTogether(editor, changed, both, form.Text);
     }
 
-    // The next save names the version this text was put together with, so a third one is noticed too.
-    private static void PutTogether(WikiEditor editor, WikiChangedMeanwhile changed, string text)
+    // The next save names the version this text was put together with, so a third one is noticed too. False: something else is
+    // written there than what was put together, and it is not replaced.
+    private static bool PutTogether(WikiEditor editor, WikiChangedMeanwhile changed, Together both, string text)
     {
+        if (editor.Text != both.Mine)
+        {
+            return false;
+        }
+
         editor.GoOnFrom(changed.Content, changed.Version, text);
         editor.Note = new WikiEditorNote("The two are put together", "Look the text over, then save it.");
+        return true;
     }
+
+    // My text as it was compared, the two together, and what they changed.
+    private sealed record Together(string Mine, LineMerge Merge, TextChanges Theirs);
 
     private static string TitleOf(string path) => path[(path.LastIndexOf('/') + 1)..];
 

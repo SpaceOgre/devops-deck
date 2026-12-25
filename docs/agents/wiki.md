@@ -114,6 +114,12 @@ Every rule is in `WikiSave`, tested in `WikiEditingTests` over a wiki that refus
   from; only when no place is touched by both is "Put mine into the new version" offered. Two changes right beside each other touch.
   Else "Compare both", where each such place is chosen by hand. Either gives a text to look over: **nothing is sent by it**, and the
   next save names their version.
+- **Mine may have been there**: once a text went out without an answer (`Sent` is kept, `WikiChangedMeanwhile.MayHoldMine`), a line
+  that is as it was may have been taken out by them. So nothing is put together by itself: each of my changes is chosen
+  (`LineMerge.WithMineInDoubt`), and no word says that mine was not saved.
+- **Somebody goes on typing** while the app reads or asks. What is compared, moved or saved is the box after the last wait
+  (`WikiEditor.WhenKeptAsync`), and a text put together takes the box's place only while the box is what was compared; else it
+  is compared again. What was typed after a save was confirmed stays in the editor, and the toast says that it is not saved.
 - **A new page somebody made meanwhile** is not written over: another title, or the two compared. **A page that is gone** is not made
   again: the text can go on another page.
 - **A branch policy** (a repository's wiki) is said in words with Open in browser. The dialog says that a save is a commit, and to
@@ -126,10 +132,14 @@ Every rule is in `WikiSave`, tested in `WikiEditingTests` over a wiki that refus
 text, what it was written from and the pictures. It is written at every change, on a thread that keeps the app alive until it is
 done. It stays through a crash, a closed window, F5, Clear stored lists and the removal of a project; only a save, Discard (it asks)
 and Disconnect (it says how many) delete it. One that cannot be read is set aside, one of a newer version left alone, and a disk that
-refuses is said over the text. A page is written in by one window at a time. "Not saved" shows on its row, and a new page has a row
+refuses is said over the text. A page is written in by one window at a time. When the
+file is opened again and the last write had failed, the later of the two texts counts, and one only in memory is written again.
+A kept text that cannot be read is said in the editor, with where its file is (`ProblemOf`). "Not saved" shows on its row, and a new page has a row
 before it is saved.
 
-`Close` ends the editor before its box goes away: a box taken away may still say that its text is empty.
+`Close` ends the editor before its box goes away: a box taken away may still say that its text is empty. A closed
+editor writes no draft and sends nothing more: its page may be open in another by then. The page is free once its last text is on
+disk (`Released`).
 
 ### Pictures, new pages, access
 

@@ -64,10 +64,10 @@ public static class MyersDiff
                 continue;
             }
 
-            if (MiddleSnake(a, aLo, aHi, b, bLo, bHi, cancellationToken) is not var (x, y)
+            if (MiddleSnake(a, aLo, aHi, b, bLo, bHi, () => watch.Elapsed > limit, cancellationToken) is not var (x, y)
                 || (x == aLo && y == bLo) || (x == aHi && y == bHi))
             {
-                // Nothing in common (or no split that makes progress): all of it changed.
+                // Nothing in common, no split that makes progress, or no time left: all of it changed.
                 continue;
             }
 
@@ -120,8 +120,8 @@ public static class MyersDiff
     }
 
     // Finds a point (x, y) that an optimal edit path from (aLo, bLo) to (aHi, bHi) passes through, searching forwards
-    // and backwards at once until the two meet; null when the two parts have nothing in common.
-    private static (int X, int Y)? MiddleSnake(int[] a, int aLo, int aHi, int[] b, int bLo, int bHi, CancellationToken cancellationToken)
+    // and backwards at once until the two meet; null when the two parts have nothing in common, or the time is over.
+    private static (int X, int Y)? MiddleSnake(int[] a, int aLo, int aHi, int[] b, int bLo, int bHi, Func<bool> isOver, CancellationToken cancellationToken)
     {
         var n = aHi - aLo;
         var m = bHi - bLo;
@@ -142,6 +142,10 @@ public static class MyersDiff
             if ((d & 63) == 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (isOver())
+                {
+                    return null;
+                }
             }
 
             for (var k1 = -d + k1Start; k1 <= d - k1End; k1 += 2)
