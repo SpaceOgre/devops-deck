@@ -60,12 +60,8 @@ public sealed class WikiLinkPage
 
     private async Task RunAsync(bool pulled)
     {
-        if (pulled && _tree.Wikis.Trouble is not null)
-        {
-            await _tree.RefreshAsync();
-        }
-
-        await _tree.KnowAsync();
+        // One made or shared since the wikis were read is among them now.
+        await (pulled && (_tree.Wikis.Trouble is not null || _tree.IsElsewhere(_screen)) ? _tree.KnowAgainAsync() : _tree.KnowAsync());
         if (!_isClosed && Found is null && !_page.IsReading && _tree.PlaceOf(_screen) is { } place && (pulled || _page.IsDue && _tree.Stops.Current is null))
         {
             await _page.RunAsync(async ct =>

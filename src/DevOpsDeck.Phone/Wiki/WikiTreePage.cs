@@ -106,7 +106,10 @@ public sealed class WikiTreePage
         : new(null, Wikis is { IsReading: false, Trouble: not null } ? "Not read" : PlaceLine.ReadText(null, Wikis.IsReading, _time));
 
     public Trouble? Trouble => Wikis.Value is null ? Wikis.Trouble ?? Stopped(Wikis)
-        : Wikis.Trouble ?? (Root is { } root ? root.Trouble ?? Stopped(root) : null);
+        : Wikis.Trouble ?? ((IsFinding ? All : Root) is { } shown ? shown.Trouble ?? Stopped(shown) : null);
+
+    /// <summary>All pages could not be read for finding one, and another try may be asked for (<see cref="FindAgainAsync"/>).</summary>
+    public bool CanFindAgain => IsFinding && All is { Value: null, IsReading: false, Trouble: not null } && Stops.Current is null;
 
     /// <summary>Being told to wait, or that the token is refused, is about every read of the wiki.</summary>
     internal CodeStops Stops { get; }
@@ -147,20 +150,14 @@ public sealed class WikiTreePage
     /// <summary>Reads it all again (pulled down): the wikis, and every level that is open.</summary>
     public async Task RefreshAsync()
     {
-        if (_isStopped)
-        {
-            return;
-        }
-
-        if (_readingWikis is not { IsCompleted: false })
-        {
-            _readingWikis = ReadWikisAsync();
-        }
-
-        if (await _readingWikis && Place is { } place)
+        if (await KnowAgainAsync() && Place is { } place)
         {
             _pages.Outdate(place);
-            _all.Remove(place.Id);
+            if (_all.Remove(place.Id, out var all))
+            {
+                all.Stop();
+            }
+
             await Task.WhenAll(ReadOpenAsync(place, pulled: true), FindAsync());
         }
     }
@@ -211,6 +208,15 @@ public sealed class WikiTreePage
         Changed?.Invoke();
         return FindAsync();
     }
+
+    /// <summary>Reads all pages once more, which failed.</summary>
+    public Task FindAgainAsync() => FindAsync(isAsked: true);
+
+    /// <summary>Reads the list of wikis again, and nothing of them.</summary>
+    /// <returns>Whether they were read.</returns>
+    internal Task<bool> KnowAgainAsync() => _isStopped ? Task.FromResult(false)
+        : _readingWikis is { IsCompleted: false } running ? running
+        : _readingWikis = ReadWikisAsync();
 
     /// <summary>A wiki on a branch, by what a screen keeps of it; null when it is not among those read.</summary>
     internal WikiPlace? PlaceOf(Guid wiki, string? branch) => Places.FirstOrDefault(p => p.Wiki.Id == wiki && (branch is null || p.Branch == branch));
@@ -353,7 +359,8 @@ public sealed class WikiTreePage
         });
     }
 
-    private async Task FindAsync()
+    // One that failed is not read again at each letter: the person asks for it, or the time to wait is over.
+    private async Task FindAsync(bool isAsked = false)
     {
         if (_isStopped || !IsFinding || Place is not { } place)
         {
@@ -365,7 +372,7 @@ public sealed class WikiTreePage
             _all[place.Id] = all = New<IReadOnlyList<WikiPageRef>>(ReadSubject.WikiPages);
         }
 
-        if (all is { Value: null, IsReading: false, IsDue: true } && Stops.Current is null)
+        if (all is { Value: null, IsReading: false } && Stops.Current is null && (isAsked || all.Trouble is null or { Kind: TroubleKind.AskedToWait }))
         {
             await all.RunAsync(ct => _pages.AllAsync(place, ct));
         }

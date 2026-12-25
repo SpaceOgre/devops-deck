@@ -25,8 +25,8 @@ public static partial class WikiText
     private const string SubPages = "[[_TOSP_]]";
     private const string Diagram = "Diagram";
 
-    // [text](#heading) on one line.
-    [GeneratedRegex(@"\]\(#(?<anchor>[^)\s]+)\)", RegexOptions.CultureInvariant)]
+    // [text](#heading) on one line, also with a title, and [name]: #heading.
+    [GeneratedRegex(@"(?<to>\]\(|^ {0,3}\[[^\]\n]+\]:[ \t]+)#(?<anchor>[^)\s]+)(?=[)\s]|$)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex OwnAnchor();
 
     [GeneratedRegex(@"^(?<name>[^\s:#'""\[\]{}&*!|>%@`,-][^:]*):(?:[ \t]+(?<value>.*))?$", RegexOptions.CultureInvariant)]
@@ -138,12 +138,12 @@ public static partial class WikiText
 
         var document = Markdig.Markdown.Parse(string.Join('\n', lines), MarkdownText.Pipeline);
         var headings = WikiHeadings.Of(document);
-        var text = Anchors(string.Join('\n', lines), document, headings);
+        var text = Anchors(string.Join('\n', lines), document, headings, webAddress);
         if (contentsAt >= 0)
         {
             var split = text.Split('\n').ToList();
             split.RemoveAt(contentsAt);
-            split.InsertRange(contentsAt, ContentsOf(headings));
+            split.InsertRange(contentsAt, ContentsOf(headings, webAddress));
             text = string.Join('\n', split);
         }
 
@@ -351,7 +351,7 @@ public static partial class WikiText
         lines.Add(string.Empty);
     }
 
-    private static List<string> ContentsOf(IReadOnlyList<WikiHeading> headings)
+    private static List<string> ContentsOf(IReadOnlyList<WikiHeading> headings, string webAddress)
     {
         if (headings.Count == 0)
         {
@@ -368,7 +368,7 @@ public static partial class WikiText
                 above.Pop();
             }
 
-            lines.Add($"{new string(' ', 2 * above.Count)}- [{Escape(heading.Text)}](#{heading.Id})");
+            lines.Add($"{new string(' ', 2 * above.Count)}- [{Escape(heading.Text)}]({HeadingAt(webAddress, heading.Id)})");
             above.Push(heading.Level);
         }
 
@@ -376,19 +376,23 @@ public static partial class WikiText
         return lines;
     }
 
-    // Links to a heading of the page itself, by the id the view gives it. Not in code.
-    private static string Anchors(string text, MarkdownDocument document, IReadOnlyList<WikiHeading> headings)
-    {
-        if (!text.Contains("](#", StringComparison.Ordinal))
-        {
-            return text;
-        }
+    // MarkView keeps "#x" for itself, asks nobody and scrolls a viewer that stands still: the pane around it scrolls. With the
+    // page's address the click comes to the page, as one on any other link.
+    private static string HeadingAt(string webAddress, string anchor) => $"{webAddress}#{Uri.EscapeDataString(anchor)}";
 
+    // Links to a heading of the page itself, by the id the view gives it. Not in code.
+    private static string Anchors(string text, MarkdownDocument document, IReadOnlyList<WikiHeading> headings, string webAddress)
+    {
         var code = document.Descendants().Where(n => n is CodeInline or CodeBlock).Select(n => n.Span).ToList();
         return OwnAnchor().Replace(text, link =>
-            !code.Exists(c => c.Start <= link.Index && link.Index <= c.End)
-            && WikiHeadings.Find(headings, Uri.UnescapeDataString(link.Groups["anchor"].Value)) is { } heading
-                ? $"](#{heading.Id})"
-                : link.Value);
+        {
+            if (code.Exists(c => c.Start <= link.Index && link.Index <= c.End))
+            {
+                return link.Value;
+            }
+
+            var anchor = Uri.UnescapeDataString(link.Groups["anchor"].Value);
+            return link.Groups["to"].Value + HeadingAt(webAddress, WikiHeadings.Find(headings, anchor)?.Id ?? anchor);
+        });
     }
 }

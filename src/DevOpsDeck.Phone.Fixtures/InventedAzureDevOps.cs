@@ -18,6 +18,9 @@ public enum Pretend
     /// <summary>Everything of Git is refused.</summary>
     NoCodeScope,
 
+    /// <summary>A project without repositories.</summary>
+    NoRepositories,
+
     /// <summary>The identity service is refused: no pictures.</summary>
     NoPictures,
 
@@ -174,6 +177,7 @@ public sealed class InventedAzureDevOps : IDisposable
                 case Pretend.NoPipelineAccess when IsBuild(request.RequestUri) || IsTest(request.RequestUri):
                 case Pretend.NoTestScope when IsTest(request.RequestUri):
                     return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
+                case Pretend.NoRepositories when request.RequestUri.AbsolutePath.EndsWith("/_apis/git/repositories", StringComparison.Ordinal):
                 case Pretend.NoWiki when request.RequestUri.AbsolutePath.EndsWith("/_apis/wiki/wikis", StringComparison.Ordinal):
                     return Json(request, NoValues);
                 case Pretend.NoWikiScope when IsWiki(request.RequestUri):

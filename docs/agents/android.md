@@ -51,7 +51,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
   the emulator with a data image of its own (`-data`), and take it offline, or a new image is busy with updates and
   everything seems slow.
 - Settings has two rows in a fixture build only. **Pretend** gives a wrong state on every request from then on
-  (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no pictures, a search that is refused, a token without the scope for pipelines, for tests or for the wiki, a project without a wiki, a person who may not see it, a person without access to pipelines, no runs, asked to wait, slow, an empty day, a long day with
+  (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no repositories, no pictures, a search that is refused, a token without the scope for pipelines, for tests or for the wiki, a project without a wiki, a person who may not see it, a person without access to pipelines, no runs, asked to wait, slow, an empty day, a long day with
   more pull requests than My work shows, a token that only reads, a connection that breaks while something is sent).
   **What is stored of the token** shows the encrypted bytes and searches the app's private files for the plain token. The
   first start is connected already; Disconnect leads to connecting, which takes any text as a token.

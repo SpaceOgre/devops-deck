@@ -20,16 +20,16 @@ namespace DevOpsDeck.PhoneUi.Screens;
 /// <summary>What the two tabs of the Code place have in common.</summary>
 internal static class CodeTop
 {
-    /// <summary>The tabs, in <paramref name="tabs"/>; none when there is one thing in the place.</summary>
-    internal static void Draw(Shell shell, PhoneSession session, Border tabs)
-    {
-        var place = session.CodePlace;
-        tabs.Child = place.Tabs.Count < 2 ? null : Ui.Tabs([.. place.Tabs.Select(t => t.ToString())], place.Tabs.TakeWhile(t => t != place.Tab).Count(), i =>
+    /// <summary>
+    /// The tabs; none when there is one thing in the place. Drawn again when that changes. A tap means the tab that was drawn, also
+    /// when there are others by then.
+    /// </summary>
+    internal static Control Tabs(Shell shell, CodePlace place, IReadOnlyList<CodeTab> tabs) => tabs.Count < 2 ? new Panel()
+        : Ui.Tabs([.. tabs.Select(t => t.ToString())], tabs.TakeWhile(t => t != place.Tab).Count(), i =>
         {
-            place.Show(place.Tabs[i]);
+            place.Show(tabs[i]);
             shell.FollowTab();
         });
-    }
 
     internal static bool IsShown(PhoneSession session, Screen screen, CodeTab tab) =>
         screen is PlaceScreen { Place: Place.Code } && session.CodePlace.Tab == tab;
@@ -55,6 +55,7 @@ internal sealed class WikiView : ScreenView
     private readonly StackPanel _body;
     private readonly ScrollViewer _scroll;
     private readonly Border _find;
+    private readonly TextBox _box;
     private int _drawn = Drawn;
     private int _rows;
     private object?[] _of = [];
@@ -64,10 +65,9 @@ internal sealed class WikiView : ScreenView
         _shell = shell;
         _session = session;
         _page = session.Wiki;
-        var box = Ui.Filter("Find a page", _page.Filter, text => _ = _page.ShowAsync(text));
-        box.InnerLeftContent = Glass();
-        _find = Ui.Padded(box, Sizes.IconGap);
-        CodeTop.Draw(shell, session, _tabs);
+        _box = Ui.Filter("Find a page", _page.Filter, text => _ = _page.ShowAsync(text));
+        _box.InnerLeftContent = Glass();
+        _find = Ui.Padded(_box, Sizes.IconGap);
         var words = PlaceHeader.Words(_title, _line);
         words.IsHitTestVisible = false;
         var header = Ui.Column(0, PlaceHeader.Around(shell, new Panel { Children = { _choose, words } }, new WikiSearchScreen()), _tabs, _says);
@@ -84,7 +84,9 @@ internal sealed class WikiView : ScreenView
             }
         };
         Children.Add(whole.At(row: 1));
-        _page.Changed += Draw;
+
+        // The tabs hang on the repositories too.
+        session.CodePlace.Changed += Draw;
         Draw();
     }
 
@@ -100,7 +102,7 @@ internal sealed class WikiView : ScreenView
 
     internal override void Opened() => _ = _session.CodePlace.OpenAsync();
 
-    internal override void Closed() => _page.Changed -= Draw;
+    internal override void Closed() => _session.CodePlace.Changed -= Draw;
 
     private void Draw()
     {
@@ -111,6 +113,14 @@ internal sealed class WikiView : ScreenView
             (_of, _drawn, _scroll.Offset) = (of, Drawn, default);
         }
 
+        // Another wiki was chosen: nothing is looked for in it yet.
+        if ((_box.Text ?? string.Empty) != _page.Filter)
+        {
+            _box.Text = _page.Filter;
+        }
+
+        var tabs = _session.CodePlace.Tabs;
+        _tabs.Child = Part("tabs", [.. tabs], () => CodeTop.Tabs(_shell, _session.CodePlace, tabs));
         var name = _page.Place?.Name ?? "Wiki";
         var hasOthers = _page.Places.Count > 1;
         _title.Child = Part("title", [name, hasOthers], () => hasOthers ? PlaceHeader.Chosen(name) : Alone(name));
@@ -135,6 +145,10 @@ internal sealed class WikiView : ScreenView
             if (trouble is null)
             {
                 parts.Add(Part("no value", [], () => Line("Reading")));
+            }
+            else if (_page.CanFindAgain)
+            {
+                parts.Add(Part("find again", [], () => Ui.Padded(Ui.Secondary("Try again", () => _ = _page.FindAgainAsync()), Sizes.IconGap, Sizes.IconGap)));
             }
         }
         else if (_page.IsFinding)
@@ -428,24 +442,15 @@ internal sealed class WikiPageView : ScreenView
 
     private void Follow(Uri link)
     {
-        switch (_page.Follow(link))
+        Action step = _page.Follow(link) switch
         {
-            case WikiStep.Within { Heading: { } heading }:
-                GoTo(heading);
-                break;
-            case WikiStep.Within:
-                _shell.Notice("That heading is not on this page.");
-                break;
-            case WikiStep.ToPage { Screen: var screen }:
-                _shell.Navigation.Push(screen);
-                break;
-            case WikiStep.InBrowser:
-                _shell.OpenInBrowser(link);
-                break;
-            default:
-                _shell.OpenLink(link);
-                break;
-        }
+            WikiStep.Within { Heading: { } heading } => () => GoTo(heading),
+            WikiStep.Within { Heading: null } => () => _shell.Notice("That heading is not on this page."),
+            WikiStep.ToPage { Screen: var screen } => () => _shell.Navigation.Push(screen),
+            WikiStep.InBrowser => () => _shell.OpenInBrowser(link),
+            WikiStep.Elsewhere => () => _shell.OpenLink(link),
+        };
+        step();
     }
 
     private void GoToAnchor()

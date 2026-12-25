@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.Phone.Code;
 using DevOpsDeck.Phone.Fixtures;
@@ -187,6 +188,84 @@ public sealed class WikiTests
     }
 
     [Test]
+    [Arguments(HttpStatusCode.InternalServerError)]
+    [Arguments(HttpStatusCode.ServiceUnavailable)]
+    [Arguments(null)]
+    public async Task A_title_that_cannot_be_looked_for_says_so_and_is_tried_again_when_the_person_asks(HttpStatusCode? answer)
+    {
+        var fails = false;
+        using var phone = _watched.Open(_ => !fails ? null : answer is { } status ? new(status) : throw new HttpRequestException("none"));
+        var wiki = phone.Session.Wiki;
+        await wiki.OpenAsync();
+        await Assert.That(wiki.CanFindAgain).IsFalse();
+        fails = true;
+        _watched.Clear();
+        foreach (var typed in new[] { "o", "on", "on call when" })
+        {
+            await wiki.ShowAsync(typed);
+        }
+
+        await Assert.That(_watched.Asked).IsEquivalentTo([PagesOf(_own)]);
+        await Assert.That(wiki.Trouble!.Kind).IsEqualTo(answer is null ? TroubleKind.NoNetwork : TroubleKind.Other);
+        await Assert.That(wiki.CanFindAgain).IsTrue();
+
+        // It is about the finding: the tree is as it was.
+        await wiki.ShowAsync(string.Empty);
+        await Assert.That(wiki.Trouble).IsNull();
+        await Assert.That(wiki.CanFindAgain).IsFalse();
+
+        await wiki.ShowAsync("on call when");
+        fails = false;
+        _watched.Clear();
+        await wiki.FindAgainAsync();
+        await Assert.That(_watched.Asked).IsEquivalentTo([PagesOf(_own)]);
+        await Assert.That(wiki.Trouble).IsNull();
+        await Assert.That(wiki.Found.Select(p => p.Path)).IsEquivalentTo([Alert]);
+    }
+
+    [Test]
+    public async Task Asked_to_wait_a_title_is_looked_for_after_the_wait()
+    {
+        var waits = false;
+        using var phone = _watched.Open(_ => waits ? WatchedPhone.Wait() : null);
+        var wiki = phone.Session.Wiki;
+        await wiki.OpenAsync();
+        waits = true;
+        await wiki.ShowAsync("o");
+        await Assert.That(wiki.Trouble!.Kind).IsEqualTo(TroubleKind.AskedToWait);
+        await Assert.That(wiki.CanFindAgain).IsFalse();
+        waits = false;
+        _watched.Clear();
+        await wiki.ShowAsync("on");
+        await wiki.FindAgainAsync();
+        await Assert.That(_watched.Asked).IsEmpty();
+
+        _watched.Time.Advance(TimeSpan.FromHours(1));
+        await wiki.ShowAsync("on call when");
+        await Assert.That(_watched.Asked).IsEquivalentTo([PagesOf(_own)]);
+        await Assert.That(wiki.Found.Select(p => p.Path)).IsEquivalentTo([Alert]);
+    }
+
+    [Test]
+    public async Task Without_repositories_the_place_is_the_wiki_and_says_so_when_that_is_read()
+    {
+        using var phone = _watched.Open();
+        phone.Pretends = Pretend.NoRepositories;
+        var place = phone.Session.CodePlace;
+        var drawn = place.Tabs;
+        var names = new List<string>();
+        place.Changed += () => names.Add(place.Name);
+        await Assert.That(drawn).IsEquivalentTo([CodeTab.Code, CodeTab.Wiki], CollectionOrdering.Matching);
+        await place.OpenAsync();
+        await Assert.That(place.Tabs).IsEquivalentTo([CodeTab.Wiki]);
+        await Assert.That(names[^1]).IsEqualTo("Wiki");
+
+        // A tap on a tab that was drawn before that.
+        place.Show(drawn[0]);
+        await Assert.That(place.Tab).IsEqualTo(CodeTab.Wiki);
+    }
+
+    [Test]
     public async Task A_page_is_its_text_who_changed_it_and_what_it_mentions()
     {
         using var phone = _watched.Open();
@@ -269,12 +348,25 @@ public sealed class WikiTests
     }
 
     [Test]
+    public async Task A_link_to_a_heading_of_the_page_itself_goes_there()
+    {
+        using var phone = _watched.Open();
+        var page = await OpenAsync(phone, new(_own, "wikiMain", Everything));
+        var headings = page.Content.Value!.Document.Headings;
+        foreach (var (link, heading) in new[] { ("People and work items", "People and work items"), ("further down", "Formulas") })
+        {
+            await Assert.That(page.Follow(Drawn(page, link))).IsTypeOf<WikiStep.Within>()
+                .And.Satisfies(w => headings[w!.Heading!.Value].Text == heading);
+        }
+
+        await Assert.That(page.Follow(new(page.Address!.AbsoluteUri + "#not-here"))).IsEqualTo(new WikiStep.Within(null));
+    }
+
+    [Test]
     public async Task A_link_in_a_page_leads_to_a_heading_another_page_or_the_browser()
     {
         using var phone = _watched.Open();
         var page = await OpenAsync(phone, new(_own, "wikiMain", Alert));
-        await Assert.That(page.Follow(Link(page, "#how-serious-is-it%3F"))).IsEqualTo(new WikiStep.Within(1));
-        await Assert.That(page.Follow(Link(page, "#not-here"))).IsEqualTo(new WikiStep.Within(null));
         await Assert.That(page.Follow(Link(page, "/How-we-work/Releasing"))).IsEqualTo(new WikiStep.ToPage(new WikiPageScreen(_own, "wikiMain", "/How we work/Releasing")));
         await Assert.That(page.Follow(Link(page, "./Who-to-call.md"))).IsEqualTo(new WikiStep.ToPage(new WikiPageScreen(_own, "wikiMain", "/How we work/On call/Who to call")));
 
@@ -314,6 +406,32 @@ public sealed class WikiTests
         await page.OpenAsync();
         await Assert.That(page.IsNotHere).IsTrue();
         await Assert.That(page.Address!.AbsoluteUri).IsEqualTo(Web + "Gone.wiki?pagePath=%2Fa");
+    }
+
+    [Test]
+    public async Task A_wiki_that_was_not_there_is_looked_for_again_when_the_person_pulls_down()
+    {
+        var isShared = false;
+        using var phone = _watched.Open(path => !isShared && path.EndsWith("/_apis/wiki/wikis", StringComparison.Ordinal)
+            ? new(HttpStatusCode.OK)
+            {
+                Content = new StringContent($$"""{"count":1,"value":[{"id":"{{_notes}}","name":"Team notes","type":"projectWiki","mappedPath":"/","versions":[{"version":"wikiMain"}]}]}""", System.Text.Encoding.UTF8, "application/json"),
+            }
+            : null);
+        var page = phone.Session.WikiLink(new("Sample-Project.wiki", Alert, null, null, null));
+        await page.OpenAsync();
+        await Assert.That(page.IsNotHere).IsTrue();
+
+        // Shown again: not asked. Pulled down: the list of wikis, and nothing of them.
+        _watched.Clear();
+        await page.OpenAsync();
+        await Assert.That(_watched.Asked).IsEmpty();
+        await page.RefreshAsync();
+        await Assert.That(_watched.Asked).IsEquivalentTo([Wikis]);
+        await Assert.That(page.IsNotHere).IsTrue();
+        isShared = true;
+        await page.RefreshAsync();
+        await Assert.That(page.Found).IsEqualTo(new WikiPageScreen(_own, "wikiMain", Alert));
     }
 
     [Test]
@@ -403,8 +521,12 @@ public sealed class WikiTests
         await Assert.That(page.Trouble!.Kind).IsEqualTo(TroubleKind.AskedToWait);
     }
 
+    /// <summary>The link of that name as the text shown has it: what a tap on it carries.</summary>
+    private static Uri Drawn(WikiReadPage page, string name) =>
+        Link(page, Regex.Match(page.Content.Value!.Document.Markdown, $@"\[{Regex.Escape(name)}\]\((?<to>[^)]+)\)").Groups["to"].Value);
+
     private static Uri Link(WikiReadPage page, string written) =>
-        new(written.StartsWith('#') ? page.Address!.AbsoluteUri + written : page.Addresses!.Resolve(written, isImage: false)!);
+        new(page.Addresses!.Resolve(written, isImage: false)!);
 
     private static async Task<WikiReadPage> OpenAsync(InventedPhone phone, WikiPageScreen screen)
     {

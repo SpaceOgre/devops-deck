@@ -20,7 +20,6 @@ internal sealed class CodeView : ScreenView
     private readonly StackPanel _says = new();
     private readonly StackPanel _body;
     private readonly Border _filter;
-    private string? _named;
 
     internal CodeView(Shell shell, PhoneSession session)
     {
@@ -53,12 +52,8 @@ internal sealed class CodeView : ScreenView
             AutomationProperties.SetHeadingLevel(title, 1);
             return title;
         });
-        if (_named != name)
-        {
-            _named = name;
-            CodeTop.Draw(_shell, _session, _tabs);
-        }
-
+        var tabs = _session.CodePlace.Tabs;
+        _tabs.Child = Part("tabs", [.. tabs], () => CodeTop.Tabs(_shell, _session.CodePlace, tabs));
         _line.Line = _page.Line;
         var at = all.ReadAt is { } read ? Trouble.Clock(read, _session.Time) : null;
         var trouble = all.IsReading ? null : _page.Trouble;

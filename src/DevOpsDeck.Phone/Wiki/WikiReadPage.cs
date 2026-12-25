@@ -16,12 +16,8 @@ namespace DevOpsDeck.Phone.Wiki;
 public sealed record WikiShownPage(WikiPlace Place, WikiPageRead Read, WikiDocument Document);
 
 /// <summary>What a tap on a link in a page does.</summary>
-public abstract record WikiStep
+public closed record WikiStep
 {
-    private WikiStep()
-    {
-    }
-
     /// <summary>It leads to a heading of the page itself.</summary>
     /// <param name="Heading">Which, counted from the first; null when the page has none by that name: nothing moves.</param>
     public sealed record Within(int? Heading) : WikiStep;
