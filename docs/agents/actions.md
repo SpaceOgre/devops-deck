@@ -175,7 +175,7 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
   `RunFollowUp`). `--action check` and `type-name:<text>` act on an open form, any other name goes to the form's `Fill`.
 
 - **A review step** (a form with `ReviewText`; New user story): the dialog has two steps. The first shows only the
-  fields, with `ReviewText` as the confirm button (`Review()`, which runs the dry run; `ChoicesTitle` names another step;
+  fields, with `ReviewText` as the confirm button (`Review()` runs the dry run; `ChoicesTitle` names another step;
   `ITableForm` is wider); the second shows `ReviewTitle`,
   `ReviewConsequence`, what the form draws while `IsReviewing`, the check, the requests, **Back** (`Back()`, nothing
   typed is lost; it has the focus, so Enter never sends) and `ConfirmWord`. In the first step Enter in a one-line field
