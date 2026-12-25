@@ -715,7 +715,7 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   ([`DeploymentStagesSeen`](deployments-releases.md#shown-before-a-read-says-it)); that a pipeline's stages stay as its
   last runs had them is assumed.
 
-**Mentions in long texts**: `@<ID>` in a Markdown field, its notice and `#`'s link are [assumed](edit-work-item.md#documented-and-assumed).
+**Mentions in long texts**: `@<ID>` in Markdown fields, its notice, `#`'s link: [assumed](edit-work-item.md#documented-and-assumed).
 
 **People and identities** (pictures: see [Avatars](people-notifications.md#avatars), whose "Not yet checked" list holds the rest):
 
