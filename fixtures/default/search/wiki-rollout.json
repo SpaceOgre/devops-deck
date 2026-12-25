@@ -1,0 +1,72 @@
+{
+  "count": 3,
+  "results": [
+    {
+      "fileName": "When-an-alert-comes.md",
+      "path": "/How-we-work/On-call/When-an-alert-comes.md",
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "wiki": {
+        "name": "Sample-Project.wiki",
+        "id": "5a3c1e00-0000-4000-8000-000000000701",
+        "mappedPath": "/",
+        "version": "wikiMain"
+      },
+      "hits": [
+        {
+          "fieldReferenceName": "content",
+          "highlights": [
+            "## Restart one app\r\n\r\nkubectl <highlighthit>rollout</highlighthit> restart deploy/orders-api"
+          ]
+        }
+      ]
+    },
+    {
+      "fileName": "What-a-page-can-hold.md",
+      "path": "/How-we-work/Releasing/What-a-page-can-hold.md",
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "wiki": {
+        "name": "Sample-Project.wiki",
+        "id": "5a3c1e00-0000-4000-8000-000000000701",
+        "mappedPath": "/",
+        "version": "wikiMain"
+      },
+      "hits": [
+        {
+          "fieldReferenceName": "content",
+          "highlights": [
+            "| orders-api | Web | orders-api | shop-cluster-1 | orders-db | orders-placed | on call channel | `kubectl <highlighthit>rollout</highlighthit> restart deploy/orders-api` |"
+          ]
+        }
+      ]
+    },
+    {
+      "fileName": "Running-it.md",
+      "path": "/handbook/guides/Running-it.md",
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "wiki": {
+        "name": "Orders handbook",
+        "id": "5a3c1e00-0000-4000-8000-000000000702",
+        "mappedPath": "/handbook",
+        "version": "main"
+      },
+      "hits": [
+        {
+          "fieldReferenceName": "content",
+          "highlights": [
+            "Wait until the <highlighthit>rollout</highlighthit> is done before you start the next one"
+          ]
+        }
+      ]
+    }
+  ],
+  "infoCode": 0
+}
