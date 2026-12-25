@@ -394,6 +394,21 @@ public sealed partial class AndroidProjectTests
         await Assert.That(Files("android").Single(f => f.Name == "PhotoScaler.cs").Text).Contains("decoder.SetTargetSize(").And.DoesNotContain("BitmapFactory");
     }
 
+    /// <summary>
+    /// A symbol or emoji font asked for by name is remembered as missing, and then every → or 🎉 is an empty box: the desktop's list of emoji fonts and
+    /// MarkView's of symbol fonts are both replaced, and the app names no other.
+    /// </summary>
+    [Test]
+    public async Task No_symbol_or_emoji_font_is_asked_for_by_name()
+    {
+        await Assert.That(Files("android").Single(f => f.Name.EndsWith("PhoneType.cs", StringComparison.Ordinal)).Text).Contains("app.Resources[\"Font.Emoji\"] = FontFamily.Default;");
+        var styles = Regex.Replace(await File.ReadAllTextAsync(Path.Combine(_folder, "MarkdownStyles.axaml")), "<!--.*?-->", string.Empty, RegexOptions.Singleline);
+        await Assert.That(Regex.Replace(styles, @"\s+", " ")).Contains(
+            "MarkdownTheme.axaml\" /> <Style Selector=\"TextBlock.markdown-task-list\"> <Setter Property=\"FontFamily\" Value=\"{DynamicResource Font.Ui}\" /> </Style>");
+        var named = Files("android").SelectMany(f => Regex.Matches(f.Text, @"\bnew FontFamily\(([^)]*)\)|\bFontFamily \w+ = new\(([^)]*)\)").Select(m => m.Groups[1].Value + m.Groups[2].Value));
+        await Assert.That(named.Distinct()).IsEquivalentTo(["\"monospace\"", "\"avares://Avalonia.Fonts.Inter/Assets#Inter, $Default\""]);
+    }
+
     // Without its remarks and its line breaks.
     private static string Squeezed(string code) => Regex.Replace(Regex.Replace(code, "//.*", string.Empty), @"\s+", string.Empty);
 

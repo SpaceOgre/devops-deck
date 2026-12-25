@@ -427,6 +427,7 @@ need no button (pull down).
 - Sizes: `PhoneType` sets the design's font sizes to a phone's, times Android's font size setting; when that changes the
   activity is made anew. The words of the bar at the bottom stop growing at 1.3, with a size of their own (`TextSize.InBar`):
   a size set on a text goes when the theme changes. Whatever is tapped is at least 48 dp.
+- **No symbol or emoji font by name** (`Font.Emoji`, `MarkdownStyles.axaml`): Avalonia remembers it as missing, then draws → and 🎉 as boxes.
 - **The five places begin at the same height** (`PlaceHeader`): a title and one line under it (`PlaceLine`), each on one line
   at every font size, with the search and Settings beside them. The title stops growing at 1.3 (`TextSize.Place`), and a long
   sprint name is cut in its middle. When the line is too long its time goes first, whole, and only then is the rest cut. What

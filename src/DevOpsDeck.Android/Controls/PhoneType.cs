@@ -51,6 +51,10 @@ internal static class PhoneType
         // Inter is in the app for diagrams alone: Android's own font, which also has every alphabet a name is written in.
         app.Resources["Font.Ui"] = FontFamily.Default;
         app.Resources["Font.Mono"] = new FontFamily("monospace");
+
+        // No list of fonts by name, as the desktop has: Android gives its symbol and emoji fonts only for a character. Asked for by name, Avalonia
+        // remembers that there is none, and then draws an empty box for every character it would take from that font.
+        app.Resources["Font.Emoji"] = FontFamily.Default;
         return true;
     }
 }
