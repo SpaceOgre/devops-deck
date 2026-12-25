@@ -16,10 +16,24 @@ public sealed class WikiTextTests
     {
         var page = Read("First.\n\n[[_TOC_]]\n\n# One\n\n### Deep *down*\n\n## Two\n\n[[_TOC_]]\n\n# `Three`");
 
-        await Assert.That(page.Markdown).Contains("First.\n\n\n**Contents**\n\n- [One](#one)\n  - [Deep down](#deep-down)\n  - [Two](#two)\n- [Three](#three)\n");
+        await Assert.That(page.Markdown).Contains($"First.\n\n\n**Contents**\n\n- [One]({Web}#one)\n  - [Deep down]({Web}#deep-down)\n  - [Two]({Web}#two)\n- [Three]({Web}#three)\n");
         await Assert.That(page.Markdown.Split("**Contents**").Length).IsEqualTo(2);
         await Assert.That(page.Markdown).Contains("[[_TOC_]]").Because("Azure DevOps fills in the first only");
         await Assert.That(page.Headings.Select(h => (h.Level, h.Text))).IsEquivalentTo([(1, "One"), (3, "Deep down"), (2, "Two"), (1, "Three")]);
+    }
+
+    [Test]
+    public async Task On_this_page_has_every_heading_from_two_on_and_a_link_finds_its_own()
+    {
+        var headings = Read("## One\n\n###### Deep\n\n## One\n\n# Is it, *really*?").Headings;
+
+        await Assert.That(WikiHeadings.Outline(headings)).IsEquivalentTo(
+            [new WikiOutlineLine("One", 1, 0), new("Deep", 3, 1), new("One", 1, 2), new("Is it, really?", 0, 3)]);
+        await Assert.That(WikiHeadings.Outline(Read("# Alone").Headings)).IsEmpty();
+        await Assert.That(WikiHeadings.IndexOf(headings, "one-1")).IsEqualTo(2);
+        await Assert.That(WikiHeadings.IndexOf(headings, "is-it,-really?")).IsEqualTo(3);
+        await Assert.That(WikiHeadings.IndexOf(headings, "gone")).IsNull();
+        await Assert.That(WikiHeadings.IndexOf(headings, null)).IsNull();
     }
 
     [Test]
@@ -111,7 +125,16 @@ public sealed class WikiTextTests
     {
         var page = Read("# Who moves it?\n\n[a](#who-moves-it%3F) [b](#Who-Moves-It) [c](#gone) `[d](#who-moves-it%3F)`");
 
-        await Assert.That(page.Markdown).EndsWith("[a](#who-moves-it) [b](#who-moves-it) [c](#gone) `[d](#who-moves-it%3F)`");
+        // Under the page's own address: MarkView would keep "#x" for itself.
+        await Assert.That(page.Markdown).EndsWith($"[a]({Web}#who-moves-it) [b]({Web}#who-moves-it) [c]({Web}#gone) `[d](#who-moves-it%3F)`");
+    }
+
+    [Test]
+    public async Task A_link_to_a_heading_may_have_a_title_or_stand_apart()
+    {
+        var page = Read("# One\n\n[a](#one \"The first\") [b][far] #one\n\n[far]: #one\n\n```\n[far]: #one\n```");
+
+        await Assert.That(page.Markdown).EndsWith($"[a]({Web}#one \"The first\") [b][far] #one\n\n[far]: {Web}#one\n\n```\n[far]: #one\n```");
     }
 
     [Test]

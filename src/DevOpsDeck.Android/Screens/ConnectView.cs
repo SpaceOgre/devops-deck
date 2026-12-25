@@ -26,6 +26,7 @@ internal sealed class ConnectView : ScreenView
         ("Project and Team", "projects and teams", true),
         ("Build", "optional: pipelines, logs and approvals", false),
         ("Test Management", "optional: the failed tests of a run", false),
+        ("Wiki", "optional: the wiki's pages and their search", false),
         ("Graph and Identity", "optional: pictures and mentioned people", false),
     ];
 

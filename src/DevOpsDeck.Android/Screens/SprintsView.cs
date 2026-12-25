@@ -73,8 +73,8 @@ internal sealed class SprintsView : ScreenView
         }
 
         var load = _page.Shown;
-        _title.Child = Part("title", [_page.Title], () => Title(_page.Title));
-        _choose.Child = Part("choose", [_page.Title], () => Choose(_page.Title));
+        _title.Child = Part("title", [_page.Title], () => PlaceHeader.Chosen(_page.Title));
+        _choose.Child = Part("choose", [_page.Title], () => PlaceHeader.Choose($"{_page.Title}, choose another sprint", () => _shell.Navigation.Push(new SprintSheet())));
         _line.Line = _page.Line;
         var at = load.ReadAt is { } read ? Trouble.Clock(read, _session.Time) : null;
         var trouble = load.IsReading && at is null ? null : _page.Trouble;
@@ -117,26 +117,6 @@ internal sealed class SprintsView : ScreenView
         }
 
         Fill(_body, parts);
-    }
-
-    // The button behind it says the name to a screen reader, whole: read here too, it would come twice.
-    private static SpokenLine Title(string title)
-    {
-        // A long name gives way in its middle: what tells one sprint from another is often at its end.
-        var words = PlaceHeader.Title(title);
-        words.TextTrimming = TextTrimming.PrefixCharacterEllipsis;
-        var chevron = Ui.Icon("Icon.ChevronDown");
-        DockPanel.SetDock(chevron, Dock.Right);
-        return new SpokenLine { HorizontalSpacing = Sizes.Gap, HorizontalAlignment = HorizontalAlignment.Left, Children = { chevron, words } };
-    }
-
-    private Button Choose(string title)
-    {
-        var button = Ui.Flat(new Panel(), () => _shell.Navigation.Push(new SprintSheet()), $"{title}, choose another sprint");
-        button.HorizontalAlignment = HorizontalAlignment.Stretch;
-        button.VerticalAlignment = VerticalAlignment.Stretch;
-        AutomationProperties.SetHeadingLevel(button, 1);
-        return button;
     }
 
     private Control Scope()

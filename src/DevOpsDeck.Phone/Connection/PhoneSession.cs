@@ -20,6 +20,7 @@ using DevOpsDeck.Phone.Search;
 using DevOpsDeck.Phone.Sprints;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
+using DevOpsDeck.Phone.Wiki;
 using DevOpsDeck.Phone.WorkItems;
 using DevOpsDeck.Phone.Writing;
 
@@ -38,6 +39,7 @@ public sealed class PhoneSession : IDisposable
     private readonly Dictionary<CodeFolderScreen, FolderPage> _folders = [];
     private readonly Dictionary<CodeFileScreen, CodeFilePage> _files = [];
     private readonly Dictionary<Guid, BranchesPage> _branches = [];
+    private readonly Dictionary<WikiPageScreen, WikiReadPage> _wikiPages = [];
     private readonly Dictionary<int, RunPage> _runs = [];
     private readonly Dictionary<Guid, ApprovalPage> _approvals = [];
     private readonly AnsweredApprovals _answered;
@@ -48,6 +50,8 @@ public sealed class PhoneSession : IDisposable
     private readonly SendStep _send;
     private readonly ListStore _store;
     private readonly Dictionary<SearchScreen, SearchPage> _searches = [];
+
+    private WikiSearchPage? _wikiSearch;
 
     // The search that was last in sight: a file opened from a hit looks for its words.
     private SearchPage? _searching;
@@ -67,6 +71,8 @@ public sealed class PhoneSession : IDisposable
         Lists = new PhoneLists(_connection, store, time);
         Sprints = new SprintsPage(_connection, Lists, store, time);
         Code = new RepositoriesPage(_connection, Lists, store, time);
+        Wiki = new WikiTreePage(_connection, store, time);
+        CodePlace = new CodePlace(Code, Wiki);
         Pipelines = new PipelinesPage(_connection, store, time);
         MyRuns = new MyRuns(_connection, Lists, Pipelines, _answered, store, time);
         Images = new OrganisationImages(http);
@@ -91,8 +97,14 @@ public sealed class PhoneSession : IDisposable
     /// <summary>The Sprints place.</summary>
     public SprintsPage Sprints { get; }
 
-    /// <summary>The Code place.</summary>
+    /// <summary>The Code place's tab with the code.</summary>
     public RepositoriesPage Code { get; }
+
+    /// <summary>Its tab with the wiki.</summary>
+    public WikiTreePage Wiki { get; }
+
+    /// <summary>The Code place: which of the two tabs there are, and which is shown.</summary>
+    public CodePlace CodePlace { get; }
 
     /// <summary>The Pipelines place.</summary>
     public PipelinesPage Pipelines { get; }
@@ -355,7 +367,16 @@ public sealed class PhoneSession : IDisposable
     }
 
     /// <summary>The screen would only say that the token does not read it, as far as is known: the browser shows it.</summary>
-    internal bool IsRefused(Screen screen) => screen is RunScreen && (Pipelines.IsRefused || MyRuns.IsRefused);
+    internal bool IsRefused(Screen screen) => screen switch
+    {
+        RunScreen => Pipelines.IsRefused || MyRuns.IsRefused,
+        WikiPageScreen => Wiki.IsRefused,
+        WikiLinkScreen link => Wiki.IsRefused || Wiki.IsElsewhere(link),
+        _ => false,
+    };
+
+    /// <summary>What a place is called: Code by what is in it.</summary>
+    public string NameOf(Place place) => place == Place.Code ? CodePlace.Name : Navigation.NameOf(place);
 
     /// <summary>The page in the browser with what a list of My work shows, or null when there is no page that does.</summary>
     public Uri? MyListAddress(MyList list) => list switch
@@ -420,6 +441,25 @@ public sealed class PhoneSession : IDisposable
         return page;
     }
 
+    /// <summary>A page of a wiki: the same one while it is open, at whatever heading.</summary>
+    public WikiReadPage WikiPage(WikiPageScreen screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        var key = screen with { Anchor = null };
+        if (!_wikiPages.TryGetValue(key, out var page))
+        {
+            _wikiPages[key] = page = new WikiReadPage(key, _connection, Wiki, Lists, Images, Time);
+        }
+
+        return page;
+    }
+
+    /// <summary>A wiki page that a link names, which is not known yet.</summary>
+    public WikiLinkPage WikiLink(WikiLinkScreen screen) => new(screen, _connection, Wiki);
+
+    /// <summary>The search in the wiki: the same one, with its text, while its screen is open.</summary>
+    public WikiSearchPage WikiSearch() => _wikiSearch ??= new WikiSearchPage(_connection, Wiki, Time);
+
     /// <summary>Forgets the pull requests, the work items, the code and the search that are on no screen of <paramref name="stack"/>.</summary>
     public void Keep(IEnumerable<Screen> stack)
     {
@@ -442,6 +482,19 @@ public sealed class PhoneSession : IDisposable
         {
             page.Close();
             _files.Remove(screen);
+        }
+
+        var wikiPages = screens.OfType<WikiPageScreen>().Select(s => s with { Anchor = null }).ToHashSet();
+        foreach (var (screen, page) in _wikiPages.Where(p => !wikiPages.Contains(p.Key)).ToList())
+        {
+            page.Close();
+            _wikiPages.Remove(screen);
+        }
+
+        if (!screens.Exists(s => s is WikiSearchScreen))
+        {
+            _wikiSearch?.Close();
+            _wikiSearch = null;
         }
 
         foreach (var (screen, page) in _logs.Where(p => !screens.Contains(p.Key)).ToList())
@@ -514,14 +567,23 @@ public sealed class PhoneSession : IDisposable
     }
 
     /// <summary>
-    /// The screen for a link in a text: a pull request, a work item, a pipeline run, or a file or folder on a branch of this project, or null
+    /// The screen for a link in a text: a pull request, a work item, a pipeline run, a wiki page, or a file or folder on a branch of this project, or null
     /// for the browser. Whether a path is a file's is not in its address: the folder's screen finds out.
     /// </summary>
     public Screen? ScreenFor(Uri link) => LinkScreens.For(link, Saved, Team?.Connection.Profile.Versioning) switch
     {
         CodeLinkScreen code => Find(code),
+        WikiLinkScreen wiki => IsRefused(wiki) ? null : (Screen?)Wiki.Find(wiki) ?? wiki,
         { } screen when IsRefused(screen) => null,
         var screen => screen,
+    };
+
+    /// <summary>What a link leads to that names it by a name, as far as it is known without a request; else null.</summary>
+    internal Screen? Find(Screen link) => link switch
+    {
+        CodeLinkScreen code => Find(code),
+        WikiLinkScreen wiki => Wiki.Find(wiki),
+        _ => null,
     };
 
     /// <summary>The folder's screen for code that a link names; null while its repository is not known, or has no branch.</summary>
@@ -542,6 +604,8 @@ public sealed class PhoneSession : IDisposable
         Lists.Stop();
         Sprints.Stop();
         Code.Stop();
+        Wiki.Stop();
+        _wikiSearch?.Close();
         Pipelines.Stop();
         MyRuns.Stop();
         Team?.Stop();
@@ -567,6 +631,11 @@ public sealed class PhoneSession : IDisposable
         }
 
         foreach (var page in _files.Values)
+        {
+            page.Close();
+        }
+
+        foreach (var page in _wikiPages.Values)
         {
             page.Close();
         }

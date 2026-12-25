@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -9,6 +10,7 @@ using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Support;
+using MarkView.Avalonia;
 
 namespace DevOpsDeck.App.UiTests.Features.Wiki;
 
@@ -93,6 +95,41 @@ public sealed class WikiWindowTests
 
         await Assert.That(problems).IsEmpty();
         await Assert.That(checks).IsEqualTo(12);
+    }
+
+    // Through the link that is drawn: MarkView keeps "#x" for itself, and scrolls a viewer that stands still.
+    [Test]
+    public async Task A_link_to_a_heading_of_the_page_scrolls_to_it()
+    {
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, _, found) =>
+            {
+                window.Height = 420;
+                var page = (WikiViewModel)shell.CurrentPage!;
+                page.StartAction(WikiViewModel.OpenPageAction + "/How we work/Releasing/What a page can hold");
+                await page.WhenLoadedAsync();
+                await Layouts.SettleAsync(window);
+                var reader = window.GetVisualDescendants().OfType<WikiPageView>().Single();
+                var scroll = reader.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "Scroll");
+                var viewer = reader.GetVisualDescendants().OfType<MarkdownViewer>().First();
+                bool AtTop(string heading) => viewer.GetVisualDescendants().OfType<TextBlock>()
+                    .Any(t => t.Classes.Any(c => c.StartsWith("markdown-h", StringComparison.Ordinal)) && t.Inlines?.Text == heading && Math.Abs(Boxes.OrEmpty(t, scroll).Top) <= 2);
+                if (scroll.Offset.Y != 0)
+                {
+                    found.Add("the page does not open at its top");
+                }
+
+                // One of the contents, and one written in the text.
+                foreach (var (link, heading) in new[] { ("People and work items", "People and work items"), ("further down", "Formulas") })
+                {
+                    TextLinks.In(viewer).First(l => l.GetName() == link).GetProvider<IInvokeProvider>()!.Invoke();
+                    await Layouts.UntilAsync(window, () => AtTop(heading), $"{heading} at the top after {link}");
+                }
+            },
+            startPage: "wiki",
+            width: 1100);
+
+        await Assert.That(problems).IsEmpty();
     }
 
     [Test]

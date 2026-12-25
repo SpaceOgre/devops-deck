@@ -462,6 +462,9 @@ internal static class Ui
     /// <summary>How wide a small text is on one line.</summary>
     internal static double SmallWidth(string text) => WidthOf(text, TextSize.Small, FontWeight.Normal);
 
+    /// <summary>How wide a text of the normal size is on one line.</summary>
+    internal static double BaseWidth(string text) => WidthOf(text, TextSize.Base, FontWeight.Normal);
+
     private static double WidthOf(string text, string key, FontWeight weight) => new FormattedText(
         text, English, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: weight),
         Application.Current!.TryGetResource(key, null, out var size) && size is double points ? points : 13, Brushes.Black).Width;

@@ -34,7 +34,5 @@ public static class WikiActions
 public sealed record WikiShown(WikiPlace Place, WikiPageRef Page)
 {
     /// <summary>Its address on the web.</summary>
-    public Uri WebAddress(ActiveConnection connection) =>
-        WikiAddress.Page(connection, Place.Wiki.Name, Page.Path, Place.Wiki.IsCode ? Place.Branch : null)
-        ?? WikiAddress.Page(connection, Place.Wiki.Id.ToString("D"), Page.Path, Place.Wiki.IsCode ? Place.Branch : null)!;
+    public Uri WebAddress(ActiveConnection connection) => WikiAddress.Of(connection, Place, Page.Path);
 }

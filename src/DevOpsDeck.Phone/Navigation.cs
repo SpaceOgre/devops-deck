@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DevOpsDeck.App.Shared.Items;
 
 namespace DevOpsDeck.Phone;
 
@@ -50,6 +51,9 @@ public enum CommentOn
 [JsonDerivedType(typeof(CodeFolderScreen), "codeFolder")]
 [JsonDerivedType(typeof(CodeFileScreen), "codeFile")]
 [JsonDerivedType(typeof(BranchSheet), "branches")]
+[JsonDerivedType(typeof(WikiPageScreen), "wikiPage")]
+[JsonDerivedType(typeof(WikiSheet), "wikis")]
+[JsonDerivedType(typeof(WikiSearchScreen), "wikiSearch")]
 [JsonDerivedType(typeof(SettingsScreen), "settings")]
 [JsonDerivedType(typeof(RunScreen), "run")]
 [JsonDerivedType(typeof(LogScreen), "log")]
@@ -181,6 +185,42 @@ public sealed record BranchSheet(Guid Repository, string Branch) : Screen
     public override bool IsSheet => true;
 }
 
+/// <summary>A page of a wiki.</summary>
+/// <param name="Wiki">The wiki's id.</param>
+/// <param name="Branch">The branch it is published from; null when Azure DevOps names none.</param>
+/// <param name="Path">The page's path: <c>/How we work/On call</c>.</param>
+/// <param name="Anchor">The heading a link led to, or null.</param>
+public sealed record WikiPageScreen(Guid Wiki, string? Branch, string Path, string? Anchor = null) : Screen
+{
+    /// <summary>Whether <paramref name="other"/> is the same page, at whatever heading.</summary>
+    public bool IsPageOf(Screen other) => other is WikiPageScreen page && page with { Anchor = Anchor } == this;
+}
+
+/// <summary>
+/// A wiki page that a link names, until it is known which it is (<see cref="Phone.Wiki.WikiLinkPage"/>). Never saved.
+/// </summary>
+/// <param name="Wiki">The wiki's name or id, as the link has it.</param>
+/// <param name="Path">The page's path, or null.</param>
+/// <param name="PageId">The page's number, or null; without both it is the wiki alone.</param>
+/// <param name="Branch">The branch, or null: the wiki's first one.</param>
+/// <param name="Anchor">The heading it leads to, or null.</param>
+public sealed record WikiLinkScreen(string Wiki, string? Path, int? PageId, string? Branch, string? Anchor) : Screen
+{
+    internal WikiLink Link => new(Wiki, Path, PageId, Branch, Anchor);
+
+    // The root has no page of its own.
+    internal static WikiLinkScreen Of(WikiLink link) => new(link.Wiki, link.Path == "/" ? null : link.Path, link.PageId, link.Branch, link.Anchor);
+}
+
+/// <summary>The choice of another wiki.</summary>
+public sealed record WikiSheet : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>The search in the wiki. What was searched for is not part of it: that is never written anywhere.</summary>
+public sealed record WikiSearchScreen : Screen;
+
 public sealed record SettingsScreen : Screen;
 
 /// <summary>One whole list of My work, on a page of its own.</summary>
@@ -297,11 +337,13 @@ public sealed class Navigation
 
             // An address does not say whether its path is a file's: the folder's screen finds out.
             (CodeFileScreen shown, CodeFolderScreen next) => (shown.Repository, shown.Branch, shown.Path) == (next.Repository, next.Branch, next.Path),
+            (WikiPageScreen shown, WikiPageScreen next) => shown.IsPageOf(next) && next.Anchor is null,
             _ => Top == screen,
         };
         if (!isThere)
         {
-            if (IsAtEntry || Top is PullRequestScreen open && screen is PullRequestScreen { Id: var id } && open.Id == id)
+            if (IsAtEntry || Top is PullRequestScreen open && screen is PullRequestScreen { Id: var id } && open.Id == id
+                || Top is WikiPageScreen page && page.IsPageOf(screen))
             {
                 _stack[^1] = screen;
             }
@@ -315,13 +357,14 @@ public sealed class Navigation
         Changed?.Invoke();
     }
 
-    /// <summary>The repository of the link on top is known: <paramref name="code"/> takes its place, or what is under it when that is the same.</summary>
-    public void Found(CodeFolderScreen code)
+    /// <summary>What the link on top leads to is known: <paramref name="screen"/> takes its place, or what is under it when that is the same.</summary>
+    public void Found(Screen screen)
     {
-        if (Top is CodeLinkScreen)
+        ArgumentNullException.ThrowIfNull(screen);
+        if (Top is CodeLinkScreen or WikiLinkScreen)
         {
             _stack.RemoveAt(_stack.Count - 1);
-            Arrive(code, startsApp: false);
+            Arrive(screen, startsApp: false);
         }
     }
 
@@ -391,8 +434,8 @@ public sealed class Navigation
         return true;
     }
 
-    /// <summary>The stack as text for Android's saved state. A repository's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun.</summary>
-    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet))], NavigationJsonContext.Default.ListScreen);
+    /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun.</summary>
+    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet))], NavigationJsonContext.Default.ListScreen);
 
     /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
     public void Restore(string? saved)

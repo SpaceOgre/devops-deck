@@ -21,6 +21,7 @@ namespace DevOpsDeck.PhoneUi;
         "/_git/[^/]+/pullrequest/.*", "/[^/]+/_git/[^/]+/pullrequest/.*", "/[^/]+/[^/]+/_git/[^/]+/pullrequest/.*",
         "/_git/[^/]+", "/[^/]+/_git/[^/]+", "/[^/]+/[^/]+/_git/[^/]+",
         "/_build/results", "/[^/]+/_build/results", "/[^/]+/[^/]+/_build/results",
+        "/_wiki/wikis/.*", "/[^/]+/_wiki/wikis/.*", "/[^/]+/[^/]+/_wiki/wikis/.*",
     ])]
 public sealed class LinkActivity : Activity
 {

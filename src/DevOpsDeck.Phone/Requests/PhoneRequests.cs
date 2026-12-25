@@ -82,7 +82,7 @@ public static class PhoneRequests
         new("GitClient.GetIterationChangesAsync", "GET", PullRequest + "/iterations/{n}/changes", "the changed files"),
         new("GitClient.GetBlobAsync", "GET", "{name}/_apis/git/repositories/{id}/blobs/{name}", "a file before and after, and a folder's README"),
         new("GitClient.GetItemContentAsync", "GET", "{name}/_apis/git/repositories/{id}/items", "a file at a commit, when it has no blob id"),
-        new("GitClient.GetBranchItemContentAsync", "GET", "{name}/_apis/git/repositories/{id}/items", "a file on a branch"),
+        new("GitClient.GetBranchItemContentAsync", "GET", "{name}/_apis/git/repositories/{id}/items", "a file on a branch, and a picture of a wiki page"),
         new("GitClient.ListItemsAsync", "GET", "{name}/_apis/git/repositories/{id}/items", "what is directly in a folder on a branch"),
         new("GitClient.ListBranchesAsync", "GET", "{name}/_apis/git/repositories/{id}/refs", "the branches to choose from"),
 
@@ -138,6 +138,16 @@ public static class PhoneRequests
             Host = RequestHost.SearchService,
         },
 
+        // Wiki: Read, all of them but who changed a page, which needs Code: Read.
+        new("WikiClient.ListAsync", "GET", "{name}/_apis/wiki/wikis", "the project's wikis, and whether a token reads them"),
+        new("WikiClient.GetPageAsync", "GET", "{name}/_apis/wiki/wikis/{id}/pages", "a wiki page, the pages below one, and all of them for finding one"),
+        new("WikiClient.GetPageByIdAsync", "GET", "{name}/_apis/wiki/wikis/{id}/pages/{n}", "which page a link with a number names"),
+        new("GitClient.GetLastCommitAsync", "GET", "{name}/_apis/git/repositories/{id}/commits", "who changed a wiki page last"),
+        new("SearchClient.SearchWikiAsync", "POST", "{name}/_apis/search/wikisearchresults", "wiki pages, when the person asks for a search in them")
+        {
+            Host = RequestHost.SearchService,
+        },
+
         // Pictures in a description or a comment, by their own address.
         new("AdoHttp.GetFileAsync", "GET", PullRequest + "/attachments/{name}", "a picture in a pull request"),
         new("AdoHttp.GetFileAsync", "GET", "{name}/_apis/wit/attachments/{id}", "a picture in a work item"),
@@ -152,6 +162,7 @@ public static class PhoneRequests
         "WorkItemsClient.GetDetailsAsync",
         "SearchClient.SearchWorkItemsAsync",
         "SearchClient.SearchCodeAsync",
+        "SearchClient.SearchWikiAsync",
         "GitClient.GetCommitsAsync",
         "GitClient.GetCommitRangeAsync",
         "WorkItemsClient.QueryArtifactUrisAsync",

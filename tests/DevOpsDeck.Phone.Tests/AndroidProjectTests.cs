@@ -187,6 +187,7 @@ public sealed partial class AndroidProjectTests
                     "/_git/[^/]+/pullrequest/.*", "/[^/]+/_git/[^/]+/pullrequest/.*", "/[^/]+/[^/]+/_git/[^/]+/pullrequest/.*",
                     "/_git/[^/]+", "/[^/]+/_git/[^/]+", "/[^/]+/[^/]+/_git/[^/]+",
                     "/_build/results", "/[^/]+/_build/results", "/[^/]+/[^/]+/_build/results",
+                    "/_wiki/wikis/.*", "/[^/]+/_wiki/wikis/.*", "/[^/]+/[^/]+/_wiki/wikis/.*",
                 ])]
             """));
 
@@ -234,6 +235,28 @@ public sealed partial class AndroidProjectTests
             "if (_front is not null || _app.Session is not { } session || !ReferenceEquals(_shown, session) || _app.IsAway && _views.Count == 0)");
         await Assert.That(show.IndexOf("return;", StringComparison.Ordinal)).IsLessThan(show.IndexOf("Shown(i);", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    /// The tabs of the Code place are drawn again when a repository or a wiki is found or gone, and a tap means the tab that was drawn:
+    /// by its number it could be one that is not there any more, which ended the app.
+    /// </summary>
+    [Test]
+    public async Task The_tabs_of_the_code_place_follow_what_is_in_it()
+    {
+        var wiki = WikiView();
+        await Assert.That(Files("android").Single(f => f.Name.EndsWith("WikiViews.cs", StringComparison.Ordinal)).Text).DoesNotContain("place.Tabs[");
+        foreach (var draw in new[] { Body(wiki, "    private void Draw()"), Body(Files("android").Single(f => f.Name.EndsWith("CodeView.cs", StringComparison.Ordinal)).Text, "    private void Draw()") })
+        {
+            await Assert.That(draw).Contains("_tabs.Child = Part(\"tabs\", [.. tabs], ");
+        }
+
+        await Assert.That(Body(wiki, "    internal WikiView(")).Contains("session.CodePlace.Changed += Draw;");
+    }
+
+    /// <summary>Another wiki empties what is looked for, and so the box that says it.</summary>
+    [Test]
+    public async Task The_box_of_find_a_page_says_what_is_looked_for() =>
+        await Assert.That(Body(WikiView(), "    private void Draw()")).Contains("_box.Text = _page.Filter;");
 
     /// <summary>The lines that keep a token on the screen from staying anywhere else.</summary>
     [Test]
@@ -347,6 +370,14 @@ public sealed partial class AndroidProjectTests
     private static IEnumerable<string> LoggersIn(string text) => _loggers.Where(l => Regex.IsMatch(text, $@"\b{l}\b"));
 
     // A member's text, to the brace that closes it.
+    // The tab alone: each view of its file has a Draw.
+    private static string WikiView()
+    {
+        var views = Files("android").Single(f => f.Name.EndsWith("WikiViews.cs", StringComparison.Ordinal)).Text;
+        var start = views.IndexOf("internal sealed class WikiView ", StringComparison.Ordinal);
+        return views[start..views.IndexOf("internal sealed class WikiSheetView ", start, StringComparison.Ordinal)];
+    }
+
     private static string Body(string text, string start)
     {
         var body = text.ReplaceLineEndings("\n").Split(start) is [_, var rest] ? rest : throw new InvalidOperationException($"Not there once: {start}");

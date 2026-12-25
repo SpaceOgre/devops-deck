@@ -19,8 +19,9 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [android.md](docs/agents/android.md) | The phone app: projects, building, requests, connecting, token, lock, links, Settings, storage | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a Core loader's request |
 | [android-writing.md](docs/agents/android-writing.md) | What the phone may send | **anything the phone sends** |
 | [android-my-work.md](docs/agents/android-my-work.md) | Its My work | `MyWork`, `My*View` |
-| [android-tests.md](docs/agents/android-tests.md) | Its tests of a run | `TestsPage`, `TestWords`, `TestViews` |
-| [android-team.md](docs/agents/android-team.md) | Its team profile, deployments and versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
+| [android-tests.md](docs/agents/android-tests.md) | Its tests | `TestsPage`, `TestWords`, `TestViews` |
+| [android-team.md](docs/agents/android-team.md) | Its profile, deployments, versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
+| [android-wiki.md](docs/agents/android-wiki.md) | Its wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
 | [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form; when in doubt |
 | [running-and-screenshots.md](docs/agents/running-and-screenshots.md) | Fixture mode (the manifest's entries), every app argument (`--view`, `--action`, `--screenshot`, …), the screenshot commands and policy | `fixtures/`, `Shell/Fixtures/`; **a fixture**; a new `--action` name or argument; **a screenshot**; running the app |
