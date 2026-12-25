@@ -54,7 +54,9 @@ public sealed class ConnectionWikiDrafts
     // Texts whose newest is in memory alone: the last write of them failed.
     private readonly HashSet<WikiDraftKey> _unwritten = [];
 
-    // The pages that an editor of this window has.
+    private readonly WikiPageLocks _locks = new();
+
+    // The pages this window has, once what another left there was read.
     private readonly HashSet<WikiDraftKey> _heldHere = [];
 
     private readonly WikiDraftFiles _files;
@@ -155,31 +157,43 @@ public sealed class ConnectionWikiDrafts
     }
 
     /// <summary>
-    /// The page is written in from now on, until the result is disposed; null while another window of the app does. Its text is read
+    /// The page is written in from now on, until the result is disposed, unless another window of the app does. Its text is read
     /// from disk again first: that window may have left a newer one. One that could not be written is kept while it is the later, and
-    /// written again. When it was written without having seen the one on disk, that one is set aside.
+    /// written again. When it was written without having seen the one on disk, that one is set aside. What passes by itself is waited for,
+    /// a second at most: this window letting go of the page, or a lock file that Windows has not quite deleted.
     /// </summary>
-    public Task<IDisposable?> OpenAsync(WikiDraftKey page) => Task.Run(() => Open(page));
+    /// <param name="page">The page.</param>
+    /// <param name="isOver">Whether nobody waits for it any more, which ends the wait; the caller disposes what it gets all the same.</param>
+    public async Task<WikiHold> OpenAsync(WikiDraftKey page, Func<bool>? isOver = null)
+    {
+        for (var tries = 20; ; tries--)
+        {
+            var hold = await Task.Run(() => TryOpen(page));
+            if (hold is not WikiNotHeld || tries == 0 || isOver?.Invoke() == true)
+            {
+                return hold;
+            }
 
-    /// <summary>The same, at once: it waits for the disk.</summary>
-    public IDisposable? Open(WikiDraftKey page)
+            await Task.Delay(50);
+        }
+    }
+
+    /// <summary>The same, at once: it waits for the disk alone. Null: it cannot be had now.</summary>
+    public IDisposable? Open(WikiDraftKey page) => TryOpen(page).Page;
+
+    private WikiHold TryOpen(WikiDraftKey page)
     {
         ArgumentNullException.ThrowIfNull(page);
         Read();
         if (_folder is null)
         {
-            return new MemoryStream();
+            return new WikiHeld(new MemoryStream());
         }
 
-        FileStream held;
-        try
+        var hold = _locks.Take(PathOf(page, ".lock"));
+        if (hold.Page is not { } held)
         {
-            Directory.CreateDirectory(_folder);
-            held = new FileStream(PathOf(page, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
+            return hold;
         }
 
         lock (_disk)
@@ -211,10 +225,10 @@ public sealed class ConnectionWikiDrafts
             }
         }
 
-        return new Held(this, page, held);
+        return new WikiHeld(new Held(this, page, held));
     }
 
-    private sealed class Held(ConnectionWikiDrafts drafts, WikiDraftKey page, FileStream file) : IDisposable
+    private sealed class Held(ConnectionWikiDrafts drafts, WikiDraftKey page, IDisposable file) : IDisposable
     {
         public void Dispose()
         {

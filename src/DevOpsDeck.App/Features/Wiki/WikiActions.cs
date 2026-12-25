@@ -66,7 +66,8 @@ public static class WikiActions
             async _ =>
             {
                 // Another window may be writing in it now.
-                using var held = await drafts.OpenAsync(page) ?? throw new ActionFailedException("The page is being written in another window of the app, so your text was not discarded.");
+                var hold = await drafts.OpenAsync(page);
+                using var held = hold.Page ?? throw new ActionFailedException($"Your text was not discarded. {hold.Problem}");
                 if (!drafts.Remove(page))
                 {
                     throw new ActionFailedException("Your text is still on this computer: its file could not be deleted now. Try again in a moment.");

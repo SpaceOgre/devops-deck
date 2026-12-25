@@ -138,7 +138,9 @@ Every rule is in `WikiSave`, tested in `WikiEditingTests` over a wiki that refus
 text, what it was written from and the pictures. It is written at every change, on a thread that keeps the app alive until it is
 done. It stays through a crash, a closed window, F5, Clear stored lists and the removal of a project; only a save, Discard (it asks)
 and Disconnect (it says how many) delete it; a Discard that fails leaves it and its row. One that cannot be read is set aside, one of a newer version left alone, and a disk that
-refuses is said over the text. A page is written in by one window at a time. When the
+refuses is said over the text. A page is written in by one window at a time (a lock file, `WikiPageLocks`): only a sharing violation means another window. This window
+letting go of the page, or a lock file Windows has not quite deleted, is waited for, a second at most, and a newer opening waits for
+the one it overtook. When the
 file is opened again and the last write had failed, the later of the two texts counts, and one only in memory is written again.
 A kept text that cannot be read is said in the editor (`ProblemOf`) and over the tree (`Problem`), with where its file is.
 

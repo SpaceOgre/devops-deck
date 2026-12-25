@@ -213,6 +213,33 @@ public sealed partial class WikiEditingTests
         await Assert.That(wiki.Editor.Page.Path).IsEqualTo(Alert);
     }
 
+    // The first is still taking the page when the second comes: this window is not another one.
+    [Test]
+    public async Task Edit_twice_while_the_page_is_taken_opens_it_and_blames_no_other_window()
+    {
+        await using var wiki = await Writing.OnAsync(null);
+        var action = "edit-page:Sample-Project.wiki//" + Uri.EscapeDataString(Alert);
+        var disk = await HeldDisk.OfAsync(wiki.Drafts);
+        try
+        {
+            wiki.Page.StartAction(action);
+            await Wait.UntilAsync(() => Directory.EnumerateFiles(wiki.Services.Paths.DraftsDirectory, "*.lock", SearchOption.AllDirectories).Any());
+            wiki.Page.StartAction(action);
+            await Task.Yield();
+            await Assert.That(wiki.Services.Actions.LastResult?.Message).IsNull();
+        }
+        finally
+        {
+            await disk.ReleaseAsync();
+        }
+
+        await Wait.UntilAsync(() => wiki.Page.Board.Editing.IsOpen || wiki.Services.Actions.LastResult is not null);
+        await wiki.Page.WhenLoadedAsync();
+
+        await Assert.That(wiki.Services.Actions.LastResult?.Message).IsNull();
+        await Assert.That(wiki.Editor.Page.Path).IsEqualTo(Alert);
+    }
+
     [Test]
     public async Task A_kept_text_that_cannot_be_read_is_said_in_the_editor_with_its_file()
     {

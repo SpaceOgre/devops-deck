@@ -79,6 +79,51 @@ public sealed class WikiDraftStoreTests : IDisposable
         await Assert.That(second.Find(_page)!.Text).IsEqualTo("new");
     }
 
+    // Windows refuses the name while somebody still reads the deleted file: that is no other window, and passes.
+    [Test]
+    public async Task A_lock_file_that_is_not_quite_deleted_is_waited_for()
+    {
+        var drafts = Open();
+        drafts.Save(Draft("mine"));
+        var path = Path.ChangeExtension(File_(), ".lock");
+        const FileShare All = FileShare.ReadWrite | FileShare.Delete;
+        var last = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, All, 1, FileOptions.DeleteOnClose);
+        await using (new FileStream(path, FileMode.Open, FileAccess.Read, All))
+        {
+            await last.DisposeAsync();
+            if (OperatingSystem.IsWindows())
+            {
+                await Assert.That(drafts.Open(_page)).IsNull();
+            }
+        }
+
+        // One that comes free while it is waited for: this window's own.
+        var held = drafts.Open(_page);
+        var next = drafts.OpenAsync(_page);
+        await Assert.That(next.IsCompleted).IsFalse();
+        held!.Dispose();
+
+        using var now = (await next).Page;
+        await Assert.That(now).IsNotNull();
+    }
+
+    [Test]
+    public async Task Only_a_page_that_another_window_has_is_said_to_be_in_another_window()
+    {
+        var (first, second) = (Open(), Open());
+        using (first.Open(_page))
+        {
+            await Assert.That((await second.OpenAsync(_page)).Problem).Contains("another window");
+            await Assert.That((await first.OpenAsync(_page)).Problem).Contains("still being closed here");
+        }
+
+        // The disk refuses it.
+        var other = _page with { Path = "/other" };
+        first.Save(Draft("mine") with { Page = other });
+        Directory.CreateDirectory(Path.ChangeExtension(File_(), ".lock"));
+        await Assert.That((await first.OpenAsync(other)).Problem).Contains("does not let the app write").And.DoesNotContain("another window");
+    }
+
     [Test]
     public async Task A_file_that_cannot_be_read_is_set_aside_and_said()
     {
@@ -335,7 +380,7 @@ public sealed class WikiDraftStoreTests : IDisposable
         var (keeping, forgetting, count, text, problem, isHeld) = await typed;
         await Assert.That((count, text, problem, isHeld)).IsEqualTo((1, "two", null, false));
         await Assert.That(await keeping && await forgetting).IsTrue();
-        using var held = await (await opened).Opening;
+        using var held = (await (await opened).Opening).Page;
         await Assert.That(held).IsNotNull();
         await Assert.That(Open().All.Single().Text).IsEqualTo("two");
     }

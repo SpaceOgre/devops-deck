@@ -144,20 +144,22 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
         }
 
         var key = KeyOf(Connection, place, path);
-        var opened = await _drafts.OpenAsync(key);
+        var taking = TakeAsync(key, opening);
+
+        // The next one waits for it: it gives the page back when it was overtaken.
+        _released = taking;
+        var hold = await taking;
         if (opening != _opening)
         {
-            opened?.Dispose();
             return Opened.Overtaken;
         }
 
-        if (opened is not { } held)
+        if (hold.Page is not { } held)
         {
-            _services.Actions.ReportFailure("This page is being written in another window of the app. Close it there first.");
+            _services.Actions.ReportFailure(hold.Problem!);
             return Opened.Refused;
         }
 
-        _held = held;
         Say($"Opening {TitleOf(path)}…");
         var notShown = StateOf(place).Note();
         var now = notShown is null ? await WikiNow.ReadAsync(Connection, place, path, CancellationToken.None) : default(WikiNow?);
@@ -192,6 +194,21 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
             _services.Actions.ReportFailure(why);
             return end;
         }
+    }
+
+    private async Task<WikiHold> TakeAsync(WikiDraftKey key, int opening)
+    {
+        var hold = await _drafts.OpenAsync(key, () => opening != _opening);
+        if (opening == _opening)
+        {
+            _held = hold.Page;
+        }
+        else
+        {
+            hold.Page?.Dispose();
+        }
+
+        return hold;
     }
 
     // What became of opening a page to be written in.
@@ -345,7 +362,8 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
             return Opened.Taken;
         }
 
-        using var held = isSame ? null : await _drafts.OpenAsync(key);
+        var hold = isSame ? new WikiHeld(new MemoryStream()) : await _drafts.OpenAsync(key);
+        using var held = hold.Page;
 
         // What was typed until now goes along, and nothing is waited for from here to the end of the old one.
         await from.WhenKeptAsync();
@@ -356,8 +374,14 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
 
         var old = from.Draft;
 
+        if (hold.Problem is { } problem)
+        {
+            _services.Actions.ReportFailure($"Your text stays where it is. {problem}");
+            return Opened.Refused;
+        }
+
         // Another text kept for that page is not written over.
-        if (!isSame && (held is null || _drafts.Find(key) is not null))
+        if (!isSame && _drafts.Find(key) is not null)
         {
             _services.Actions.ReportFailure($"There is a text of yours for a page {TitleOf(path)} there already. Choose another title.");
             return Opened.Refused;
@@ -600,7 +624,7 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
         }
 
         _pages.Forget(editor.Place, key.Path);
-        using var held = await _drafts.OpenAsync(key);
+        using var held = (await _drafts.OpenAsync(key)).Page;
         if (held is null || _drafts.Find(key) is not { } kept)
         {
             return;
