@@ -34,7 +34,7 @@ public enum SendOutcome
 
 /// <param name="Outcome">How it ended.</param>
 /// <param name="Text">
-/// Why it was not sent, in words; empty when it was, or may have been. Never an address or what was written; a server's text only
+/// Why it was not sent, in words; empty when it may have been, and when it was unless there is more to say of that. Never an address or what was written; a server's text only
 /// in <see cref="SendOutcome.Rejected"/>.
 /// </param>
 public sealed record SendResult(SendOutcome Outcome, string Text = "");
@@ -49,6 +49,14 @@ internal sealed record StateAnswer(SendResult Result, int Rev = 0, string? State
 /// <param name="Result">How it ended.</param>
 /// <param name="Updated">The approval as Azure DevOps answered with it; null when it did not say it, or did not take it.</param>
 internal sealed record ApprovalSent(SendResult Result, Approval? Updated = null);
+
+/// <summary>What became of a change of a comment.</summary>
+/// <param name="Result">How it ended.</param>
+/// <param name="Text">The text Azure DevOps answered with; null when it did not say it, or did not change it.</param>
+internal sealed record CommentChanged(SendResult Result, string? Text = null);
+
+/// <summary>What came of trying to change a comment.</summary>
+internal union CommentChange(CommentChanged, SendIsBusy);
 
 /// <summary>Another write is on its way, so nothing was begun.</summary>
 internal sealed record SendIsBusy;
@@ -140,6 +148,37 @@ internal sealed class SendStep
         () => _git.CreateThreadAsync(_project, repository, id, text),
         KeptWords,
         ResultOf);
+
+    /// <summary>
+    /// The text of an own comment on a work item, as Markdown. That the item is in the connected project was read before
+    /// <paramref name="item"/> could be made: the comment's own read comes after that, and is the last before this.
+    /// </summary>
+    internal async Task<CommentChange> ChangeOnWorkItemAsync(CheckedWorkItem item, int comment, string text)
+    {
+        string? answered = null;
+        return Changed(await SendAsync(
+            "PATCH",
+            _http.BuildUri(WorkItemsClient.CommentPath(_project, item.Id, comment), WorkItemsClient.AddCommentQuery, WorkItemsClient.CommentsApiVersion),
+            Json(WorkItemsClient.CommentBody(text), AdoJsonContext.Default.WorkItemCommentCreate),
+            async () => answered = (await _workItems.UpdateCommentAsync(_project, item, comment, text)).Text,
+            KeptWords,
+            ResultOf), answered);
+    }
+
+    /// <summary>The text of an own comment on a pull request, after its own read.</summary>
+    internal async Task<CommentChange> ChangeOnPullRequestAsync(Guid repository, int id, OwnComment comment, string text)
+    {
+        string? answered = null;
+        return Changed(await SendAsync(
+            "PATCH",
+            _http.BuildUri(GitClient.CommentPath(_project, repository, id, comment.Thread, comment.Id)),
+            Json(GitClient.CommentUpdateBody(text), AdoJsonContext.Default.CommentUpdate),
+            async () => answered = (await _git.UpdateCommentAsync(_project, repository, id, comment.Thread, comment.Id, text)).Content,
+            KeptWords,
+            ResultOf), answered);
+    }
+
+    private static CommentChange Changed(SendResult? result, string? answered) => result is null ? new SendIsBusy() : new CommentChanged(result, answered);
 
     /// <summary>
     /// A work item's state, when its revision is still <paramref name="rev"/>; null when another write is on its way. The client asks

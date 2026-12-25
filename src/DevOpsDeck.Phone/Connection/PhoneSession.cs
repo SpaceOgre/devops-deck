@@ -78,6 +78,7 @@ public sealed class PhoneSession : IDisposable
         Images = new OrganisationImages(http);
         Pictures = new PersonPictures(_connection);
         States = new StateChanges(_send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id), Outdate, ReadItemAgainAsync);
+        OwnComments = new OwnComments(_connection, texts, KeptFor);
         Answers = new ApprovalAnswers(
             _send, unsure, texts, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, id),
             (id, approves) => new KeptFor(saved.Organisation, saved.UserId, saved.ProjectId, approves ? CommentOn.Approving : CommentOn.Rejecting, 0, id), _answered, time, OutdateApproval);
@@ -117,6 +118,9 @@ public sealed class PhoneSession : IDisposable
 
     /// <summary>Changing the state of a work item.</summary>
     public StateChanges States { get; }
+
+    /// <summary>The own comments of an item, and the way to change them.</summary>
+    public OwnComments OwnComments { get; }
 
     /// <summary>Answering an approval that waits for me.</summary>
     public ApprovalAnswers Answers { get; }
@@ -263,7 +267,8 @@ public sealed class PhoneSession : IDisposable
             var isOnPullRequest = screen.On == CommentOn.PullRequest;
             _comments[screen] = page = new CommentPage(
                 screen, isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, _texts, KeptFor(screen), _send, Suggested(screen), Held(screen),
-                (ended, result) => CommentEnded?.Invoke(ended, result));
+                (ended, result) => CommentEnded?.Invoke(ended, result),
+                screen.Edit is null ? null : new OwnCommentText(_connection, _send, screen, isOnPullRequest ? PullRequest(screen.Id) : null, Time));
         }
 
         return page;
@@ -328,7 +333,7 @@ public sealed class PhoneSession : IDisposable
         return isShown ? new CommentEntry(kept, isReading, hasFailed) : null;
     }
 
-    private KeptFor KeptFor(CommentScreen screen) => new(Saved.Organisation, Saved.UserId, Saved.ProjectId, screen.On, screen.Id);
+    private KeptFor KeptFor(CommentScreen screen) => new(Saved.Organisation, Saved.UserId, Saved.ProjectId, screen.On, screen.Id, Edit: screen.Edit);
 
     /// <summary>The page of a run: the same one while it, a log or the tests of it are open.</summary>
     public RunPage Run(int id)
@@ -532,8 +537,14 @@ public sealed class PhoneSession : IDisposable
         }
 
         // One that is on its way needs its item: its comments are read when it is there. One that gets an image is written to yet.
-        foreach (var (screen, page) in _comments.Where(p => !p.Value.IsBusy && !screens.Contains(p.Key)).ToList())
+        foreach (var (screen, page) in _comments.Where(p => !screens.Contains(p.Key)).ToList())
         {
+            if (page.IsBusy)
+            {
+                page.Leave();
+                continue;
+            }
+
             page.Close();
             _comments.Remove(screen);
         }

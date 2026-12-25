@@ -1,0 +1,444 @@
+using DevOpsDeck.App.Shared.Design.Diff;
+using DevOpsDeck.App.Shared.Edits;
+using DevOpsDeck.App.Shared.Images;
+using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Mentions;
+using DevOpsDeck.Phone.Storage;
+
+namespace DevOpsDeck.Phone.Writing;
+
+/// <summary>The comment is being read: until then there is nothing to change.</summary>
+public sealed record EditBeingRead;
+
+/// <summary>It could not be read, so it is not known what would be changed. It can be tried again.</summary>
+/// <param name="Problem">Why.</param>
+public sealed record EditNotRead(Trouble Problem);
+
+/// <summary>It can be changed and saved.</summary>
+/// <param name="Note">What to say beside the text, or null.</param>
+public sealed record EditOpen(EditNote? Note = null);
+
+/// <summary>What is said beside the text.</summary>
+/// <param name="Title">In a few words.</param>
+/// <param name="Text">The rest, whole sentences.</param>
+public sealed record EditNote(string Title, string Text);
+
+/// <summary>The comment has another text than the one that was opened: nothing is saved until the person has decided.</summary>
+/// <param name="Theirs">What it says now, as it was read.</param>
+/// <param name="Text">What that means for the person's own, whole sentences.</param>
+public sealed record EditOvertaken(string Theirs, string Text);
+
+/// <summary>The person decided about the other text. It counts while the screen is open.</summary>
+/// <param name="IsTheirsInBox">The other text is in the box; else their own is, and takes the place of the other when it is saved.</param>
+public sealed record EditChosen(bool IsTheirsInBox)
+{
+    public EditNote Note => IsTheirsInBox
+        ? new("The new text is in the box", "Nothing is saved. What you typed is kept until this is saved.")
+        : new("Your text takes its place", "Nothing is saved yet. Save puts yours in place of the text there now, and nothing of that one stays.");
+}
+
+/// <summary>It was deleted, or cannot be changed any more: what was typed is there to copy.</summary>
+/// <param name="Reason">Why, a whole sentence.</param>
+public sealed record EditOver(string Reason);
+
+/// <summary>Where the change of a comment is.</summary>
+public union EditStage(EditBeingRead, EditNotRead, EditOpen, EditOvertaken, EditChosen, EditOver);
+
+/// <summary>
+/// The change of an own comment that <see cref="CommentPage"/> has in its box. Azure DevOps has no version to test for a comment, so
+/// the comment is read right before the one request that changes it, and nothing is sent over another text than the one the person
+/// has seen (<see cref="EditRules"/>, the desktop's rules). Never sent twice: after no answer it is read what is there.
+/// </summary>
+public sealed class CommentEdit
+{
+    private readonly OwnCommentText _comment;
+    private readonly TextMentions _writing;
+    private readonly CommentImages _images;
+    private readonly KeptTexts _texts;
+    private readonly KeptFor _item;
+
+    // The text there that the person has seen: what the last read must still give.
+    private string _began = string.Empty;
+
+    // The text there that the box was written from. It is kept with it: another one there is asked about after each opening.
+    private string _from = string.Empty;
+    private IReadOnlyList<EarlierText> _earlier = [];
+    private bool _isReading;
+
+    internal CommentEdit(OwnCommentText comment, TextMentions writing, CommentImages images, KeptTexts texts, KeptFor item)
+    {
+        (_comment, _writing, _images, _texts, _item) = (comment, writing, images, texts, item);
+        TakeKept();
+    }
+
+    public EditStage Stage { get; private set; } = new EditBeingRead();
+
+    /// <summary>The text can be typed in: there is one, and it can still be saved or is asked about.</summary>
+    public bool CanType => Stage is EditOpen or EditOvertaken or EditChosen;
+
+    /// <summary>It says something else than the comment does, and can go there.</summary>
+    internal bool CanSave => Stage is EditOpen or EditChosen && !string.IsNullOrWhiteSpace(_writing.Sent) && !LineBreaks.AreSame(Mine, _began);
+
+    /// <summary>An earlier text of the person gave way to the one in the box, and can be brought back.</summary>
+    public bool HasEarlier => _earlier.Count > 0 && Stage is EditOpen or EditChosen;
+
+    /// <summary>What saving does besides: who is new in the text, and that it is seen to be edited.</summary>
+    internal string Consequence => _writing.NewPeople(_began, _writing.Sent) switch
+    {
+        NewNames { Names: [] } => EditRules.CommentNote,
+        NewNames { Names: var names } => $"{WordText.Capital(WordText.Join([.. names]))} may be notified. {EditRules.CommentNote}",
+        NamesNotRead => $"Whom it names could not be read: they may be notified. {EditRules.CommentNote}",
+    };
+
+    // With the address of each image that is in Azure DevOps already.
+    private string Mine => _images.WithAddresses(_writing.Sent);
+
+    // ---- Opening ----
+
+    /// <summary>What is kept of it is in the box, or nothing yet.</summary>
+    internal void TakeKept()
+    {
+        if (_texts.Find(_item) is not { } kept)
+        {
+            (_from, _earlier) = (string.Empty, []);
+            _images.Take([]);
+            _writing.Restore(string.Empty, []);
+            return;
+        }
+
+        (_from, _earlier) = (kept.Edit?.From ?? string.Empty, kept.Edit?.Earlier ?? []);
+        _images.Take(kept.Images);
+        Put(kept.Text, kept.People);
+        foreach (var text in new[] { _from, kept.Text }.Concat(_earlier.SelectMany(e => new[] { e.From, e.Text })))
+        {
+            Knows(text);
+        }
+    }
+
+    /// <summary>The screen was closed: what was decided in it does not count any more, and the comment is read again.</summary>
+    internal void Forget() => Stage = new EditBeingRead();
+
+    /// <summary>Reads the comment, when that is not done.</summary>
+    /// <param name="readNames">Reads who the item's texts name, for a comment that names somebody not known yet.</param>
+    /// <param name="isOpen">Whether the screen still waits for it; asked after the read.</param>
+    /// <returns>Whether the box may have another text.</returns>
+    internal async Task<bool> OpenAsync(Func<Task> readNames, Func<bool> isOpen)
+    {
+        if (_isReading || Stage is not (EditBeingRead or EditNotRead))
+        {
+            return false;
+        }
+
+        (Stage, _isReading) = (new EditBeingRead(), true);
+        try
+        {
+            var read = await _comment.ReadAsync();
+            if (read is TextFound named && _writing.Unnamed(named.Text).Count > 0)
+            {
+                await readNames();
+            }
+
+            if (!isOpen())
+            {
+                return false;
+            }
+
+            TakeKept();
+            switch (read)
+            {
+                case TextFound found:
+                    Begin(found.Text);
+                    break;
+                case TextGone gone:
+                    Stage = new EditOver(gone.Reason);
+                    break;
+                case TextLocked locked:
+                    Stage = new EditOver(locked.Reason);
+                    break;
+                case TextNotRead unread:
+                    Stage = new EditNotRead(_comment.TroubleOf(unread));
+                    break;
+            }
+
+            return true;
+        }
+        finally
+        {
+            _isReading = false;
+        }
+    }
+
+    /// <summary>What was stored could only be read now. It comes into the box unless something else was typed there.</summary>
+    internal void TakeLate()
+    {
+        if (Stage is EditOpen && LineBreaks.AreSame(_writing.Sent, _from) && _texts.Find(_item) is not null)
+        {
+            var there = _began;
+            TakeKept();
+            Begin(there);
+        }
+        else if (Stage is EditBeingRead or EditNotRead)
+        {
+            TakeKept();
+        }
+    }
+
+    // The comment says this, and what was kept of it, if anything, is in the box.
+    private void Begin(string there)
+    {
+        Knows(there);
+        var kept = _texts.Find(_item);
+        if (kept is null || LineBreaks.AreSame(there, Mine))
+        {
+            if (kept is not null)
+            {
+                _texts.Keep(_item, null);
+                _images.Take([]);
+            }
+
+            (_began, _from, _earlier) = (there, there, []);
+            _writing.Show(there);
+            Stage = new EditOpen(kept?.MayHaveBeenSent == true ? new EditNote("Your change was saved", "The comment says what you wrote.") : null);
+            return;
+        }
+
+        if (LineBreaks.AreSame(there, _from))
+        {
+            _began = there;
+            Stage = new EditOpen(kept.MayHaveBeenSent ? _noAnswer : new EditNote("Your text from before is back", "It was not saved then."));
+            return;
+        }
+
+        _began = _from;
+        Stage = new EditOvertaken(there, "Your text from before is still here. Nothing was saved.");
+    }
+
+    private void Knows(string text) => _images.IsThere(ImagePlaces.Others(text, []));
+
+    private void Put(string text, IReadOnlyList<KeptPerson> people) =>
+        _writing.Restore(text, [.. people.Select(p => new MentionRange(p.At, p.Name.Length + 1, p.Id, p.Name))]);
+
+    // ---- What is kept ----
+
+    /// <summary>
+    /// Keeps what is in the box with what it was written from. A text that says what it was written from is none: then the one that
+    /// gave way to it is kept in its place.
+    /// </summary>
+    internal void Keep()
+    {
+        var now = Now(_texts.Find(_item)?.MayHaveBeenSent == true);
+        var isNone = string.IsNullOrWhiteSpace(now.Text) || LineBreaks.AreSame(_writing.Sent, _from);
+        _texts.Keep(_item, !isNone || (now.Images.Count > 0 && _earlier.Count == 0) ? now : now.Under);
+    }
+
+    private KeptText Now(bool mayHaveBeenSent) => new(_writing.Session.Draft.Text, mayHaveBeenSent)
+    {
+        People = People(),
+        Images = _images.Kept,
+        Edit = new KeptEdit(_from) { Earlier = _earlier },
+    };
+
+    private IReadOnlyList<KeptPerson> People() => [.. _writing.Session.Draft.Ranges.Select(r => new KeptPerson(r.Start, r.Id, r.Name))];
+
+    private void Unsure(bool mayHaveBeenSent)
+    {
+        // Gone meanwhile: the phone was disconnected, and nothing is kept again.
+        if (_texts.Find(_item) is { } kept)
+        {
+            _texts.Keep(_item, kept with { MayHaveBeenSent = mayHaveBeenSent });
+        }
+    }
+
+    // ---- The other text ----
+
+    /// <summary>The other text goes into the box, and the person's own is kept beneath it. Sends nothing.</summary>
+    internal void UseTheirs()
+    {
+        if (Stage is EditOvertaken { Theirs: var theirs })
+        {
+            _earlier = WithMine(_earlier);
+            (_began, _from) = (theirs, theirs);
+            _writing.Show(theirs);
+            Stage = new EditChosen(IsTheirsInBox: true);
+            Keep();
+        }
+    }
+
+    /// <summary>The person's own text stays in the box and may take the place of the other. Sends nothing.</summary>
+    internal void KeepMine()
+    {
+        if (Stage is EditOvertaken { Theirs: var theirs })
+        {
+            _began = theirs;
+            Stage = new EditChosen(IsTheirsInBox: false);
+        }
+    }
+
+    /// <summary>The person's text that gave way last is in the box again, and what is there now is kept in its place.</summary>
+    internal void BringBack()
+    {
+        if (HasEarlier && _earlier is [var first, ..])
+        {
+            _earlier = WithMine([.. _earlier.Skip(1)]);
+            _from = first.From;
+            Put(first.Text, first.People);
+            Stage = LineBreaks.AreSame(_from, _began) ? new EditOpen() : new EditChosen(IsTheirsInBox: false);
+            Keep();
+        }
+    }
+
+    private IReadOnlyList<EarlierText> WithMine(IReadOnlyList<EarlierText> others)
+    {
+        var text = _writing.Session.Draft.Text;
+        return string.IsNullOrWhiteSpace(text) || LineBreaks.AreSame(_writing.Sent, _from) ? others : [new EarlierText(text, _from) { People = People() }, .. others];
+    }
+
+    // ---- Saving ----
+
+    /// <summary>
+    /// Saves it, once: first on the phone, then the reads, the comment's own last, then the one request. <see cref="Stage"/> says what
+    /// the person has to know besides.
+    /// </summary>
+    /// <param name="upload">Uploads the images the text shows; gives why that did not go through, or null.</param>
+    /// <param name="notStored">What to say when the phone cannot store it.</param>
+    internal async Task<SendResult> SaveAsync(Func<Task<SendResult?>> upload, Func<SendResult> notStored)
+    {
+        var wasUnsure = _texts.Find(_item)?.MayHaveBeenSent == true;
+        var wasSent = false;
+        try
+        {
+            var result = await SaveOnceAsync(upload, notStored, () => wasSent = true);
+            wasSent &= result.Outcome == SendOutcome.MayHaveBeenSent;
+            return result;
+        }
+        finally
+        {
+            // Nothing went out, or the answer said no. An earlier try may still arrive.
+            if (!wasSent)
+            {
+                Unsure(wasUnsure);
+            }
+        }
+    }
+
+    private async Task<SendResult> SaveOnceAsync(Func<Task<SendResult?>> upload, Func<SendResult> notStored, Action goesOut)
+    {
+        // No image goes to Azure DevOps for a text that cannot be saved.
+        if (_images.NextToUpload is not null && await CheckAsync(_began) is EditStopped stopped)
+        {
+            return stopped.Result;
+        }
+
+        if (await upload() is { } problem)
+        {
+            return problem;
+        }
+
+        _texts.Keep(_item, Now(mayHaveBeenSent: true));
+        if (!await Task.Run(_texts.Flush))
+        {
+            return notStored();
+        }
+
+        var text = Mine;
+        switch (await CheckAsync(text))
+        {
+            case EditStopped no:
+                return no.Result;
+            case EditIsThere:
+                return Saved(isAnother: false);
+            case EditCanGo { There: var there }:
+                // Its lines may end in another way than when it was opened; those nobody touched stay as they are.
+                _began = there;
+                text = TextChanges.WithEndingsOf(text, there);
+                break;
+        }
+
+        if (_texts.Find(_item) is null)
+        {
+            return new SendResult(SendOutcome.NotSent, "The phone was disconnected meanwhile, so nothing was sent.");
+        }
+
+        goesOut();
+        return await _comment.SendAsync(text) switch
+        {
+            SendIsBusy => new SendResult(SendOutcome.NotSent, CommentPage.IsBusyWords),
+            CommentChanged { Result.Outcome: SendOutcome.Sent, Text: var answered } => Saved(answered is not null && EditRules.IsAnother(answered, text)),
+            CommentChanged { Result.Outcome: SendOutcome.MayHaveBeenSent } => await LookAsync(text),
+            CommentChanged { Result: var result } => result,
+        };
+    }
+
+    // The comment itself last.
+    private async Task<EditPass> CheckAsync(string text)
+    {
+        var item = await _comment.ReadItemAsync();
+        return EditRules.Compare(item is TextFound ? await _comment.ReadAsync() : item, _began, text) switch
+        {
+            EditCanGo can => can,
+            EditIsThere there => there,
+            EditIsBehind behind => Stop(new EditOvertaken(behind.Theirs, "Your text is still here. Nothing was saved."), _overtaken),
+            TextGone gone => Stop(new EditOver(gone.Reason), new SendResult(SendOutcome.ChangedMeanwhile, gone.Reason)),
+            TextLocked locked => Stop(new EditOver(locked.Reason), new SendResult(SendOutcome.ChangedMeanwhile, locked.Reason)),
+            TextNotRead unread => new EditStopped(NotRead(_comment.TroubleOf(unread))),
+        };
+
+        static SendResult NotRead(Trouble trouble) => new(
+            trouble.Kind == TroubleKind.TokenRefused ? SendOutcome.TokenRefused : SendOutcome.NotSent, $"What the comment says now could not be read, so nothing was sent. {trouble.Text}");
+    }
+
+    private EditStopped Stop(EditStage stage, SendResult result)
+    {
+        Stage = stage;
+        return new EditStopped(result);
+    }
+
+    // Nothing is sent again here, whatever it finds: the request may still arrive after this read.
+    private async Task<SendResult> LookAsync(string text)
+    {
+        switch (EditRules.Compare(await _comment.ReadAsync(), _began, text))
+        {
+            case EditIsThere:
+                return Saved(isAnother: false);
+            case EditCanGo:
+                Stage = new EditOpen(_noAnswer);
+                break;
+            case EditIsBehind behind:
+                Stage = new EditOvertaken(behind.Theirs, "There was no clear answer when you saved, and the comment is now neither the old one nor yours. Your text is still here.");
+                break;
+            case TextGone gone:
+                Stage = new EditOver(gone.Reason);
+                break;
+            case TextLocked locked:
+                Stage = new EditOver(locked.Reason);
+                break;
+            case TextNotRead:
+                Stage = new EditOpen(new EditNote(
+                    "Not known whether it was saved", "There was no clear answer, and the comment could not be read again. Your text is kept, and Save first reads what is there."));
+                break;
+        }
+
+        return new SendResult(SendOutcome.MayHaveBeenSent);
+    }
+
+    // The next opening reads it.
+    private SendResult Saved(bool isAnother)
+    {
+        _texts.Keep(_item, null);
+        TakeKept();
+        Forget();
+        return new SendResult(SendOutcome.Sent, isAnother ? "Azure DevOps answered with another text than was sent: read it through." : string.Empty);
+    }
+
+    private static readonly EditNote _noAnswer = new(
+        "There was no clear answer", "Azure DevOps still has the old text. Yours was not sent again: it may arrive late, or Save sends it.");
+
+    private static readonly SendResult _overtaken = new(SendOutcome.ChangedMeanwhile, "The comment was changed meanwhile.");
+}
+
+/// <summary>Nothing is sent.</summary>
+/// <param name="Result">What the person is told of it.</param>
+internal sealed record EditStopped(SendResult Result);
+
+/// <summary>What the reads right before a send say.</summary>
+internal union EditPass(EditCanGo, EditIsThere, EditStopped);

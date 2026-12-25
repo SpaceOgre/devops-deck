@@ -52,7 +52,7 @@ public union EditState(EditWriting, EditNotice, EditConflict, EditDecided, EditC
 public sealed partial class MessageEdit : ObservableObject
 {
     /// <summary>In the foot of a comment's edit.</summary>
-    public const string CommentNote = "Azure DevOps shows that it was edited.";
+    public const string CommentNote = EditRules.CommentNote;
 
     private const string NotSaved = "Not saved";
     private const string Empty = "An empty text is not sent.";
@@ -266,8 +266,7 @@ public sealed partial class MessageEdit : ObservableObject
         {
             if (await _send(sent, cancellationToken) is { } answered)
             {
-                // White space at the ends is no other text.
-                _isAnother = !LineBreaks.AreSame(answered.Trim(), sent.Trim());
+                _isAnother = EditRules.IsAnother(answered, sent);
                 return answered;
             }
         }

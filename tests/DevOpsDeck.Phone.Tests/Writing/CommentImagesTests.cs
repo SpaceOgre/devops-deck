@@ -550,7 +550,7 @@ public sealed class CommentImagesTests
         await AddedAsync(page);
     }
 
-    private static async Task AddedAsync(CommentPage page)
+    internal static async Task AddedAsync(CommentPage page)
     {
         var added = new TaskCompletionSource();
         void Look()

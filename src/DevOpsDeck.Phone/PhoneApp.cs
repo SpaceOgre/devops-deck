@@ -610,7 +610,7 @@ public sealed partial class PhoneApp : IDisposable
         // The next result takes the place of the one that could be undone.
         session.States.DropUndo();
         var isOnTop = Navigation.Top == page.Screen;
-        var words = result.Outcome switch
+        var words = page.Edit is not null ? EndOfEdit(page.Name, result, isOnTop) : result.Outcome switch
         {
             SendOutcome.Sent => $"Commented on {page.Name}.",
             _ when isOnTop => null,
@@ -632,6 +632,17 @@ public sealed partial class PhoneApp : IDisposable
 
         RaiseChanged();
     }
+
+    private static string? EndOfEdit(string name, SendResult result, bool isOnTop) => result.Outcome switch
+    {
+        SendOutcome.Sent => $"Saved your comment on {name}. {result.Text}".TrimEnd(),
+        _ when isOnTop => null,
+        SendOutcome.MayHaveBeenSent => $"It is not known whether your change of a comment on {name} was saved. The text is kept.",
+        SendOutcome.ChangedMeanwhile => $"Your change of a comment on {name} was not saved: the comment is not as you opened it any more. The text is kept.",
+        SendOutcome.Refused => $"Azure DevOps refused your change of a comment on {name}: the token may only read, or you may not change it. The text is kept.",
+        SendOutcome.TokenRefused => $"Your change of a comment on {name} was not saved: Azure DevOps no longer accepts the token. The text is kept.",
+        _ => $"Your change of a comment on {name} was not saved. The text is kept.",
+    };
 
     private void Ask(PhoneSession session, StateMove move)
     {

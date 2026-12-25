@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Lists;
@@ -14,6 +15,20 @@ public static class WorkItemCommentText
     /// and what that loses nobody could take back.
     /// </summary>
     public const string NotMarkdown = "This comment is kept as HTML, so it can only be edited in the browser.";
+
+    /// <summary>Whether it was written by <paramref name="me"/>: by id, never by name.</summary>
+    public static bool IsMine(WorkItemCommentSnapshot comment, Guid? me)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        return me is { } id && PersonKey.IsSame(comment.Author.Id, id);
+    }
+
+    /// <summary>Whether an own comment can be edited: only when Azure DevOps said that it is Markdown.</summary>
+    public static ActionAvailability Check(WorkItemCommentSnapshot comment)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        return comment.Text is { Format: WorkItemTextFormat.Markdown, IsGuessed: false } ? ActionAvailability.Available : ActionAvailability.Unavailable(NotMarkdown);
+    }
 
     /// <summary>
     /// The check every write to a work item passes, as a read that comes before the comment's own: that one is then the last thing
@@ -38,7 +53,7 @@ public static class WorkItemCommentText
         }
         catch (AdoApiException ex)
         {
-            return new TextNotRead(Reason(ex));
+            return new TextNotRead(Reason(ex)) { Cause = ex };
         }
 
         // That nothing was sent is said by the edit.

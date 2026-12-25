@@ -77,6 +77,9 @@ public sealed class CommentImages
     private List<CommentImage> _all = [];
     private IReadOnlyList<string> _missing = [];
 
+    // What a comment that is changed names already: nobody added these here.
+    private readonly HashSet<string> _there = new(StringComparer.Ordinal);
+
     public IReadOnlyList<CommentImage> All => _all;
 
     /// <summary>Where the text names them, to be tinted.</summary>
@@ -144,13 +147,16 @@ public sealed class CommentImages
     /// <summary>How far its upload is.</summary>
     internal void Set(Guid id, ImageUpload upload, bool isUploading = false) => Change(id, i => i with { Kept = i.Kept with { Upload = upload }, IsUploading = isUploading });
 
+    /// <summary>These stood in the comment already: they are not said to be <see cref="Missing"/>.</summary>
+    internal void IsThere(IEnumerable<string> names) => _there.UnionWith(names);
+
     /// <summary>The text is this now. One that it does not name any more stays: it goes by its own cross, or with the comment.</summary>
     internal void Follow(string text)
     {
         IReadOnlyList<string> names = [.. _all.Select(i => i.Name)];
         var places = ImagePlaces.Find(text, names);
         Ranges = [.. places.Select(p => (p.Start, p.Length))];
-        _missing = ImagePlaces.Others(text, names);
+        _missing = [.. ImagePlaces.Others(text, names).Where(n => !_there.Contains(n))];
         var shown = places.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
         _all = [.. _all.Select(i => i with { IsInText = shown.Contains(i.Name) })];
     }

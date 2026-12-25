@@ -6,17 +6,121 @@ using System.Text.Json.Nodes;
 namespace DevOpsDeck.Phone.Fixtures;
 
 /// <summary>
-/// The comments that were sent to the invented organisation: each is answered as Azure DevOps answers one, and is there when the
-/// comments are read again. In memory, and gone with the app.
+/// The comments that were sent to the invented organisation, and the texts that comments were changed to: each is answered as Azure
+/// DevOps answers one, and is there when the comments are read again. In memory, and gone with the app.
 /// </summary>
 internal sealed class InventedComments(TimeProvider time)
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, List<JsonObject>> _sent = new(StringComparer.OrdinalIgnoreCase);
+
+    // By the address of the comment, a sent one's too.
+    private readonly Dictionary<string, string> _texts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _asked = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _overtaken = new(StringComparer.OrdinalIgnoreCase);
     private int _number = 9000;
 
     /// <summary>A comment on a work item, or a new thread of a pull request.</summary>
     internal static bool IsNew(HttpRequestMessage request) => request.Method == HttpMethod.Post && (IsDiscussion(request) || IsThreads(request));
+
+    /// <summary>Another text for one comment.</summary>
+    internal static bool IsChange(HttpRequestMessage request) => request.Method == HttpMethod.Patch && IsOne(request);
+
+    /// <summary>Takes another text for a comment.</summary>
+    internal async Task<HttpResponseMessage> ChangeAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;
+        var id = int.Parse(request.RequestUri!.Segments[^1], CultureInfo.InvariantCulture);
+        var text = (string)(body["text"] ?? body["content"])!;
+        lock (_gate)
+        {
+            _texts[request.RequestUri.AbsolutePath] = text;
+        }
+
+        return Json(request, body["text"] is null ? Reply(id, text) : Comment(id, text));
+    }
+
+    /// <summary>Somebody changes the comment between the first read of it and the next, once.</summary>
+    internal async Task OvertakeAsync(HttpRequestMessage request, Func<HttpRequestMessage, Task<HttpResponseMessage>> read, CancellationToken cancellationToken)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        if (request.Method != HttpMethod.Get || !IsOne(request))
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (_asked.Add(path) || !_overtaken.Add(path))
+            {
+                return;
+            }
+        }
+
+        using var again = new HttpRequestMessage(HttpMethod.Get, request.RequestUri);
+        using var answer = await read(again);
+        var now = JsonNode.Parse(await answer.Content.ReadAsStringAsync(cancellationToken))!;
+        lock (_gate)
+        {
+            _texts[path] = $"{(string)(now["text"] ?? now["content"])!}\n\nRounding is settled: **two decimals**, also for JPY.";
+        }
+    }
+
+    /// <summary>One comment that was sent, or null: the others have an answer in the folder.</summary>
+    internal HttpResponseMessage? Find(HttpRequestMessage request)
+    {
+        if (request.Method != HttpMethod.Get || !IsOne(request))
+        {
+            return null;
+        }
+
+        var path = request.RequestUri!.AbsolutePath;
+        var parts = path.Split('/');
+        lock (_gate)
+        {
+            // ".../comments/9001", or ".../threads/9001/comments/1".
+            var isReply = path.Contains("/threads/", StringComparison.OrdinalIgnoreCase);
+            var list = string.Join('/', parts[..^(isReply ? 3 : 1)]);
+            var id = int.Parse(isReply ? parts[^3] : parts[^1], CultureInfo.InvariantCulture);
+            if (!_sent.TryGetValue(list, out var sent) || sent.Find(c => (int)c["id"]! == id)?.DeepClone() is not JsonObject one)
+            {
+                return null;
+            }
+
+            var comment = isReply ? one["comments"]![0]!.DeepClone().AsObject() : one;
+            Follow(comment, path);
+            return Json(request, comment);
+        }
+    }
+
+    // Under _gate.
+    private void Follow(JsonObject comment, string path)
+    {
+        if (_texts.TryGetValue(path, out var text))
+        {
+            comment[comment.ContainsKey("content") ? "content" : "text"] = text;
+        }
+    }
+
+    // Under _gate.
+    private void FollowAll(JsonNode read, string path)
+    {
+        foreach (var one in (read["comments"] ?? read["value"])!.AsArray().OfType<JsonObject>())
+        {
+            var at = $"{path}/{(int)(one["id"] ?? one["commentId"])!}";
+            if (one["comments"] is JsonArray replies)
+            {
+                foreach (var reply in replies.OfType<JsonObject>())
+                {
+                    Follow(reply, $"{at}/comments/{(int)reply["id"]!}");
+                }
+            }
+            else
+            {
+                Follow(one, at);
+            }
+        }
+    }
 
     /// <summary>Takes a new comment.</summary>
     internal async Task<HttpResponseMessage> TakeAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -37,26 +141,43 @@ internal sealed class InventedComments(TimeProvider time)
         return Json(request, added);
     }
 
-    /// <summary>The answer to a read of comments, with those that were sent.</summary>
+    /// <summary>The answer to a read of comments, with those that were sent, and as they were changed.</summary>
     internal async Task<HttpResponseMessage> WithSentAsync(HttpRequestMessage request, HttpResponseMessage answer, CancellationToken cancellationToken)
     {
+        var path = request.RequestUri!.AbsolutePath;
+        var isList = IsDiscussion(request) || IsThreads(request);
         List<JsonObject> sent;
         lock (_gate)
         {
-            if (request.Method != HttpMethod.Get || !answer.IsSuccessStatusCode || !_sent.TryGetValue(request.RequestUri!.AbsolutePath, out var list))
+            if (request.Method != HttpMethod.Get || !answer.IsSuccessStatusCode || !(isList ? _sent.ContainsKey(path) || _texts.Count > 0 : _texts.ContainsKey(path)))
             {
                 return answer;
             }
 
-            sent = [.. list.Select(c => (JsonObject)c.DeepClone())];
+            sent = [.. _sent.GetValueOrDefault(path, []).Select(c => (JsonObject)c.DeepClone())];
         }
 
         var read = JsonNode.Parse(await answer.Content.ReadAsStringAsync(cancellationToken))!;
+        if (!isList)
+        {
+            lock (_gate)
+            {
+                Follow(read.AsObject(), path);
+            }
+
+            return Json(request, read);
+        }
+
         var all = read[IsDiscussion(request) ? "comments" : "value"]!.AsArray();
         foreach (var one in sent)
         {
             // The newest first, as it is asked for.
             all.Insert(0, one);
+        }
+
+        lock (_gate)
+        {
+            FollowAll(read, path);
         }
 
         read["count"] = all.Count;
@@ -70,6 +191,9 @@ internal sealed class InventedComments(TimeProvider time)
 
     private static bool IsDiscussion(HttpRequestMessage request) =>
         request.RequestUri!.AbsolutePath is var path && path.Contains("/_apis/wit/workItems/", StringComparison.OrdinalIgnoreCase) && path.EndsWith("/comments", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsOne(HttpRequestMessage request) =>
+        request.RequestUri!.Segments is [.., "comments/", var last] && int.TryParse(last, NumberStyles.None, CultureInfo.InvariantCulture, out _);
 
     private static bool IsThreads(HttpRequestMessage request) => request.RequestUri!.AbsolutePath.EndsWith("/threads", StringComparison.OrdinalIgnoreCase);
 
@@ -107,15 +231,17 @@ internal sealed class InventedComments(TimeProvider time)
         ["status"] = "active",
         ["publishedDate"] = Now(),
         ["lastUpdatedDate"] = Now(),
-        ["comments"] = new JsonArray(new JsonObject
-        {
-            ["id"] = 1,
-            ["parentCommentId"] = 0,
-            ["commentType"] = "text",
-            ["author"] = Me(),
-            ["content"] = text,
-            ["publishedDate"] = Now(),
-            ["isDeleted"] = false,
-        }),
+        ["comments"] = new JsonArray(Reply(1, text)),
+    };
+
+    private JsonObject Reply(int id, string text) => new()
+    {
+        ["id"] = id,
+        ["parentCommentId"] = 0,
+        ["commentType"] = "text",
+        ["author"] = Me(),
+        ["content"] = text,
+        ["publishedDate"] = Now(),
+        ["isDeleted"] = false,
     };
 }

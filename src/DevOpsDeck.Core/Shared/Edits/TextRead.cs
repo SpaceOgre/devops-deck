@@ -21,7 +21,11 @@ public sealed record TextLocked(string Reason);
 
 /// <summary>Whether it is there and what it says is not known.</summary>
 /// <param name="Reason">Why, a whole sentence.</param>
-public sealed record TextNotRead(string Reason);
+public sealed record TextNotRead(string Reason)
+{
+    /// <summary>What Azure DevOps answered instead, for an app that says it in words of its own; null when it answered something else.</summary>
+    public AdoApiException? Cause { get; init; }
+}
 
 /// <summary>What a read of one text for an edit gives. Always a request of its own: a list may hold a cut or older text.</summary>
 public union TextRead(TextFound, TextGone, TextLocked, TextNotRead);
@@ -59,6 +63,9 @@ public static class EditRules
     /// <summary>The most characters a pull request's description can have.</summary>
     public const int MaxDescription = 4000;
 
+    /// <summary>What saving a comment does besides.</summary>
+    public const string CommentNote = "Azure DevOps shows that it was edited.";
+
     /// <summary>Why another person's comment, or one whose author is not known, is not edited.</summary>
     public const string NotYours = "Only your own comments can be edited here.";
 
@@ -76,6 +83,14 @@ public static class EditRules
         TextNotRead unread => unread,
     };
 
+    /// <summary>Whether the text of an answer is another than the one that was sent. White space at the ends is none.</summary>
+    public static bool IsAnother(string answered, string sent)
+    {
+        ArgumentNullException.ThrowIfNull(answered);
+        ArgumentNullException.ThrowIfNull(sent);
+        return !LineBreaks.AreSame(answered.Trim(), sent.Trim());
+    }
+
     /// <summary>Runs one read; a failure is an answer like the others.</summary>
     /// <param name="what">What is read, to begin a sentence with: <c>The comment</c>.</param>
     /// <param name="read">Reads it.</param>
@@ -92,7 +107,7 @@ public static class EditRules
         }
         catch (AdoApiException ex)
         {
-            return new TextNotRead(ex.Message);
+            return new TextNotRead(ex.Message) { Cause = ex };
         }
     }
 }

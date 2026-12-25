@@ -228,14 +228,14 @@ public sealed partial class CommentPage
             // First on the phone, as the text itself: an app that is stopped now does not take it for one that was not sent.
             var before = image.Kept.Upload;
             Images.Set(image.Kept.Id, new UploadUnclear(), isUploading: true);
-            _texts.Keep(_item, Now(wasUnsure));
+            KeepNow(wasUnsure);
             RaiseChanged();
             if (!await Task.Run(_texts.Flush))
             {
                 Images.Set(image.Kept.Id, before);
                 if (_texts.Find(_item) is not null)
                 {
-                    _texts.Keep(_item, Now(wasUnsure));
+                    KeepNow(wasUnsure);
                 }
 
                 return NotStored();
@@ -248,7 +248,7 @@ public sealed partial class CommentPage
                 return new SendResult(SendOutcome.NotSent, "The phone was disconnected meanwhile, so nothing more was sent.");
             }
 
-            _texts.Keep(_item, Now(wasUnsure));
+            KeepNow(wasUnsure);
             if (problem is not null)
             {
                 return problem;
