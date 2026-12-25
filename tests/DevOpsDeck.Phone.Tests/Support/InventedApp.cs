@@ -56,7 +56,7 @@ internal sealed class InventedApp : IDisposable
     public bool HasScreenLock { get; set; } = true;
 
     /// <summary>What the phone does with a photo that is too large, or lies.</summary>
-    public MakeSmaller MakeSmaller { get; set; } = static (_, _) => null;
+    public MakeSmaller MakeSmaller { get; set; } = static (_, _, _) => new PhotoNotOpened();
 
     private (PhoneConnection, string)? First { get; }
 
@@ -91,5 +91,5 @@ internal sealed class InventedApp : IDisposable
         File.Delete(TokenFile);
     }
 
-    private PhoneApp Start() => new(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment, Keys = Keys, HasScreenLock = () => HasScreenLock, MakeSmaller = (clean, most) => MakeSmaller(clean, most) });
+    private PhoneApp Start() => new(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment, Keys = Keys, HasScreenLock = () => HasScreenLock, MakeSmaller = (clean, orientation, most) => MakeSmaller(clean, orientation, most) });
 }

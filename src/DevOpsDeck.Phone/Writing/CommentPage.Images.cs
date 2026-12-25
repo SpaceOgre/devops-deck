@@ -19,6 +19,10 @@ public sealed partial class CommentPage
     /// <summary>It can have images.</summary>
     public bool TakesImages => !IsOnPullRequest;
 
+    // What is being read or made ready, in the order it was chosen; the last of them is waited for by the next.
+    private readonly List<ImageRead> _reads = [];
+    private Task _adding = Task.CompletedTask;
+
     // It is not to be forgotten now.
     internal bool IsBusy => IsSending || Images.IsAdding;
 
@@ -26,71 +30,166 @@ public sealed partial class CommentPage
     public int Caret { get; private set; }
 
     /// <summary>
-    /// Adds an image that was chosen, at the cursor. Where it was taken is removed from it first. Nothing is sent: it is kept with
-    /// the text, encrypted, until that is sent.
+    /// Adds an image that was chosen, at the cursor, once it is read and ready; until then the comment waits. Where it was taken is
+    /// removed from it first. Nothing is sent: it is kept with the text, encrypted, until that is sent. Several come one after the other.
     /// </summary>
-    /// <param name="fileName">What Android calls it.</param>
-    /// <param name="content">The file, or its first <see cref="PrepareImage.MaxBytes"/> and one more; null when it could not be read.</param>
+    /// <param name="read">Its file, which is being read.</param>
     /// <param name="makeSmaller">The phone's part.</param>
-    internal async Task AddImageAsync(string? fileName, byte[]? content, MakeSmaller makeSmaller)
+    internal Task AddImageAsync(ImageRead read, MakeSmaller makeSmaller)
     {
-        if (!TakesImages || IsSending || Images.IsAdding)
+        if (!TakesImages)
         {
-            return;
+            read.CallOff();
+            return Task.CompletedTask;
         }
 
-        (Images.IsAdding, Images.Refusal) = (true, null);
+        if (!Images.IsAdding)
+        {
+            Images.Refusal = null;
+        }
+
+        if (IsSending)
+        {
+            read.CallOff();
+            Refuse("The comment was on its way already.");
+            RaiseChanged();
+            return Task.CompletedTask;
+        }
+
+        _reads.Add(read);
+        Images.IsAdding = true;
         Suggestions.Close();
+        _adding = AddNextAsync(_adding, read, makeSmaller);
         RaiseChanged();
-        PreparedPhoto prepared;
+        return _adding;
+    }
+
+    /// <summary>The person does not want to wait for what is being made ready.</summary>
+    public void CancelImages()
+    {
+        foreach (var read in _reads.ToList())
+        {
+            read.CallOff();
+        }
+    }
+
+    private async Task AddNextAsync(Task before, ImageRead read, MakeSmaller makeSmaller)
+    {
+        // Also when there is none before it: what called this has yet to note this one.
+        await Task.Yield();
+        await before;
         try
         {
-            // What was kept comes first: it has names too.
-            await _texts.LoadAsync();
-            prepared = await Task.Run(() => PreparePhoto.Run(fileName, content, [], makeSmaller));
+            await AddAsync(read, makeSmaller);
+        }
+        catch (OperationCanceledException)
+        {
+            // Called off: the text is as it was.
         }
 #pragma warning disable CA1031 // A picture can fail in ways of its own on each phone; nothing was sent, and the text is as it was.
         catch (Exception)
 #pragma warning restore CA1031
         {
-            prepared = new ImageRefusal("The image could not be read.");
+            Refuse("The image could not be read.");
         }
 
-        Images.IsAdding = false;
-        if (_isClosed)
+        _reads.Remove(read);
+        Images.IsAdding = _reads.Count > 0;
+        if (!_isClosed)
         {
-            // The phone was disconnected, or has another token: nothing is kept again.
-            return;
+            RaiseChanged();
+            await Task.Run(_texts.Flush);
         }
-
-        Images.Refusal = prepared switch
-        {
-            ImageRefusal refusal => refusal.Reason,
-            _ when Images.All.Count >= PrepareImage.MaxImages => $"A comment can have {PrepareImage.MaxImages} images, so this one was not added.",
-            PhotoReady ready when _texts.ImageBytes + ready.Image.Content.Length > KeptTexts.MaxImageBytes =>
-                $"The phone keeps at most {TextImage.SizeText(KeptTexts.MaxImageBytes)} of images of comments that are not sent. Send one first, or remove images.",
-            PhotoReady ready => Put(ready, fileName),
-        };
-        RaiseChanged();
-
-        // Now, and not on the way out: an image takes longer to encrypt than a text.
-        await Task.Run(_texts.Flush);
     }
 
-    private string? Put(PhotoReady ready, string? fileName)
+    private async Task AddAsync(ImageRead read, MakeSmaller makeSmaller)
+    {
+        // What was kept comes first: it has names too.
+        await _texts.LoadAsync();
+        switch (await read.WaitAsync())
+        {
+            case ReadCalledOff:
+                break;
+            case ReadTookTooLong:
+                Refuse("It took longer than a minute to get. If it is in the cloud, open it in your photos first, and add it again.");
+                break;
+            case ChosenFile file:
+                // The decoder cannot be stopped; what it still makes after a Cancel is dropped.
+                var prepared = await Task.Run(() => PreparePhoto.Run(file.Name, file.Content, [], makeSmaller), read.CalledOff).WaitAsync(read.CalledOff);
+                await TakeAsync(prepared, file.Name, read.CalledOff);
+                break;
+        }
+    }
+
+    private async Task TakeAsync(PreparedPhoto prepared, string? fileName, CancellationToken calledOff)
+    {
+        switch (prepared)
+        {
+            case ImageRefusal refusal:
+                Refuse(refusal.Reason);
+                break;
+            case PhotoReady when Images.IsFull:
+                Refuse($"A comment can have {PrepareImage.MaxImages} images.");
+                break;
+            case PhotoReady ready when _texts.ImageBytes + ready.Image.Content.Length > KeptTexts.MaxImageBytes:
+                Refuse($"The phone keeps at most {TextImage.SizeText(KeptTexts.MaxImageBytes)} of images of comments that are not sent. Send one first, or remove images.");
+                break;
+            case PhotoReady ready:
+                await StoreAsync(ready, fileName, calledOff);
+                break;
+        }
+    }
+
+    // On the phone first, and then in the text: a full phone is said now, and leaving the app has no image to write.
+    private async Task StoreAsync(PhotoReady ready, string? fileName, CancellationToken calledOff)
+    {
+        var added = new AddedImage(Guid.NewGuid(), ready.Image.Content);
+        var storing = Task.Run(() => _texts.StoreImage(added), CancellationToken.None);
+        try
+        {
+            // Android encrypts a large one for seconds: a Cancel does not wait for that.
+            if (await storing.WaitAsync(calledOff))
+            {
+                // Before anything else can call it off: both are on this thread.
+                calledOff.ThrowIfCancellationRequested();
+                Put(added.Id, ready, fileName);
+            }
+            else
+            {
+                Refuse("The phone could not store it. The phone may be full.");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Called off, disconnected, or another token: nothing is kept again.
+            Dropped = DropAsync(storing, added.Id);
+            throw;
+        }
+    }
+
+    // What was called off while it was being stored is gone when this ends.
+    internal Task Dropped { get; private set; } = Task.CompletedTask;
+
+    private async Task DropAsync(Task storing, Guid id)
+    {
+        await storing;
+        await Task.Run(() => _texts.DropImage(id));
+    }
+
+    private void Refuse(string reason) => Images.Refusal = Images.Refusal is { } earlier ? $"{earlier} {reason}" : reason;
+
+    private void Put(Guid id, PhotoReady ready, string? fileName)
     {
         // Only now: something may have been written meanwhile.
         var image = ready.Image with { Name = PrepareImage.NameFor(PreparePhoto.NameOf(fileName), ready.Image.Format, Images.Taken(Text)) };
-        var added = new AddedImage(Guid.NewGuid(), image.Content);
         var at = Math.Clamp(Caret, 0, Text.Length);
         var line = CommentImages.LineAt(Text, at, image.Markdown);
         Change(() =>
         {
-            Images.Add(new KeptImage(added.Id, image.Name, image.Content.Length, ready.IsSmaller, new NotUploaded()), image.Content);
+            Images.Add(new KeptImage(id, image.Name, image.Content.Length, ready.IsSmaller, new NotUploaded()), image.Content);
             Caret = at + line.Length;
             _mentions.Draft.Update(Text.Insert(at, line), Caret);
-        }, added);
-        return null;
+        });
     }
 
     /// <summary>Takes an image out of the list, and its lines out of the text. What is in Azure DevOps already stays there.</summary>
@@ -119,8 +218,13 @@ public sealed partial class CommentPage
     // Before the text, which is not sent when one of them does not go through. Null: all that the text shows are there.
     private async Task<SendResult?> UploadImagesAsync(bool wasUnsure)
     {
-        while (Images.NextToUpload is { Content: { } content } image)
+        while (Images.NextToUpload is { } image)
         {
+            if (image is not { Problem: null, Content: { } content })
+            {
+                return new SendResult(SendOutcome.NotSent, $"{image.Problem ?? $"{image.Name} cannot be read."} The comment was not sent.");
+            }
+
             // First on the phone, as the text itself: an app that is stopped now does not take it for one that was not sent.
             var before = image.Kept.Upload;
             Images.Set(image.Kept.Id, new UploadUnclear(), isUploading: true);

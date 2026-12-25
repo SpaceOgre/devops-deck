@@ -188,9 +188,15 @@ A comment on a **work item** can have images; one on a pull request stays text, 
 
 - **Choosing** is Android's picker (`MainActivity.ChooseImage`): the app gets that one image, sees no other and needs no permission. There is no camera. The picker is another
   app, so the answer waits for the lock (`PhoneApp.ChooseImage`), and goes nowhere when the comment was closed meanwhile.
-- **Making it ready** (`PreparePhoto`), before it is kept: first what is in the file about itself goes, the place and the camera ([what goes](images.md#what-is-taken-out-of-a-file)). Then one with a side
-  over 2,560 px is made smaller, and one that is stored lying is turned, by Android's decoder, which makes it smaller while it reads (`PhotoScaler`: a photo of 50 megapixels is never whole
-  in memory). What that gives is checked and cleaned again. The row says "made smaller". One that moves, that is over 20 MB or that cannot be read is refused in words; so is HEIC, as the text can hold only PNG, JPEG, GIF and WebP.
+- **Reading it** (`ImageRead`) can take long, as a photo may be only in the cloud. "Making the image ready" is there from the picker's OK, and until it is done the comment cannot be sent. Cancel leaves the text as it
+  was; after 60 seconds it ends with words. Another one that is chosen meanwhile comes after it.
+- **Making it ready** (`PreparePhoto`): first what is in the file about itself goes, the place and the camera ([what goes](images.md#what-is-taken-out-of-a-file)). Then one whose **shorter** side is over 1,920 px is made smaller
+  (a photo becomes 2,560 x 1,920, a long screenshot stays readable), and one that is stored lying is turned (Android does not turn a PNG, so the app does), by Android's decoder, which makes it smaller while it reads (`PhotoScaler`: a photo of 50 megapixels is never whole
+  in memory). What that gives is checked and cleaned again. The row says "made smaller" when it has fewer pixels.
+- **HEIC and AVIF**, which a text cannot hold, are decoded by the phone and saved as a JPEG: nothing of the file itself goes on.
+- **Its size**: a file of up to 60 MB is read, and what is sent is at most 20 MB. A larger one is saved anew, as a JPEG when nothing in it can be seen through. One that moves, is still too large or cannot be read is refused in words.
+- **Stored before it is in the text** (`KeptTexts.StoreImage`), so a full phone is said when it is added, and leaving the app has no image to write.
+- **It leaves the list** by its own cross or with the comment, never because the text is empty: a text without words keeps its images, and each says that it is not in the text.
 - **The text** gets `![name](name.png)` on a line of its own at the cursor. The picker gives a photo's number for its name, so it is called `image-1`. Its row says its size and what becomes of it, and its cross takes both out. An undo of a keyboard brings back
   the line only, and then the screen says that no picture shows there.
 - **The preview** shows it from the phone (`CommentPictures`); any other picture is a place, and nothing is asked for.
@@ -200,6 +206,8 @@ A comment on a **work item** can have images; one on a pull request stays text, 
   itself did not go. "It may have been sent" is said of the comment alone, and an upload never makes it so.
 - **The first that does not go through ends it**: nothing more is sent, and text and images stay. Before an upload it is stored that the answer is not known, so an app that is stopped in between says that.
 
+- **A send that was begun goes on after a lock** or while the app is left, as long as Android lets it run: the person tapped Comment before that. It ends as any other, and the lock covers how.
+
 | Answer to an upload | Its row says | Then |
 |---|---|---|
 | An address of this file | "in Azure DevOps already" | The next image, or the text |
@@ -207,12 +215,12 @@ A comment on a **work item** can have images; one on a pull request stays text, 
 | Refused, or no connection | "Not uploaded", and why under "Not sent" | The next try sends it |
 | No clear answer | "No clear answer, so it may not be uploaded" | The next try sends it, and can leave a copy that no text shows |
 
-They are kept as [the text](#kept-texts) is, each in an encrypted file of its own in `comments-images` (`KeptImageFiles`), since the text is written again at every change. They go with the text, and when they are removed. All of them together
+They are kept as [the text](#kept-texts) is, each in an encrypted file of its own in `comments-images` (`KeptImageFiles`), since the text is written again at every change. They go when they are sent or removed. All of them together
 take at most 50 MB.
 
 ## Kept texts
 
-`KeptTexts` keeps what was begun, one text for each item (an approval has one for each answer) with [the people chosen in it](#suggesting-while-typing), until it is sent or emptied.
+`KeptTexts` keeps what was begun, one text for each item (an approval has one for each answer) with [the people chosen in it](#suggesting-while-typing), until it is sent, or emptied and without images.
 
 - One file, `comments`, in `NoBackupFilesDir`, encrypted as the token is (`EncryptedFile`) with two keys of its own (`devopsdeck-comments-a`, `-b`).
 - Written 2 seconds after a change, at once when the app is left, and **before a comment is sent**, with the mark that it may have been: when Android

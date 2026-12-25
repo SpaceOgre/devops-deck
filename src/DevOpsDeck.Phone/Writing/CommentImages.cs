@@ -17,17 +17,21 @@ public sealed record CommentImage(KeptImage Kept, StoredImage Stored, bool IsInT
     public ReadOnlyMemory<byte>? Content => Stored is ImageContent content ? content.Bytes : null;
 
     /// <summary>What the line under its name says is something that went wrong.</summary>
-    public bool HasFailed => !IsUploading && Kept.Upload is not ImageUploaded && (Kept.Upload is not NotUploaded || Stored is ImageGone);
+    public bool HasFailed => !IsUploading && Kept.Upload switch
+    {
+        ImageUploaded => false,
+        UploadRefused or UploadUnclear or UploadUnusable => true,
+        NotUploaded => IsGone,
+    };
 
     /// <summary>Under its name: its size, and what becomes of it.</summary>
     public string Line => IsUploading ? $"{Size}, uploading" : Kept.Upload switch
     {
         ImageUploaded => $"{Size}, in Azure DevOps already",
         UploadUnusable => "Uploaded, but it cannot be shown in the text",
-        _ when Stored is ImageGone => "Not on the phone any more",
-        UploadRefused => "Not uploaded",
-        UploadUnclear => "No clear answer, so it may not be uploaded",
-        NotUploaded => $"{Size}, {(IsInText ? "uploaded when you send" : "not in the text, so not uploaded")}",
+        UploadRefused => IsGone ? Gone : "Not uploaded",
+        UploadUnclear => IsGone ? Gone : "No clear answer, so it may not be uploaded",
+        NotUploaded => IsGone ? Gone : $"{Size}, {(IsInText ? "uploaded when you send" : "not in the text, so not uploaded")}",
     };
 
     /// <summary>What the button beside it does, for a screen reader.</summary>
@@ -35,16 +39,32 @@ public sealed record CommentImage(KeptImage Kept, StoredImage Stored, bool IsInT
 
     private string Size => TextImage.SizeText(Kept.Bytes) + (Kept.IsSmaller ? ", made smaller" : string.Empty);
 
+    private const string Gone = "Not on the phone any more";
+
+    private bool IsGone => Stored switch
+    {
+        ImageGone => true,
+        ImageContent or ImageNotReadable => false,
+    };
+
     /// <summary>It is to be sent before the text is.</summary>
-    internal bool IsWaiting => IsInText && Kept.Upload is not ImageUploaded;
+    internal bool IsWaiting => IsInText && Kept.Upload switch
+    {
+        ImageUploaded => false,
+        NotUploaded or UploadRefused or UploadUnclear or UploadUnusable => true,
+    };
 
     /// <summary>Why the text cannot be sent with it, or null.</summary>
-    internal string? Problem => !IsWaiting ? null : (Kept.Upload, Stored) switch
+    internal string? Problem => !IsWaiting ? null : Kept.Upload switch
     {
-        (UploadUnusable, _) => $"Remove {Name} first.",
-        (_, ImageGone) => $"{Name} is not on the phone any more. Remove it, and add it again.",
-        (_, ImageNotReadable) => $"The phone cannot read {Name} just now. Close this and open it again.",
-        _ => null,
+        ImageUploaded => null,
+        UploadUnusable => $"Remove {Name} first.",
+        NotUploaded or UploadRefused or UploadUnclear => Stored switch
+        {
+            ImageContent => null,
+            ImageGone => $"{Name} is not on the phone any more. Remove it, and add it again.",
+            ImageNotReadable => $"The phone cannot read {Name} just now. Close this and open it again.",
+        },
     };
 }
 
@@ -67,6 +87,15 @@ public sealed class CommentImages
 
     /// <summary>Why the last one was not added, until the next is chosen or the text is changed.</summary>
     public string? Refusal { get; internal set; }
+
+    /// <summary>It has as many as it can have.</summary>
+    internal bool IsFull => _all.Count >= PrepareImage.MaxImages;
+
+    /// <summary>None can be added now.</summary>
+    public bool TakesNoMore => IsAdding || IsFull;
+
+    /// <summary>Why none can be added, or null.</summary>
+    public string? Full => IsFull ? $"A comment can have {PrepareImage.MaxImages} images. Remove one to add another." : null;
 
     /// <summary>
     /// That the text names an image nobody added to it (a line that was pasted), a whole sentence; null when it names none. Said, and
@@ -115,15 +144,9 @@ public sealed class CommentImages
     /// <summary>How far its upload is.</summary>
     internal void Set(Guid id, ImageUpload upload, bool isUploading = false) => Change(id, i => i with { Kept = i.Kept with { Upload = upload }, IsUploading = isUploading });
 
-    /// <summary>The text is this now.</summary>
+    /// <summary>The text is this now. One that it does not name any more stays: it goes by its own cross, or with the comment.</summary>
     internal void Follow(string text)
     {
-        if (text.Length == 0)
-        {
-            // An emptied text is nothing to keep, and neither are they.
-            _all = [];
-        }
-
         IReadOnlyList<string> names = [.. _all.Select(i => i.Name)];
         var places = ImagePlaces.Find(text, names);
         Ranges = [.. places.Select(p => (p.Start, p.Length))];

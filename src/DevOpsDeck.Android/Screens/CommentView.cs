@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
@@ -8,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Mentions;
@@ -107,6 +109,7 @@ internal sealed class CommentView : ScreenView
             var caret = _page.Caret;
             _box.Text = _page.Text;
             (_box.CaretIndex, _box.SelectionStart, _box.SelectionEnd) = (caret, caret, caret);
+            ShowCaret();
         }
 
         _box.IsReadOnly = _page.IsSending;
@@ -223,10 +226,31 @@ internal sealed class CommentView : ScreenView
             parts.Add(Part("problem", [problem], () => Ui.Small(problem, "Text.Secondary")));
         }
 
-        var isOn = !_page.IsSending && !images.IsAdding && images.All.Count < PrepareImage.MaxImages;
-        parts.Add(Part("add image", [isOn, images.IsAdding], () =>
+        if (images.IsAdding)
         {
-            var add = Ui.Secondary(images.IsAdding ? "Making the image ready" : "Add image", AddImage, isOn ? "Text.Primary" : "Text.Muted", "Icon.FileImage");
+            // A photo that is only in the cloud can take long: it is said from the moment it was chosen, and can be called off.
+            parts.Add(Part("adding", [], () =>
+            {
+                var words = Ui.Text("Making the image ready", colour: "Text.Secondary");
+                words.VerticalAlignment = VerticalAlignment.Center;
+                AutomationProperties.SetLiveSetting(words, AutomationLiveSetting.Polite);
+                var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = Sizes.IconGap };
+                grid.Children.Add(words);
+                grid.Children.Add(Ui.Secondary("Cancel", _page.CancelImages).Named("Cancel adding the image").At(column: 1));
+                return grid;
+            }));
+            return;
+        }
+
+        if (images.Full is { } full)
+        {
+            parts.Add(Part("full", [full], () => Ui.Small(full, "Text.Secondary")));
+        }
+
+        var isOn = !_page.IsSending && !images.TakesNoMore;
+        parts.Add(Part("add image", [isOn], () =>
+        {
+            var add = Ui.Secondary("Add image", AddImage, isOn ? "Text.Primary" : "Text.Muted", "Icon.FileImage");
             add.IsEnabled = isOn;
             add.HorizontalAlignment = HorizontalAlignment.Stretch;
             return add;
@@ -416,9 +440,22 @@ internal sealed class CommentView : ScreenView
             if (Math.Abs(_box.MaxHeight - height) >= 1 || double.IsInfinity(_box.MaxHeight))
             {
                 _box.MaxHeight = height;
+                ShowCaret();
             }
         }
     }
+
+    // The line that is written, or an image's that was just put in, stays in sight when the box becomes lower: over the keyboard.
+    private void ShowCaret() => Dispatcher.UIThread.Post(
+        () =>
+        {
+            if (_box.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault() is { } lines
+                && lines.TextLayout.HitTestTextPosition(Math.Clamp(_box.CaretIndex, 0, _box.Text?.Length ?? 0)) is var caret)
+            {
+                lines.BringIntoView(caret.WithWidth(1));
+            }
+        },
+        DispatcherPriority.Background);
 }
 
 /// <summary>The field at the bottom of an item's comments that opens the screen to write one.</summary>

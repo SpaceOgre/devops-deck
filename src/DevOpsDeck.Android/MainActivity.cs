@@ -36,6 +36,7 @@ public sealed class MainActivity : AvaloniaMainActivity
 
     private const int ProfileAnswer = 1;
     private const int ImageAnswer = 2;
+    private const int ReadAtOnce = 64 * 1024;
 
     private BackCallback? _back;
     private Cover? _cover;
@@ -280,7 +281,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         }
         catch (ActivityNotFoundException)
         {
-            Host.App.ChooseImage(null, null);
+            Host.App.ChooseImage(static _ => new Phone.Writing.ChosenFile(null, null));
         }
     }
 
@@ -292,46 +293,53 @@ public sealed class MainActivity : AvaloniaMainActivity
             return;
         }
 
-        // Another app may have to fetch the file first.
-        var most = requestCode == ImageAnswer ? App.Shared.Images.PrepareImage.MaxBytes : Phone.Team.TeamProfile.MaxBytes;
-        var (name, content) = await Task.Run(() => Read(files, file, most + 1));
         if (requestCode == ImageAnswer)
         {
-            Host.App.ChooseImage(name, content);
+            // Before it is read, which another app may take long for: the comment says so and waits.
+            Host.App.ChooseImage(ends => Read(files, file, Phone.PhoneApp.MaxImageFile + 1, ends));
+            return;
         }
-        else
-        {
-            Host.App.ChooseProfile(name, content);
-        }
+
+        var chosen = await Task.Run(() => Read(files, file, Phone.Team.TeamProfile.MaxBytes + 1, CancellationToken.None));
+        Host.App.ChooseProfile(chosen.Name, chosen.Content?.ToArray());
     }
 
     // What another app gives can fail in any way it likes, and be of any length.
-    private static (string? Name, byte[]? Content) Read(ContentResolver files, Android.Net.Uri file, int most)
+    private static Phone.Writing.ChosenFile Read(ContentResolver files, Android.Net.Uri file, int most, CancellationToken ends)
     {
         try
         {
             string? name = null;
-            using (var about = files.Query(file, [Android.Provider.IOpenableColumns.DisplayName], null, null, null))
+            var size = 0L;
+            using (var about = files.Query(file, [Android.Provider.IOpenableColumns.DisplayName, Android.Provider.IOpenableColumns.Size], null, null, null))
             {
                 if (about?.MoveToFirst() == true)
                 {
-                    name = about.GetString(0);
+                    (name, size) = (about.GetString(0), about.IsNull(1) ? 0 : about.GetLong(1));
                 }
             }
 
             using var stream = files.OpenInputStream(file);
             if (stream is null)
             {
-                return (name, null);
+                return new(name, null);
             }
 
-            var content = new byte[most];
-            var length = stream.ReadAtLeast(content, content.Length, throwOnEndOfStream: false);
-            return (name, content[..length]);
+            // As large as it says it is, so that a large one is not in memory twice; it may be wrong about that.
+            var content = new MemoryStream((int)Math.Clamp(size, ReadAtOnce, most));
+            var part = new byte[ReadAtOnce];
+            for (var length = 1; length > 0 && content.Length < most;)
+            {
+                ends.ThrowIfCancellationRequested();
+                length = stream.Read(part, 0, (int)Math.Min(part.Length, most - content.Length));
+                content.Write(part, 0, length);
+            }
+
+            return new(name, content.GetBuffer().AsMemory(0, (int)content.Length));
         }
         catch (Exception e) when (e is Java.Lang.Exception or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         {
-            return (null, null);
+            return new(null, null);
         }
     }
 

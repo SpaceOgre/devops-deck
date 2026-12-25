@@ -69,6 +69,9 @@ public sealed class KeptTexts
     // The images that are in no file: not written yet, or not to be.
     private ImmutableDictionary<Guid, ReadOnlyMemory<byte>> _contents = ImmutableDictionary<Guid, ReadOnlyMemory<byte>>.Empty;
 
+    // Images that are stored already, or being stored, and are yet to be named by a text.
+    private ImmutableHashSet<Guid> _coming = [];
+
     // Whose texts may be kept, once it was said: also those of a file that is read later.
     private (string Organisation, Guid? User)? _owner;
     private int _version;
@@ -91,7 +94,7 @@ public sealed class KeptTexts
         {
             _isRead = true;
             _ = _file?.Delete();
-            _ = _images?.KeepOnly(new HashSet<Guid>());
+            _ = _images?.DeleteAll();
         }
     }
 
@@ -128,36 +131,113 @@ public sealed class KeptTexts
     /// <summary>The content of an image that a kept text names. Reads and decrypts a file: not on the UI thread.</summary>
     public StoredImage ReadImage(Guid id)
     {
+        if (Held(id) is { } held)
+        {
+            return new ImageContent(held);
+        }
+
+        // Not while others wait to write: the app may be on its way out.
+        var stored = IsOn && _images is not null ? _images.Read(id) : new ImageGone();
+
+        // Taken into memory meanwhile, as they are no longer to be on the phone.
+        return stored is ImageContent || Held(id) is not { } late ? stored : new ImageContent(late);
+    }
+
+    private ReadOnlyMemory<byte>? Held(Guid id)
+    {
+        lock (_gate)
+        {
+            return _contents.TryGetValue(id, out var content) ? content : default(ReadOnlyMemory<byte>?);
+        }
+    }
+
+    /// <summary>
+    /// Stores the content of an image that a text is about to name. Encrypts and writes a file: not on the UI thread. A text can be
+    /// kept meanwhile.
+    /// </summary>
+    /// <returns>False when the phone could not store it, and then nothing of it is left.</returns>
+    public bool StoreImage(AddedImage image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        lock (_gate)
+        {
+            (_coming, _contents) = (_coming.Add(image.Id), _contents.SetItem(image.Id, image.Content));
+        }
+
+        var isStored = !IsOn || _images is null;
+        if (!isStored)
+        {
+            try
+            {
+                _images!.Write(image.Id, image.Content);
+                isStored = true;
+            }
+            catch (Exception ex) when (EncryptedFile.IsKnown(ex))
+            {
+            }
+        }
+
         lock (_writing)
         {
             lock (_gate)
             {
-                if (_contents.TryGetValue(id, out var content))
+                // Turned off meanwhile, it is in memory only; deleted meanwhile, it is nowhere.
+                if (isStored && IsOn && _coming.Contains(image.Id))
                 {
-                    return new ImageContent(content);
+                    _contents = _contents.Remove(image.Id);
+                    return true;
                 }
             }
 
-            return IsOn && _images is not null ? _images.Read(id) : new ImageGone();
+            _ = _images?.Delete(image.Id);
+        }
+
+        if (!isStored)
+        {
+            DropImage(image.Id);
+        }
+
+        return isStored;
+    }
+
+    /// <summary>No text will name this image.</summary>
+    public void DropImage(Guid id)
+    {
+        lock (_writing)
+        {
+            lock (_gate)
+            {
+                _coming = _coming.Remove(id);
+                if (Named().Contains(id))
+                {
+                    return;
+                }
+
+                _contents = _contents.Remove(id);
+            }
+
+            _ = _images?.Delete(id);
         }
     }
 
-    /// <summary>Keeps this in place of what was there; an empty text is nothing to keep, nor are its images.</summary>
+    /// <summary>
+    /// Keeps this in place of what was there. Without a text and an image it is nothing to keep. The contents of new images are
+    /// there already (<see cref="StoreImage"/>).
+    /// </summary>
     /// <param name="item">What it is on.</param>
     /// <param name="text">The text, or null.</param>
-    /// <param name="added">The content of an image that is new in it.</param>
-    public void Keep(KeptFor item, KeptText? text, AddedImage? added = null)
+    public void Keep(KeptFor item, KeptText? text)
     {
         lock (_gate)
         {
-            var next = text is { Text.Length: > 0 } ? text : null;
+            var next = text is { Text.Length: > 0 } or { Images.Count: > 0 } ? text : null;
             if (Equals(_texts.GetValueOrDefault(item), next) && _texts.ContainsKey(item))
             {
                 return;
             }
 
             _texts = _texts.SetItem(item, next);
-            _contents = added is null ? _contents : _contents.SetItem(added.Id, added.Content);
+            _coming = next is null ? _coming : _coming.Except(next.Images.Select(i => i.Id));
             DropContents();
             _version++;
             if (!IsOn || _isWaiting)
@@ -286,6 +366,7 @@ public sealed class KeptTexts
             lock (_gate)
             {
                 _texts = ImmutableDictionary<KeptFor, KeptText?>.Empty;
+                _coming = [];
                 DropContents();
                 _written = ++_version;
             }
@@ -300,14 +381,22 @@ public sealed class KeptTexts
     private void Remove()
     {
         _isRead = true;
-        if (_file?.Delete() == false | _images?.KeepOnly(new HashSet<Guid>()) == false)
+        if (_file?.Delete() == false | _images?.DeleteAll() == false)
         {
             throw new IOException("Android could not remove the comments that are not sent.");
         }
     }
 
     // Under _gate.
-    private HashSet<Guid> Named() => [.. _texts.Values.SelectMany(t => t?.Images ?? []).Select(i => i.Id)];
+    private HashSet<Guid> Named() => [.. _coming, .. _texts.Values.SelectMany(t => t?.Images ?? []).Select(i => i.Id)];
+
+    private bool IsNamed(Guid id)
+    {
+        lock (_gate)
+        {
+            return Named().Contains(id);
+        }
+    }
 
     // Under _gate. The images that no text names any more.
     private void DropContents()
@@ -407,7 +496,7 @@ public sealed class KeptTexts
 
         lock (_gate)
         {
-            (texts, contents, named, version) = (_texts, _contents, Named(), _version);
+            (texts, contents, named, version) = (_texts, _contents.RemoveRange(_coming), Named(), _version);
         }
 
         // A text without its image is still worth keeping, though not all of it is.
@@ -444,7 +533,7 @@ public sealed class KeptTexts
         }
 
         // Now that no stored text names them.
-        _ = _images?.KeepOnly(named);
+        _ = _images?.KeepOnly(id => named.Contains(id) || IsNamed(id));
         if (areImagesWritten)
         {
             _written = version;
@@ -509,14 +598,8 @@ public sealed class KeptTexts
             }
         }
 
-        HashSet<Guid> named;
-        lock (_gate)
-        {
-            named = Named();
-        }
-
         // Of an app that was stopped between writing an image and its text.
-        _ = _images?.KeepOnly(named);
+        _ = _images?.KeepOnly(IsNamed);
         _isUnreadable = false;
         Volatile.Write(ref _isRead, true);
         return true;

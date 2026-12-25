@@ -76,26 +76,41 @@ internal sealed class KeptImageFiles(string folder, ITokenKeys keys)
         }
     }
 
-    /// <summary>Deletes every other one; false when Android could not, and then the next time does.</summary>
-    internal bool KeepOnly(IReadOnlySet<Guid> wanted)
+    internal bool Delete(Guid id) => FileOf(id).Delete();
+
+    /// <summary>Deletes all of them and their folder; false when Android could not.</summary>
+    internal bool DeleteAll()
     {
         try
         {
-            if (!Directory.Exists(folder))
+            if (!KeepOnly(static _ => false))
             {
-                return true;
+                return false;
             }
 
-            // Also half a file, of an app that was stopped while it wrote one.
-            var others = Directory.GetFiles(folder).Select(f => Path.GetFileName(f).Split('.')[0]).Distinct()
-                .Select(n => Guid.TryParseExact(n, "N", out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty && !wanted.Contains(id)).ToList();
-            var areGone = others.Aggregate(true, (gone, id) => FileOf(id).Delete() && gone);
-            if (areGone && wanted.Count == 0)
+            if (Directory.Exists(folder))
             {
                 Directory.Delete(folder);
             }
 
-            return areGone;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Deletes every other one; false when Android could not, and then the next time does.</summary>
+    /// <param name="isWanted">Asked of each after all were found: one that is written meanwhile is wanted before it is there.</param>
+    internal bool KeepOnly(Func<Guid, bool> isWanted)
+    {
+        try
+        {
+            // Also half a file, of an app that was stopped while it wrote one.
+            return !Directory.Exists(folder) || Directory.GetFiles(folder).Select(f => Path.GetFileName(f).Split('.')[0]).Distinct().ToList()
+                .Select(n => Guid.TryParseExact(n, "N", out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty && !isWanted(id))
+                .Aggregate(true, (gone, id) => FileOf(id).Delete() && gone);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.Phone.Storage;
 
 namespace DevOpsDeck.Phone.Writing;
@@ -33,6 +34,11 @@ public sealed record CommentEntry(KeptText? Kept, bool IsReading, bool HasFailed
         get
         {
             var text = Kept!.Text.TrimStart().ReplaceLineEndings(" ");
+            if (text.Length == 0 && Kept.Images.Count > 0)
+            {
+                return WordText.Count(Kept.Images.Count, "image");
+            }
+
             if (text.Length <= MaxSpoken)
             {
                 return text;

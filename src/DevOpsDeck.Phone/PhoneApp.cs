@@ -28,7 +28,7 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
     public Func<PhoneMoment?> Moment { get; init; } = static () => null;
 
     /// <summary>How the phone makes a photo smaller; without one it adds only images that need not be.</summary>
-    public Writing.MakeSmaller MakeSmaller { get; init; } = static (_, _) => null;
+    public Writing.MakeSmaller MakeSmaller { get; init; } = static (_, _, _) => new Writing.PhotoNotOpened();
 
     /// <summary>Whether the phone has a screen lock to ask for: without one no approval is answered in the app.</summary>
     public Func<bool> HasScreenLock { get; init; } = static () => false;
@@ -756,7 +756,7 @@ public sealed partial class PhoneApp : IDisposable
     internal void RaiseChanged()
     {
         TakeProfile();
-        TakeImage(Session);
+        TakeImages(Session);
         Links.Open();
         Changed?.Invoke();
     }

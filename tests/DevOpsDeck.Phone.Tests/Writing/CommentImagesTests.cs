@@ -24,7 +24,7 @@ public sealed class CommentImagesTests
         page.Write("Look:\n\nand below", caret: 5);
         phone.App.BeginImage(_onItem);
         wire.Clear();
-        phone.App.ChooseImage("Ledger import.png", SampleImages.Png());
+        Choose(phone, "Ledger import.png", SampleImages.Png());
         await AddedAsync(page);
         await Assert.That(page.Text).IsEqualTo("Look:\n\n![Ledger-import](Ledger-import.png)\n\nand below");
         await Assert.That(page.Caret).IsEqualTo(page.Text.IndexOf("\n\nand", StringComparison.Ordinal));
@@ -191,7 +191,7 @@ public sealed class CommentImagesTests
         await Assert.That(wire.Written[0]).Contains("/comments?");
     }
 
-    /// <summary>Encrypted beside the text, and gone with it: removed, emptied, disconnected, or another person's token.</summary>
+    /// <summary>Encrypted beside the text, and gone with it: removed, given up, disconnected, or another person's token.</summary>
     [Test]
     public async Task They_are_kept_encrypted_and_live_as_long_as_the_text()
     {
@@ -200,7 +200,6 @@ public sealed class CommentImagesTests
         (string What, Action<InventedApp, CommentPage> End)[] ends =
         [
             ("removed", (_, page) => page.RemoveImage(page.Images.All[0])),
-            ("emptied", (_, page) => page.Write(string.Empty)),
             ("given up", (_, page) => page.Remove()),
             ("disconnected", (phone, _) => phone.App.Disconnect()),
             ("another person", (phone, _) => phone.App.Texts.KeepOnlyOf(phone.Invented.Connection.Organisation, Guid.NewGuid())),
@@ -212,7 +211,7 @@ public sealed class CommentImagesTests
             var page = await PageAsync(phone);
             page.Write("Text");
             phone.App.BeginImage(_onItem);
-            phone.App.ChooseImage("one.png", image);
+            Choose(phone, "one.png", image);
             await AddedAsync(page);
             _ = phone.App.Texts.Flush();
             await Assert.That(ImageFiles(phone)).HasSingleItem().Because(what);
@@ -243,7 +242,7 @@ public sealed class CommentImagesTests
         phone.App.BeginImage(_onItem);
         phone.App.Left();
         phone.Wait(600);
-        phone.App.ChooseImage("one.png", SampleImages.Png());
+        Choose(phone, "one.png", SampleImages.Png());
         phone.App.Returned();
         await Assert.That(phone.App.IsLocked).IsTrue();
         await Assert.That(page.Images.IsAdding).IsFalse();
@@ -253,7 +252,7 @@ public sealed class CommentImagesTests
 
         phone.App.BeginImage(_onItem);
         phone.App.Navigation.Back();
-        phone.App.ChooseImage("two.png", SampleImages.Png());
+        Choose(phone, "two.png", SampleImages.Png());
         await Assert.That(page.Images.IsAdding).IsFalse();
         await Assert.That(page.Images.All).HasSingleItem();
     }
@@ -270,11 +269,14 @@ public sealed class CommentImagesTests
 
         await Assert.That(page.Images.All.Select(i => i.Name).Distinct().Count()).IsEqualTo(PrepareImage.MaxImages);
         var text = page.Text;
+        await Assert.That(page.Images.TakesNoMore).IsTrue();
+        await Assert.That(page.Images.Full).IsEqualTo("A comment can have 10 images. Remove one to add another.");
         await AddAsync(phone, page, "more.png");
-        await Assert.That(page.Images.Refusal).IsEqualTo("A comment can have 10 images, so this one was not added.");
+        await Assert.That(page.Images.Refusal).IsEqualTo("A comment can have 10 images.");
         page.RemoveImage(page.Images.All[^1]);
+        await Assert.That(page.Images.Full).IsNull();
         phone.App.BeginImage(_onItem);
-        phone.App.ChooseImage("words.png", "words"u8.ToArray());
+        Choose(phone, "words.png", "words"u8.ToArray());
         await AddedAsync(page);
         await Assert.That(page.Images.Refusal).Contains("words.png is not an image");
         await Assert.That(text).StartsWith(page.Text);
@@ -295,13 +297,225 @@ public sealed class CommentImagesTests
         await page.OpenAsync();
         page.Write("![a](a.png)");
         phone.App.BeginImage(screen);
-        phone.App.ChooseImage("a.png", SampleImages.Png());
+        Choose(phone, "a.png", SampleImages.Png());
         await Assert.That(page.TakesImages).IsFalse();
         await Assert.That(page.Images.IsAdding).IsFalse();
         await Assert.That(page.Images.All).IsEmpty();
         await page.SendAsync();
         await Assert.That(wire.Written).HasSingleItem();
         await Assert.That(wire.Written[0]).Contains("(a.png)");
+    }
+
+    /// <summary>A photo in the cloud: from the moment it was chosen the comment waits for it, and the person can stop waiting.</summary>
+    [Test]
+    public async Task While_one_is_fetched_the_comment_waits_and_it_can_be_called_off()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var page = await PageAsync(phone);
+        page.Write("Text");
+        using var arrives = new ManualResetEventSlim();
+        phone.App.BeginImage(_onItem);
+        phone.App.ChooseImage(_ =>
+        {
+            arrives.Wait(CancellationToken.None);
+            return new ChosenFile("one.png", SampleImages.Png());
+        });
+        await Assert.That(page.Images.IsAdding).IsTrue();
+        await Assert.That(page.Images.Problem).IsEqualTo("Making the image ready");
+        await Assert.That(page.CanSend).IsFalse();
+        await page.SendAsync();
+        await Assert.That(wire.Written).IsEmpty();
+
+        // Another one that is chosen meanwhile comes after it.
+        phone.App.BeginImage(_onItem);
+        Choose(phone, "two.png", SampleImages.Png(5));
+        arrives.Set();
+        await AddedAsync(page);
+        await Assert.That(page.Images.All.Select(i => i.Name)).IsEquivalentTo(["one.png", "two.png"]);
+        await Assert.That(page.CanSend).IsTrue();
+
+        // Called off, though the reader does not listen: the text is as it was.
+        var before = page.Text;
+        arrives.Reset();
+        phone.App.BeginImage(_onItem);
+        phone.App.ChooseImage(_ =>
+        {
+            arrives.Wait(CancellationToken.None);
+            return new ChosenFile("three.png", SampleImages.Png(6));
+        });
+        page.CancelImages();
+        await AddedAsync(page);
+        arrives.Set();
+        await Assert.That(page.Text).IsEqualTo(before);
+        await Assert.That(page.Images.All.Count).IsEqualTo(2);
+        await Assert.That(page.Images.Refusal).IsNull();
+        await Assert.That(page.CanSend).IsTrue();
+        await Assert.That(ImageFiles(phone).Length).IsEqualTo(2);
+    }
+
+    /// <summary>Called off while it is made smaller or stored: nothing of it stays.</summary>
+    [Test]
+    public async Task One_that_is_called_off_when_it_is_nearly_there_leaves_nothing()
+    {
+        using var phone = await OpenAsync(new Wire());
+        var page = await PageAsync(phone);
+        page.Write("Text");
+        phone.MakeSmaller = (_, _, _) =>
+        {
+            page.CancelImages();
+            return new MadePhoto(SampleImages.Png(), 100);
+        };
+        phone.App.BeginImage(_onItem);
+        Choose(phone, "one.png", SampleImages.Png(3000, 2000));
+        await AddedAsync(page);
+        await Assert.That(page.Text).IsEqualTo("Text");
+
+        // Android takes its time to encrypt it, and nobody waits for that.
+        _ = phone.App.Texts.Flush();
+        using var isStored = new ManualResetEventSlim();
+        phone.Keys.Made = () =>
+        {
+            page.CancelImages();
+            isStored.Wait(CancellationToken.None);
+        };
+        await AddAsync(phone, page, "two.png");
+        await Assert.That(page.CanSend).IsTrue();
+        isStored.Set();
+        await page.Dropped;
+        phone.Keys.Made = null;
+        await Assert.That(page.Text).IsEqualTo("Text");
+        await Assert.That(page.Images.All).IsEmpty();
+        await Assert.That(ImageFiles(phone)).IsEmpty();
+    }
+
+    [Test]
+    public async Task One_that_does_not_come_ends_with_words()
+    {
+        var clock = new HandClock();
+        using var never = new ManualResetEventSlim();
+        var read = new ImageRead(_ =>
+        {
+            never.Wait(CancellationToken.None);
+            return new ChosenFile("one.png", SampleImages.Png());
+        }, clock);
+        await Assert.That(clock.Due).IsEqualTo(TimeSpan.FromSeconds(60));
+        using var phone = await OpenAsync(new Wire());
+        var page = await PageAsync(phone);
+        page.Write("Text");
+        var adding = page.AddImageAsync(read, phone.MakeSmaller);
+        await Assert.That(page.CanSend).IsFalse();
+        clock.Ring();
+        await adding;
+        never.Set();
+        await Assert.That(page.Images.Refusal).StartsWith("It took longer than a minute to get.");
+        await Assert.That(page.Text).IsEqualTo("Text");
+        await Assert.That(page.CanSend).IsTrue();
+    }
+
+    /// <summary>An image leaves by its own cross: not with a text that is empty for a moment, nor with another's cross.</summary>
+    [Test]
+    public async Task An_empty_text_keeps_the_images()
+    {
+        using var phone = await OpenAsync(new Wire());
+        var page = await PageAsync(phone);
+        await AddAsync(phone, page, "one.png");
+        await AddAsync(phone, page, "two.png", 5);
+        var text = page.Text;
+        page.Write(string.Empty);
+        await Assert.That(page.Images.All.Count).IsEqualTo(2);
+        await Assert.That(page.CanSend).IsFalse();
+        await Assert.That(page.Images.All[0].Line).EndsWith(", not in the text, so not uploaded");
+        await Assert.That(phone.App.Session!.CommentEntry(_onItem, isOnComments: true)!.Text).IsEqualTo("2 images");
+
+        // Also after a restart; and what is written again shows them.
+        await Assert.That(phone.App.Texts.Flush()).IsTrue();
+        page = await AgainAsync(phone);
+        await Assert.That(page.Images.All.Count).IsEqualTo(2);
+        page.Write(text);
+        await Assert.That(page.Images.All).All(i => i is { IsInText: true, Content: not null });
+
+        page.Write("![one](one.png)");
+        page.RemoveImage(page.Images.All[0]);
+        await Assert.That(page.Text).IsEmpty();
+        await Assert.That(page.Images.All.Select(i => i.Name)).IsEquivalentTo(["two.png"]);
+        page.RemoveImage(page.Images.All[0]);
+        _ = phone.App.Texts.Flush();
+        await Assert.That(ImageFiles(phone)).IsEmpty();
+        await Assert.That(phone.App.Texts.Find(new KeptFor(phone.Invented.Connection.Organisation, phone.Invented.Connection.UserId, phone.Invented.Connection.ProjectId, CommentOn.WorkItem, 4101))).IsNull();
+    }
+
+    /// <summary>Its content goes between the tap and its turn: the loop over the images may not take that for the end.</summary>
+    [Test]
+    public async Task A_next_image_without_content_stops_the_send()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var page = await PageAsync(phone);
+        await AddAsync(phone, page, "one.png");
+        await AddAsync(phone, page, "two.png", 5);
+        wire.Answer = r =>
+        {
+            page.Images.Take(page.Images.Kept.Select((k, at) => at == 1 ? k with { Id = Guid.NewGuid() } : k));
+            page.Images.Follow(page.Text);
+            return Accepted(r);
+        };
+        await page.SendAsync();
+        await Assert.That(wire.Written).HasSingleItem();
+        await Assert.That(wire.Written[0]).Contains("fileName=one.png");
+        await Assert.That(page.NotSent!.Text).IsEqualTo("The phone cannot read two.png just now. Close this and open it again. The comment was not sent.");
+        await Assert.That(page.Text).IsNotEmpty();
+    }
+
+    /// <summary>Said when the image is added, not when the comment is sent; and what is added is stored by then.</summary>
+    [Test]
+    public async Task A_full_phone_is_said_at_once()
+    {
+        using var phone = await OpenAsync(new Wire());
+        var page = await PageAsync(phone);
+        page.Write("Text");
+        phone.Keys.Made = static () => throw new IOException("Full.");
+        await AddAsync(phone, page, "one.png");
+        await Assert.That(page.Images.Refusal).IsEqualTo("The phone could not store it. The phone may be full.");
+        await Assert.That(page.Images.All).IsEmpty();
+        await Assert.That(page.Text).IsEqualTo("Text");
+        await Assert.That(page.CanSend).IsTrue();
+        await Assert.That(ImageFiles(phone)).IsEmpty();
+
+        phone.Keys.Made = null;
+        var stored = -1;
+        page.Changed += () => stored = stored < 0 && page.Images.All.Count > 0 ? ImageFiles(phone).Length : stored;
+        await AddAsync(phone, page, "one.png");
+        await Assert.That(stored).IsEqualTo(1);
+    }
+
+    private static void Choose(InventedApp phone, string name, byte[] content) => phone.App.ChooseImage(_ => new ChosenFile(name, content));
+
+    // A clock whose one alarm rings when the test says so.
+    private sealed class HandClock : TimeProvider
+    {
+        private Action? _ring;
+
+        internal TimeSpan? Due { get; private set; }
+
+        internal void Ring() => _ring!();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            (Due, _ring) = (dueTime, () => callback(state));
+            return new Alarm();
+        }
+
+        private sealed class Alarm : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+            public void Dispose()
+            {
+            }
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
     }
 
     private static async Task<InventedApp> OpenAsync(Wire wire)
@@ -332,7 +546,7 @@ public sealed class CommentImagesTests
     private static async Task AddAsync(InventedApp phone, CommentPage page, string name, int width = 4)
     {
         phone.App.BeginImage(_onItem);
-        phone.App.ChooseImage(name, SampleImages.Png(width));
+        Choose(phone, name, SampleImages.Png(width));
         await AddedAsync(page);
     }
 

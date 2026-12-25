@@ -189,13 +189,15 @@ public sealed partial class CommentPage
         return caret;
     }
 
-    private void Change(Action change, AddedImage? added = null)
+    private void Change(Action change)
     {
         _isChanging = true;
         change();
         FollowImages();
         _isChanging = false;
-        _texts.Keep(_item, Now(_texts.Find(_item)?.MayHaveBeenSent == true), added);
+
+        // Of a text that is emptied nothing is left that may have been sent, though its images stay.
+        _texts.Keep(_item, Now(Text.Length > 0 && _texts.Find(_item)?.MayHaveBeenSent == true));
         NotSent = null;
         RaiseChanged();
     }
@@ -218,7 +220,7 @@ public sealed partial class CommentPage
     private void TakeKept()
     {
         var kept = _texts.Find(_item);
-        if (kept is null ? Text.Length > 0 : !kept.Equals(Now(kept.MayHaveBeenSent)))
+        if (kept is null ? Text.Length > 0 || Images.All.Count > 0 : !kept.Equals(Now(kept.MayHaveBeenSent)))
         {
             _mentions.Draft.Restore(kept?.Text ?? string.Empty, (kept?.People ?? []).Select(p => new MentionRange(p.At, p.Name.Length + 1, p.Id, p.Name)));
             Images.Take(kept?.Images ?? []);
@@ -351,6 +353,7 @@ public sealed partial class CommentPage
     internal void Close()
     {
         _isClosed = true;
+        CancelImages();
         _texts.Loaded -= OnLoaded;
         Suggestions.Close();
         _held.Close();

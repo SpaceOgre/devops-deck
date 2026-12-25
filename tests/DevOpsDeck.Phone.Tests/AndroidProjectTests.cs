@@ -377,6 +377,10 @@ public sealed partial class AndroidProjectTests
             await Assert.That(Regex.IsMatch(text, @"\b(ActionImageCapture|CameraManager|CameraX|ActionGetContent|TakePersistableUriPermission|ReadMedia\w*)\b")).IsFalse().Because(name);
         }
 
+        // It is said from the moment it was chosen, before anything of it is read.
+        await Assert.That(Body(activity, "protected override async void OnActivityResult(int requestCode, Result resultCode, Intent? data)"))
+            .Contains("Host.App.ChooseImage(ends => Read(files, file, Phone.PhoneApp.MaxImageFile + 1, ends));");
+
         // It is made ready for the text without whole photos in memory, in both builds.
         await Assert.That(Regex.Count(Files("android").Single(f => f.Name == "Host.cs").Text, "MakeSmaller = PhotoScaler.Run")).IsEqualTo(2);
         await Assert.That(Files("android").Single(f => f.Name == "PhotoScaler.cs").Text).Contains("decoder.SetTargetSize(").And.DoesNotContain("BitmapFactory");
