@@ -134,8 +134,7 @@ internal sealed class WorkItemView : ScreenView
     // What is not known is left out: before it is read, only what a list said.
     private Control Facts(WorkItemRow? item, bool canChange, string? goingTo)
     {
-        var title = Ui.Text(item?.Title ?? $"Work item {_page.Id}", TextSize.Heading, bold: true);
-        AutomationProperties.SetHeadingLevel(title, 1);
+        var title = Ui.Title(item?.Title ?? $"Work item {_page.Id}");
         var facts = Ui.Column(Sizes.Gap, title);
         if (item is not null)
         {
@@ -281,7 +280,7 @@ internal sealed class WorkItemView : ScreenView
 
     private Control TextOf(WorkItemText text)
     {
-        var content = text.IsPlain ? (Control)Ui.Text(text.PlainText) : ThreadCard.Markdown(_shell, _session, _page.Mentions, text.Markdown);
+        var content = text.IsPlain ? (Control)TextSelection.In(Ui.Text(text.PlainText)) : ThreadCard.Markdown(_shell, _session, _page.Mentions, text.Markdown);
         return text.IsPlain ? Ui.Column(Sizes.Gap, content, Ui.Small(WorkItemText.PlainNote)) : content;
     }
 }

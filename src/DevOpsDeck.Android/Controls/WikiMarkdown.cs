@@ -1,9 +1,6 @@
 using System.Windows.Input;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -26,9 +23,8 @@ internal static class WikiMarkdown
     /// <param name="open">Opens a mention.</param>
     /// <param name="follow">Follows a link.</param>
     /// <param name="markdown">The text.</param>
-    internal static MarkdownView Build(WikiReadPage page, ICommand open, ICommand follow, string markdown)
-    {
-        var view = new MarkdownView
+    internal static MarkdownView Build(WikiReadPage page, ICommand open, ICommand follow, string markdown) =>
+        TextSelection.In(new MarkdownView
         {
             Images = page.Pictures,
             Addresses = page.Addresses,
@@ -37,12 +33,7 @@ internal static class WikiMarkdown
             Own = new Blocks(new MentionLines(page.Mentions, open)),
             WebAddress = page.Address?.AbsoluteUri,
             Markdown = markdown,
-        };
-
-        // As in a comment: a finger that moves scrolls, it does not select.
-        view.AddHandler(InputElement.PointerMovedEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
-        return view;
-    }
+        });
 
     private sealed class Blocks(IMarkViewExtension mentions) : IMarkViewExtension
     {

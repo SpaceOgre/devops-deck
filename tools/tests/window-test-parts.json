@@ -34,6 +34,7 @@
     "SearchPickerReleaseTests",
     "SidePaneTabKeysTests",
     "SinceMyReviewViewTests",
+    "TextPiecesTests",
     "UpdateEndTests",
     "UpdateMessageTests",
     "WikiDiagramWindowTests",

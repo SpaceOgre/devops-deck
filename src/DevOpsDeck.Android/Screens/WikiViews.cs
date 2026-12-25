@@ -3,7 +3,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using DevOpsDeck.App.Features.Wiki;
@@ -365,8 +364,7 @@ internal sealed class WikiPageView : ScreenView
 
     private Control Title()
     {
-        var title = Ui.Text(_page.Title, TextSize.Place, bold: true);
-        AutomationProperties.SetHeadingLevel(title, 1);
+        var title = Ui.Title(_page.Title, TextSize.Place);
         var words = Ui.Column(Sizes.SmallGap, title);
         if (_page.ChangedBy is { } by)
         {
