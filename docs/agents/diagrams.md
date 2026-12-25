@@ -10,7 +10,8 @@ request, a comment and a work item alike. `Shared/Design/Diagrams/` does the res
 
 1. `DiagramSource.Read` reads every line against the statements of its kind (`DiagramStatements`). A line that is not on that
    list, or is too much, ends it there: **the drawing library never gets a text that was not understood**.
-2. `Mermaider` (MIT, C#, no script and no browser) places the parts and writes SVG.
+2. `Mermaider` (MIT, C#, no script and no browser) places the parts and writes SVG. A sequence the app places itself
+   ([below](#sequences)), in the same SVG, so all that follows is the same for it.
 3. `DiagramSvg` reads that SVG against a strict list of elements, attributes, classes and markers. Anything else ends it. DOCTYPE,
    entities and addresses are refused; nothing in it is run, followed or asked for.
 4. `DiagramFacts` compares what the text says with what is drawn, and both must be equal ([below](#nothing-is-lost)).
@@ -47,7 +48,7 @@ dashes, heads and words, each member, message, task and commit in its place. `Di
 - A line taken out before drawing (`Left`: looks, `click`, `link`) has one exact form, and is looked for only when it is no
   statement. In the body of a class, an entity or a requirement only its members count (`Member`): one may be named `style`.
 - What the library reads wrong and Mermaid allows is handed over in another form, never patched in the drawing: the label that counts
-  moves to the first mention, `activate` becomes the sign of the message before it, `~` around a type becomes two marks of our own.
+  moves to the first mention, `~` around a type becomes two marks of our own.
 - `&lt;`, `&#35;` and Mermaid's `#35;` are read once, as characters (`DiagramText`), after the library.
 
 Not compared: what the library adds (an axis, a legend, percentages).
@@ -62,31 +63,49 @@ what the text says (`DiagramSaid.Places`):
 
 - which group each part, class, task and period is in, and what is written at its head; which part a note is tied to;
 - a sequence from the top: each message, note, and start, part and end of a block after the one before. That holds for order, for
-  what a block holds, and for blocks in blocks;
+  what a block holds, and for blocks in blocks. Heads, bars and the ends of messages are at the line of the one they are about;
 - a git graph's commits on their branch, from left to right; a timeline's events below their period; a Gantt chart's tasks at their days, and each date of its axis at its own (`DayScale`).
 
 How wide words are is reckoned from Inter's own widths (`DiagramPlaces.WidthOf`), as a typeface can be asked only on the UI thread:
-another typeface for the app needs another table.
+another typeface for the app needs another table, and `WikiDiagramWindowTests` compares it with the real widths.
 
 `DiagramPlaces` knows things by what they are a part of, so it does not see two shapes of one part on each other, or a shape that is
 no part's. `DiagramLegible` looks at every shape in the order it is drawn, whatever it is: no two words lie on each other, nothing
 filled is drawn over a word, and no line or edge runs through one, unless something filled between them hides it. What it lets pass,
-as the words can still be read: the pale line down from a person behind a block's heading, a Gantt chart's lines of days behind a
+as the words can still be read: a Gantt chart's lines of days behind a
 milestone's name, and a link into a group through the group's heading. **Not looked at**: shapes without words against each other,
-where neither has a place to compare (a journey's faces and their line, the marks of a legend, the bars of who is at work).
+where neither has a place to compare (a journey's faces and their line, the marks of a legend).
 
 `DiagramRepairs` puts right what is only a size, a date or room for a word:
 
 - the frame around a line's words and a tag, and the box of a note, which the library makes as high as one line;
-- a block's frame around what hangs out of it, its headings beside its type and off the bars of who is at work, and its end above a
-  note that comes after it;
-- a legend beside a long title, how much a slice is after its name, and a Gantt chart's days after its longest name;
+- a legend beside a long title, what "Planned" and "Active" look like in a Gantt chart (the colours its bars have), how much a slice is after its name, and a Gantt chart's days after its longest name;
 - the dates of a long Gantt axis, from `DayScale`: the two days farthest apart whose places are known, where tasks begin or a bar
   ends. A bar is at least 4 px wide, so a short one says nothing about how wide a day is. The library rounds places, so a mark may
   be a hair before its day: `Rounded` allows for that;
 - one of two nearly equal colours for the people of a journey.
 
-`DiagramSvg` makes the picture larger for words outside it. Nothing else is moved: laying out a kind ourselves is another matter.
+`DiagramSvg` makes the picture larger for words outside it. Nothing else is moved: what the library places wrong shows as text, or the app places the kind itself, as it does sequences.
+
+## Sequences
+
+The library put notes, blocks and numbers of a sequence on each other, so the app places **all** of them itself: one set of rules is
+simpler to keep right than two and a choice between them. `SaidMessages` reads the text into a `Sequence` (who takes part and the
+steps) beside its facts, and `SequenceLayout` draws that:
+
+- `SequenceColumns` says how far apart the lines stand. **Words of a message and of a heading always stand between two lines**, so
+  gaps are made wider and words broken until they do; only a note and a head, which are filled, may cover a line.
+- `SequenceLayout` goes through the steps from the top, and each starts below the one before. So the order is always kept, and a
+  block is around exactly what is between its start and its end.
+- `SequenceFrame` says which lines a block is around: from the first it has something of to the last. Its type is before the first
+  line and its headings after it. An empty one stands at the first line of the block around it.
+- `SequenceBars`: a message starts and ends at the edge of the innermost bar there. Work that never ends goes on to the bottom.
+- `SequenceDrawing` writes the elements, in layers: boxes, blocks, lines, bars, messages, notes, heads.
+
+It follows Mermaid where that decides what is said: a number counts also while numbers are off, a colour after `box` is no title,
+one who is created comes in with the next message, and one who is destroyed goes with it. Its words may be in capitals, but not the
+name of the kind. `activate` gives nobody a place: one named for the first time after it stands where that is. `SequenceLayoutTests` measures the drawing
+by itself, without `DiagramPlaces`: hard cases by name, and 400 made from fixed seeds (`RandomSequences`). A failure names its seed.
 
 ## What is drawn
 
@@ -95,7 +114,7 @@ These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always wit
 | Kind | Drawn | Shown as text because of |
 |---|---|---|
 | Flowchart, `graph` | parts, shapes, links, labels, groups | `--x`, `--o` (also `---ops`), `**bold**`, new `@{}` shapes, pictures and tags in a label |
-| Sequence | also its title, numbers, notes, activation, a participant created later | `activate` for another than the message before it reaches, two notes after each other in the same place, a note before the first message, or first or last in a block, a note of four lines or more between messages (three have room), a block right in a block, an empty one, `box`, `->` and `-->` (they would get an arrowhead), numbers that start or stop later |
+| Sequence | all arrows, notes, blocks in blocks, `rect`, `box`, activation, numbers, participants created and destroyed | half arrowheads (`-\|\`), `@{}` shapes of participants, `deactivate` of one who is not at work, a line after one is destroyed, a box around some who do not stand beside each other |
 | Class | also generics, namespaces, a note | `()--`, static `$`, relations with two ends, `*..` and `o..`, an annotation before its name, a `~` around no type |
 | State | also groups, choice, fork, notes | notes that lie on other states, `--` between regions, history, a second description, an empty group |
 | Entity relationship | also a key | two keys on a column, names in quotes, cardinality in words |
@@ -108,8 +127,8 @@ These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always wit
 
 Any other kind (`mindmap`, `C4Context`, ...) and settings in front matter or `%%{init}%%` that change what is shown: as text.
 
-**Drawn, but not as the text asks, and said below the drawing** (`DiagramSource._notFollowed`): its own colours (`style`, `classDef`, a
-theme, other settings of its look), a direction inside a group, a git graph's direction and branch order, a Gantt chart's axis format, the
+**Drawn, but not as the text asks, and said below the drawing** (`DiagramSource._notFollowed`): its own colours (`style`, `classDef`, `rect`,
+`box`, a theme, other settings of its look), a direction inside a group, a git graph's direction and branch order, a Gantt chart's axis format, the
 comments on an entity's columns. A git graph's commits without a name get a number, which can be the same as a name in the text:
 that is said when one of its names is a number. Not said: a longer link's length, bold inside a line. A title in front matter is read as YAML writes
 one value on one line; another form shows as text.
@@ -120,7 +139,8 @@ one value on one line; another form shows as text.
 The text comes from others, and the library stops by itself in time only for some kinds: an entity diagram kept it busy for 14
 seconds and a requirement diagram for 10. So the text is limited **before** the library is called: its length, lines, a line's length, and per kind
 how many links and how many more links than parts (`DiagramStatements.Most`; "A & B --> C & D" is four). Reading a line has a
-limit too. After it: how large the drawing and how many shapes. `DiagramLimitsTests` holds the worst cases; it checks that they are
+limit too. A sequence has at most 60 who take part, 600 steps and 16 blocks in each other.
+After it: how large the drawing and how many shapes. `DiagramLimitsTests` holds the worst cases; it checks that they are
 refused, not a time.
 
 One is drawn at a time, however many a page has. Eight at the edge of the limits take up to 12 GB of short-lived memory in all, but
@@ -153,4 +173,5 @@ and "Shown as text" (`--view wiki --action "open-page:/Diagrams"`).
 
 **Not compared with Azure DevOps**: its own drawing places parts otherwise, and which version of Mermaid it uses is not known here.
 
-What must change together: a kind or form: `DiagramStatements`, its `DiagramSaid`, `diagrams.py`, the table above, `DiagramStatementsTests`, `DiagramFactsTests`, `DiagramPlacesTests`.
+What must change together: a kind or form: `DiagramStatements`, its `DiagramSaid`, `diagrams.py`, the table above, `DiagramStatementsTests`, `DiagramFactsTests`, `DiagramPlacesTests`,
+and for a sequence `SequenceLayoutTests` and its generator.

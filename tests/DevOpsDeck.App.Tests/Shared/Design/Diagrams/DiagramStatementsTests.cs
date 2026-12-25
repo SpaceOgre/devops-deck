@@ -36,7 +36,9 @@ public sealed class DiagramStatementsTests
             "Note left of A: n1", "Note right of A: n2", "Note over A: n3", "Note over A,B: n4", "note over A,B: n5", "loop Often\nA->>B: z\nend",
             "alt Yes\nA->>B: z\nelse No\nA->>B: w\nend", "opt Maybe\nA->>B: z\nend", "par One\nA->>B: z\nand Two\nA->>B: w\nend",
             "critical Need\nA->>B: z\noption Else\nA->>B: w\nend", "break Stop\nA->>B: z\nend", "create participant C\nA->>C: make",
-            "destroy B\nA->>B: gone", "activate B", "activate B\nB->>A: y\nB->>A: z\ndeactivate B", "A->>B: #35; sign", "A->>B: line<br>two", "A->>B: Hello", "loop\nA->>B: z\nend"),
+            "destroy B\nA->>B: gone", "activate B", "activate B\nB->>A: y\nB->>A: z\ndeactivate B", "A->>B: #35; sign", "A->>B: line<br>two", "A->>B: Hello", "loop\nA->>B: z\nend",
+            "B->A: x1", "B-->A: x2", "autonumber\nA->>B: z", "autonumber 10 5\nA->>B: z", "A->>B:", "activate A", "A->>+B: x\nactivate B",
+            "participant A as Alice", "box Team\nparticipant C\nend", "rect rgb(1,2,3)\nA->>B: z\nend"),
         .. Add(Class,
             "class B", "class B[\"Label\"]", "class B {\n+int y\n+go() bool\n}", "class B {\n}", "A <|-- B", "A *-- B", "A o-- B", "A --> B",
             "A <-- B", "A -- B", "A ..> B", "A ..|> B", "A .. B", "A <.. B", "A <|.. B", "A --|> B", "A --* B", "A --o B",
@@ -107,8 +109,7 @@ public sealed class DiagramStatementsTests
             "B --o C", "B --x C", "C[\"`**bold** md`\"]", "C[**bold**]", "C[~~gone~~ text]", "C@{ shape: cyl }", "e1@--> C", "B e1@--> C",
             "C[fa:fa-car Car]", "C[\"$$x^2$$\"]", "direction LR", "unknown words here", "C.x[Dot]", "end"),
         .. Add(Sequence,
-            "B->A: x1", "B-->A: x2", "autonumber", "autonumber 10 5", "autonumber off", "rect rgb(1,2,3)\nA->>B: z\nend",
-            "box Blue Team\nparticipant C\nend", "unknown words", "A->>B:", "deactivate B", "activate A", "A->>+B: x\nactivate B", "participant A as Alice", "end", "A-|\\B: half",
+            "unknown words", "deactivate B", "end", "autonumber 0", "autonumber on", "box Blue Team\nend", "destroy C", "create participant C", "rect rgb(1,2,3)\nA->>B: z", "else No", "A-|\\B: half",
             "participant C@{ \"type\" : \"queue\" }"),
         .. Add(Class,
             "A <|--|> B", "A : +count$", "A : +go()$", "<<interface>> A", "class `B b`", "A ()-- B", "unknown words here", "class B:::red",
@@ -192,7 +193,7 @@ public sealed class DiagramStatementsTests
     [Arguments("flowchart TD\nA § B", "-->|---|-.->|-.-|==>|===|<-->|~~~|<-.->|<==>")]
     [Arguments("flowchart TD\nA --> B§", "[x]|(x)|([x])|[[x]]|[(x)]|((x))|(((x)))|{x}|{{x}}|[/x/]|[\\x\\]|[/x\\]|[\\x/]|>x]")]
     [Arguments("flowchart §\nA-->B", "TD|LR|RL|BT")]
-    [Arguments("sequenceDiagram\nA§B: x", "->>|-->>|-x|--x|-)|--)|<<->>|<<-->>|->>+")]
+    [Arguments("sequenceDiagram\nA§B: x", "->>|-->>|->|-->|-x|--x|-)|--)|<<->>|<<-->>|->>+")]
     [Arguments("sequenceDiagram\n§\nA->>B: x\nB->>A: y", "|autonumber|autonumber 10|autonumber 10 5")]
     [Arguments("sequenceDiagram\nA->>B: x\n§\nA->>C: y", "|create participant C|create actor C|destroy C|destroy A")]
     [Arguments("sequenceDiagram\n§\nA->>B: x", "participant A|actor A")]
