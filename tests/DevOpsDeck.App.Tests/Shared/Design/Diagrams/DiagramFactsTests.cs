@@ -100,7 +100,7 @@ public sealed partial class DiagramFactsTests
     }
 
     [Test]
-    [Arguments("page-25.json", 12, true)]
+    [Arguments("page-25.json", 14, true)]
     [Arguments("page-26.json", 5, false)]
     public async Task The_fixtures_pages_show_what_they_are_for(string page, int count, bool isDrawn)
     {

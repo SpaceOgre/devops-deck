@@ -8,7 +8,7 @@ namespace DevOpsDeck.App.Shared.Design.Diagrams;
 
 /// <summary>
 /// Draws a diagram's text: checks it (<see cref="DiagramSource"/>), lets the drawing library place its parts, or places those of
-/// a sequence itself (<see cref="SequenceLayout"/>), and reads the result into shapes (<see cref="DiagramSvg"/>). One at a time and off the UI thread, within fixed limits. Nothing is read
+/// a sequence and a flowchart itself (<see cref="SequenceLayout"/>, <see cref="FlowLayout"/>), and reads the result into shapes (<see cref="DiagramSvg"/>). One at a time and off the UI thread, within fixed limits. Nothing is read
 /// from a host or a file, nothing is stored on disk and nothing is logged.
 /// </summary>
 internal static class DiagramDrawing
@@ -145,17 +145,27 @@ internal static class DiagramDrawing
     /// <summary>What the drawing library makes of a text that was read, with its sizes put right, or what the app does itself.</summary>
     internal static async Task<XElement> PlaceAsync(DiagramSource source, DiagramColours colours, TimeSpan deadline, CancellationToken cancellationToken)
     {
-        if (source.Draw(colours) is { } own)
+        using (var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
         {
-            return own;
+            limit.CancelAfter(deadline);
+            if (source.Draw(colours, limit.Token) is { } own)
+            {
+                return own;
+            }
         }
 
-        using var svg = new MemoryStream();
-        await MermaidRenderer.RenderSvgAsync(source.Text, svg, OptionsFor(DiagramStatements.All.First(s => s.Name == source.Kind).Type, colours, deadline), cancellationToken);
-        svg.Position = 0;
-        var drawing = DiagramSvg.Load(svg);
+        var drawing = await PlaceByLibraryAsync(source.Text, source.Kind, colours, deadline, cancellationToken);
         DiagramRepairs.All(drawing, source.AxisFormat);
         return drawing;
+    }
+
+    /// <summary>What the drawing library makes of a text, as it is.</summary>
+    internal static async Task<XElement> PlaceByLibraryAsync(string text, string kind, DiagramColours colours, TimeSpan deadline, CancellationToken cancellationToken)
+    {
+        using var svg = new MemoryStream();
+        await MermaidRenderer.RenderSvgAsync(text, svg, OptionsFor(DiagramStatements.All.First(s => s.Name == kind).Type, colours, deadline), cancellationToken);
+        svg.Position = 0;
+        return DiagramSvg.Load(svg);
     }
 
     private static RenderOptions OptionsFor(DiagramTypes type, DiagramColours colours, TimeSpan deadline) => new()

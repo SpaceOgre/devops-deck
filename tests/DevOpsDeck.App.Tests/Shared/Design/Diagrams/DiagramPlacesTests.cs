@@ -15,13 +15,9 @@ public sealed class DiagramPlacesTests
 
     [Test]
     [Arguments("notes on states", "stateDiagram-v2\nA --> B\nA --> C\nnote left of C : about C\nnote right of B : about B")]
-    [Arguments("a line there and back", "flowchart TD\nA --> B --> C\nC --> A\nC <--> B")]
-    [Arguments("words on each other", "flowchart LR\nA -->|x| C\nB -->|x| C")]
-    [Arguments("two lines back", "flowchart LR\nA -->|x| A\nA -->|y| A")]
     [Arguments("long names of commits", "gitGraph\ncommit id: \"a rather long name of a commit\"\ncommit id: \"another rather long name\"")]
     [Arguments("long tags", "gitGraph\ncommit tag: \"a-rather-long-tag-for-1.0\"\ncommit tag: \"a-rather-long-tag-for-1.1\"")]
     [Arguments("a state in two groups", "stateDiagram-v2\nstate X {\na --> b\n}\nstate Y {\na --> c\n}")]
-    [Arguments("a line back over the next part", "flowchart LR\nA -->|try again| A\nA --> B")]
     [Arguments("nine people", "journey\nsection S\nOne: 3: A, B, C, D, E\nTwo: 3: F, G, H, I")]
     public async Task What_the_library_puts_in_a_wrong_place_shows_as_text(string what, string text)
     {
@@ -38,6 +34,10 @@ public sealed class DiagramPlacesTests
     [Arguments("stateDiagram-v2\n[*] --> A\nstate G {\n[*] --> B\nB --> [*]\n}\nA --> G\nG --> [*]\nnote right of A : words")]
     [Arguments("flowchart TD\nsubgraph One\nA --> B\nsubgraph Two\nC\nend\nend\nB --> C\nC --> D")]
     [Arguments("flowchart LR\nA -->|x| A\nA --> B\nA --> C\nB --> D\nC --> D")]
+    [Arguments("flowchart TD\nA --> B --> C\nC --> A\nC <--> B")]
+    [Arguments("flowchart LR\nA -->|x| C\nB -->|x| C")]
+    [Arguments("flowchart LR\nA -->|x| A\nA -->|y| A")]
+    [Arguments("flowchart LR\nA -->|try again| A\nA --> B")]
     [Arguments("classDiagram\nnamespace N {\nclass A\nclass B\n}\nA --> B : has\nB --> C")]
     [Arguments("flowchart LR\nA --> |yes| B\nB -->  |no|C")]
     [Arguments("erDiagram\nCUSTOMER||--o{ORDER : places\nLONE\na[\"Some words\"]")]

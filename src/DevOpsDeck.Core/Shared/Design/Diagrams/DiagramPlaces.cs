@@ -80,7 +80,9 @@ internal sealed class DiagramPlaces
         {
             width += isMono ? 0.6
                 : rune.Value is >= ' ' and <= '~' ? Widths[rune.Value - ' '] / 100d
+                : rune.Value == 0xA0 ? Widths[0] / 100d
                 : rune.Value > 0x2E80 ? 1.2
+                : rune.Value is 0x2001 or 0x2003 ? 1
                 : System.Text.Rune.IsUpper(rune) ? 0.75 : 0.6;
         }
 

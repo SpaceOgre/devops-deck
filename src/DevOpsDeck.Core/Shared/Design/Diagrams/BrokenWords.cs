@@ -2,15 +2,15 @@ using System.Globalization;
 
 namespace DevOpsDeck.App.Shared.Design.Diagrams;
 
-/// <summary>Words of a sequence diagram, broken into lines.</summary>
+/// <summary>Words of a diagram whose parts the app places itself, broken into lines.</summary>
 /// <param name="Width">How wide the widest line is.</param>
-internal sealed record SequenceWords(IReadOnlyList<string> Lines, double Width)
+internal sealed record BrokenWords(IReadOnlyList<string> Lines, double Width)
 {
     /// <summary>
     /// Breaks words where the text does and where a line gets wider than <paramref name="most"/>: between two words, and in one
     /// only when it is too wide by itself.
     /// </summary>
-    public static SequenceWords Of(string words, double most, double size, bool isBold)
+    public static BrokenWords Of(string words, double most, double size, bool isBold)
     {
         var lines = DiagramText.Lines(words).SelectMany(l => Broken(l, most, size, isBold)).ToList();
 

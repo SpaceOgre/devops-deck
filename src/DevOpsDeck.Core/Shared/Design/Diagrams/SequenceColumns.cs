@@ -44,20 +44,20 @@ internal sealed class SequenceColumns
     public SequenceColumns(Sequence sequence, SequenceBars bars)
     {
         _sequence = sequence;
-        Names = [.. sequence.Actors.Select(a => SequenceWords.Of(a.Words, NameWidth, Normal, isBold: false))];
+        Names = [.. sequence.Actors.Select(a => BrokenWords.Of(a.Words, NameWidth, Normal, isBold: false))];
         Halves = [.. sequence.Actors.Zip(Names, (a, n) => Math.Max(80, n.Width + 28 + (a.IsPerson ? PersonWidth : 0)) / 2)];
         _at = new double[sequence.Actors.Count];
         _gaps = new double[Math.Max(0, _at.Length - 1)];
         _left = [.. _at.Select((_, i) => bars.Highest(i) < 0 ? 0 : HalfBar)];
         _right = [.. _at.Select((_, i) => bars.Highest(i) < 0 ? 0 : HalfBar * (1 + bars.Highest(i)))];
         Frames = SequenceFrame.In(sequence.Steps);
-        Titles = [.. sequence.Boxes.Select(b => SequenceWords.Of(b.Words, Wide, Normal, isBold: true))];
+        Titles = [.. sequence.Boxes.Select(b => BrokenWords.Of(b.Words, Wide, Normal, isBold: true))];
         Make();
     }
 
-    public IReadOnlyList<SequenceWords> Names { get; }
+    public IReadOnlyList<BrokenWords> Names { get; }
 
-    public IReadOnlyList<SequenceWords> Titles { get; }
+    public IReadOnlyList<BrokenWords> Titles { get; }
 
     /// <summary>Half as wide as each head.</summary>
     public IReadOnlyList<double> Halves { get; }
@@ -72,26 +72,26 @@ internal sealed class SequenceColumns
     public double this[int column] => _at[column];
 
     /// <summary>What a message says, and where the middle of it is; one to oneself starts there.</summary>
-    public (SequenceWords Words, double X) WordsOf(SequenceStep.Message message)
+    public (BrokenWords Words, double X) WordsOf(SequenceStep.Message message)
     {
         if (message.From == message.To)
         {
-            return (SequenceWords.Of(message.Words, Narrow, Small, isBold: false), _at[message.From] + _right[message.From] + Room);
+            return (BrokenWords.Of(message.Words, Narrow, Small, isBold: false), _at[message.From] + _right[message.From] + Room);
         }
 
         var (first, last) = Ends(message);
         var middle = (_at[first] + _at[last]) / 2;
         return Enumerable.Range(first, last - first)
             .Select(g => (From: _at[g] + After(message, g), To: _at[g + 1] - Before(message, g + 1)))
-            .Select(g => (Words: SequenceWords.Of(message.Words, g.To - g.From, Small, isBold: false), X: (g.From + g.To) / 2))
+            .Select(g => (Words: BrokenWords.Of(message.Words, g.To - g.From, Small, isBold: false), X: (g.From + g.To) / 2))
             .OrderBy(g => g.Words.Lines.Count).ThenBy(g => Math.Round(Math.Abs(g.X - middle))).ThenBy(g => Math.Abs(g.X - _at[message.From])).First();
     }
 
     /// <summary>What a note says, and its sides.</summary>
-    public (SequenceWords Words, double Left, double Right) BoxOf(SequenceStep.Note note)
+    public (BrokenWords Words, double Left, double Right) BoxOf(SequenceStep.Note note)
     {
         var span = _at[note.Last] - _at[note.First];
-        var words = SequenceWords.Of(note.Words, Math.Max(Narrow, span), Small, isBold: false);
+        var words = BrokenWords.Of(note.Words, Math.Max(Narrow, span), Small, isBold: false);
         var width = Math.Max(words.Width + (2 * Room), 50);
         if (note.Side == SequenceSide.Over)
         {
@@ -113,8 +113,8 @@ internal sealed class SequenceColumns
     }
 
     /// <summary>A heading of a block, broken to the room there is before the next line.</summary>
-    public SequenceWords HeadingOf(SequenceFrame frame, string words) =>
-        SequenceWords.Of(words, frame.First == frame.Last ? Narrow : RoomFor(frame), Normal, isBold: true);
+    public BrokenWords HeadingOf(SequenceFrame frame, string words) =>
+        BrokenWords.Of(words, frame.First == frame.Last ? Narrow : RoomFor(frame), Normal, isBold: true);
 
     /// <summary>How wide the name of a block's type is, in its corner.</summary>
     public static double TypeWidth(string type) => type == "rect" ? 0 : DiagramPlaces.WidthOf(type, Small, isBold: true) + 14;
@@ -181,7 +181,7 @@ internal sealed class SequenceColumns
             {
                 if (frame.First < frame.Last)
                 {
-                    var need = frame.Headings.Select(h => SequenceWords.Of(h, Narrow, Normal, isBold: true).Width).DefaultIfEmpty(0).Max();
+                    var need = frame.Headings.Select(h => BrokenWords.Of(h, Narrow, Normal, isBold: true).Width).DefaultIfEmpty(0).Max();
                     Grow(frame.First, need - RoomFor(frame));
                 }
 
@@ -232,7 +232,7 @@ internal sealed class SequenceColumns
         var (first, last) = Ends(message);
         var gap = Enumerable.Range(first, last - first).MaxBy(RoomAt);
         var shortest = message.Number is null ? Shortest : Math.Max(Shortest, (2 * HalfNumber(message)) + (3 * Head));
-        var need = Math.Max(shortest, SequenceWords.Of(message.Words, last - first == 1 ? Wide : Narrow, Small, isBold: false).Width);
+        var need = Math.Max(shortest, BrokenWords.Of(message.Words, last - first == 1 ? Wide : Narrow, Small, isBold: false).Width);
         Grow(gap, need + 0.5 - RoomAt(gap));
 
         double RoomAt(int g) => _gaps[g] - After(message, g) - Before(message, g + 1);

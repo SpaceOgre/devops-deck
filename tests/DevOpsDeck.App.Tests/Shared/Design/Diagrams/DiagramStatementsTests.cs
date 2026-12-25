@@ -28,7 +28,7 @@ public sealed class DiagramStatementsTests
             "B -. words .-> C", "B ----> C", "A <--> C", "C(Round)", "C([Stadium])", "C[[Sub]]", "C[(Base)]", "C((Circle))", "C(((Double)))",
             "C{Choice}", "C{{Hex}}", "C[/Lean/]", "C[\\Lean\\]", "C[/Trap\\]", "C[\\Trap/]", "C>Flag]", "C & D --> A", "B --> C & D",
             "subgraph S\nC\nend", "subgraph s1 [Title]\nC\nend", "subgraph \"Quoted title\"\nC\nend", "subgraph S\ndirection LR\nC --> D\nend",
-            "C[\"line<br>two\"]", "C:::red", "A --> A", "B --> A", "C-D[Dash]", "C[\"Quoted #35; text\"]", "B --> C --> D", "B-->C-->D & E",
+            "C[\"line<br>two\"]", "C:::red", "A --> A", "B --> A", "C-D[Dash]", "C.x[Dot]", "C[one\\ntwo]", "B --words--> C[x] --words--> D", "a/b --> B", "C[\"Quoted #35; text\"]", "B --> C --> D", "B-->C-->D & E",
             "subgraph one\nsubgraph two\nC\nend\nend\nA --> two"),
         .. Add(Sequence,
             "B-->>A: Reply", "B-xA: x3", "B--xA: x4", "B-)A: x5", "B--)A: x6", "B<<->>A: x7", "B<<-->>A: x8", "A->>A: self", "participant C",
@@ -108,7 +108,7 @@ public sealed class DiagramStatementsTests
     [
         .. Add(Flowchart,
             "B --o C", "B --x C", "C[\"`**bold** md`\"]", "C[**bold**]", "C[~~gone~~ text]", "C@{ shape: cyl }", "e1@--> C", "B e1@--> C",
-            "C[fa:fa-car Car]", "C[\"$$x^2$$\"]", "direction LR", "unknown words here", "C.x[Dot]", "end"),
+            "C[fa:fa-car Car]", "C[\"$$x^2$$\"]", "direction LR", "unknown words here", "end"),
         .. Add(Sequence,
             "unknown words", "deactivate B", "end", "autonumber 0", "autonumber on", "box Blue Team\nend", "destroy C", "create participant C", "rect rgb(1,2,3)\nA->>B: z", "else No", "A-|\\B: half",
             "participant C@{ \"type\" : \"queue\" }"),

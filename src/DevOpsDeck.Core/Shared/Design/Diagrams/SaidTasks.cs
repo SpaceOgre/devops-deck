@@ -19,7 +19,7 @@ internal sealed class SaidTasks : DiagramSaid
 
     public override bool Takes(Match statement)
     {
-        TakeTitle(statement);
+        TakeHeader(statement);
         if (statement.Groups["format"] is { Success: true } format)
         {
             _format = format.Value.Trim().Replace('Y', 'y').Replace('D', 'd');
