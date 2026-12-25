@@ -75,7 +75,7 @@ a `DialogEdit`, over the request's `MessageEdit`). Nobody's text is overwritten 
   and compares again. People only their text mentions are read by one identities request, for their names.
 - **Sent once** (`AdoHttp.PatchOverReadAsync`), also after a 429: once its wait is over, what was read is old. Without a clear
   answer the text is read: it is there (saved), it is as before, somebody else's is there, or it is not known. The app never
-  sends it again by itself. An answer with another text than was sent (but for white space at the ends) is said.
+  sends it again by itself. An answer with another text than was sent (but for white space at the ends) is said. White space at the very end is no change (`EditRules.SaysTheSame`).
 - **What was typed is never lost**: every failure opens the same dialog with it. A changed text whose dialog is closed, by
   Esc too, is kept in memory with its own images until the app closes; the notice has Discard, and the next Edit begins with
   it. An emptied box keeps the text from before. One without an Edit any more has Copy, again when the pane next reads it.

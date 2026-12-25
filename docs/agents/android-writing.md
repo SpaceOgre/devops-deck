@@ -152,7 +152,7 @@ second version of one here. One for others stays in the browser, as does everyth
 - **Who is told**: the line under the box names everybody whom the text that is sent mentions (`MarkdownMentions.FindPeople`), pasted ones too; one whose
   name is not known is "a person the app does not know". It stands before "Send again" too.
 - **`CommentScreen`** holds what the comment is on, never the text. The box stays where it is under a preview, so its cursor and place stay.
-- **The preview** is the app's `MarkdownView` with [its rules](markdown.md#markdown) and **asks for nothing**: a picture is [from the phone](#images) or a place, and a person or
+- **The preview** is the app's `MarkdownView` with [its rules](markdown.md#markdown) and **asks for nothing** but the pictures a changed comment had: any other is [from the phone](#images) or a place, and a person or
   item has a name only when the item's page knew it already.
 - **The keyboard** is asked to learn nothing (`Ui.Prose`; Android's "no personalised learning"), as in the
   search: a comment has names and plans of work in it, which must not come back as a suggestion in another app. It may still
@@ -169,8 +169,13 @@ second version of one here. One for others stays in the browser, as does everyth
 - **Saving** (`CommentEdit.SaveAsync`) is one tap: the text is stored, then the item's project (or that the pull request is still open) is read, then the comment, last, then the one request. With images the
   two reads come before the first upload too. When the comment says something else than the text the person saw, **nothing is sent**. The moment between that read and the request stays ([quirks.md](quirks.md)).
 - **Somebody was faster** (`EditOvertaken`): both texts are there. "Use theirs" puts the other in the box and keeps the person's own beneath, to bring back until it is saved; "Replace theirs with mine" keeps
-  the own one in the box. Neither sends: Save is a tap of its own and reads again. A choice counts only while its screen is open.
+  the own one in the box. Neither sends: Save is a tap of its own and reads again. A choice counts only while its screen is open. Android's back goes from the other text to the box.
+- **White space at the very end** is no change (`EditRules.SaysTheSame`): it alone cannot be saved, and the own text without it is there, not somebody else's.
 - **No clear answer**: the comment is read once. It says what was sent: saved. It says the old text: that is said, and only a tap sends again. An answer with another text than was sent is said too.
+  After such a try nothing says that "nothing was saved": the earlier one may have arrived.
+- **To give up what was typed**: "Remove my text" is the last on the screen whenever a text is kept (`CommentEdit.HasOwn`), also when nothing can be saved, and asks first. It sends nothing.
+- **An image waits for the comment** (`CommentEdit.WhyNoImageAsync`): it can be ready before the comment was read, as after a start under the picker. It comes into the text that was read, or is refused with
+  the reason when that cannot be read or changed, or is asked about. A screen that is closed before the read drops it.
 - **The kept text** is one of its own for each comment (`KeptFor.Edit`), with the text it was written from (`KeptEdit.From`), so another text there is asked about after a restart too. A begun change says "Go on editing";
   one whose comment is not in the list, or whose item is closed, has a line over the comment field (`OwnComments.NotInSight`).
 - **Who is told**: only people who are new in the text, and "may be". Not known is whether Azure DevOps tells anybody.
@@ -217,7 +222,8 @@ A comment on a **work item** can have images; one on a pull request stays text, 
 - **It leaves the list** by its own cross or with the comment, never because the text is empty: a text without words keeps its images, and each says that it is not in the text.
 - **The text** gets `![name](name.png)` on a line of its own at the cursor. The picker gives a photo's number for its name, so it is called `image-1`. Its row says its size and what becomes of it, and its cross takes both out. An undo of a keyboard brings back
   the line only, and then the screen says that no picture shows there.
-- **The preview** shows it from the phone (`CommentPictures`); any other picture is a place, and nothing is asked for.
+- **The preview** shows it from the phone (`CommentPictures`); any other picture is a place, and nothing is asked for. The one exception are the pictures
+  that a comment had when it was read to be changed: they are read as in the discussion, from the organisation's own host only. An address that was typed or pasted stays a place.
 - **Sending** (`CommentPage.UploadImagesAsync`): one tap sends the images that the text shows, one after the other, and then the text. Each is a write of its own with its own permit. The guard asks of
   the bytes themselves: one of the four formats, at most 20 MB, already without anything about itself (`ImageMetadata.Remove` changes nothing), and a name that ends as what it is.
 - **Never twice.** One counts as there only with the organisation's own address for exactly this file (`AttachmentAddress`). That is stored at once, so neither the next try nor the next start sends it again, also when the comment

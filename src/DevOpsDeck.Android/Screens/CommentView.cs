@@ -106,6 +106,7 @@ internal sealed partial class CommentView : ScreenView
 
     private void Draw()
     {
+        _beneath.Clear();
         _header.Child = Part("header", [_page.Name, _page.IsOnPullRequest ? null : _session.WorkItem(_page.Screen.Id).Shown], Header);
 
         // Kept texts may be read after the screen is there, and a sent one is gone.
@@ -474,7 +475,8 @@ internal sealed partial class CommentView : ScreenView
         {
             // The list has what the least box leaves, and a row or two at least: the screen scrolls when even that is too much.
             var hasList = _suggestions.Parent is not null;
-            var others = _body.DesiredSize.Height - _field.DesiredSize.Height - (hasList ? _suggestions.DesiredSize.Height : 0);
+            var others = _body.DesiredSize.Height - _field.DesiredSize.Height - (hasList ? _suggestions.DesiredSize.Height : 0)
+                - _beneath.Sum(b => b.DesiredSize.Height + _body.Spacing);
             var room = _scroll.Bounds.Height - others;
             var list = hasList ? Math.Min(_suggestions.Whole, Math.Max(_leastList, room - _leastBox)) : 0;
             if (hasList && (double.IsInfinity(_suggestions.MaxHeight) || Math.Abs(_suggestions.MaxHeight - list) >= 1))

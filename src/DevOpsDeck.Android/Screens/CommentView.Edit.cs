@@ -12,6 +12,9 @@ internal sealed partial class CommentView
     // Whether to remove the person's text is asked, in place of the button.
     private bool _asksToRemove;
 
+    // What stands under the button that saves: the box is as high as without it.
+    private readonly List<Control> _beneath = [];
+
     /// <summary>The comment can be typed in, or a new one is written.</summary>
     private bool CanType => _page.Edit is not { CanType: false };
 
@@ -97,6 +100,13 @@ internal sealed partial class CommentView
 
     // The last on the screen, so nothing moves when a text is begun. It is asked first: a finger may have meant the button above.
     private void AddRemove(CommentEdit edit, List<Control> parts)
+    {
+        var from = parts.Count;
+        AddRemoveParts(edit, parts);
+        _beneath.AddRange(parts.Skip(from));
+    }
+
+    private void AddRemoveParts(CommentEdit edit, List<Control> parts)
     {
         _asksToRemove &= edit.HasOwn && !_page.IsSending;
         if (!edit.HasOwn || _page.IsSending)

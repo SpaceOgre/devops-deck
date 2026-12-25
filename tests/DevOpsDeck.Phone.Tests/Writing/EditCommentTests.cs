@@ -880,6 +880,10 @@ public sealed class EditCommentTests
         page.Remove();
         await Assert.That(page.Edit.HasOwn).IsFalse();
         await Assert.That(page.CanSend).IsFalse();
+
+        // The box is empty and the comment is not: nothing is typed into that.
+        page.Write("A letter that came late");
+        await Assert.That(page.Text).IsEmpty();
         await Assert.That(Kept(phone, screen)).IsNull();
         wire.OnRead = null;
         page = await ReopenAsync(phone, screen);
