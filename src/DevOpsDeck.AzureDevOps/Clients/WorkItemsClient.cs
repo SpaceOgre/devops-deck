@@ -210,7 +210,37 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
             cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The query of a new comment: <c>format=markdown</c> (required by Add Work Item Comment 7.2-preview.4).</summary>
+    /// <summary>The path of one comment, where it is read and changed.</summary>
+    public static string CommentPath(string project, int id, int commentId) =>
+        $"{CommentsPath(project, id)}/{commentId.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>One comment as it is now, with its text and format (Comments - Get Comment).</summary>
+    public Task<WorkItemComment> GetCommentAsync(string project, int id, int commentId, CancellationToken cancellationToken = default) =>
+        _http.GetAsync(
+            CommentPath(project, id, commentId),
+            AdoJsonContext.Default.WorkItemComment,
+            apiVersion: CommentsApiVersion,
+            cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Changes a comment's text (Comments - Update Work Item Comment: <c>PATCH …/comments/{commentId}?format=markdown</c>, body
+    /// <see cref="CommentBody"/>). The format is the one sent, so only for a comment that is Markdown already. Takes no
+    /// version; never sent twice, and only the answer's status is read.
+    /// </summary>
+    public async Task UpdateCommentAsync(string project, int id, int commentId, string text, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        await EnsureOwnProjectAsync(id, cancellationToken).ConfigureAwait(false);
+        await _http.PatchOnceAsync(
+            CommentPath(project, id, commentId),
+            CommentBody(text),
+            AdoJsonContext.Default.WorkItemCommentCreate,
+            AddCommentQuery,
+            CommentsApiVersion,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The query of a new or changed comment: <c>format=markdown</c> (required by Add Work Item Comment 7.2-preview.4).</summary>
     public static AdoQuery AddCommentQuery => new() { { "format", "markdown" } };
 
     /// <summary>The body of a new comment: <c>{ "text": "…" }</c>.</summary>

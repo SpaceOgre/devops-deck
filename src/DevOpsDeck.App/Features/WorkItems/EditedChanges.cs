@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Tags;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
@@ -54,7 +55,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
     public EditedChanges Against(EditedItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var texts = Texts.Where(t => IsConverted(item, t.Key) || (!IsOnlyConverted(t.Key, t.Value) && !SameText(t.Value, item.TypedTextOf(t.Key))
+        var texts = Texts.Where(t => IsConverted(item, t.Key) || (!IsOnlyConverted(t.Key, t.Value) && !TextLines.AreSame(t.Value, item.TypedTextOf(t.Key))
             && !(IsBlank(t.Value) && IsBlank(item.TypedTextOf(t.Key))))).ToImmutableSortedDictionary();
         return this with
         {
@@ -89,7 +90,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
 
     /// <summary>Whether a text is a conversion's result with not a word typed in it.</summary>
     public bool IsOnlyConverted(string field, string text) =>
-        ConvertedFrom.TryGetValue(field, out var converted) && SameText(text, converted.Markdown);
+        ConvertedFrom.TryGetValue(field, out var converted) && TextLines.AreSame(text, converted.Markdown);
 
     /// <summary>Whether <paramref name="person"/> is who has <paramref name="item"/> now.</summary>
     public static bool IsAssignee(EditedItem item, StoryPerson person)
@@ -151,7 +152,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
                 continue;
             }
 
-            operations.Add(WorkItemsClient.FieldOperation(field, changes.IsConverted(item, field) ? Lines(text) : TextChanges.WithEndingsOf(text, item.TextOf(field))));
+            operations.Add(WorkItemsClient.FieldOperation(field, changes.IsConverted(item, field) ? TextLines.Unified(text) : TextLines.WithEndingsOf(text, item.TextOf(field))));
             operations.Add(WorkItemsClient.MarkdownOperation(field));
         }
 
@@ -172,14 +173,4 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
     }
 
     private static bool IsBlank(string text) => string.IsNullOrWhiteSpace(text);
-
-    /// <summary>Whether two texts are the same but for the way their lines end (a text box writes its own).</summary>
-    public static bool SameText(string a, string b) => string.Equals(Lines(a), Lines(b), StringComparison.Ordinal);
-
-    /// <summary><paramref name="text"/> with every line ended by a line feed. Only the two usual endings: other characters stay.</summary>
-    public static string Lines(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        return text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
-    }
 }

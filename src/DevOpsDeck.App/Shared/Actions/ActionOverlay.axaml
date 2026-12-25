@@ -22,7 +22,7 @@
                              OffersDraft="{Binding Drafting.IsOffered}"
                              SaveDraftCommand="{Binding Drafting.SaveCommand}"
                              DraftNote="{Binding Drafting.Note}"
-                             FootNote="{Binding Imaging.Images.CountText, FallbackValue={x:Null}}"
+                             FootNote="{Binding Editing.FootNote}"
                              Subject="{Binding PendingSubject}"
                              SubjectCode="{Binding PendingSubjectCode}"
                              Project="{Binding Pending.ShownProject, FallbackValue={x:Null}}"
@@ -67,6 +67,10 @@
                 <!-- A message that takes images: the button, the list and what went wrong. -->
                 <c:ConfirmDialog.UnderMessage>
                     <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding Imaging.Images, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                        <!-- An edit: why it was not saved, and the text somebody else put there meanwhile, above everything else about the message. -->
+                        <c:AttentionBox Status="{Binding Editing.Notice.Status, FallbackValue=Neutral}" Title="{Binding Editing.Notice.Title, FallbackValue={x:Null}}"
+                                        Detail="{Binding Editing.Notice.Detail, FallbackValue={x:Null}}" />
+                        <a:EditConflictView DataContext="{Binding Editing}" IsVisible="{Binding Conflict, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <img:TextImagesView DataContext="{Binding Imaging.Images}" />
                         <c:AttentionBox Status="Failed" Title="{Binding Imaging.Images.Failure.Title, FallbackValue={x:Null}}"
                                         Detail="{Binding Imaging.Images.Failure.Detail, FallbackValue={x:Null}}" />

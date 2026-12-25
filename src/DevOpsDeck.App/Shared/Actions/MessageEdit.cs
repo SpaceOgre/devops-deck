@@ -1,0 +1,274 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Edits;
+using DevOpsDeck.AzureDevOps;
+
+namespace DevOpsDeck.App.Shared.Actions;
+
+/// <summary>What an edit's dialog says beside the text: why it was not saved, or that an earlier text is back.</summary>
+/// <param name="Title">In a few words.</param>
+/// <param name="Detail">The rest, whole sentences.</param>
+/// <param name="IsFailure">Something did not go through.</param>
+public sealed record EditNotice(string Title, string Detail, bool IsFailure = true)
+{
+    public StatusKind Status => IsFailure ? StatusKind.Failed : StatusKind.Waiting;
+}
+
+/// <summary>The text there is another one than the edit began with.</summary>
+/// <param name="Theirs">What it says now, as it was read.</param>
+/// <param name="Detail">What that means for the edit, whole sentences.</param>
+public sealed record EditConflict(string Theirs, string Detail);
+
+/// <summary>
+/// One text that is in Azure DevOps and is being changed in a message dialog (<see cref="ActionComment.Edit"/>). Azure DevOps has no version to
+/// test for it, so <see cref="SendAsync"/> reads it again right before the one request that changes it, and sends nothing
+/// when it is another text than the edit began with. Never sends twice: after no answer it reads what is there. No Avalonia types.
+/// </summary>
+public sealed partial class MessageEdit : ObservableObject
+{
+    /// <summary>In the foot of a comment's edit.</summary>
+    public const string CommentNote = "Azure DevOps shows that it was edited.";
+
+    private const string NotSaved = "Not saved";
+
+    private readonly Func<CancellationToken, Task<TextRead>> _read;
+    private readonly Func<string, CancellationToken, Task> _send;
+
+    /// <param name="key">Which text of which organisation, project and person it is: what was typed is kept under it.</param>
+    /// <param name="began">The text as read for the edit.</param>
+    /// <param name="read">Reads it again.</param>
+    /// <param name="send">Changes it, with one request.</param>
+    public MessageEdit(string key, string began, Func<CancellationToken, Task<TextRead>> read, Func<string, CancellationToken, Task> send)
+    {
+        Key = key ?? throw new ArgumentNullException(nameof(key));
+        Began = began ?? throw new ArgumentNullException(nameof(began));
+        _read = read ?? throw new ArgumentNullException(nameof(read));
+        _send = send ?? throw new ArgumentNullException(nameof(send));
+    }
+
+    public string Key { get; }
+
+    /// <summary>What the person has seen of the text there, as it was read: what a read before the send must still give.</summary>
+    [ObservableProperty]
+    public partial string Began { get; private set; }
+
+    /// <summary>The most characters Azure DevOps takes; null: not said.</summary>
+    public int? MaxLength { get; init; }
+
+    /// <summary>In the dialog's foot, for a text without <see cref="MaxLength"/>.</summary>
+    public string? Note { get; init; }
+
+    /// <summary>Told the text as sent once Azure DevOps has it.</summary>
+    public Action<string>? Saved { get; init; }
+
+    /// <summary>Somebody's change that came first, until the person decides about it.</summary>
+    [ObservableProperty]
+    public partial EditConflict? Conflict { get; private set; }
+
+    [ObservableProperty]
+    public partial EditNotice? Notice { get; private set; }
+
+    /// <summary>It was deleted, or cannot be changed any more: why, and no save is possible.</summary>
+    [ObservableProperty]
+    public partial string? Closed { get; private set; }
+
+    /// <summary>Whether the connection is still the one the dialog was opened for; asked right before the request.</summary>
+    internal Func<bool> GoesOn { get; set; } = () => true;
+
+    /// <summary><paramref name="text"/> as it is sent: the lines nobody touched end as they did.</summary>
+    public string AsSent(string text) => TextLines.WithEndingsOf(text, Began);
+
+    /// <summary>Whether <paramref name="text"/> says something else than the text there.</summary>
+    public bool IsChanged(string text) => !TextLines.AreSame(text, Began);
+
+    /// <summary>Why <paramref name="text"/> cannot be saved now, a whole sentence; null when it can.</summary>
+    public string? Problem(string text) =>
+        Closed is not null ? "It can no longer be saved. Copy your text if you need it."
+        : Conflict is not null ? "Decide about the other text first."
+        : string.IsNullOrWhiteSpace(text) ? "An empty text is not sent."
+        : !IsChanged(text) ? "Nothing is changed yet."
+        : TooLong(AsSent(text));
+
+    /// <summary>For the dialog's foot: how long <paramref name="text"/> is of how much is allowed, else <see cref="Note"/>.</summary>
+    public string? FootNote(string text) =>
+        MaxLength is { } max ? $"{Number(AsSent(text).Length)} of {Number(max)} characters" : Note;
+
+    private string? TooLong(string sent) =>
+        MaxLength is { } max && sent.Length > max ? $"It is {Number(sent.Length)} characters long and can have {Number(max)}." : null;
+
+    private static string Number(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    // ---- Somebody else's change ----
+
+    /// <summary>Their text becomes the one the edit goes on from. The person's own text stays; saving compares again.</summary>
+    internal void TakeTheirs()
+    {
+        if (Conflict is { } conflict)
+        {
+            Began = conflict.Theirs;
+            (Conflict, Notice) = (null, null);
+        }
+    }
+
+    /// <summary>A text typed on <paramref name="began"/>, before the one just read, goes on: what changed since is said.</summary>
+    internal void Resume(string began)
+    {
+        if (string.Equals(began, Began, StringComparison.Ordinal))
+        {
+            Notice = new("Your text from before is back", "It was not saved then.", IsFailure: false);
+            return;
+        }
+
+        var theirs = Began;
+        Began = began;
+        Conflict = new(theirs, "Your text from before is back in the box, and the text there was changed since. Nothing is saved yet.");
+    }
+
+    /// <summary>A list shows another text, or none: reads it, and says what is so. Never closes the dialog or touches what is typed.</summary>
+    /// <param name="isOpen">Whether the dialog still waits for the person; asked after the read.</param>
+    internal async Task LookAsync(Func<bool> isOpen)
+    {
+        var began = Began;
+        var now = await _read(CancellationToken.None);
+        if (!isOpen() || Conflict is not null || Closed is not null || began != Began)
+        {
+            return;
+        }
+
+        // Compared with no text of the person's: also a change to just what they typed is worth knowing.
+        _ = EditRules.Compare(now, Began, Began) switch
+        {
+            EditIsBehind behind => Behind(behind, "Your text is still in the box, and nothing is saved yet.").Message,
+            TextGone gone => Close(gone.Reason).Message,
+            TextLocked locked => Close(locked.Reason).Message,
+            EditCanGo or EditIsThere or TextNotRead => null, // it is read again before the send
+        };
+    }
+
+    // ---- Sending ----
+
+    /// <summary>Throws unless the text there is still the one the edit began with; for what is uploaded before the text.</summary>
+    internal async Task EnsureUnchangedAsync(CancellationToken cancellationToken) => _ = await CanGoAsync(Began, cancellationToken);
+
+    /// <summary>
+    /// Changes the text, once. Returns when Azure DevOps has it; in every other case it throws, with
+    /// <see cref="Conflict"/>, <see cref="Notice"/> or <see cref="Closed"/> saying why.
+    /// </summary>
+    internal async Task SendAsync(string text, CancellationToken cancellationToken)
+    {
+        Notice = null;
+        var sent = AsSent(text);
+        if (string.IsNullOrWhiteSpace(sent) || TooLong(sent) is not null)
+        {
+            // Too long only now: the addresses of its images are longer than their names.
+            throw Fail(NotSaved, TooLong(sent) ?? "An empty text is not sent.", null, beforeWrite: true);
+        }
+
+        if (await CanGoAsync(sent, cancellationToken))
+        {
+            try
+            {
+                await _send(sent, cancellationToken);
+            }
+            catch (AdoApiException ex) when (ex.WriteWasAccepted)
+            {
+                // Taken; only its answer could not be read.
+            }
+            catch (AdoApiException ex) when (!ex.WriteMayHaveArrived)
+            {
+                throw Fail(NotSaved, $"Azure DevOps did not take the text. {ex.Message}", ex);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                await LookAfterNoAnswerAsync(sent, ex);
+            }
+        }
+
+        Saved?.Invoke(sent);
+    }
+
+    // True: send it. False: it is there already.
+    private async Task<bool> CanGoAsync(string sent, CancellationToken cancellationToken) =>
+        EditRules.Compare(await _read(cancellationToken), Began, sent) switch
+        {
+            EditCanGo when !GoesOn() => throw new ActionFailedException("The connection changed, so nothing was sent.") { IsBeforeWrite = true },
+            EditCanGo => true,
+            EditIsThere => false,
+            EditIsBehind behind => throw Behind(behind, "Nothing was saved. Your text is still in the box."),
+            TextGone gone => throw Close(gone.Reason),
+            TextLocked locked => throw Close(locked.Reason),
+            TextNotRead unread => throw Fail(NotSaved, $"What the text says now could not be read, so nothing was sent. {unread.Reason}", null, beforeWrite: true),
+        };
+
+    // Returns when the text is there. The request may still arrive after this read: that is said, and nothing is sent again.
+    private async Task LookAfterNoAnswerAsync(string sent, Exception ex)
+    {
+        var failure = EditRules.Compare(await _read(CancellationToken.None), Began, sent) switch
+        {
+            EditIsThere => null,
+            EditCanGo => Fail("There was no clear answer", "Azure DevOps still has the old text. Yours was not sent again: it may arrive late, or Save sends it.", ex),
+            EditIsBehind behind => Lost(Behind(behind, "There was no clear answer to your save, and the text there is now neither the old one nor yours. Your text is still in the box.")),
+            TextGone gone => Lost(Close(gone.Reason)),
+            TextLocked locked => Lost(Close(locked.Reason)),
+            TextNotRead unread => Fail("Not known whether it was saved", $"There was no clear answer, and the text could not be read again. {unread.Reason} Your text is still here, and Save first reads what is there.", ex),
+        };
+        if (failure is not null)
+        {
+            throw failure;
+        }
+
+        // The request went out, so it never counts as "not sent".
+        ActionFailedException Lost(ActionNotSentException said) => new(said.Message, ex) { ReadAgain = true };
+    }
+
+    private ActionNotSentException Behind(EditIsBehind behind, string detail)
+    {
+        Conflict = new(behind.Theirs, detail);
+        return new ActionNotSentException($"The text was changed meanwhile. {detail}");
+    }
+
+    private ActionNotSentException Close(string reason)
+    {
+        Closed = reason;
+        Notice = new("It cannot be saved any more", $"{reason} Your text is still in the box, to copy.");
+        return new ActionNotSentException($"{NotSaved}: {reason}");
+    }
+
+    private ActionFailedException Fail(string title, string detail, Exception? inner, bool beforeWrite = false)
+    {
+        Notice = new(title, detail);
+        var message = $"{title}: {detail}";
+        return inner is null
+            ? new ActionFailedException(message) { IsBeforeWrite = beforeWrite }
+            : new ActionFailedException(message, inner) { ReadAgain = inner is not AdoApiException { WriteMayHaveArrived: false } };
+    }
+
+    /// <summary>A failure nothing else explained, or more to say about one.</summary>
+    internal void Say(string? more)
+    {
+        Notice = Notice is { } notice ? notice with { Detail = $"{notice.Detail} {more}".TrimEnd() }
+            : Conflict is null ? new(NotSaved, $"It failed unexpectedly. Your text is still here. {more}".TrimEnd())
+            : null;
+    }
+
+    /// <summary>The dialog's request: a message that begins with the text there and is saved instead of sent.</summary>
+    /// <param name="title">The dialog's title.</param>
+    /// <param name="consequence">What saving does, whole sentences.</param>
+    /// <param name="request">The request for a text as sent.</param>
+    /// <param name="subject">What it is about.</param>
+    /// <param name="label">Above the box.</param>
+    /// <param name="success">What the notice says once it is saved.</param>
+    public ActionRequest Request(string title, string consequence, Func<string, WriteRequest> request, string subject, string label, string success)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var action = ActionRequest.ForWriteWithMessage(
+            title, consequence, text => request(AsSent(text)), subject, "Save", label, "Markdown works; Enter starts a new line, Ctrl+Enter saves.", SendAsync);
+        return action with
+        {
+            Comment = action.Comment! with { Edit = this },
+            SendingMessage = "Saving…",
+            SuccessMessage = success,
+        };
+    }
+}

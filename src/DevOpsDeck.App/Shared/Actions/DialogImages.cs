@@ -73,7 +73,7 @@ public sealed partial class DialogImages : ObservableObject
             return await ask();
         }
 
-        var images = new TextImages(target, ImageWords.Comment, () => _pipeline.Comment, text => _pipeline.Comment = text) { Pick = Pick };
+        var images = new TextImages(target, action.Comment.Edit is null ? ImageWords.Comment : ImageWords.Edit, () => _pipeline.Comment, text => _pipeline.Comment = text) { Pick = Pick };
         images.Changed += OnChanged;
         Images = images;
         (_asksAgain, _cameBack, _closedWith) = (false, false, null);
@@ -92,6 +92,7 @@ public sealed partial class DialogImages : ObservableObject
                 _pipeline.ReportSuccess($"It was not sent. {kept}");
             }
 
+            _pipeline.Editing.Ended(outcome, images);
             return outcome;
         }
         finally
@@ -102,6 +103,9 @@ public sealed partial class DialogImages : ObservableObject
             _cameBack = false;
         }
     }
+
+    /// <summary>The same dialog opens again with everything in it: what was confirmed did not go through.</summary>
+    internal void ComeBack() => _asksAgain = true;
 
     /// <summary>What the dialog that opens starts with: the text it had when it comes back, else null.</summary>
     internal DraftText? TakeAgain()
@@ -201,5 +205,6 @@ public sealed partial class DialogImages : ObservableObject
     {
         _pipeline.Drafting.Say(null);
         _pipeline.WarningChanged();
+        _pipeline.Editing.Changed();
     }
 }

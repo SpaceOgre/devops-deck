@@ -402,7 +402,7 @@ public sealed class BuildClient(AdoHttp http, Guid ownProjectId = default)
             StagePath(project, buildId, stageRefName),
             RetryStage(allJobs),
             AdoJsonContext.Default.UpdateStageParameters,
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
     /// <summary>The path of the runs list.</summary>
     public static string BuildsPath(string project) => $"{AdoPath.Segment(project)}/_apis/build/builds";

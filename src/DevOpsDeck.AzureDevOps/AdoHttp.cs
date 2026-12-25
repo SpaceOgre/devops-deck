@@ -363,12 +363,14 @@ public sealed class AdoHttp
         string path,
         TBody body,
         JsonTypeInfo<TBody> bodyType,
+        AdoQuery? query = null,
+        string? apiVersion = null,
         CancellationToken cancellationToken = default) =>
         SendAsync(
             HttpMethod.Patch,
             path,
-            null,
-            null,
+            query,
+            apiVersion,
             JsonBody(body, bodyType, JsonMediaType),
             (message, requestPath, ct) => ReadAsync<object>(message, null, requestPath, ct),
             JsonMediaType,

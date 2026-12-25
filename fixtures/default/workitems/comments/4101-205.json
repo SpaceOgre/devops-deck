@@ -1,0 +1,16 @@
+{
+  "workItemId": 4101,
+  "commentId": 205,
+  "version": 1,
+  "text": "Notes from the call with finance:\n\n1. The ledger wants **one file per month**, not per customer.\n\n2. Credit notes go in the same file with a negative amount.\n\n3. The file name keeps the month: `invoices-2026-11.csv`.\n\n> They import on the second working day of the month, so the export must be ready by then.\n\nOpen questions: rounding of currencies without decimals (JPY), and whether cancelled invoices are listed. I will ask @<5A3C1E00-0000-4000-8000-000000000011> on Monday and update the acceptance criteria.",
+  "createdBy": {
+    "displayName": "Alex Example",
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "uniqueName": "alex.example@example.test"
+  },
+  "createdDate": "2026-12-14T08:55:00Z",
+  "modifiedDate": "2026-12-14T08:55:00Z",
+  "isDeleted": false,
+  "format": "markdown"
+}

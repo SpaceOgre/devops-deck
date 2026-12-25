@@ -22,6 +22,8 @@ from make_workitem_environments import LINKS
 ROOT = Path(__file__).resolve().parents[2] / "fixtures" / "default"
 WORKITEMS = ROOT / "workitems"
 COMMENTS = WORKITEMS / "comments"
+# Comments of the signed-in person that can be edited: each has an answer of its own.
+OWN_COMMENTS = {4101: (205,)}
 MANIFEST = ROOT / "manifest.json"
 PROJECT = "Sample Project"
 OTHER_PROJECT = "Billing Engine"
@@ -307,6 +309,10 @@ def details(batch):
     return {"count": len(value), "value": value}
 
 
+def comment_id(own):
+    return own.get("id") or own["commentId"]
+
+
 def write_json(path, data):
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
@@ -322,6 +328,10 @@ def write_manifest(projects, with_comments):
             continue
         lines.append(f'    {{ "path": "{PROJECT}/_apis/wit/workItems/{item}/comments", "file": "{file}" }},')
         lines.append(f'    {{ "method": "POST", "path": "{PROJECT}/_apis/wit/workItems/{item}/comments", "file": "workitems/comment-added.json" }},')
+        # An own comment, read alone and changed.
+        for comment in OWN_COMMENTS.get(item, ()):
+            for method in ("", '"method": "PATCH", '):
+                lines.append(f'    {{ {method}"path": "{PROJECT}/_apis/wit/workItems/{item}/comments/{comment}", "file": "workitems/comments/{item}-{comment}.json" }},')
     # A tag change reads the item's tags and revision again, then patches.
     for item in sorted(TAGS):
         lines.append(f'    {{ "method": "POST", "path": "_apis/wit/workitemsbatch", "body": ["\\"ids\\":[{item}]", "System.Tags"], "file": "workitems/tags/{item}.json" }},')
@@ -359,6 +369,9 @@ def main():
     for item, items in all_comments.items():
         total = 58 if item == 4112 else len(items)
         write_json(COMMENTS / f"{item}.json", {"totalCount": total, "count": len(items), "comments": items})
+        for own in items:
+            if comment_id(own) in OWN_COMMENTS.get(item, ()):
+                write_json(COMMENTS / f"{item}-{comment_id(own)}.json", own)
     write_json(COMMENTS / "none.json", {"totalCount": 0, "count": 0, "comments": []})
     added = comment(299, "alex", "2026-12-14T09:30:00Z", "Added.", "markdown")
     added["workItemId"] = 4101

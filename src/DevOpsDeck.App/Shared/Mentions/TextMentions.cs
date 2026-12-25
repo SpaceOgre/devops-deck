@@ -102,13 +102,12 @@ public sealed class TextMentions
     /// <param name="own">The work item the text belongs to, which is no link to another; 0 for a new one.</param>
     public string? NewlyNamed(string before, string after, int own)
     {
-        if (PeopleIn(before) is not { } named || PeopleIn(after) is not { } names)
+        if (NewPeople(before, after) is not { } added)
         {
             return Unread;
         }
 
         List<string> said = [];
-        List<Guid> people = [.. names.Except(named)];
         List<int> items;
         try
         {
@@ -119,15 +118,8 @@ public sealed class TextMentions
             return Unread;
         }
 
-        if (people.Count > 0)
+        if (added.Count > 0)
         {
-            var known = people.Where(id => NameOf(id) is not null).ToList();
-            List<string> added = [.. known.Select(id => NameAmong(id, [.. named, .. names])!)];
-            if (people.Count - known.Count is > 0 and var others)
-            {
-                added.Add($"{(others == 1 ? "a person" : $"{others.ToString(CultureInfo.InvariantCulture)} people")} known only by id");
-            }
-
             said.Add($"Mentions {WordText.Join(added)}.");
         }
 
@@ -138,6 +130,28 @@ public sealed class TextMentions
         }
 
         return said.Count == 0 ? null : string.Join(' ', said);
+    }
+
+    /// <summary>
+    /// The people <paramref name="after"/> mentions and <paramref name="before"/> does not, both as sent, in words; null when that
+    /// could not be read.
+    /// </summary>
+    public IReadOnlyList<string>? NewPeople(string before, string after)
+    {
+        if (PeopleIn(before) is not { } named || PeopleIn(after) is not { } names)
+        {
+            return null;
+        }
+
+        List<Guid> people = [.. names.Except(named)];
+        var known = people.Where(id => NameOf(id) is not null).ToList();
+        List<string> added = [.. known.Select(id => NameAmong(id, [.. named, .. names])!)];
+        if (people.Count - known.Count is > 0 and var others)
+        {
+            added.Add($"{(others == 1 ? "a person" : $"{others.ToString(CultureInfo.InvariantCulture)} people")} known only by id");
+        }
+
+        return added;
     }
 
     // Several of one name, whichever of the texts names them, are told apart by how they sign in.

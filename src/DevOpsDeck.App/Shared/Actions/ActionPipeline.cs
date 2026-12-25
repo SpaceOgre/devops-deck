@@ -61,7 +61,7 @@ public sealed partial class ActionPipeline : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PendingDetails), nameof(IsPreviewEmpty), nameof(PreviewMarkdown))]
-    [NotifyPropertyChangedFor(nameof(PendingRequestText), nameof(PendingShowsRequest), nameof(PendingMentionsText))]
+    [NotifyPropertyChangedFor(nameof(PendingRequestText), nameof(PendingShowsRequest), nameof(PendingMentionsText), nameof(PendingReadyText))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     public partial string Comment { get; set; } = string.Empty;
 
@@ -219,6 +219,9 @@ public sealed partial class ActionPipeline : ObservableObject
     /// <summary>The images of the message shown.</summary>
     public DialogImages Imaging => field ??= new DialogImages(this);
 
+    /// <summary>The text of Azure DevOps the message shown changes.</summary>
+    public DialogEdit Editing => field ??= new DialogEdit(this);
+
     /// <summary>"Save as draft" of the dialog shown.</summary>
     public DialogDraft Drafting => field ??= new DialogDraft(this);
 
@@ -235,7 +238,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public string? TypedNameLabel => PendingRequiredName is { } name ? $"Type {name} to confirm" : null;
 
     /// <summary>What must happen before Confirm enables (the dry run, the name), or null when it is enabled.</summary>
-    public string? PendingReadyText => Pending?.Form?.ReadyText
+    public string? PendingReadyText => Pending?.Form?.ReadyText ?? Editing.Problem
         ?? (NameTyped() ? null : TypedNames.Ask(Pending?.Form?.RequiredNameOf ?? Pending?.RequiredNameOf ?? "environment", PendingRequiredName!));
 
     /// <summary>Whether <paramref name="typed"/> is <paramref name="name"/> (<see cref="TypedNames.Is"/>).</summary>
@@ -248,7 +251,7 @@ public sealed partial class ActionPipeline : ObservableObject
 
     /// <summary>Whether Confirm can be pressed: a dialog is shown, and a message it requires is typed.</summary>
     public bool CanConfirm => Pending is { } pending && RemovedProject.Of(pending) is null
-        && (pending.Comment?.Accepts(Comment) ?? true) && Imaging.Images?.Problem is null
+        && (pending.Comment?.Accepts(Comment) ?? true) && Imaging.Images?.Problem is null && Editing.Problem is null
         && (pending.Form is not { } form ? NameTyped()
             : form is { ReviewText: not null, IsReviewing: false } ? form.Problem is null : form.IsReady && NameTyped());
 
@@ -276,7 +279,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public string? PendingSubjectCode => Pending?.SubjectCode;
 
     /// <summary>Who the message mentions as it would be sent, in words (<see cref="MentionSession.InWords"/>), or null when nobody.</summary>
-    public string? PendingMentionsText => Mentions?.InWords;
+    public string? PendingMentionsText => Editing.IsOpen ? Editing.MentionsText : Mentions?.InWords;
 
     public bool IsBusy => Pending is not null || IsSending;
 
@@ -446,12 +449,12 @@ public sealed partial class ActionPipeline : ObservableObject
             _decision = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             Mentions = null;
             Comment = string.Empty;
-            Mentions = action.Comment?.Mentions is { } lookup ? new MentionSession(lookup) : null;
+            Mentions = Editing.Open(action.Comment) ?? (action.Comment?.Mentions is { } lookup ? new MentionSession(lookup) : null);
             Mentions?.Draft.Marked += OnMentionMarked;
             PreviewMentions = Mentions is { } session
                 ? new ChosenMentions(session.Draft, action.Comment!.PreviewMentions)
                 : action.Comment?.PreviewMentions;
-            Drafting.Open(action.Comment?.Draft, Imaging.TakeAgain());
+            Drafting.Open(action.Comment?.Draft, Imaging.TakeAgain() ?? Editing.Begin());
             TypedName = string.Empty;
             IsPreviewing = false;
             Watch(action.Form);
@@ -503,7 +506,7 @@ public sealed partial class ActionPipeline : ObservableObject
         IsSending = true;
         try
         {
-            await Imaging.SendAsync(action, sentComment, cancellationToken);
+            await Editing.SendAsync(action, sentComment, cancellationToken);
             wrote?.Invoke(null);
             var done = action.Form?.SuccessMessage ?? action.SuccessMessage ?? "Done.";
             var followUp = action.Undo is { } undo ? UndoOf(undo, action.UndoBlocked, action.Connection) with { Done = done } : action.Form?.FollowUp;
@@ -669,7 +672,7 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     /// <summary>Completes when the pending form's dry run, if one runs, has ended (screenshots wait for it).</summary>
-    public Task WhenFormIdleAsync() => Drafting.Ending is { IsCompleted: false } ending ? ending : Pending?.Form?.WhenCheckedAsync() ?? Imaging.Adding ?? Mentions?.Suggestions.WhenLoadedAsync() ?? Task.CompletedTask;
+    public Task WhenFormIdleAsync() => Drafting.Ending is { IsCompleted: false } ending ? ending : Pending?.Form?.WhenCheckedAsync() ?? Imaging.Adding ?? Editing.Looking ?? Mentions?.Suggestions.WhenLoadedAsync() ?? Task.CompletedTask;
 
     /// <summary>
     /// Told a write's name (or its <see cref="ActionRequest.ScopeKey"/>) and its project before it is sent; what it returns is told how it ended (<c>TokenAccess.Track</c>: which

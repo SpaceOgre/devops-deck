@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Features.WorkItems;
@@ -71,7 +72,7 @@ public sealed record OtherChange(string Field, string Name, string Before, strin
             {
                 var text = TextChanges.Between(PlainOf(before, field, old), PlainOf(now, field, value));
                 var after = reformatted ? $"{(text.Lines.Count == 0 ? "The words are the same" : text.Summary)}; its formatting changed"
-                    : text.Lines.Count == 0 && !EditedChanges.SameText(old, value) ? "The words are the same; its formatting, a link or an image changed"
+                    : text.Lines.Count == 0 && !TextLines.AreSame(old, value) ? "The words are the same; its formatting, a link or an image changed"
                     : text.Summary;
                 changes.Add(new OtherChange(field, name, string.Empty, after, text.Lines) { Texts = (old, value) });
             }
