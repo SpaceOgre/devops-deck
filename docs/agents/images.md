@@ -32,7 +32,7 @@ are shown is in [Markdown](markdown.md#markdown).
 | Part | What it does |
 |---|---|
 | `PrepareImage`, `ImageFormats`, `ImageHeader`, `ImageMetadata`, `ImagePlaces`, `TextImage` (Core, shared with the phone) | A file checked by its content (PNG, JPEG, GIF, WebP; never SVG), at most 20 MB and 70 million pixels (read from its header, nothing is decoded), an ASCII name the text does not use yet, not even in a line without its image (`image-1.png` for a screenshot), what is in it taken out; where a text shows an image |
-| `ImageTarget` | Where a text's images go: the request the dialog shows and the upload that sends it. A new place (the wiki) is a new builder here |
+| `ImageTarget` | Where a text's images go: the request the dialog shows and the upload that sends it. `ForWiki` puts them among [the wiki's own](wiki.md#pictures-new-pages-access). A new place is a new builder here |
 | `TextImages` | One text's list, at most ten: add, remove, count, what a dialog says, the uploads and what failed. No Avalonia type |
 | `LocalImages` | The preview's images, from memory. Every other image stays a placeholder and nothing is requested |
 | `UprightPicture` | Turns a photo stored lying for the preview and the small picture: the app's decoder does not. One already sent still shows lying in the app |

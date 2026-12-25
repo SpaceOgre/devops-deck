@@ -5,6 +5,7 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
@@ -26,6 +27,15 @@ public interface IWikiPageHost
 
     /// <summary>A page was read, with the level below it.</summary>
     void PageRead(WikiPlace place, WikiPageRead page);
+
+    /// <summary>Whether <paramref name="place"/> can be written in from here.</summary>
+    ActionAvailability CanWrite(WikiPlace place);
+
+    /// <summary>Opens the page to be written in, on the Wiki page.</summary>
+    Task EditAsync(WikiShown page);
+
+    /// <summary>Asks for a new page below <paramref name="page"/>.</summary>
+    Task NewSubPageAsync(WikiShown page);
 }
 
 /// <summary>One line of "On this page".</summary>
@@ -47,6 +57,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     private readonly BoundActions<WikiShown> _bound;
     private readonly WorkItemMentions _mentions = new();
     private readonly DescriptionImages _images;
+    private readonly ConnectionWikiDrafts _drafts;
     private WikiPictures? _pictures;
     private string? _anchor;
     private int? _waiting;
@@ -57,7 +68,15 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _pages = WikiPages.For(host.Connection, services.Sync.Time);
         _images = new DescriptionImages(host.Connection.Http, services.AnonymousHttp, services.Time);
+        _drafts = services.WikiDrafts.For(host.Connection.CacheKey);
         _bound = new BoundActions<WikiShown>(services.Actions, () => Shown, connection: () => _host.Connection);
+        EditAction = _bound.Add(WikiActions.Edit, page => host.CanWrite(page.Place), page => StartAsync(host.EditAsync(page)));
+        NewSubPageAction = _bound.Add(WikiActions.NewSubPage, page => host.CanWrite(page.Place), page => StartAsync(host.NewSubPageAsync(page)));
+        DiscardAction = _bound.Add(
+            WikiActions.Discard,
+            _ => Draft is null ? ActionAvailability.Unavailable("There is no text of yours here that is not saved.") : ActionAvailability.Available,
+            page => WikiEditing.Discard(_drafts, WikiEditing.KeyOf(host.Connection, page.Place, page.Page.Path)));
+        RearrangeAction = _bound.Add(WikiActions.Rearrange, null, page => WikiActions.OpenPage(_host.Connection, page, _services.Launcher) with { Name = WikiActions.Rearrange.Name });
         OpenAction = _bound.Add(WikiActions.Open, null, page => WikiActions.OpenPage(_host.Connection, page, _services.Launcher));
         CopyLinkAction = _bound.Add(WikiActions.CopyLink, null, page => WikiActions.CopyPageLink(_host.Connection, page, _services.Clipboard));
         CopyPathAction = _bound.Add(WikiActions.CopyPath, null, page => WikiActions.CopyPagePath(page, _services.Clipboard));
@@ -65,6 +84,15 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         OpenLinkInBrowserCommand = new AsyncRelayCommand<Uri?>(OpenLinkInBrowserAsync);
         OpenMentionCommand = new AsyncRelayCommand<MarkdownMention?>(OpenMentionAsync);
         OpenMentionInBrowserCommand = new AsyncRelayCommand<MarkdownMention?>(OpenMentionInBrowserAsync);
+        _drafts.Changed += OnDraftsChanged;
+        _pages.PageChanged += OnPageChanged;
+    }
+
+    // It shows its own dialogs and says itself what goes wrong.
+    private static async Task<ActionRequest?> StartAsync(Task work)
+    {
+        await work;
+        return null;
     }
 
     /// <summary>Raised when another page's text is shown: the view begins at its top.</summary>
@@ -78,7 +106,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     /// <summary>The page the pane is about, also while it is read; null: none.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPage), nameof(Title), nameof(Above), nameof(Where), nameof(More), nameof(WebAddress))]
+    [NotifyPropertyChangedFor(nameof(HasPage), nameof(Title), nameof(Above), nameof(Where), nameof(More), nameof(WebAddress), nameof(UnsavedTitle), nameof(UnsavedDetail), nameof(CanDiscard))]
     public partial WikiShown? Shown { get; private set; }
 
     /// <summary>The page as read; null until then.</summary>
@@ -133,7 +161,26 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     /// <summary>Whether the page was read and has no text.</summary>
     public bool IsEmpty => Read is { } read && string.IsNullOrWhiteSpace(read.Content);
 
-    public IReadOnlyList<MenuEntry> More => Shown is null ? [] : [MenuEntry.For(CopyPathAction), MenuEntry.For(OpenAction)];
+    public IReadOnlyList<MenuEntry> More => Shown is null ? [] :
+    [
+        MenuEntry.For(CopyPathAction),
+        .. Draft is null ? Array.Empty<MenuEntry>() : [MenuEntry.For(DiscardAction)],
+        MenuEntry.For(RearrangeAction) with { StartsGroup = true },
+        MenuEntry.For(OpenAction),
+    ];
+
+    // The text on this computer that was not saved, or null.
+    private WikiDraft? Draft => Shown is { } shown ? _drafts.Find(WikiEditing.KeyOf(_host.Connection, shown.Place, shown.Page.Path)) : null;
+
+    /// <summary>Whether the page was written here and never saved: there is none to read.</summary>
+    private bool IsOnlyHere => Draft is { IsNew: true } && Shown is { } shown && _pages.HasPage(shown.Place, shown.Page.Path) != true;
+
+    /// <summary>Said over the page while a text of it is not saved; null: none.</summary>
+    public string? UnsavedTitle => Draft is null ? null : IsOnlyHere ? "This page is not in the wiki yet" : "You have changes here that are not saved";
+
+    public string? UnsavedDetail => Draft is null ? null : "They are kept on this computer only. Edit goes on with them.";
+
+    public bool CanDiscard => Draft is not null;
 
     public IMarkdownMentions Mentions => _mentions;
 
@@ -148,6 +195,16 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     /// <summary>The people it names.</summary>
     public SelectionLoad PeopleLoad { get; } = new();
+
+    public BoundAction EditAction { get; }
+
+    public BoundAction NewSubPageAction { get; }
+
+    /// <summary>Deletes the text kept here.</summary>
+    public BoundAction DiscardAction { get; }
+
+    /// <summary>The browser, for what the app does not do.</summary>
+    public BoundAction RearrangeAction { get; }
 
     public BoundAction OpenAction { get; }
 
@@ -194,6 +251,26 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         Shown = new WikiShown(place, page);
         _bound.Refresh();
         Load(again: false);
+    }
+
+    /// <summary>Whether it can be written in may be another than before.</summary>
+    internal void RefreshActions() => _bound.Refresh();
+
+    private void OnDraftsChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(UnsavedTitle));
+        OnPropertyChanged(nameof(UnsavedDetail));
+        OnPropertyChanged(nameof(CanDiscard));
+        OnPropertyChanged(nameof(More));
+        _bound.Refresh();
+    }
+
+    private void OnPageChanged(object? sender, WikiPageChanged e)
+    {
+        if (Shown is { } shown && shown.Place.Id == e.Place.Id && shown.Page.Path == e.Path)
+        {
+            Load(again: false);
+        }
     }
 
     /// <summary>Scrolls to the heading <paramref name="anchor"/> names, now or once the text is there.</summary>
@@ -279,6 +356,8 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     public void Dispose()
     {
+        _drafts.Changed -= OnDraftsChanged;
+        _pages.PageChanged -= OnPageChanged;
         Watch(null);
         foreach (var load in AllLoads)
         {
@@ -304,6 +383,11 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     private void Load(bool again)
     {
+        if (IsOnlyHere)
+        {
+            return;
+        }
+
         var (place, page) = Shown!;
         var old = Read is null ? _pages.Page(place, page.Path) : null;
         WikiDocument? oldText = null;
@@ -343,21 +427,21 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     {
         var connection = _host.Connection;
         var web = new WikiShown(place, read.Page).WebAddress(connection).AbsoluteUri;
-        return Task.Run(() => ReadText(read, web, p => WikiAddress.Page(connection, place.Wiki.Name, p, place.Branch)?.AbsoluteUri), cancellationToken);
+        return Task.Run(() => ReadText(read.Content, read.SubPages, web, p => WikiAddress.Page(connection, place.Wiki.Name, p, place.Branch)?.AbsoluteUri), cancellationToken);
     }
 
     // A text that cannot be read for its headings is shown as it is: the view then says so itself.
-    private static WikiDocument ReadText(WikiPageRead read, string web, Func<string, string?> addressOf)
+    internal static WikiDocument ReadText(string content, IReadOnlyList<WikiPageRef> subPages, string web, Func<string, string?> addressOf)
     {
         try
         {
-            return WikiText.Read(read.Content, web, read.SubPages, addressOf);
+            return WikiText.Read(content, web, subPages, addressOf);
         }
 #pragma warning disable CA1031 // Any failure of the parser.
         catch (Exception)
 #pragma warning restore CA1031
         {
-            return new WikiDocument(read.Content, []);
+            return new WikiDocument(content, []);
         }
     }
 

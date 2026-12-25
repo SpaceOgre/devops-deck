@@ -1,0 +1,28 @@
+<!-- The lines taken away and added, one under the other, each with its mark: in a dialog, where a diff's columns do not fit. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:diff="using:DevOpsDeck.App.Shared.Design.Diff"
+             x:Class="DevOpsDeck.App.Shared.Design.Diff.ChangedLinesView">
+    <ItemsControl x:Name="Rows">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="diff:ChangedLine">
+                <Border Classes="line" Classes.added="{Binding IsAdded}" AutomationProperties.Name="{Binding AccessibleName}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                        <TextBlock Classes="small mono" Text="{Binding Mark}" />
+                        <SelectableTextBlock Grid.Column="1" Classes="small mono" Text="{Binding Shown}" TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <UserControl.Styles>
+        <Style Selector="Border.line">
+            <Setter Property="Background" Value="{DynamicResource Diff.Removed.Line}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Chip}" />
+        </Style>
+        <Style Selector="Border.line.added">
+            <Setter Property="Background" Value="{DynamicResource Diff.Added.Line}" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shell;
@@ -18,6 +19,8 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
 
     private readonly WikiLink _link;
     private readonly WikiPages _pages;
+    private readonly AppServices _services;
+    private readonly WikiEditAccess _access;
 
     public WikiPageItemTab(WikiLink link, ActiveConnection connection, AppServices services, IItemOpener? opener = null)
         : base(connection is null || services is null || link is null ? default : WikiAddress.RefOf(connection, WikiPages.For(connection, services.Sync.Time), link), services?.Time!, link?.Title ?? string.Empty, Label, KindIcons.Wiki)
@@ -27,6 +30,8 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
         Connection = connection ?? throw new ArgumentNullException(nameof(connection));
         Opener = opener;
         _pages = WikiPages.For(connection, services.Sync.Time);
+        _services = services;
+        _access = new WikiEditAccess(connection, services, () => Detail?.RefreshActions());
         Detail = new WikiPageViewModel(this, services);
     }
 
@@ -67,6 +72,30 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
     {
     }
 
+    // The Wiki page is the first project's, and a page is written there at full width.
+    private bool CanGoThere => Opener is INavigator && _services.Connection.Primary?.Key == Connection.Key;
+
+    public ActionAvailability CanWrite(WikiPlace place) =>
+        !CanGoThere ? ActionAvailability.Unavailable("Pages are written on the Wiki page, which shows the first project's wikis.")
+        : _access.Problem(place) is { } problem ? ActionAvailability.Unavailable(problem)
+        : ActionAvailability.Available;
+
+    public Task EditAsync(WikiShown page) => GoThereAsync(WikiViewModel.EditPageAction, page);
+
+    public Task NewSubPageAsync(WikiShown page) => GoThereAsync(WikiViewModel.NewBelowAction, page);
+
+    private Task GoThereAsync(string action, WikiShown page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        if (Opener is INavigator navigator)
+        {
+            navigator.NavigateTo(WikiFeature.PageKey);
+            navigator.StartAction(action + new WikiLink(page.Place.Wiki.Id.ToString("D"), page.Page.Path, null, page.Place.Branch, null).ItemId);
+        }
+
+        return Task.CompletedTask;
+    }
+
     protected override bool StartContentAction(string name) => Detail.StartAction(name);
 
     protected override Task ContentLoaded() => Detail.WhenReadAsync();
@@ -98,6 +127,7 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
         if (disposing && !IsDisposed)
         {
             Detail.Dispose();
+            _access.Dispose();
         }
 
         base.Dispose(disposing);

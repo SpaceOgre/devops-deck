@@ -1,11 +1,11 @@
 # Wiki
 
 The Wiki page (`Features/Wiki/`): the project's wikis, a wiki's pages as a tree, and a page read as it is written there;
-and a wiki page as an item, beside or in the main area. It only reads. The root [AGENTS.md](../../AGENTS.md) rules apply:
+a page [written](#editing) on the Wiki page; and a wiki page as an item, beside or in the main area. The root [AGENTS.md](../../AGENTS.md) rules apply:
 read it first.
 
 What has no UI is in Core (`src/DevOpsDeck.Core/Features/Wiki/`), for the phone too: `LoadWikis`, `WikiPages` (what was
-read, kept per connection), `WikiTree`, `WikiText`, `WikiHeadings`, `WikiLinks`, `WikiPictures`, `WikiFiles`, `WikiAddress`.
+read, kept per connection), `WikiTree`, `WikiText`, `WikiContent`, `WikiPageNames`, `LineMerge`, `TextChanges`, `MarkdownEdits`, `WikiHeadings`, `WikiLinks`, `WikiPictures`, `WikiFiles`, `WikiAddress`.
 
 ## The page
 
@@ -20,10 +20,10 @@ read, kept per connection), `WikiTree`, `WikiText`, `WikiHeadings`, `WikiLinks`,
 - **Finding** (`/`, Ctrl+F) matches every word in a page's title or in those above it, ignoring case. The first letter
   reads all titles of the wiki, once: letters typed meanwhile wait for the same read. At most `WikiTree.MaxFound` rows, with a line that says so. It never searches the
   texts: the [palette's search](shell-and-panes.md#palette-search) does.
-- **Reading** (`WikiPageViewModel`, `WikiPageView`): where the page is, its title, who changed it and when, Copy link, and
-  in More the path and the browser. "On this page" stands beside the text from two headings and a pane of
+- **Reading** (`WikiPageViewModel`, `WikiPageView`): where the page is, its title, who changed it and when, Edit, New subpage, Copy
+  link, and in More the path, the browser and Rename, move or delete there (the app does none of the three). "On this page" stands beside the text from two headings and a pane of
   `Size.PageOutline.PaneMin`; below that it is left out.
-- **Keys**: the router's, with ← → for the tree and `O` for the browser (`WikiKeyboard`).
+- **Keys**: the router's, with ← → for the tree `E` to edit, `N` for a new subpage and `O` for the browser (`WikiKeyboard`).
 - **No wiki, no pages, no access** is said in words. Refused twice, the page is [left out](limited-access.md) (`AccessArea.Wiki`);
   a token without the scope gets the error that names it.
 
@@ -45,6 +45,10 @@ Nothing before the page is shown, and a page that is open is never polled.
 | F5, the Refresh button, the palette | the wikis, the first level, each open level but the selected page's, the page and its pictures; while finding, all titles in place of the levels |
 | While the page is shown | the wikis every 10 minutes |
 | A page beside | 1, with the wikis before it when they were not read or lack the link's wiki (1) and the path when the link has only a number (1) |
+| Edit | 1: the page again, with its version. In a repository's wiki 1 more, once: the repositories, for the name the dialog says |
+| New page | 1 for the whole wiki, unless it was read; then 1 for the page the title would make |
+| Save | 3: the page, the save, and the page shown again (with its level and who changed it). 2 more for each picture: the upload, and its bytes read back |
+| A save that failed, or got no answer | 1 more: the page. Nothing is ever sent again by itself |
 | F5 on a page beside | 2: the wikis and the page |
 
 `WikiPagesTests`, `WikiPageTests`, `WikiBoardReadsTests` and `WikiPageItemTabTests` count them.
@@ -53,7 +57,7 @@ Nothing before the page is shown, and a page that is open is never polled.
 One that is gone or refused does not.
 
 **Stored on this computer**: the list of wikis (their names, ids, repositories and branches) in `snapshots.db`, and the chosen
-wiki of each project in `settings.json`. The pages, their titles and pictures are only in memory. Disconnect, another
+wiki of each project in `settings.json`. The pages, their titles and pictures are only in memory, but for [a text that is written](#a-text-is-never-lost). Disconnect, another
 organisation and the removal of a project delete both; Clear stored lists deletes the first, as the choice is a setting.
 
 **The wiki never needs the code.** Without Code (Read) the line that says who changed the page is left out, and a picture is
@@ -85,6 +89,57 @@ differ. Scrolling there is `MarkdownView.ScrollToHeading`: the Markdown control 
 so `HeadingScroll` goes there in steps. A heading asked for before the page is read or drawn waits (`TakeWaitingHeading`),
 and one in a closed `<details>` section opens it.
 
+## Editing
+
+The page is written over the whole Wiki page (`WikiEditor`, `WikiEditorView`; the list is hidden, `HasList` false): the text to the
+left, how it will look to the right by the page's own `WikiText` and `MarkdownView`, one of the two below
+`Size.WikiEditor.BothFrom` (Ctrl+Shift+P changes sides). `WikiEditing` opens, saves and settles; the editor sends nothing. A page
+beside opens on the Wiki page to be written in. The buttons (`MarkdownEdits`) change the box as typing does, so Ctrl+Z takes them
+back. The lines changed are tinted (`WikiEditor.RangesOf`). Suggestions for `@`, `#` and `!` are not there yet.
+
+### Nobody's work is overwritten
+
+Every rule is in `WikiSave`, tested in `WikiEditingTests` over a wiki that refuses what Azure DevOps would.
+
+- **A save always names a version** (`If-Match`), and `WikiClient.SavePageAsync` cannot be called without one. A page whose answer
+  has no version is not opened to be written in. Making a page names none, which Azure DevOps answers for a page that is there
+  by refusing (assumed); the app looks right before.
+- **Before every save the page is read.** It is sent only while its text is the one this was written from, with the version of
+  that very read. Texts are compared, never versions alone.
+- **After every failure it is read again**, whatever the failure: the text is there (saved), the old one is (not saved, it can be
+  sent again), or another is (changed meanwhile). When it cannot be read either, that is said, what was sent stays in the draft
+  (`WikiDraft.Sent`, on disk before the request leaves), and the next save looks first.
+- **Changed meanwhile**: who and when, and their lines. `LineMerge` puts the two together line by line against the text both came
+  from; only when no place is touched by both is "Put mine into the new version" offered. Two changes right beside each other touch.
+  Else "Compare both", where each such place is chosen by hand. Either gives a text to look over: **nothing is sent by it**, and the
+  next save names their version.
+- **A new page somebody made meanwhile** is not written over: another title, or the two compared. **A page that is gone** is not made
+  again: the text can go on another page.
+- **A branch policy** (a repository's wiki) is said in words with Open in browser. The dialog says that a save is a commit, and to
+  which branch of which repository.
+- **Only what was changed is sent**: line ends, a byte order mark and the last line stay (`WikiContent.ToSend`).
+
+### A text is never lost
+
+`Shared/Drafts/WikiDraftStore`: a file for each page in the drafts folder, beside [the draft comments](draft-comments.md), with the
+text, what it was written from and the pictures. It is written at every change, on a thread that keeps the app alive until it is
+done. It stays through a crash, a closed window, F5, Clear stored lists and the removal of a project; only a save, Discard (it asks)
+and Disconnect (it says how many) delete it. One that cannot be read is set aside, one of a newer version left alone, and a disk that
+refuses is said over the text. A page is written in by one window at a time. "Not saved" shows on its row, and a new page has a row
+before it is saved.
+
+`Close` ends the editor before its box goes away: a box taken away may still say that its text is empty.
+
+### Pictures, new pages, access
+
+- **Pictures** are the parts of [images.md](images.md) with `ImageTarget.ForWiki`: uploaded after the confirmation and before the page,
+  read back, and named by the path Azure DevOps answers (`AttachmentAddress.OfWiki` takes only the file's own). One that fails stops the
+  save; those already uploaded are named in the text and not sent twice.
+- **A new page**: title, place and what it starts from. `WikiPageNames` has the documented rules and refuses a title that is taken before
+  anything is sent. The page is made when it is saved.
+- **Access**: `vso.wiki_write` is optional. Nothing tells before the first save whether the token has it; after a refusal Edit says why
+  (`WikiEditAccess`), until F5. Reading goes on.
+
 ## A page as an item
 
 The kind is `wikipage` (`WikiLink.ItemKind`). Its id is the wiki, the branch and the page's path or number, each escaped
@@ -110,7 +165,14 @@ has read the page (`IItemTab.Ref` changes): the side pane then closes another ta
 `tools/fixtures/make_wiki.py` writes `fixtures/default/wiki/` and the manifest's lines; `make_other_team.py` uses its functions for that
 team's wiki. `fixtures/work-items-only` refuses the wiki. "What a page can hold" has one of everything above.
 
-`--view wiki` with `open-page:<path>`, `wiki:<name>`, `find:<text>`, `toggle-page`, `copy-link`, `copy-path`, `open`.
+The wiki of fixture mode is written in (`FixtureWiki`): a save is there until the app closes, needs the page's version and gets a new
+one, and an upload can be read back. The first save of "/Orders/Order states" finds another person's (`wikiChanges` in the manifest),
+and the handbook's branch release/2.8 refuses one as a branch policy may.
+
+`--view wiki` with `open-page:<path>`, `wiki:<name>`, `find:<text>`, `toggle-page`, `copy-link`, `copy-path`, `open`,
+`edit-wiki-page`, `new-wiki-subpage`, `new-wiki-page`, `discard-wiki-text` (each opens the editor or its dialog), and while a page is
+written `write:<text>` (added at its end, `\n` for a line break), `save-wiki-page`, `see-wiki-changes`, `close-wiki-editor`;
+`rearrange-wiki-page` opens the browser. `edit-page:<item id>` and `new-below:<item id>` are what a page beside starts.
 
 ## What is documented and assumed
 
@@ -121,10 +183,18 @@ structure", read 2026-12-24):
   `versionDescriptor`; `order` on a page; the file names (a hyphen is a space, other marks escaped); the root branch
   `wikiMain`; `[[_TOC_]]` and `[[_TOSP_]]` once each and case-sensitive; `=WxH`; `::: mermaid`, `::: video`,
   `::: query-table`; formulas with `$` and `$$`.
+- **Documented for writing** (scope `vso.wiki_write`): Pages - Create Or Update makes a page without `If-Match` (201) and edits one with
+  the version its `ETag` gave (200); Attachments - Create Or Update answers the file's path; a title's rules and the limits of 18 MB a
+  page, 19 MB an attachment and 235 characters a path.
 - **Seen only in its examples**: the pages below come unsorted and without their number; `isParentPage` is left out when false.
 - **Not documented**: a read of a wiki's attachments, so they are read as files of its repository (Git - Items).
+- **Not documented for writing**: what a version that is not the newest answers (412 is what others report), what a page that is there
+  answers without a version, what a branch policy answers (a key with "Policy" or `TF402455` is taken for one), and whether an
+  attachment's body is its bytes or their Base64. The app rests on none of the first three: it reads the page again after every
+  failure. It sends Base64, and a picture that does not come back as it was stops the save.
 - **Assumed**: a wiki published from a folder has its page paths and `/.attachments` below that folder; a token without the scope
   answers 401 and a person without access 403; the web's two address forms; a YAML header drawn as a table.
 
 What must change together: a form of address: `ItemAddresses`, `WikiAddress`, the table in [quirks](quirks.md#quirks-found);
+a rule of saving: `WikiSave`, `FixtureWiki`, `WikiEditingTests`, [above](#nobodys-work-is-overwritten);
 what a page may hold: `WikiText`, `make_wiki.py`, the table above, `WikiTextTests`.

@@ -50,7 +50,16 @@
                     <ScrollViewer>
                         <StackPanel Margin="{StaticResource Inset.1}">
                             <c:ErrorBanner Text="{Binding Board.Error}" Margin="{StaticResource Inset.Row}" />
-                            <c:SectionHeader Title="{Binding Board.Heading}" Padding="{StaticResource Inset.Row}" />
+                            <c:SectionHeader Title="{Binding Board.Heading}" Padding="{StaticResource Inset.Row}">
+                                <c:SectionHeader.Trailing>
+                                    <Button Classes="ghost link" Command="{Binding Board.NewPageCommand}" ToolTip.Tip="A new page in this wiki">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                            <c:GlyphIcon Data="{StaticResource Icon.Plus}" VerticalAlignment="Center" />
+                                            <TextBlock Text="New page" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </c:SectionHeader.Trailing>
+                            </c:SectionHeader>
                             <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
                                        Text="{Binding Board.EmptyText}"
                                        IsVisible="{Binding Board.EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -77,6 +86,15 @@
                                                 <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Page.Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Where}" TextTrimming="CharacterEllipsis"
                                                            VerticalAlignment="Center" IsVisible="{Binding Where, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                <StackPanel c:TitleFirstRowPanel.Role="Badges" ClipToBounds="True" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center"
+                                                            IsVisible="{Binding IsUnsaved}" ToolTip.Tip="Your text for this page is on this computer only">
+                                                    <c:GlyphIcon Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Center" />
+                                                    <TextBlock Classes="small" Text="Not saved" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <!-- Clipped: the form the row leaves out gets no width, and would draw past it. -->
+                                                <Panel c:TitleFirstRowPanel.Role="CompactBadges" ClipToBounds="True" VerticalAlignment="Center" IsVisible="{Binding IsUnsaved}">
+                                                    <c:GlyphIcon Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Status.Waiting.Foreground}" AutomationProperties.Name="Not saved" />
+                                                </Panel>
                                             </c:TitleFirstRowPanel>
                                         </Grid>
                                     </DataTemplate>
@@ -96,10 +114,45 @@
 
         <!-- Detail -->
         <c:PaneFrame x:Name="DetailFrame" Grid.Column="2" IsActive="{Binding Panes.IsDetailFocused}" AutomationProperties.Name="Detail">
-            <wiki:WikiPageView DataContext="{Binding Board.Detail}" />
+            <Panel>
+                <wiki:WikiPageView DataContext="{Binding Board.Detail}" IsVisible="{Binding $parent[wiki:WikiView].((wiki:WikiViewModel)DataContext).HasList}" />
+                <!-- The page being written, over the list too. -->
+                <ContentControl x:Name="Editor" Content="{Binding Board.Editing.Editor}" />
+            </Panel>
         </c:PaneFrame>
 
         <!-- The footer, under every pane: the chip, the focused pane's keys and the hide keys. -->
-        <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}" HasFilter="True" />
+        <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}" HasFilter="{Binding HasList}">
+            <Panel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}" IsVisible="{Binding HasList}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:KeyHint Keys="E" />
+                        <TextBlock Classes="small muted" Text="edit" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:KeyHint Keys="N" />
+                        <TextBlock Classes="small muted" Text="new subpage" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}" IsVisible="{Binding !HasList}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:KeyHint Keys="Ctrl+S" />
+                        <TextBlock Classes="small muted" Text="save" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:KeyHint Keys="Ctrl+B" />
+                        <TextBlock Classes="small muted" Text="bold" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:KeyHint Keys="Ctrl+V" />
+                        <TextBlock Classes="small muted" Text="paste text or a picture" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:KeyHint Keys="Esc" />
+                        <TextBlock Classes="small muted" Text="close, your text is kept" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Panel>
+        </c:PaneFooter>
     </Grid>
 </UserControl>

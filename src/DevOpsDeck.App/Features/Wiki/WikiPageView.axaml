@@ -23,10 +23,14 @@
                         <SelectableTextBlock x:Name="Changed" Classes="secondary" Text="{Binding ChangedText}" ToolTip.Tip="{Binding ChangedAt}" TextWrapping="Wrap"
                                              VerticalAlignment="Center" IsVisible="{Binding ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </c:PaneHeader>
-                    <!-- None sends anything to Azure DevOps. -->
                     <c:ActionRow Subject="{Binding Title}" More="{Binding More}">
-                        <c:ActionButton For="{Binding CopyLinkAction}" />
+                        <c:ActionButton Classes="primary" For="{Binding EditAction}" />
+                        <c:ActionButton For="{Binding NewSubPageAction}" c:ActionRow.Leaves="2" />
+                        <c:ActionButton For="{Binding CopyLinkAction}" c:ActionRow.Leaves="1" />
                     </c:ActionRow>
+                    <c:AttentionBox Status="Waiting" Title="{Binding UnsavedTitle}" Detail="{Binding UnsavedDetail}">
+                        <Button Content="{Binding DiscardAction.Action.Label}" Command="{Binding DiscardAction.Command}" />
+                    </c:AttentionBox>
                 </StackPanel>
             </c:ReadableWidth>
             <Separator DockPanel.Dock="Top" />

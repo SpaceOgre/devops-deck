@@ -30,6 +30,10 @@ public sealed partial class ProjectKeyTests
         ["src/DevOpsDeck.App/Features/PullRequests/PullRequestItemTab.cs"] = 1, // comment drafts
         ["src/DevOpsDeck.App/Features/PullRequests/PullRequestPanel.cs"] = 2, // comment drafts
         ["src/DevOpsDeck.App/Features/Settings/ConnectionSettingsViewModel.cs"] = 1, // comment drafts
+        ["src/DevOpsDeck.App/Features/Wiki/WikiBoard.cs"] = 1, // wiki texts, which name their project
+        ["src/DevOpsDeck.App/Features/Wiki/WikiEditing.cs"] = 1, // the same
+        ["src/DevOpsDeck.App/Features/Wiki/WikiEditor.cs"] = 1, // the same
+        ["src/DevOpsDeck.App/Features/Wiki/WikiPageViewModel.cs"] = 1, // the same
         ["src/DevOpsDeck.App/Shared/Access/AccessKeeper.cs"] = 1, // what is refused
         ["src/DevOpsDeck.App/Shared/Checkouts/CheckoutService.cs"] = 2, // local folders, by repository
         ["src/DevOpsDeck.App/Shared/Connection/ConnectionService.cs"] = 2, // Clear stored lists, ending a project's reads
@@ -56,6 +60,7 @@ public sealed partial class ProjectKeyTests
         "src/DevOpsDeck.App/Features/WorkItems/WorkItemDetailViewModel.cs", // a link to another project's pull request
         "src/DevOpsDeck.App/Features/WorkItems/WorkItemEnvironmentsRule.cs", // an address
         "src/DevOpsDeck.App/Shared/Connection/TokenAccess.cs", // addresses, and the project inside the organisation's value
+        "src/DevOpsDeck.App/Shared/Drafts/WikiDraft.cs", // the name of a wiki text's file, in its organisation's folder
         "src/DevOpsDeck.App/Shell/Fixtures/FixtureMode.cs", // addresses
         "src/DevOpsDeck.Core/Shared/Connection/ActiveConnection.cs", // an address
     ];

@@ -1,0 +1,106 @@
+<!--
+  A wiki page being written, over the whole page: where it is, its title and what became of the text; Save, See changes and
+  Close; the text with its buttons to the left and how it will look to the right (one of them in a narrow page).
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:img="using:DevOpsDeck.App.Shared.Images"
+             xmlns:wiki="using:DevOpsDeck.App.Features.Wiki"
+             x:Class="DevOpsDeck.App.Features.Wiki.WikiEditorView"
+             x:DataType="wiki:WikiEditor">
+    <DockPanel Background="{DynamicResource Surface.App}">
+        <Grid x:Name="Header" DockPanel.Dock="Top" Margin="{StaticResource Inset.PaneHeader}" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
+              ColumnSpacing="{StaticResource Space.4}" RowSpacing="{StaticResource Space.3}">
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="secondary" Text="{Binding Where}" TextTrimming="CharacterEllipsis" />
+                <SelectableTextBlock Classes="heading" Text="{Binding Title}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                    <c:GlyphIcon Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Center" IsVisible="{Binding IsUnsaved}" />
+                    <TextBlock Grid.Column="1" x:Name="StateLine" Classes="secondary" Classes.unsaved="{Binding IsUnsaved}" Text="{Binding StateText}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" />
+                </Grid>
+            </StackPanel>
+            <WrapPanel x:Name="Buttons" Grid.Column="1" ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}" VerticalAlignment="Top">
+                <c:ActionButton Classes="primary" Action="{x:Static wiki:WikiActions.Save}" Command="{Binding SaveCommand}" />
+                <c:ActionButton Action="{x:Static wiki:WikiActions.SeeChanges}" Command="{Binding SeeChangesCommand}" />
+                <c:ActionButton Action="{x:Static wiki:WikiActions.Close}" Command="{Binding CloseCommand}" />
+            </WrapPanel>
+        </Grid>
+
+        <StackPanel DockPanel.Dock="Top" Margin="{StaticResource Inset.LogSteps}" Spacing="{StaticResource Space.2}">
+            <c:AttentionBox Status="Failed" Title="{Binding KeepProblem}" />
+            <c:AttentionBox Status="Failed" Title="{Binding Images.Failure.Title, FallbackValue={x:Null}}" Detail="{Binding Images.Failure.Detail, FallbackValue={x:Null}}" />
+            <c:AttentionBox Status="Waiting" Title="{Binding Note.Title, FallbackValue={x:Null}}" Detail="{Binding Note.Detail, FallbackValue={x:Null}}">
+                <Button Content="Open in browser" Command="{Binding OpenInBrowserCommand}" IsVisible="{Binding Note.OffersBrowser, FallbackValue=False}" />
+            </c:AttentionBox>
+            <TextBlock Classes="secondary" Text="{Binding Owner.Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding Owner.Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <c:TabBar x:Name="Sides" HorizontalAlignment="Left">
+                <c:TabBarItem Title="Write" Shortcut="Ctrl+Shift+P" IsSelected="{Binding IsWriting, Mode=OneWay}" Command="{Binding ShowWriteCommand}" />
+                <c:TabBarItem Title="As it will look" Shortcut="Ctrl+Shift+P" IsSelected="{Binding IsPreviewing, Mode=OneWay}" Command="{Binding ShowPreviewCommand}" />
+            </c:TabBar>
+        </StackPanel>
+
+        <Grid x:Name="Body" ColumnDefinitions="*,*" Margin="{StaticResource Inset.LogSteps}" ColumnSpacing="{StaticResource Space.6}">
+            <Border x:Name="WriteSide" Classes="paper">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Bottom}" Padding="{StaticResource Inset.1}">
+                        <WrapPanel x:Name="Formats" AutomationProperties.Name="Formatting">
+                            <Button Classes="ghost icon" Click="OnFormatClick" Tag="{x:Static wiki:MarkdownFormat.Bold}" ToolTip.Tip="Bold (Ctrl+B)" AutomationProperties.Name="Bold"><c:GlyphIcon Data="{StaticResource Icon.Bold}" /></Button>
+                            <Button Classes="ghost icon" Click="OnFormatClick" Tag="{x:Static wiki:MarkdownFormat.Italic}" ToolTip.Tip="Italic (Ctrl+I)" AutomationProperties.Name="Italic"><c:GlyphIcon Data="{StaticResource Icon.Italic}" /></Button>
+                            <Button Classes="ghost icon" Click="OnFormatClick" Tag="{x:Static wiki:MarkdownFormat.Heading}" ToolTip.Tip="Heading; again: a smaller one, then none" AutomationProperties.Name="Heading"><c:GlyphIcon Data="{StaticResource Icon.Heading}" /></Button>
+                            <Button Classes="ghost icon" Click="OnFormatClick" Tag="{x:Static wiki:MarkdownFormat.Bullets}" ToolTip.Tip="List" AutomationProperties.Name="List"><c:GlyphIcon Data="{StaticResource Icon.Bullets}" /></Button>
+                            <Button Classes="ghost icon" Click="OnFormatClick" Tag="{x:Static wiki:MarkdownFormat.Numbers}" ToolTip.Tip="Numbered list" AutomationProperties.Name="Numbered list"><c:GlyphIcon Data="{StaticResource Icon.Numbers}" /></Button>
+                            <Button Classes="ghost icon" Click="OnFormatClick" Tag="{x:Static wiki:MarkdownFormat.Checks}" ToolTip.Tip="Check list" AutomationProperties.Name="Check list"><c:GlyphIcon Data="{StaticResource Icon.Checkbox}" /></Button>
+                            <Button Classes="ghost icon" Click="OnFormatClick" Tag="{x:Static wiki:MarkdownFormat.Link}" ToolTip.Tip="Link" AutomationProperties.Name="Link"><c:GlyphIcon Data="{StaticResource Icon.Link}" /></Button>
+                            <Button Classes="ghost icon" Click="OnFormatClick" Tag="{x:Static wiki:MarkdownFormat.Table}" ToolTip.Tip="Table" AutomationProperties.Name="Table"><c:GlyphIcon Data="{StaticResource Icon.Table}" /></Button>
+                            <Button Classes="ghost icon" Click="OnFormatClick" Tag="{x:Static wiki:MarkdownFormat.Code}" ToolTip.Tip="Code" AutomationProperties.Name="Code"><c:GlyphIcon Data="{StaticResource Icon.Code}" /></Button>
+                        </WrapPanel>
+                    </Border>
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Top}" Padding="{StaticResource Inset.2}">
+                        <ScrollViewer MaxHeight="{StaticResource Size.DialogDetails.Max}" HorizontalScrollBarVisibility="Disabled">
+                            <img:TextImagesView DataContext="{Binding Images}" />
+                        </ScrollViewer>
+                    </Border>
+                    <Panel>
+                        <TextBox x:Name="EntryBox" Classes="mono entry" Text="{Binding Text, Mode=TwoWay}" NewLine="&#10;" ClearSelectionOnLostFocus="False"
+                                 img:ImageInput.Images="{Binding Images}" PlaceholderText="Write in Markdown" AutomationProperties.Name="The page's text" />
+                        <c:TextHighlights Target="{Binding #EntryBox}" Ranges="{Binding ChangedRanges}" Fill="{DynamicResource Diff.Added.Tint}" />
+                        <c:TextHighlights Target="{Binding #EntryBox}" Ranges="{Binding Images.Ranges}" Fill="{DynamicResource Mention.Highlight}" />
+                    </Panel>
+                </DockPanel>
+            </Border>
+
+            <DockPanel x:Name="LookSide" Grid.Column="1">
+                <Border x:Name="LookHeading" DockPanel.Dock="Top" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Bottom}" Padding="{StaticResource Inset.Tooltip}">
+                    <TextBlock Classes="title" Text="As it will look" />
+                </Border>
+                <ScrollViewer x:Name="LookScroll" HorizontalScrollBarVisibility="Disabled">
+                    <c:MarkdownView Margin="{StaticResource Inset.Code}" Markdown="{Binding Markdown}" Images="{Binding Preview}" Addresses="{Binding Preview}" Mentions="{Binding Mentions}"
+                                    WebAddress="{Binding WebAddress}" />
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.unsaved">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+        </Style>
+        <Style Selector="Border.paper">
+            <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+        </Style>
+        <Style Selector="TextBox.entry">
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Code}" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

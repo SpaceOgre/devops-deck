@@ -137,8 +137,8 @@ public class TokenCheckTests
         }
 
         // Who am I, then one request for each scope but Pipeline Resources.
-        // One each, but for tag messages: no read tells that scope from Code.
-        await Assert.That(handler.Requests.Count).IsEqualTo(TokenScopes.All.Count - 1);
+        // One each, but for tag messages and the wiki for editing: no read tells those scopes from Code and Wiki (Read).
+        await Assert.That(handler.Requests.Count).IsEqualTo(TokenScopes.All.Count - 2);
         await Assert.That(handler.Requests.Single(r => r.RequestUri!.AbsolutePath.EndsWith("/builds", StringComparison.Ordinal)).RequestUri!.Query)
             .Contains("$top=1&");
         await Assert.That(handler.Requests.Single(r => r.RequestUri!.AbsolutePath.EndsWith("/test/runs", StringComparison.Ordinal)).RequestUri!.Query)

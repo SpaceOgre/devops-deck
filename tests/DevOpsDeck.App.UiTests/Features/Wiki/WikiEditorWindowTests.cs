@@ -1,0 +1,171 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using DevOpsDeck.App.Features.Wiki;
+using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Tests.Support;
+using DevOpsDeck.App.UiTests.Support;
+
+namespace DevOpsDeck.App.UiTests.Features.Wiki;
+
+/// <summary>A wiki page written in the app's window: every key reaches the text, none of the page's own does, and both sides fit at every width.</summary>
+public sealed class WikiEditorWindowTests
+{
+    private const string Alert = "/How we work/On call/When an alert comes";
+    private static readonly bool[] _offAndOn = [false, true];
+
+    [Test]
+    public async Task The_keys_are_the_texts_while_a_page_is_written_and_the_text_comes_back()
+    {
+        var checks = 0;
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, test, found) =>
+            {
+                var page = (WikiViewModel)shell.CurrentPage!;
+                page.StartAction(WikiViewModel.OpenPageAction + Alert);
+                await SettleAsync(window, page);
+                TextBox Box() => window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "EntryBox");
+                void Check(bool holds, string what)
+                {
+                    checks++;
+                    if (!holds)
+                    {
+                        found.Add($"{what}; focus on {Keys.Describe(window.FocusManager?.GetFocusedElement())}");
+                    }
+                }
+
+                async Task PressAsync(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+                {
+                    Keys.Press(window, key, modifiers);
+                    await SettleAsync(window, page);
+                }
+
+                shell.Panes.FocusRows();
+                await Layouts.SettleAsync(window);
+                await PressAsync(Key.E);
+                Check(page.Board.Editing.IsOpen && Box().IsFocused, "E opens the page with the keyboard in its text");
+                Check(!window.GetVisualDescendants().OfType<ListBox>().Any(l => l.IsEffectivelyVisible && l.Bounds.Width > 0), "the list is hidden");
+                var before = Box().Text!;
+
+                // Letters and "/" that are keys of the page elsewhere.
+                Box().CaretIndex = 0;
+                window.KeyTextInput("/jne");
+                await PressAsync(Key.J);
+                await PressAsync(Key.N);
+                Check(Box().Text == "/jne" + before && Box().IsFocused && !shell.Services.Actions.IsConfirming, "letters are written");
+                (Box().SelectionStart, Box().SelectionEnd) = (1, 4);
+                await PressAsync(Key.B, RawInputModifiers.Control);
+                Check(Box().Text == "/**jne**" + before && Box().SelectedText == "jne", $"Ctrl+B makes it bold: {Box().Text![..12]}, selected {Box().SelectedText}");
+                Check(!shell.Panes.IsListHidden, "Ctrl+B hides no pane");
+                await PressAsync(Key.Z, RawInputModifiers.Control);
+                Check(Box().Text == "/jne" + before, $"Ctrl+Z takes it back: {Box().Text![..12]}");
+                await PressAsync(Key.F, RawInputModifiers.Control);
+                Check(Box().IsFocused, "Ctrl+F does not look for a page");
+                await PressAsync(Key.F5);
+                Check(Box().Text == "/jne" + before && page.Board.Editing.IsOpen, "F5 leaves the text");
+
+                await PressAsync(Key.S, RawInputModifiers.Control);
+                Check(shell.Services.Actions.Pending?.Title == "Save the page", "Ctrl+S asks");
+                await PressAsync(Key.Escape);
+                Check(!shell.Services.Actions.IsConfirming && page.Board.Editing.IsOpen, "Esc closes the dialog alone");
+                Box().Focus();
+                await PressAsync(Key.Escape);
+                Check(!page.Board.Editing.IsOpen && shell.Panes.IsDetailFocused, "Esc closes the page, and the keyboard is in what is read");
+                Check(window.GetVisualDescendants().OfType<AttentionBox>().Any(b => b.IsEffectivelyVisible && b.Title == page.Board.Detail.UnsavedTitle), "the page says that a text is not saved");
+
+                shell.NavigateTo("sprints");
+                await shell.WhenIdleAsync();
+                shell.NavigateTo("wiki");
+                await shell.WhenIdleAsync();
+                page = (WikiViewModel)shell.CurrentPage!;
+                page.StartAction(WikiViewModel.OpenPageAction + Alert);
+                await SettleAsync(window, page);
+                shell.Panes.FocusRows();
+                await PressAsync(Key.E);
+                Check(Box().Text == "/jne" + before, "E again has the text");
+                Check(test.Handler.Requests.Count == 0, "nothing was sent past the fixtures");
+            },
+            startPage: "wiki");
+
+        await Assert.That(problems).IsEmpty();
+        await Assert.That(checks).IsEqualTo(14);
+    }
+
+    [Test]
+    public async Task Both_sides_show_from_their_width_and_one_of_them_below_it()
+    {
+        var problems = await HeadlessApp.RunAsync(async () =>
+        {
+            var found = new List<string>();
+            using var fixtures = new DefaultFixtures();
+            using var test = fixtures.Services();
+            using var page = new WikiViewModel(fixtures.Connection, test.Services, new DevOpsDeck.App.Shared.Panes.PaneFocus());
+            page.OnShown();
+            await page.WhenLoadedAsync();
+            page.StartAction(WikiViewModel.EditPageAction + "Sample-Project.wiki//" + Uri.EscapeDataString(Alert));
+            await page.WhenLoadedAsync();
+            var editor = page.Board.Editing.Editor!;
+            editor.Text += "\nMore.";
+            editor.Note = new WikiEditorNote("Not saved", "A long reason that needs a second line in a narrow window, which must push nothing out of it.", true);
+            var view = new WikiEditorView { DataContext = editor };
+            var window = new Window { Content = view, Width = 1400, Height = 700 };
+            window.Show();
+            try
+            {
+                await SettleAsync(window, page);
+                var from = LayoutWidths.Token("Size.WikiEditor.BothFrom");
+                Control Part(string name) => view.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
+                foreach (var width in LayoutWidths.Sweep(1400, 420))
+                {
+                    foreach (var isPreviewing in _offAndOn)
+                    {
+                        editor.IsPreviewing = isPreviewing;
+                        Layouts.ToWidth(window, width);
+                        var (write, look) = (Part("WriteSide"), Part("LookSide"));
+                        var both = width >= from;
+                        if (write.IsVisible != (both || !isPreviewing) || look.IsVisible != (both || isPreviewing) || Part("Sides").IsVisible == both)
+                        {
+                            found.Add($"{width}: the text is {write.IsVisible}, how it looks {look.IsVisible}, the choice {Part("Sides").IsVisible}");
+                        }
+
+                        foreach (var part in new[] { write, look, Part("Buttons"), Part("Formats") }.Where(p => p.IsEffectivelyVisible))
+                        {
+                            var at = Boxes.Of(part, view);
+                            if (at.Left < 0 || at.Right > width || at.Bottom > view.Bounds.Height || at.Width < 60)
+                            {
+                                found.Add($"{width}: {part.Name} is at {at}");
+                            }
+                        }
+
+                        if (both && Boxes.Of(look, view).Left < Boxes.Of(write, view).Right)
+                        {
+                            found.Add($"{width}: the sides lie over each other");
+                        }
+
+                        if (write.IsVisible && Boxes.Of(Part("EntryBox"), view).Height < 100)
+                        {
+                            found.Add($"{width}: the text is {Boxes.Of(Part("EntryBox"), view).Height} high");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            return found;
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    // What waits for the pause of typing is drawn at once, and a dialog that waits for an answer is no work.
+    private static async Task SettleAsync(Window window, WikiViewModel page)
+    {
+        await page.WhenLoadedAsync();
+        await Layouts.SettleAsync(window);
+    }
+}

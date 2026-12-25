@@ -2,7 +2,9 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
@@ -27,6 +29,9 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     private ConnectionShared<WikiLists>.Lease? _lease;
     private WikiPlace? _place;
     private bool _isChoosing;
+    private readonly WikiEditAccess _access;
+    private Task _going = Task.CompletedTask;
+    private readonly ConnectionWikiDrafts _drafts;
 
     public WikiBoard(ActiveConnection connection, AppServices services, PaneFocus panes)
     {
@@ -35,7 +40,14 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         _panes = panes ?? throw new ArgumentNullException(nameof(panes));
         _pages = WikiPages.For(connection, services.Sync.Time);
         Selection = new RowSelection<WikiRowViewModel>(() => Rows, row => row.Ref);
+        _access = new WikiEditAccess(connection, services, OnAccessChanged);
+        _drafts = services.WikiDrafts.For(connection.CacheKey);
+        Editing = new WikiEditing(connection, services, text => panes.Notice = text);
         Detail = new WikiPageViewModel(this, services);
+        NewPageCommand = new AsyncRelayCommand(() => Place is { } place ? Editing.NewPageAsync(place, WikiClient.Root, Detail.Read) : Task.CompletedTask, () => Place is { } place && CanWrite(place).CanRun);
+        Editing.Saved += OnSaved;
+        Editing.Left += OnSaved;
+        _drafts.Changed += OnDraftsChanged;
         Selection.SelectionChanged += (_, _) => ShowSelected();
         TreeLoad.PropertyChanged += OnLoadChanged;
         FindLoad.PropertyChanged += OnLoadChanged;
@@ -47,6 +59,12 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
 
     /// <summary>The page being read.</summary>
     public WikiPageViewModel Detail { get; }
+
+    /// <summary>The page being written, and what leads there.</summary>
+    public WikiEditing Editing { get; }
+
+    /// <summary>A new page, of the first level unless another place is chosen.</summary>
+    public IAsyncRelayCommand NewPageCommand { get; }
 
     public RowSelection<WikiRowViewModel> Selection { get; }
 
@@ -70,6 +88,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
 
             _place = value;
             OnPropertyChanged();
+            NewPageCommand.NotifyCanExecuteChanged();
             if (!_isChoosing)
             {
                 _services.Settings.Update(s => s with { Wiki = s.WikiOptions.WithChosen(Connection.Key.ToString(), value.Id) });
@@ -168,6 +187,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     public void Refresh()
     {
         Lists?.RefreshAll();
+        _access.TryAgain();
         if (Place is not { } place)
         {
             return;
@@ -218,7 +238,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
 
     // The first level or an open one that is to be read again, or null. The selected page's own comes with the page.
     private string? NextOld(WikiPlace place, HashSet<string> read) =>
-        WikiTree.Rows(path => _pages.Level(place, path), OpenIn(place)).Where(r => r.IsOpen).Select(r => r.Page.Path).Prepend(WikiClient.Root)
+        WikiTree.Rows(path => LevelOf(place, path), OpenIn(place)).Where(r => r.IsOpen).Select(r => r.Page.Path).Prepend(WikiClient.Root)
             .FirstOrDefault(path => !read.Contains(path) && _pages.FreshLevel(place, path) is null && !IsReadWithPage(place, path));
 
     private bool IsReadWithPage(WikiPlace place, string path) =>
@@ -330,6 +350,70 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     /// <summary>Whether the rows shown hold <paramref name="item"/>.</summary>
     public WikiRowViewModel? RowOf(ItemRef item) => Rows.FirstOrDefault(r => r.Ref == item);
 
+    public ActionAvailability CanWrite(WikiPlace place) => _access.Problem(place) is { } problem ? ActionAvailability.Unavailable(problem) : ActionAvailability.Available;
+
+    public Task EditAsync(WikiShown page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return Editing.EditAsync(page.Place, page.Page, Detail.Mentions);
+    }
+
+    /// <summary>Shows the page <paramref name="link"/> names and opens it to be written in: from a tab beside, on any page.</summary>
+    /// <param name="link">The page, by its path.</param>
+    /// <param name="newBelow">Asks for a new page below it instead.</param>
+    public Task EditAsync(WikiLink link, bool newBelow = false) => _going = GoAndEditAsync(link, newBelow);
+
+    private async Task GoAndEditAsync(WikiLink link, bool newBelow)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        await (Lists?.WhenLoadedAsync() ?? Task.CompletedTask);
+        if (link.Path is not { } path || Lists?.Value is not { } wikis || link.PlaceIn(wikis, Place) is not { } place || !CanWrite(place).CanRun || !OpenPage(link))
+        {
+            return;
+        }
+
+        await (newBelow ? Editing.NewPageAsync(place, path, _pages.Page(place, path)) : Editing.EditAsync(place, new WikiPageRef(path, null, false)));
+    }
+
+    public Task NewSubPageAsync(WikiShown page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return Editing.NewPageAsync(page.Place, page.Page.Path, Detail.Read);
+    }
+
+    private void OnSaved(object? sender, WikiShown page) =>
+        OpenPage(new WikiLink(page.Place.Wiki.Id.ToString("D"), page.Page.Path, null, page.Place.Branch, null));
+
+    // A text was kept for the first time, or is gone.
+    private void OnDraftsChanged(object? sender, EventArgs e)
+    {
+        if (!IsFinding)
+        {
+            // A new page that was discarded is nowhere any more.
+            var isGone = !Editing.IsOpen && Selection.Selected is { IsUnsaved: true } row && !IsUnsaved(row.Place, row.Page.Path) && _pages.HasPage(row.Place, row.Page.Path) != true;
+            ShowRows();
+            if (isGone)
+            {
+                Selection.Keep();
+            }
+
+            return;
+        }
+
+        foreach (var row in Rows)
+        {
+            row.IsUnsaved = IsUnsaved(row.Place, row.Page.Path);
+        }
+    }
+
+    private bool IsUnsaved(WikiPlace place, string path) => _drafts.Find(WikiEditing.KeyOf(Connection, place, path)) is not null;
+
+    // The level as read, with the pages written here and never saved.
+    private IReadOnlyList<WikiPageRef>? LevelOf(WikiPlace place, string path) => WikiTree.WithUnsaved(
+        path,
+        _pages.Level(place, path),
+        [.. _drafts.All.Where(d => d.IsNew && d.Page == WikiEditing.KeyOf(Connection, place, d.Page.Path)).Select(d => d.Page.Path)]);
+
     public void PageRead(WikiPlace place, WikiPageRead page)
     {
         if (Selection.Selected is { } row && row.Place == place)
@@ -363,11 +447,19 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
 
         await Task.Yield();
         await Detail.WhenReadAsync();
+        await _access.Read;
+        await Task.WhenAny(_going, _services.Actions.WhenConfirmingAsync());
+        await Editing.WhenIdleAsync();
     }
 
     public void Dispose()
     {
         IsPageVisible = false;
+        Editing.Saved -= OnSaved;
+        Editing.Left -= OnSaved;
+        _drafts.Changed -= OnDraftsChanged;
+        Editing.Dispose();
+        _access.Dispose();
         TreeLoad.Dispose();
         FindLoad.Dispose();
         foreach (var row in _rows.Values)
@@ -390,6 +482,13 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     }
 
     private void OnWikisChanged(object? sender, EventArgs e) => ShowWikis();
+
+    private void OnAccessChanged()
+    {
+        // The first read may end before the pane is made.
+        Detail?.RefreshActions();
+        NewPageCommand?.NotifyCanExecuteChanged();
+    }
 
     private void OnListChanged(object? sender, PropertyChangedEventArgs e) => Told();
 
@@ -475,7 +574,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         }
 
         CutText = null;
-        Set([.. WikiTree.Rows(path => _pages.Level(place, path), OpenIn(place)).Select(r =>
+        Set([.. WikiTree.Rows(path => LevelOf(place, path), OpenIn(place)).Select(r =>
         {
             var row = RowOf(place, r.Page);
             row.Show(r);
@@ -568,6 +667,8 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
             (found, _) = await WalkAsync(place, path, again: true, cancellationToken);
         }
 
+        // One that is only written here has its row too.
+        found ??= IsUnsaved(place, path) ? new WikiPageRef(path, null, false) : null;
         if (found is not null)
         {
             // Its own row shows, so what is above it is open.
@@ -632,6 +733,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
             _rows[(place.Id, page.Path)] = row = new WikiRowViewModel(Connection, place, page, Toggle);
         }
 
+        row.IsUnsaved = IsUnsaved(place, page.Path);
         return row;
     }
 

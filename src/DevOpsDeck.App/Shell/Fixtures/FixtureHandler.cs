@@ -58,6 +58,14 @@ public sealed class FixtureHandler : HttpMessageHandler
 
     private readonly List<string> _unmapped = [];
 
+    private FixtureWiki Wiki => field ??= new FixtureWiki { Folder = _folder, Meanwhile = WikiChanges };
+
+    /// <summary>Whether a wiki page is answered without its version, for tests.</summary>
+    public bool HidesWikiVersions { get; set; }
+
+    /// <summary>Saves of others in the wiki, each arriving right before one's own.</summary>
+    public IReadOnlyList<FixtureWikiChange> WikiChanges { get; init; } = [];
+
     /// <summary>
     /// Whether an entry's <c>delay</c> is waited for (the app: a screenshot of a loading state). Tests turn it off
     /// (<c>DefaultFixtures</c>), so no test waits for a delayed answer, whichever item it selects.
@@ -110,6 +118,33 @@ public sealed class FixtureHandler : HttpMessageHandler
             return Json(HttpStatusCode.Forbidden, """{ "message": "You do not have permission to view this.", "typeKey": "FixtureRefused" }""");
         }
 
+        if (request.Method == HttpMethod.Get && path.Contains("/_apis/git/", StringComparison.OrdinalIgnoreCase))
+        {
+            if (Wiki.Uploaded(query) is { } uploaded)
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(uploaded) { Headers = { ContentType = new MediaTypeHeaderValue("application/octet-stream") } } };
+            }
+
+            if (Wiki.LastChange(query) is { } change)
+            {
+                return Json(HttpStatusCode.OK, change);
+            }
+        }
+
+        // An entry of the set answers a write to the wiki before the wiki itself does (one that is refused).
+        if (request.Method == HttpMethod.Put && (Candidates(key) is not { } writes || Best(writes, query, string.Empty) is null))
+        {
+            var before = Candidates(Key("GET", host, path)) is { } reads && Best(reads, query, string.Empty) is { Status: null } read
+                ? await File.ReadAllTextAsync(Path.Combine(_folder, read.File), cancellationToken)
+                : null;
+            var sent = request.Content is { } sending ? await sending.ReadAsStringAsync(cancellationToken) : string.Empty;
+            var version = request.Headers.TryGetValues("If-Match", out var named) ? string.Join(',', named) : null;
+            if (Wiki.Write(path, query, version, sent, before) is { } saved)
+            {
+                return saved;
+            }
+        }
+
         // An upload to a name of its own (a pull request's attachment) is answered by the entry whose last segment is "*".
         if (!_responses.ContainsKey(key))
         {
@@ -159,6 +194,17 @@ public sealed class FixtureHandler : HttpMessageHandler
         }
 
         var text = await File.ReadAllTextAsync(file, cancellationToken);
+        if (request.Method == HttpMethod.Get && FixtureWiki.IsPages(path))
+        {
+            var page = Wiki.Read(path, query, (HttpStatusCode)(response.Status ?? 200), text);
+            if (HidesWikiVersions)
+            {
+                page.Headers.Remove("ETag");
+            }
+
+            return page;
+        }
+
         if (Path.GetExtension(file).Equals(".txt", StringComparison.OrdinalIgnoreCase))
         {
             // A job log: plain text, as Builds - Get Build Log answers with Accept: text/plain.
@@ -221,7 +267,7 @@ public sealed class FixtureHandler : HttpMessageHandler
         _ => null,
     };
 
-    private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
+    internal static HttpResponseMessage Json(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
     private static string Key(string method, string? host, string path) =>

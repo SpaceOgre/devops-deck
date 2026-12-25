@@ -97,6 +97,7 @@ Gallery/                the style gallery (--gallery) and the three-pane composi
   `Syntax.String`, `Syntax.Comment`, `Syntax.Number`, `Syntax.Type`, `Syntax.Function`, `Syntax.Punctuation`,
   `Syntax.Added` and `Syntax.Removed` (diff lines); plain code is `Text.Primary`. Each reaches 4.5:1 on the code
   block's surface, `Surface.Raised`, in its theme.
+- `Diff.Added.Tint`: changed lines being written.
 - A diff's lines use `Diff.Added.Line` / `Diff.Removed.Line` behind the row and `Diff.Added.Word` / `Diff.Removed.Word`
   behind a changed word (each pair kept so `Syntax.*` and `Text.Primary` still reach 4.5:1 on all four, in both themes:
   `TokenContrastTests`), the `+` and `−` marks in `Status.Succeeded.Foreground` / `Status.Failed.Foreground`, and

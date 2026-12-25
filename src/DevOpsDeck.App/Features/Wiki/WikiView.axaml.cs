@@ -55,6 +55,11 @@ public partial class WikiView : UserControl
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (Page is { HasList: false })
+        {
+            return; // a page is being written: every key is the editor's
+        }
+
         if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control && !FindKeys.IsWithin(e.Source))
         {
             FocusSearch();
@@ -81,7 +86,7 @@ public partial class WikiView : UserControl
     // "/" is typed text, not a key: on many layouts it needs Shift (Swedish: Shift+7), so it is read as text input.
     private void OnTextInput(object? sender, TextInputEventArgs e)
     {
-        if (e.Text == "/" && e.Source is not TextBox && !FindKeys.IsWithin(e.Source))
+        if (e.Text == "/" && Page is { HasList: true } && e.Source is not TextBox && !FindKeys.IsWithin(e.Source))
         {
             FocusSearch();
             e.Handled = true;

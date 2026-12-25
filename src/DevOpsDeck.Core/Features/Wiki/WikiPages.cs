@@ -60,18 +60,21 @@ public sealed class WikiPages
     /// <summary>Forgets the pages below <paramref name="path"/>: that page is gone.</summary>
     public void DropLevel(WikiPlace place, string path) => _levels.Remove((place.Id, path));
 
-    /// <summary>The page at <paramref name="path"/> was saved, or was seen to be another now: its text, who wrote it and the list of all titles are read again.</summary>
+    /// <summary>Raised when a page is another than was read, so whoever shows it reads it again.</summary>
+    public event EventHandler<WikiPageChanged>? PageChanged;
+
+    /// <summary>
+    /// The page at <paramref name="path"/> was saved, or was seen to be another now: its text, who wrote it and the lists it may
+    /// be in are read again. A read that is on its way does not count.
+    /// </summary>
     public void Forget(WikiPlace place, string path)
     {
         ArgumentNullException.ThrowIfNull(place);
-        foreach (var key in _pages.Keys.Concat(_changes.Keys).Where(k => k.Place == place.Id && string.Equals(k.Path, path, StringComparison.OrdinalIgnoreCase)).ToList())
-        {
-            _pages.Remove(key);
-            _changes.Remove(key);
-        }
-
-        _all.Remove(place.Id);
-        _allReads.Remove(place.Id);
+        var isRefused = IsCodeRefused;
+        Outdate(place);
+        IsCodeRefused = isRefused;
+        _pages.Remove((place.Id, path));
+        PageChanged?.Invoke(this, new WikiPageChanged(place, path));
     }
 
     /// <summary>The page as last read, however long ago, or null.</summary>

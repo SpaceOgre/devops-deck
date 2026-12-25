@@ -1,0 +1,54 @@
+<!-- Two texts of a wiki page, place by place; where both changed the same, one, the other or both is chosen. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:diff="using:DevOpsDeck.App.Shared.Design.Diff"
+             xmlns:wiki="using:DevOpsDeck.App.Features.Wiki"
+             x:Class="DevOpsDeck.App.Features.Wiki.WikiCompareFormView"
+             x:DataType="wiki:WikiCompareForm">
+    <ItemsControl ItemsSource="{Binding Places}" AutomationProperties.Name="Places that changed">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <StackPanel Spacing="{StaticResource Space.3}" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="wiki:WikiComparePlace">
+                <Border Classes="place" Classes.touching="{Binding IsTouching}">
+                    <StackPanel Spacing="{StaticResource Space.2}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                            <TextBlock Classes="title" Text="{Binding Heading}" />
+                            <TextBlock Grid.Column="1" Classes="small secondary" Text="{Binding KeptText}" VerticalAlignment="Center"
+                                       IsVisible="{Binding KeptText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </Grid>
+                        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasMine}">
+                            <TextBlock Classes="small secondary" Text="You wrote" />
+                            <diff:ChangedLinesView Lines="{Binding Mine}" />
+                        </StackPanel>
+                        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasTheirs}">
+                            <TextBlock Classes="small secondary" Text="{Binding TheirHeading}" TextWrapping="Wrap" />
+                            <diff:ChangedLinesView Lines="{Binding Theirs}" />
+                        </StackPanel>
+                        <TextBlock Classes="small secondary" Text="Both of you wrote the same." IsVisible="{Binding IsSame}" />
+                        <WrapPanel ItemSpacing="{StaticResource Space.4}" IsVisible="{Binding IsToChoose}">
+                            <RadioButton Content="Keep mine" IsChecked="{Binding KeepsMine, Mode=TwoWay}" />
+                            <RadioButton Content="Keep theirs" IsChecked="{Binding KeepsTheirs, Mode=TwoWay}" />
+                            <RadioButton Content="Keep both, theirs first" IsChecked="{Binding KeepsBoth, Mode=TwoWay}" IsVisible="{Binding CanKeepBoth}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <UserControl.Styles>
+        <Style Selector="Border.place">
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.3}" />
+        </Style>
+        <Style Selector="Border.touching">
+            <Setter Property="BorderBrush" Value="{DynamicResource Status.Waiting.Foreground}" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

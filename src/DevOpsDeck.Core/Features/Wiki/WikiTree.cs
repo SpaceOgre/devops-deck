@@ -39,6 +39,28 @@ public static class WikiTree
         }
     }
 
+    /// <summary>
+    /// A level with the pages that were written and never saved: last on their own level, and the page above one can be opened.
+    /// </summary>
+    /// <param name="path">The path the level is below.</param>
+    /// <param name="level">The level as read, or null.</param>
+    /// <param name="unsaved">The paths of the new pages.</param>
+    public static IReadOnlyList<WikiPageRef>? WithUnsaved(string path, IReadOnlyList<WikiPageRef>? level, IReadOnlyCollection<string> unsaved)
+    {
+        ArgumentNullException.ThrowIfNull(unsaved);
+        if (level is null || unsaved.Count == 0)
+        {
+            return level;
+        }
+
+        bool HasBelow(string above) => unsaved.Any(u => WikiPageRef.ParentOf(u) == above);
+        return
+        [
+            .. level.Select(p => p.HasSubPages || !HasBelow(p.Path) ? p : p with { HasSubPages = true }),
+            .. unsaved.Where(u => WikiPageRef.ParentOf(u) == path && level.All(p => p.Path != u)).Order(StringComparer.CurrentCultureIgnoreCase).Select(u => new WikiPageRef(u, null, HasBelow(u))),
+        ];
+    }
+
     /// <summary>The paths above <paramref name="path"/>, the first level first: what must be open for its row to show.</summary>
     public static IReadOnlyList<string> Above(string path)
     {

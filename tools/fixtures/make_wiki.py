@@ -8,6 +8,9 @@ What it writes (all invented), under fixtures/default/wiki/:
   sends it. The wiki has three levels, and "What a page can hold" has one of everything a page may have,
   and "Diagrams" one of each kind of diagram (diagrams.py).
 - changed-{n}.json: the newest commit of a page's file.
+- meanwhile.json: what "Order states" is changed to by somebody else right before the first save of it (the manifest's
+  wikiChanges), and refused.json: a save to the branch release/2.8, which takes changes only through a pull request.
+  Every other save is answered by the app's FixtureWiki.
 
 It also writes the manifest lines that answer with them, between the two "make_wiki.py" comments of
 fixtures/default/manifest.json. make_other_team.py uses the same functions for that team's wiki.
@@ -259,6 +262,13 @@ def main():
     picture = "pullrequests/attachments/retry-pipeline.png"
     writer.answer(f"git/repositories/{OWN}/items", picture, query="path=/.attachments/order-search.png")
     writer.answer(f"git/repositories/{ORDERS_API}/items", picture, query="path=/handbook/pictures/order-search.png")
+    text = PAGES["Orders"][1]["Order states"][0].replace("Ready to send", "Ready to pack")
+    writer.write("meanwhile.json", {"file": "/Orders/Order-states.md", "content": text, "commits": {"count": 1, "value": [{
+        "commitId": hashlib.sha1(b"wiki meanwhile").hexdigest(), "author": {"name": "Ivo Sample", "email": "someone@example.test", "date": "2026-12-14T09:26:00Z"},
+        "comment": "Updated Order-states.md"}]}})
+    refused = writer.write("refused.json", {"message": "TF402455: Pushes to this branch are not permitted; you must use a pull request to update this branch.",
+                                           "typeKey": "GitRefUpdateRejectedByPolicyException"})
+    writer.answers.append({"method": "PUT", "path": f"{PROJECT}/_apis/wiki/wikis/{HANDBOOK}/pages", "query": "versionDescriptor.version=release/2.8", "file": refused, "status": 403})
     lines = [f"    {{ {json.dumps(a, ensure_ascii=False)[1:-1]} }}," for a in writer.answers]
 
     manifest = DEFAULT / "manifest.json"

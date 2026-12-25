@@ -14,7 +14,7 @@ public class TokenScopesTests
             .IsEquivalentTo(["Code (Read & write)", "Build (Read & execute)", "Work Items (Read & write)", "Project and Team (Read)"]);
         await Assert.That(all.SkipWhile(s => !s.IsOptional).All(s => s.IsOptional)).IsTrue();
         await Assert.That(all.Where(s => s.IsOptional).Select(s => s.Label)).IsEquivalentTo(
-            ["Pipeline Resources (Use)", "Identity (Read)", "Graph (Read)", "Test Management (Read)", "Wiki (Read)", "Code (Read, write & manage)"]);
+            ["Pipeline Resources (Use)", "Identity (Read)", "Graph (Read)", "Test Management (Read)", "Wiki (Read)", "Wiki (Read & write)", "Code (Read, write & manage)"]);
         await Assert.That(all.All(s => s.Without.Length > 0 && s.Note.EndsWith(s.Without, StringComparison.Ordinal))).IsTrue();
     }
 }

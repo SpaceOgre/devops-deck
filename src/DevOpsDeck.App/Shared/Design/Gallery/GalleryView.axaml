@@ -250,7 +250,7 @@
                 <Border Grid.Column="2" Classes="card">
                     <StackPanel Spacing="{StaticResource Space.3}">
                         <c:SectionHeader Title="Icons" Count="own outline set, 16 px grid" />
-                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space.2}" ColumnSpacing="{StaticResource Space.3}">
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space.2}" ColumnSpacing="{StaticResource Space.3}">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
                                 <c:GlyphIcon Data="{StaticResource Icon.PullRequest}" />
                                 <TextBlock Classes="small" Text="Pull request" />
@@ -346,6 +346,19 @@
                                 <!-- Short: a horizontal StackPanel measures with no width limit, so a long label cannot wrap
                                      and runs past the card's edge. Each icon's tooltip names its page. -->
                                 <TextBlock Classes="small" Text="The rail, in its order" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <!-- The buttons over a Markdown text. -->
+                            <StackPanel x:Name="FormatIcons" Grid.Row="13" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Bold}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Italic}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Heading}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Bullets}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Numbers}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Checkbox}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Link}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Table}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Code}" />
+                                <TextBlock Classes="small" Text="Formatting" VerticalAlignment="Center" />
                             </StackPanel>
                             <!-- The palette's rows: undo, open all, filter, new comment, approve, assign, rerun, run, full-page diff. -->
                             <StackPanel Grid.Row="11" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="{StaticResource Space.3}">

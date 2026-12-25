@@ -41,6 +41,10 @@ public sealed partial class WikiRowViewModel : FetchedRow, IPaneSubject
     [NotifyPropertyChangedFor(nameof(CanToggle))]
     public partial string? Where { get; private set; }
 
+    /// <summary>Whether there is a text for it on this computer that was not saved.</summary>
+    [ObservableProperty]
+    public partial bool IsUnsaved { get; internal set; }
+
     /// <summary>Reads the pages below it, when it is opened.</summary>
     public SelectionLoad Below { get; } = new();
 

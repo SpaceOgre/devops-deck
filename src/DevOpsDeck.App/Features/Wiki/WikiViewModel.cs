@@ -23,6 +23,15 @@ public sealed class WikiViewModel : ObservableObject, IPageLifecycle, IRefreshab
     /// <summary><c>--action toggle-page</c> opens or closes the selected row.</summary>
     public const string ToggleAction = "toggle-page";
 
+    /// <summary><c>edit-page:</c> and a wiki tab's item id: opens that page to be written in.</summary>
+    public const string EditPageAction = "edit-page:";
+
+    /// <summary><c>new-below:</c> and a wiki tab's item id: asks for a page below it.</summary>
+    public const string NewBelowAction = "new-below:";
+
+    /// <summary><c>--action write:</c> puts a text at the end of the page being written.</summary>
+    public const string WriteAction = "write:";
+
     private bool _isShown;
 
     public WikiViewModel(ActiveConnection connection, AppServices services, PaneFocus? panes = null)
@@ -32,7 +41,11 @@ public sealed class WikiViewModel : ObservableObject, IPageLifecycle, IRefreshab
         Board = new WikiBoard(connection, services, Panes);
         ListPane = new ListPaneWidth(services.Settings);
         Board.Selection.SelectionChanged += OnSelectionChanged;
+        Board.Editing.PropertyChanged += OnEditingChanged;
     }
+
+    /// <summary>The page being written takes the whole page.</summary>
+    public bool HasList => !Board.Editing.IsOpen;
 
     public WikiBoard Board { get; }
 
@@ -41,13 +54,13 @@ public sealed class WikiViewModel : ObservableObject, IPageLifecycle, IRefreshab
 
     public PaneFocus Panes { get; }
 
-    public string? SubjectName => Board.Selection.Selected?.SubjectName;
+    public string? SubjectName => Board.Editing.Editor?.Title ?? Board.Selection.Selected?.SubjectName;
 
-    public IPaneSubject? Subject => Board.Selection.Selected;
+    public IPaneSubject? Subject => HasList ? Board.Selection.Selected : null;
 
     public void ClaimSelection() => Board.Selection.Claim();
 
-    public object? SubjectContent => Board.Detail.HasPage ? Board.Detail : null;
+    public object? SubjectContent => Board.Editing.Editor ?? (Board.Detail.HasPage ? (object)Board.Detail : null);
 
     public IPaneLinks? Links => null;
 
@@ -92,6 +105,42 @@ public sealed class WikiViewModel : ObservableObject, IPageLifecycle, IRefreshab
     public bool StartAction(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+        if (Board.Editing.Editor is { } editor)
+        {
+            if (After(name, WriteAction) is { } more)
+            {
+                editor.Text += more.Replace("\\n", "\n", StringComparison.Ordinal);
+                return true;
+            }
+
+            if (editor.StartAction(name))
+            {
+                return true;
+            }
+        }
+
+        if ((After(name, EditPageAction) ?? After(name, NewBelowAction)) is { } id)
+        {
+            if (WikiLink.OfItemId(id) is not { } link)
+            {
+                return false;
+            }
+
+            _ = Board.EditAsync(link, newBelow: After(name, NewBelowAction) is not null);
+            return true;
+        }
+
+        if (WikiActions.NewPage.Is(name))
+        {
+            if (!Board.NewPageCommand.CanExecute(null))
+            {
+                return false;
+            }
+
+            Board.NewPageCommand.Execute(null);
+            return true;
+        }
+
         if (After(name, OpenPageAction) is { } page)
         {
             var hash = page.IndexOf('#', StringComparison.Ordinal);
@@ -133,11 +182,30 @@ public sealed class WikiViewModel : ObservableObject, IPageLifecycle, IRefreshab
     public void Dispose()
     {
         Board.Selection.SelectionChanged -= OnSelectionChanged;
+        Board.Editing.PropertyChanged -= OnEditingChanged;
         Board.Dispose();
     }
 
     private static string? After(string name, string prefix) =>
         name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? name[prefix.Length..] : null;
+
+    private void OnEditingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(WikiEditing.IsOpen))
+        {
+            return;
+        }
+
+        foreach (var name in new[] { nameof(HasList), nameof(SubjectName), nameof(Subject), nameof(SubjectContent) })
+        {
+            OnPropertyChanged(new PropertyChangedEventArgs(name));
+        }
+
+        if (HasList && _isShown)
+        {
+            Panes.Focus(Pane.Detail);
+        }
+    }
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
