@@ -697,10 +697,9 @@ public sealed partial class PhoneApp : IDisposable
         RaiseChanged();
     }
 
-    private static string? EndOfEdit(string name, SendResult result, bool isOnTop) => result.Outcome switch
+    private static string? EndOfEdit(string name, SendResult result, bool isOnTop) => isOnTop && result.Outcome != SendOutcome.Sent ? null : result.Outcome switch
     {
         SendOutcome.Sent => $"Saved your comment on {name}. {result.Text}".TrimEnd(),
-        _ when isOnTop => null,
         SendOutcome.MayHaveBeenSent => $"It is not known whether your change of a comment on {name} was saved. The text is kept.",
         SendOutcome.ChangedMeanwhile => $"Your change of a comment on {name} was not saved: the comment is not as you opened it any more. The text is kept.",
         SendOutcome.Refused => $"Azure DevOps refused your change of a comment on {name}: the token may only read, or you may not change it. The text is kept.",
