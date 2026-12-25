@@ -32,6 +32,9 @@ public sealed record PhoneSettings
     /// connection the removing is not done yet: the next start does it. Without one it is said, until the phone is connected again.
     /// </summary>
     public bool LeftUnheard { get; init; }
+
+    /// <summary>What a check and the writes showed of the stored token; null when nothing is known. Never the token.</summary>
+    public TokenNotes? AboutToken { get; init; }
 }
 
 public enum SettingsState
