@@ -40,6 +40,6 @@ request says why.
 11. **A switch over an enum of ours, a union or a closed record names every case**, so that the build stops at a new one
     (CS8509; CS8524, for a number without a name, is off). `_`, `var x` and a `default:` that does not throw are for
     values from elsewhere, such as an enum of what Azure DevOps sends. The compiler checks no switch statement: use an
-    expression where a forgotten case could look like success. An answer with several outcomes is a union, or a closed
+    expression where a forgotten case could look like success; a `null` arm on a nullable enum stands last. An answer with several outcomes is a union, or a closed
     record when the cases share members or are written as JSON; a view binds a union's `Value`. *Test: the arms for the
     rest over our enums; unions, closed records and statements are for the review.*

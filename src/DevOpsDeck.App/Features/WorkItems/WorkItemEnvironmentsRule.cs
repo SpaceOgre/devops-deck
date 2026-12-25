@@ -109,7 +109,7 @@ public sealed record ChangeBranch(ChangeBranchKind Kind, string Name, VersionLin
     {
         ChangeBranchKind.Release => $"release:{Line}",
         ChangeBranchKind.Main => "main",
-        _ => Name,
+        ChangeBranchKind.Other or ChangeBranchKind.None => Name,
     };
 }
 
@@ -371,7 +371,9 @@ public static class WorkItemEnvironmentsRule
         {
             ChangeStatus.ReadFailed => $"{change.Label} could not be read",
             ChangeStatus.NotRead => $"{change.Label} was not read",
-            _ => $"{change.Label} is completed, but Azure DevOps sent no merge commit to check",
+            // Only a pull request that IsUnchecked is asked about, so of these it is the one without a merge commit.
+            ChangeStatus.NoMergeCommit or ChangeStatus.Merged or ChangeStatus.Committed or ChangeStatus.Open or ChangeStatus.Abandoned
+                or ChangeStatus.OtherProject or ChangeStatus.OtherRepository => $"{change.Label} is completed, but Azure DevOps sent no merge commit to check",
         };
     }
 
@@ -474,7 +476,7 @@ public static class WorkItemEnvironmentsRule
         {
             ChangeBranchKind.Main => tags.Where(t => t.Version.IsLineStart),
             ChangeBranchKind.Release => tags.Where(t => t.Version.Line == branch.Line),
-            _ => [],
+            ChangeBranchKind.Other or ChangeBranchKind.None => [],
         };
     }
 

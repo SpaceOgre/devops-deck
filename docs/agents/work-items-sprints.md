@@ -850,7 +850,7 @@ work item is on, in two parts with different costs.
   runs found only through a pending approval) and their earlier successful ones (`History`: a run whose stage at this
   environment succeeded, even if a later stage was rejected), from the Deployments slice's `TargetDeployments`.
 - **A cell** per counted pull request and environment: one "does A contain B" (Diffs - Get) between what runs there and
-  the merge commit: ✓ in, "–" not in, "?" not known. **No request** when the pull request was merged more than a minute
+  the merge commit: ✓ in, "–" not in, "?" not known (nothing read too). **No request** when the pull request was merged more than a minute
   after the run that took the deployed commit was queued (`CannotContain`, `MergeSlack`): its merge commit did not exist
   then. For a redeploy that is its source run, when that run is among the runs read (`DeploymentAt.BuiltFrom`,
   `BuiltFromOf`), else the redeploy's own queue time (later, so it only asks more). **Every cell is checked first**; then,

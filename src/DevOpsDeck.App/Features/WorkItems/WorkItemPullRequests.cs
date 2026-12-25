@@ -28,7 +28,8 @@ public sealed class WorkItemPullRequestRow
             LinkedPullRequestState.Draft => ("Draft", BadgeTone.Draft),
             LinkedPullRequestState.Completed => ("Completed", BadgeTone.Succeeded),
             LinkedPullRequestState.Abandoned => ("Abandoned", BadgeTone.Neutral),
-            _ => (string.Empty, BadgeTone.Neutral),
+            LinkedPullRequestState.Reading or LinkedPullRequestState.OtherProject
+                or LinkedPullRequestState.NotRead or LinkedPullRequestState.ReadFailed => (string.Empty, BadgeTone.Neutral),
         };
         ArgumentNullException.ThrowIfNull(connection);
         Ref = connection.Beside(pullRequest.Artifact.ProjectId)?.Item(PullRequests.PullRequestsFeature.ItemKind, pullRequest.Id.ToString(CultureInfo.InvariantCulture));
@@ -74,7 +75,8 @@ public sealed class WorkItemPullRequestRow
         LinkedPullRequestState.ReadFailed => "Could not be read",
         LinkedPullRequestState.OtherProject => "In another project: not read",
         LinkedPullRequestState.NotRead => $"Not read: only the first {LoadWorkItemPullRequests.MaxReads.ToString(CultureInfo.InvariantCulture)} linked pull requests are read",
-        _ => "Pull request",
+        LinkedPullRequestState.Active or LinkedPullRequestState.Draft
+            or LinkedPullRequestState.Completed or LinkedPullRequestState.Abandoned => "Pull request",
     };
 }
 
