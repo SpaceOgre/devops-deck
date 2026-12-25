@@ -8,7 +8,5 @@ namespace DevOpsDeck.Phone.Writing;
 /// </summary>
 internal sealed class VotePermission(int pullRequest, PullRequestVote vote, string commit, TimeProvider time) : Permission<(int PullRequest, PullRequestVote Vote, string Commit)>((pullRequest, vote, commit), time)
 {
-    internal const string GoneWords = "Nothing was sent: the app was left, or it took too long. Try again.";
-
     internal bool TryUse(int id, PullRequestVote given, string at) => TryUse((id, given, at));
 }

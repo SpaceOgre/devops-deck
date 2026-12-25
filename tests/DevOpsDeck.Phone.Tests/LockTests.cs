@@ -330,8 +330,10 @@ public sealed class LockTests
             ["the text of an own comment on a pull request"] = "change your comments",
             ["a work item's state, and nothing else of it"] = "change the status and the texts of work items",
             ["one long text of a work item that is Markdown already"] = "the texts of work items, which are the whole team's",
-            ["the answer to one approval that waits for the person"] = "Approving or rejecting a deployment, and approving a pull request that can merge by it, asks for your finger, face or PIN every time",
-            ["the person's own vote on a pull request"] = "They can also vote on pull requests, if you turned that on.",
+            ["the answer to one approval that waits for the person"] = "Approving or rejecting a deployment, approving a pull request that can merge by it, and setting auto-complete ask for your finger, face or PIN every time",
+            ["the person's own vote on a pull request"] = "They can also vote on pull requests and cancel auto-complete, if you turned that on.",
+            ["the end of auto-complete on a pull request"] = "They can also vote on pull requests and cancel auto-complete, if you turned that on.",
+            ["auto-complete on a pull request of the person's own"] = "and setting auto-complete ask for your finger, face or PIN every time",
         };
         await Assert.That(named.Keys).IsEquivalentTo(PhoneWrites.All.Select(w => w.Request.For));
         foreach (var words in named.Values)

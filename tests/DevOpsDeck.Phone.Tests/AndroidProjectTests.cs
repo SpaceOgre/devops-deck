@@ -85,16 +85,18 @@ public sealed partial class AndroidProjectTests
             ("Shell.cs", "_ = states.TapAsync(undo);"),
             ("StateSheets.cs", "_ = _states.TapAsync(move);"),
             ("StateSheets.cs", "var confirm = Ui.Primary(move.Confirm, () => _ = states.ConfirmAsync(move));"),
-            ("VoteViews.cs", "void Approve() => _ = session.Votes.TapAsync(page, PullRequestVote.Approve);"),
+            ("PullRequestWriteViews.cs", "AutoCompleteChange.Set => Ui.Primary(\"Set auto-complete\", () => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Set), canChange),"),
+            ("PullRequestWriteViews.cs", "AutoCompleteChange.Cancel => Ui.Secondary(\"Cancel auto-complete\", () => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Cancel)),"),
+            ("PullRequestWriteViews.cs", "void Approve() => _ = session.Votes.TapAsync(page, PullRequestVote.Approve);"),
             ("VoteViews.cs", "_ = _voting.TapAsync(_page, vote);"),
-            ("VoteViews.cs", "Ui.Primary(_question.Confirm, () => _ = _votes.ConfirmAsync(_question, AskAsync), !_votes.IsBusy,"),
+            ("PullRequestWriteViews.cs", "Ui.Primary(Question.Confirm, () => _ = _write.ConfirmAsync(Question, AskAsync), !_write.IsBusy && Question.IsReady,"),
         ]);
     }
 
-    /// <summary>What an answer to an approval, and an approval that can merge, wait for is Android's own question, about that and nothing else.</summary>
+    /// <summary>What an answer to an approval, an approval that can merge, and auto-complete wait for is Android's own question, about that and nothing else.</summary>
     [Test]
     [Arguments("ApprovalViews.cs", "AnswerQuestion")]
-    [Arguments("VoteViews.cs", "VoteQuestion")]
+    [Arguments("PullRequestWriteViews.cs", "TQuestion")]
     public async Task What_deploys_or_merges_asks_who_it_is(string file, string question)
     {
         var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == file).Text, @"\s+", " ");

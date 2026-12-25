@@ -65,8 +65,8 @@ internal sealed record SendIsBusy;
 /// <summary>What came of trying to send the answer to an approval.</summary>
 internal union ApprovalAnswered(ApprovalSent, SendIsBusy);
 
-/// <summary>What came of trying to send a vote.</summary>
-internal union VoteAnswered(SendResult, SendIsBusy);
+/// <summary>What came of trying to send a vote, or a change of auto-complete.</summary>
+internal union PullRequestAnswered(SendResult, SendIsBusy);
 
 /// <summary>An image is in Azure DevOps.</summary>
 /// <param name="Address">The address a text shows it by: the organisation's own, and exactly this file's.</param>
@@ -278,8 +278,88 @@ internal sealed class SendStep
     /// <see cref="MayVote"/>, and with <paramref name="permission"/>, given for exactly this vote on this pull request at
     /// <paramref name="commit"/>, which this uses up. It counts as sent only when Azure DevOps answers with this vote of this person.
     /// </summary>
-    internal async Task<VoteAnswered> VoteAsync(VotePermission permission, Guid repository, int id, PullRequestVote vote, string commit, Guid me)
+    internal async Task<PullRequestAnswered> VoteAsync(VotePermission permission, Guid repository, int id, PullRequestVote vote, string commit, Guid me)
     {
+        if (WhyNot(permission, () => permission.TryUse(id, vote, commit)) is { } no)
+        {
+            return no;
+        }
+
+        IdentityRefWithVote? answer = null;
+        var result = await SendAsync(
+            "PUT",
+            _http.BuildUri(GitClient.VotePath(_project, repository, id, me)),
+            Json(GitClient.VoteBody((int)vote), AdoJsonContext.Default.ReviewerVoteUpdate),
+            async () => answer = await _git.SetVoteAsync(_project, repository, id, me, (int)vote),
+            "Nothing was sent.",
+            ex => PullRequestResultOf(ex, "Azure DevOps did not take your vote."),
+            // A yes that does not show this vote of this person says nothing.
+            yes => yes.Outcome == SendOutcome.Sent && (answer is null || !PersonKey.IsSame(answer.Id, me) || answer.Vote != (int)vote)
+                ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
+        return result is null ? new SendIsBusy() : result;
+    }
+
+    /// <summary>
+    /// Auto-complete on a pull request, as <paramref name="me"/>, the person the token belongs to. It goes only while <see cref="MayVote"/>,
+    /// and with <paramref name="permission"/>, given for exactly these options on this pull request at <paramref name="commit"/>, which this
+    /// uses up. It counts as sent only when Azure DevOps answers with this pull request, set by this person and merged this way, or
+    /// merged already.
+    /// </summary>
+    internal async Task<PullRequestAnswered> SetAutoCompleteAsync(
+        AutoCompletePermission permission, Guid repository, int id, GitPullRequestCompletionOptions options, string commit, Guid me)
+    {
+        if (WhyNot(permission, () => permission.TryUse(id, AutoCompleteChange.Set, commit, AutoCompleteQuestion.TextOf(options))) is { } no)
+        {
+            return no;
+        }
+
+        return await ChangeAutoCompleteAsync(
+            repository, id, GitClient.AutoCompleteBody(me, options), () => _git.SetAutoCompleteAsync(_project, repository, id, me, options),
+            pr => pr.Status == PullRequestStatus.Completed || PersonKey.IsSame(pr.AutoCompleteSetBy?.Id, me) && pr.CompletionOptions?.MergeStrategy == options.MergeStrategy);
+    }
+
+    /// <summary>
+    /// The end of auto-complete on a pull request, whoever set it: as <see cref="SetAutoCompleteAsync"/>, without options and a commit. It counts as sent
+    /// only when Azure DevOps answers with this pull request, open and without auto-complete.
+    /// </summary>
+    internal async Task<PullRequestAnswered> CancelAutoCompleteAsync(AutoCompletePermission permission, Guid repository, int id)
+    {
+        if (WhyNot(permission, () => permission.TryUse(id, AutoCompleteChange.Cancel, string.Empty, string.Empty)) is { } no)
+        {
+            return no;
+        }
+
+        return await ChangeAutoCompleteAsync(
+            repository, id, GitClient.CancelAutoCompleteBody, () => _git.CancelAutoCompleteAsync(_project, repository, id),
+            pr => pr.Status == PullRequestStatus.Active && (pr.AutoCompleteSetBy is null || PersonKey.IsSame(pr.AutoCompleteSetBy.Id, Guid.Empty)));
+    }
+
+    private async Task<PullRequestAnswered> ChangeAutoCompleteAsync(
+        Guid repository, int id, PullRequestAutoCompleteUpdate body, Func<Task<GitPullRequest>> write, Func<GitPullRequest, bool> hasIt)
+    {
+        GitPullRequest? answer = null;
+        var result = await SendAsync(
+            "PATCH",
+            _http.BuildUri(GitClient.PullRequestPath(_project, repository, id)),
+            Json(body, AdoJsonContext.Default.PullRequestAutoCompleteUpdate),
+            async () => answer = await write(),
+            "Nothing was sent.",
+            ex => PullRequestResultOf(ex, "Azure DevOps did not take it."),
+            // A yes that does not show it on this pull request says nothing.
+            yes => yes.Outcome == SendOutcome.Sent && (answer is null || answer.PullRequestId != id || !hasIt(answer)) ? new SendResult(SendOutcome.MayHaveBeenSent)
+                : yes.Outcome == SendOutcome.Sent && answer!.Status == PullRequestStatus.Completed ? yes with { Text = AutoCompleteRules.DoneMerged(id) } : yes);
+        return result is null ? new SendIsBusy() : result;
+    }
+
+    // What keeps back a write that needs Vote and merge. Null: the permission is used up, and it goes.
+    private PullRequestAnswered? WhyNot(Permission permission, Func<bool> tryUse)
+    {
+        // First: a session that another took the place of may not vote either, and there the switch is not the reason.
+        if (permission.IsOver)
+        {
+            return new SendResult(SendOutcome.NotSent, PullRequestTurn.GoneWords);
+        }
+
         if (!MayVote())
         {
             permission.End();
@@ -291,23 +371,13 @@ internal sealed class SendStep
             return new SendIsBusy();
         }
 
-        if (!permission.TryUse(id, vote, commit))
+        // Written out: in a conditional, null would become an answer without a value, which is not null.
+        if (!tryUse())
         {
-            return new SendResult(SendOutcome.NotSent, VotePermission.GoneWords);
+            return new SendResult(SendOutcome.NotSent, PullRequestTurn.GoneWords);
         }
 
-        IdentityRefWithVote? answer = null;
-        var result = await SendAsync(
-            "PUT",
-            _http.BuildUri(GitClient.VotePath(_project, repository, id, me)),
-            Json(GitClient.VoteBody((int)vote), AdoJsonContext.Default.ReviewerVoteUpdate),
-            async () => answer = await _git.SetVoteAsync(_project, repository, id, me, (int)vote),
-            "Nothing was sent.",
-            VoteResultOf,
-            // A yes that does not show this vote of this person says nothing.
-            yes => yes.Outcome == SendOutcome.Sent && (answer is null || !PersonKey.IsSame(answer.Id, me) || answer.Vote != (int)vote)
-                ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
-        return result is null ? new SendIsBusy() : result;
+        return null;
     }
 
     private static byte[] Json<T>(T body, JsonTypeInfo<T> type) => JsonSerializer.SerializeToUtf8Bytes(body, type);
@@ -421,12 +491,12 @@ internal sealed class SendStep
         _ => ResultOf(ex),
     };
 
-    private SendResult VoteResultOf(AdoApiException ex) => ex switch
+    private SendResult PullRequestResultOf(AdoApiException ex, string no) => ex switch
     {
         {
             WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
                 or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
-        } => new(SendOutcome.ChangedMeanwhile, "Azure DevOps did not take your vote. The pull request may have been closed or changed meanwhile."),
+        } => new(SendOutcome.ChangedMeanwhile, $"{no} The pull request may have been closed or changed meanwhile."),
         _ => ResultOf(ex),
     };
 

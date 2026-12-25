@@ -7,11 +7,11 @@ using System.Text.Json.Nodes;
 namespace DevOpsDeck.Phone.Fixtures;
 
 /// <summary>
-/// The votes that were given in the invented organisation: each is answered as Azure DevOps answers one, and is there when the pull
-/// request is read again. It also says of every pull request which commit it is at, and plays what a vote can meet
+/// The votes that were given in the invented organisation, and the auto-complete that was set or cancelled: each is answered as Azure DevOps
+/// answers one, and is there when the pull request is read again. It also says of every pull request which commit it is at, and plays what they can meet
 /// (<see cref="Pretend"/>). In memory, and gone with the app.
 /// </summary>
-internal sealed class InventedVotes(Func<Pretend> pretends)
+internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<JsonObject?>> find, Func<Pretend> pretends)
 {
     // Whom the invented token belongs to, and who made !4830.
     private const string Me = "5a3c1e00-0000-4000-8000-000000000001";
@@ -26,6 +26,9 @@ internal sealed class InventedVotes(Func<Pretend> pretends)
     private readonly Lock _gate = new();
     private readonly Dictionary<int, int> _votes = [];
     private readonly Dictionary<string, int> _reads = [];
+
+    // What auto-complete was set with; null is cancelled.
+    private readonly Dictionary<int, JsonObject?> _autoCompletes = [];
 
     /// <summary>A vote on a pull request.</summary>
     internal static bool IsVote(HttpRequestMessage request) => request.Method == HttpMethod.Put && request.RequestUri!.Segments is [.., "reviewers/", _];
@@ -44,8 +47,29 @@ internal sealed class InventedVotes(Func<Pretend> pretends)
         return Json(request, reviewer);
     }
 
-    /// <summary>The answer to a read, with the votes since the app started.</summary>
-    internal async Task<HttpResponseMessage> WithVotesAsync(HttpRequestMessage request, HttpResponseMessage answer, CancellationToken cancellationToken)
+    /// <summary>Auto-complete is set or cancelled on a pull request.</summary>
+    internal static bool IsAutoComplete(HttpRequestMessage request) => request.Method == HttpMethod.Patch && request.RequestUri!.Segments is [.., "pullRequests/", _];
+
+    internal async Task<HttpResponseMessage> ChangeAutoCompleteAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var id = int.Parse(request.RequestUri!.Segments[^1], CultureInfo.InvariantCulture);
+        var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;
+        if (await find(id, cancellationToken) is not { } pr)
+        {
+            return new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = request };
+        }
+
+        lock (_gate)
+        {
+            _autoCompletes[id] = (string?)body["autoCompleteSetBy"]!["id"] == Me ? body["completionOptions"]!.DeepClone().AsObject() : null;
+            Follow(pr, isMoved: false);
+        }
+
+        return Json(request, pr);
+    }
+
+    /// <summary>The answer to a read, with the votes and the auto-complete since the app started.</summary>
+    internal async Task<HttpResponseMessage> WithChangesAsync(HttpRequestMessage request, HttpResponseMessage answer, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
         var isPolicies = path.EndsWith("/_apis/policy/evaluations", StringComparison.OrdinalIgnoreCase);
@@ -106,6 +130,7 @@ internal sealed class InventedVotes(Func<Pretend> pretends)
             pr["autoCompleteSetBy"] = Person(Noor, "Noor Sample");
         }
 
+        FollowAutoComplete(pr, id);
         if (!_votes.TryGetValue(id, out var vote))
         {
             return;
@@ -129,8 +154,47 @@ internal sealed class InventedVotes(Func<Pretend> pretends)
     }
 
     // Under _gate.
+    private void FollowAutoComplete(JsonObject pr, int id)
+    {
+        var isNotSet = id == Own && pretends() is (Pretend.NoAutoComplete or Pretend.NothingOpen);
+        if (id == Own && pretends() == Pretend.NothingOpen)
+        {
+            foreach (var reviewer in pr["reviewers"]!.AsArray().Where(r => (bool?)r!["isRequired"] == true))
+            {
+                reviewer!["vote"] = 10;
+            }
+        }
+
+        if (_autoCompletes.TryGetValue(id, out var options))
+        {
+            pr.Remove("autoCompleteSetBy");
+            if (options is not null)
+            {
+                pr["autoCompleteSetBy"] = Person(Me, "Alex Example");
+                pr["completionOptions"] = options.DeepClone();
+                if (id == Own && pretends() == Pretend.NothingOpen)
+                {
+                    pr["status"] = "completed";
+                }
+            }
+        }
+        else if (isNotSet)
+        {
+            pr.Remove("autoCompleteSetBy");
+        }
+    }
+
+    // Under _gate.
     private void Follow(JsonArray evaluations, int id)
     {
+        if (id == Own && pretends() == Pretend.NothingOpen)
+        {
+            foreach (var policy in evaluations)
+            {
+                policy!["status"] = "approved";
+            }
+        }
+
         if (evaluations.OfType<JsonObject>().FirstOrDefault(e => (string?)e["configuration"]!["type"]!["id"] == MinimumReviewers) is not { } minimum)
         {
             return;

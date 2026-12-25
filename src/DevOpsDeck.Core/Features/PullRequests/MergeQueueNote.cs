@@ -1,4 +1,3 @@
-using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Profiles;
 
 namespace DevOpsDeck.App.Features.PullRequests;
@@ -11,11 +10,10 @@ namespace DevOpsDeck.App.Features.PullRequests;
 public static class MergeQueueNote
 {
     /// <summary>Set auto-complete: it joins the queue (a draft joins once published).</summary>
-    public static string OnSet(ActiveConnection connection, PullRequestSnapshot pr)
+    public static string OnSet(MergeQueueSettings? settings, PullRequestSnapshot pr)
     {
-        ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(pr);
-        if (connection.Profile.MergeQueue is not { IsJoinedByAutoComplete: true } queue)
+        if (settings is not { IsJoinedByAutoComplete: true } queue)
         {
             return string.Empty;
         }
@@ -26,11 +24,10 @@ public static class MergeQueueNote
     }
 
     /// <summary>Cancel auto-complete: it leaves the queue and loses its place; nothing when the queue's last word is that it is out already.</summary>
-    public static string OnCancel(ActiveConnection connection, PullRequestSnapshot pr)
+    public static string OnCancel(MergeQueueSettings? settings, PullRequestSnapshot pr)
     {
-        ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(pr);
-        if (connection.Profile.MergeQueue is not { IsJoinedByAutoComplete: true } queue || pr.IsDraft
+        if (settings is not { IsJoinedByAutoComplete: true } queue || pr.IsDraft
             || pr.MergeQueue is { Kind: MergeQueueStatusKind.Removed or MergeQueueStatusKind.NotInQueue })
         {
             return string.Empty;

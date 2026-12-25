@@ -4,17 +4,18 @@ using System.Text.Json.Serialization;
 
 namespace DevOpsDeck.Phone.Storage;
 
-/// <summary>Which work item's state was changed, which approval was answered or which pull request was voted on, and by whom: another person or organisation never sees it.</summary>
+/// <summary>Which work item's state was changed, which approval was answered, or which pull request was voted on or had its auto-complete changed, and by whom: another person or organisation never sees it.</summary>
 /// <param name="Organisation">The organisation's address.</param>
 /// <param name="User">Who the token belongs to; null when it is not known.</param>
 /// <param name="ProjectId">The connected project.</param>
 /// <param name="Id">The number of the work item or the pull request; 0 for an approval.</param>
 /// <param name="Approval">The approval's id; null for anything else.</param>
 /// <param name="IsPullRequest">It is a pull request: the two number apart from each other.</param>
-public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id, Guid? Approval = null, bool IsPullRequest = false);
+/// <param name="IsAutoComplete">Not a vote on it, but its auto-complete: one does not stand in for the other.</param>
+public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id, Guid? Approval = null, bool IsPullRequest = false, bool IsAutoComplete = false);
 
 /// <summary>
-/// The changes of a state, the answers to approvals and the votes that were sent and whose answer is not known: noted before one is sent, and taken away when it is
+/// The changes of a state, the answers to approvals, the votes and the changes of auto-complete that were sent and whose answer is not known: noted before one is sent, and taken away when it is
 /// answered, or when the work item, the approval or the pull request was read again. In memory, and in one small file that is encrypted as the token is
 /// (<see cref="EncryptedFile"/>). Off, nothing is on the phone's storage. Nothing here is ever sent again.
 /// </summary>
@@ -57,7 +58,11 @@ public sealed class UnsureChanges
 
     /// <summary>The votes of this person in this project: the pull request, the vote, and whether the person was told.</summary>
     internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> VotesOf(string organisation, Guid? user, Guid projectId) =>
-        Of(organisation, user, projectId, static c => c.IsPullRequest);
+        Of(organisation, user, projectId, static c => c is { IsPullRequest: true, IsAutoComplete: false });
+
+    /// <summary>The changes of auto-complete of this person in this project: the pull request, what it was, and whether the person was told.</summary>
+    internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> AutoCompletesOf(string organisation, Guid? user, Guid projectId) =>
+        Of(organisation, user, projectId, static c => c is { IsPullRequest: true, IsAutoComplete: true });
 
     private IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId, Func<ChangeFor, bool> isOne)
     {

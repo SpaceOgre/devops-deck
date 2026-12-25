@@ -47,6 +47,8 @@ public sealed class TokenCheckPage
         ("one long text of a work item that is Markdown already", "Edit the long texts of a work item", "item"),
         ("the answer to one approval that waits for the person", "Approve or reject deployments", "deployment"),
         (PhoneWrites.VoteFor, "Vote on pull requests", "pull request"),
+        (PhoneWrites.SetAutoCompleteFor, "Set auto-complete on your pull requests", "pull request"),
+        (PhoneWrites.CancelAutoCompleteFor, "Cancel auto-complete", "pull request"),
     ];
 
     private readonly PhoneApp _app;
@@ -121,7 +123,7 @@ public sealed class TokenCheckPage
     public IReadOnlyList<CheckLine> Reads => Kept is not { } kept || IsRefused ? [] : [.. kept.Parts.Select(p => new CheckLine(p.Name, p.State, DetailOf(p, kept)))];
 
     /// <summary>The writes, under a result of its own: not under one that only says when the last check was.</summary>
-    public IReadOnlyList<WriteLine> Writes => Title is null || IsLastCheck ? [] : [.. _writes.Where(w => w.Line != PhoneWrites.VoteFor || _app.Settings.VoteAndMerge).Select(Written)];
+    public IReadOnlyList<WriteLine> Writes => Title is null || IsLastCheck ? [] : [.. _writes.Where(w => _app.Settings.VoteAndMerge || !PhoneWrites.NeedVoteAndMerge.Contains(w.Line)).Select(Written)];
 
     /// <summary>Something is not in the token, needed or not, that can be ticked on the same one.</summary>
     public bool CanExtend => !IsChecking && Title is not null && !IsLastCheck && Kept!.Parts.Any(p => p.State is PartState.Missing or PartState.Without);

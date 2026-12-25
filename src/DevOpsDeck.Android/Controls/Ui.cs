@@ -153,6 +153,14 @@ internal static class Ui
             },
         };
 
+    /// <summary>A name with its value. The name goes over the value when both do not fit beside each other.</summary>
+    internal static Control Pair(string name, Control value)
+    {
+        var words = Text(name, colour: "Text.Secondary");
+        words.MinWidth = Sizes.FactName;
+        return new WrapPanel { ItemSpacing = Sizes.IconGap, LineSpacing = 2, Children = { words, value } };
+    }
+
     /// <summary>A button without a frame, as large as a finger needs.</summary>
     internal static Button Flat(Control content, Action run, string? name = null)
     {

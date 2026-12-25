@@ -11,19 +11,8 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// </summary>
 public static class CancelAutoComplete
 {
-    /// <summary>Only when auto-complete is set.</summary>
-    public static ActionAvailability Check(PullRequestSnapshot pr)
-    {
-        ArgumentNullException.ThrowIfNull(pr);
-        if (PullRequestRules.Closed(pr) is { } closed)
-        {
-            return closed;
-        }
-
-        return pr.AutoCompleteSetBy is null
-            ? ActionAvailability.Unavailable("Auto-complete is not set.")
-            : ActionAvailability.Available;
-    }
+    /// <summary>Whether it can be cancelled (<see cref="AutoCompleteRules.CheckCancel"/>).</summary>
+    public static ActionAvailability Check(PullRequestSnapshot pr) => AutoCompleteRules.CheckCancel(pr);
 
     public static ActionRequest Create(ActiveConnection connection, PullRequestSnapshot pr, Action? refresh)
     {
@@ -32,13 +21,13 @@ public static class CancelAutoComplete
         var path = GitClient.PullRequestPath(connection.Project, pr.RepositoryId, pr.Id);
         return ActionRequest.ForWrite(
             $"Cancel auto-complete on !{pr.Id}?",
-            $"The pull request stays open until someone completes it; auto-complete was set by {pr.AutoCompleteSetBy ?? "someone"}.{MergeQueueNote.OnCancel(connection, pr)}",
+            AutoCompleteRules.EffectOfCancel(pr, connection.Profile.MergeQueue),
             WriteRequest.Json(connection.Http, "PATCH", path, GitClient.CancelAutoCompleteBody, AdoJsonContext.Default.PullRequestAutoCompleteUpdate),
             pr.About,
             "Cancel auto-complete",
             ct => connection.Git.CancelAutoCompleteAsync(connection.Project, pr.RepositoryId, pr.Id, ct)) with
         {
-            SuccessMessage = $"Auto-complete cancelled on !{pr.Id}.",
+            SuccessMessage = AutoCompleteRules.DoneCancel(pr.Id),
             Refresh = refresh,
         };
     }

@@ -5,11 +5,11 @@ using DevOpsDeck.Phone.PullRequests;
 namespace DevOpsDeck.Phone.Writing;
 
 /// <summary>One vote on one pull request, as the person is asked about it: everything they are told before they say yes.</summary>
-public sealed class VoteQuestion
+public sealed class VoteQuestion : PullRequestQuestion<PullRequestVote>
 {
     internal VoteQuestion(PullRequestPage page, string commit, VoteRead read, PullRequestVote vote, Guid? me)
+        : base(page, commit, read.PullRequest, vote)
     {
-        (Page, Commit, PullRequest, Vote) = (page, commit, read.PullRequest, vote);
         var by = PullRequest.AutoCompleteSetBy is not { } name ? null
             : me is { } id && PersonKey.IsSame(PullRequest.AutoCompleteSetById, id) ? "You have" : $"{name} has";
         if (!VoteRules.Approves(vote))
@@ -32,13 +32,10 @@ public sealed class VoteQuestion
     internal static bool CanMerge(PullRequestSnapshot pr, PullRequestVote vote) =>
         VoteRules.Approves(vote) || vote == PullRequestVote.Reset && pr.MyVote < PullRequestRules.NoVote;
 
-    public PullRequestVote Vote { get; }
+    public PullRequestVote Vote => Change;
 
-    /// <summary><c>Approve !4830?</c></summary>
-    public string Title => VoteRules.Question(PullRequest, Vote);
-
-    /// <summary>The pull request's title.</summary>
-    public string Subject => PullRequest.Title;
+    /// <inheritdoc/>
+    public override string Title => VoteRules.Question(PullRequest, Vote);
 
     /// <summary>What the vote does, by the desktop's rules.</summary>
     public string Words { get; }
@@ -50,10 +47,10 @@ public sealed class VoteQuestion
     public VoteNote? Merges { get; }
 
     /// <summary>Android asks who it is first: it is an approval, and can merge the pull request.</summary>
-    public bool AsksWho => Merges is not null && VoteRules.Approves(Vote);
+    public override bool AsksWho => Merges is not null && VoteRules.Approves(Vote);
 
-    /// <summary>The button.</summary>
-    public string Confirm => Vote switch
+    /// <inheritdoc/>
+    public override string Confirm => Vote switch
     {
         PullRequestVote.Approve => "Approve",
         PullRequestVote.ApproveWithSuggestions => "Approve with suggestions",
@@ -62,27 +59,6 @@ public sealed class VoteQuestion
         PullRequestVote.Reset => "Reset my vote",
     };
 
-    /// <summary>What Android's own question names.</summary>
-    public string PromptTitle => $"Approve !{PullRequest.Id}";
-
-    /// <summary>What that is about.</summary>
-    public string PromptText => PullRequest.Title;
-
-    /// <summary>Why nothing came of the last try, while the sheet stays; else null.</summary>
-    public string? Problem { get; internal set; }
-
-    internal PullRequestPage Page { get; }
-
-    /// <summary>The pull request as they are told of it.</summary>
-    internal PullRequestSnapshot PullRequest { get; }
-
-    /// <summary>The commit they were shown.</summary>
-    internal string Commit { get; }
+    /// <inheritdoc/>
+    public override string PromptTitle => $"Approve !{PullRequest.Id}";
 }
-
-/// <summary>A vote that was not sent, or not asked about, as the pull request is not as it was shown any more.</summary>
-/// <param name="Id">The pull request's number.</param>
-/// <param name="Title">In a few words.</param>
-/// <param name="Text">What is new.</param>
-/// <param name="HasNewChanges">Its code is another: the files show it.</param>
-public sealed record VoteStop(int Id, string Title, string Text, bool HasNewChanges);

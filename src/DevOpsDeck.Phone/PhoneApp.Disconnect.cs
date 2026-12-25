@@ -12,8 +12,8 @@ public sealed partial class PhoneApp
 
     internal const string VoteNotSent = "Your last vote was not sent.";
 
-    // What became of a vote that ended while it waited for the answer to an approval.
-    private string? _voteWords;
+    // What became of a vote, or a change of auto-complete, that ended while it waited for the answer to an approval.
+    private string? _writeWords;
 
     // How many times it began to wait: the limit of one that was called off does not end the next.
     private int _waits;
@@ -36,9 +36,9 @@ public sealed partial class PhoneApp
             return;
         }
 
-        // A vote that has not gone out does not go any more either.
-        _voteWords = null;
-        Session?.Votes.Leave();
+        // A vote or a change of auto-complete that has not gone out does not go any more either.
+        _writeWords = null;
+        LeavePullRequestWrites();
         if (Session?.Answers is { IsAnySending: true } answers)
         {
             // One that has not gone out yet does not go any more. Of one that has, nothing would be left that says that it may have been sent.
@@ -58,12 +58,7 @@ public sealed partial class PhoneApp
     {
         IsDisconnecting = false;
         var key = KeyOf(Settings.Connection?.Organisation);
-        var vote = Session?.Votes switch
-        {
-            { IsAnyOut: true } => VoteNotHeard,
-            { IsAnySending: true } => VoteNotSent,
-            _ => _voteWords,
-        };
+        var write = Session?.PullRequestWrites.Select(w => w.LeftWords).FirstOrDefault(w => w is not null) ?? _writeWords;
         var isTokenGone = Try(() => Environment.Secrets.Delete(key));
         Session?.Dispose();
         Session = null;
@@ -81,11 +76,20 @@ public sealed partial class PhoneApp
 
         // Also from the lock, on a phone without a screen lock any more: there is nothing left to lock.
         (IsLocked, _isStarted) = (false, true);
-        Begin(ConnectFlow.New(this, Joined(Joined(LeftWords(isTokenGone, isRestGone), answer), vote)));
+        Begin(ConnectFlow.New(this, Joined(Joined(LeftWords(isTokenGone, isRestGone), answer), write)));
     }
 
-    /// <summary>A vote has ended while it waited: the screen that connects again says how.</summary>
-    internal void VoteEnded(string words) => _voteWords = IsDisconnecting ? words : null;
+    /// <summary>A vote or a change of auto-complete has ended while it waited: the screen that connects again says how.</summary>
+    internal void PullRequestWriteEnded(string words) => _writeWords = IsDisconnecting ? words : null;
+
+    // One of them that has not gone out does not go any more.
+    private void LeavePullRequestWrites()
+    {
+        foreach (var write in Session?.PullRequestWrites ?? [])
+        {
+            write.Leave();
+        }
+    }
 
     private static string? Joined(string? first, string? second) => first is null ? second : second is null ? first : $"{first} {second}";
 

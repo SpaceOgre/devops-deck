@@ -41,6 +41,15 @@ public static partial class PhoneWrites
     /// <summary>What a vote is for.</summary>
     internal const string VoteFor = "the person's own vote on a pull request";
 
+    /// <summary>What setting auto-complete is for.</summary>
+    internal const string SetAutoCompleteFor = "auto-complete on a pull request of the person's own";
+
+    /// <summary>What cancelling it is for.</summary>
+    internal const string CancelAutoCompleteFor = "the end of auto-complete on a pull request";
+
+    /// <summary>What there is only while Vote and merge is on in Settings.</summary>
+    internal static IReadOnlyList<string> NeedVoteAndMerge { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor];
+
     public static IReadOnlyList<PhoneWrite> All { get; } =
     [
         new(new("WorkItemsClient.AddCommentAsync", "POST", "{name}/_apis/wit/workItems/{n}/comments", "a comment on a work item"),
@@ -69,6 +78,12 @@ public static partial class PhoneWrites
         // Only while Vote and merge is on in Settings. Azure DevOps takes no version with it: the app reads the pull request right before.
         new(new("GitClient.SetVoteAsync", "PUT", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/reviewers/{id}", VoteFor),
             "api-version=7.1", "application/json", new JsonBody(IsVote)),
+
+        // One address, told apart by the body: everything else that can be changed of a pull request goes there too, and is none of these.
+        new(new("GitClient.SetAutoCompleteAsync", "PATCH", "{name}/_apis/git/repositories/{id}/pullRequests/{n}", SetAutoCompleteFor),
+            "api-version=7.1", "application/json", new JsonBody(IsAutoCompleteSet)),
+        new(new("GitClient.CancelAutoCompleteAsync", "PATCH", "{name}/_apis/git/repositories/{id}/pullRequests/{n}", CancelAutoCompleteFor),
+            "api-version=7.1", "application/json", new JsonBody(IsAutoCompleteCancelled)),
     ];
 
     /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
@@ -88,19 +103,25 @@ public static partial class PhoneWrites
 
         var path = uri.AbsolutePath[organisation.BaseUri.AbsolutePath.Length..];
         var query = uri.Query.TrimStart('?');
-        if (All.FirstOrDefault(w => w.Request.Matches(method, path) && IsQuery(w, query)) is not { } write
-            || write.Request.Path.StartsWith("{name}/", StringComparison.Ordinal)
-                && !string.Equals(Uri.UnescapeDataString(path.Split('/')[0]), project, StringComparison.OrdinalIgnoreCase))
+        foreach (var write in All)
         {
-            return null;
+            if (write.Request.Matches(method, path) && IsQuery(write, query) && IsIn(write, path, project) && write.Body switch
+            {
+                JsonBody json => IsJson(json, body),
+                ImageBody => IsImage(ImageNameIn(query), body),
+            })
+            {
+                return write;
+            }
         }
 
-        return write.Body switch
-        {
-            JsonBody json => IsJson(json, body),
-            ImageBody => IsImage(ImageNameIn(query), body),
-        } ? write : null;
+        return null;
     }
+
+    // One with a project in its address goes to the connected one only.
+    private static bool IsIn(PhoneWrite write, string path, string project) =>
+        !write.Request.Path.StartsWith("{name}/", StringComparison.Ordinal)
+        || string.Equals(Uri.UnescapeDataString(path.Split('/')[0]), project, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsQuery(PhoneWrite write, string query) => write.Body switch
     {
@@ -192,6 +213,31 @@ public static partial class PhoneWrites
     // One of the five votes and nothing beside it: another property would be a flag, a decline or a required reviewer.
     private static bool IsVote(JsonElement body) =>
         Has(body, "vote") && Enum.GetValues<PullRequestVote>().Any(v => IsNumber(body.GetProperty("vote"), (int)v));
+
+    // Who sets it, and how it is completed: each of the options once, of its own kind, and none but these. Another one, or another property
+    // beside them, would complete it now, pass over its policies, or change its branch, its text or its state.
+    private static bool IsAutoCompleteSet(JsonElement body) =>
+        Has(body, "autoCompleteSetBy", "completionOptions")
+        && IdOf(body.GetProperty("autoCompleteSetBy")) is { } setter
+        && setter != Guid.Empty
+        && body.GetProperty("completionOptions") is { ValueKind: JsonValueKind.Object } options
+        && options.EnumerateObject().Select(o => o.Name).ToList() is var names
+        && names.Contains("mergeStrategy")
+        && names.Distinct(StringComparer.Ordinal).Count() == names.Count
+        && options.EnumerateObject().All(o => o.Name switch
+        {
+            "mergeStrategy" => o.Value.ValueKind == JsonValueKind.String && (o.Value.ValueEquals("noFastForward") || o.Value.ValueEquals("squash") || o.Value.ValueEquals("rebase") || o.Value.ValueEquals("rebaseMerge")),
+            "deleteSourceBranch" or "transitionWorkItems" or "squashMerge" => o.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+            "mergeCommitMessage" => o.Value.ValueKind == JsonValueKind.String,
+            "autoCompleteIgnoreConfigIds" => o.Value.ValueKind == JsonValueKind.Array && o.Value.EnumerateArray().All(i => i.ValueKind == JsonValueKind.Number && i.TryGetInt32(out var id) && id > 0),
+            _ => false,
+        });
+
+    // Nobody sets it, and nothing beside that.
+    private static bool IsAutoCompleteCancelled(JsonElement body) => Has(body, "autoCompleteSetBy") && IdOf(body.GetProperty("autoCompleteSetBy")) == Guid.Empty;
+
+    private static Guid? IdOf(JsonElement person) =>
+        Has(person, "id") && person.GetProperty("id") is { ValueKind: JsonValueKind.String } id && Guid.TryParseExact(id.GetString(), "D", out var read) ? read : null;
 
     private static bool IsOperation(JsonElement operation, string op, string path) =>
         Has(operation, "op", "path", "value") && operation.GetProperty("op").ValueEquals(op) && operation.GetProperty("path").ValueEquals(path);
