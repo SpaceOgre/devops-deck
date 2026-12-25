@@ -21,11 +21,11 @@ public sealed partial class CommentPage
     /// <summary>It has something to say of images: also one that was added while they could be.</summary>
     public bool ShowsImages => TakesImages || Images.All.Count > 0;
 
-    // Azure DevOps refused an image, not the text.
-    private bool _wasImageRefused;
+    /// <summary>Azure DevOps refused an image last, not the text.</summary>
+    internal bool WasImageRefused { get; private set; }
 
     /// <summary>What was refused last needs Change pull requests, and <see cref="WriteScopes.Code"/>.</summary>
-    internal bool NeedsCode => IsOnPullRequest && (_wasImageRefused || _screen.Field is not null);
+    internal bool NeedsCode => IsOnPullRequest && (WasImageRefused || _screen.Field is not null);
 
     // An image that was added and is not in Azure DevOps cannot go there now.
     private string? WaitsForImages => TakesImages || Images.NextToUpload is not { } image ? null
@@ -282,7 +282,7 @@ public sealed partial class CommentPage
             KeepNow(wasUnsure);
             if (problem is not null)
             {
-                _wasImageRefused = problem.Outcome == SendOutcome.Refused;
+                WasImageRefused = problem.Outcome == SendOutcome.Refused;
                 return problem;
             }
         }

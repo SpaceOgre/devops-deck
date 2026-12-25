@@ -120,6 +120,14 @@ public sealed class CommentImages
     /// <summary>The next one to upload, or null when all that the text shows are in Azure DevOps.</summary>
     internal CommentImage? NextToUpload => _all.Find(i => i.IsWaiting);
 
+    /// <summary>What to say after a text that was not saved: which of its images are in Azure DevOps all the same. Null when none is.</summary>
+    internal string? Uploaded => _all.Count(i => i is { IsInText: true, Kept.Upload: ImageUploaded }) switch
+    {
+        0 => null,
+        1 => "Its image is in Azure DevOps already, and is used when you save again.",
+        _ => "Its images are in Azure DevOps already, and are used when you save again.",
+    };
+
     /// <summary><paramref name="text"/> with the address of each that is in Azure DevOps.</summary>
     internal string WithAddresses(string text) => ImagePlaces.Replace(
         text, _all.Where(i => i.Kept.Upload is ImageUploaded).ToDictionary(i => i.Name, i => ((ImageUploaded)i.Kept.Upload).Address.AbsoluteUri, StringComparer.Ordinal));

@@ -689,13 +689,13 @@ public sealed partial class PhoneApp : IDisposable
         // The next result takes the place of the one that could be undone.
         session.States.DropUndo();
         var isOnTop = Navigation.Top == page.Screen;
-        var words = page.Edit is { Words: var edited } ? EndOfEdit(edited, result, isOnTop) : result.Outcome switch
+        var words = page.Edit is { Words: var edited } ? EndOfEdit(page, edited, result, isOnTop) : result.Outcome switch
         {
             SendOutcome.Sent => $"Commented on {page.Name}.",
             _ when isOnTop => null,
             SendOutcome.MayHaveBeenSent => $"The comment on {page.Name} may have been sent. Look in the discussion before you send it again.",
             _ when page.MayHaveBeenSent is not null => $"The comment on {page.Name} was not sent this time, but the try before may have been. Look in the discussion before you send it again.",
-            SendOutcome.Refused when page.NeedsCode => $"Azure DevOps refused an image of the comment on {page.Name}, so nothing was sent: the token may lack {WriteScopes.Code}. The text is kept.",
+            SendOutcome.Refused when page.NeedsCode => $"Azure DevOps refused an image of the comment on {page.Name}, so it was not sent: the token may lack {WriteScopes.Code}. The text is kept.",
             SendOutcome.Refused => $"Azure DevOps refused the comment on {page.Name}: the token may only read, or you may not comment there. The text is kept.",
             SendOutcome.TokenRefused => $"The comment on {page.Name} was not sent: Azure DevOps no longer accepts the token. The text is kept.",
             _ => $"The comment on {page.Name} was not sent. The text is kept.",
@@ -713,11 +713,14 @@ public sealed partial class PhoneApp : IDisposable
         RaiseChanged();
     }
 
-    private static string? EndOfEdit(EditWords edited, SendResult result, bool isOnTop) => isOnTop && result.Outcome != SendOutcome.Sent ? null : result.Outcome switch
+    private static string? EndOfEdit(CommentPage page, EditWords edited, SendResult result, bool isOnTop) => isOnTop && result.Outcome != SendOutcome.Sent ? null : result.Outcome switch
     {
         SendOutcome.Sent => $"Saved {edited.Mine}.",
         SendOutcome.MayHaveBeenSent => $"It is not known whether y{edited.Change[1..]} was saved. The text is kept.",
         SendOutcome.ChangedMeanwhile => $"{edited.Change} was not saved: {edited.It} is not as you opened it any more. The text is kept.",
+        SendOutcome.Refused when page is { NeedsCode: true, WasImageRefused: true } =>
+            $"Azure DevOps refused an image of y{edited.Change[1..]}, so it was not saved: the token may lack {WriteScopes.Code}. The text is kept.",
+        SendOutcome.Refused when page.NeedsCode => $"Azure DevOps refused y{edited.Change[1..]}: the token may lack {WriteScopes.Code}, or you may not change it. The text is kept.",
         SendOutcome.Refused => $"Azure DevOps refused y{edited.Change[1..]}: the token may only read, or you may not change it. The text is kept.",
         SendOutcome.TokenRefused => $"{edited.Change} was not saved: Azure DevOps no longer accepts the token. The text is kept.",
         SendOutcome.NotSent or SendOutcome.Rejected => $"{edited.Change} was not saved. The text is kept.",

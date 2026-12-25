@@ -160,7 +160,7 @@ internal sealed class SendStep
     {
         if (!MayChangePullRequests())
         {
-            return new ImageNotSent(IsOff());
+            return new ImageNotSent(IsOff);
         }
 
         var file = ImageAddress.NewFileName(name);
@@ -243,7 +243,7 @@ internal sealed class SendStep
     {
         if (!MayChangePullRequests())
         {
-            return new CommentChanged(IsOff());
+            return new CommentChanged(IsOff);
         }
 
         string? answered = null;
@@ -256,7 +256,8 @@ internal sealed class SendStep
             ItemResultOf), answered);
     }
 
-    private static SendResult IsOff() => new(SendOutcome.NotSent, $"Nothing was sent: {WriteScopes.ChangePullRequests} is off in Settings.");
+    // Not that nothing was sent: an image before it may have been.
+    private static SendResult IsOff { get; } = new(SendOutcome.NotSent, $"{WriteScopes.ChangePullRequests} is off in Settings.");
 
     private static CommentChange Changed(SendResult? result, string? answered) => result is null ? new SendIsBusy() : new CommentChanged(result, answered);
 
@@ -410,7 +411,7 @@ internal sealed class SendStep
         if (!MayChangePullRequests())
         {
             permission.End();
-            return IsOff();
+            return IsOff with { Text = $"Nothing was sent: {IsOff.Text}" };
         }
 
         if (IsBusy)

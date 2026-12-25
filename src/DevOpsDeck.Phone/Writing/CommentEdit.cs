@@ -420,13 +420,13 @@ public sealed class CommentEdit
 
         if (_texts.Find(_item) is null)
         {
-            return new SendResult(SendOutcome.NotSent, "The phone was disconnected meanwhile, so nothing was sent.");
+            return new SendResult(SendOutcome.NotSent, "The phone was disconnected meanwhile, so the text was not saved.");
         }
 
         // Counted before too, with addresses of the length they were expected to have.
         if (_there.MaxLength is { } max && EditRules.TooLong(text.Length, max) is { } tooLong)
         {
-            return new SendResult(SendOutcome.NotSent, $"{tooLong} Nothing was sent.");
+            return new SendResult(SendOutcome.NotSent, $"{tooLong} {_images.Uploaded switch { null => "Nothing was sent.", var there => $"The text was not saved. {there}" }}");
         }
 
         goesOut();
@@ -456,7 +456,7 @@ public sealed class CommentEdit
         };
 
         SendResult NotRead(Trouble trouble) => new(
-            trouble.Kind == TroubleKind.TokenRefused ? SendOutcome.TokenRefused : SendOutcome.NotSent, $"What {Words.It} says now could not be read, so nothing was sent. {trouble.Text}");
+            trouble.Kind == TroubleKind.TokenRefused ? SendOutcome.TokenRefused : SendOutcome.NotSent, $"What {Words.It} says now could not be read, so {_images.Uploaded switch { null => "nothing was sent.", var there => $"the text was not saved. {there}" }} {trouble.Text}");
     }
 
     private EditStopped Stop(EditStage stage, SendResult result)

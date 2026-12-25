@@ -338,7 +338,7 @@ public sealed partial class CommentPage
 
         // Now, while it is known: the pull request may be read again meanwhile.
         var repository = _pullRequest?.Shown?.RepositoryId;
-        (IsSending, NotSent, _wasImageRefused) = (true, null, false);
+        (IsSending, NotSent, WasImageRefused) = (true, null, false);
         RaiseChanged();
 
         SendResult result;

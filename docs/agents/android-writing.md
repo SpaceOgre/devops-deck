@@ -287,7 +287,7 @@ it has no version, so the moment between the read and the request stays. What di
 
 ## Images
 
-A comment on a **work item**, and a long text of it, can have images. A comment on a **pull request**, new or changed, and its description can while [Change pull requests](#a-vote-on-a-pull-request) is on, because its file needs Code: Read & write; turned off, one that was added and not sent waits, and its cross still removes it. The rules are those of
+A comment on a **work item**, and a long text of it, can have images. A comment on a **pull request**, new or changed, and its description can while [Change pull requests](#a-vote-on-a-pull-request) is on, because its file needs Code: Read & write; turned off, one that was added and not sent waits, and its cross still removes it. One that is in Azure DevOps already goes on: its comment is then only a text, so it is sent with the switch off too. The rules are those of
 [Images in texts](images.md#what-must-stay-true), by the same classes of Core. What is the phone's own:
 
 - **Choosing** is Android's picker (`MainActivity.ChooseImage`): the app gets that one image, sees no other and needs no permission. There is no camera. The picker is another

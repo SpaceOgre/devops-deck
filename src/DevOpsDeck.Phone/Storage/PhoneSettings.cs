@@ -35,9 +35,8 @@ public sealed record PhoneSettings
 
     /// <summary>
     /// Votes, auto-complete, descriptions and pictures of pull requests from the phone. Off until the person turns it on, and again for another organisation, person
-    /// or project. The file has the name it had first.
+    /// or project.
     /// </summary>
-    [JsonPropertyName("voteAndMerge")]
     public bool ChangePullRequests { get; init; }
 
     /// <summary>What a check and the writes showed of the stored token; null when nothing is known. Never the token.</summary>
