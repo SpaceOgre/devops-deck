@@ -18,6 +18,7 @@
     "IconTests",
     "JobLogPaneLayoutTests",
     "LinkClickTests",
+    "LongTextPresenterTests",
     "MarkdownViewTests",
     "MergeQueueFormWindowTests",
     "OtherApprovalsViewTests",

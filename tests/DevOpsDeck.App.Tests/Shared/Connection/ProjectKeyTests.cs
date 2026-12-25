@@ -33,6 +33,7 @@ public sealed partial class ProjectKeyTests
         ["src/DevOpsDeck.App/Features/Wiki/WikiBoard.cs"] = 1, // wiki texts, which name their project
         ["src/DevOpsDeck.App/Features/Wiki/WikiEditing.cs"] = 1, // the same
         ["src/DevOpsDeck.App/Features/Wiki/WikiEditor.cs"] = 1, // the same
+        ["src/DevOpsDeck.App/Features/Wiki/WikiPageItemTab.cs"] = 1, // the same
         ["src/DevOpsDeck.App/Features/Wiki/WikiPageViewModel.cs"] = 1, // the same
         ["src/DevOpsDeck.App/Shared/Access/AccessKeeper.cs"] = 1, // what is refused
         ["src/DevOpsDeck.App/Shared/Checkouts/CheckoutService.cs"] = 2, // local folders, by repository
