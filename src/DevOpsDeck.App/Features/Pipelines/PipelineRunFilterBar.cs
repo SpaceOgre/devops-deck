@@ -37,10 +37,10 @@ public sealed record PipelineRunFilterChip(PipelineRunFilterField Field, string 
 /// </summary>
 public sealed partial class PipelineRunFilterBar : ObservableObject, IDisposable
 {
-    private readonly ProjectPipelineRunPanel _panel;
+    private readonly IPipelineRunList _panel;
     private bool _syncing;
 
-    public PipelineRunFilterBar(ProjectPipelineRunPanel panel)
+    public PipelineRunFilterBar(IPipelineRunList panel)
     {
         _panel = panel ?? throw new ArgumentNullException(nameof(panel));
         _panel.RowsChanged += OnRowsChanged;

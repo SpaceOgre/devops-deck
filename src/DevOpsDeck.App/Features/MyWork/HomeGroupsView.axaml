@@ -1,113 +1,42 @@
-<!--
-  My work over several projects (HomeGroups): each kind's rows project by project under one heading, each row with its
-  project (ProjectChip), and under them what a project's list has to say (it failed, or waits for its turn). A sprint's
-  heading names its project itself.
--->
+<!-- My work over several projects: the rows' templates for ProjectGroupsView. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
-             xmlns:design="using:DevOpsDeck.App.Shared.Design"
              xmlns:m="using:DevOpsDeck.App.Features.MyWork"
              xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
              xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
              xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
              x:Class="DevOpsDeck.App.Features.MyWork.HomeGroupsView"
              x:DataType="m:HomeGroups">
-    <UserControl.Styles>
-        <Style Selector="Panel.rowAction">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-        <Style Selector="ListBox.hideable ListBoxItem:selected Panel.rowAction">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
-        <Style Selector="ListBox.hideable ListBoxItem:pointerover Panel.rowAction">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
-    </UserControl.Styles>
-    <ItemsControl ItemsSource="{Binding All}">
-        <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-                <StackPanel Spacing="{StaticResource Space.2}" />
-            </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="m:HomeGroup">
-                <StackPanel>
-                    <TextBlock Classes="title" Text="{Binding Heading}" Margin="{StaticResource Inset.RowLine}"
-                               IsVisible="{Binding Heading, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <Panel IsVisible="{Binding Title, Converter={x:Static ObjectConverters.IsNotNull}}">
-                        <c:SectionHeader Title="{Binding Title}" Count="{Binding Count}" Padding="{StaticResource Inset.Row}"
-                                         IsVisible="{Binding Project, Converter={x:Static ObjectConverters.IsNull}}" />
-                        <!-- A sprint: its name, its project, then what is left of it and the number of items -->
-                        <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.Row}" MinHeight="{StaticResource Size.Row.Compact}"
-                                            c:ProjectChip.Project="{Binding Project}" IsVisible="{Binding Project, Converter={x:Static ObjectConverters.IsNotNull}}">
-                            <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
-                                       Classes="small title secondary" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                            <c:ProjectChip c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}" c:PriorityRowPanel.Drops="False" />
-                            <TextBlock c:PriorityRowPanel.GiveWay="1" Classes="small secondary" Text="{Binding After}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                            <TextBlock Classes="small muted" Text="{Binding Count}" VerticalAlignment="Center" />
-                        </c:PriorityRowPanel>
-                    </Panel>
-                    <ItemsControl ItemsSource="{Binding Parts}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="m:HomePart">
-                                <ListBox ItemsSource="{Binding Rows}"
-                                         Classes.hideable="{Binding CanHide}"
-                                         ItemsPanel="{StaticResource AllRowsPanel}"
-                                         c:ProjectChip.Project="{Binding Project.Name}"
-                                         design:ListSelection.Rows="{Binding Selection}"
-                                         AutomationProperties.Name="{Binding Name}">
-                                    <ListBox.DataTemplates>
-                                        <DataTemplate x:DataType="pl:ApprovalRowViewModel">
-                                            <pl:ApprovalProjectRow />
-                                        </DataTemplate>
-                                        <DataTemplate x:DataType="pr:PullRequestRowViewModel">
-                                            <pr:PullRequestRow />
-                                        </DataTemplate>
-                                        <DataTemplate x:DataType="wi:WorkItemRowViewModel">
-                                            <wi:WorkItemRow />
-                                        </DataTemplate>
-                                        <!-- A run: Hide on the selected or hovered one that ended, Bring back on a hidden one, as with one project. -->
-                                        <DataTemplate x:DataType="pl:PipelineRunRowViewModel">
-                                            <DockPanel HorizontalSpacing="{StaticResource Space.2}">
-                                                <Panel DockPanel.Dock="Right" Classes="rowAction" VerticalAlignment="Center">
-                                                    <Button Classes="ghost" IsVisible="{Binding !IsHidden}"
-                                                            Command="{Binding $parent[ListBox].((m:HomePart)DataContext).Runs.HideRowCommand}"
-                                                            CommandParameter="{Binding}" AutomationProperties.Name="Hide from My work" ToolTip.Tip="Hide this run on this computer">
-                                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
-                                                            <TextBlock Classes="small" Text="Hide" VerticalAlignment="Center" />
-                                                            <c:KeyHint Keys="Del" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                </Panel>
-                                                <Button DockPanel.Dock="Right" Classes="ghost" IsVisible="{Binding IsHidden}" Content="Bring back"
-                                                        Command="{Binding $parent[ListBox].((m:HomePart)DataContext).Runs.BringBackRowCommand}"
-                                                        CommandParameter="{Binding}" />
-                                                <pl:PipelineRunProjectRow />
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ListBox.DataTemplates>
-                                </ListBox>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <ItemsControl ItemsSource="{Binding Notes}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="m:HomeNote">
-                                <DockPanel Margin="{StaticResource Inset.Row}" HorizontalSpacing="{StaticResource Space.2}" c:ProjectChip.Project="{Binding Project}">
-                                    <c:ProjectChip DockPanel.Dock="Left" VerticalAlignment="Center" MaxWidth="{StaticResource Size.Mention.Title}" />
-                                    <Button DockPanel.Dock="Right" Classes="ghost" IsVisible="{Binding HasAction}" Content="{Binding ActionText}" Command="{Binding Command}"
-                                            AutomationProperties.Name="Show hidden runs" VerticalAlignment="Center" />
-                                    <Panel>
-                                        <c:ErrorBanner Text="{Binding Text}" IsVisible="{Binding IsError}" />
-                                        <TextBlock Classes="small muted" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding !IsError}" VerticalAlignment="Center" />
-                                    </Panel>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </DataTemplate>
-        </ItemsControl.ItemTemplate>
-    </ItemsControl>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="pl:ApprovalRowViewModel">
+            <pl:ApprovalProjectRow />
+        </DataTemplate>
+        <DataTemplate x:DataType="pr:PullRequestRowViewModel">
+            <pr:PullRequestRow />
+        </DataTemplate>
+        <DataTemplate x:DataType="wi:WorkItemRowViewModel">
+            <wi:WorkItemRow />
+        </DataTemplate>
+        <!-- A run: Hide on the selected or hovered one that ended, Bring back on a hidden one, as with one project. -->
+        <DataTemplate x:DataType="pl:PipelineRunRowViewModel">
+            <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                <Panel DockPanel.Dock="Right" Classes="rowAction" VerticalAlignment="Center">
+                    <Button Classes="ghost" IsVisible="{Binding !IsHidden}"
+                            Command="{Binding $parent[ListBox].((m:HomeRunsPart)DataContext).Runs.HideRowCommand}"
+                            CommandParameter="{Binding}" AutomationProperties.Name="Hide from My work" ToolTip.Tip="Hide this run on this computer">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small" Text="Hide" VerticalAlignment="Center" />
+                            <c:KeyHint Keys="Del" />
+                        </StackPanel>
+                    </Button>
+                </Panel>
+                <Button DockPanel.Dock="Right" Classes="ghost" IsVisible="{Binding IsHidden}" Content="Bring back"
+                        Command="{Binding $parent[ListBox].((m:HomeRunsPart)DataContext).Runs.BringBackRowCommand}"
+                        CommandParameter="{Binding}" />
+                <pl:PipelineRunProjectRow />
+            </DockPanel>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <c:ProjectGroupsView />
 </UserControl>

@@ -377,22 +377,28 @@ public sealed partial class PaletteViewModel : ObservableObject, IDisposable
                 rows.Add(new PaletteNote($"Only the first {PaletteSearch.MaxTextLength} characters were searched."));
             }
 
-            foreach (var group in run.Groups)
+            foreach (var source in run.Groups.GroupBy(g => g.Source))
             {
-                rows.Add(new PaletteHeading(group.Source.Heading));
-                if (group.Note is { } note)
-                {
-                    rows.Add(new PaletteNote(note));
-                }
+                rows.Add(new PaletteHeading(source.Key.Heading));
 
-                foreach (var command in group.Commands)
+                // What every project says is said once; else each says its own.
+                var isSame = source.Select(g => g.Note).Distinct().Count() == 1;
+                foreach (var group in source)
                 {
-                    if (!_found.TryGetValue(command, out var entry))
+                    if (group.Note is { } note && (!isSame || group == source.First()))
                     {
-                        _found[command] = entry = PaletteLayout.Entry(command, words);
+                        rows.Add(new PaletteNote(isSame || group.Project is null ? note : $"{group.Project}: {note}"));
                     }
 
-                    rows.Add(entry);
+                    foreach (var command in group.Commands)
+                    {
+                        if (!_found.TryGetValue(command, out var entry))
+                        {
+                            _found[command] = entry = PaletteLayout.Entry(command, words);
+                        }
+
+                        rows.Add(entry);
+                    }
                 }
             }
         }

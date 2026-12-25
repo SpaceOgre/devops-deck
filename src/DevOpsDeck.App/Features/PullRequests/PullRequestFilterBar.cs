@@ -28,10 +28,10 @@ public sealed record FilterChipItem(PullRequestFilterField Field, string Text, I
 /// </summary>
 public sealed partial class PullRequestFilterBar : ObservableObject, IDisposable
 {
-    private readonly PullRequestPanel _panel;
+    private readonly IPullRequestList _panel;
     private bool _syncing;
 
-    public PullRequestFilterBar(PullRequestPanel panel)
+    public PullRequestFilterBar(IPullRequestList panel)
     {
         _panel = panel ?? throw new ArgumentNullException(nameof(panel));
         _panel.RowsChanged += OnRowsChanged;

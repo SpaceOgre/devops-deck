@@ -681,6 +681,8 @@
                                     Margin="{TemplateBinding Padding}">
                     <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
                                Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <!-- The heading of one project's rows, on a page of several. -->
+                    <c:ProjectChip VerticalAlignment="Center" MaxWidth="{StaticResource Size.Mention.Title}" />
                     <TextBlock Classes="muted"
                                Text="{TemplateBinding Count}"
                                FontWeight="Normal"

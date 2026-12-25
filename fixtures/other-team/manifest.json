@@ -68,6 +68,24 @@
       "host": "almsearch.dev.azure.com"
     },
     {
+      "method": "POST",
+      "path": "Billing Engine/_apis/search/workitemsearchresults",
+      "file": "search/workitem.json",
+      "host": "almsearch.dev.azure.com",
+      "body": [
+        "\"searchText\":\"invoice\""
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "Billing Engine/_apis/search/codesearchresults",
+      "file": "search/code.json",
+      "host": "almsearch.dev.azure.com",
+      "body": [
+        "\"searchText\":\"invoice\""
+      ]
+    },
+    {
       "path": "Billing Engine/Ledger/_apis/work/teamsettings/iterations",
       "file": "iterations.json"
     },

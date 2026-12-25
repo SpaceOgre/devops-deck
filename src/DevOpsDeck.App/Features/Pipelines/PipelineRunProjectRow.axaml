@@ -1,7 +1,7 @@
 <!--
   One of my pipeline runs, where home shows several projects: on two lines, as the pull request row. Line 1: the dot, the
   pipeline, the run's name and its age. Line 2: the project, the branch, and at the right the stage badge. Narrow, line 1
-  trims the pipeline; line 2 gives way the branch first, then the badge, and the project only trims. A kept row
+  trims the pipeline; line 2 gives way the branch first, then the badge trims, and the project last. A kept row
   (RowSelection.Kept) says why it left in place of its age. The full texts are the tooltip.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -26,7 +26,7 @@
             <c:ProjectChip c:PriorityRowPanel.GiveWay="7" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}" c:PriorityRowPanel.Drops="False" />
             <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
                        Classes="small mono muted" Text="{Binding Branch}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-            <c:Badge c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.DockRight="True" Text="{Binding StageBadge}" Tone="{Binding StageBadgeTone}"
+            <c:Badge c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}" c:PriorityRowPanel.DockRight="True" TextTrimming="CharacterEllipsis" Text="{Binding StageBadge}" Tone="{Binding StageBadgeTone}"
                      IsVisible="{Binding HasBadge}" VerticalAlignment="Center" ToolTip.Tip="{Binding StageBadgeToolTip}"
                      AutomationProperties.Name="{Binding StageBadgeToolTip}" />
         </c:PriorityRowPanel>

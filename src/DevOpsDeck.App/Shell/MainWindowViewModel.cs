@@ -25,7 +25,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     public const string SettingsPage = "settings";
 
     private readonly FeatureRegistry _registry;
-    private readonly OpenPages _open = new();
+    private readonly OpenPages _open;
     private readonly ProjectPages _projects;
     private readonly FeatureContext _context;
     private readonly ShellActions _actions;
@@ -51,7 +51,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             return null;
         }
 
-        if (!FeatureRegistry.IsShownIn(page, Services.Settings.Current, Project))
+        if (!FeatureRegistry.IsShownIn(page, Services.Settings.Current, _projects.ProjectOf(page)))
         {
             page = _registry.StartPage(Project) is { } start ? _registry.FindPage(start) : null;
             if (page is null || string.Equals(page.Key, SettingsPage, StringComparison.OrdinalIgnoreCase))
@@ -78,7 +78,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         ArgumentNullException.ThrowIfNull(services);
         _registry = registry;
         _registry.Settings ??= () => services.Settings.Current;
-        Services = services;
+        (Services, _open) = (services, new OpenPages(services.Shown));
         _recent = new PaletteRecent(services.Time);
         Notifications = new NotificationService(registry.NotificationFeeds, services, this);
         _context = new FeatureContext(services, this) { Panes = Panes, Notifications = Notifications };
@@ -91,7 +91,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 
         _refusals = new ItemRefusals(registry, services);
         _actions = new ShellActions(this, registry);
-        _projects = new ProjectPages(this, registry);
+        _projects = new ProjectPages(this, registry, _open);
         _commands = new ShellCommands(this, registry, _projects, _context, _recent, _visited, exit);
         Exits = new ExitGuard(this, () => _open.ViewModels, services);
         services.Access.IsHeld = () => services.Actions.IsBusy || services.Drafts.Any(d => d.Unsent is not null)
@@ -145,7 +145,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             if (removed is not null)
             {
                 RemovedProjects.Close(this, _recent);
-                Leave(page => page.Owner == new PageOwner.OneProject(removed.Key));
+                Leave(page => page.Owner == new PageOwner.OneProject(removed.Key) || (page.Owner is PageOwner.AllProjects && !_open.IsOfAll(page.Page)));
             }
 
             FollowProjects();
@@ -357,7 +357,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         }
 
         (viewModel as IPageLifecycle)?.OnShown();
-        _projects.SayKeys();
+        _projects.Update();
         PageShown?.Invoke(this, new PageShownEventArgs(byUser, takesFocus));
     }
 
@@ -732,7 +732,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         }
     }
 
-    private bool IsAvailable(PageDefinition page) => _registry.IsAvailable(page, Project);
+    private bool IsAvailable(PageDefinition page) => _projects.IsAvailable(page);
 
     // A setting turned a page off or on, moved it or changed what a page shows: the view model of a page that went (or
     // whose shape changed) goes, so it stops its reads; the rail follows. The page shown is built again, or left for the
@@ -751,7 +751,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         }
     }
 
-    private ActiveConnection? ProjectOf(OpenPage open) => open.Owner is PageOwner.OneProject { Key: var key } ? Services.Connection.Projects.FirstOrDefault(p => p.Key == key) : Project;
+    private ActiveConnection? ProjectOf(OpenPage open) => open.Owner is PageOwner.OneProject { Key: var key } ? Services.Connection.Projects.FirstOrDefault(p => p.Key == key) : _projects.ProjectOf(open.Page);
 
     // The rail's pages: those any project has, so it stays as it is when another one is shown.
     private IEnumerable<PageDefinition> RailPages() =>

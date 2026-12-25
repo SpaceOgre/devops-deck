@@ -11,14 +11,14 @@ using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Features.Pipelines.Library;
 
-/// <summary>The heading of the Library's list.</summary>
-public sealed record LibraryHeading(string Title, string Count);
+/// <summary>The heading of the Library's list; with several projects one for each, which it names.</summary>
+public sealed record LibraryHeading(string Title, string Count, string? Project = null, bool HasGapAbove = false);
 
 /// <summary>
 /// The Pipelines page's Library view: the project's variable groups by name, a filter that also finds their variables, and
 /// the selected group's pane. The list (<see cref="LibraryLists"/>) is leased only while the view is shown.
 /// </summary>
-public sealed partial class LibraryPanel : ObservableObject, IDisposable
+public sealed partial class LibraryPanel : ObservableObject, IEntriesPanel
 {
     /// <summary><c>--action select-group:12</c>: selects that variable group.</summary>
     public const string SelectAction = "select-group:";
@@ -44,7 +44,33 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
 
     public ActiveConnection Connection { get; }
 
+    /// <inheritdoc />
+    public event EventHandler? RowsChanged;
+
+    /// <summary>Whether it is one of several projects': its heading and notices then name its project.</summary>
+    public bool NamesProject { get; init; }
+
     public LibraryDetailViewModel Detail { get; }
+
+    /// <inheritdoc />
+    public IRowSelection Selection => Detail.Selection;
+
+    /// <inheritdoc />
+    public bool IsBeside
+    {
+        get;
+        set
+        {
+            field = value;
+            _lease?.IsBeside = value;
+        }
+    }
+
+    /// <inheritdoc />
+    public DateTimeOffset? ReadAt => _lease?.Value.Source.LastUpdated;
+
+    /// <inheritdoc />
+    public bool IsReading => _lease?.Value.IsRefreshing == true;
 
     /// <summary>The heading, the rows and the notices, in scroll order.</summary>
     public ReadOnlyObservableCollection<object> Entries { get; }
@@ -59,6 +85,8 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
     public string Status => _lease?.Value.Status ?? string.Empty;
 
     public string? Error => _lease?.Value.Error;
+
+    string? IEntriesPanel.Problem => Error;
 
     public IRelayCommand RefreshCommand { get; }
 
@@ -76,6 +104,7 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
             if (value && _lease is null)
             {
                 _lease = LibraryLists.Acquire(Connection, _sync);
+                _lease.IsBeside = IsBeside;
                 _lease.IsPageVisible = true;
                 _lease.Value.ValueChanged += OnValueChanged;
                 _lease.Value.PropertyChanged += OnListsChanged;
@@ -161,7 +190,11 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
 
     private void OnValueChanged(object? sender, LibraryGroupList list) => Apply(refreshed: true);
 
-    private void OnKeptLeft(object? sender, EventArgs e) => ShowEntries();
+    private void OnKeptLeft(object? sender, EventArgs e)
+    {
+        ShowEntries();
+        RowsChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private void OnListsChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -202,7 +235,10 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
         _rows.Keep(list.Groups.Select(g => g.Id).Concat(selection.Kept is { } kept ? [kept.Id] : []));
         ShowEntries();
         selection.Keep();
+        RowsChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private string? ProjectName => NamesProject ? Connection.Project : null;
 
     // The heading, which does not count a kept row, the rows and what there is to say.
     private void ShowEntries()
@@ -215,22 +251,22 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
         List<object> entries = [];
         if (_visible.Count > 0)
         {
-            entries.Add(new LibraryHeading("Variable groups", _visible.Listed.ToString("N0", CultureInfo.InvariantCulture)));
+            entries.Add(new LibraryHeading("Variable groups", _visible.Listed.ToString("N0", CultureInfo.InvariantCulture), ProjectName, IsBeside));
             entries.AddRange(_visible);
         }
 
         if (list.Truncated)
         {
-            entries.Add(new PipelineListNotice($"Showing the newest {LoadLibrary.MaxGroups.ToString("N0", CultureInfo.InvariantCulture)} variable groups."));
+            entries.Add(new EntriesNotice($"Showing the newest {LoadLibrary.MaxGroups.ToString("N0", CultureInfo.InvariantCulture)} variable groups.", ProjectName));
         }
 
         if (list.Groups.Count == 0)
         {
-            entries.Add(new PipelineListNotice("The project has no variable groups."));
+            entries.Add(new EntriesNotice("The project has no variable groups.", ProjectName));
         }
         else if (_visible.Listed == 0)
         {
-            entries.Add(new PipelineListNotice($"No variable group, variable or value matches \"{Filter.Trim()}\"."));
+            entries.Add(new EntriesNotice($"No variable group, variable or value matches \"{Filter.Trim()}\".", ProjectName));
         }
 
         KeyedListDiffer.Apply(_entries, entries, entry => entry);

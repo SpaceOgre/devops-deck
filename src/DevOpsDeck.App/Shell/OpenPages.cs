@@ -6,9 +6,10 @@ namespace DevOpsDeck.App.Shell;
 /// <summary>
 /// The page view models made so far. A page that shows one project at a time (<see cref="PageDefinition.IsOfOneProject"/>)
 /// has one for each project it was shown for, on that project's own connection: what is selected, filtered and open in a
-/// project is there when it is shown again, and an answer that comes later is for the page that asked.
+/// project is there when it is shown again, and an answer that comes later is for the page that asked. While it shows all of
+/// them together (<see cref="ShownProject.IsOfAll"/>) it has one more, of all.
 /// </summary>
-internal sealed class OpenPages
+internal sealed class OpenPages(ShownProject shown)
 {
     private readonly List<OpenPage> _open = [];
 
@@ -16,7 +17,11 @@ internal sealed class OpenPages
     public IEnumerable<object> ViewModels => _open.Select(o => o.ViewModel);
 
     /// <summary>The view model of <paramref name="page"/>, for <paramref name="project"/> where the page is of one, or null when it was not shown yet.</summary>
-    public object? Find(PageDefinition page, ActiveConnection? project) => _open.Find(o => o.Page == page && o.Owner == PageOwner.Of(page, project))?.ViewModel;
+    public object? Find(PageDefinition page, ActiveConnection? project)
+    {
+        var owner = OwnerOf(page, project);
+        return _open.Find(o => o.Page == page && o.Owner == owner)?.ViewModel;
+    }
 
     /// <summary>The view model of <paramref name="page"/> for the context's project, made when there is none.</summary>
     public object Open(PageDefinition page, FeatureContext context)
@@ -26,10 +31,16 @@ internal sealed class OpenPages
             return open;
         }
 
-        var made = page.CreateViewModel(context);
-        _open.Add(new OpenPage(page, PageOwner.Of(page, context.Connection), made, ShapeOf(page, context.Services.Settings.Current)));
+        var owner = OwnerOf(page, context.Connection);
+        var made = (owner is PageOwner.AllProjects ? page.CreateForAll! : page.CreateViewModel)(context);
+        _open.Add(new OpenPage(page, owner, made, ShapeOf(page, context.Services.Settings.Current)));
         return made;
     }
+
+    /// <summary>Whether <paramref name="page"/> shows all projects together now.</summary>
+    public bool IsOfAll(PageDefinition page) => page.CreateForAll is not null && shown.IsOfAll(page.Key);
+
+    private PageOwner OwnerOf(PageDefinition page, ActiveConnection? project) => IsOfAll(page) ? new PageOwner.AllProjects() : PageOwner.Of(page, project);
 
     /// <summary>Takes out the pages <paramref name="isGone"/> says; the caller hides and disposes them.</summary>
     public IReadOnlyList<OpenPage> Take(Predicate<OpenPage> isGone)
@@ -56,6 +67,9 @@ internal abstract record PageOwner
     /// <summary>The page shows one project at a time: this one.</summary>
     /// <param name="Key">The project.</param>
     public sealed record OneProject(ProjectKey Key) : PageOwner;
+
+    /// <summary>The page can show one project at a time, and shows all of them together.</summary>
+    public sealed record AllProjects : PageOwner;
 
     /// <summary>The page shows one project at a time, and there is no connection.</summary>
     public sealed record NoProject : PageOwner;

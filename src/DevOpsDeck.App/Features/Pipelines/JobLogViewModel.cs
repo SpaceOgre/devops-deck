@@ -155,7 +155,14 @@ public sealed partial class JobLogViewModel : ObservableObject, IDisposable
 
     partial void OnStepsLimitsChanged(LogStepsLimits value) => UpdateColumn();
 
-    private void UpdateColumn() =>
+    /// <summary>Takes over what the person chose in the log pane shown before this one, of another project: its steps and its times.</summary>
+    internal void TakeOver(JobLogViewModel before)
+    {
+        (IsStepsGrown, ShowTimes) = (before.IsStepsGrown, before.ShowTimes);
+        UpdateColumn();
+    }
+
+    internal void UpdateColumn() =>
         Column = JobLogLayout.Compute(PaneWidth, _settings?.Current.PipelineRunOptions.LogStepsWidth, StepsLimits);
 
     /// <summary>The step whose log shows.</summary>
