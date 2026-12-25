@@ -9,7 +9,7 @@ public static class LockWords
 
     public const string Why = "Asks for your finger, face or PIN when you open the app, and when you have been away from it for more than a minute. "
         + "Without it, anyone who holds your unlocked phone can read what your token can read: code, pull requests and work items. "
-        + "They can also comment, change your comments and change the status of work items in your name, if the token may. "
+        + "In your name they can also comment, add images, change your comments, and change the status and the texts of work items, which are the whole team's, if the token may. "
         + "Approving or rejecting a deployment asks for your finger, face or PIN every time, also when this is off.";
 
     public const string Hide = "Recent apps shows an empty picture, and screenshots of the app are blocked.";

@@ -277,7 +277,9 @@ public sealed class PhoneSession : IDisposable
             _comments[screen] = page = new CommentPage(
                 screen, isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, _texts, KeptFor(screen), _send, Suggested(screen), Held(screen), Images,
                 (ended, result) => CommentEnded?.Invoke(ended, result),
-                screen.Edit is null ? null : new OwnCommentText(_connection, _send, screen, isOnPullRequest ? PullRequest(screen.Id) : null, Time));
+                screen.Field is { } field ? new LongText(_connection, _send, screen.Id, field, Time)
+                    : screen.Edit is null ? null
+                    : new OwnCommentText(_connection, _send, screen, isOnPullRequest ? PullRequest(screen.Id) : null, Time));
         }
 
         return page;
@@ -342,7 +344,7 @@ public sealed class PhoneSession : IDisposable
         return isShown ? new CommentEntry(kept, isReading, hasFailed) : null;
     }
 
-    private KeptFor KeptFor(CommentScreen screen) => new(Saved.Organisation, Saved.UserId, Saved.ProjectId, screen.On, screen.Id, Edit: screen.Edit);
+    private KeptFor KeptFor(CommentScreen screen) => new(Saved.Organisation, Saved.UserId, Saved.ProjectId, screen.On, screen.Id, Edit: screen.Edit, Field: screen.Field);
 
     /// <summary>The page of a run: the same one while it, a log or the tests of it are open.</summary>
     public RunPage Run(int id)

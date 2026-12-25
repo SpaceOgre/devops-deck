@@ -62,7 +62,7 @@ internal sealed class SettingsView : ScreenView
                 "Check the token", _app.Checking.Row, Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), $"Check the token, {_app.Checking.Row}", () => _ = _app.CheckTokenAsync())),
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
             Part("writing", [], () => Ui.Setting(
-                "To comment, change a status or approve", $"optional: {WriteScopes.WorkItems}, for comments on pull requests {WriteScopes.Threads}, and to approve or reject deployments {WriteScopes.Approvals} on the token. {WriteScopes.NotSeen}", null, "To comment, change a status or approve", null)),
+                "To comment, change a status or text, or approve", $"optional: {WriteScopes.WorkItems}, for comments on pull requests {WriteScopes.Threads}, and to approve or reject deployments {WriteScopes.Approvals} on the token. {WriteScopes.NotSeen}", null, "To comment, change a status or text, or approve", null)),
             Part("profile heading", [], () => Ui.Section("Team profile")),
             Part("profile", [_app.Profile, _app.ProfileRefusal], Profile),
             Part("app heading", [], () => Ui.Section("This app")),
@@ -72,7 +72,7 @@ internal sealed class SettingsView : ScreenView
                 "Hide the content in recent apps", LockWords.Hide, settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
             Part("theme", [settings.Theme], () => ThemeRow(settings.Theme)),
             Part("lists", [settings.RememberLists], () => Ui.Switch(
-                "Remember the lists", "titles and states, to start fast, comments that are not sent, and changes without an answer. Off, an app that Android stops while it sends does not say at its next start what may have been changed", settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
+                "Remember the lists", "titles and states, to start fast, comments and texts that are not sent, and changes without an answer. Off, an app that Android stops while it sends does not say at its next start what may have been changed", settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
             Part("disconnect", [_app.IsDisconnecting], () => new DisconnectBlock(_app)),
         ];
 #if FIXTURES

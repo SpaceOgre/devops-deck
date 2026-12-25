@@ -1,3 +1,4 @@
+using DevOpsDeck.Phone.Requests;
 using DevOpsDeck.Phone.Tests.Support;
 
 namespace DevOpsDeck.Phone.Tests;
@@ -311,6 +312,31 @@ public sealed class LockTests
         phone.App.Returned();
         await Assert.That(phone.App.IsCovered).IsFalse();
         await Assert.That(phone.App.IsLocked).IsFalse();
+    }
+
+    /// <summary>
+    /// Whoever holds the unlocked phone can send all that the app can: a write that is added has to be in the words about the lock
+    /// too, and here with the part that names it.
+    /// </summary>
+    [Test]
+    public async Task The_words_name_every_write()
+    {
+        Dictionary<string, string> named = new()
+        {
+            ["a comment on a work item"] = "they can also comment",
+            ["a comment on a pull request itself"] = "they can also comment",
+            ["an image for a comment or a long text of a work item"] = "add images",
+            ["the text of an own comment on a work item"] = "change your comments",
+            ["the text of an own comment on a pull request"] = "change your comments",
+            ["a work item's state, and nothing else of it"] = "change the status and the texts of work items",
+            ["one long text of a work item that is Markdown already"] = "the texts of work items, which are the whole team's",
+            ["the answer to one approval that waits for the person"] = "Approving or rejecting a deployment asks for your finger, face or PIN every time",
+        };
+        await Assert.That(named.Keys).IsEquivalentTo(PhoneWrites.All.Select(w => w.Request.For));
+        foreach (var words in named.Values)
+        {
+            await Assert.That(LockWords.Why).Contains(words);
+        }
     }
 
     /// <summary>The words say the time that the rule has, and where the token is revoked.</summary>

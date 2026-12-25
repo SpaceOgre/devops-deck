@@ -51,7 +51,7 @@ public enum Pretend
     /// <summary>A write arrives, and the connection breaks before its answer.</summary>
     BreaksWhileSending,
 
-    /// <summary>Somebody changes a comment between its opening and the save, once for each.</summary>
+    /// <summary>Somebody changes a comment, or a long text of a work item, between its opening and the save, once for each.</summary>
     CommentOvertaken,
 
     /// <summary>Nothing ran, and nothing waits.</summary>
@@ -76,6 +76,7 @@ public sealed class InventedAzureDevOps : IDisposable
 
     private readonly FixtureHandler _handler;
     private readonly string _items;
+    private readonly string _details;
     private readonly string _waiting;
     private string? _lastToken;
     private string? _refused;
@@ -87,8 +88,9 @@ public sealed class InventedAzureDevOps : IDisposable
         Time = manifest.Now is { } now ? new FixtureClock(now, TimeProvider.System) : TimeProvider.System;
         Comments = new InventedComments(Time);
         _items = Path.Combine(folder, "workitems", "batch.json");
+        _details = Path.Combine(folder, "workitems", "details.json");
         _waiting = Path.Combine(folder, "pipelines", "approvals-pending.json");
-        States = new InventedStates(FindAsync);
+        WorkItems = new InventedWorkItems(FindAsync);
         Approvals = new InventedApprovals(FindApprovalAsync, Time);
     }
 
@@ -100,7 +102,7 @@ public sealed class InventedAzureDevOps : IDisposable
 
     private InventedImages Images { get; } = new();
 
-    private InventedStates States { get; }
+    private InventedWorkItems WorkItems { get; }
 
     private InventedApprovals Approvals { get; }
 
@@ -145,10 +147,13 @@ public sealed class InventedAzureDevOps : IDisposable
             : throw new InvalidDataException("The fixtures' manifest has no connection.");
     }
 
-    // A work item as the fixtures have it.
-    private async Task<JsonObject?> FindAsync(int id, CancellationToken cancellationToken)
+    // A work item as the fixtures have it: with its texts, where it has them.
+    private async Task<JsonObject?> FindAsync(int id, CancellationToken cancellationToken) =>
+        await FindAsync(_details, id, cancellationToken) ?? await FindAsync(_items, id, cancellationToken);
+
+    private static async Task<JsonObject?> FindAsync(string path, int id, CancellationToken cancellationToken)
     {
-        await using var file = File.OpenRead(_items);
+        await using var file = File.OpenRead(path);
         var all = await JsonNode.ParseAsync(file, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip }, cancellationToken: cancellationToken);
         return all!["value"]!.AsArray().OfType<JsonObject>().FirstOrDefault(i => (int)i["id"]! == id)?.DeepClone().AsObject();
     }
@@ -209,6 +214,7 @@ public sealed class InventedAzureDevOps : IDisposable
                     throw new HttpRequestException(HttpRequestError.ResponseEnded, "The connection broke, pretended.");
                 case Pretend.CommentOvertaken:
                     await invented.Comments.OvertakeAsync(request, again => AnswerAsync(again, cancellationToken), cancellationToken);
+                    await invented.WorkItems.OvertakeAsync(request, cancellationToken);
                     break;
                 case Pretend.NoRuns when IsBuild(request.RequestUri):
                     return Json(request, NoValues);
@@ -239,11 +245,11 @@ public sealed class InventedAzureDevOps : IDisposable
                 ? await invented.Comments.ChangeAsync(request, cancellationToken)
                 : invented.Comments.Find(request) is { } comment
                 ? comment
-                : InventedStates.IsChange(request)
-                ? await invented.States.TakeAsync(request, cancellationToken)
+                : InventedWorkItems.IsChange(request)
+                ? await invented.WorkItems.TakeAsync(request, cancellationToken)
                 : InventedApprovals.IsAnswer(request)
                 ? await invented.Approvals.TakeAsync(request, cancellationToken)
-                : await invented.Approvals.WithAnswersAsync(request, await invented.States.WithChangedAsync(
+                : await invented.Approvals.WithAnswersAsync(request, await invented.WorkItems.WithChangedAsync(
                     request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken), cancellationToken);
 
         private async Task<HttpResponseMessage> TakeImageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -257,7 +263,7 @@ public sealed class InventedAzureDevOps : IDisposable
             return answer;
         }
 
-        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedStates.IsChange(request) || InventedApprovals.IsAnswer(request);
+        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 

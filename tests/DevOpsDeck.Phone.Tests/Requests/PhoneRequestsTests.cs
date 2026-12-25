@@ -74,6 +74,8 @@ public sealed class PhoneRequestsTests
         "WorkItemsClient.CommentBody",
         "WorkItemsClient.CommentPath",
         "WorkItemsClient.CommentsPath",
+        "WorkItemsClient.EditQuery",
+        "WorkItemsClient.MarkdownTextPatch",
         "WorkItemsClient.StatePatch",
         "WorkItemsClient.WiqlLiteral",
         "WorkItemsClient.WorkItemPath",
@@ -103,9 +105,9 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>An eighth write is a decision, not a line somebody adds.</summary>
+    /// <summary>A ninth write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_seven_writes() =>
+    public async Task There_are_exactly_eight_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
@@ -113,6 +115,7 @@ public sealed class PhoneRequestsTests
             "WorkItemsClient.UpdateCommentAsync PATCH {name}/_apis/wit/workItems/{n}/comments/{n}?format=markdown&api-version=7.2-preview.4 application/json",
             "GitClient.UpdateCommentAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}?api-version=7.1 application/json",
             "WorkItemsClient.UpdateAsync PATCH _apis/wit/workitems/{n}?api-version=7.1 application/json-patch+json",
+            "WorkItemsClient.EditAsync PATCH _apis/wit/workitems/{n}?$expand=all&api-version=7.2-preview.3 application/json-patch+json",
             "ApprovalsClient.UpdateAsync PATCH {name}/_apis/pipelines/approvals?api-version=7.1 application/json",
             "WorkItemsClient.UploadAttachmentAsync POST {name}/_apis/wit/attachments?fileName={image}&api-version=7.1 application/octet-stream",
         ]);
@@ -146,7 +149,9 @@ public sealed class PhoneRequestsTests
         // A change of one goes the same way: one class reads and sends it, and only the page's own method starts that.
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.ChangeOnWorkItemAsync", "SendStep.ChangeOnPullRequestAsync"]).Select(c => c.Caller).Distinct())
             .IsEquivalentTo(["OwnCommentText"]);
-        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["OwnCommentText.SendAsync"])).IsEquivalentTo([("CommentEdit", "OwnCommentText.SendAsync")]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.ChangeLongTextAsync"])).IsEquivalentTo([("LongText", "SendStep.ChangeLongTextAsync")]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["OwnCommentText.SendAsync", "LongText.SendAsync"])).IsEmpty();
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["IEditedText.SendAsync"])).IsEquivalentTo([("CommentEdit", "IEditedText.SendAsync")]);
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentEdit.SaveAsync"])).IsEquivalentTo([("CommentPage", "CommentEdit.SaveAsync")]);
 
         // An image goes in the same tap, before the text, and in no other way.

@@ -29,7 +29,7 @@ public static class WriteScopes
     /// <summary>What each is for, in the words before and after its name.</summary>
     public static IReadOnlyList<(string Before, string Scope)> Needed { get; } =
     [
-        ("To change a status or comment on a work item, tick", WorkItems),
+        ("To change a status or a text, or comment on a work item, tick", WorkItems),
         ("For comments on pull requests, tick", Threads),
         ("To approve or reject deployments, tick", Approvals),
     ];

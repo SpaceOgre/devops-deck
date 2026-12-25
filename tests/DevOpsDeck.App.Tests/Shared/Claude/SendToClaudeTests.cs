@@ -5,10 +5,13 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Claude;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps;
+using TUnit.Core.Executors;
 
 namespace DevOpsDeck.App.Tests.Shared.Claude;
 
 /// <summary>The dialog from each place, on the fixtures. The launcher only records: nothing is opened.</summary>
+// On one thread, as the app: the loads of a pane end by themselves, and each writes in the list of what was shown.
+[TestExecutor<DedicatedThreadExecutor>]
 public class SendToClaudeTests
 {
     // Item tabs, not pages: their loads can be awaited without a UI thread to serialise a page's lists.

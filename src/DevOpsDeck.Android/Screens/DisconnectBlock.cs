@@ -27,7 +27,7 @@ internal sealed class DisconnectBlock : StackPanel
     private void Offer()
     {
         Children.Clear();
-        Children.Add(Ui.Setting("Disconnect and remove everything", "the token, all that was read and comments that are not sent, on this phone", null, "Disconnect and remove everything from this phone", Ask, Red));
+        Children.Add(Ui.Setting("Disconnect and remove everything", "the token, all that was read, and comments and texts that are not sent, on this phone", null, "Disconnect and remove everything from this phone", Ask, Red));
     }
 
     private void Disconnect()
@@ -50,7 +50,7 @@ internal sealed class DisconnectBlock : StackPanel
     private void Ask()
     {
         Children.Clear();
-        var words = Ui.Text("Remove the token, the lists, the comments that are not sent and the settings from this phone? The token itself still works until you revoke it in Azure DevOps.");
+        var words = Ui.Text("Remove the token, the lists, the comments and texts that are not sent and the settings from this phone? The token itself still works until you revoke it in Azure DevOps.");
         AutomationProperties.SetLiveSetting(words, AutomationLiveSetting.Polite);
         Children.Add(Ui.Padded(
             Ui.Column(Sizes.IconGap, words, Ui.Wrapped(Ui.Secondary("Remove everything", Disconnect, Red), Ui.Secondary("Keep it", Offer))), Sizes.IconGap, Sizes.IconGap));

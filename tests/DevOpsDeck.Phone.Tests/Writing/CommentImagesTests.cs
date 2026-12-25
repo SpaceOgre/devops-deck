@@ -270,7 +270,7 @@ public sealed class CommentImagesTests
         await Assert.That(page.Images.All.Select(i => i.Name).Distinct().Count()).IsEqualTo(PrepareImage.MaxImages);
         var text = page.Text;
         await Assert.That(page.Images.TakesNoMore).IsTrue();
-        await Assert.That(page.Images.Full).IsEqualTo("A comment can have 10 images. Remove one to add another.");
+        await Assert.That(page.Images.Full).IsEqualTo("It can have 10 images. Remove one to add another.");
         await AddAsync(phone, page, "more.png");
         await Assert.That(page.Images.Refusal).IsEqualTo("A comment can have 10 images.");
         page.RemoveImage(page.Images.All[^1]);

@@ -12,9 +12,10 @@ namespace DevOpsDeck.Phone.Storage;
 /// <param name="Id">Its number; 0 for an approval.</param>
 /// <param name="Approval">The approval's id; null for the others.</param>
 /// <param name="Edit">The own comment that it changes; null for a new one.</param>
-public sealed record KeptFor(string Organisation, Guid? User, Guid ProjectId, CommentOn On, int Id, Guid? Approval = null, OwnComment? Edit = null);
+/// <param name="Field">The long text of the work item that it changes, by its field; null for a comment.</param>
+public sealed record KeptFor(string Organisation, Guid? User, Guid ProjectId, CommentOn On, int Id, Guid? Approval = null, OwnComment? Edit = null, string? Field = null);
 
-/// <summary>A comment that was written and is not known to be sent.</summary>
+/// <summary>A text that was written and is not known to be sent.</summary>
 /// <param name="Text">The text.</param>
 /// <param name="MayHaveBeenSent">It was sent and no answer came, or the app was stopped before one did.</param>
 public sealed record KeptText(string Text, bool MayHaveBeenSent = false)
@@ -39,10 +40,10 @@ public sealed record KeptText(string Text, bool MayHaveBeenSent = false)
 }
 
 /// <summary>
-/// What a text that changes a comment was written from. What the person decided about somebody's change in between is not in it:
+/// What a text that changes another was written from. What the person decided about somebody's change in between is not in it:
 /// that counts while the screen is open, and is asked again after it.
 /// </summary>
-/// <param name="From">The comment's text then, as Azure DevOps had it.</param>
+/// <param name="From">The text there then, as Azure DevOps had it.</param>
 public sealed record KeptEdit(string From)
 {
     /// <summary>Texts of the person that gave way to a newer one of the comment, the last first. They go when one is saved.</summary>
@@ -163,6 +164,16 @@ public sealed class KeptTexts
         lock (_gate)
         {
             return [.. _texts.Where(t => t is { Key.Edit: not null, Value: not null } && t.Key with { Edit = null } == item).Select(t => t.Key.Edit!).OrderBy(e => e.Thread).ThenBy(e => e.Id)];
+        }
+    }
+
+    /// <summary>The long texts of a work item whose change is kept, by their fields.</summary>
+    /// <param name="item">The work item, as for a new comment on it.</param>
+    public IReadOnlyList<string> FieldsOn(KeptFor item)
+    {
+        lock (_gate)
+        {
+            return [.. _texts.Where(t => t is { Key.Field: not null, Value: not null } && t.Key with { Field = null } == item).Select(t => t.Key.Field!).Order(StringComparer.Ordinal)];
         }
     }
 

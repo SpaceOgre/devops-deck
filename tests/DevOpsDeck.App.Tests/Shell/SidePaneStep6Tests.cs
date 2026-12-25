@@ -2,6 +2,7 @@ using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
+using TUnit.Core.Executors;
 
 namespace DevOpsDeck.App.Tests.Shell;
 
@@ -10,6 +11,7 @@ namespace DevOpsDeck.App.Tests.Shell;
 /// side pane's tab), each named by its subject and the focused pane's first; the side pane's and the view's own commands;
 /// and hiding the list and the side pane, which only hides (nothing is read, closed or built again).
 /// </summary>
+[TestExecutor<DedicatedThreadExecutor>]
 public class SidePaneStep6Tests
 {
     [Test]

@@ -411,7 +411,10 @@ internal static class Ui
     }
 
     /// <summary>A heading over rows, with their number.</summary>
-    internal static Control Section(string name, string? beside = null)
+    /// <param name="name">The heading.</param>
+    /// <param name="beside">What is said beside it, or null.</param>
+    /// <param name="way">A button at the end of the line, or null.</param>
+    internal static Control Section(string name, string? beside = null, Control? way = null)
     {
         var row = Wrapped(Small(name, "Text.Secondary", bold: true));
         if (beside is not null)
@@ -420,7 +423,17 @@ internal static class Ui
         }
 
         AutomationProperties.SetHeadingLevel(row, 2);
-        return new Border { Child = row, Padding = new Thickness(Sizes.Edge, 18, Sizes.Edge, Sizes.Gap), BorderThickness = new Thickness(0, 0, 0, 1) }
+        Control line = row;
+        if (way is not null)
+        {
+            row.VerticalAlignment = VerticalAlignment.Center;
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = Sizes.IconGap };
+            grid.Children.Add(row);
+            grid.Children.Add(way.At(column: 1));
+            line = grid;
+        }
+
+        return new Border { Child = line, Padding = new Thickness(Sizes.Edge, 18, Sizes.Edge, Sizes.Gap), BorderThickness = new Thickness(0, 0, 0, 1) }
             .Token(Border.BorderBrushProperty, "Border.Subtle");
     }
 

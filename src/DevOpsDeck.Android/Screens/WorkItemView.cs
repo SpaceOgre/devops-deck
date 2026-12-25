@@ -7,6 +7,7 @@ using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Lists;
 using DevOpsDeck.Phone.WorkItems;
+using DevOpsDeck.Phone.Writing;
 using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
@@ -117,11 +118,18 @@ internal sealed class WorkItemView : ScreenView
         var comment = new CommentScreen(CommentOn.WorkItem, _page.Id);
         var isOnComments = _screen.Tab == WorkItemTab.Discussion;
         List<Control> foot = [];
+        List<OwnEdit> begun = [];
         if (_page.Read.Value is null ? _page.Read.Trouble is not null : isOnComments && (_page.Discussion.Value is not null || _page.Discussion.Trouble is not null))
         {
-            var begun = _session.OwnComments.NotInSight(comment, _page.Discussion.Value?.Comments.Select(c => new OwnComment(c.Id)) ?? []);
-            foot.AddRange(OwnCommentRows.NotInSight(_shell, begun) is { } row ? [row] : []);
+            begun.AddRange(_session.OwnComments.NotInSight(comment, _page.Discussion.Value?.Comments.Select(c => new OwnComment(c.Id)) ?? []));
         }
+
+        if (_page.Read.Value is not null ? !isOnComments : _page.Read.Trouble is not null)
+        {
+            begun.AddRange(_session.OwnComments.TextsNotInSight(comment, _page.Read.Value is { Details: var shown } ? WorkItemLongText.Of(shown).Select(t => t.Field) : []));
+        }
+
+        foot.AddRange(OwnCommentRows.NotInSight(_shell, begun) is { } row ? [row] : []);
 
         if (_session.CommentEntry(comment, isOnComments) is { } entry)
         {
@@ -202,10 +210,17 @@ internal sealed class WorkItemView : ScreenView
             parts.Add(Part("parent", [parent], () => new StackPanel { Children = { Ui.Section("Parent"), ItemRows.WorkItem(_shell, parent, withType: true) } }));
         }
 
-        parts.Add(Part("description", [details.Description], () => Ui.Padded(
-            details.Description.IsEmpty ? Ui.Text("No description", colour: "Text.Muted") : new Folded(TextOf(details.Description)), Sizes.IconGap)));
-        parts.AddRange(details.Sections.Select(s => Part($"text {s.Field}", [s], () =>
-            new StackPanel { Children = { Ui.Section(s.Title), Ui.Padded(new Folded(TextOf(s.Text)), Sizes.IconGap) } })));
+        parts.AddRange(WorkItemLongText.Of(details)
+            .Select(s => (Text: s, Owner: _session.OwnComments.Of(_page, s.Field, s.Text)))
+            .Select(t => Part($"text {t.Text.Field}", [t.Text, t.Owner.Value], () => new StackPanel
+            {
+                Children =
+                {
+                    OwnCommentRows.Heading(_shell, t.Text.Title, t.Owner),
+                    Ui.Padded(t.Text.Text.IsEmpty ? Ui.Text("No description", colour: "Text.Muted")
+                        : OwnCommentRows.WithReason(new Folded(TextOf(t.Text.Text)), _shell, t.Owner, address: null), Sizes.IconGap),
+                },
+            })));
         parts.Add(Part("children", [family.Value, family.IsReading && family.Value is null, family.Trouble, _page.ChildrenTitle], () => Linked(
             _page.ChildrenTitle,
             family.Value?.Progress is { } done ? string.Create(Ui.English, $"{done.Done} of {done.Total} done") : null,
