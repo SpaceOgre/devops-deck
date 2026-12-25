@@ -293,8 +293,8 @@ public sealed class DeployForm : QueuedRunForm, IDisposable
 
             var waiting = Environments.Where(e => e.Target?.Waiting.Count > 0).Select(e => e.Environment).ToList();
             facts.Add(waiting.Count > 0
-                ? $"Approvals: {string.Join(" and ", waiting)} {(waiting.Count == 1 ? "asks" : "ask")} for one now on an earlier run; expect each stage's checks to ask again. Any approval shows under Waiting for my approval."
-                : "Approvals: each environment's checks decide whether its stage waits for one; the app cannot know in advance. Any approval shows under Waiting for my approval.");
+                ? $"Approvals: {string.Join(" and ", waiting)} {(waiting.Count == 1 ? "asks" : "ask")} for one now on an earlier run; expect each stage's checks to ask again. Any approval shows on the Deployments page, under Waiting for you or Waiting for others."
+                : "Approvals: each environment's checks decide whether its stage waits for one; the app cannot know in advance. Any approval shows on the Deployments page, under Waiting for you or Waiting for others.");
             facts.Add(RequesterLine);
             if (NotCountedNote is { } note)
             {
@@ -630,7 +630,7 @@ public sealed class AppDeployForm : QueuedRunForm
                 facts.Add($"{env.Environment}{production}: {Now(env.Target)} → what the pipeline's default branch has now");
             }
 
-            facts.Add("Approvals: each environment's checks decide whether its stage waits for one; the app cannot know in advance. Any approval shows under Waiting for my approval.");
+            facts.Add("Approvals: each environment's checks decide whether its stage waits for one; the app cannot know in advance. Any approval shows on the Deployments page, under Waiting for you or Waiting for others.");
             facts.Add(RequesterLine);
             return facts;
         }

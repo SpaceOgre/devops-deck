@@ -28,7 +28,7 @@ In [Settings › Connection](place:settings-connection). The stored lists, the p
 
 ## Several projects
 
-**Add a project…** in [Settings › Connection](place:settings-connection) adds one of the same organisation, up to four in all. My work and the notifications cover all of them. The row at the top of a page chooses the project it shows (Alt+2 to Alt+5); Pull requests and Pipelines can show all together too (Alt+1). **What needs me** shows only your reviews, pull requests, failed runs and approvals there. **Remove from this app…**, in the project's menu, deletes what is stored of that project on this computer; your draft comments and the wiki pages you have not saved stay.
+**Add a project…** in [Settings › Connection](place:settings-connection) adds one of the same organisation, up to four in all: see [Several projects](help:several-projects). Removing one deletes what is stored of that project on this computer; your draft comments and the wiki pages you have not saved stay.
 
 ## Change the project
 
