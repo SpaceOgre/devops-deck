@@ -146,8 +146,8 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
         var key = KeyOf(Connection, place, path);
         var taking = TakeAsync(key, opening);
 
-        // The next one waits for it: it gives the page back when it was overtaken.
-        _released = taking;
+        // The next one waits for it: it gives the page back when it was overtaken. One that failed holds nobody up.
+        _released = Task.WhenAny(taking);
         var hold = await taking;
         if (opening != _opening)
         {

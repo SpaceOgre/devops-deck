@@ -34,29 +34,45 @@ internal sealed class WikiPageLocks
 
     public WikiHold Take(string path)
     {
+        // The file itself is opened and closed outside the gate: a slow disk holds nobody else up.
         lock (_gate)
         {
-            if (_here.Contains(path))
+            if (!_here.Add(path))
             {
                 return new WikiNotHeld("This page is still being closed here. Try again in a moment.");
             }
+        }
 
-            try
+        FileStream? file = null;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            return new WikiHeld(new Lease(this, path, file));
+        }
+        catch (IOException ex) when (IsShared(ex))
+        {
+            return new WikiHeldElsewhere();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Also what Windows answers while the last lock's file is not quite deleted, as a scanner still has it open.
+            return new WikiNotHeld("This computer does not let the app write where it keeps your text. Try again in a moment.");
+        }
+        finally
+        {
+            if (file is null)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                var file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
-                _here.Add(path);
-                return new WikiHeld(new Lease(this, path, file));
+                LetGo(path);
             }
-            catch (IOException ex) when (IsShared(ex))
-            {
-                return new WikiHeldElsewhere();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Also what Windows answers while the last lock's file is not quite deleted, as a scanner still has it open.
-                return new WikiNotHeld("This computer does not let the app write where it keeps your text. Try again in a moment.");
-            }
+        }
+    }
+
+    private void LetGo(string path)
+    {
+        lock (_gate)
+        {
+            _here.Remove(path);
         }
     }
 
@@ -65,20 +81,15 @@ internal sealed class WikiPageLocks
 
     private sealed class Lease(WikiPageLocks owner, string path, FileStream file) : IDisposable
     {
-        private bool _isDone;
+        private int _isDone;
 
         public void Dispose()
         {
-            lock (owner._gate)
+            // Once: another may have the page by now.
+            if (Interlocked.Exchange(ref _isDone, 1) == 0)
             {
-                if (_isDone)
-                {
-                    return; // another may have it by now
-                }
-
-                _isDone = true;
                 file.Dispose();
-                owner._here.Remove(path);
+                owner.LetGo(path);
             }
         }
     }

@@ -97,13 +97,14 @@ public sealed class WikiDraftStoreTests : IDisposable
             }
         }
 
-        // One that comes free while it is waited for: this window's own.
-        var held = drafts.Open(_page);
-        var next = drafts.OpenAsync(_page);
-        await Assert.That(next.IsCompleted).IsFalse();
-        held!.Dispose();
-
-        using var now = (await next).Page;
+        // This window's own comes free after the first try was refused, which is when it is asked whether anybody still waits.
+        var held = drafts.Open(_page)!;
+        var hold = await drafts.OpenAsync(_page, () =>
+        {
+            held.Dispose();
+            return false;
+        });
+        using var now = hold.Page;
         await Assert.That(now).IsNotNull();
     }
 
