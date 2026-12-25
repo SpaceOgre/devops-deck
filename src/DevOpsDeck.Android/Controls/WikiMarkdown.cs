@@ -19,15 +19,14 @@ using MarkView.Avalonia.SyntaxHighlighting;
 
 namespace DevOpsDeck.PhoneUi.Controls;
 
-/// <summary>A wiki page's text: what is wider than the phone moves sideways in itself, and a diagram is its text.</summary>
+/// <summary>A wiki page's text: what is wider than the phone moves sideways in itself, as code and tables do.</summary>
 internal static class WikiMarkdown
 {
     /// <param name="page">The page, for its pictures, its addresses and what it mentions.</param>
     /// <param name="open">Opens a mention.</param>
     /// <param name="follow">Follows a link.</param>
-    /// <param name="openInBrowser">Opens the page in the browser.</param>
     /// <param name="markdown">The text.</param>
-    internal static MarkdownView Build(WikiReadPage page, ICommand open, ICommand follow, Action openInBrowser, string markdown)
+    internal static MarkdownView Build(WikiReadPage page, ICommand open, ICommand follow, string markdown)
     {
         var view = new MarkdownView
         {
@@ -35,7 +34,8 @@ internal static class WikiMarkdown
             Addresses = page.Addresses,
             Mentions = page.Mentions,
             LinkCommand = follow,
-            Own = new Blocks(new MentionLines(page.Mentions, open), openInBrowser),
+            Own = new Blocks(new MentionLines(page.Mentions, open)),
+            WebAddress = page.Address?.AbsoluteUri,
             Markdown = markdown,
         };
 
@@ -44,17 +44,17 @@ internal static class WikiMarkdown
         return view;
     }
 
-    private sealed class Blocks(IMarkViewExtension mentions, Action openInBrowser) : IMarkViewExtension
+    private sealed class Blocks(IMarkViewExtension mentions) : IMarkViewExtension
     {
         public void Register(AvaloniaRenderer renderer)
         {
             ArgumentNullException.ThrowIfNull(renderer);
             mentions.Register(renderer);
             renderer.ObjectRenderers.Insert(0, new WideTables());
-            renderer.ObjectRenderers.Insert(0, new LongLines());
 
-            // Before the code it is a kind of.
-            renderer.ObjectRenderers.Insert(0, new Diagrams(openInBrowser));
+            // After what draws diagrams: they are a kind of code.
+            var diagrams = renderer.ObjectRenderers.FindIndex(r => r.Accept(renderer, typeof(DiagramBlock)));
+            renderer.ObjectRenderers.Insert(diagrams + 1, new LongLines());
         }
     }
 
@@ -147,26 +147,6 @@ internal static class WikiMarkdown
             }
 
             renderer.WriteBlock(drawn);
-        }
-    }
-
-    private sealed class Diagrams(Action openInBrowser) : AvaloniaObjectRenderer<DiagramBlock>
-    {
-        protected override void Write(AvaloniaRenderer renderer, DiagramBlock obj)
-        {
-            var name = Ui.Text("Diagram", bold: true);
-            var written = Ui.Text(obj.Written, TextSize.Small, "Text.Secondary", wrap: false).Token(TextBlock.FontFamilyProperty, "Font.Mono");
-            written.TextTrimming = TextTrimming.None;
-            var open = Ui.Secondary("Open in browser", openInBrowser, icon: "Icon.External");
-            open.HorizontalAlignment = HorizontalAlignment.Stretch;
-            var card = new Border
-            {
-                Child = Ui.Column(Sizes.Gap, name, Ui.Small("It is shown as its text. The browser draws it."), new WideBlock(written, null), open),
-                Padding = new Thickness(Sizes.IconGap),
-                CornerRadius = new CornerRadius(Sizes.Radius),
-                BorderThickness = new Thickness(1),
-            }.Token(Border.BackgroundProperty, "Surface.Raised").Token(Border.BorderBrushProperty, "Border.Default");
-            renderer.WriteBlock(card);
         }
     }
 }

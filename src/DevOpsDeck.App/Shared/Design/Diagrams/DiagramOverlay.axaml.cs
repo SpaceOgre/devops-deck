@@ -134,7 +134,7 @@ public partial class DiagramOverlay : UserControl
     {
         // Only a drawn diagram is opened, and its other theme's drawing has the same text.
         Picture.Picture = drawn.Picture;
-        var name = drawn.Picture is { } picture ? DiagramView.NameOf(picture.Kind, picture.Title) : null;
+        var name = drawn.Picture is { } picture ? DiagramNames.Of(picture.Kind, picture.Title) : null;
         Heading.Text = name;
         AutomationProperties.SetName(Room, name);
         AutomationProperties.SetHelpText(Room, _painter.Written);

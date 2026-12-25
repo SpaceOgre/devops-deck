@@ -49,11 +49,15 @@ internal sealed class Shell : Grid
     // The change that the line at the bottom offers to undo.
     private Phone.Writing.StateMove? _undo;
 
+    // The finger that came down last.
+    private Avalonia.Input.IPointer? _finger;
+
     internal Shell(Phone.PhoneApp app)
     {
         _app = app;
         this.Token(BackgroundProperty, "Surface.Panel");
         this.Token(TextElementFont, "Font.Ui");
+        AddHandler(PointerPressedEvent, (_, e) => _finger = e.Pointer, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         RowDefinitions = new RowDefinitions("Auto,*,Auto");
         if (app.Environment.IsInvented)
         {
@@ -92,6 +96,9 @@ internal sealed class Shell : Grid
     }
 
     internal static Shell? Current { get; private set; }
+
+    /// <summary>A finger rests on something. One that scrolls does not: the scrolling has taken it over.</summary>
+    internal bool IsTouched => _finger?.Captured is not null;
 
     internal Navigation Navigation => _app.Navigation;
 
@@ -403,6 +410,7 @@ internal sealed class Shell : Grid
         WikiPageScreen page => new WikiPageView(this, session, page),
         WikiLinkScreen link => new WikiLinkView(this, session, link),
         WikiSheet => new WikiSheetView(this, session),
+        DiagramScreen diagram => new LargeDiagramView(this, diagram),
         WikiSearchScreen => new WikiSearchView(this, session),
         CodeFolderScreen folder => new FolderView(this, session, folder),
         CodeFileScreen file => new CodeFileView(this, session, file),

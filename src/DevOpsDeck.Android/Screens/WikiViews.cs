@@ -425,19 +425,11 @@ internal sealed class WikiPageView : ScreenView
         else
         {
             _drawn = markdown;
-            _text = WikiMarkdown.Build(_page, new Run<MarkdownMention>(m => _shell.Navigation.Push(ThreadCard.ScreenOf(m))), new Run<Uri>(Follow), OpenInBrowser, markdown);
+            _text = WikiMarkdown.Build(_page, new Run<MarkdownMention>(m => _shell.Navigation.Push(ThreadCard.ScreenOf(m))), new Run<Uri>(Follow), markdown);
         }
 
         _picturesMissing = picturesMissing;
         return Part("text", [_text], () => Ui.Padded(_text, Sizes.Gap, Sizes.Edge));
-    }
-
-    private void OpenInBrowser()
-    {
-        if (_page.Address is { } address)
-        {
-            _shell.OpenInBrowser(address);
-        }
     }
 
     private void Follow(Uri link)
