@@ -258,7 +258,7 @@ public static class ReleaseGroups
             {
                 ReleasePhase.Ended or ReleasePhase.NotOnProduction => $"ended {DayWithWeek(dates.Finish)}",
                 ReleasePhase.Planned => $"starts {DayWithWeek(dates.Start)}",
-                _ => $"last day {DayWithWeek(dates.Finish)}",
+                ReleasePhase.Releasing or ReleasePhase.Test or ReleasePhase.Development or ReleasePhase.Running => $"last day {DayWithWeek(dates.Finish)}",
             };
         }
 
@@ -267,7 +267,7 @@ public static class ReleaseGroups
         {
             ReleasePhase.Ended or ReleasePhase.NotOnProduction => $"ended {DayWithWeek(dates.Finish)} · {freezeAndProd}",
             ReleasePhase.Planned => $"starts {DayWithWeek(dates.Start)} · {freezeAndProd}",
-            _ => freezeAndProd,
+            ReleasePhase.Releasing or ReleasePhase.Test or ReleasePhase.Development or ReleasePhase.Running => freezeAndProd,
         };
     }
 

@@ -194,7 +194,7 @@ public static class DeployGuards
         {
             RunDeployAge.Older => ApprovalChange.Older,
             RunDeployAge.Unknown => ApprovalChange.Unknown,
-            _ => waiting.Version is { } comes && target.Current?.Version is { } now && comes > now ? ApprovalChange.Newer : ApprovalChange.Same,
+            RunDeployAge.NotOlder => waiting.Version is { } comes && target.Current?.Version is { } now && comes > now ? ApprovalChange.Newer : ApprovalChange.Same,
         };
     }
 

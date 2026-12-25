@@ -41,7 +41,7 @@ public static class DeploymentPresenter
         {
             DeployStageState.Waiting => "waiting for approval",
             DeployStageState.Running => "deploying",
-            _ => deployment.MayGoTo is { } environment ? $"may go to {environment}" : "queued",
+            DeployStageState.Queued or DeployStageState.Succeeded or DeployStageState.Failed or DeployStageState.Canceled or DeployStageState.NotRun => deployment.MayGoTo is { } environment ? $"may go to {environment}" : "queued",
         };
     }
 
@@ -70,18 +70,19 @@ public static class DeploymentPresenter
     public static string CardWords(Deployment deployment, ApprovalWaitsFor waitsFor)
     {
         ArgumentNullException.ThrowIfNull(deployment);
-        return deployment switch
+        return deployment.State switch
         {
-            { State: DeployStageState.Waiting } => waitsFor switch
+            DeployStageState.Waiting => waitsFor switch
             {
                 ApprovalWaitsFor.Me => "waits for you",
                 ApprovalWaitsFor.Others => "waits for others",
-                _ => "waits for approval",
+                ApprovalWaitsFor.NotKnown => "waits for approval",
             },
-            { IsInFlight: true, MayGoTo: null } => $"is {InFlightText(deployment)}",
-            { IsInFlight: true } => InFlightText(deployment),
-            { State: DeployStageState.Canceled } or { StoppedBy: DeployStop.Rejected } => $"was {FailedWord(deployment)}",
-            _ => FailedWord(deployment),
+            DeployStageState.Running or DeployStageState.Queued =>
+                deployment.MayGoTo is null ? $"is {InFlightText(deployment)}" : InFlightText(deployment),
+            DeployStageState.Canceled => $"was {FailedWord(deployment)}",
+            DeployStageState.Failed or DeployStageState.Succeeded or DeployStageState.NotRun =>
+                deployment.StoppedBy == DeployStop.Rejected ? $"was {FailedWord(deployment)}" : FailedWord(deployment),
         };
     }
 
@@ -105,11 +106,7 @@ public static class DeploymentPresenter
             return string.Empty;
         }
 
-        var word = first.State switch
-        {
-            DeployStageState.Waiting => "waiting",
-            _ => InFlightText(first),
-        };
+        var word = first.State == DeployStageState.Waiting ? "waiting" : InFlightText(first);
         var parts = first.PartsNote is { } note ? $" · {note}" : string.Empty;
         return $"↑ {first.Label} {word}{parts}{More(target.Incoming.Count)}";
     }
@@ -143,7 +140,7 @@ public static class DeploymentPresenter
         {
             DeployStageState.Waiting => BadgeTone.Waiting,
             DeployStageState.Queued => BadgeTone.Neutral,
-            _ => BadgeTone.Running,
+            DeployStageState.Running or DeployStageState.Succeeded or DeployStageState.Failed or DeployStageState.Canceled or DeployStageState.NotRun => BadgeTone.Running,
         };
     }
 
@@ -154,13 +151,12 @@ public static class DeploymentPresenter
     public static string FailedWord(Deployment deployment)
     {
         ArgumentNullException.ThrowIfNull(deployment);
-        return deployment switch
+        return deployment.State == DeployStageState.Canceled ? "cancelled" : deployment.StoppedBy switch
         {
-            { State: DeployStageState.Canceled } => "cancelled",
-            { StoppedBy: DeployStop.Rejected } => "rejected",
-            { StoppedBy: DeployStop.TimedOut } => "approval timed out",
-            { StoppedBy: DeployStop.CheckFailed } => "check failed",
-            _ => "failed",
+            DeployStop.Rejected => "rejected",
+            DeployStop.TimedOut => "approval timed out",
+            DeployStop.CheckFailed => "check failed",
+            null => "failed",
         };
     }
 
@@ -171,11 +167,11 @@ public static class DeploymentPresenter
     public static BadgeTone FailedTone(Deployment deployment)
     {
         ArgumentNullException.ThrowIfNull(deployment);
-        return deployment switch
+        return deployment.State == DeployStageState.Canceled ? BadgeTone.Neutral : deployment.StoppedBy switch
         {
-            { State: DeployStageState.Canceled } or { StoppedBy: DeployStop.Rejected } => BadgeTone.Neutral,
-            { StoppedBy: DeployStop.TimedOut or DeployStop.CheckFailed } => BadgeTone.Waiting,
-            _ => BadgeTone.Failed,
+            DeployStop.Rejected => BadgeTone.Neutral,
+            DeployStop.TimedOut or DeployStop.CheckFailed => BadgeTone.Waiting,
+            null => BadgeTone.Failed,
         };
     }
 
@@ -184,7 +180,7 @@ public static class DeploymentPresenter
     {
         BadgeTone.Failed => StatusKind.Failed,
         BadgeTone.Waiting => StatusKind.Waiting,
-        _ => StatusKind.Neutral,
+        BadgeTone.Neutral or BadgeTone.Succeeded or BadgeTone.Running or BadgeTone.Orange or BadgeTone.Green or BadgeTone.Teal or BadgeTone.Slate or BadgeTone.Draft => StatusKind.Neutral,
     };
 
     /// <summary>The failed badge: <c>failed main @ 6d7e8f9</c>, <c>rejected 20261212.4</c>; empty without one.</summary>
@@ -321,7 +317,7 @@ public static class DeploymentPresenter
                 $"Roll back: allowed, to any of the {Number(target.History.Count - 1)} earlier successful deployments under History.",
             RollbackPolicy.Allowed => "Roll back: allowed, but there is no earlier successful deployment to go back to.",
             RollbackPolicy.RefusedByProfile => "Roll back: not offered; the profile says rollback: false for this target.",
-            _ => $"Roll back: not offered, because another target shares {(IsImplicitStage(target.Target.Stage) ? "the pipeline's jobs" : "the stage")} and the profile does not allow it (rollback: true would).",
+            RollbackPolicy.RefusedSharedStage => $"Roll back: not offered, because another target shares {(IsImplicitStage(target.Target.Stage) ? "the pipeline's jobs" : "the stage")} and the profile does not allow it (rollback: true would).",
         };
     }
 
@@ -334,7 +330,7 @@ public static class DeploymentPresenter
             DeployStageState.Succeeded => deployment.IsRerun ? "deployed again (a rerun)" : "deployed",
             DeployStageState.Waiting or DeployStageState.Running or DeployStageState.Queued =>
                 deployment.MayGoTo is null ? InFlightText(deployment) : $"{InFlightText(deployment)} · queued",
-            _ => FailedWord(deployment),
+            DeployStageState.Failed or DeployStageState.Canceled or DeployStageState.NotRun => FailedWord(deployment),
         };
         var redeploy = deployment.RedeployOf is { } source ? $" · redeploy of {Number(source)}" : string.Empty;
         var parts = deployment.PartsNote is { } note ? $" · {note}" : string.Empty;
