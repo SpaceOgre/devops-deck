@@ -401,7 +401,7 @@ public sealed class CommentEdit
             case EditStopped no:
                 return no.Result;
             case EditIsThere:
-                return Saved(isAnother: false);
+                return Saved();
             case EditCanGo { There: var there }:
                 // Its lines may end in another way than when it was opened; those nobody touched stay as they are.
                 _began = there;
@@ -418,8 +418,11 @@ public sealed class CommentEdit
         return await _there.SendAsync(text) switch
         {
             SendIsBusy => new SendResult(SendOutcome.NotSent, CommentPage.IsBusyWords),
-            CommentChanged { Result.Outcome: SendOutcome.Sent, Text: var answered } => Saved(answered is not null && EditRules.IsAnother(answered, text)),
-            CommentChanged { Result.Outcome: SendOutcome.MayHaveBeenSent } => await LookAsync(text),
+            CommentChanged { Result.Outcome: SendOutcome.Sent, Text: null } => await LookAsync(text, "Azure DevOps did not say what it saved"),
+            CommentChanged { Result.Outcome: SendOutcome.Sent, Text: { } answered } => EditRules.IsAnother(answered, text)
+                ? await LookAsync(text, "Azure DevOps answered with another text than was sent")
+                : Saved(),
+            CommentChanged { Result.Outcome: SendOutcome.MayHaveBeenSent } => await LookAsync(text, "There was no clear answer when you saved"),
             CommentChanged { Result: { Outcome: SendOutcome.ChangedMeanwhile or SendOutcome.Rejected } no } => await LookAfterNoAsync(no, text, wasUnsure),
             CommentChanged { Result: var result } => result,
         };
@@ -456,14 +459,15 @@ public sealed class CommentEdit
         var now = EditRules.Compare(await _there.ReadAsync(), _began, text);
         return no.Outcome == SendOutcome.Rejected && now is EditCanGo or TextNotRead ? no : now switch
         {
-            EditIsThere => Saved(isAnother: false),
-            EditCanGo => new SendResult(
-                SendOutcome.NotSent, "Something else of the work item was changed at the same moment, so nothing was saved. Your text can still be saved: try again."),
+            EditIsThere => Saved(),
+            EditCanGo => new SendResult(SendOutcome.NotSent, _there.IsNewerThanSent
+                ? "Something else of the work item was changed at the same moment, so nothing was saved. Your text can still be saved: try again."
+                : "Azure DevOps refused it, although the work item is as it was. Your text is kept."),
             EditIsBehind behind => Meanwhile(OvertakenBy(behind, wasUnsure)),
             TextGone gone => Meanwhile(new EditOver(gone.Reason)),
             TextLocked locked => Meanwhile(new EditOver(locked.Reason)),
             TextNotRead unread => new SendResult(
-                SendOutcome.NotSent, $"The work item was changed at the same moment, so nothing was saved, and it could not be read again. {_there.TroubleOf(unread).Text}"),
+                SendOutcome.NotSent, $"Azure DevOps refused it, so nothing was saved, and the work item could not be read again. Your text is kept. {_there.TroubleOf(unread).Text}"),
         };
 
         SendResult Meanwhile(EditStage stage)
@@ -473,18 +477,19 @@ public sealed class CommentEdit
         }
     }
 
-    // Nothing is sent again here, whatever it finds: the request may still arrive after this read.
-    private async Task<SendResult> LookAsync(string text)
+    // What was saved is not known, so what is there says it, and what was typed stays until then. Nothing is sent again here,
+    // whatever it finds: the request may still arrive after this read.
+    private async Task<SendResult> LookAsync(string text, string why)
     {
         switch (EditRules.Compare(await _there.ReadAsync(), _began, text))
         {
             case EditIsThere:
-                return Saved(isAnother: false);
+                return Saved();
             case EditCanGo:
                 Stage = new EditOpen(_noAnswer);
                 break;
             case EditIsBehind behind:
-                Stage = new EditOvertaken(behind.Theirs, $"There was no clear answer when you saved, and {Words.It} is now neither the old one nor yours. Your text is still here.", _there.ChangedBy);
+                Stage = new EditOvertaken(behind.Theirs, $"{why}, and {Words.It} is now neither the old one nor yours. Your text is still here.", _there.ChangedBy);
                 break;
             case TextGone gone:
                 Stage = new EditOver(gone.Reason);
@@ -502,12 +507,12 @@ public sealed class CommentEdit
     }
 
     // The next opening reads it.
-    private SendResult Saved(bool isAnother)
+    private SendResult Saved()
     {
         _texts.Keep(_item, null);
         TakeKept();
         Forget();
-        return new SendResult(SendOutcome.Sent, isAnother ? "Azure DevOps answered with another text than was sent: read it through." : string.Empty);
+        return new SendResult(SendOutcome.Sent);
     }
 
     private static readonly EditNote _noAnswer = new(

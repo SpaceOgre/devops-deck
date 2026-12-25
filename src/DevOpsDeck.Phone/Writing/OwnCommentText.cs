@@ -28,6 +28,8 @@ internal sealed class OwnCommentText(ActiveConnection connection, SendStep send,
     /// <summary>Only its author can change a comment.</summary>
     public string? ChangedBy => null;
 
+    public bool IsNewerThanSent => false;
+
     /// <summary>The comment itself last, after what says that it can be changed at all: the item's project, or that the pull request is still open.</summary>
     public async Task<TextRead> ReadToSendAsync() => await ReadItemAsync() is var item and not TextFound ? item : await ReadAsync();
 

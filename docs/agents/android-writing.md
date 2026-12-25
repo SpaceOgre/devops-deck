@@ -41,7 +41,7 @@ through [the reads](android.md#what-a-screen-reads) ([Links](android.md#links)).
 there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rules)).
 
 **A new write** is a decision in review, never a line added in passing: its line in `PhoneWrites` with a check of its body, its method in
-`SendStep`, the number in `PhoneRequestsTests`, what a token needs for it, and this guide.
+`SendStep`, the number in `PhoneRequestsTests`, its name in `TokenCheckPage`, its part of the words about the lock (`LockWords.Why`, `LockTests`), what a token needs for it, and this guide.
 
 ## The send step
 
@@ -171,7 +171,7 @@ second version of one here. One for others stays in the browser, as does everyth
 - **Somebody was faster** (`EditOvertaken`): both texts are there. "Use theirs" puts the other in the box and keeps the person's own beneath, to bring back until it is saved; "Replace theirs with mine" keeps
   the own one in the box. Neither sends: Save is a tap of its own and reads again. A choice counts only while its screen is open. Android's back goes from the other text to the box.
 - **White space at the very end** is no change (`EditRules.SaysTheSame`): it alone cannot be saved, and the own text without it is there, not somebody else's.
-- **No clear answer**: the comment is read once. It says what was sent: saved. It says the old text: that is said, and only a tap sends again. An answer with another text than was sent is said too.
+- **No clear answer**: the comment is read once. It says what was sent: saved. It says the old text: that is said, and only a tap sends again. A yes without the text, or with another than was sent, is not known to be saved: it is read as well, and what was typed stays until then.
   After such a try nothing says that "nothing was saved": the earlier one may have arrived.
 - **To give up what was typed**: "Remove my text" is the last on the screen whenever a text is kept (`CommentEdit.HasOwn`), also when nothing can be saved, and asks first. It sends nothing.
 - **An image waits for the comment** (`CommentEdit.WhyNoImageAsync`): it can be ready before the comment was read, as after a start under the picker. It comes into the text that was read, or is refused with
@@ -191,10 +191,10 @@ second version of one here. One for others stays in the browser, as does everyth
 - **Only a text that Azure DevOps marks as Markdown** and that has words (`WorkItemLongText`, whose `KindOf` the desktop's form uses too). HTML, or text without a mark, says "edit it on the computer or in the
   browser": saving is for good. The format is named because it is not documented what an update without it does; it is the one the text has. An empty text has no format to keep, so it has no Edit.
 - **After a no** (409, 412, or a 400 with words) the item is read once more, as it is not documented how a failed test is answered (`CommentEdit.LookAfterNoAsync`): another text there is `EditOvertaken`, the same
-  text shows the server's words, or that something else of the item changed.
+  text shows the server's words, or that something else of the item changed, but only when its revision is newer (`IsNewerThanSent`); else that Azure DevOps refused it.
 - **Who changed it** is named only when one revision lies between two reads here and it was somebody else's. Else "It was changed meanwhile".
 - **Kept** by field (`KeptFor.Field`), apart from the comments. One whose text is not shown any more has a line at the bottom of Overview (`OwnComments.TextsNotInSight`).
-- After a save the item is read again, with nothing around it. A pull request's description is not changed on the phone.
+- After a save the item is read again, with nothing around it. Its page is outdated after that, after no clear answer and when somebody was faster, so it never keeps the old text. A pull request's description is not changed on the phone.
 
 ## Suggesting while typing
 

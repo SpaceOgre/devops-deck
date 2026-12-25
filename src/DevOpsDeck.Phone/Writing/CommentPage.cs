@@ -396,10 +396,23 @@ public sealed partial class CommentPage
         _ended(this, result);
 
         // Before anything is waited for: from now on an opening is a new one, which nothing here may end.
+        var isAway = _isClosed || _wasLeft && !_isBack;
         var reopening = EndLeaveAsync();
 
         // Not a moment later: an app that is stopped now would say at its next start that this may have been sent.
         await Task.Run(_texts.Flush);
+
+        // Not before: the item's screen may have come back already, and reads all of itself when it is outdated.
+        if (_screen.Field is not null && result.Outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile)
+        {
+            _workItem!.OutdateTexts();
+            if (isAway && result.Outcome != SendOutcome.Sent)
+            {
+                // The item's screen is there already.
+                await _workItem.ReadItemAgainAsync(withNames: true);
+            }
+        }
+
         if (result.Outcome == SendOutcome.Sent)
         {
             // It is on the item's screen when Azure DevOps says so.

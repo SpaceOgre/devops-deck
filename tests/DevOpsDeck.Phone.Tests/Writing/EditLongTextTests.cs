@@ -247,9 +247,11 @@ public sealed class EditLongTextTests
     }
 
     [Test]
-    [Arguments("the same text", 412, "Something else of the work item was changed at the same moment, so nothing was saved. Your text can still be saved: try again.")]
+    [Arguments("the same text", 412, "Azure DevOps refused it, although the work item is as it was. Your text is kept.")]
+    [Arguments("the same text", 409, "Azure DevOps refused it, although the work item is as it was. Your text is kept.")]
+    [Arguments("a newer revision", 412, "Something else of the work item was changed at the same moment, so nothing was saved. Your text can still be saved: try again.")]
     [Arguments("the same text", 400, "Azure DevOps did not change it: a server's own words")]
-    [Arguments("no read", 412, "The work item was changed at the same moment, so nothing was saved, and it could not be read again.")]
+    [Arguments("no read", 412, "Azure DevOps refused it, so nothing was saved, and the work item could not be read again. Your text is kept.")]
     [Arguments("no read", 400, "Azure DevOps did not change it: a server's own words")]
     [Arguments("my text", 412, null)]
     [Arguments("html", 412, WorkItemLongText.NotMarkdown)]
@@ -264,6 +266,9 @@ public sealed class EditLongTextTests
         {
             switch (there)
             {
+                case "a newer revision":
+                    Item(wire, item => item["rev"] = 10);
+                    break;
                 case "no read":
                     wire.OnRead = (Details, () => throw new HttpRequestException("The network went away."));
                     break;
@@ -296,6 +301,91 @@ public sealed class EditLongTextTests
             // Nothing is in doubt: Azure DevOps said no.
             await Assert.That(phone.App.Texts.Find(KeptFor(phone, _description))!.MayHaveBeenSent).IsFalse();
         }
+    }
+
+    /// <summary>Not known is not saved: a yes without the text, or with another, is looked at, and what was typed stays until then.</summary>
+    [Test]
+    [Arguments(null, "Azure DevOps did not say what it saved")]
+    [Arguments("Something else", "Azure DevOps answered with another text than was sent")]
+    public async Task A_yes_without_the_text_that_was_sent_is_looked_at(string? answered, string why)
+    {
+        foreach (var there in new[] { "as before", Mine, Theirs })
+        {
+            var wire = new Wire();
+            using var phone = await OpenAsync(wire, _description);
+            var page = await PageAsync(phone, _description);
+            page.Write(Mine);
+            wire.Answer = _ =>
+            {
+                if (there != "as before")
+                {
+                    SaysInstead(wire, _description, there, 10, Noor);
+                }
+
+                return answered is null ? Said(_criteria, "Another field") : Said(_description, answered);
+            };
+            await page.SendAsync();
+            await Assert.That(wire.Written).HasSingleItem();
+            if (there == Mine)
+            {
+                await Assert.That(phone.App.TakeWords()).IsEqualTo("Saved the description of 4101.");
+                continue;
+            }
+
+            await Assert.That(page.Edit!.Stage).IsEqualTo(there == Theirs
+                ? new EditOvertaken(Theirs, $"{why}, and the text is now neither the old one nor yours. Your text is still here.", "Noor Sample")
+                : new EditOpen(new EditNote("There was no clear answer", "Azure DevOps still has the old text. Yours was not sent again: it may arrive late, or Save sends it.")));
+            await Assert.That(page.Text).IsEqualTo(Mine);
+            await Assert.That(phone.App.TakeWords()).IsNull();
+            await Assert.That(phone.App.Texts.Find(KeptFor(phone, _description))!.MayHaveBeenSent).IsTrue();
+        }
+    }
+
+    /// <summary>The item's screen never keeps a text that is known to be old: it is read again when it is shown next, or as soon as that is allowed.</summary>
+    [Test]
+    [Arguments("somebody was faster")]
+    [Arguments("no clear answer")]
+    [Arguments("saved while the app has to wait")]
+    [Arguments("closed during the save")]
+    public async Task The_items_screen_does_not_keep_the_old_text(string what)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _description);
+        var item = phone.App.Session!.WorkItem(4101);
+        await item.OpenAsync();
+        var page = await PageAsync(phone, _description);
+        page.Write(Mine);
+        wire.Answer = _ =>
+        {
+            SaysInstead(wire, _description, what == "saved while the app has to wait" ? Mine : Theirs, 10, Noor);
+            if (what == "closed during the save")
+            {
+                // As the shell does it after each step.
+                phone.App.Back();
+                phone.App.Session!.Keep(phone.App.Navigation.Stack);
+            }
+
+            return what switch
+            {
+                "no clear answer" => throw new HttpRequestException(HttpRequestError.ResponseEnded, "The connection broke."),
+                "saved while the app has to wait" => Said(_description, Mine),
+                _ => Wire.Answered(412),
+            };
+        };
+        if (what == "saved while the app has to wait")
+        {
+            wire.OnRead = ("/_apis/wit/workItems/4101/comments", () => Task.FromResult(Wire.Answered(429)));
+            await item.RefreshAsync();
+            await Assert.That(item.Stops).IsNotNull();
+        }
+
+        await page.SendAsync();
+        await Assert.That(wire.Written).HasSingleItem();
+        await Assert.That(item.Read.IsOutdated).IsEqualTo(what != "closed during the save");
+        wire.OnRead = null;
+        await (what == "saved while the app has to wait" ? item.RefreshAsync() : item.OpenAsync());
+        await Assert.That(item.Read.IsOutdated).IsFalse();
+        await Assert.That(item.Read.Value!.Details.Description.Markdown).IsEqualTo(what == "saved while the app has to wait" ? Mine : Theirs);
     }
 
     [Test]

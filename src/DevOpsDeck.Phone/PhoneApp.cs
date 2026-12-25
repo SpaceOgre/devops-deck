@@ -699,7 +699,7 @@ public sealed partial class PhoneApp : IDisposable
 
     private static string? EndOfEdit(EditWords edited, SendResult result, bool isOnTop) => isOnTop && result.Outcome != SendOutcome.Sent ? null : result.Outcome switch
     {
-        SendOutcome.Sent => $"Saved {edited.Mine}. {result.Text}".TrimEnd(),
+        SendOutcome.Sent => $"Saved {edited.Mine}.",
         SendOutcome.MayHaveBeenSent => $"It is not known whether y{edited.Change[1..]} was saved. The text is kept.",
         SendOutcome.ChangedMeanwhile => $"{edited.Change} was not saved: {edited.It} is not as you opened it any more. The text is kept.",
         SendOutcome.Refused => $"Azure DevOps refused y{edited.Change[1..]}: the token may only read, or you may not change it. The text is kept.",

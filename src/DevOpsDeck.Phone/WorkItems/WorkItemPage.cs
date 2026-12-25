@@ -196,6 +196,9 @@ public sealed class WorkItemPage
         }
     }
 
+    /// <summary>A text of it was changed, or may have been, by this app or by somebody else: what is shown is read again when it is shown next.</summary>
+    internal void OutdateTexts() => Read.Outdate(null);
+
     /// <summary>The state of a work item was changed, of this one or one around it: to what, or null when that is not known.</summary>
     internal void Outdate(int id, ChangedState? now)
     {

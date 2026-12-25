@@ -24,6 +24,9 @@ internal interface IEditedText
     /// <summary>Who gave it the text that was read last, when that is known; null when it is not, and for the person.</summary>
     string? ChangedBy { get; }
 
+    /// <summary>The last read found a newer version than the one the last change was for. Never so for a text without versions.</summary>
+    bool IsNewerThanSent { get; }
+
     /// <summary>The text, whole, as it is now.</summary>
     Task<TextRead> ReadAsync();
 
@@ -64,10 +67,13 @@ internal interface IEditedText
 internal sealed class LongText(ActiveConnection connection, SendStep send, int id, string field, TimeProvider time) : IEditedText
 {
     private (int Rev, string Text)? _last;
+    private int _tested;
 
     public EditWords Words { get; } = WordsOf(id, field);
 
     public string? ChangedBy { get; private set; }
+
+    public bool IsNewerThanSent => _last?.Rev > _tested;
 
     public Task<TextRead> ReadAsync() => IEditedText.Read(() => EditRules.ReadAsync("The work item", async () =>
     {
@@ -88,7 +94,11 @@ internal sealed class LongText(ActiveConnection connection, SendStep send, int i
 
     public Task<TextRead> ReadToSendAsync() => ReadAsync();
 
-    public Task<CommentChange> SendAsync(string text) => send.ChangeLongTextAsync(id, _last!.Value.Rev, field, text);
+    public Task<CommentChange> SendAsync(string text)
+    {
+        _tested = _last!.Value.Rev;
+        return send.ChangeLongTextAsync(id, _tested, field, text);
+    }
 
     public Trouble TroubleOf(TextNotRead unread) => unread.Cause is { } cause ? Trouble.Of(cause, ReadSubject.WorkItem, time) : new Trouble(TroubleKind.Other, unread.Reason);
 
