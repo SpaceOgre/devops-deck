@@ -69,7 +69,6 @@ public enum CommentOn
 [JsonDerivedType(typeof(CommentScreen), "comment")]
 [JsonDerivedType(typeof(WriteRefusedSheet), "writeRefused")]
 [JsonDerivedType(typeof(ApprovalScreen), "approval")]
-[JsonDerivedType(typeof(ApprovalRefusedSheet), "approvalRefused")]
 public abstract record Screen
 {
     /// <summary>It comes up from the bottom over the screen under it, which stays in sight.</summary>
@@ -446,7 +445,7 @@ public sealed class Navigation
     }
 
     /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun.</summary>
-    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet))], NavigationJsonContext.Default.ListScreen);
+    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet))], NavigationJsonContext.Default.ListScreen);
 
     /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
     public void Restore(string? saved)

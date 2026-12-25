@@ -151,13 +151,81 @@ public sealed partial class ApprovalAnswerTests
             wire.Answer = _ =>
             {
                 wire.Rewrite = (path, text) => Approval(path, text, Orders, a => a["status"] = "approved");
-                return Updated(Orders, static a => Mine(a, "approved"));
+                return Updated(Orders, static a =>
+                {
+                    Mine(a, "approved");
+                    a["status"] = "approved";
+                });
             };
         }
 
         await ConfirmAsync(phone);
         await Assert.That(page.Shown!.Status).IsEqualTo(approves ? ApproverStatus.Approved : ApproverStatus.Rejected);
         await Assert.That(page.Cards.Single().Facts.Select(f => $"{f.Name} {f.Text}")).IsEquivalentTo([now, comes]);
+    }
+
+    /// <summary>It ended elsewhere: what runs there is said only from a read of now, and nothing of what one approved elsewhere replaced.</summary>
+    [Test]
+    [Arguments("rejected")]
+    [Arguments("timedOut")]
+    [Arguments("approved")]
+    public async Task What_ended_elsewhere_says_nothing_from_an_older_read(string status)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, Orders);
+        var page = Page(phone, Orders);
+        var title = page.Title;
+        await Assert.That(page.Cards).IsNotEmpty();
+        wire.Rewrite = (path, text) => Approval(path, text, Orders, a => a["status"] = status);
+        var held = new TaskCompletionSource<HttpResponseMessage>();
+        var arrived = new TaskCompletionSource();
+        wire.OnRead = (OfDeployments, () =>
+        {
+            arrived.TrySetResult();
+            return held.Task;
+        }
+        );
+        var reading = page.RefreshAsync();
+        await arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await SaysNothingAsync();
+        held.SetResult(Wire.Answered(500));
+        await reading;
+        await SaysNothingAsync();
+        wire.OnRead = null;
+        await page.RefreshAsync();
+        if (status == "approved")
+        {
+            await SaysNothingAsync();
+        }
+        else
+        {
+            await Assert.That(page.Cards.Single().Facts.Select(f => $"{f.Name} {f.Text}")).IsEquivalentTo(["Runs now v2.7.1", "Does not come v2.8.0"]);
+        }
+
+        async Task SaysNothingAsync()
+        {
+            await Assert.That((page.Cards.Count, page.ShowsNews, page.Title)).IsEqualTo((0, false, title));
+            await Assert.That(page.Shown!.Targets.All(t => t is { Now: null, LastKnown: null })).IsTrue();
+        }
+    }
+
+    /// <summary>A later run that is deployed is left out only when the older warning is about the very same: else both are there, the later run first.</summary>
+    [Test]
+    [Arguments("orders-api · Prod runs v2.8.0 (deployed 13 Dec 10:00, run 9119). Approving deploys v2.7.1 over it.", false)]
+    [Arguments("orders-api · Demo runs v2.8.0 (deployed 13 Dec 10:00, run 9119). Approving deploys v2.7.1 over it.", true)]
+    [Arguments("orders-api · Prod runs v2.9.0 (deployed 13 Dec 10:00, run 9140). Approving deploys v2.7.1 over it.", true)]
+    [Arguments("orders-api · Prod runs v2.8.0 (deployed 13 Dec 10:00, run 9119). Approving deploys v2.7.1 over it.\nweb · Prod runs v2.8.0 (deployed 13 Dec 10:00, run 9119). Approving deploys v2.7.1 over it.", true)]
+    [Arguments(null, true)]
+    public async Task A_later_run_on_another_target_is_said_beside_the_older_version(string? warning, bool isSaid)
+    {
+        using var phone = await OpenAsync(OlderOnProd(), Others);
+        var approval = Page(phone, Others).Shown!;
+        await Assert.That(approval.Targets.Select(t => (t.App, t.Environment, t.Change, t.Now?.Label))).Contains(("orders-api", "Prod", ApprovalChange.Older, "v2.8.0"));
+        var warnings = ApprovalWords.Warnings(
+            approval with { Newer = new NewerRunSnapshot(9119, "orders-api Deploy 20261213.1", NewerRunProgress.Deployed, null, warning, IsByVersion: true) }, "Prod", phone.App.Session!.Team!.Connection.Profile);
+        await Assert.That(warnings.Any(w => w.Run == 9119)).IsEqualTo(isSaid);
+        await Assert.That(warnings.Select(w => w.Title)).Contains("This is an older version.");
+        await Assert.That(warnings[0].Title).IsEqualTo(isSaid ? "There is a newer version." : "This is an older version.");
     }
 
     /// <summary>All of the deployments' requests are not sent again at every return: a wait and a refusal are respected, and a pull is the person's own.</summary>

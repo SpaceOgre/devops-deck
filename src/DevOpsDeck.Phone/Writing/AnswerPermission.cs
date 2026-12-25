@@ -17,6 +17,12 @@ internal sealed class AnswerPermission(Guid approval, ApprovalStatus status, Tim
     private readonly long _given = time.GetTimestamp();
     private bool _isOver;
 
+    /// <summary>It was used: the answer has gone out, or is about to.</summary>
+    internal bool WasUsed { get; private set; }
+
+    /// <summary>The answer it was for does not go any more, or went.</summary>
+    internal bool IsOver => _isOver;
+
     /// <summary>It is worth nothing from here on.</summary>
     internal void End() => _isOver = true;
 
@@ -24,7 +30,7 @@ internal sealed class AnswerPermission(Guid approval, ApprovalStatus status, Tim
     internal bool TryUse(Guid id, ApprovalStatus answer)
     {
         var isGood = !_isOver && id == approval && answer == status && time.GetElapsedTime(_given) < GoodFor;
-        _isOver = true;
+        (_isOver, WasUsed) = (true, isGood);
         return isGood;
     }
 }

@@ -44,7 +44,7 @@ public enum PhoneFront
 /// screen is the first of these that is there (<see cref="Front"/>): the lock (<see cref="IsLocked"/>), connecting
 /// (<see cref="Connecting"/>), the screens of <see cref="Navigation"/>.
 /// </summary>
-public sealed class PhoneApp : IDisposable
+public sealed partial class PhoneApp : IDisposable
 {
     private readonly SettingsFile _file;
     private readonly ProfileFile _profileFile;
@@ -181,6 +181,13 @@ public sealed class PhoneApp : IDisposable
             Follow();
         }
 
+        if (Settings is { Connection: not null, LeftUnheard: true })
+        {
+            // Android stopped the app while it waited to remove everything.
+            EndDisconnect(NotHeard);
+            return;
+        }
+
         if (Settings.Connection is not { } saved)
         {
             if (_state == SettingsState.None && Environment.Invented is { } invented)
@@ -192,7 +199,7 @@ public sealed class PhoneApp : IDisposable
                 var flow = ConnectFlow.New(this, _state switch
                 {
                     // It says that there is no connection: what is left of one has no other way to be removed.
-                    SettingsState.Read => LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile()),
+                    SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile()), Settings.LeftUnheard ? NotHeard : null),
                     SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
                         + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
                     _ => null,
@@ -339,6 +346,7 @@ public sealed class PhoneApp : IDisposable
     {
         if (Settings.Connection is { } saved)
         {
+            StayConnected();
             Begin(ConnectFlow.NewToken(this, saved));
         }
     }
@@ -348,6 +356,7 @@ public sealed class PhoneApp : IDisposable
     {
         if (Settings.Connection is { } saved)
         {
+            StayConnected();
             var (token, problem, mayPass) = Token(saved);
             if (token is null)
             {
@@ -403,57 +412,12 @@ public sealed class PhoneApp : IDisposable
         RaiseChanged();
     }
 
-    /// <summary>
-    /// Removes the token, the lists, the comments that are not sent, the team profile and the settings from the phone. The token itself still works in Azure DevOps: only
-    /// the person can revoke it there. The token goes first, and what cannot be removed keeps nothing else from going: the
-    /// screen says so.
-    /// </summary>
-    public void Disconnect()
-    {
-        if (Session?.Answers.IsAnySending == true)
-        {
-            // One that has not gone out yet does not go any more. Of one that has, nothing would be left that says that it may have been sent.
-            Session.Answers.Leave();
-            IsDisconnecting = true;
-            RaiseChanged();
-            return;
-        }
-
-        EndDisconnect(isUnsure: false);
-    }
-
-    /// <summary><see cref="Disconnect"/> waits until the answer to an approval that is on its way has ended.</summary>
-    public bool IsDisconnecting { get; private set; }
-
-    /// <param name="isUnsure">Nobody knows whether that answer arrived.</param>
-    internal void EndDisconnect(bool isUnsure)
-    {
-        IsDisconnecting = false;
-        var key = KeyOf(Settings.Connection?.Organisation);
-        var isTokenGone = Try(() => Environment.Secrets.Delete(key));
-        Session?.Dispose();
-        Session = null;
-        Links.Forget();
-        Settings = new PhoneSettings();
-        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile();
-        Lists.Turn(Settings.RememberLists);
-        _ = Try(() => Texts.Turn(Settings.RememberLists));
-        _ = Try(() => Unsure.Turn(Settings.RememberLists));
-        _words = null;
-        Navigation.Go(Place.MyWork);
-
-        // Also from the lock, on a phone without a screen lock any more: there is nothing left to lock.
-        (IsLocked, _isStarted) = (false, true);
-        const string NotHeard = "The app did not hear whether your last answer to an approval arrived. Look at the run in the browser.";
-        var left = LeftWords(isTokenGone, isRestGone);
-        Begin(ConnectFlow.New(this, isUnsure ? left is null ? NotHeard : $"{left} {NotHeard}" : left));
-    }
-
     /// <summary>Nothing of the app may be in a screenshot: as chosen in Settings, and while a token is typed or pasted.</summary>
     public bool BlocksScreenshots => Settings.HideContent || Connecting is { Step: ConnectStep.Token };
 
     public void Dispose()
     {
+        IsDisconnecting = false;
         Connecting?.Dispose();
         Session?.Dispose();
     }
@@ -461,6 +425,7 @@ public sealed class PhoneApp : IDisposable
     /// <summary>Keeps a checked token and what it is for, and opens the app with them.</summary>
     internal async Task SaveAsync(PhoneConnection connection, string token)
     {
+        StayConnected();
         var before = Settings.Connection;
         var wasUnknown = _state == SettingsState.Unreadable;
         if (_state == SettingsState.None)
@@ -484,7 +449,7 @@ public sealed class PhoneApp : IDisposable
         Texts.KeepOnlyOf(connection.Organisation, connection.UserId);
         Unsure.KeepOnlyOf(connection.Organisation, connection.UserId);
 
-        var settings = Settings with { Connection = connection };
+        var settings = Settings with { Connection = connection, LeftUnheard = false };
         Write(settings);
         Settings = settings;
         Follow();

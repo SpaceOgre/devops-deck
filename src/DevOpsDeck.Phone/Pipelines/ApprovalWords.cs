@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
@@ -48,11 +49,11 @@ internal static class ApprovalWords
     {
         List<ApprovalWarning> all = [];
         IReadOnlyList<ApprovalTarget> targets = KnowsTargets(approval) ? approval.Targets : [];
-        var older = targets.Where(t => t is { Change: ApprovalChange.Older, Now: not null, Comes: not null })
-            .Select(t => $"{Capital(approval, t)} over {t.Now!.Label} on {t.Environment}.").Distinct().ToList();
+        List<ApprovalTarget> back = [.. targets.Where(t => t is { Change: ApprovalChange.Older, Now: not null, Comes: not null })];
+        List<string> older = [.. back.Select(t => $"{Capital(approval, t)} over {t.Now!.Label} on {t.Environment}.").Distinct()];
 
-        // One that is there already is what the next warning is about.
-        if (!(older.Count > 0 && approval.Newer?.Progress == NewerRunProgress.Deployed))
+        // What runs there already on the very targets it takes back is what the next warning says.
+        if (approval.Newer is not { Progress: NewerRunProgress.Deployed, Warning: { } said } || !said.Split('\n').All(line => back.Any(t => IsAbout(line, t))))
         {
             all.AddRange(Newer(approval));
         }
@@ -177,6 +178,10 @@ internal static class ApprovalWords
 
     private static string Capital(ApprovalSnapshot approval, ApprovalTarget target) =>
         $"Approving puts {(approval.Targets.Count > 1 ? $"{target.App} " : string.Empty)}{target.Comes!.Label} back";
+
+    // A line of the later run's warning, as DeploymentRules.SupersededWarning words one that is deployed. Another wording only says both.
+    private static bool IsAbout(string line, ApprovalTarget target) =>
+        line.StartsWith($"{DeploymentPresenter.KeyText($"{target.App}/{target.Environment}")} runs {target.Now!.Label} (", StringComparison.Ordinal);
 
     private static bool IsOnEnvironment(ApprovalSnapshot approval) =>
         approval.Resource is not null && string.Equals(approval.ResourceType, "environment", StringComparison.OrdinalIgnoreCase);

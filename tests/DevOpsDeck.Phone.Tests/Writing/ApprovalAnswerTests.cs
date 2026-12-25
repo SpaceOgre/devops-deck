@@ -281,6 +281,8 @@ public sealed partial class ApprovalAnswerTests
         var wire = new Wire();
         using var phone = await OpenAsync(wire, Orders);
         var question = Ask(phone, Orders);
+        var isStored = false;
+        phone.Keys.Made = () => isStored = true;
         await Answers(phone).ConfirmAsync(question, _ =>
         {
             wire.OnRead = (ById + Id(Orders), () =>
@@ -294,6 +296,7 @@ public sealed partial class ApprovalAnswerTests
             return Task.FromResult(true);
         });
         await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(isStored).IsFalse();
         await Assert.That(Answers(phone).WordsOf(Id(Orders))).IsEqualTo(AnswerPermission.GoneWords);
         await Assert.That(File.Exists(Path.Combine(phone.Folder, "changes"))).IsFalse();
         await Assert.That(Answers(phone).Check(Page(phone, Orders)).CanRun).IsTrue();

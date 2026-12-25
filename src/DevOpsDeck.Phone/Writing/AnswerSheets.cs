@@ -56,15 +56,23 @@ internal sealed class AnswerSheets
     // The page says why too; this is over whatever is on the screen by now.
     private void Ended(PhoneSession session, AnswerQuestion question, SendResult result)
     {
-        if (_app.IsDisconnecting)
+        if (_app.Session != session)
         {
-            // It waited for this. What is gone from the phone is said where it connects again.
-            _app.EndDisconnect(result.Outcome == SendOutcome.MayHaveBeenSent);
             return;
         }
 
-        if (_app.Session != session)
+        if (_app.IsDisconnecting)
         {
+            // It waited for this. What became of it is said where it connects again.
+            var answer = question.Approves ? "approval" : "rejection";
+#pragma warning disable CS8524 // As below.
+            _app.EndDisconnect(result.Outcome switch
+            {
+                SendOutcome.Sent => question.Approves ? "Your approval was sent: a deployment may start." : "Your rejection was sent.",
+                SendOutcome.MayHaveBeenSent => PhoneApp.NotHeard,
+                SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused => $"Your {answer} was not sent.",
+            });
+#pragma warning restore CS8524
             return;
         }
 

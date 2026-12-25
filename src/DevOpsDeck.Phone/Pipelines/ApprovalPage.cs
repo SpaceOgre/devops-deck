@@ -43,6 +43,7 @@ public sealed class ApprovalPage
     private long _begun;
     private bool _isReading;
     private IReadOnlyList<ApprovalTarget> _targets = [];
+    private IReadOnlyList<ApprovalTarget>? _replaced;
     private bool _isClosed;
 
     internal ApprovalPage(Guid id, ActiveConnection others, Func<TeamPages?> team, MyRuns mine, ApprovalAnswers answers, AnsweredApprovals answered, ISnapshotStore store, TimeProvider time)
@@ -69,15 +70,14 @@ public sealed class ApprovalPage
     public Load<IReadOnlyList<ApprovalContents>> News { get; }
 
     /// <summary>Whether <see cref="News"/> is of what is known to run now: not while that is being read, nor when it could not be.</summary>
-    public bool ShowsNews => Shown is { } approval && ApprovalWords.KnowsTargets(approval);
+    public bool ShowsNews => KnowsTargets;
 
     /// <summary>Answering it.</summary>
     public ApprovalAnswers Answers { get; }
 
     /// <summary>The approval with what its targets say and what I answered; null until it is read.</summary>
     public ApprovalSnapshot? Shown => Read.Value is not { } read ? null
-        : _answered.Apply(ApprovalRules.WithTargets(read, TargetsFor(read))) is var now && now is { Targets.Count: 0, Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) }
-            ? now with { Targets = TargetsOnceOver(now) } : now;
+        : _answered.Apply(ApprovalRules.WithTargets(read, TargetsFor(read))) is var now && IsOver(now) ? now with { Targets = TargetsOnceOver(now) } : now;
 
     /// <summary>How it stands, in a line: how it ended before what I answered.</summary>
     public string State => ApprovalWords.State(Shown);
@@ -88,7 +88,7 @@ public sealed class ApprovalPage
     /// <summary><c>orders-api to Prod</c>; before it is read as My work names it.</summary>
     public string Title => Shown is { } approval ? ApprovalWords.Title(approval) : Row?.Title ?? "Approval";
 
-    public IReadOnlyList<ApprovalChangeCard> Cards => Shown is { } approval ? ApprovalWords.Cards(approval) : [];
+    public IReadOnlyList<ApprovalChangeCard> Cards => KnowsTargets && Shown is { } approval ? ApprovalWords.Cards(approval) : [];
 
     /// <summary>What there is to know before it is approved; none once it is answered.</summary>
     public IReadOnlyList<ApprovalWarning> Warnings => Shown switch
@@ -136,6 +136,12 @@ public sealed class ApprovalPage
 
     internal ActiveConnection Connection => _team?.Connection ?? _others;
 
+    // One that waits is not shown as read until its targets are. Any other has only the read of now to go by, and what was approved
+    // elsewhere replaced something that nobody here saw.
+    private bool KnowsTargets => Shown is { } approval && (approval.Status == ApproverStatus.Pending
+        ? ApprovalWords.KnowsTargets(approval)
+        : TargetsFor(approval) is { State: ApprovalReadState.Read } && (approval.Status != ApproverStatus.Approved || _replaced is not null));
+
     private ApprovalRow? Row => (_mine.Approvals.Value ?? []).FirstOrDefault(a => a.Id == Id);
 
     private DeploymentsPage? Deployments => _team?.Deployments;
@@ -170,6 +176,9 @@ public sealed class ApprovalPage
         }
     }
 
+    /// <summary>My answer was the last that was needed, and these are its targets as they were read just before it.</summary>
+    internal void Completed(IReadOnlyList<ApprovalTarget> targets) => _replaced = targets;
+
     /// <summary>The team profile is another one, or none any more.</summary>
     internal void Follow()
     {
@@ -184,7 +193,7 @@ public sealed class ApprovalPage
         _contents = _team?.Releases is null ? null : new LoadApprovalContents(_team.Connection, _store, _time);
         News.Clear();
         Read.Clear();
-        _targets = [];
+        (_targets, _replaced) = ([], null);
     }
 
     /// <summary>
@@ -229,6 +238,8 @@ public sealed class ApprovalPage
         Leave();
     }
 
+    private static bool IsOver(ApprovalSnapshot approval) => approval.Status is not (ApproverStatus.Pending or ApproverStatus.NotYet);
+
     private static bool IsForMe(ApprovalSnapshot approval) =>
         approval is { ForOthers: false, Status: ApproverStatus.Pending, Answer: null, MyAnswer: null, IAmBlocked: false, CanAnswer: true };
 
@@ -249,16 +260,23 @@ public sealed class ApprovalPage
         Changed?.Invoke();
     }
 
-    // Once it is over no target waits for it. What was approved replaced what ran; else nothing was deployed, and what runs there is
-    // from now, or not said.
-    private IReadOnlyList<ApprovalTarget> TargetsOnceOver(ApprovalSnapshot approval) =>
-        approval.Status == ApproverStatus.Approved ? _targets
-        : TargetsFor(approval) is { State: ApprovalReadState.Read } && Deployments is { } page
-            ? [.. from shown in _targets
-                  let target = page.Targets.FirstOrDefault(t => t.Target.App == shown.App && t.Target.Environment == shown.Environment)
-                  where target is not null
-                  select ApprovalTargetRules.WithNow(shown, target)]
-            : [];
+    // Once it is over no target waits for it: from before is only where it was to go and with what. What was approved replaced what ran
+    // just before my answer; else nothing was deployed, and what runs there is from a read of now, or not known.
+    private IReadOnlyList<ApprovalTarget> TargetsOnceOver(ApprovalSnapshot approval)
+    {
+        if (approval.Status == ApproverStatus.Approved && _replaced is { } replaced)
+        {
+            return replaced;
+        }
+
+        var now = approval.Status != ApproverStatus.Approved && TargetsFor(approval) is { State: ApprovalReadState.Read } ? Deployments?.Targets : null;
+        return
+        [
+            .. from shown in _targets
+               let target = now?.FirstOrDefault(t => t.Target.App == shown.App && t.Target.Environment == shown.Environment)
+               select target is null ? shown with { Now = null, LastKnown = null } : ApprovalTargetRules.WithNow(shown, target),
+        ];
+    }
 
     // Whether opening the page reads it. What the deployments could not say is asked again as they are due, and not at every return:
     // that is all of their requests. Only the person's own pull goes past that.
@@ -324,7 +342,7 @@ public sealed class ApprovalPage
     private async Task ReadNewsAsync(bool pulled)
     {
         if (_isClosed || _contents is not { } contents || _team?.Releases is not { } releases || Shown is not { } approval
-            || !ApprovalWords.KnowsTargets(approval) || !pulled && News.Trouble is not null && !News.IsDue)
+            || !KnowsTargets || !pulled && News.Trouble is not null && !News.IsDue)
         {
             return;
         }

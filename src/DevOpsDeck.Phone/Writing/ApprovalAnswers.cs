@@ -81,6 +81,9 @@ public sealed class ApprovalAnswers
     /// <summary>An answer to any approval is on its way.</summary>
     internal bool IsAnySending => _confirmed is not null && Asking is null;
 
+    /// <summary>One has gone out and nothing was heard of it yet: it may be there.</summary>
+    internal bool IsAnyOut => _permission is { WasUsed: true };
+
     /// <summary>Azure DevOps refused the last answer to this approval: the browser is the way that is left.</summary>
     public bool IsRefused(Guid id) => _refused.Contains(id);
 
@@ -348,7 +351,13 @@ public sealed class ApprovalAnswers
         {
             var approval = question.Approval;
             DropTexts(id);
-            _answered.Accepted(id, AnsweredApprovals.From(sent.Updated, question.Status, _time.GetUtcNow()) with
+            var answer = AnsweredApprovals.From(sent.Updated, question.Status, _time.GetUtcNow());
+            if (answer.Overall == ApproverStatus.Approved)
+            {
+                question.Page.Completed(approval.Targets);
+            }
+
+            _answered.Accepted(id, answer with
             {
                 IsJudged = approval.IsJudged,
                 OwnNewer = approval.OwnNewer,
@@ -399,6 +408,12 @@ public sealed class ApprovalAnswers
 
     private async Task<ApprovalSent> SendAsync(Guid id, AnswerQuestion question, AnswerPermission permission, Guid me)
     {
+        if (permission.IsOver)
+        {
+            // Left, or disconnected: nothing is stored of one that does not go.
+            return new ApprovalSent(new SendResult(SendOutcome.NotSent, AnswerPermission.GoneWords));
+        }
+
         // First on the phone: when Android stops the app before the answer, the next start says that it may have been sent.
         _unsure.Note(_keyOf(id), WordOf(question));
         KeepText(id, question.Approves, mayHaveBeenSent: true);

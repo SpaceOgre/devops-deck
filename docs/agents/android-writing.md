@@ -115,11 +115,11 @@ second version of one here. One for others stays in the browser, as does everyth
   read of this visit (`ApprovalPage.WhyNotRead`): the approval, its run, stage and resource, the later run, and with a profile what each target runs. The approval is
   read first and the targets after it. Stricter than the desktop: a list of deployments with a part missing (`DeploymentList.IsPartial`), or a run whose stages
   were not read and that may have deployed there (`TargetsNow.StateOf`), turns both off. The reason is said, with "Open in browser". Read means begun after the approval's read was (`Load.Begun`), not ended after it.
-- **What runs there is told only from such a read** (`ApprovalWords.KnowsTargets`): until then, and after a failure, no card, no warning about a target and nothing of what is new.
+- **What runs there is told only from such a read** (`ApprovalWords.KnowsTargets`): until then, and after a failure, no card, no warning about a target and nothing of what is new. One that has ended needs a read of now as well, and "Ran before" is said only when my own answer completed it (`ApprovalPage.Completed`): nobody here saw what another's answer replaced.
 - **Opening it again asks nothing that is not due** (`ApprovalPage.IsDue`): the deployments are many requests, so a refusal or a wait holds there as anywhere. Pulling down asks.
 - **How it ended is said before what I answered** (`ApprovalWords.State`). A later run is said to everyone, also who cannot answer. A warning's title says its own kind: older, not compared (on any environment), not allowed by the profile, or not known.
 - **Refused work items** leave the commits of what is new, and it says that the items are left out.
-- **The question** (`AnswerQuestion`, `ApprovalAskSheet`) says what the answer does, what runs there and what comes, and every warning of the page, a later run first. A rejection names the app or the pipeline and says that a later run is there. The name to type is
+- **The question** (`AnswerQuestion`, `ApprovalAskSheet`) says what the answer does, what runs there and what comes, and every warning of the page, a later run first (left out only when it is deployed and the warning about the older version is about the same target and version). A rejection names the app or the pipeline and says that a later run is there. The name to type is
   `ApprovalAnswerRules`': the environment's for an older or not comparable version on production, the stage's when no target covers it. One question at a time.
 - **Who it is** (`Fingerprint`): Android's own prompt with a strong fingerprint or face, or the screen lock, right before each answer, whatever the app's own lock is set to. It
   names the stage and the version. Its yes makes one permission (`AnswerPermission`) for this approval and this answer, used once, gone after 60 seconds, and gone when
@@ -131,14 +131,16 @@ second version of one here. One for others stays in the browser, as does everyth
 - **Everything that showed it knows**: once answered it is gone from My work and is nobody's button on its run, its version and the cards (`AnsweredApprovals`). A read that began
   before the answer does not bring it back. There is no Undo: Azure DevOps has no way back.
 - **Sent means that the answer has it** (`SendStep.AnswerApprovalAsync`): this approval, with my step and what I answered. A success with anything else in it, or that cannot be read, may have been sent.
-- **Disconnecting waits** while an answer is on its way (`PhoneApp.IsDisconnecting`), since what is noted of it goes too. One that has not gone out goes no more, and one that nobody heard of is said on the screen that connects.
-- The sheet and the prompt are never saved. After a restart the page is there without them. A link never opens an approval.
+- **Disconnecting waits** while an answer is on its way (`PhoneApp.Disconnect.cs`), since what is noted of it goes too. One that has not gone out goes no more. After 90 seconds it counts as not heard: only the
+  start of an answer is under the limit of a request. The screen that connects says what became of it. The settings keep `LeftUnheard`: a start that finds it with a connection removes everything first, and one without says it
+  until the phone is connected again. A new token or another project, chosen while it waits, calls the removing off.
+- The sheets and the prompt are never saved. After a restart the page is there without them. A link never opens an approval.
 
 | Answer | Said | Then |
 |---|---|---|
 | A success with my answer in it | "Approved Deploy to Prod of …" | The approval and the targets are read again |
 | 400, 404, 409, 429, no connection to send on, a refused token | "Nothing was sent" or that Azure DevOps did not take it, and why | It is read again; a new answer is a new question and a new prompt |
-| 403; 401 or a sign-in page while the token still reads | A sheet of its own (`ApprovalRefusedSheet`): the token may not answer approvals, the one permission for it, and the browser for this approval | The page says it too, with "Open in browser", until it is read again |
+| 403; 401 or a sign-in page while the token still reads | A sheet of its own (`ApprovalRefusedSheet`): the token may lack the one permission for it, or the person may not, and the browser for this approval | The page says it too, with "Open in browser", until it is read again |
 | The connection broke, a time-out, a 5xx, another redirect, a success without my answer | It may have been sent | It is read. The buttons come back only when a read that began after it shows that it still waits for me |
 
 ## The screen

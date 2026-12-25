@@ -153,14 +153,14 @@ internal sealed class SendStep
         {
             null => new SendIsBusy(),
             { Outcome: SendOutcome.Sent } when updated is null || !Has(updated, status, me) => new ApprovalSent(new SendResult(SendOutcome.MayHaveBeenSent)),
-            { Outcome: SendOutcome.Refused } => new ApprovalSent(result with { Text = $"{WriteScopes.ApprovalRefused} It needs {WriteScopes.Approvals}. You can answer it in the browser." }),
+            { Outcome: SendOutcome.Refused } => new ApprovalSent(result with { Text = $"{WriteScopes.ApprovalRefused} You can answer it in the browser." }),
             _ => new ApprovalSent(result, updated),
         };
     }
 
-    // Its steps say who answered what. An answer without steps says it only as a whole.
+    // Its steps say who answered what. An answer without steps says it only as a whole, and one with a hole in them says nothing.
     private static bool Has(Approval updated, ApprovalStatus status, Guid me) => updated.Steps is { Count: > 0 } steps
-        ? steps.Any(s => s.Status == status && PersonKey.IsSame(s.ActualApprover?.Id, me))
+        ? steps.All(s => s is not null) && steps.Any(s => s.Status == status && PersonKey.IsSame(s.ActualApprover?.Id, me))
         : updated.Status == status;
 
     private static byte[] Json<T>(T body, JsonTypeInfo<T> type) => JsonSerializer.SerializeToUtf8Bytes(body, type);

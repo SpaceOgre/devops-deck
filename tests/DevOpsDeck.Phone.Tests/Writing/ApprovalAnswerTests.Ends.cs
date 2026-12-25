@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using DevOpsDeck.Phone.Fixtures;
 using DevOpsDeck.Phone.Tests.Support;
 using DevOpsDeck.Phone.Writing;
 
@@ -15,6 +16,8 @@ public sealed partial class ApprovalAnswerTests
     [Arguments("the other answer")]
     [Arguments("another's answer")]
     [Arguments("no steps, pending")]
+    [Arguments("a hole in the steps")]
+    [Arguments("only a hole")]
     [Arguments("not to be read")]
     public async Task A_yes_without_my_answer_in_it_is_not_called_one(string body)
     {
@@ -45,6 +48,13 @@ public sealed partial class ApprovalAnswerTests
                 case "another's answer":
                     var other = a["steps"]![1]!;
                     (other["status"], other["actualApprover"]) = ("approved", new JsonObject { ["id"] = "5a3c1e00-0000-4000-8000-0000000000ff", ["displayName"] = "Sam Sample" });
+                    break;
+                case "a hole in the steps":
+                    Mine(a, "approved");
+                    a["steps"]!.AsArray().Add(null);
+                    break;
+                case "only a hole":
+                    a["steps"] = new JsonArray((JsonNode?)null);
                     break;
                 case "no steps, pending":
                     a.AsObject().Remove("steps");
@@ -132,7 +142,8 @@ public sealed partial class ApprovalAnswerTests
         _ = Ask(phone, Orders);
         await ConfirmAsync(phone);
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(new ApprovalRefusedSheet(Id(Orders)));
-        await Assert.That(WriteScopes.ApprovalRefused).Contains("may not answer approvals");
+        await Assert.That(WriteScopes.ApprovalRefused).Contains("may lack Pipeline Resources: Use, or you may not");
+        await Assert.That(phone.App.Navigation.Save()).DoesNotContain("efused");
         await Assert.That(Answers(phone).WordsOf(Id(Orders))).Contains(WriteScopes.ApprovalRefused).And.Contains("Pipeline Resources: Use").And.Contains("in the browser").And.DoesNotContain("Work Items");
         await Assert.That(Page(phone, Orders).Address).IsNotNull();
         await Assert.That(Answers(phone).IsRefused(Id(Orders))).IsTrue();
@@ -143,15 +154,17 @@ public sealed partial class ApprovalAnswerTests
 
     /// <summary>Disconnecting waits for an answer that has gone out: else nobody would ever be told that it may have arrived.</summary>
     [Test]
-    [Arguments(200, false)]
-    [Arguments(403, false)]
-    [Arguments(500, true)]
-    public async Task Disconnecting_waits_for_an_answer_on_its_way(int status, bool isUnsure)
+    [Arguments(200, true, "Your approval was sent: a deployment may start.")]
+    [Arguments(200, false, "Your rejection was sent.")]
+    [Arguments(403, true, "Your approval was not sent.")]
+    [Arguments(403, false, "Your rejection was not sent.")]
+    [Arguments(500, true, PhoneApp.NotHeard)]
+    public async Task Disconnecting_waits_for_an_answer_on_its_way(int status, bool approves, string said)
     {
         var until = new TaskCompletionSource();
         var wire = new Wire { Until = until.Task, Answer = status == 200 ? null : _ => Wire.Answered(status) };
         using var phone = await OpenAsync(wire, Orders);
-        Answers(phone).Write(Ask(phone, Orders), "Ship it");
+        Answers(phone).Write(Ask(phone, Orders, approves), "Ship it");
         var sending = ConfirmAsync(phone);
         await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
         phone.App.Disconnect();
@@ -161,7 +174,7 @@ public sealed partial class ApprovalAnswerTests
         until.SetResult();
         await sending;
         await Assert.That((phone.App.IsDisconnecting, phone.App.Session, phone.App.Front)).IsEqualTo((false, null, PhoneFront.Connecting));
-        await Assert.That(phone.App.Connecting!.Reason?.Contains("whether your last answer to an approval arrived", StringComparison.Ordinal) == true).IsEqualTo(isUnsure);
+        await Assert.That(phone.App.Connecting!.Reason).IsEqualTo(said);
         await Assert.That(File.Exists(Path.Combine(phone.Folder, "changes")) || File.Exists(Path.Combine(phone.Folder, "comments"))).IsFalse();
         await Assert.That(wire.Written).HasSingleItem();
     }
@@ -185,7 +198,140 @@ public sealed partial class ApprovalAnswerTests
             return Task.FromResult(true);
         });
         await Assert.That(wire.Written).IsEmpty();
-        await Assert.That((phone.App.IsDisconnecting, phone.App.Session, phone.App.Connecting!.Reason)).IsEqualTo((false, null, null));
+        await Assert.That((phone.App.IsDisconnecting, phone.App.Session, phone.App.Connecting!.Reason)).IsEqualTo((false, null, "Your approval was not sent."));
+    }
+
+    /// <summary>An answer that stops in its middle ends never: the wait does, and says that nobody heard, also at the next starts until it is connected again.</summary>
+    [Test]
+    public async Task Disconnecting_does_not_wait_for_ever()
+    {
+        var until = new TaskCompletionSource();
+        var wire = new Wire { Until = until.Task };
+        using var phone = await OpenAsync(wire, Orders);
+        await Assert.That(phone.App.WaitsAtMost).IsEqualTo(TimeSpan.FromSeconds(90));
+        phone.App.WaitsAtMost = TimeSpan.FromMilliseconds(1);
+        _ = Ask(phone, Orders);
+        var sending = ConfirmAsync(phone);
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        await DisconnectedAsync(phone.App);
+        await Assert.That((phone.App.IsDisconnecting, phone.App.Session, phone.HasToken, phone.App.Connecting!.Reason)).IsEqualTo((false, null, false, PhoneApp.NotHeard));
+
+        // Its end comes late, and changes nothing.
+        var connecting = phone.App.Connecting;
+        until.SetResult();
+        await sending;
+        await Assert.That((phone.App.Connecting, phone.App.TakeWords())).IsEqualTo((connecting, null));
+        await Assert.That(File.Exists(Path.Combine(phone.Folder, "changes"))).IsFalse();
+        await phone.Again().StartAsync();
+        await Assert.That(phone.App.Connecting!.Reason).IsEqualTo(PhoneApp.NotHeard);
+        await phone.App.SaveAsync(phone.Invented.Connection, InventedAzureDevOps.Token);
+        await Assert.That(phone.App.Settings.LeftUnheard).IsFalse();
+    }
+
+    /// <summary>One that never went out is not called unheard when the wait ends.</summary>
+    [Test]
+    public async Task The_wait_ends_too_when_nothing_went_out()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, Orders);
+        phone.App.WaitsAtMost = TimeSpan.FromMilliseconds(1);
+        var held = new TaskCompletionSource<HttpResponseMessage>();
+        var arrived = new TaskCompletionSource();
+        var sending = Answers(phone).ConfirmAsync(Ask(phone, Orders), _ =>
+        {
+            wire.OnRead = (ById + Id(Orders), () =>
+            {
+                arrived.TrySetResult();
+                return held.Task;
+            }
+            );
+            return Task.FromResult(true);
+        });
+        await arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await DisconnectedAsync(phone.App);
+        await Assert.That(phone.App.Connecting!.Reason).IsEqualTo("Your last answer to an approval was not sent.");
+        held.SetResult(Json(File.ReadAllText(FileOf(Orders))));
+        await sending;
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(File.Exists(Path.Combine(phone.Folder, "changes"))).IsFalse();
+    }
+
+    /// <summary>Android stops the app while it waits: the next start removes everything, and says that nobody heard.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task An_app_that_ends_while_it_disconnects_is_disconnected_at_the_next_start(bool isLocked)
+    {
+        var wire = new Wire { Until = new TaskCompletionSource().Task };
+        using var phone = await OpenAsync(wire, Orders);
+        phone.App.Set(s => s with { AskFingerprint = isLocked });
+        _ = Ask(phone, Orders);
+        var sending = ConfirmAsync(phone);
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        phone.App.Disconnect();
+        await Assert.That(phone.HasToken).IsTrue();
+        var next = phone.Again();
+        await sending;
+        await next.StartAsync();
+        if (isLocked)
+        {
+            // Once more, from the lock.
+            await Assert.That(next.Front).IsEqualTo(PhoneFront.Lock);
+            next.Disconnect();
+        }
+
+        await Assert.That((next.Session, next.Front, next.Settings.Connection, phone.HasToken)).IsEqualTo((null, PhoneFront.Connecting, null, false));
+        await Assert.That(next.Connecting!.Reason).IsEqualTo(PhoneApp.NotHeard);
+        await Assert.That(File.Exists(Path.Combine(phone.Folder, "changes"))).IsFalse();
+    }
+
+    /// <summary>A new token or another project, chosen while it waits, is what is wanted now: the end of the old answer removes nothing.</summary>
+    [Test]
+    [Arguments("token")]
+    [Arguments("project")]
+    [Arguments("saved")]
+    public async Task What_is_chosen_while_it_waits_stays(string what)
+    {
+        var until = new TaskCompletionSource();
+        var wire = new Wire { Until = until.Task };
+        using var phone = await OpenAsync(wire, Orders);
+        _ = Ask(phone, Orders);
+        var sending = ConfirmAsync(phone);
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        phone.App.Disconnect();
+        switch (what)
+        {
+            case "token":
+                phone.App.PasteNewToken();
+                break;
+            case "project":
+                phone.App.ChooseProject();
+                break;
+            default:
+                await phone.App.SaveAsync(phone.Invented.Connection, InventedAzureDevOps.Token);
+                break;
+        }
+
+        var (connecting, session) = (phone.App.Connecting, phone.App.Session);
+        until.SetResult();
+        await sending;
+        await Assert.That((phone.App.Connecting, phone.App.Session, phone.HasToken)).IsEqualTo((connecting, session, true));
+        await Assert.That((phone.App.IsDisconnecting, phone.App.Settings.LeftUnheard)).IsEqualTo((false, false));
+    }
+
+    // Disconnects, and waits until connecting is on the screen.
+    private static async Task DisconnectedAsync(PhoneApp app)
+    {
+        var isThere = new TaskCompletionSource();
+        app.Changed += () =>
+        {
+            if (app.Front == PhoneFront.Connecting)
+            {
+                isThere.TrySetResult();
+            }
+        };
+        app.Disconnect();
+        await isThere.Task.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
     private static string FileOf(string which) => Path.Combine(InventedPhone.Fixtures("default"), "pipelines", $"approval-{which}.json");
