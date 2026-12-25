@@ -617,6 +617,296 @@ public sealed class EditCommentTests
         await Assert.That(wire.Written[1]).StartsWith("PATCH ").And.Contains("/_apis/wit/attachments/");
     }
 
+    /// <summary>
+    /// Android ended the app under the picker, or there is no network: the image is ready before the comment was read. It waits, and
+    /// never stands alone in a box that says nothing of the comment.
+    /// </summary>
+    [Test]
+    [Arguments("unchanged", null)]
+    [Arguments("begun", null)]
+    [Arguments("overtaken", "The comment was changed meanwhile. Decide about that first, and add it again.")]
+    [Arguments("html", WorkItemCommentText.NotMarkdown)]
+    [Arguments("unread", "The comment has to be read first. Add it again when its text is there.")]
+    public async Task An_image_waits_for_the_text_it_comes_into(string what, string? refused)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onItem);
+        var page = await PageAsync(phone, _onItem);
+        var there = page.Text;
+        if (what is "begun" or "overtaken")
+        {
+            page.Write(Mine);
+        }
+
+        phone.App.Left();
+        await phone.Again().StartAsync();
+        Push(phone, _onItem);
+        wire.Rewrite = (path, text) => !path.Contains(OnItemPath, StringComparison.OrdinalIgnoreCase) ? text
+            : what switch { "overtaken" => With(text, "text", Json(Theirs)), "html" => With(text, "format", "\"html\""), _ => text };
+        var read = new TaskCompletionSource();
+        var isAsked = new TaskCompletionSource();
+        wire.OnRead = ("/_apis/connectionData", async () =>
+        {
+            isAsked.TrySetResult();
+            await read.Task;
+            return what == "unread" ? throw new HttpRequestException(HttpRequestError.NameResolutionError)
+                : Said("""{"authenticatedUser":{"id":"5a3c1e00-0000-4000-8000-000000000001","providerDisplayName":"Alex Example"}}""");
+        }
+        );
+        if (what == "unread")
+        {
+            wire.OnRead = (OnItemPath, async () =>
+            {
+                isAsked.TrySetResult();
+                await read.Task;
+                throw new HttpRequestException(HttpRequestError.NameResolutionError);
+            }
+            );
+        }
+
+        page = phone.App.Session!.Comment(_onItem);
+        var opening = page.OpenAsync();
+        await isAsked.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var adding = page.AddImageAsync(new ImageRead(_ => new ChosenFile("one.png", SampleImages.Png()), TimeProvider.System), phone.App.Environment.MakeSmaller);
+        await Assert.That(page.Images.IsAdding).IsTrue();
+        await Task.Delay(300);
+        await Assert.That(page.Text).DoesNotContain("one.png");
+        await Assert.That(page.Images.All).IsEmpty();
+
+        wire.OnRead = null;
+        read.SetResult();
+        await opening;
+        await adding;
+        await Assert.That(page.Images.Refusal).IsEqualTo(refused);
+        await Assert.That(page.Images.All.Count).IsEqualTo(refused is null ? 1 : 0);
+        await Assert.That(page.Text).IsEqualTo(what switch
+        {
+            "unchanged" => there + "\n\n![one](one.png)",
+            "begun" => Mine + "\n\n![one](one.png)",
+            "overtaken" => Mine,
+            _ => string.Empty,
+        });
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(page.CanAddImage).IsEqualTo(refused is null);
+    }
+
+    /// <summary>Closed before the text was there: it goes nowhere, and the comment is not held for it.</summary>
+    [Test]
+    public async Task An_image_for_a_text_that_was_closed_unread_is_dropped()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onItem);
+        var page = phone.App.Session!.Comment(_onItem);
+        var adding = page.AddImageAsync(new ImageRead(_ => new ChosenFile("one.png", SampleImages.Png()), TimeProvider.System), phone.App.Environment.MakeSmaller);
+        Close(phone);
+        await adding.WaitAsync(TimeSpan.FromSeconds(30));
+        await Assert.That(page.IsBusy).IsFalse();
+        await Assert.That(Kept(phone, _onItem)).IsNull();
+        phone.App.Navigation.Push(_onItem);
+        page = await PageAsync(phone, _onItem);
+        await Assert.That(page.Edit!.Stage).IsEqualTo(new EditOpen());
+        await Assert.That(page.Images.All).IsEmpty();
+    }
+
+    /// <summary>The picture the comment has is shown as in the discussion; one that was typed or pasted asks for nothing.</summary>
+    [Test]
+    public async Task The_preview_shows_the_pictures_that_were_there()
+    {
+        const string Own = "https://dev.azure.com/fabrikam-sample/_apis/wit/attachments/5a3c1e00-0000-4000-8000-0000000000aa?fileName=was.png";
+        const string Elsewhere = "https://pictures.example.com/was.png";
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onItem);
+        SaysInstead(wire, _onItem, $"![was]({Own}) ![web]({Elsewhere})");
+        var page = await PageAsync(phone, _onItem);
+        var typed = Own.Replace("aa?", "ab?", StringComparison.Ordinal);
+        page.Write($"{page.Text} ![new]({typed})");
+        wire.OnRead = ("0000000000a", () => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(SampleImages.Png()) }));
+        wire.Clear();
+        await using (var picture = await page.Pictures.OpenAsync(new Uri(Own), CancellationToken.None))
+        {
+            await Assert.That(picture.Length).IsEqualTo(SampleImages.Png().Length);
+        }
+
+        await Assert.That(wire.Read).HasSingleItem();
+        await Assert.That(async () => await page.Pictures.OpenAsync(new Uri(typed), CancellationToken.None)).Throws<NotSupportedException>();
+        await Assert.That(async () => await page.Pictures.OpenAsync(new Uri(Elsewhere), CancellationToken.None)).Throws<NotSupportedException>();
+        await Assert.That(wire.Read).HasSingleItem();
+    }
+
+    /// <summary>A name that only the person typed has no picture, also after a restart.</summary>
+    [Test]
+    public async Task A_picture_that_is_only_named_in_ones_own_text_is_told_again()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onItem);
+        SaysInstead(wire, _onItem, "Old ![there](there.png)");
+        var page = await PageAsync(phone, _onItem);
+        page.Write(page.Text + " ![typed](typed.png)");
+        var told = page.Images.Missing;
+        await Assert.That(told).StartsWith("typed.png is in the text");
+        page = await AgainAsync(phone, _onItem);
+        await Assert.That(page.Images.Missing).IsEqualTo(told);
+    }
+
+    // ---- What the review found ----
+
+    /// <summary>Saved, closed at once and opened while the comments are read: the new opening is not ended by the old save.</summary>
+    [Test]
+    public async Task Opened_again_while_the_comments_are_read_it_can_be_typed_in()
+    {
+        var answer = new TaskCompletionSource();
+        var list = new TaskCompletionSource();
+        var isListed = new TaskCompletionSource();
+        var wire = new Wire { Until = answer.Task };
+        using var phone = await OpenAsync(wire, _onItem);
+        var page = await PageAsync(phone, _onItem);
+        page.Write(Mine);
+        var sending = page.SendAsync();
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        Close(phone);
+        wire.OnRead = ("/workItems/4101/comments?", async () =>
+        {
+            isListed.TrySetResult();
+            await list.Task;
+            return Wire.Answered(500);
+        }
+        );
+        answer.SetResult();
+        await isListed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        phone.App.Navigation.Push(_onItem);
+        page = await PageAsync(phone, _onItem);
+        await Assert.That(page.Edit!.Stage).IsEqualTo(new EditOpen());
+        list.SetResult();
+        await sending;
+        await Assert.That(page.Edit.Stage).IsEqualTo(new EditOpen());
+        await Assert.That(page.Text).IsEqualTo(Mine);
+    }
+
+    /// <summary>Azure DevOps may not keep white space at the end: one's own text without it is no change by somebody else.</summary>
+    [Test]
+    [MethodDataSource(nameof(Both))]
+    public async Task White_space_at_the_end_is_nobodys_change(CommentScreen screen)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, screen);
+        var page = await PageAsync(phone, screen);
+        page.Write(page.Text + " \n");
+        await Assert.That(page.CanSend).IsFalse();
+
+        // Read after no answer.
+        page.Write(Mine + " \n");
+        wire.Answer = _ =>
+        {
+            SaysInstead(wire, screen, Mine);
+            return Wire.Answered(503);
+        };
+        await page.SendAsync();
+        await Assert.That(phone.App.TakeWords()).StartsWith("Saved your comment on ");
+
+        // Read at the next opening.
+        wire.Rewrite = null;
+        phone.App.Navigation.Push(screen);
+        page = await ReopenAsync(phone, screen);
+        page.Write("Another " + Mine + " ");
+        wire.Answer = _ => Wire.Answered(503);
+        await page.SendAsync();
+        SaysInstead(wire, screen, "Another " + Mine);
+        page = await AgainAsync(phone, screen);
+        await Assert.That(page.Edit!.Stage is EditOpen { Note.Title: "Your change was saved" }).IsTrue();
+    }
+
+    /// <summary>After a try without an answer it is not said that nothing was saved: that one may have arrived.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task An_earlier_try_that_may_have_arrived_is_told(bool restarts)
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(503) };
+        using var phone = await OpenAsync(wire, _onItem);
+        var page = await PageAsync(phone, _onItem);
+        page.Write(Mine);
+        await page.SendAsync();
+        wire.Answer = _ => Wire.Answered(400);
+        await page.SendAsync();
+        await Assert.That(page.NotSent!.Text).EndsWith("There was no clear answer to an earlier try, which may have arrived.");
+        SaysInstead(wire, _onItem, Theirs);
+        if (restarts)
+        {
+            page = await AgainAsync(phone, _onItem);
+        }
+        else
+        {
+            await page.SendAsync();
+        }
+
+        await Assert.That(page.Edit!.Stage).IsEqualTo(new EditOvertaken(Theirs, restarts
+            ? "Your text from before is still here. There was no clear answer when you saved it, so it may have been there before this one."
+            : "Your text is still here. This time nothing was sent. There was no clear answer to an earlier try, which may have arrived."));
+    }
+
+    /// <summary>Whatever the comment is by now, a text that is kept can be given up, and nothing is sent for it.</summary>
+    [Test]
+    [Arguments("open")]
+    [Arguments("overtaken")]
+    [Arguments("used")]
+    [Arguments("unread")]
+    [Arguments("completed")]
+    public async Task What_was_typed_can_be_given_up(string what)
+    {
+        var wire = new Wire();
+        var screen = what == "completed" ? _onPullRequest : _onItem;
+        using var phone = await OpenAsync(wire, screen);
+        var page = await PageAsync(phone, screen);
+        await Assert.That(page.Edit!.HasOwn).IsFalse();
+        page.Write(Mine);
+        await Assert.That(page.Edit.HasOwn).IsTrue();
+        wire.IsCompleted = what == "completed";
+        if (what is "overtaken" or "used")
+        {
+            SaysInstead(wire, screen, Theirs);
+        }
+        else if (what == "unread")
+        {
+            wire.OnRead = (OnItemPath, () => throw new HttpRequestException(HttpRequestError.NameResolutionError));
+        }
+
+        page = await AgainAsync(phone, screen);
+        if (what == "used")
+        {
+            page.UseTheirs();
+        }
+
+        await Assert.That(page.Edit!.HasOwn).IsTrue();
+        page.Remove();
+        await Assert.That(page.Edit.HasOwn).IsFalse();
+        await Assert.That(page.CanSend).IsFalse();
+        await Assert.That(Kept(phone, screen)).IsNull();
+        wire.OnRead = null;
+        page = await ReopenAsync(phone, screen);
+        await Assert.That(page.Text).DoesNotContain(Mine).And.IsNotEmpty();
+        await Assert.That(page.Edit!.Stage).IsEqualTo(new EditOpen());
+        await Assert.That(wire.Written).IsEmpty();
+    }
+
+    /// <summary>Android's back goes from the other text to one's own, as the button does, and then closes.</summary>
+    [Test]
+    public async Task Back_goes_from_their_text_to_ones_own()
+    {
+        var wire = new Wire();
+        using var phone = await OvertakenAsync(wire, _onItem);
+        var page = phone.App.Session!.Comment(_onItem);
+        page.LookAtTheirs(looks: true);
+        await Assert.That(page.LooksAtTheirs).IsTrue();
+        phone.App.Back();
+        await Assert.That(page.LooksAtTheirs).IsFalse();
+        await Assert.That(phone.App.Navigation.Top).IsEqualTo(_onItem);
+        page.LookAtTheirs(looks: true);
+        page.KeepMine();
+        await Assert.That(page.LooksAtTheirs).IsFalse();
+        phone.App.Back();
+        await Assert.That(phone.App.Navigation.Top is WorkItemScreen).IsTrue();
+    }
+
     // ---- The way to it ----
 
     [Test]

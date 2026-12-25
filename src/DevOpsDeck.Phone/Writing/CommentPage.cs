@@ -35,14 +35,14 @@ public sealed partial class CommentPage
     private bool _isChanging;
     private bool _isClosed;
 
-    internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, MentionLookup suggested, HeldItems held, Action<CommentPage, SendResult> ended, OwnCommentText? own = null)
+    internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, MentionLookup suggested, HeldItems held, IMarkdownImages pictures, Action<CommentPage, SendResult> ended, OwnCommentText? own = null)
     {
         (_screen, _workItem, _pullRequest, _texts, _item, _send, _ended) = (screen, workItem, pullRequest, texts, item, send, ended);
         _held = held;
         var known = IsOnPullRequest ? (IMarkdownMentions)_pullRequest!.Mentions : _workItem!.Mentions;
         _writing = new TextMentions(new TextWriting(suggested with { Items = held, MostRows = MostRows }, known));
         Mentions = new ChosenMentions(_mentions.Draft, known, held);
-        Pictures = new CommentPictures(Images);
+        Pictures = new CommentPictures(Images, pictures);
         if (own is null)
         {
             TakeKept();
@@ -285,8 +285,16 @@ public sealed partial class CommentPage
         }
         else
         {
+            // One that is being made ready is for the text that goes.
+            CancelImages();
             var before = Text;
             Edit.TakeKept();
+            if (Edit.CanType)
+            {
+                // The next opening reads the comment: an empty box is not its text.
+                Edit.Forget();
+            }
+
             BoxChanged(before);
         }
 
@@ -386,6 +394,9 @@ public sealed partial class CommentPage
         RaiseChanged();
         _ended(this, result);
 
+        // Before anything is waited for: from now on an opening is a new one, which nothing here may end.
+        var reopening = EndLeaveAsync();
+
         // Not a moment later: an app that is stopped now would say at its next start that this may have been sent.
         await Task.Run(_texts.Flush);
         if (result.Outcome == SendOutcome.Sent)
@@ -394,7 +405,7 @@ public sealed partial class CommentPage
             await ReadCommentsAsync();
         }
 
-        await EndLeaveAsync();
+        await reopening;
     }
 
     // First on the phone: when Android stops the app before the answer, the next start says that it may have been sent.

@@ -79,6 +79,7 @@ public sealed class CommentImages
 
     // What a comment that is changed names already: nobody added these here.
     private readonly HashSet<string> _there = new(StringComparer.Ordinal);
+    private readonly HashSet<Uri> _shownThere = [];
 
     public IReadOnlyList<CommentImage> All => _all;
 
@@ -147,8 +148,17 @@ public sealed class CommentImages
     /// <summary>How far its upload is.</summary>
     internal void Set(Guid id, ImageUpload upload, bool isUploading = false) => Change(id, i => i with { Kept = i.Kept with { Upload = upload }, IsUploading = isUploading });
 
-    /// <summary>These stood in the comment already: they are not said to be <see cref="Missing"/>.</summary>
-    internal void IsThere(IEnumerable<string> names) => _there.UnionWith(names);
+    /// <summary>
+    /// The comment said this in Azure DevOps: a name in it is not said to be <see cref="Missing"/>, and the preview shows its pictures.
+    /// </summary>
+    internal void WasThere(string text)
+    {
+        _there.UnionWith(ImagePlaces.Others(text, []));
+        _shownThere.UnionWith(ImagePlaces.Addresses(text).Select(a => Uri.TryCreate(a, UriKind.Absolute, out var uri) ? uri : null).OfType<Uri>());
+    }
+
+    /// <summary>The comment had this picture when it was read.</summary>
+    internal bool StoodThere(Uri picture) => _shownThere.Contains(picture);
 
     /// <summary>The text is this now. One that it does not name any more stays: it goes by its own cross, or with the comment.</summary>
     internal void Follow(string text)

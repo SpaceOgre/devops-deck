@@ -9,14 +9,14 @@ namespace DevOpsDeck.PhoneUi.Screens;
 /// <summary>Changing an own comment: what the screen says besides, and what the person decides when it has another text by now.</summary>
 internal sealed partial class CommentView
 {
-    // The other text is looked at, in place of the box.
-    private bool _looksAtTheirs;
+    // Whether to remove the person's text is asked, in place of the button.
+    private bool _asksToRemove;
 
     /// <summary>The comment can be typed in, or a new one is written.</summary>
     private bool CanType => _page.Edit is not { CanType: false };
 
     // Write and Preview are for a text that can go somewhere.
-    private bool HasModes => _page.MayHaveBeenSent is null && CanType && !_looksAtTheirs;
+    private bool HasModes => _page.MayHaveBeenSent is null && CanType && !_page.LooksAtTheirs;
 
     private string SendWords => (_page.Edit is null, _page.IsSending) switch
     {
@@ -91,24 +91,50 @@ internal sealed partial class CommentView
                 break;
             case EditOver when _page.Text.Length > 0:
                 parts.Add(Part("copy", [], () => Ui.Small("Your text is kept, to copy it from here.")));
-                parts.Add(Part("remove", [], () => Whole(Ui.Secondary("Remove my text", Remove))));
                 break;
         }
+    }
+
+    // The last on the screen, so nothing moves when a text is begun. It is asked first: a finger may have meant the button above.
+    private void AddRemove(CommentEdit edit, List<Control> parts)
+    {
+        _asksToRemove &= edit.HasOwn && !_page.IsSending;
+        if (!edit.HasOwn || _page.IsSending)
+        {
+            return;
+        }
+
+        if (!_asksToRemove)
+        {
+            parts.Add(Part("remove", [], () => Whole(Ui.Secondary("Remove my text", () => AskToRemove(asks: true)))));
+            return;
+        }
+
+        parts.Add(Part("ask to remove", [], () => Ui.Text("Remove what you typed? The comment stays as it is in Azure DevOps.")));
+        parts.Add(Part("do remove", [], () => Ui.Primary("Remove my text", Remove, isDanger: true)));
+        parts.Add(Part("keep", [], () => Whole(Ui.Secondary("Keep it", () => AskToRemove(asks: false)))));
+    }
+
+    private void AskToRemove(bool asks)
+    {
+        TakeText();
+        HideKeyboard();
+        _asksToRemove = asks;
+        Draw();
+        Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
     }
 
     private void LookAtTheirs(bool looks)
     {
         TakeText();
         HideKeyboard();
-        _looksAtTheirs = looks;
         _isPreview = false;
-        Draw();
+        _page.LookAtTheirs(looks);
         _scroll.Offset = default;
     }
 
     private void Decide(Action decide)
     {
-        _looksAtTheirs = false;
         decide();
         _scroll.Offset = default;
     }

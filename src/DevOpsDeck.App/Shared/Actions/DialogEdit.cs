@@ -376,7 +376,7 @@ public sealed partial class DialogEdit : ObservableObject
 
     // What is kept when the dialog ends with this text in the box: it when there is anything of the person's in it, else what it took the place of.
     private Kept? ToKeep(MessageEdit edit, DraftText typed, string sent) => _origin is not { } origin ? null
-        : !string.IsNullOrWhiteSpace(sent) && edit.IsChanged(sent) && !LineBreaks.AreSame(sent, origin.From)
+        : !string.IsNullOrWhiteSpace(sent) && edit.IsChanged(sent) && !EditRules.SaysTheSame(sent, origin.From)
             ? new(typed, sent, origin.From, [.. _pipeline.Imaging.Images?.Rows ?? []], origin.Before)
             : origin.Else;
 

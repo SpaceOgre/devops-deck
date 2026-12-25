@@ -15,6 +15,10 @@ public class EditRulesTests
     [Arguments("other", "old", "mine", "behind")]
     [Arguments("old ", "old", "mine", "behind")]
     [Arguments("a\r\nb", "a\nb", "mine", "go")]
+    [Arguments("mine", "old", "mine \n", "there")]
+    [Arguments("mine\n", "old", "mine", "there")]
+    [Arguments(" mine", "old", "mine", "behind")]
+    [Arguments("old ", "old", "old", "behind")]
     public async Task A_text_is_sent_only_over_exactly_what_the_edit_began_with(string now, string began, string mine, string expected)
     {
         await Assert.That(Name(EditRules.Compare(new TextFound(now), began, mine))).IsEqualTo(expected);

@@ -266,7 +266,7 @@ public sealed class PhoneSession : IDisposable
         {
             var isOnPullRequest = screen.On == CommentOn.PullRequest;
             _comments[screen] = page = new CommentPage(
-                screen, isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, _texts, KeptFor(screen), _send, Suggested(screen), Held(screen),
+                screen, isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, _texts, KeptFor(screen), _send, Suggested(screen), Held(screen), Images,
                 (ended, result) => CommentEnded?.Invoke(ended, result),
                 screen.Edit is null ? null : new OwnCommentText(_connection, _send, screen, isOnPullRequest ? PullRequest(screen.Id) : null, Time));
         }

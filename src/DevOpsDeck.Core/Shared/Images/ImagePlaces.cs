@@ -98,6 +98,9 @@ public static partial class ImagePlaces
         return at < markdown.Length ? markdown.IndexOf(')', at) : -1;
     }
 
+    /// <summary>The addresses of all images <paramref name="markdown"/> shows, as they are written.</summary>
+    public static IReadOnlySet<string> Addresses(string? markdown) => string.IsNullOrEmpty(markdown) ? new HashSet<string>() : Shown(markdown);
+
     /// <summary>
     /// <paramref name="markdown"/> with the address of each image in <paramref name="addresses"/> (by name) in its places;
     /// everything else stays as written.

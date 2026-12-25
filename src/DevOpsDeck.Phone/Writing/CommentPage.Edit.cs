@@ -9,8 +9,21 @@ public sealed partial class CommentPage
     // And opened again before that ended.
     private bool _isBack;
 
+    // The change by somebody else that is looked at.
+    private EditOvertaken? _looksAt;
+
     /// <summary>The change of a comment; null for a new one.</summary>
     public CommentEdit? Edit { get; }
+
+    /// <summary>The text there now is on the screen, in place of the box: until the person goes back or decides, or it is another one.</summary>
+    public bool LooksAtTheirs => _looksAt is not null && Edit is { Stage: EditOvertaken now } && ReferenceEquals(now, _looksAt);
+
+    /// <summary>Shows the text there now, or the box again.</summary>
+    public void LookAtTheirs(bool looks)
+    {
+        _looksAt = looks && Edit is { Stage: EditOvertaken now } ? now : null;
+        RaiseChanged();
+    }
 
     /// <summary>The comment has another text now: it goes into the box, and what was typed is kept. Sends nothing.</summary>
     public void UseTheirs() => Decide(e => e.UseTheirs());
@@ -49,9 +62,16 @@ public sealed partial class CommentPage
     /// <summary>It is on no screen any more, and stays until what it does has ended.</summary>
     internal void Leave()
     {
-        if (IsSending)
+        (_isBack, _looksAt) = (false, null);
+        if (Edit is { Stage: EditBeingRead })
         {
-            (_wasLeft, _isBack) = (true, false);
+            // An image that waits for the text would wait for a read that nobody asks for.
+            CancelImages();
+        }
+
+        if (IsBusy)
+        {
+            _wasLeft = true;
         }
         else
         {
@@ -64,7 +84,7 @@ public sealed partial class CommentPage
 
     private async Task OpenEditAsync(CommentEdit edit, Task item)
     {
-        if (IsSending)
+        if (IsSending || _wasLeft)
         {
             _isBack = _wasLeft;
             return;
@@ -89,17 +109,16 @@ public sealed partial class CommentPage
     }
 
     // What was decided counts while the screen is open: it was closed meanwhile.
-    private async Task EndLeaveAsync()
+    private Task EndLeaveAsync()
     {
-        if (_wasLeft && Edit is { } edit)
+        var (wasLeft, isBack) = (_wasLeft, _isBack);
+        (_wasLeft, _isBack) = (false, false);
+        if (!wasLeft || Edit is not { } edit)
         {
-            var isBack = _isBack;
-            (_wasLeft, _isBack) = (false, false);
-            edit.Forget();
-            if (isBack)
-            {
-                await OpenEditAsync(edit, Task.CompletedTask);
-            }
+            return Task.CompletedTask;
         }
+
+        edit.Forget();
+        return isBack && !_isClosed ? OpenEditAsync(edit, Task.CompletedTask) : Task.CompletedTask;
     }
 }

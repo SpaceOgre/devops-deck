@@ -324,6 +324,10 @@ public sealed partial class PhoneApp : IDisposable
             {
                 list.Dismiss();
             }
+            else if (Navigation.Top is CommentScreen looked && Session?.Comment(looked) is { LooksAtTheirs: true } page)
+            {
+                page.LookAtTheirs(looks: false);
+            }
             else
             {
                 Navigation.Back();

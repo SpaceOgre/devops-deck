@@ -1,6 +1,5 @@
 using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Edits;
-using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.Phone.Storage;
@@ -65,6 +64,9 @@ public sealed class CommentEdit
     private IReadOnlyList<EarlierText> _earlier = [];
     private bool _isReading;
 
+    // Ends with each read of the comment, once its text is in the box.
+    private TaskCompletionSource _read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     internal CommentEdit(OwnCommentText comment, TextMentions writing, CommentImages images, KeptTexts texts, KeptFor item)
     {
         (_comment, _writing, _images, _texts, _item) = (comment, writing, images, texts, item);
@@ -77,10 +79,13 @@ public sealed class CommentEdit
     public bool CanType => Stage is EditOpen or EditOvertaken or EditChosen;
 
     /// <summary>It says something else than the comment does, and can go there.</summary>
-    internal bool CanSave => Stage is EditOpen or EditChosen && !string.IsNullOrWhiteSpace(_writing.Sent) && !LineBreaks.AreSame(Mine, _began);
+    internal bool CanSave => Stage is EditOpen or EditChosen && !string.IsNullOrWhiteSpace(_writing.Sent) && !EditRules.SaysTheSame(Mine, _began);
 
     /// <summary>An earlier text of the person gave way to the one in the box, and can be brought back.</summary>
     public bool HasEarlier => _earlier.Count > 0 && Stage is EditOpen or EditChosen;
+
+    /// <summary>A text of the person's own is kept that is not saved: it can be saved, or given up.</summary>
+    public bool HasOwn => _texts.Find(_item) is not null;
 
     /// <summary>What saving does besides: who is new in the text, and that it is seen to be edited.</summary>
     internal string Consequence => _writing.NewPeople(_began, _writing.Sent) switch
@@ -109,14 +114,48 @@ public sealed class CommentEdit
         (_from, _earlier) = (kept.Edit?.From ?? string.Empty, kept.Edit?.Earlier ?? []);
         _images.Take(kept.Images);
         Put(kept.Text, kept.People);
-        foreach (var text in new[] { _from, kept.Text }.Concat(_earlier.SelectMany(e => new[] { e.From, e.Text })))
+
+        // Not of what the person typed: an image that is only named there is still to be told.
+        foreach (var there in _earlier.Select(e => e.From).Prepend(_from))
         {
-            Knows(text);
+            _images.WasThere(there);
         }
     }
 
     /// <summary>The screen was closed: what was decided in it does not count any more, and the comment is read again.</summary>
     internal void Forget() => Stage = new EditBeingRead();
+
+    /// <summary>
+    /// Waits until the comment was read, and says why no image can come into its text now, a whole sentence; null when one can. Until then
+    /// the box is empty or has an older text: an image in it would look like the person's whole comment.
+    /// </summary>
+    internal async Task<string?> WhyNoImageAsync(CancellationToken calledOff)
+    {
+        while (Stage is EditBeingRead)
+        {
+            var read = _read;
+            if (read.Task.IsCompleted)
+            {
+                _read = read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+
+            if (Stage is EditBeingRead)
+            {
+                await read.Task.WaitAsync(calledOff);
+            }
+        }
+
+        return WhyNoImage;
+    }
+
+    /// <summary>The same as it is now.</summary>
+    internal string? WhyNoImage => Stage switch
+    {
+        EditOpen or EditChosen => null,
+        EditBeingRead or EditNotRead => "The comment has to be read first. Add it again when its text is there.",
+        EditOvertaken => "The comment was changed meanwhile. Decide about that first, and add it again.",
+        EditOver over => over.Reason,
+    };
 
     /// <summary>Reads the comment, when that is not done.</summary>
     /// <param name="readNames">Reads who the item's texts name, for a comment that names somebody not known yet.</param>
@@ -167,13 +206,14 @@ public sealed class CommentEdit
         finally
         {
             _isReading = false;
+            _read.TrySetResult();
         }
     }
 
     /// <summary>What was stored could only be read now. It comes into the box unless something else was typed there.</summary>
     internal void TakeLate()
     {
-        if (Stage is EditOpen && LineBreaks.AreSame(_writing.Sent, _from) && _texts.Find(_item) is not null)
+        if (Stage is EditOpen && EditRules.SaysTheSame(_writing.Sent, _from) && _texts.Find(_item) is not null)
         {
             var there = _began;
             TakeKept();
@@ -188,9 +228,9 @@ public sealed class CommentEdit
     // The comment says this, and what was kept of it, if anything, is in the box.
     private void Begin(string there)
     {
-        Knows(there);
+        _images.WasThere(there);
         var kept = _texts.Find(_item);
-        if (kept is null || LineBreaks.AreSame(there, Mine))
+        if (kept is null || EditRules.SaysTheSame(there, Mine))
         {
             if (kept is not null)
             {
@@ -212,10 +252,10 @@ public sealed class CommentEdit
         }
 
         _began = _from;
-        Stage = new EditOvertaken(there, "Your text from before is still here. Nothing was saved.");
+        Stage = new EditOvertaken(there, kept.MayHaveBeenSent
+            ? "Your text from before is still here. There was no clear answer when you saved it, so it may have been there before this one."
+            : "Your text from before is still here. Nothing was saved.");
     }
-
-    private void Knows(string text) => _images.IsThere(ImagePlaces.Others(text, []));
 
     private void Put(string text, IReadOnlyList<KeptPerson> people) =>
         _writing.Restore(text, [.. people.Select(p => new MentionRange(p.At, p.Name.Length + 1, p.Id, p.Name))]);
@@ -229,7 +269,7 @@ public sealed class CommentEdit
     internal void Keep()
     {
         var now = Now(_texts.Find(_item)?.MayHaveBeenSent == true);
-        var isNone = string.IsNullOrWhiteSpace(now.Text) || LineBreaks.AreSame(_writing.Sent, _from);
+        var isNone = string.IsNullOrWhiteSpace(now.Text) || EditRules.SaysTheSame(_writing.Sent, _from);
         _texts.Keep(_item, !isNone || (now.Images.Count > 0 && _earlier.Count == 0) ? now : now.Under);
     }
 
@@ -292,7 +332,7 @@ public sealed class CommentEdit
     private IReadOnlyList<EarlierText> WithMine(IReadOnlyList<EarlierText> others)
     {
         var text = _writing.Session.Draft.Text;
-        return string.IsNullOrWhiteSpace(text) || LineBreaks.AreSame(_writing.Sent, _from) ? others : [new EarlierText(text, _from) { People = People() }, .. others];
+        return string.IsNullOrWhiteSpace(text) || EditRules.SaysTheSame(_writing.Sent, _from) ? others : [new EarlierText(text, _from) { People = People() }, .. others];
     }
 
     // ---- Saving ----
@@ -309,9 +349,10 @@ public sealed class CommentEdit
         var wasSent = false;
         try
         {
-            var result = await SaveOnceAsync(upload, notStored, () => wasSent = true);
+            var result = await SaveOnceAsync(upload, notStored, wasUnsure, () => wasSent = true);
             wasSent &= result.Outcome == SendOutcome.MayHaveBeenSent;
-            return result;
+            return !wasUnsure || result.Outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile ? result
+                : result with { Text = $"{result.Text} {_earlierTry}" };
         }
         finally
         {
@@ -323,10 +364,10 @@ public sealed class CommentEdit
         }
     }
 
-    private async Task<SendResult> SaveOnceAsync(Func<Task<SendResult?>> upload, Func<SendResult> notStored, Action goesOut)
+    private async Task<SendResult> SaveOnceAsync(Func<Task<SendResult?>> upload, Func<SendResult> notStored, bool wasUnsure, Action goesOut)
     {
         // No image goes to Azure DevOps for a text that cannot be saved.
-        if (_images.NextToUpload is not null && await CheckAsync(_began) is EditStopped stopped)
+        if (_images.NextToUpload is not null && await CheckAsync(_began, wasUnsure) is EditStopped stopped)
         {
             return stopped.Result;
         }
@@ -343,7 +384,7 @@ public sealed class CommentEdit
         }
 
         var text = Mine;
-        switch (await CheckAsync(text))
+        switch (await CheckAsync(text, wasUnsure))
         {
             case EditStopped no:
                 return no.Result;
@@ -372,14 +413,14 @@ public sealed class CommentEdit
     }
 
     // The comment itself last.
-    private async Task<EditPass> CheckAsync(string text)
+    private async Task<EditPass> CheckAsync(string text, bool wasUnsure)
     {
         var item = await _comment.ReadItemAsync();
         return EditRules.Compare(item is TextFound ? await _comment.ReadAsync() : item, _began, text) switch
         {
             EditCanGo can => can,
             EditIsThere there => there,
-            EditIsBehind behind => Stop(new EditOvertaken(behind.Theirs, "Your text is still here. Nothing was saved."), _overtaken),
+            EditIsBehind behind => Stop(new EditOvertaken(behind.Theirs, $"Your text is still here. {(wasUnsure ? $"This time nothing was sent. {_earlierTry}" : "Nothing was saved.")}"), _overtaken),
             TextGone gone => Stop(new EditOver(gone.Reason), new SendResult(SendOutcome.ChangedMeanwhile, gone.Reason)),
             TextLocked locked => Stop(new EditOver(locked.Reason), new SendResult(SendOutcome.ChangedMeanwhile, locked.Reason)),
             TextNotRead unread => new EditStopped(NotRead(_comment.TroubleOf(unread))),
@@ -434,6 +475,8 @@ public sealed class CommentEdit
 
     private static readonly EditNote _noAnswer = new(
         "There was no clear answer", "Azure DevOps still has the old text. Yours was not sent again: it may arrive late, or Save sends it.");
+
+    private const string _earlierTry = "There was no clear answer to an earlier try, which may have arrived.";
 
     private static readonly SendResult _overtaken = new(SendOutcome.ChangedMeanwhile, "The comment was changed meanwhile.");
 }

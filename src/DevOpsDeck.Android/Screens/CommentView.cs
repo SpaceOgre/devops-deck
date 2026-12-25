@@ -119,7 +119,6 @@ internal sealed partial class CommentView : ScreenView
         }
 
         _box.IsReadOnly = _page.IsSending || !CanType;
-        _looksAtTheirs &= _page.Edit?.Stage is EditOvertaken;
         var unsure = _page.MayHaveBeenSent;
         List<Control> parts = [Part("title", [TitleWords], () => Ui.Text(TitleWords, colour: "Text.Secondary"))];
 
@@ -134,7 +133,7 @@ internal sealed partial class CommentView : ScreenView
 
         if (_page.Edit is { Stage: var stage })
         {
-            if (_looksAtTheirs && stage is EditOvertaken { Theirs: var theirs })
+            if (_page.LooksAtTheirs && stage is EditOvertaken { Theirs: var theirs })
             {
                 parts.AddRange(Theirs(theirs));
                 Fill(_body, parts);
@@ -175,6 +174,11 @@ internal sealed partial class CommentView : ScreenView
         else if (_page.TakesImages && CanType)
         {
             AddImages(parts);
+        }
+        else if (_page.Images.Refusal is { } refusal)
+        {
+            // It was chosen for a comment that turned out not to take it.
+            AddRefusal(refusal, parts);
         }
 
         // With one before it that may have been sent there is one box, which says both.
@@ -218,6 +222,7 @@ internal sealed partial class CommentView : ScreenView
                 AddEditEnd(edit, parts);
                 if (!CanType || edit.Stage is EditOvertaken)
                 {
+                    AddRemove(edit, parts);
                     Fill(_body, parts);
                     Shorten();
                     return;
@@ -230,6 +235,10 @@ internal sealed partial class CommentView : ScreenView
             }
 
             parts.Add(Part("send", [_page.IsSending, _page.CanSend], () => Ui.Primary(SendWords, Send, _page.CanSend)));
+            if (_page.Edit is { } change)
+            {
+                AddRemove(change, parts);
+            }
         }
 
         Fill(_body, parts);
@@ -246,7 +255,7 @@ internal sealed partial class CommentView : ScreenView
 
         if (images.Refusal is { } refusal)
         {
-            parts.Add(Part("refusal", [refusal], () => Box("The image was not added", refusal, "Failed")));
+            AddRefusal(refusal, parts);
         }
 
         if (images.Missing is { } missing)
@@ -281,7 +290,7 @@ internal sealed partial class CommentView : ScreenView
             parts.Add(Part("full", [full], () => Ui.Small(full, "Text.Secondary")));
         }
 
-        var isOn = !_page.IsSending && !images.TakesNoMore;
+        var isOn = _page.CanAddImage;
         parts.Add(Part("add image", [isOn], () =>
         {
             var add = Ui.Secondary("Add image", AddImage, isOn ? "Text.Primary" : "Text.Muted", "Icon.FileImage");
@@ -290,6 +299,9 @@ internal sealed partial class CommentView : ScreenView
             return add;
         }));
     }
+
+    private void AddRefusal(string refusal, List<Control> parts) =>
+        parts.Add(Part("refusal", [refusal], () => Box("The image was not added", refusal, "Failed")));
 
     private void AddImage()
     {
