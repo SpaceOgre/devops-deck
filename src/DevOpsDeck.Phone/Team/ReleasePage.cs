@@ -9,11 +9,11 @@ using DevOpsDeck.Phone.WorkItems;
 
 namespace DevOpsDeck.Phone.Team;
 
-/// <summary>A run of the version that waits for my approval, which is given in the browser.</summary>
+/// <summary>An approval of the version that waits for me.</summary>
 /// <param name="Place">Where it would be deployed.</param>
-/// <param name="Run">The run's page.</param>
-/// <param name="Since">Since when the approval waits, or null.</param>
-public sealed record ReleaseWait(string Place, Uri Run, DateTimeOffset? Since);
+/// <param name="Approval">The approval's id, for its page.</param>
+/// <param name="Since">Since when it waits, or null.</param>
+public sealed record ReleaseWait(string Place, Guid Approval, DateTimeOffset? Since);
 
 /// <summary>What became of the version in an environment, or on one app of it.</summary>
 /// <param name="Environment">The environment.</param>
@@ -101,12 +101,10 @@ public sealed class ReleasePage
     public IReadOnlyList<ReleaseWait> MyWaits => Entry is not { } entry ? [] :
     [
         .. ReleaseAttention.Waiting(entry.Cells)
-            .Where(r => WhoseIs(r.Deployment.Deployment) == ApprovalWaitsFor.Me)
-            .GroupBy(r => r.Deployment.Deployment.RunId)
-            .Select(g => new ReleaseWait(
-                WordText.Join([.. g.Select(r => r.Place).Distinct()]),
-                PipelineRunAddress.Url(_releases.Connection, g.Key),
-                g.SelectMany(r => ApprovalsOf(r.Deployment.Deployment)).Select(a => _releases.Deployments?.WaitsSince(a)).Min())),
+            .SelectMany(r => ApprovalsOf(r.Deployment.Deployment).Select(a => (r.Place, Approval: a)))
+            .Where(w => _releases.Deployments?.WhoseIs(w.Approval) == ApprovalWaitsFor.Me)
+            .GroupBy(w => w.Approval)
+            .Select(g => new ReleaseWait(WordText.Join([.. g.Select(w => w.Place).Distinct()]), g.Key, _releases.Deployments?.WaitsSince(g.Key))),
     ];
 
     /// <summary>What became of it in each environment; empty while that is not known.</summary>

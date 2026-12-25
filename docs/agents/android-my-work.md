@@ -19,6 +19,7 @@ It asks for nothing that the lists and [the runs](android.md#what-my-work-has-of
   line in the whole list (`MyWork.OnlySoMany`). So at the 10 failed runs and the 25 approvals that are read, when the
   project's approvals were cut, and when some of your pull requests were not checked (only the newest 50 have their checks
   read), which a line under the heading says.
+- **An approval** opens [its page](android-writing.md#an-answer-to-an-approval), and is gone from the list once it is answered.
 - **What is not known** stands right under the heading: approvals or failed runs that could not be read (`MyRuns.Missing`).
 - **Stuck** (`PullRequestRow.Stop`): yours, active, not a draft, and the first of: merge conflicts, a failed required check,
   an expired required check, rejected, waiting for the author. A failed optional check alone, or waiting for others, is not

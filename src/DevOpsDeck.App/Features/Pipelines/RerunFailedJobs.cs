@@ -47,19 +47,9 @@ public static class RerunFailedJobs
         ArgumentNullException.ThrowIfNull(run);
         return DeployPipelines.Of(connection.Profile.Deployments).Contains(run.PipelineId)
             && (!run.SourceBranch.StartsWith("refs/pull/", StringComparison.OrdinalIgnoreCase)
-                || StagesThatRunAgain(run.Stages ?? []).Any(s => !PipelineRunRules.IsImplicitStage(s.RefName)
+                || PipelineRunRules.StagesThatRunAgain(run.Stages ?? []).Any(s => !PipelineRunRules.IsImplicitStage(s.RefName)
                     && connection.Profile.Targets.Any(t => t.Pipelines.Contains(run.PipelineId)
                         && string.Equals(t.Stage, s.RefName, StringComparison.OrdinalIgnoreCase))));
-    }
-
-    /// <summary>
-    /// The stages a rerun of the failed ones may run: the first failed stage and every one after it (Azure DevOps runs what
-    /// depends on a stage again, and the timeline does not say what does).
-    /// </summary>
-    public static IEnumerable<StageSnapshot> StagesThatRunAgain(IReadOnlyList<StageSnapshot> stages)
-    {
-        ArgumentNullException.ThrowIfNull(stages);
-        return stages.OrderBy(s => s.Order).SkipWhile(s => s.Result != StageResult.Failed);
     }
 
     /// <summary>The dialog for <paramref name="run"/>.</summary>

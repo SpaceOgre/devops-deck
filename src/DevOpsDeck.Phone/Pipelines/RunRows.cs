@@ -32,7 +32,7 @@ public sealed record RunRow(
     }
 }
 
-/// <summary>An approval that waits for me, in My work. It can be looked at here and answered only in the browser.</summary>
+/// <summary>An approval that waits for me, in My work. A tap opens its page (<see cref="ApprovalPage"/>).</summary>
 /// <param name="Id">The approval's id.</param>
 /// <param name="RunId">The run that waits, or null when that is not known.</param>
 /// <param name="Title">What is deployed where: <c>orders-api Deploy to Test, v2.8.0</c>.</param>

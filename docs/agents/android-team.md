@@ -1,6 +1,6 @@
 # The phone app's team profile, deployments and releases
 
-What a team profile adds to the phone app: two more tabs in Pipelines, and a page for a version. They only read. Read
+What a team profile adds to the phone app: two more tabs in Pipelines, and a page for a version. They only read; an approval of mine is answered on [its own page](android-writing.md#an-answer-to-an-approval), which takes the targets from here. Read
 [android.md](android.md) first; its rules, [locks](android-writing.md#what-leaves-the-phone) and [requests per screen](android.md#what-a-screen-reads) hold here too.
 
 ## The team profile
@@ -52,9 +52,9 @@ request build has every deploy stage pending, and would be "queued" for producti
   says it also of what the phone kept, until the first read is in.
 - **Pulling down** always reads everything: while another read runs, which may ask for the approvals alone, it waits for that
   one (`ReadTurn`).
-- **A version** (`ReleasePage`): what needs attention, each environment, and its work items. "Open in browser to approve"
-  opens the run, one button for each run that waits for me. "Waiting for 2h" counts from the approval, and is left out
-  when that is not known. No button starts or answers anything.
+- **A version** (`ReleasePage`): what needs attention, each environment, and its work items. "Look at it and answer"
+  opens the approval, one button for each that waits for me. "Waiting for 2h" counts from the approval, and is left out
+  when that is not known. No button here starts or answers anything.
 - **Its work items** stand under those of the team's own backlog level, as on the desktop. The levels are kept for each
   connection, so `KnowLevelsAsync` takes them from the other screens' one, which reads them when none has. When that fails they
   are grouped by the standard types, and again at the next return.

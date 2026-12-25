@@ -28,6 +28,8 @@ public static class PhoneWrites
         // No project is in its address: the client reads which one the work item is in, and sends nothing to another's.
         new(new("WorkItemsClient.UpdateAsync", "PATCH", "_apis/wit/workitems/{n}", "a work item's state, and nothing else of it"),
             "api-version=7.1", AdoHttp.JsonPatchMediaType, IsStateChange),
+        new(new("ApprovalsClient.UpdateAsync", "PATCH", "{name}/_apis/pipelines/approvals", "the answer to one approval that waits for the person"),
+            "api-version=7.1", "application/json", IsAnswer),
     ];
 
     /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
@@ -89,6 +91,18 @@ public static class PhoneWrites
         && number > 0
         && IsOperation(body[1], "add", $"/fields/{WorkItem.StateField}")
         && IsText(body[1].GetProperty("value"));
+
+    // One approval, approved or rejected. Azure DevOps takes several in one request, and has a property that gives an approval to
+    // somebody else: neither ever leaves the phone. That it is the one that was shown is the permit's to say.
+    private static bool IsAnswer(JsonElement body) =>
+        body.ValueKind == JsonValueKind.Array
+        && body.GetArrayLength() == 1
+        && (Has(body[0], "approvalId", "status") || Has(body[0], "approvalId", "status", "comment") && IsText(body[0].GetProperty("comment")))
+        && body[0].GetProperty("approvalId") is { ValueKind: JsonValueKind.String } id
+        && Guid.TryParseExact(id.GetString(), "D", out var approval)
+        && approval != Guid.Empty
+        && body[0].GetProperty("status") is { ValueKind: JsonValueKind.String } status
+        && (status.ValueEquals("approved") || status.ValueEquals("rejected"));
 
     private static bool IsOperation(JsonElement operation, string op, string path) =>
         Has(operation, "op", "path", "value") && operation.GetProperty("op").ValueEquals(op) && operation.GetProperty("path").ValueEquals(path);

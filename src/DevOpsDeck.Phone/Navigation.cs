@@ -32,6 +32,12 @@ public enum CommentOn
 {
     WorkItem,
     PullRequest,
+
+    /// <summary>The approval of a deployment, which has a box on its own sheet and no screen (<see cref="ApprovalAskSheet"/>).</summary>
+    Approving,
+
+    /// <summary>Its rejection: another text, so that what was written against a deployment never goes with a yes.</summary>
+    Rejecting,
 }
 
 /// <summary>
@@ -62,6 +68,7 @@ public enum CommentOn
 [JsonDerivedType(typeof(MyListScreen), "myList")]
 [JsonDerivedType(typeof(CommentScreen), "comment")]
 [JsonDerivedType(typeof(WriteRefusedSheet), "writeRefused")]
+[JsonDerivedType(typeof(ApprovalScreen), "approval")]
 public abstract record Screen
 {
     /// <summary>It comes up from the bottom over the screen under it, which stays in sight.</summary>
@@ -99,6 +106,13 @@ public sealed record WriteRefusedSheet : Screen
     public override bool IsSheet => true;
 }
 
+/// <summary>Azure DevOps refused the answer to an approval: what the token needs for one, and the browser for this one.</summary>
+/// <param name="Id">The approval's id.</param>
+public sealed record ApprovalRefusedSheet(Guid Id) : Screen
+{
+    public override bool IsSheet => true;
+}
+
 /// <summary>The choice of another state for a work item. Never saved: a tap opens it.</summary>
 public sealed record StateSheet(int Id) : Screen
 {
@@ -110,6 +124,19 @@ public sealed record StateSheet(int Id) : Screen
 /// (<see cref="Writing.StateChanges.Asking"/>). Never saved: after a restart nobody has just tapped anything.
 /// </summary>
 public sealed record StateAskSheet(Writing.StateMove Move) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>An approval that waits, or waited, with what is known of it. Whether it can be answered is read each time it is shown.</summary>
+/// <param name="Id">The approval's id.</param>
+public sealed record ApprovalScreen(Guid Id) : Screen;
+
+/// <summary>
+/// The question before an approval is answered: of this answer and no other. It is asked for as long as this is open
+/// (<see cref="Writing.ApprovalAnswers.Asking"/>). Never saved: after a restart nobody has just tapped anything.
+/// </summary>
+public sealed record ApprovalAskSheet(Writing.AnswerQuestion Question) : Screen
 {
     public override bool IsSheet => true;
 }
@@ -418,7 +445,7 @@ public sealed class Navigation
     }
 
     /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun.</summary>
-    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet))], NavigationJsonContext.Default.ListScreen);
+    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet))], NavigationJsonContext.Default.ListScreen);
 
     /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
     public void Restore(string? saved)

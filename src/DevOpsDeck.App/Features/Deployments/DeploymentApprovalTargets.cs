@@ -157,19 +157,7 @@ public sealed class DeploymentApprovalTargets : IApprovalTargetsLease
             return null;
         }
 
-        if (TargetsOf(approval.Id).Count > 0)
-        {
-            return DeployGuards.ApprovalGuardOf(lists.Targets, approval.Id, list, _connection.Profile);
-        }
-
-        // A deploy pipeline's approval that no target waits for: where it deploys and what it replaces is not known, whatever
-        // its resource is called. As a rerun: the stage's name, or the pipeline's for the stage that is never shown.
-        return approval.Run is { } run && Covers(run.PipelineId)
-            ? new ApprovalGuard(
-                approval.IsAtImplicitStage || approval.Stage is null ? approval.Pipeline : approval.Stage,
-                "None of the profile's deploy targets waits for this approval, so what it replaces is not known. It may put an older version back.",
-                approval.IsAtImplicitStage || approval.Stage is null ? "pipeline" : "stage")
-            : null;
+        return ApprovalTargetRules.GuardOf(approval, lists.Targets, list, _connection.Profile);
     }
 
     // While nothing is needed nothing is judged: that is not read, so no approval of theirs is answered on it.
@@ -192,27 +180,12 @@ public sealed class DeploymentApprovalTargets : IApprovalTargetsLease
 
     // A pending approval of a deploy pipeline that no target waits for: the targets may have been read before it came.
     private bool IsUnmatched(ApprovalSnapshot approval) =>
-        approval.Status == ApproverStatus.Pending && approval.Run is { } run && Covers(run.PipelineId) && TargetsOf(approval.Id).Count == 0;
+        ApprovalTargetRules.IsUnmatched(approval, _lease?.Value.Targets ?? [], _connection.Profile);
 
-    public bool Covers(int pipelineId) => _connection.Profile.Targets.Any(t => t.Pipelines.Contains(pipelineId));
+    public bool Covers(int pipelineId) => ApprovalTargetRules.Covers(_connection.Profile, pipelineId);
 
     public IReadOnlyList<ApprovalTarget> TargetsOf(Guid approvalId) =>
-    [
-        .. (_lease?.Value.Targets ?? [])
-            .Where(t => t.Deployments.Any(d => d.WaitsFor(approvalId)))
-            .Select(t => Target(t, t.Deployments.First(d => d.WaitsFor(approvalId)))),
-    ];
-
-    private ApprovalTarget Target(TargetDeployments target, Deployment waiting) => new(target.Target.App, target.Target.Environment)
-    {
-        Now = target.Current is { } now ? new ApprovalVersion(now.Label, now.Version is not null, now.Time) : null,
-        LastKnown = target.LastKnown is { } last ? new ApprovalVersion(last.Label, last.Version is not null, last.Time) : null,
-        Comes = new ApprovalVersion(waiting.Label, waiting.Version is not null),
-        Change = DeployGuards.ChangeOf(waiting, target),
-        PartsNote = waiting.PartsNote,
-        HasContents = _connection.Profile.Versioning is { } versioning
-            && string.Equals(target.Target.App, versioning.Repository, StringComparison.OrdinalIgnoreCase),
-    };
+        ApprovalTargetRules.TargetsOf(approvalId, _lease?.Value.Targets ?? [], _connection.Profile);
 
     public Task WhenReadAsync() => _lease?.Value.Source.FirstLoad ?? Task.CompletedTask;
 

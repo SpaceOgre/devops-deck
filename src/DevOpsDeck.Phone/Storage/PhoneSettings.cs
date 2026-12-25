@@ -26,6 +26,12 @@ public sealed record PhoneSettings
 
     /// <summary>Keep the lists between two starts (<see cref="ListStore"/>).</summary>
     public bool RememberLists { get; init; } = true;
+
+    /// <summary>
+    /// Everything was to be removed while an answer to an approval was on its way, and nobody has heard what became of it. With a
+    /// connection the removing is not done yet: the next start does it. Without one it is said, until the phone is connected again.
+    /// </summary>
+    public bool LeftUnheard { get; init; }
 }
 
 public enum SettingsState

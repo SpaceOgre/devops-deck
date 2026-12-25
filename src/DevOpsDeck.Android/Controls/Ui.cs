@@ -169,15 +169,16 @@ internal static class Ui
     }
 
     /// <summary>The one thing a screen is for, at its bottom.</summary>
-    internal static Button Primary(string text, Action run, bool isEnabled = true, string? icon = null)
+    internal static Button Primary(string text, Action run, bool isEnabled = true, string? icon = null, bool isDanger = false)
     {
         // The colour is on the content: the theme's own pressed colour would be behind white words.
-        var words = Text(text, colour: isEnabled ? "Text.OnAccent" : "Text.Muted", bold: true);
+        var on = !isEnabled ? "Text.Muted" : isDanger ? "Text.OnDanger" : "Text.OnAccent";
+        var words = Text(text, colour: on, bold: true);
         Control content = words;
         if (icon is not null)
         {
             // Beside each other, and the words on more lines in the largest text.
-            var sign = Icon(icon, Sizes.ButtonIcon, isEnabled ? "Text.OnAccent" : "Text.Muted");
+            var sign = Icon(icon, Sizes.ButtonIcon, on);
             words.VerticalAlignment = VerticalAlignment.Center;
             content = Beside(sign, words);
             sign.VerticalAlignment = VerticalAlignment.Center;
@@ -186,7 +187,7 @@ internal static class Ui
 
         content.HorizontalAlignment = HorizontalAlignment.Center;
         var shape = new Border { Child = content, CornerRadius = new CornerRadius(Sizes.Radius), MinHeight = Sizes.Touch, Padding = new Thickness(Sizes.IconGap, Sizes.Gap) }
-            .Token(Border.BackgroundProperty, isEnabled ? "Accent" : "Surface.Pressed");
+            .Token(Border.BackgroundProperty, !isEnabled ? "Surface.Pressed" : isDanger ? "Danger" : "Accent");
         var button = Framed(shape, run, text);
         button.IsEnabled = isEnabled;
         button.Padding = default;

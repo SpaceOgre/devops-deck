@@ -50,6 +50,8 @@ internal static class Sizes
 
     /// <summary>The dot of an environment's own colour.</summary>
     internal const double Dot = 8;
+    /// <summary>The least width of a fact's name, so that the facts under each other start at one line.</summary>
+    internal const double FactName = 88;
     internal const double Radius = 8;
     internal const double SmallRadius = 5;
 

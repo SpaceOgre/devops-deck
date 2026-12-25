@@ -52,6 +52,13 @@ public sealed record DeploymentList(
     /// </summary>
     public IReadOnlyList<string>? Missed { get; init; }
 
+    /// <summary>
+    /// A part of this read failed and was left out (the unfinished runs, the pending approvals, runs by id, a redeploy's source):
+    /// a page shows what there is, and the phone answers no approval on it. A run's own failure is <see cref="DeployRunSnapshot.TimelineError"/>.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsPartial { get; init; }
+
     /// <summary>No target, or no run found.</summary>
     public static DeploymentList Empty { get; } = new([], [], CurrentVersion);
 

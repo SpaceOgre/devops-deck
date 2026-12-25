@@ -4,6 +4,9 @@ The approvals that wait for me on home, and those that wait for others on the De
 or stops a deployment, so read the whole guide before a change. The root [AGENTS.md](../../AGENTS.md) rules apply:
 read it first.
 
+The rules are in Core, shared with the phone app; its own page, its question and its prompt are in
+[Writing on the phone](android-writing.md#an-answer-to-an-approval). A change to a rule here changes both.
+
 It is in `Features/Pipelines/`, not a slice of its own: an approval is a stage of a run that waits. Its public
 contract is `ApprovalPanel`, `ApprovalSections` (home), `ApprovalGroups` (the Deployments page), `ApprovalRow`,
 `ApprovalDetailView`, `ApprovalKeyboard` and `IApprovalPage`.
@@ -26,7 +29,7 @@ contract is `ApprovalPanel`, `ApprovalSections` (home), `ApprovalGroups` (the De
 
 - One, **mine or for others**, is answered only when its run, stage, resource and newer-run verdict come from a successful read **of
   the latest refresh in this session** (`ApprovalSnapshot.Details`, `ApprovalSnapshot.ResourceRead`). Else Approve and
-  Reject are off everywhere (`AnswerApproval.Check`: buttons, keys, palette and `--action` alike), with the reason.
+  Reject are off everywhere (`ApprovalAnswerRules.Check`: buttons, keys, palette and `--action` alike), with the reason.
 - A part that failed counts as not read. A failed refresh takes all of them back. **The cache never counts as read**:
   those marks are not cached.
 - With deploy targets, their verdict must be from this session too, for an approval of a pipeline they cover
@@ -59,7 +62,7 @@ then the newest.
 
 ## Older, or not known, on production
 
-`ApproveDeployment.TakesBack`, from `IApprovalTargets.GuardOf`. The guards of every way to deploy are in one table:
+`ApprovalAnswerRules.TakesBack`, from `IApprovalTargets.GuardOf`. The guards of every way to deploy are in one table:
 [Every way to production](ways-to-deploy.md#every-way-to-production).
 
 - When approving puts an older version over what a production environment runs or is being given, **or the two cannot be
@@ -162,7 +165,7 @@ button reads it, and what could not be read says so.
 - **A field**: `ApprovalSnapshot` (cached, `ApprovalsJsonContext`), `LoadApprovals.Map`, `ApprovalRowViewModel`,
   `ApprovalRow` and `ApprovalTwoLineRow`, the pane, the fixtures.
 - **Whose it is, or newer run**: `ApprovalRules`, `ApprovalRulesTests`.
-- **An answer**: `AnswerApproval`, its action's file, `ApprovalTests`, `AnsweredApprovalsTests`.
+- **An answer**: `ApprovalAnswerRules`, `ApprovalTargetRules`, `AnswerApproval`, its action's file, `ApprovalTests`, `AnsweredApprovalsTests`.
 - **What the pane says first**: `ApprovalAttention`, `ApprovalPaneTopTests`; its layout: `ApprovalPaneViewTests`.
 - **Fixtures**: a131 is mine; a130 mine through a group, with a newer run; a132, a115 (I may answer it) and a129 are
   others'. Each is also answered by id where a test or a side tab needs it.
