@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 
 namespace DevOpsDeck.App.Shell;
@@ -9,17 +10,18 @@ namespace DevOpsDeck.App.Shell;
 /// </summary>
 /// <param name="shell">The window.</param>
 /// <param name="registry">The slices' pages and kinds.</param>
-/// <param name="opened">A page's view model when it was opened, else null.</param>
-internal sealed class ItemListPages(MainWindowViewModel shell, FeatureRegistry registry, Func<string, object?> opened)
+/// <param name="opened">A page's view model when it was opened (for the item's project, where it shows one at a time), else null.</param>
+internal sealed class ItemListPages(MainWindowViewModel shell, FeatureRegistry registry, Func<PageDefinition, ActiveConnection, object?> opened)
 {
     /// <summary>The page that lists <paramref name="item"/> now, or null.</summary>
     public ItemListPage? Find(ItemRef item) =>
         registry.Pages.FirstOrDefault(p => p.ListsKinds.Contains(item.Kind)) is { } page
-        && registry.IsAvailable(page, shell.Services.Connection.Primary)
-        && opened(page.Key) is IItemListPage list && list.Lists(item)
+        && shell.Services.Connection.Of(item) is { } project
+        && registry.IsAvailable(page, project)
+        && opened(page, project) is IItemListPage list && list.Lists(item)
             ? new ItemListPage(page.Title, () =>
             {
-                shell.NavigateTo(page.Key);
+                shell.NavigateTo(page.Key, project);
                 if (list.SelectItem(item))
                 {
                     shell.Panes.FocusRows();

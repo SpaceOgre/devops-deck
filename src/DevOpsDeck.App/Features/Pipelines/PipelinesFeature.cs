@@ -2,6 +2,7 @@ using System.Globalization;
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Features.Pipelines.Library;
 using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
@@ -44,14 +45,14 @@ public static class PipelinesFeature
     public const string ApprovalItemKind = "approval";
 
     /// <summary>
-    /// Whether the deploy approvals are left out, because Azure DevOps refused them and the user does not show home's block
+    /// Whether the deploy approvals of <paramref name="project"/> are left out, because Azure DevOps refused them and the user does not show home's block
     /// of them anyway: no page then reads them.
     /// </summary>
-    public static bool AreApprovalsLeftOut(AppSettings settings) =>
-        AccessSettings.Of(settings).LeavesOut(AccessSettings.BlockKey(HomeBlocks.Approvals), AccessArea.Approvals);
+    public static bool AreApprovalsLeftOut(AppSettings settings, ProjectKey project) =>
+        AccessSettings.Of(settings, project).LeavesOut(AccessSettings.BlockKey(HomeBlocks.Approvals), AccessArea.Approvals);
 
-    /// <summary>Whether the Library is left out, because Azure DevOps refused the variable groups or the token has no scope for them.</summary>
-    public static bool IsLibraryLeftOut(AppSettings settings) => AccessSettings.Of(settings).IsRefused(AccessArea.Library);
+    /// <summary>Whether the Library of <paramref name="project"/> is left out, because Azure DevOps refused the variable groups or the token has no scope for them.</summary>
+    public static bool IsLibraryLeftOut(AppSettings settings, ProjectKey project) => AccessSettings.Of(settings, project).IsRefused(AccessArea.Library);
 
     public static void Register(ShellBuilder shell)
     {
@@ -61,9 +62,10 @@ public static class PipelinesFeature
             "Pipelines",
             KindIcons.Pipelines,
             RailPlacement.Top,
-            context => new PipelinesViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
+            context => new PipelinesViewModel(context.RequireConnection(), context.Services, context.Panes))
         {
             RequiresConnection = true,
+            IsOfOneProject = true,
             ListsKinds = [RunItemKind],
             Area = AccessArea.Runs,
         });

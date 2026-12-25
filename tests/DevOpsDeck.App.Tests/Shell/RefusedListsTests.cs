@@ -133,10 +133,10 @@ public class RefusedListsTests
         page.OnShown();
         await Assert.That(page.Approvals).IsNull();
 
-        test.Services.Access.ShowAnyway(AccessSettings.PageKey(DeploymentsFeature.PageKey), shown: true);
-        test.Services.Access.ShowAnyway(AccessSettings.BlockKey(HomeBlocks.Approvals), shown: true);
+        test.Services.Access.ShowAnyway(test.Services.Connection.Primary!.Key, AccessSettings.PageKey(DeploymentsFeature.PageKey), shown: true);
+        test.Services.Access.ShowAnyway(test.Services.Connection.Primary!.Key, AccessSettings.BlockKey(HomeBlocks.Approvals), shown: true);
         await Assert.That(page.Approvals).IsNotNull();
-        await Assert.That(DeploymentsFeature.IsLeftOut(test.Services.Settings.Current)).IsFalse();
+        await Assert.That(DeploymentsFeature.IsLeftOut(test.Services.Settings.Current, test.Services.Connection.Primary!.Key)).IsFalse();
         await test.Sync.WhenSettledAsync();
         await Assert.That(page.Approvals!.Error).IsNotNull();
     }

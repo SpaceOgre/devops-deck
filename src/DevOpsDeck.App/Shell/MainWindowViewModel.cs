@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Logging;
@@ -24,7 +25,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     public const string SettingsPage = "settings";
 
     private readonly FeatureRegistry _registry;
-    private readonly Dictionary<string, object> _pageViewModels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly OpenPages _open = new();
+    private readonly ProjectPages _projects;
     private readonly FeatureContext _context;
     private readonly ShellActions _actions;
     private readonly ItemRefusals _refusals;
@@ -34,8 +36,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     private string? _settingsReturnPage;
     private Pane _settingsReturnPane;
 
-    // What each cached view model was built from (PageDefinition.Shape).
-    private readonly Dictionary<string, string> _shapes = new(StringComparer.OrdinalIgnoreCase);
+    // The project of the pages that show one at a time.
+    private ActiveConnection? Project => Services.Shown.Connection;
 
     /// <inheritdoc />
     public bool CanBack => BackTarget() is not null;
@@ -49,9 +51,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             return null;
         }
 
-        if (!FeatureRegistry.IsShownIn(page, Services.Settings.Current))
+        if (!FeatureRegistry.IsShownIn(page, Services.Settings.Current, Project))
         {
-            page = _registry.StartPage(Services.Connection.Primary) is { } start ? _registry.FindPage(start) : null;
+            page = _registry.StartPage(Project) is { } start ? _registry.FindPage(start) : null;
             if (page is null || string.Equals(page.Key, SettingsPage, StringComparison.OrdinalIgnoreCase))
             {
                 return null;
@@ -89,10 +91,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 
         _refusals = new ItemRefusals(registry, services);
         _actions = new ShellActions(this, registry);
-        _commands = new ShellCommands(this, registry, _context, _recent, _visited, exit);
-        Exits = new ExitGuard(this, () => _pageViewModels.Values, services);
+        _projects = new ProjectPages(this, registry);
+        _commands = new ShellCommands(this, registry, _projects, _context, _recent, _visited, exit);
+        Exits = new ExitGuard(this, () => _open.ViewModels, services);
         services.Access.IsHeld = () => services.Actions.IsBusy || services.Drafts.Any(d => d.Unsent is not null)
-            || _pageViewModels.Values.OfType<IHoldsSend>().Any(p => p.HasUnsent);
+            || _open.ViewModels.OfType<IHoldsSend>().Any(p => p.HasUnsent);
         Exits.PropertyChanged += (_, e) => OnPropertyChanged(e);
 
         // Pages hand it to their panels, so a link in a detail pane opens beside.
@@ -103,7 +106,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             [.. registry.ItemKinds.Select(k => k.Keys).OfType<KeyKind>()]);
         SidePane.TabClosed += (_, tab) => _recent.Closed(tab);
         SidePane.Main.PageTitle = () => CurrentPageKey is { } key ? registry.FindPage(key)?.Title : null;
-        SidePane.Main.ListPageOf = new ItemListPages(this, registry, key => _pageViewModels.GetValueOrDefault(key)).Find;
+        SidePane.Main.ListPageOf = new ItemListPages(this, registry, _open.Find).Find;
         SidePane.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SidePaneViewModel.HasTabs))
@@ -137,13 +140,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         services.Connection.Changed += OnConnectionChanged;
         services.Connection.ProjectsChanged += (_, removed) =>
         {
+            Services.Shown.Forget();
             if (removed is not null)
             {
                 RemovedProjects.Close(this, _recent);
+                Leave(page => page.Project == removed.Key);
             }
+
+            FollowProjects();
         };
         services.Settings.Changed += OnSettingsChanged;
-        BuildRail();
+        FollowProjects();
     }
 
     public static string AppName => AppVersion.AppName;
@@ -213,8 +220,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     {
         // The saved connection is loaded after the window's view model is built and raises no Changed, so the rail
         // built in the constructor would lack the pages only that connection has (Deployments).
-        BuildRail();
-        var key = requested is not null && _registry.FindPage(requested) is { } page && IsAvailable(page) ? requested : _registry.StartPage(Services.Connection.Primary) ?? HomePage;
+        FollowProjects();
+        var key = requested is not null && _registry.FindPage(requested) is { } page && IsAvailable(page) ? requested : _registry.StartPage(Project) ?? HomePage;
         Show(key, byUser: false);
         Notifications.Start();
     }
@@ -226,6 +233,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     /// </summary>
     [RelayCommand]
     public void NavigateTo(string pageKey) => Show(pageKey, byUser: true);
+
+    /// <summary>Shows a page as <see cref="NavigateTo(string)"/> does, for <paramref name="project"/> where it shows one at a time.</summary>
+    public void NavigateTo(string pageKey, ActiveConnection project)
+    {
+        if (_registry.FindPage(pageKey) is { IsOfOneProject: true })
+        {
+            Services.Shown.Show(project);
+        }
+
+        NavigateTo(pageKey);
+    }
 
     /// <summary>Returns from Settings to the page it was opened from, if still available.</summary>
     [RelayCommand]
@@ -254,7 +272,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             ?? throw new ArgumentException($"No page named '{pageKey}' is registered.", nameof(pageKey));
         if (!IsAvailable(page))
         {
-            if (_registry.StartPage(Services.Connection.Primary) is not { } start || _registry.FindPage(start) is not { } other
+            if (_registry.StartPage(Project) is not { } start || _registry.FindPage(start) is not { } other
                 || ReferenceEquals(other, page))
             {
                 return;
@@ -268,7 +286,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             page = connect;
         }
 
-        var stays = string.Equals(CurrentPageKey, page.Key, StringComparison.OrdinalIgnoreCase);
+        // The same page for another project is another view model.
+        var stays = CurrentPage is { } current && ReferenceEquals(current, _open.Find(page, Project));
 
         // A page is always shown in the normal layout, also the one an item had the main area of.
         SidePane.Main.Leave(show: stays);
@@ -289,12 +308,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         }
 
         (CurrentPage as IPageLifecycle)?.OnHidden();
-        if (!_pageViewModels.TryGetValue(page.Key, out var viewModel))
-        {
-            viewModel = page.CreateViewModel(_context);
-            _pageViewModels[page.Key] = viewModel;
-            _shapes[page.Key] = page.Shape?.Invoke(Services.Settings.Current) ?? string.Empty;
-        }
+        var viewModel = _open.Open(page, _context);
 
         // A page without a list (Settings) is all detail pane: the focus starts there. A page whose views differ in that
         // (the Sprints page's Plan) says so as it changes.
@@ -345,50 +359,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     }
 
     /// <inheritdoc />
-    public bool ShowSummary(NotificationFeed feed, Guid? project = null)
-    {
-        ArgumentNullException.ThrowIfNull(feed);
-        var settings = Services.Settings.Current;
-        var connection = Services.Connection.Primary;
-        var of = project is null ? connection : Services.Connection.Projects.FirstOrDefault(p => p.ProjectId == project);
-        if (of is null && connection is not null)
-        {
-            Panes.Notice = "Cannot open the summary: its project is no longer one the app works with.";
-            return false;
-        }
-
-        // The other pages are the first project's: a summary of another one is on home, with that project chosen.
-        IEnumerable<string> pages = of is { IsFirst: false } ? [HomePage] : feed.OtherPages.Prepend(feed.SummaryPage);
-        string? off = null;
-        string? leftOut = null;
-        foreach (var key in pages)
-        {
-            if (_registry.FindPage(key) is not { } page || !page.AvailableFor(connection))
-            {
-                continue;
-            }
-
-            var block = feed.HomeBlock is { } name ? page.BlockTurnedOff?.Invoke(settings, name) : null;
-            if (_registry.IsAvailable(page, connection) && block is null)
-            {
-                NavigateTo(key);
-                if (key == HomePage && project is not null && Services.Connection.Projects.Count > 1)
-                {
-                    (CurrentPage as IPanePage)?.StartAction(HomeProjectAction + project.Value.ToString("N"));
-                }
-
-                return true;
-            }
-
-            leftOut ??= off is null && page.SwitchedOnIn(settings) && page.LeftOutIn(settings) ? page.LeftOutNotice : null;
-
-            // Only the first page is named: the summary's own.
-            off ??= _registry.IsAvailable(page, connection) ? $"The {block} block of {page.Title}" : page.Title;
-        }
-
-        Panes.Notice = leftOut ?? $"{off ?? "The page"} is turned off. Settings › Pages turns it on.";
-        return true;
-    }
+    public bool ShowSummary(NotificationFeed feed, Guid? project = null) => _projects.ShowSummary(feed, project);
 
     [RelayCommand]
     public void OpenPalette()
@@ -682,20 +653,37 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         _recent.Clear();
         // Its rows name the old connection's items (a search's hits, the selection's actions): closed, the search stopped.
         Palette.Close();
-        foreach (var page in _registry.Pages.Where(p => p.RequiresConnection || p.RecreateOnConnectionChange))
-        {
-            if (_pageViewModels.Remove(page.Key, out var viewModel))
-            {
-                if (ReferenceEquals(viewModel, CurrentPage))
-                {
-                    (viewModel as IPageLifecycle)?.OnHidden();
-                    CurrentPage = null;
-                    CurrentPageKey = null;
-                    SidePane.PageShown();
-                }
+        Drop(o => o.Page.RequiresConnection || o.Page.RecreateOnConnectionChange);
+    }
 
-                (viewModel as IDisposable)?.Dispose();
+    // Drops the page view models, which stops their reads. The key of the page shown when it was one of them, with nothing shown then.
+    private string? Drop(Predicate<OpenPage> isGone)
+    {
+        string? shown = null;
+        foreach (var gone in _open.Take(isGone))
+        {
+            if (ReferenceEquals(gone.ViewModel, CurrentPage))
+            {
+                SidePane.Main.Leave(show: false);
+                shown = gone.Page.Key;
+                (gone.ViewModel as IPageLifecycle)?.OnHidden();
+                CurrentPage = null;
+                CurrentPageKey = null;
+                SidePane.PageShown();
             }
+
+            (gone.ViewModel as IDisposable)?.Dispose();
+        }
+
+        return shown;
+    }
+
+    // Drops them, and shows the page again when it was one of them: made anew, or the start page when it is not there any more.
+    private void Leave(Predicate<OpenPage> isGone)
+    {
+        if (Drop(isGone) is { } shown)
+        {
+            Show(shown, byUser: false);
         }
     }
 
@@ -707,66 +695,52 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         Services.CloseDialogs();
         var shown = CurrentPageKey;
         ResetConnectionPages();
-        BuildRail();
+        Services.Shown.Forget();
+        FollowProjects();
         if (CurrentPage is null)
         {
             Show(
                 shown is not null && _registry.FindPage(shown) is { } page && !page.RecreateOnConnectionChange && IsAvailable(page)
                     ? shown
-                    : _registry.StartPage(Services.Connection.Primary) ?? HomePage,
+                    : _registry.StartPage(Project) ?? HomePage,
                 byUser: false);
         }
         else if (CurrentPageKey is { } key && _registry.FindPage(key) is { } current && !IsAvailable(current))
         {
             // A page kept across connections that this connection lacks: never leave the user on it.
-            Show(_registry.StartPage(Services.Connection.Primary) ?? HomePage, byUser: false);
+            Show(_registry.StartPage(Project) ?? HomePage, byUser: false);
         }
     }
 
-    private bool IsAvailable(PageDefinition page) => _registry.IsAvailable(page, Services.Connection.Primary);
+    private bool IsAvailable(PageDefinition page) => _registry.IsAvailable(page, Project);
 
     // A setting turned a page off or on, moved it or changed what a page shows: the view model of a page that went (or
     // whose shape changed) goes, so it stops its reads; the rail follows. The page shown is built again, or left for the
     // start page when it is turned off.
     private void OnSettingsChanged(object? sender, Shared.Settings.AppSettings settings)
     {
-        string? shown = null;
-        foreach (var page in _registry.Pages.Where(p => _pageViewModels.ContainsKey(p.Key)).ToList())
-        {
-            var off = !FeatureRegistry.IsShownIn(page, settings);
-            if (!off && (page.Shape?.Invoke(settings) ?? string.Empty) == _shapes.GetValueOrDefault(page.Key, string.Empty))
-            {
-                continue;
-            }
-
-            _pageViewModels.Remove(page.Key, out var viewModel);
-            if (ReferenceEquals(viewModel, CurrentPage))
-            {
-                SidePane.Main.Leave(show: false);
-                shown = page.Key;
-                (viewModel as IPageLifecycle)?.OnHidden();
-                CurrentPage = null;
-                CurrentPageKey = null;
-                SidePane.PageShown();
-            }
-
-            (viewModel as IDisposable)?.Dispose();
-        }
-
-        var rail = RailTop.Concat(RailBottom).Select(r => r.Key);
-        var now = _registry.AvailablePages(Services.Connection.Primary).Where(p => p.Placement != RailPlacement.None).Select(p => p.Key);
-        if (!rail.SequenceEqual(now, StringComparer.OrdinalIgnoreCase))
-        {
-            BuildRail();
-        }
-
+        var shown = Drop(open => !FeatureRegistry.IsShownIn(open.Page, settings, ProjectOf(open)) || OpenPages.ShapeOf(open.Page, settings) != open.Shape);
+        FollowProjects();
         if (shown is not null)
         {
             Show(shown, byUser: false);
-            if (_registry.FindPage(shown) is { } left && left.SwitchedOnIn(settings) && left.LeftOutIn(settings))
+            if (_registry.FindPage(shown) is { } left && left.SwitchedOnIn(settings) && left.LeftOutIn(settings, Project))
             {
                 Panes.Notice = left.LeftOutNotice;
             }
+        }
+    }
+
+    private ActiveConnection? ProjectOf(OpenPage open) => open.Project is { } key ? Services.Connection.Projects.FirstOrDefault(p => p.Key == key) : Project;
+
+    // The row of projects and the rail, whose pages are the shown project's.
+    private void FollowProjects()
+    {
+        _projects.Update();
+        var now = _registry.AvailablePages(Project).Where(p => p.Placement != RailPlacement.None).Select(p => p.Key);
+        if (!RailTop.Concat(RailBottom).Select(r => r.Key).SequenceEqual(now, StringComparer.OrdinalIgnoreCase))
+        {
+            BuildRail();
         }
     }
 
@@ -775,7 +749,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     {
         RailTop.Clear();
         RailBottom.Clear();
-        foreach (var page in _registry.AvailablePages(Services.Connection.Primary).Where(p => p.Placement != RailPlacement.None))
+        foreach (var page in _registry.AvailablePages(Project).Where(p => p.Placement != RailPlacement.None))
         {
             var item = new RailItemViewModel(page.Key, page.Title, page.IconKey, page.Shortcut, NavigateToCommand)
             {
@@ -788,7 +762,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     }
 
     /// <summary>For tests: whether a page's view model has been created and is cached.</summary>
-    internal bool IsPageCreated(string key) => _pageViewModels.ContainsKey(key);
+    internal bool IsPageCreated(string key) => _registry.FindPage(key) is { } page && _open.Find(page, Project) is not null;
 }
 
 /// <summary>What <see cref="MainWindowViewModel.PageShown"/> says: whether the user asked for the page.</summary>

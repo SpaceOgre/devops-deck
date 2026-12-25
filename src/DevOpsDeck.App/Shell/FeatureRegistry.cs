@@ -42,6 +42,13 @@ public sealed record PageDefinition(
     /// <summary>The page's view model is dropped when the connection changes, even if it works without one (Connect).</summary>
     public bool RecreateOnConnectionChange { get; init; }
 
+    /// <summary>
+    /// The page shows one project at a time, the one chosen in its row of projects (<see cref="ShownProject"/>): its view
+    /// model is made with that project's connection (<see cref="FeatureContext.Connection"/>) and kept for each project, and
+    /// it is there only for the projects that have it. False (the default): the page is of the whole app (home, Settings).
+    /// </summary>
+    public bool IsOfOneProject { get; init; }
+
     /// <summary>A shortcut shown next to the page in the palette, such as <c>Ctrl+,</c>.</summary>
     public string? Shortcut { get; init; }
 
@@ -105,12 +112,21 @@ public sealed record PageDefinition(
     public bool SwitchedOnIn(Shared.Settings.AppSettings? settings) =>
         settings is null || !IsListed || (IsSwitchedOn?.Invoke(settings) ?? !settings.PageOptions.IsOff(Key));
 
-    /// <summary>Whether the page is left out because Azure DevOps refused what it shows; the user's own switch is <see cref="SwitchedOnIn"/>.</summary>
-    public bool LeftOutIn(Shared.Settings.AppSettings? settings) =>
-        settings is not null && AccessSettings.Of(settings).LeavesOut(AccessSettings.PageKey(Key), Area);
+    /// <summary>Whether the page is left out for <paramref name="project"/> because Azure DevOps refused what it shows there; the user's own switch is <see cref="SwitchedOnIn"/>.</summary>
+    public bool LeftOutIn(Shared.Settings.AppSettings? settings, ActiveConnection? project) =>
+        settings is not null && project is not null && AccessSettings.Of(settings, project.Key).LeavesOut(AccessSettings.PageKey(Key), Area);
 
     /// <summary>What the footer says when the page is asked for while it is left out.</summary>
     public string LeftOutNotice => $"{Title} is left out: Azure DevOps refused to show {Area?.Refused}. Settings › Pages says more.";
+
+    /// <summary>Why <paramref name="project"/>, one of several, does not have the page, for the footer.</summary>
+    public string WhyNotFor(ActiveConnection project, Shared.Settings.AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return !AvailableFor(project) ? $"{project.Project} has no {Title} page: it needs {Needs ?? "something this project does not have"}."
+            : !SwitchedOnIn(settings) ? $"{Title} is turned off. Settings › Pages turns it on."
+            : $"{Title} is left out in {project.Project}: Azure DevOps refused to show {Area?.Refused}. Settings › Pages says more.";
+    }
 
     /// <summary><paramref name="settings"/> with the page turned on or off.</summary>
     public Shared.Settings.AppSettings Switched(Shared.Settings.AppSettings settings, bool on)
@@ -239,13 +255,13 @@ public interface INavigator : IItemOpener
     /// <summary>The view model of the page shown now, so palette commands can read its selection; null before the first page.</summary>
     object? CurrentPage { get; }
 
-    /// <summary>Shows the page registered as <paramref name="pageKey"/>.</summary>
+    /// <summary>Shows the page registered as <paramref name="pageKey"/>, for the project shown where it shows one at a time.</summary>
     void NavigateTo(string pageKey);
 
     /// <summary>
     /// A click on a summary notification of <paramref name="feed"/>'s kind: its page, or while that is turned off the
-    /// best page that shows the data, or a notice that says what is off. One of a project beside the first is home, with that
-    /// <paramref name="project"/> chosen. False when the project is no longer one the app works with; the notice says so.
+    /// best page that shows the data, or a notice that says what is off. The page shows its
+    /// <paramref name="project"/>. False when the project is no longer one the app works with; the notice says so.
     /// </summary>
     bool ShowSummary(NotificationFeed feed, Guid? project = null)
     {
@@ -277,10 +293,13 @@ public sealed record FeatureContext(AppServices Services, INavigator Navigator)
     private ActiveConnection? _of;
 
     /// <summary>
-    /// The connection of what is made or read: the item's project's for an item kind (<see cref="For"/>), else the first
-    /// project's. Null while not connected.
+    /// The connection of what is made or read: the item's project's for an item kind (<see cref="For"/>), else that of the
+    /// project shown (<see cref="ShownProject"/>), so a page is made with it. Null while not connected.
     /// </summary>
-    public ActiveConnection? Connection => _of ?? Services.Connection.Primary;
+    public ActiveConnection? Connection => _of ?? Services.Shown.Connection;
+
+    /// <summary>This context for the first project: what the palette finds by a number or a search.</summary>
+    public FeatureContext OfFirst() => this with { _of = Services.Connection.Primary };
 
     /// <summary>
     /// This context for <paramref name="item"/>'s project; null when the app does not work with that project (any more), or is
@@ -474,21 +493,21 @@ public sealed class FeatureRegistry
     public bool IsAvailable(PageDefinition page, ActiveConnection? connection)
     {
         ArgumentNullException.ThrowIfNull(page);
-        return page.AvailableFor(connection) && IsShownIn(page, Settings?.Invoke());
+        return page.AvailableFor(connection) && IsShownIn(page, Settings?.Invoke(), connection);
     }
 
-    /// <summary>Whether <paramref name="settings"/> show <paramref name="page"/>: on, and not left out.</summary>
-    public static bool IsShownIn(PageDefinition page, Shared.Settings.AppSettings? settings)
+    /// <summary>Whether <paramref name="settings"/> show <paramref name="page"/> for <paramref name="connection"/>: on, and not left out there.</summary>
+    public static bool IsShownIn(PageDefinition page, Shared.Settings.AppSettings? settings, ActiveConnection? connection)
     {
         ArgumentNullException.ThrowIfNull(page);
-        return page.SwitchedOnIn(settings) && !page.LeftOutIn(settings);
+        return page.SwitchedOnIn(settings) && !page.LeftOutIn(settings, connection);
     }
 
     /// <summary>The areas whose refusal leaves out a page that <paramref name="connection"/> has and the user has on.</summary>
     public IEnumerable<AccessArea> LeftOutAreas(ActiveConnection? connection)
     {
         var settings = Settings?.Invoke();
-        return _pages.Where(p => p.AvailableFor(connection) && p.SwitchedOnIn(settings) && p.LeftOutIn(settings)).Select(p => p.Area!).Distinct();
+        return _pages.Where(p => p.AvailableFor(connection) && p.SwitchedOnIn(settings) && p.LeftOutIn(settings, connection)).Select(p => p.Area!).Distinct();
     }
 
     /// <summary>The pages that exist for <paramref name="connection"/> and are not turned off, in the user's order.</summary>
@@ -537,7 +556,7 @@ public sealed class FeatureRegistry
                 $"{AppArguments.ViewArgument}: {page.Key} needs {page.Needs ?? "something this connection does not have"}; expected {choices}.",
             { } page when !page.SwitchedOnIn(Settings?.Invoke()) =>
                 $"{AppArguments.ViewArgument}: {page.Key} is turned off in Settings › Pages; expected {choices}.",
-            { } page when page.LeftOutIn(Settings?.Invoke()) =>
+            { } page when page.LeftOutIn(Settings?.Invoke(), connection) =>
                 $"{AppArguments.ViewArgument}: {page.Key} is left out, Azure DevOps refused to show {page.Area!.Refused}; expected {choices}.",
             _ => null,
         };

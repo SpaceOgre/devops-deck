@@ -818,9 +818,9 @@ public class ConnectViewModelTests
 
         public void Discard() => DiscardedAfterTheSave = !ReferenceEquals(test.Services.Connection.Primary, _before);
 
-        public string? PlannedFor(int workItemId) => null;
+        public string? PlannedFor(ActiveConnection project, int workItemId) => null;
 
-        public void Remove(int workItemId)
+        public void Remove(ActiveConnection project, int workItemId)
         {
         }
     }

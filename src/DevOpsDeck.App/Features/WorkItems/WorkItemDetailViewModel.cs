@@ -584,11 +584,11 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         }
 
         // A story the plan holds: which of the two counts is the user's to say.
-        if (Services?.Drafts?.FirstOrDefault(d => d.PlannedFor(item.Id) is not null) is { } draft)
+        if (Services?.Drafts?.FirstOrDefault(d => d.PlannedFor(_lists.Connection, item.Id) is not null) is { } draft)
         {
             var answer = _actions.RunAsync(ActionRequest.ForQuestion(
                 $"{item.Name} is in your plan. Which counts?",
-                $"Your plan has it {draft.PlannedFor(item.Id)}, not sent yet. Move it to {target.Words} now instead and it leaves your plan; or keep the plan and nothing is moved. Nothing of your plan has been sent.",
+                $"Your plan has it {draft.PlannedFor(_lists.Connection, item.Id)}, not sent yet. Move it to {target.Words} now instead and it leaves your plan; or keep the plan and nothing is moved. Nothing of your plan has been sent.",
                 item.Title,
                 "Move now instead") with
             {
@@ -632,7 +632,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
                 {
                     foreach (var planned in Services?.Drafts ?? [])
                     {
-                        planned.Remove(item.Id);
+                        planned.Remove(connection, item.Id);
                     }
                 }
             }).On(connection));

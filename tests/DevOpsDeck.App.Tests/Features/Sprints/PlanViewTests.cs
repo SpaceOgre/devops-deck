@@ -453,8 +453,8 @@ public class PlanViewTests
         await Assert.That(store.BelongsTo(current.Organization.BaseUri, current.ProjectId, current.TeamId)).IsTrue();
         await Assert.That(store.BelongsTo(current.Organization.BaseUri, Guid.NewGuid(), current.TeamId)).IsFalse();
         await Assert.That(store.BelongsTo(current.Organization.BaseUri, current.ProjectId, Guid.NewGuid())).IsFalse();
-        await Assert.That(store.PlannedFor(4165)).IsEqualTo("moving to Sprint 25");
-        await Assert.That(store.PlannedFor(4166)).IsNull();
+        await Assert.That(store.PlannedFor(current, 4165)).IsEqualTo("moving to Sprint 25");
+        await Assert.That(store.PlannedFor(current, 4166)).IsNull();
         await Assert.That(store.Unsent).IsEqualTo("1 story moved, nothing sent yet");
     }
 

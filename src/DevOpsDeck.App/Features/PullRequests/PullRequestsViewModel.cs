@@ -58,6 +58,9 @@ public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IR
     /// <summary>Which pane has the focus: the list or the detail pane (the window's).</summary>
     public PaneFocus Panes { get; }
 
+    /// <inheritdoc />
+    public ProjectSwitch? Projects => Panes.Projects;
+
     /// <summary>What the keys act on: the selected pull request (<c>!4821</c>), or null.</summary>
     public string? SubjectName => Panel.Detail.Selected?.IdText;
 

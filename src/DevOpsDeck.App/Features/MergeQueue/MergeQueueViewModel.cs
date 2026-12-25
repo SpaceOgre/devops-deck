@@ -47,6 +47,9 @@ public sealed class MergeQueueViewModel : ObservableObject, IPageLifecycle, IRef
 
     public PaneFocus Panes { get; }
 
+    /// <inheritdoc />
+    public ProjectSwitch? Projects => Panes.Projects;
+
     /// <summary>The list pane's saved width, shared with the other pages that have one.</summary>
     public ListPaneWidth ListPane { get; }
 

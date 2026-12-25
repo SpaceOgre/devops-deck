@@ -59,6 +59,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
 
     // Whether a view chosen is the one to open next time: not while the page is made, and not one shown because the other went.
     private bool _isSaving;
+    private readonly ProjectKey _project;
     private bool _isShown;
     private string? _notice;
 
@@ -68,7 +69,9 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     public PipelinesViewModel(ActiveConnection connection, AppServices services, PaneFocus? panes = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(connection);
         _settings = services.Settings;
+        _project = connection.Key;
         Panes = panes ?? new PaneFocus();
         Panel = new ProjectPipelineRunPanel(connection, services, _settings.Current.PipelineRunOptions.Scope, Panes.Opener);
         Panel.Detail.Selection.SelectionChanged += OnSelectionChanged;
@@ -82,7 +85,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         Library = new LibraryPanel(connection, services, Panes);
         Library.Detail.Selection.SelectionChanged += OnSelectionChanged;
         Library.Detail.Selection.SelectedRowChanged += OnSelectedGroupChanged;
-        var hasLibrary = !PipelinesFeature.IsLibraryLeftOut(_settings.Current);
+        var hasLibrary = !PipelinesFeature.IsLibraryLeftOut(_settings.Current, _project);
         (ViewOptions, Views) = ViewsOf(hasLibrary);
         _settings.Changed += OnSettingsChanged;
         PipelineList.Detail.Selection.SelectionChanged += OnSelectionChanged;
@@ -210,6 +213,9 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
 
     /// <summary>Which pane has the focus: the list or the detail pane (the window's).</summary>
     public PaneFocus Panes { get; }
+
+    /// <inheritdoc />
+    public ProjectSwitch? Projects => Panes.Projects;
 
     /// <summary>What the keys act on: the selected run (<c>web Deploy 20261214.1</c>), pipeline or variable group, or null.</summary>
 #pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
@@ -466,7 +472,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     // gone on to a run, whose log and selection stay.
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
-        var hasLibrary = !PipelinesFeature.IsLibraryLeftOut(settings);
+        var hasLibrary = !PipelinesFeature.IsLibraryLeftOut(settings, _project);
         if (hasLibrary == ViewOptions.Any(o => o.View == PipelinesPageView.Library))
         {
             return;

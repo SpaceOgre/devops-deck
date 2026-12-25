@@ -102,6 +102,9 @@ public sealed partial class PaneFocus : ObservableObject
     /// </summary>
     public Items.IItemOpener? Opener { get; set; }
 
+    /// <summary>The window's row of projects, for the pages that show one at a time (<see cref="IPanePage.Projects"/>); empty with one project.</summary>
+    public ProjectSwitch Projects { get; } = new();
+
     /// <summary>
     /// The pane the focus came from when it last went into the side pane: Esc there goes back to it. The detail pane until
     /// the side pane is first entered.

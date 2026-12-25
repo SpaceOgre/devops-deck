@@ -23,9 +23,17 @@ public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerabl
             return false;
         }
 
-        if (drafts.All.FirstOrDefault(d => d.PageKey is not null) is { PageKey: { } page, ShowAction: var show })
+        if (drafts.All.FirstOrDefault(d => d.PageKey is not null) is { PageKey: { } page, ShowAction: var show, ProjectId: var of })
         {
-            shell.NavigateTo(page);
+            if (services.Connection.Projects.FirstOrDefault(p => p.ProjectId == of) is { } project)
+            {
+                shell.NavigateTo(page, project);
+            }
+            else
+            {
+                shell.NavigateTo(page);
+            }
+
             if (show is not null)
             {
                 (shell.CurrentPage as IActionPage)?.StartAction(show);

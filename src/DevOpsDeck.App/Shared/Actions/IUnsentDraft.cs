@@ -1,3 +1,5 @@
+using DevOpsDeck.App.Shared.Connection;
+
 namespace DevOpsDeck.App.Shared.Actions;
 
 /// <summary>
@@ -18,8 +20,15 @@ public interface IUnsentDraft
     /// <summary>The <c>StartAction</c> name that shows it on its page.</summary>
     string? ShowAction { get; }
 
+    /// <summary>The project whose page shows it; null when it is on no page, or of no project alone.</summary>
+    Guid? ProjectId => null;
+
     /// <summary>Whether it belongs to this organisation, project and team.</summary>
     bool BelongsTo(Uri organization, Guid projectId, Guid teamId);
+
+    /// <summary>Whether all of it belongs to one of <paramref name="places"/>, the projects and teams the app works with after a change of connection.</summary>
+    bool BelongsToAny(Uri organization, IReadOnlyCollection<(Guid ProjectId, Guid TeamId)> places) =>
+        places.Any(p => BelongsTo(organization, p.ProjectId, p.TeamId));
 
     /// <summary>Whether it is what one person typed, so it goes when another person signs in to the same project.</summary>
     bool IsPersonal => false;
@@ -35,9 +44,12 @@ public interface IUnsentDraft
     /// <summary>Drops it, without sending anything.</summary>
     void Discard();
 
-    /// <summary>What it has planned for a work item (<c>moved to Sprint 25</c>), or null when it does not hold it.</summary>
-    string? PlannedFor(int workItemId);
+    /// <summary>
+    /// What it has planned for a work item of <paramref name="project"/> (<c>moved to Sprint 25</c>), or null when it does not
+    /// hold it. Another project can have an item with the same number.
+    /// </summary>
+    string? PlannedFor(ActiveConnection project, int workItemId);
 
-    /// <summary>Takes one work item out of it: it was moved on its own instead.</summary>
-    void Remove(int workItemId);
+    /// <summary>Takes one work item of <paramref name="project"/> out of it: it was moved on its own instead.</summary>
+    void Remove(ActiveConnection project, int workItemId);
 }

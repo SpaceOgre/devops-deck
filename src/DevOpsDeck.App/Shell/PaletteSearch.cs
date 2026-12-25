@@ -48,10 +48,11 @@ public sealed class PaletteSearch(FeatureRegistry registry, FeatureContext conte
         ArgumentNullException.ThrowIfNull(changed);
         var connection = _context.Services.Connection.Primary
             ?? throw new InvalidOperationException("Not connected to Azure DevOps.");
+        var first = _context.OfFirst();
         var groups = _registry.SearchSources
-            .Select(s => new PaletteSearchGroup(s, s.All(connection, text), _context))
+            .Select(s => new PaletteSearchGroup(s, s.All(connection, text), first))
             .ToList();
-        return new PaletteSearchRun(text, groups, _context, changed);
+        return new PaletteSearchRun(text, groups, first, changed);
     }
 
     /// <summary>What a failed read says on its group's line.</summary>

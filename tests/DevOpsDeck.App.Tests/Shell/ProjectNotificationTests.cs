@@ -183,12 +183,18 @@ public class ProjectNotificationTests
         using var clicks = await Clicks.ReadyAsync(setup);
         var (first, second) = (setup.Connections.Projects[0], setup.Connections.Projects[1]);
 
-        // Of another project: My work with that project alone. The other pages are the first one's.
+        // Of another project: the page, for that project.
         await Assert.That(clicks.Click($"kind=review-requested&project={second.ProjectId:N}")).IsNull();
-        await Assert.That((clicks.Page, clicks.Chosen)).IsEqualTo(("home", "Billing Engine"));
+        await Assert.That((clicks.Page, clicks.Shown)).IsEqualTo(("pullrequests", "Billing Engine"));
 
         await Assert.That(clicks.Click($"kind=review-requested&project={first.ProjectId:N}")).IsNull();
-        await Assert.That(clicks.Page).IsEqualTo("pullrequests");
+        await Assert.That((clicks.Page, clicks.Shown)).IsEqualTo(("pullrequests", "Sample Project"));
+
+        // It is off: My work with that project alone.
+        setup.Test.Services.Settings.Update(s => s with { Pages = new PageLayoutSettings(Off: ["pullrequests"]) });
+        await Assert.That(clicks.Click($"kind=review-requested&project={second.ProjectId:N}")).IsNull();
+        await Assert.That((clicks.Page, clicks.Chosen)).IsEqualTo(("home", "Billing Engine"));
+        setup.Test.Services.Settings.Update(s => s with { Pages = null });
 
         // A kind whose page is My work: also there only its own project.
         await Assert.That(clicks.Click($"kind=my-run-failed&project={first.ProjectId:N}")).IsNull();
@@ -197,12 +203,13 @@ public class ProjectNotificationTests
         // One of a version before names none: the first project's.
         clicks.GoTo("home");
         await Assert.That(clicks.Click("kind=review-requested")).IsNull();
-        await Assert.That(clicks.Page).IsEqualTo("pullrequests");
+        await Assert.That((clicks.Page, clicks.Shown)).IsEqualTo(("pullrequests", "Sample Project"));
 
-        // The block that would show it is off: said, and nothing opens.
-        setup.Test.Services.Settings.Update(s => s with { Pages = s.PageOptions.WithBlock(HomeBlocks.PullRequests, on: false) });
+        // The page and the block that would show it are off: said, and nothing opens.
+        clicks.GoTo("sprints");
+        setup.Test.Services.Settings.Update(s => s with { Pages = new PageLayoutSettings(Off: ["pullrequests"], BlocksOff: [HomeBlocks.PullRequests]) });
         await Assert.That(clicks.Click($"kind=review-requested&project={second.ProjectId:N}")).Contains("is turned off");
-        await Assert.That(clicks.Page).IsEqualTo("pullrequests");
+        await Assert.That(clicks.Page).IsEqualTo("sprints");
 
         await setup.Connections.RemoveProjectAsync(second.Key);
         await Assert.That(clicks.Click($"kind=review-requested&project={second.ProjectId:N}")).IsEqualTo("Cannot open the summary: its project is no longer one the app works with.");
@@ -337,6 +344,9 @@ public class ProjectNotificationTests
 
         /// <summary>The one project My work shows, or null for all.</summary>
         public string? Chosen => (_shell.CurrentPage as MyWorkViewModel)?.Choices.Skip(1).FirstOrDefault(c => c.IsSelected)?.Name;
+
+        /// <summary>The project a page of one project shows.</summary>
+        public string? Shown => (_shell.CurrentPage as IPanePage)?.Projects?.Choices.FirstOrDefault(c => c.IsSelected)?.Name;
 
         public void GoTo(string page) => _shell.NavigateTo(page);
 

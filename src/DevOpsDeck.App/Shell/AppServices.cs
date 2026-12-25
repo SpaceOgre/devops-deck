@@ -119,6 +119,9 @@ public sealed class AppServices
     /// <summary>A diagram of a text shown large.</summary>
     public DiagramLarge Diagram => field ??= new DiagramLarge(Actions, Clipboard.SetTextAsync);
 
+    /// <summary>Which project the pages of one project show.</summary>
+    public ShownProject Shown => field ??= new ShownProject(Connection, Settings);
+
     /// <summary>What the signed-in person may not see, which the app leaves out.</summary>
     public AccessKeeper Access => field ??= new AccessKeeper(Settings, Connection, Sync, Time, Log);
 

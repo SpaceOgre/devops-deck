@@ -219,6 +219,12 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         }
 
         _chosen = number == 1 ? null : _projects[number - 2];
+        if (_chosen is not null)
+        {
+            // The pages of one project show the same one next.
+            _services.Shown.Show(_chosen.Connection);
+        }
+
         SetFront();
         if (_chosen is not null)
         {

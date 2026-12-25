@@ -183,6 +183,9 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
     /// <summary>Which pane has the focus: the list or the detail pane (the window's).</summary>
     public PaneFocus Panes { get; }
 
+    /// <inheritdoc />
+    public ProjectSwitch? Projects => Panes.Projects;
+
     /// <summary>What the keys act on: the selected work item (<c>Task 4136</c>), or null.</summary>
     public string? SubjectName => IsPlanView ? Plan.Selected?.Item.Name ?? "Plan" : Detail.Selected?.Name;
 

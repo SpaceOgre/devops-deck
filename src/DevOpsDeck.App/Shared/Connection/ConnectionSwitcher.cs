@@ -70,9 +70,15 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
     public static ConnectOption? DefaultTeam(IReadOnlyList<ConnectOption> teams, string project, string? wanted = null) =>
         Find(teams, wanted) ?? Find(teams, $"{project} Team") ?? (teams.Count > 0 ? teams[0] : null);
 
-    /// <summary>The unsent work (a plan, work item edits) that does not belong to this project and team, or that the person before typed.</summary>
-    public UnsentDrafts LostDrafts(Uri organization, Guid projectId, Guid teamId, bool isOtherPerson = false) =>
-        UnsentDrafts.Of(_drafts.Where(d => (isOtherPerson && d.IsPersonal) || !d.BelongsTo(organization, projectId, teamId)));
+    /// <summary>
+    /// The unsent work (a plan, work item edits) that is lost when this project and team become the first: what belongs neither
+    /// to them nor to a project that stays beside them, and what the person before typed.
+    /// </summary>
+    public UnsentDrafts LostDrafts(Uri organization, Guid projectId, Guid teamId, bool isOtherPerson = false)
+    {
+        var stays = _connection.PlacesAfter(organization, projectId, teamId);
+        return UnsentDrafts.Of(_drafts.Where(d => (isOtherPerson && d.IsPersonal) || !d.BelongsToAny(organization, stays)));
+    }
 
     /// <summary>
     /// Asks before <paramref name="lost"/> are dropped (by the caller, once the switch is saved); true without any. A plan
