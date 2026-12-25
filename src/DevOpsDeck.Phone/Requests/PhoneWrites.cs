@@ -106,10 +106,10 @@ public static partial class PhoneWrites
         foreach (var write in All)
         {
             if (write.Request.Matches(method, path) && IsQuery(write, query) && IsIn(write, path, project) && write.Body switch
-                {
-                    JsonBody json => IsJson(json, body),
-                    ImageBody => IsImage(ImageNameIn(query), body),
-                })
+            {
+                JsonBody json => IsJson(json, body),
+                ImageBody => IsImage(ImageNameIn(query), body),
+            })
             {
                 return write;
             }

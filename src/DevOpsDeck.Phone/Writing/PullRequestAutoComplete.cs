@@ -78,7 +78,8 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
                 var commit = page.ShownCommit!;
                 var read = await LoadAutoComplete.ForSettingAsync(Connection, page.Id, CancellationToken.None);
                 return WhyNot(shown, commit, read.PullRequest) is { } stop ? (null, stop) : (AutoCompleteQuestion.ToSet(page, commit, read, profile), null);
-            },
+            }
+            ,
             AutoCompleteChange.Cancel => async () =>
                 (AutoCompleteQuestion.ToCancel(page, await LoadAutoComplete.ForCancellingAsync(Connection, shown, profile?.MergeQueue, CancellationToken.None), profile), null),
         });
