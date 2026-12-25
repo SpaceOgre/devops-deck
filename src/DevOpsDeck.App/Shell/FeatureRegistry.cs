@@ -310,8 +310,8 @@ public sealed record FeatureContext(AppServices Services, INavigator Navigator)
     /// </summary>
     public ActiveConnection? Connection => _of ?? Services.Shown.Connection;
 
-    /// <summary>This context for the first project: what the palette finds by a number or a search.</summary>
-    public FeatureContext OfFirst() => this with { _of = Services.Connection.Primary };
+    /// <summary>This context for <paramref name="project"/>: each project's part of a search.</summary>
+    public FeatureContext Of(ActiveConnection project) => this with { _of = project };
 
     /// <summary>
     /// This context for <paramref name="item"/>'s project; null when the app does not work with that project (any more), or is

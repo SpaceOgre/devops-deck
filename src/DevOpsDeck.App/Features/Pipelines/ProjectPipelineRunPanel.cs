@@ -172,15 +172,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     public bool HasHidden => Hidden.Count > 0;
 
     /// <summary>The chip while pipelines are hidden: <c>3 pipelines hidden</c>; null when none.</summary>
-    public string? HiddenText => HiddenTextOf(Hidden.Count);
-
-    /// <summary>The chip of <paramref name="count"/> hidden pipelines; null when none.</summary>
-    public static string? HiddenTextOf(int count) => count switch
-    {
-        0 => null,
-        1 => "1 pipeline hidden",
-        var n => $"{n.ToString(CultureInfo.InvariantCulture)} pipelines hidden",
-    };
+    public string? HiddenText => PipelineRunListRules.HiddenText(Hidden.Count);
 
     /// <summary>The project's pipelines (read when the picker opens, and while some are hidden).</summary>
     public PipelineDefinitions Definitions { get; }
@@ -189,12 +181,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     public Shared.Design.Controls.CheckListItems Picker { get; } = new();
 
     /// <summary>What the picker's button says: <c>All pipelines</c>, <c>12 of 15 pipelines</c>.</summary>
-    public string PickerText => PickerTextOf(Picker, HasHidden);
-
-    /// <summary>What the button of <paramref name="picker"/> says.</summary>
-    public static string PickerTextOf(Shared.Design.Controls.CheckListItems picker, bool hasHidden) => hasHidden
-        ? $"{picker?.CheckedCount.ToString(CultureInfo.InvariantCulture)} of {picker?.Count.ToString(CultureInfo.InvariantCulture)} pipelines"
-        : "All pipelines";
+    public string PickerText => PipelineRunListRules.PickerText(Picker, HasHidden);
 
     /// <summary>Completes once the pipelines the last opening of the picker read are listed (for tests and screenshots).</summary>
     public Task PickerRead { get; private set; } = Task.CompletedTask;
@@ -440,7 +427,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
             return Select(VisibleRows().FirstOrDefault(r => r.Id == id));
         }
 
-        if (Switch(this, name) is { } isSwitched)
+        if (PipelineRunListRules.Switch(this, name) is { } isSwitched)
         {
             return isSwitched;
         }
@@ -601,39 +588,6 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
         await Definitions.GetAsync(_all.Select(r => r.Snapshot).OfType<PipelineRunSnapshot>().Select(r => r.PipelineId), CancellationToken.None);
         UpdatePicker();
     }
-
-    /// <summary>
-    /// Starts <see cref="ScopeAction"/> or <see cref="WindowAction"/> on <paramref name="list"/>, one project's runs or all
-    /// projects': whether its value is one the page offers; null: <paramref name="name"/> is neither.
-    /// </summary>
-    public static bool? Switch(IPipelineRunList list, string name)
-    {
-        ArgumentNullException.ThrowIfNull(list);
-        ArgumentNullException.ThrowIfNull(name);
-        if (name.StartsWith(WindowAction, StringComparison.OrdinalIgnoreCase))
-        {
-            return int.TryParse(name.AsSpan(WindowAction.Length).Trim().TrimEnd('d'), NumberStyles.None, CultureInfo.InvariantCulture, out var days)
-                && list.SetWindow(days);
-        }
-
-        if (!name.StartsWith(ScopeAction, StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        PipelineRunScope? scope = name[ScopeAction.Length..].Trim().ToUpperInvariant() switch
-        {
-            "MINE" => PipelineRunScope.Mine,
-            "EVERYONE" or "ALL" => PipelineRunScope.Everyone,
-            _ => null,
-        };
-        list.Scope = scope ?? list.Scope;
-        return scope is not null;
-    }
-
-    /// <summary>Whether <paramref name="name"/> selects a row, rather than doing something with the selected one.</summary>
-    public static bool IsSelectAction(string name) => name is not null
-        && (name.StartsWith(SelectRunAction, StringComparison.OrdinalIgnoreCase) || string.Equals(name, SelectFailedAction, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Whether the page knows a pipeline by <paramref name="text"/>, its id or its name.</summary>
     public bool Knows(string text) => PipelineIdOf(text) is { } id && KnownPipelines().Any(p => p.Id == id);

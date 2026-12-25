@@ -486,12 +486,12 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     // else is done to the selected run, in its own.
     private bool StartOverAll(PipelineRunProjects all, string name)
     {
-        if (ProjectPipelineRunPanel.Switch(all, name) is { } isSwitched)
+        if (PipelineRunListRules.Switch(all, name) is { } isSwitched)
         {
             return isSwitched;
         }
 
-        if (ProjectPipelineRunPanel.IsSelectAction(name))
+        if (PipelineRunListRules.IsSelectAction(name))
         {
             return _runs.All.Any(p => p.StartAction(name));
         }

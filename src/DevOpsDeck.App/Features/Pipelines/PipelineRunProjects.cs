@@ -65,11 +65,11 @@ public sealed partial class PipelineRunProjects : ObservableObject, IPipelineRun
 
     public CheckListItems Picker { get; } = new();
 
-    public string PickerText => ProjectPipelineRunPanel.PickerTextOf(Picker, HasHidden);
+    public string PickerText => PipelineRunListRules.PickerText(Picker, HasHidden);
 
     public bool HasHidden => _panels.All.Any(p => p.HasHidden);
 
-    public string? HiddenText => ProjectPipelineRunPanel.HiddenTextOf(_panels.All.Sum(p => p.HiddenCount));
+    public string? HiddenText => PipelineRunListRules.HiddenText(_panels.All.Sum(p => p.HiddenCount));
 
     public IReadOnlyList<PipelineRunSnapshot> ScopeRuns() => [.. _panels.All.SelectMany(p => p.ScopeRuns())];
 
