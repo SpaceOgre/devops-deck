@@ -206,11 +206,10 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
         {
             Side = Keys,
             ListHidden = Panes.IsListHidden,
-            SideHidden = Panes.IsSideHidden,
+            SideHidden = Panes.IsSideHidden, IsExpanded = Panes.IsExpanded,
             NoList = _page() is { HasList: false },
             ViewCount = _page()?.Views?.Tabs.Count ?? 0,
             ProjectChoices = ProjectChoices,
-            IsExpanded = Panes.IsExpanded,
         };
 
     /// <summary>The shown page's views: Ctrl+1 to Ctrl+3 choose them from the side pane too.</summary>

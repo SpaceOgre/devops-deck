@@ -79,9 +79,10 @@ Every page but My work and Settings shows one project at a time (`PageDefinition
   without All, so Alt+2 is the first project on every page. Alt+1 changes nothing and the footer says which keys choose. The
   palette has "Show Billing Engine" for each, and `--action only-project:1|2|3|4`, or an id, works on every page with the row. With
   one project there is no row, key or command, and nothing is saved. The keys go to the new list's selected row from any pane, also
-  the side pane; over an item in the main area they do nothing and say why. The footer names them once, first to give way.
+  the side pane; over an item in the main area or under a full-page diff they do nothing and say why. The footer names them once, first to give way.
 - **Which one** is `AppServices.Shown` (`ShownProject`), one for all these pages, saved as `shownProject` by its own id while there
-  are several: another first project leaves it. Null is "nothing chosen yet": the first. A project removed is forgotten. My work's
+  are several: another first project leaves it. Null is "nothing chosen yet": the first. A project removed is forgotten; a start
+  that cannot read the token forgets nothing. My work's
   row narrows My work alone.
 - **The place in each project** is its page's view model: `OpenPages` keeps one per page and project while the app runs, with its
   view, filters, selection and what is typed. After a restart only the project is remembered. What is saved for all
@@ -112,7 +113,8 @@ Every page but My work and Settings shows one project at a time (`PageDefinition
   gone: then the footer says so. Never fall back to the first project, where the same number may be another item.
 - **A number typed in the palette** is looked for in the project shown, then, when it is not there, in the others
   (`PaletteItems.PeekAsync`: at most one read more for each). The row names the project, and the item opens with that project's
-  connection. One of a project the app does not work with opens read-only, with the reason.
+  connection. Enter waits for that read (`PaletteItems.WaitsForRead`); an address, and any number with one project, opens at
+  once. One of a project the app does not work with opens read-only, with the reason.
 - **A palette command that means one project** names it when there are several: "New tag in Billing Engine…", the one shown first.
 - **An address** (`ItemAddresses.Parse` with the connection of where it stands) is an item only on the organisation's own host
   and of a project the app works with, by name or id. Any other goes to the browser as before. `ActiveConnection.Beside` is
