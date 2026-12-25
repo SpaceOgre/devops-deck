@@ -120,7 +120,7 @@ the other team's set: a connection and answers of its own come before that set's
 `fixtures/two-projects` is the default set with that team's project as a second one ([its projects](projects.md)):
 `"moreProjects"` names the folder of each (`"from"`), whose connection is the project. Of its answers only its own are
 taken, before the set's: under its name or id, and batch reads of work items whose first number starts as `"workItems"` says.
-The app looks as with the default set, since it shows the first project only.
+Every page but Settings has the [row that chooses the project](projects.md#the-project-a-page-shows).
 
 `fixtures/runs-on-their-way` (`make_runs_on_their_way.py`) is the default set with four unfinished runs of a build-and-deploy
 pipeline that the app did not start: a CI build and a pull request's, which go nowhere, one just queued with an empty
@@ -153,7 +153,7 @@ seldom touch the same line.
   `variable:<name>=<value>` and `check` act on it).
 - **Pipelines**: `run-pipeline:<id or name>` (Run new's dialog for that pipeline at its default branch; a deploy
   pipeline is refused).
-- **Any page**: `go:<page>` navigates to it (`go:home`).
+- **Any page**: `go:<page>`; with several projects [`only-project:<1–4|id>`](projects.md#the-project-a-page-shows).
 - **Home**: [`only-project:<all|1–4|id>`](home-connect-settings.md#my-work-with-several-projects), `select-other`, `select-pull-request:4809`, `select-failed-run,rerun-failed`,
   `select-running-run,cancel-run`, `select-rejected-run`, `select-failed-run,hide-run`, `show-hidden-runs`, `bring-back-run`, `select-superseded-approval,approve-deployment,comment:Checked
   the notes`, `select-approval,reject-deployment`.

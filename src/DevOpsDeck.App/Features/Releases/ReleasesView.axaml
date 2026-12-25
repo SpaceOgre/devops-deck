@@ -61,6 +61,7 @@
                             <Button Classes="ghost" Content="New tag…" Command="{Binding Board.NewTagCommand}" ToolTip.Tip="Create a tag: a dialog shows what it will be put on first" />
                         </c:PageToolbar.Extra>
                     </c:PageToolbar>
+                    <c:ProjectRow DockPanel.Dock="Top" Choices="{Binding Panes.Projects.Choices}" />
 
                     <ScrollViewer>
                         <StackPanel Margin="{StaticResource Inset.1}">

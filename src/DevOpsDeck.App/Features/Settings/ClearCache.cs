@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Claude;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.People;
 
 namespace DevOpsDeck.App.Features.Settings;
@@ -46,10 +47,16 @@ public static class ClearCache
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(avatars);
+
+        // Each project's lists go: with several, all of them are named.
+        var projects = connection.Projects;
+        var place = projects.Count > 1
+            ? $"{current.Organization.Name} · {WordText.Join([.. projects.Select(p => p.Project)])}"
+            : $"{current.Organization.Name} · {current.Project} · {current.Team}";
         return ActionRequest.ForLocalChoice(
             Title(current),
             Description,
-            $"{current.Organization.Name} · {current.Project} · {current.Team}",
+            place,
             "Clear stored lists",
             async _ =>
             {
@@ -65,12 +72,12 @@ public static class ClearCache
             "Clearing the stored lists…",
             $"Cleared the stored lists of {current.Organization.Name}. Loading them again from Azure DevOps.",
             $"Deleted from this computer:\n"
-                + $"stored lists of {current.Organization.Name}\n"
+                + $"stored lists of {(projects.Count > 1 ? place : current.Organization.Name)}\n"
                 + $"profile pictures of {current.Organization.Name}\n"
                 + $"writes seen with the token on {current.Organization.Name}\n"
                 + "files written for Send to Claude\n\n"
                 + $"Kept: token {ConnectionService.SecretKey(current.Organization)}, "
-                + $"connection {current.Organization.Name} · {current.Project} · {current.Team}, settings\n\n"
+                + $"connection {place}, settings\n\n"
                 + "Nothing is sent to Azure DevOps; the pages read everything again.");
     }
 }

@@ -197,16 +197,16 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     }
 
     /// <summary>
-    /// The router's map while the side pane has the focus: the page's selection (whether there is one to go back to), or the
-    /// item in the main area, and the side pane's keys.
+    /// The router's map while the side pane has the focus: the page's selection or the main area's item, and the side pane's keys.
     /// </summary>
     public PaneKeyMap KeyMap() => Main.Active is { } main
-        ? new(main.Tab.Name, main.Keys, _kinds) { Side = Keys, SideHidden = Panes.IsSideHidden, BackTo = Main.BackText }
+        ? new(main.Tab.Name, main.Keys, _kinds) { Side = Keys, SideHidden = Panes.IsSideHidden, BackTo = Main.BackText, ProjectChoices = ProjectChoices, IsExpanded = Panes.IsExpanded }
         : new(_page()?.SubjectName, null, [])
         {
             Side = Keys,
             ListHidden = Panes.IsListHidden,
             SideHidden = Panes.IsSideHidden,
+            IsExpanded = Panes.IsExpanded,
             NoList = _page() is { HasList: false },
             ViewCount = _page()?.Views?.Tabs.Count ?? 0,
             ProjectChoices = ProjectChoices,

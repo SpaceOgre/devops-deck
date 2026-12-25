@@ -169,9 +169,9 @@ public class ConnectionSwitcherTests
 
         public void Discard() => IsDiscarded = true;
 
-        public string? PlannedFor(int workItemId) => null;
+        public string? PlannedFor(ActiveConnection project, int workItemId) => null;
 
-        public void Remove(int workItemId)
+        public void Remove(ActiveConnection project, int workItemId)
         {
         }
     }

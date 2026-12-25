@@ -42,9 +42,10 @@ public static class PullRequestsFeature
             "Pull requests",
             KindIcons.PullRequest,
             RailPlacement.Top,
-            context => new PullRequestsViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
+            context => new PullRequestsViewModel(context.RequireConnection(), context.Services, context.Panes))
         {
             RequiresConnection = true,
+            IsOfOneProject = true,
             ListsKinds = [ItemKind],
             Area = AccessArea.PullRequests,
         });

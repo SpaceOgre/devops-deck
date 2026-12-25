@@ -1,40 +1,17 @@
 using System.Globalization;
 using System.Windows.Input;
-using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Panes;
 
 namespace DevOpsDeck.App.Features.MyWork;
 
-/// <summary>One choice of home's row of projects: all of them, or one, with how much needs me there.</summary>
+/// <summary>One choice of home's row of projects: all of them, or one, with how much needs me there: nothing for 0, and <c>…</c> while a list was never read and the others have nothing.</summary>
 /// <param name="name">What it shows: <c>All</c> or the project.</param>
 /// <param name="number">Its place from 1, as its key.</param>
 /// <param name="choose">Shows it.</param>
-public sealed partial class HomeProjectChoice(string name, int number, ICommand choose) : ObservableObject
+public sealed class HomeProjectChoice(string name, int number, ICommand choose) : ProjectChoice(name, number, choose)
 {
-    public string Name { get; } = name;
-
-    /// <summary>The key that chooses it, as the tooltip names it.</summary>
-    public string Shortcut { get; } = $"Alt+{number}";
-
-    public ICommand Command { get; } = choose;
-
-    [ObservableProperty]
-    public partial bool IsSelected { get; set; }
-
-    /// <summary>How much needs me: nothing for 0, and <c>…</c> while a list was never read and the others have nothing.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasCount))]
-    public partial string Count { get; private set; } = string.Empty;
-
-    public bool HasCount => Count.Length > 0;
-
-    /// <summary>Whether something could not be read or is refused, so the number may say too little; the tooltip says what.</summary>
-    [ObservableProperty]
-    public partial bool IsIncomplete { get; private set; }
-
-    /// <summary>What the number counts, what is missing in it, and its key.</summary>
-    [ObservableProperty]
-    public partial string ToolTip { get; private set; } = string.Empty;
+    private readonly bool _isAll = number == 1;
 
     /// <summary>Shows what <paramref name="projects"/> need from me.</summary>
     public void Update(IReadOnlyList<HomeProject> projects)
@@ -72,6 +49,6 @@ public sealed partial class HomeProjectChoice(string name, int number, ICommand 
             said.Add(kinds.Count > 0 || IsIncomplete ? $"Not all is read yet of {WordText.Join(unread)}." : "Not read yet.");
         }
 
-        ToolTip = $"{string.Join(' ', said.Concat(missing))} {Shortcut} shows {(number == 1 ? "all your projects" : "only this project")}.";
+        ToolTip = $"{string.Join(' ', said.Concat(missing))} {Shortcut} shows {(_isAll ? "all your projects" : "only this project")}.";
     }
 }

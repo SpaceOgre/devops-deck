@@ -117,8 +117,11 @@ public sealed partial class AccessKeeper : ObservableObject
         }
     }
 
-    /// <summary>Shows a page or block (<see cref="AccessSettings.PageKey"/>, <see cref="AccessSettings.BlockKey"/>) although it is refused, or no longer.</summary>
-    public void ShowAnyway(string place, bool shown) => KeepFirst(known => known.WithShownAnyway(place, shown));
+    /// <summary>
+    /// Shows a page or block (<see cref="AccessSettings.PageKey"/>, <see cref="AccessSettings.BlockKey"/>) of
+    /// <paramref name="project"/> although it is refused there, or no longer.
+    /// </summary>
+    public void ShowAnyway(ProjectKey project, string place, bool shown) => Keep(project, known => known.WithShownAnyway(place, shown));
 
     /// <summary>Hides home's line for <paramref name="project"/> until <paramref name="areas"/>, which it names, change.</summary>
     public void CloseLine(ProjectKey project, IEnumerable<AccessArea> areas) => Keep(project, known => known.WithLineClosedFor(areas));
@@ -309,8 +312,6 @@ public sealed partial class AccessKeeper : ObservableObject
 
     private AccessRefusals RefusalsOf(ProjectKey project) =>
         _refusals.TryGetValue(project, out var refusals) ? refusals : _refusals[project] = new AccessRefusals();
-
-    private void KeepFirst(Func<AccessSettings, AccessSettings> change) => _ = _settings.Update(s => AccessSettings.Keep(s, change(AccessSettings.Of(s))));
 
     private void Keep(ProjectKey project, Func<AccessSettings, AccessSettings> change) =>
         _ = _settings.Update(s => AccessSettings.Keep(s, change(AccessSettings.Of(s, project))));

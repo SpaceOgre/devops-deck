@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 
 namespace DevOpsDeck.App.Shared.Drafts;
@@ -34,9 +35,9 @@ public sealed class UnwrittenWikiTexts(Func<IReadOnlyList<ConnectionWikiDrafts>>
     /// <summary>The app may close without them. They stay as long as it runs.</summary>
     public void Discard() => _letGo.UnionWith(Texts);
 
-    public string? PlannedFor(int workItemId) => null;
+    public string? PlannedFor(ActiveConnection project, int workItemId) => null;
 
-    public void Remove(int workItemId)
+    public void Remove(ActiveConnection project, int workItemId)
     {
     }
 

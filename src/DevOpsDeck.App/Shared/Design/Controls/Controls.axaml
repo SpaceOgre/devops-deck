@@ -470,6 +470,12 @@
                             <c:KeyHint Keys="Ctrl+Alt+B" />
                             <TextBlock Classes="small muted" Text="{Binding Hints.SideToggleText, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" />
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Projects}" IsVisible="{Binding Hints.ShowsProjectKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="{Binding Hints.ProjectKeys.First, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <TextBlock Classes="small muted" Text="to" VerticalAlignment="Center" />
+                            <c:KeyHint Keys="{Binding Hints.ProjectKeys.Last, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <TextBlock Classes="small muted" Text="project" VerticalAlignment="Center" />
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Palette}" c:PriorityRowPanel.DockRight="True">
                             <c:KeyHint Keys="Ctrl+K" />
                             <TextBlock Classes="small muted" Text="all actions" VerticalAlignment="Center" />
@@ -927,6 +933,34 @@
         <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
             <Setter Property="IsVisible" Value="True" />
         </Style>
+    </ControlTheme>
+
+    <!-- ProjectRow: the projects a page can show, under its toolbar; no room without a choice. -->
+    <ControlTheme x:Key="{x:Type c:ProjectRow}" TargetType="c:ProjectRow">
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Edge.Bottom}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.3}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                        IsVisible="{Binding !!Choices.Count, RelativeSource={RelativeSource TemplatedParent}, FallbackValue=False}">
+                    <ItemsControl ItemsSource="{TemplateBinding Choices}" AutomationProperties.Name="Projects">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="panes:ProjectChoice">
+                                <c:CountPill Text="{Binding Name}" Count="{Binding Count}" IsIncomplete="{Binding IsIncomplete}" IsSelected="{Binding IsSelected}" Command="{Binding Command}"
+                                             MaxWidth="{StaticResource Size.Mention.Title}" ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </ControlTemplate>
+        </Setter>
     </ControlTheme>
 
     <!-- CountPill: a choice with how much waits in it; the chosen one has a fill and an outline of its own. -->

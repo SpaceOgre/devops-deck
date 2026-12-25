@@ -205,7 +205,8 @@ has read the page (`IItemTab.Ref` changes): the side pane then closes another ta
 - **Addresses** are read by `ItemAddresses` (`ItemAddress.Wiki`) and built by `WikiAddress`:
   `{project}/_wiki/wikis/{wiki}?pagePath=…` and `…/{wiki}/{number}/{name}`, with `wikiVersion=GB{branch}` and an anchor. A tag's
   or a commit's version, and a wiki without a page, open in the browser.
-- **Another project** the app works with opens too, in that project ([Projects](projects.md)).
+- **Another project** the app works with opens too, in that project. The page shows [one at a time](projects.md#the-project-a-page-shows); its
+  row goes while a page is written, and Edit on a page beside goes to the page of its own project.
 - On the Wiki page a link to another of its pages goes there in the tree; beside, it opens another tab.
 - A pull request's other links still open in the browser.
 

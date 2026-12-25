@@ -443,10 +443,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         ArgumentNullException.ThrowIfNull(name);
         if (name.StartsWith(OnlyProjectPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            var which = name[OnlyProjectPrefix.Length..];
-            return Choose(string.Equals(which, "all", StringComparison.OrdinalIgnoreCase) ? 1
-                : Guid.TryParse(which, out var id) ? _projects.FindIndex(p => p.Connection.ProjectId == id) is >= 0 and var at ? at + 2 : 0
-                : int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? number + 1 : 0);
+            return Choose(ProjectSwitch.NumberOf(name[OnlyProjectPrefix.Length..], [.. _projects.Select(p => p.Connection.ProjectId)]));
         }
 
         // The first project shown that has such a row.

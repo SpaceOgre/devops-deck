@@ -140,9 +140,12 @@ public sealed class WorkItemEditStore : IUnsentDraft
         _open = null;
     }
 
-    public string? PlannedFor(int workItemId) => null;
+    public bool BelongsToAny(Uri organization, IReadOnlyCollection<(Guid ProjectId, Guid TeamId)> places) =>
+        _kept.Keys.Append(_open?.Key).OfType<Key>().All(k => k.Organization == organization && places.Any(p => p.ProjectId == k.Project));
 
-    public void Remove(int workItemId)
+    public string? PlannedFor(ActiveConnection project, int workItemId) => null;
+
+    public void Remove(ActiveConnection project, int workItemId)
     {
     }
 

@@ -5,7 +5,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
 
 ## Bulk fold commands in the palette
 
-List-level bulk fold commands use page command registration. Pane lists use subject command registration so an item opened beside can fold its own list. Name the affected list in the command title. The shell's existing subject and pane labels distinguish two instances of the same list.
+List-level bulk fold commands use page command registration. Pane lists use subject command registration so an item opened beside can fold its own list. Name the affected list in the command title.
 
 ## Shell
 
@@ -21,7 +21,8 @@ A slice registers in its `XxxFeature.Register(ShellBuilder shell)`, called from 
   the connection, and its error lists those from the registry (`FeatureRegistry.ViewProblem`).
   `RailPlacement.None` keeps a page off the rail (reachable by navigation and the palette). Set
   `RequiresConnection` for a page that needs Azure DevOps (it redirects to Connect when there is none) and
-  `RecreateOnConnectionChange` to drop its view model when the connection changes.
+  `RecreateOnConnectionChange` to drop its view model when the connection changes. Set
+  `IsOfOneProject` for a page [of one project at a time](projects.md#the-project-a-page-shows).
 - **A page only some connections have** (the Deployments and Releases pages: a profile's sections): set
   `IsAvailable` (`Func<ActiveConnection?, bool>`, null while not connected; left out: always) and `Needs` (what it needs,
   completing "deployments needs …": `a profile with a deployments section`). Without it the page is **absent**, not empty:
@@ -205,7 +206,7 @@ kind in any pane, with and without a side pane; `SideTabKeysTests` sends the tab
 | Ctrl+Alt+B | hide or show the side pane (refused with a notice when nothing is open beside) | the same | hide it (the focus goes back where it came from, never into a hidden list) or show it |
 | Shift+Z | the side pane's shown tab to the [main area](main-area.md#an-item-in-the-main-area), whose own keys are there (refused without one, or hidden) | the same | the same |
 | Ctrl+1, Ctrl+2, Ctrl+3 (number row or keypad) | choose the page's [view](#page-views), the one whose tab has that place, and put the focus on the list's selected row (the detail pane while the list is hidden); a page without views, or with fewer, leaves the key alone | the same | the same: the page's views |
-| Alt+1–5 (never AltGr) | My work: [all projects or one](home-connect-settings.md#my-work-with-several-projects) | the same | the same |
+| Alt+1–5 (never AltGr) | My work: [all projects or one](home-connect-settings.md#my-work-with-several-projects); other pages: the project shown | the same | the same |
 | Space, S, H / L, Delete, Ctrl+Enter | in the Sprints page's [Plan view](work-items-sprints.md#plan-view): tick, move to the other side, switch side, take a change back, review and send (the view handles them before the router: `SprintsKeyboard` gives it `NoList`) | — | the tab's own keys |
 | Left / Right | on the Sprints page: close / open the selected story, or go to its story / first task or bug (see [Sprints page](work-items-sprints.md#sprints-page)); among the [Deployments page's cards](deployment-cards.md), as Up / Down; elsewhere left to the focused control | on the Files tab and in the file tree beside a diff (F): collapse / expand the folder under the cursor, or go to its folder / first row (see [File tree](diff-viewer.md#file-tree)); elsewhere left to the focused control | the same, in the tab |
 | Alt+Up / Alt+Down, Alt+Home / Alt+End | on the Sprints page's Backlog view: the selected story one place up or down, or to the top or bottom of its group (see [Rearranging the backlog](work-items-sprints.md#rearranging-the-backlog); `IPanePage.MoveRow`); a page without an order leaves them alone. In the Plan view they change the draft only | the same (the selection moves; the focus stays) | left to the focused control |
@@ -640,7 +641,7 @@ and `IsSideHidden`, `PaneLayout.Compute`'s two hidden flags):
 - **One footer** (`PaneFooter`, a `ContentControl` across the page's whole width under its panes; its content is the
   kind's keys): the chip, then the focused pane's keys as in the table, Ctrl+B and Ctrl+Alt+B (named "hide list" or
   "show list"), and Ctrl+K at the right. It lays its hints out with `PriorityRowPanel`; they give way in this order
-  (`PaneFooterGiveWay`): hide side, hide list, Shift+Enter browser, O open, the kind's keys, Ctrl+W, Ctrl+Tab, `/`
+  (`PaneFooterGiveWay`): the projects' keys, hide side, hide list, Shift+Enter browser, O open, the kind's keys, Ctrl+W, Ctrl+Tab, `/`
   filter, Enter, Ctrl+K, then show side and show list (a hidden pane's way back stays long), J K, Esc; the chip trims to
   `Size.FooterChip.Min` and never goes. `HidePanesWindowTests` checks the six pane pages (home, Pull requests, Sprints, Releases, Pipelines, Deployments) at 900 and 1440 px in each pane:
   one footer, a chip, no hint over another or out of the footer, and no pane over the footer. It used to sit in the list
@@ -762,14 +763,14 @@ see [Work items](work-items-sprints.md#work-items)). What it shows, above the co
   the connected project (`{project}`, also a work item's type states). A link to **another organisation or
   any other host** (a look-alike, `http`, another port, user info): "Not this connection's organisation: Enter opens it
   in the browser", decided by `AdoOrganization.Owns` (not widened); nothing is ever requested for it.
-- **An id**: `#123` a work item, `!123` a pull request, `123` both (two results, the work item first), `run 123`
+- **An id** ([with several projects](projects.md#items-links-and-writes)): `#123` a work item, `!123` a pull request, `123` both (two results, the work item first), `run 123`
   (`run #123`, `run:123`) a pipeline run by its build id. A run by its build number text (`20261214.1`) is left out: the
   app has no read of a run by build number (`builds?buildNumber=` would be a new kind of request). Ids follow the
   mentions' rule (`ItemAddresses.IdOf`: 1 to 9 digits, above 0). Any other text only filters the commands.
 - **The row**: the kind's icon (a work item's type icon in its colour once read), the id as written (`#4150`, then
-  `Task 4150`), the title and the state with its dot once read, a quiet note trimmed with the title ("Work item · Enter
+  `Task 4150`), title and state once read, a quiet note trimmed with the title ("Work item · Enter
   opens beside" until read, "Not found", "No access", "Could not load: …", or the browser's reason), and "Shift+Enter
-  browser" once the item's page is known.
+  browser" once its page is known (the tooltip beside a project's name).
 - **Reads**: after a pause in typing of `PaletteItems.Debounce` (300 ms on `AppServices.Time`), each item result is read
   once through its kind's `Peek`: a running list's row when one holds it (no request), else **pull request 1**
   (`GET {project}/_apis/git/pullrequests/{id}`), **work item 1** `workitemsbatch` (plus its type's states and type the
@@ -777,7 +778,7 @@ see [Work items](work-items-sprints.md#work-items)). What it shows, above the co
   connection does not know it, as every work item read asks), **run 1** (`builds?buildIds={id}`). A bare number reads
   both kinds (2 to 4). A keystroke before the pause stops the wait, so typing `!4760` reads once; an item read while the
   palette is open shows its answer again with no request (until the palette closes); closing stops a wait or a read in
-  progress. Nothing blocks typing or the commands below. Enter then costs the kind's normal open (see the table of **Items by id**:
+  progress. Enter then costs the kind's normal open (see the table of **Items by id**:
   the tab reads the item again by id, or takes a list's row). `PaletteTextModeTests` checks the counts and the pause.
 - **Enter** opens the item beside (`INavigator.OpenBeside`, exactly as a link in a pane: the selection's own item
   focuses the detail pane, an open item shows its tab, the ninth closes the oldest) and closes the palette; on a browser

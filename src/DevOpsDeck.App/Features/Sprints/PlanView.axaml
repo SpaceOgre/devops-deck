@@ -11,6 +11,7 @@
     <DockPanel>
         <c:PageToolbar DockPanel.Dock="Top" Title="Sprints" Views="{Binding Views}"
                        Status="{Binding Plan.Status}" RefreshCommand="{Binding Plan.RefreshCommand}" />
+        <c:ProjectRow DockPanel.Dock="Top" Choices="{Binding Panes.Projects.Choices}" />
         <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Inset.Panel}" HorizontalSpacing="{StaticResource Space.2}">
             <ComboBox DockPanel.Dock="Left" MinWidth="{StaticResource Size.ViewPicker.Min}"
                       ItemsSource="{Binding Filters.ScopeOptions}" SelectedItem="{Binding Filters.SelectedScope}"

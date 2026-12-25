@@ -47,8 +47,7 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
         _services = services;
         _opener = opener;
-        _store = PlanStore.For(services);
-        _store.Use(connection);
+        _store = PlanStore.For(services, connection);
         _reviewSend = new PlanReviewSend(services, connection, _store.Draft, ReadFreshAsync, SendAsync);
         Report = _store.Report;
         Left = new PlanSide(isLeft: true) { IsActive = true };

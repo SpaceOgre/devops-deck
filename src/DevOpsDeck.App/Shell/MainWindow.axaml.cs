@@ -246,7 +246,7 @@ public partial class MainWindow : Window
             _swallowEnter |= _enterDown;
         }
 
-        Dispatcher.UIThread.Post(() => GiveFocusToPage(e.ByUser, _pointerLast || !e.ByUser), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() => GiveFocusToPage(e.ByUser, _pointerLast || !e.ByUser, e.TakesFocus), DispatcherPriority.Loaded);
     }
 
     /// <summary>
@@ -393,14 +393,15 @@ public partial class MainWindow : Window
     /// open dialog or the side pane keep it; after the app's own navigation (a connection or settings change) the rail
     /// keeps it too, also when it was built again meanwhile. <paramref name="withoutRing"/>: a click started it or the app
     /// showed the page by itself, so no focus ring is shown (a Tab afterwards shows it as usual).
+    /// <paramref name="takesFocus"/>: a project was chosen, also from the side pane, whose focus the list takes then.
     /// </summary>
-    public void GiveFocusToPage(bool byUser = true, bool withoutRing = false)
+    public void GiveFocusToPage(bool byUser = true, bool withoutRing = false, bool takesFocus = false)
     {
         var focused = FocusManager?.GetFocusedElement() as Visual;
         var onRail = focused is not null && (ReferenceEquals(focused, Rail) || focused.GetVisualAncestors().Contains(Rail));
 
         // After the app's own navigation a focus lost with the rail's rebuild goes back to the rail (OnRailRebuilt).
-        var free = byUser ? IsLost(focused) || onRail : IsLost(focused) && _railFocus is null;
+        var free = byUser ? IsLost(focused) || onRail || takesFocus : IsLost(focused) && _railFocus is null;
         if (free)
         {
             FocusPage(withoutRing);
@@ -412,7 +413,10 @@ public partial class MainWindow : Window
         // A page without a list (Settings) is as a page without panes: its first control, unless the side pane has the focus.
         if (_shell?.CurrentPage is IPanePage page && (page.HasList || page.Panes.IsSideFocused))
         {
+            // The page is shown already: what the footer says of it (why it is another than the one asked for) stays.
+            var notice = page.Panes.Notice;
             page.Panes.Focus(page.Panes.Focused, withoutRing);
+            page.Panes.Notice = notice;
             return;
         }
 

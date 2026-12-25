@@ -420,6 +420,22 @@ public sealed partial class ConnectionService : ObservableObject
     public SavedProject? Listed(Guid projectId) =>
         _others.Any(p => p.ProjectId == projectId) ? Entries(_settings.Current.Connection)?.FirstOrDefault(p => p.ProjectId == projectId) : null;
 
+    /// <summary>
+    /// The projects and teams the app works with once <see cref="SaveAsync"/> has made <paramref name="projectId"/> the first:
+    /// it, and the others that stay beside it, which the first of now is one of only when it changes places with one of them.
+    /// </summary>
+    public IReadOnlyList<(Guid ProjectId, Guid TeamId)> PlacesAfter(Uri organization, Guid projectId, Guid teamId)
+    {
+        var places = new List<(Guid ProjectId, Guid TeamId)> { (projectId, teamId) };
+        if (Primary is { } first && first.Organization.BaseUri == organization)
+        {
+            var isListed = _others.Any(p => p.ProjectId == projectId);
+            places.AddRange(Projects.Where(p => p.ProjectId != projectId && (isListed || !ReferenceEquals(p, first))).Select(p => (p.ProjectId, p.TeamId)));
+        }
+
+        return places;
+    }
+
     // The saved other projects, without the empty entries a file written by hand can hold; null for none.
     private static List<SavedProject>? Entries(SavedConnection? saved) => saved?.MoreProjects?.OfType<SavedProject>().ToList() is { Count: > 0 } entries ? entries : null;
 

@@ -77,13 +77,12 @@ public sealed partial class LeftOutLine : ObservableObject, IDisposable
         Text = lines.Count == 0 ? null : string.Join(' ', lines);
     }
 
-    // The pages are the first project's; home's blocks are of each.
     private IEnumerable<(ActiveConnection Project, List<AccessArea> Areas)> Areas(AppSettings settings)
     {
         foreach (var project in _services.Connection.Projects)
         {
             var hidden = HomeBlocks.LeftOut(settings, project.Key).Where(b => project.IsFirst || project.Follow == ProjectFollow.Everything || b.Key != HomeBlocks.WorkItems).Select(b => b.Area)
-                .Concat(project.IsFirst ? _registry.LeftOutAreas(project) : []).ToHashSet();
+                .Concat(_registry.LeftOutAreas(project)).ToHashSet();
             yield return (project, [.. AccessArea.All.Where(hidden.Contains)]);
         }
     }
