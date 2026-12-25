@@ -82,12 +82,12 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
   (a message), `IsPreviewing` (Write whenever a dialog opens), `TogglePreview()`, `IsPreviewEmpty` and
   `PreviewMarkdown` (the text only while previewing, so typing in Write renders nothing unseen); `ConfirmDialog`
   shows it (`CanPreview`, `IsPreviewing`, `Preview`, pseudo-class `:previewing`). `--action preview` switches it.
-- **Mentions while typing @**: a message takes them when its request has a `MentionLookup`
-  (`ActionRequest.WithMentions`: who is signed in, and the groups of people as `IMentionSource`s, in the order shown).
-  Who a pull request offers: [Suggesting people](pull-request-threads.md#suggesting-people-while-typing). The model is in
-  `Shared/Mentions/` of Core: `MentionSyntax` (where `@` opens the list: at the start of the text or after
-  white space or `([{<`, never inside a word, and only where the preview's parser would show a mention, so never in
-  code), `MentionSuggestions` (rows, selection, open and closed),
+- **Mentions while typing @, # or !**: a message takes them when its request has a `MentionLookup`
+  (`ActionRequest.WithMentions`: who is signed in, the groups of people, and the `Items` for `#` and `!`).
+  What is offered: [Suggesting](pull-request-threads.md#suggesting-while-typing). The model is in
+  `Shared/Mentions/` of Core: `MentionSyntax` (where the list opens: at the start of the text or after
+  white space or `([{<`, never inside a word, only where the preview's parser would show a mention, so never in
+  code), `MentionSuggestions` (rows, selection, search),
   `MentionFilter` (order) and `MentionDraft`, which keeps the chosen people as ranges of the typed text. The box shows
   `@Name`, and a line under it names who is mentioned ("Mentions Robin Sample", `PendingMentionsText`);
   `ActionPipeline.SentComment` is what the technical block shows and what is sent: each mention as `@<GUID>` (the request's
@@ -111,7 +111,7 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
 - **Drawing**: `MentionList` sits on a `Canvas` over the dialog in `ActionOverlay` (in the window, so screenshots show
   it), under the `@` or above it (`MentionPlacement`), at most `Size.MentionList.Rows` high, then it scrolls (eight
   rows). `TextHighlights` tints the chosen mentions over the box from its text layout; the box itself is a plain
-  `TextBox`. `--action mention-suggest` and `mention-pick[:<name>]` open the list and choose from it.
+  `TextBox`. `--action`: `mention-suggest`, `mention-pick`, `mention-search`.
 - **Comment field**: `ActionRequest.ForWriteWithComment(title, consequence, comment => WriteRequest, subject, confirm,
   label, placeholder, send)` adds an optional text box to the dialog (`ActionRequest.Comment`: label, placeholder, the
   details for a comment, and a `Send` that receives it). The pipeline keeps the typed text (`ActionPipeline.Comment`,

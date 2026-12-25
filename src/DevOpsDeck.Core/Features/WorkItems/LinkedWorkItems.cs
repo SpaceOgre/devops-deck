@@ -40,6 +40,9 @@ public sealed class LinkedWorkItems
     public async Task<IReadOnlyList<LinkedWorkItem>> LoadAsync(IReadOnlyList<int> ids, CancellationToken cancellationToken) =>
         [.. (await LoadWithStatesAsync(ids, cancellationToken)).Select(i => LinkedWorkItem.Create(i.Item, i.Type))];
 
+    /// <summary>The states of <paramref name="type"/> when they are kept already, else null; never a request.</summary>
+    public Task<WorkItemTypeStates?> KnownTypeAsync(string type, CancellationToken cancellationToken) => _states.PeekAsync(type, cancellationToken);
+
     /// <summary>
     /// The work items <paramref name="ids"/> with their types' states and colours (null when they could not be read), in
     /// that order, as <see cref="LoadAsync"/> reads them: for a work item's own tab, whose actions need the states.

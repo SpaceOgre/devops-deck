@@ -71,6 +71,9 @@ public sealed record MentionChoice(int At, int Length, string Shown, MentionPers
 /// </summary>
 public sealed partial class MentionSuggestions : ObservableObject
 {
+    /// <summary>The most work items or pull requests listed of those the app holds; more letters find the rest.</summary>
+    public const int MostHeld = 50;
+
     private readonly MentionDraft _draft;
     private readonly MentionLookup _lookup;
 
@@ -78,6 +81,7 @@ public sealed partial class MentionSuggestions : ObservableObject
     private readonly MentionSourceResult?[] _groups;
     private readonly string _marks;
     private Task? _loading;
+    private Task _asking = Task.CompletedTask;
 
     // The words that are being searched for, and what the last search found.
     private string? _searching;
@@ -112,6 +116,10 @@ public sealed partial class MentionSuggestions : ObservableObject
     [ObservableProperty]
     public partial bool IsSearching { get; private set; }
 
+    /// <summary>The keys are on the row that searches. Only <see cref="Move"/> brings them there: a letter typed never does.</summary>
+    [ObservableProperty]
+    public partial bool IsSearchSelected { get; private set; }
+
     public bool IsOpen => Rows.Count > 0;
 
     /// <summary>There is something to show: rows, a search that is offered, or only what <see cref="Note"/> says.</summary>
@@ -136,8 +144,8 @@ public sealed partial class MentionSuggestions : ObservableObject
     /// <summary>Where the mark the list is for stands, or -1.</summary>
     public int At => _trigger?.At ?? -1;
 
-    /// <summary>Completes when the groups asked for have answered.</summary>
-    public Task WhenLoadedAsync() => _loading ?? Task.CompletedTask;
+    /// <summary>Completes when the groups asked for have answered, and the search when one runs.</summary>
+    public Task WhenLoadedAsync() => Task.WhenAll(_loading ?? Task.CompletedTask, _asking);
 
     /// <summary>
     /// The text or the caret moved. <paramref name="typed"/>: the text was changed by the user, which may open the list;
@@ -168,17 +176,25 @@ public sealed partial class MentionSuggestions : ObservableObject
         Show();
     }
 
-    public void Move(int delta)
+    /// <summary>Moves the keys by <paramref name="delta"/> rows; the search is the last one. False when there is no row to be on.</summary>
+    public bool Move(int delta)
     {
-        var index = SelectedIndex;
-        if (index >= 0)
+        var last = SearchFor is null ? Rows.Count - 1 : Rows.Count;
+        var to = (IsSearchSelected ? Rows.Count : SelectedIndex) + delta;
+        if (last < 0 || (to < 0 && !IsOpen))
         {
-            Select(Math.Clamp(index + delta, 0, Rows.Count - 1));
+            return false;
         }
+
+        to = Math.Clamp(to, 0, last);
+        Select(to);
+        IsSearchSelected = to == Rows.Count;
+        return true;
     }
 
     public void Select(int index)
     {
+        IsSearchSelected = false;
         for (var i = 0; i < Rows.Count; i++)
         {
             Rows[i].IsSelected = i == index;
@@ -221,13 +237,11 @@ public sealed partial class MentionSuggestions : ObservableObject
     /// Searches all work items for <see cref="SearchFor"/>, because the person chose to. What is found is listed with what is
     /// held, for as long as the list is about it.
     /// </summary>
-    public async Task SearchAsync()
-    {
-        if (_lookup.Items is not { } items || SearchFor is not { } words || IsSearching)
-        {
-            return;
-        }
+    public Task SearchAsync() =>
+        _lookup.Items is { } items && SearchFor is { } words && !IsSearching ? _asking = SearchAsync(items, words) : Task.CompletedTask;
 
+    private async Task SearchAsync(IMentionItems items, string words)
+    {
         _searching = words;
         Show();
         var answer = await items.SearchAsync(words);
@@ -253,7 +267,7 @@ public sealed partial class MentionSuggestions : ObservableObject
         var wasShown = IsShown;
         _trigger = null;
         _saysOnly = false;
-        (SearchFor, IsSearching) = (null, false);
+        (SearchFor, IsSearching, IsSearchSelected) = (null, false, false);
         if (IsOpen)
         {
             Rows = [];
@@ -285,7 +299,7 @@ public sealed partial class MentionSuggestions : ObservableObject
             .Select(g => g.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         Note = PeopleNote;
-        (SearchFor, IsSearching) = (null, false);
+        (SearchFor, IsSearching, IsSearchSelected) = (null, false, false);
 
         // Alone it says why nobody is offered, and gives way as soon as a name is typed.
         _saysOnly = Note is not null && trigger.Query.Length == 0;
@@ -298,7 +312,7 @@ public sealed partial class MentionSuggestions : ObservableObject
     {
         var answer = kind == MentionKind.WorkItem ? _answer : null;
         var found = answer?.Answer is MentionItemsFound given ? given.Items : [];
-        var matches = MentionItemFilter.Filter(_lookup.Items!.Held(kind).Concat(found), query).ToList();
+        var matches = MentionItemFilter.Filter(_lookup.Items!.Held(kind).Concat(found), query).Take(MostHeld).ToList();
         var words = SearchText.Searched(query);
         var hadMatches = matches.Count > 0;
         var isSearching = _searching is { } running && running == words;
@@ -323,11 +337,14 @@ public sealed partial class MentionSuggestions : ObservableObject
         var isOffered = kind == MentionKind.WorkItem && !isAnswered && words.Length > 0 && !words.All(char.IsAsciiDigit)
             && (matches.Count > 0 || !query.Any(char.IsWhiteSpace));
         _saysOnly = Note is not null;
-        (SearchFor, IsSearching) = (isOffered ? words : null, isOffered && isSearching);
-        ShowRows([.. matches.Select(m => new MentionItemRow(m))], isLater);
+
+        // The keys stay on the search while it is about the same words, and go on to what it found.
+        var wasOnSearch = IsSearchSelected && SearchFor == words;
+        (SearchFor, IsSearching, IsSearchSelected) = (isOffered ? words : null, isOffered && isSearching, isOffered && wasOnSearch);
+        ShowRows([.. matches.Select(m => new MentionItemRow(m))], isLater, wasOnSearch && !isOffered);
     }
 
-    private void ShowRows(List<MentionRow> all, bool isLater)
+    private void ShowRows(List<MentionRow> all, bool isLater, bool toFound = false)
     {
         var rows = all.Take(_lookup.MostRows ?? int.MaxValue).ToList();
         if (isLater)
@@ -343,7 +360,10 @@ public sealed partial class MentionSuggestions : ObservableObject
         // A row that says the same is the same: the view need not draw it again.
         rows = [.. rows.Select(n => Rows.FirstOrDefault(n.IsSame) ?? n)];
         var keep = SelectedIndex > 0 ? Rows[SelectedIndex] : null;
-        var selected = keep is null ? 0 : Math.Max(rows.FindIndex(r => r.IsOf(keep)), 0);
+        var selected = IsSearchSelected ? -1
+            : keep is not null ? Math.Max(rows.FindIndex(r => r.IsOf(keep)), 0)
+            : toFound ? Math.Max(rows.FindIndex(r => !Rows.Any(r.IsOf)), 0)
+            : 0;
         for (var i = 0; i < rows.Count; i++)
         {
             rows[i].IsSelected = i == selected;

@@ -225,4 +225,74 @@ public class MentionItemsTests
         var session = new MentionSession(new MentionLookup(null, []) { Items = new Items([.. Enumerable.Range(1, 50).Select(i => Item(i, "Export"))]), MostRows = 30 });
         await Assert.That(Type(session, "#exp").Rows.Count).IsEqualTo(30);
     }
+
+    [Test]
+    public async Task The_keys_reach_the_search_below_the_rows_and_only_they_do()
+    {
+        var session = Session(new Items(Item(4101, "Export"), Item(4102, "Exports")));
+        var list = Type(session, "#exp");
+        await Assert.That((list.SelectedIndex, list.IsSearchSelected)).IsEqualTo((0, false));
+
+        list.Move(1);
+        await Assert.That(list.Move(1)).IsTrue();
+        await Assert.That((list.SelectedIndex, list.IsSearchSelected)).IsEqualTo((-1, true));
+        await Assert.That(list.Accept()).IsNull();
+        list.Move(1);
+        await Assert.That(list.IsSearchSelected).IsTrue();
+        list.Move(-1);
+        await Assert.That((list.SelectedIndex, list.IsSearchSelected)).IsEqualTo((1, false));
+
+        // Another letter is about other words: back to the first row.
+        list.Move(1);
+        Type(session, "#expo");
+        await Assert.That((list.SelectedIndex, list.IsSearchSelected)).IsEqualTo((0, false));
+
+        // The search alone is not chosen for the person, and Up leaves the box its key.
+        Type(session, "#exposure");
+        await Assert.That((list.IsOpen, list.IsShown, list.IsSearchSelected)).IsEqualTo((false, true, false));
+        await Assert.That(list.Move(-1)).IsFalse();
+        await Assert.That(list.Move(1)).IsTrue();
+        await Assert.That(list.IsSearchSelected).IsTrue();
+        await Assert.That(list.Move(-1)).IsFalse();
+        list.Dismiss();
+        await Assert.That((list.IsShown, list.IsSearchSelected)).IsEqualTo((false, false));
+    }
+
+    [Test]
+    public async Task After_a_search_the_keys_are_on_what_it_found()
+    {
+        var answer = new TaskCompletionSource<MentionSearch>();
+        var session = Session(new Items(Item(4101, "Export")) { Search = _ => answer.Task });
+        var list = Type(session, "#exp");
+        list.Move(1);
+        var searching = list.SearchAsync();
+        await Assert.That((list.IsSearching, list.IsSearchSelected, list.WhenLoadedAsync().IsCompleted)).IsEqualTo((true, true, false));
+        answer.SetResult(new MentionItemsFound([Item(4101, "Export"), Item(4200, "Export log")], null));
+        await searching;
+
+        await Assert.That((list.IsSearchSelected, list.SelectedIndex)).IsEqualTo((false, 1));
+        await Assert.That(((MentionItemRow)list.Rows[1]).Item.Id).IsEqualTo(4200);
+    }
+
+    [Test]
+    public async Task A_search_begun_by_a_tap_leaves_the_first_row_selected()
+    {
+        var session = Session(new Items(Item(4101, "Export")) { Search = _ => Task.FromResult<MentionSearch>(new MentionItemsFound([Item(4200, "Export log")], null)) });
+        var list = Type(session, "#exp");
+        await list.SearchAsync();
+        await Assert.That((list.Rows.Count, list.SelectedIndex)).IsEqualTo((2, 0));
+    }
+
+    [Test]
+    public async Task Of_very_many_held_the_nearest_are_listed_and_what_a_search_found_all_the_same()
+    {
+        var held = Enumerable.Range(1000, 200).Select(i => Item(i, "Export")).ToArray();
+        var list = Type(Session(new Items([.. held, Item(4200, "Export log")])
+        {
+            Search = _ => Task.FromResult<MentionSearch>(new MentionItemsFound([Item(4200, "Export log")], null)),
+        }), "#exp");
+        await Assert.That(list.Rows.Count).IsEqualTo(MentionSuggestions.MostHeld);
+        await list.SearchAsync();
+        await Assert.That(list.Rows.Cast<MentionItemRow>().Select(r => r.Item.Id)).Contains(4200);
+    }
 }
