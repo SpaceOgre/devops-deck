@@ -42,8 +42,8 @@ public static class CheckoutText
             LocalFileState.Folder => new CheckoutLine($"{place} This path is a folder in yours.", IsWarning: true),
             LocalFileState.Differs when checkout.OnBranch =>
                 new CheckoutLine($"{place} This file differs from {version}.{mayNotMatch}", IsWarning: true),
-            _ when checkout.OnBranch => new CheckoutLine(place),
-            _ => new CheckoutLine(place + mayNotMatch, IsWarning: true),
+            LocalFileState.Differs or LocalFileState.Unknown or null when checkout.OnBranch => new CheckoutLine(place),
+            LocalFileState.Differs or LocalFileState.Unknown or null => new CheckoutLine(place + mayNotMatch, IsWarning: true),
         };
     }
 
@@ -54,7 +54,7 @@ public static class CheckoutText
         FolderCheckState.NotGit => $"{folder} has no .git.",
         FolderCheckState.OtherRepository => $"{folder} is another repository now.",
         FolderCheckState.TooSlow => $"{folder} did not answer in time.",
-        _ => $"{folder} could not be read.",
+        FolderCheckState.Ok or FolderCheckState.Unreadable or null => $"{folder} could not be read.",
     };
 
     /// <summary>The second line of a Settings row and the dialog's result: <c>On main, with 3 worktrees</c>.</summary>

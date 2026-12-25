@@ -140,7 +140,7 @@ public sealed class DiffText
         TextEncodingKind.Utf16BigEndian => "UTF-16 BE",
         TextEncodingKind.Latin1 => "Latin-1",
         TextEncodingKind.Binary => "binary",
-        _ => "none",
+        TextEncodingKind.None => "none",
     };
 
     private static bool IsValidUtf8(ReadOnlySpan<byte> bytes) => System.Text.Unicode.Utf8.IsValid(bytes);

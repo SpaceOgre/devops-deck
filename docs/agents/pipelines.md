@@ -141,7 +141,8 @@ it old runs keep their old stages.
 ## Pipelines page
 
 Three views, tabs in the title's place ([Page views](shell-and-panes.md#page-views)), each with its own selection: Runs,
-Pipelines and [Library](library.md).
+Pipelines and [Library](library.md), for one project or [all of them](projects.md#a-page-over-all-projects) (`PipelineRunProjects`,
+`ProjectEntries`).
 **Only the shown view holds its lease.** While a view waits for its list again, nothing is emptied or selected anew
 (`PipelineListPanel.Apply`). An item opens beside as on every pane page.
 

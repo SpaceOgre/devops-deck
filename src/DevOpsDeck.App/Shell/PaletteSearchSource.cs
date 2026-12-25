@@ -35,7 +35,7 @@ public sealed record SearchAnswer(IReadOnlyList<SearchHit> Hits, int Total, int 
 /// <param name="Icon">The icon of a row that names none, a key in <c>Icons.axaml</c>.</param>
 /// <param name="Scope">The token scope its read needs, as Azure DevOps names it without "(Read)" (<c>Code</c>).</param>
 /// <param name="AllTitle">The row that opens every result in the browser.</param>
-/// <param name="Read">Searches the connected project for the text; throws the client's <see cref="AdoApiException"/>.</param>
+/// <param name="Read">Searches the context's project for the text; throws the client's <see cref="AdoApiException"/>.</param>
 /// <param name="All">The page of every result on the organisation's own host.</param>
 public sealed record PaletteSearchSource(
     string Heading,

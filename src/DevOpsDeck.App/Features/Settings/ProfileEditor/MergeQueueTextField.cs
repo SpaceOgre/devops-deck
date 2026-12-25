@@ -144,6 +144,6 @@ public sealed partial class MergeQueueTextField : ObservableObject
         MergeQueuePieceKind.Priority => "Priority word: there only with priority",
         MergeQueuePieceKind.Activity => "What it is doing: shown on the page",
         MergeQueuePieceKind.Anything => "Anything: any text, or none",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        MergeQueuePieceKind.Words => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 }

@@ -22,7 +22,7 @@ public static class ConnectionErrors
                 "Azure DevOps is limiting requests from this account right now. Wait a minute and try again.",
             AdoErrorKind.Server =>
                 "Azure DevOps had a problem on its side. Try again in a moment.",
-            _ => $"Azure DevOps gave an answer the app did not expect: {exception.Message}",
+            AdoErrorKind.OtherProject or AdoErrorKind.Unexpected => $"Azure DevOps gave an answer the app did not expect: {exception.Message}",
         };
     }
 }

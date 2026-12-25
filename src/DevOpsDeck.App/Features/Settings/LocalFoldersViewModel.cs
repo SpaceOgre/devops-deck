@@ -447,12 +447,12 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
         row.State = check.State switch
         {
             FolderCheckState.Ok => CheckoutText.Branch(check) + (manual ? ". Linked by hand" : string.Empty),
-            _ when usable => "Linked by hand",
+            FolderCheckState.NotGit or FolderCheckState.Unreadable when usable => "Linked by hand",
             FolderCheckState.Missing => "The folder no longer exists",
             FolderCheckState.NotGit => "The folder has no .git",
             FolderCheckState.OtherRepository => "The folder is another repository now",
             FolderCheckState.TooSlow => "The folder did not answer in time",
-            _ => "The folder could not be read",
+            FolderCheckState.Unreadable => "The folder could not be read",
         };
     }
 

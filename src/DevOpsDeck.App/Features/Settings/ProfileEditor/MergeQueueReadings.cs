@@ -37,19 +37,20 @@ public sealed partial class MergeQueueReading(int pullRequest) : ObservableObjec
     internal static string Describe(MergeQueuePlace place)
     {
         var activity = place.Activity == place.Sentence ? null : place.Activity;
-        return place switch
+        return place.Kind switch
         {
-            { Kind: MergeQueueStatusKind.Removed } => "Removed from queue",
-            { Kind: MergeQueueStatusKind.NotInQueue } => "Not in the queue",
-            { IsAsWritten: true } => "Not described: shown as posted",
-            { Place: { } number } => string.Join(", ", new[]
+            MergeQueueStatusKind.Removed => "Removed from queue",
+            MergeQueueStatusKind.NotInQueue => "Not in the queue",
+            MergeQueueStatusKind.InQueue or MergeQueueStatusKind.NoStatus or MergeQueueStatusKind.NotRead when place.IsAsWritten => "Not described: shown as posted",
+            MergeQueueStatusKind.InQueue or MergeQueueStatusKind.NoStatus or MergeQueueStatusKind.NotRead when place.Place is { } number => string.Join(", ", new[]
             {
                 $"Place {number.ToString(CultureInfo.InvariantCulture)}",
                 place.IsPriority ? "priority" : null,
                 place.IsWaitingItsTurn ? "waiting its turn" : null,
                 activity,
             }.OfType<string>()),
-            _ => $"Not ready yet{(place.IsPriority ? ", priority" : string.Empty)}{(activity is null ? string.Empty : $": {activity}")}",
+            MergeQueueStatusKind.InQueue or MergeQueueStatusKind.NoStatus or MergeQueueStatusKind.NotRead =>
+                $"Not ready yet{(place.IsPriority ? ", priority" : string.Empty)}{(activity is null ? string.Empty : $": {activity}")}",
         };
     }
 }

@@ -22,6 +22,9 @@ public class ProjectRowWindowTests
 
     private static readonly string[] _pages = ["home", "sprints", "releases", "deployments", "mergequeue", "pipelines", "pullrequests", "wiki"];
 
+    // Their row begins with "All".
+    private static readonly string[] _pagesOfAll = ["home", "pipelines", "pullrequests"];
+
     [Test]
     public async Task The_row_is_on_every_page_from_wide_to_narrow_and_its_key_and_a_click_choose()
     {
@@ -50,7 +53,7 @@ public class ProjectRowWindowTests
 
                         var pills = Pills(row);
                         var within = Boxes.Of(row, window);
-                        if (pills.Count != (page == "home" ? 5 : 4))
+                        if (pills.Count != (_pagesOfAll.Contains(page) ? 5 : 4))
                         {
                             found.Add($"{page} at {width}: {pills.Count} pills");
                         }
@@ -72,7 +75,7 @@ public class ProjectRowWindowTests
                     Expect(found, $"{page}, Alt+4", shell, page, "Copy 3");
 
                     // The second project, the second pill but one after All.
-                    var pill = Pills(Row(window)!)[page == "home" ? 2 : 1];
+                    var pill = Pills(Row(window)!)[_pagesOfAll.Contains(page) ? 2 : 1];
                     pill.Command?.Execute(pill.CommandParameter);
                     await Layouts.SettleAsync(window);
                     Expect(found, $"{page}, the pill", shell, page, "Copy 2");

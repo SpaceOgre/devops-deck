@@ -153,8 +153,8 @@ seldom touch the same line.
   `variable:<name>=<value>` and `check` act on it).
 - **Pipelines**: `run-pipeline:<id or name>` (Run new's dialog for that pipeline at its default branch; a deploy
   pipeline is refused).
-- **Any page**: `go:<page>`; with several projects [`only-project:<1–4|id>`](projects.md#the-project-a-page-shows).
-- **Home**: [`only-project:<all|1–4|id>`](home-connect-settings.md#my-work-with-several-projects), `select-other`, `select-pull-request:4809`, `select-failed-run,rerun-failed`,
+- **Any page**: `go:<page>`; with several projects [`only-project:<all|1–4|id>`](projects.md#the-project-a-page-shows).
+- **Home**: `select-other`, `select-pull-request:4809`, `select-failed-run,rerun-failed`,
   `select-running-run,cancel-run`, `select-rejected-run`, `select-failed-run,hide-run`, `show-hidden-runs`, `bring-back-run`, `select-superseded-approval,approve-deployment,comment:Checked
   the notes`, `select-approval,reject-deployment`.
 - **Settings**: `disconnect`, `clear-cache`, `switch-organisation`, `tab:general`, `tab:pages`, `tab:notifications`, `tab:connection`, `tab:profile`, `tab:claude`, `tab:about`, `tab:localfolders` (then `local-find-clones`, `local-tick:<n>`,

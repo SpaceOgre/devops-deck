@@ -12,7 +12,7 @@
                         BorderBrush="{DynamicResource Border.Subtle}"
                         BorderThickness="{StaticResource Edge.Right}">
                     <DockPanel>
-                        <c:PageToolbar DockPanel.Dock="Top" Title="Pull requests" Status="{Binding Panel.Status}" RefreshCommand="{Binding Panel.RefreshCommand}" />
+                        <c:PageToolbar DockPanel.Dock="Top" Title="Pull requests" Status="{Binding List.Status}" RefreshCommand="{Binding List.RefreshCommand}" />
                         <c:ProjectRow DockPanel.Dock="Top" Choices="{Binding Panes.Projects.Choices}" />
 
                         <!-- The view switcher and the filters. -->
@@ -147,12 +147,25 @@
                             </StackPanel>
                         </Border>
 
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.1}" DockPanel.Dock="Top" IsVisible="{Binding Panel.ShowsFoldControls}" Margin="{StaticResource Inset.Row}">
-                            <Button Classes="ghost" Content="Expand all" Command="{Binding Panel.ExpandAllGroupsCommand}" />
-                            <Button Classes="ghost" Content="Collapse all" Command="{Binding Panel.CollapseAllGroupsCommand}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.1}" DockPanel.Dock="Top" IsVisible="{Binding List.ShowsFoldControls}" Margin="{StaticResource Inset.Row}">
+                            <Button Classes="ghost" Content="Expand all" Command="{Binding List.ExpandAllGroupsCommand}" />
+                            <Button Classes="ghost" Content="Collapse all" Command="{Binding List.CollapseAllGroupsCommand}" />
                         </StackPanel>
                         <ScrollViewer>
-                            <pr:PullRequestSections DataContext="{Binding Panel}" Margin="{StaticResource Inset.1}" />
+                            <Panel Margin="{StaticResource Inset.1}">
+                                <Panel.DataTemplates>
+                                    <DataTemplate x:DataType="pr:PullRequestRowViewModel">
+                                        <pr:PullRequestRow />
+                                    </DataTemplate>
+                                </Panel.DataTemplates>
+                                <!-- One project's groups, or every project's together. -->
+                                <Panel IsVisible="{Binding OneProject, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <pr:PullRequestSections DataContext="{Binding OneProject}" />
+                                </Panel>
+                                <Panel IsVisible="{Binding All, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <c:ProjectGroupsView DataContext="{Binding All.Groups, FallbackValue={x:Null}}" />
+                                </Panel>
+                            </Panel>
                         </ScrollViewer>
                     </DockPanel>
                 </Border>

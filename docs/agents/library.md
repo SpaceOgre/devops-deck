@@ -47,6 +47,8 @@ five minutes while it is shown. The view holds its lease only then, so nothing i
   known, or has line breaks, is no line, and the toast says how many were left out. `O` opens it in the browser.
 - **Words of the footer**: the rows are not links, so the page gives `PaneFooter.LinkWords` ("variables", "copy value"), and
   `LinkCursor.Noun` for the notice when none is chosen. A page without them shows "links" and "beside" as before.
+- **Over [all projects](projects.md#a-page-over-all-projects)** each project's groups have a heading that names it, and a group
+  is edited in its own project. A shared group is in the list of each project that has it.
 - **The palette**, while the view is shown: "Variable group: …" selects one, also one the filter hides.
 - **No name says anything**: a group called "Production" is a group like any other.
 

@@ -205,7 +205,8 @@ public sealed class MergeQueueText
                 {
                     MergeQueuePieceKind.Words => Escape(text),
                     MergeQueuePieceKind.Priority => PriorityStart + Escape(text) + PriorityEnd,
-                    _ => _expressions.First(e => e.Kind == kind).Expression,
+                    MergeQueuePieceKind.Place or MergeQueuePieceKind.Suffix or MergeQueuePieceKind.Activity or MergeQueuePieceKind.Anything
+                        => _expressions.First(e => e.Kind == kind).Expression,
                 });
             }
 
@@ -229,7 +230,7 @@ public sealed class MergeQueueText
         MergeQueuePieceKind.Priority => $"{{{MergeQueueExpression.PriorityPart}:{word}}}",
         MergeQueuePieceKind.Activity => $"{{{MergeQueueExpression.ActivityPart}}}",
         MergeQueuePieceKind.Anything => $"{{{AnythingPart}}}",
-        _ => word.Replace("{", "{{", StringComparison.Ordinal),
+        MergeQueuePieceKind.Words => word.Replace("{", "{{", StringComparison.Ordinal),
     };
 
     private static string Write(IEnumerable<MergeQueuePiece> pieces) => string.Concat(pieces.Select(p => PartText(p.Kind, p.Text)));

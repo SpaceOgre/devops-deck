@@ -627,7 +627,7 @@ public sealed class DiffView : Control
                 {
                     DiffRowKind.Added => brushes.AddedLine,
                     DiffRowKind.Removed => brushes.RemovedLine,
-                    _ => null,
+                    DiffRowKind.Context or DiffRowKind.Changed or DiffRowKind.Gap or DiffRowKind.NoNewline => null,
                 };
                 if (background is not null)
                 {
@@ -962,7 +962,7 @@ public sealed class DiffView : Control
                     placed.Offset = band.Right + AnnotationGap;
                     band.Right += height;
                     break;
-                default:
+                case null:
                     placed.Offset = band.Full + AnnotationGap;
                     band.Full += height;
                     break;
@@ -1016,7 +1016,7 @@ public sealed class DiffView : Control
         {
             DiffSide.Left => (columns.LeftMark.X, Math.Max(1, columns.RightNumber.X - 1 - columns.LeftMark.X - right)),
             DiffSide.Right => (columns.RightMark.X, Math.Max(1, width - columns.RightMark.X - right)),
-            _ => (columns.UnifiedMark.X, Math.Max(1, width - columns.UnifiedMark.X - right)),
+            null => (columns.UnifiedMark.X, Math.Max(1, width - columns.UnifiedMark.X - right)),
         };
     }
 
@@ -1111,7 +1111,7 @@ public sealed class DiffView : Control
             {
                 DiffSide.Left => new Rect(0, y, columns.RightNumber.X - 1, m.RowHeight),
                 DiffSide.Right => new Rect(columns.RightNumber.X, y, width - columns.RightNumber.X, m.RowHeight),
-                _ => new Rect(0, y, width, m.RowHeight),
+                null => new Rect(0, y, width, m.RowHeight),
             };
             context.DrawRectangle(null, new Pen(brushes.CurrentChange, 1), rect.Deflate(0.5));
             if (CommentCommand is not null && TargetOf(layout, CursorRow, side) is { } target)
@@ -1173,7 +1173,7 @@ public sealed class DiffView : Control
         {
             DiffSide.Left when !r.HasOld => null,
             DiffSide.Right when !r.HasNew => null,
-            _ => new DiffLineTarget(row, side),
+            DiffSide.Left or DiffSide.Right or null => new DiffLineTarget(row, side),
         };
     }
 
@@ -1428,7 +1428,7 @@ public sealed class DiffView : Control
         {
             DiffRowKind.Added => ("+", brushes.AddedMark),
             DiffRowKind.Removed => ("−", brushes.RemovedMark),
-            _ => (null, null),
+            DiffRowKind.Context or DiffRowKind.Changed or DiffRowKind.Gap or DiffRowKind.NoNewline => (null, null),
         };
         if (mark is null)
         {
@@ -1458,7 +1458,7 @@ public sealed class DiffView : Control
         {
             DiffSide.Left => r.HasOld ? layout.Diff.Old.Lines[r.OldLine] : null,
             DiffSide.Right => r.HasNew ? layout.Diff.New.Lines[r.NewLine] : null,
-            _ => r.HasNew ? layout.Diff.New.Lines[r.NewLine] : r.HasOld ? layout.Diff.Old.Lines[r.OldLine] : null,
+            null => r.HasNew ? layout.Diff.New.Lines[r.NewLine] : r.HasOld ? layout.Diff.Old.Lines[r.OldLine] : null,
         };
     }
 
@@ -1470,7 +1470,7 @@ public sealed class DiffView : Control
         {
             DiffSide.Left => columns.LeftText.X,
             DiffSide.Right => columns.RightText.X,
-            _ => columns.UnifiedText.X,
+            null => columns.UnifiedText.X,
         };
     }
 
@@ -1482,7 +1482,7 @@ public sealed class DiffView : Control
         {
             DiffSide.Left => columns.LeftText,
             DiffSide.Right => columns.RightText,
-            _ => columns.UnifiedText,
+            null => columns.UnifiedText,
         };
         if (LineOf(layout, row, side) is null)
         {

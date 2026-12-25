@@ -20,7 +20,7 @@ public static class WorkItemSearch
         ReadAsync,
         (connection, text) => SearchText.Page(connection, text, "workitem"));
 
-    /// <summary>Searches the connected project's work items.</summary>
+    /// <summary>Searches the work items of the context's project.</summary>
     public static async Task<SearchAnswer> ReadAsync(FeatureContext context, string text, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);

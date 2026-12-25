@@ -94,7 +94,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
     {
         ConnectStep.Organisation => "Your organisation",
         ConnectStep.Token => "Your token",
-        _ => "Project and team",
+        ConnectStep.Project => "Project and team",
     };
 
     public string PageTitle => HasConnection ? "Switch organisation" : "Connect to Azure DevOps";

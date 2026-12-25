@@ -51,6 +51,9 @@ public static class PipelinesFeature
     public static bool AreApprovalsLeftOut(AppSettings settings, ProjectKey project) =>
         AccessSettings.Of(settings, project).LeavesOut(AccessSettings.BlockKey(HomeBlocks.Approvals), AccessArea.Approvals);
 
+    /// <summary>Whether the page is left out for <paramref name="project"/>, because Azure DevOps refused the runs there.</summary>
+    public static bool IsLeftOut(AppSettings settings, ProjectKey project) => AccessSettings.Of(settings, project).LeavesOut(AccessSettings.PageKey(PageKey), AccessArea.Runs);
+
     /// <summary>Whether the Library of <paramref name="project"/> is left out, because Azure DevOps refused the variable groups or the token has no scope for them.</summary>
     public static bool IsLibraryLeftOut(AppSettings settings, ProjectKey project) => AccessSettings.Of(settings, project).IsRefused(AccessArea.Library);
 
@@ -68,6 +71,7 @@ public static class PipelinesFeature
             IsOfOneProject = true,
             ListsKinds = [RunItemKind],
             Area = AccessArea.Runs,
+            CreateForAll = context => PipelinesViewModel.OfAll(context.Services, context.Panes),
         });
         shell.AddView<PipelinesViewModel>(() => new PipelinesView());
         shell.AddPageCommands(PageKey, Commands);
@@ -145,49 +149,50 @@ public static class PipelinesFeature
         if (context.Navigator.CurrentPage is PipelinesViewModel { IsLibraryView: true } library)
         {
             yield return new PaletteCommand("Library: filter by group, variable or value", () => library.RequestFilterFocus()) { Shortcut = "/", Detail = "filter", IconKey = "Icon.Filter" };
-            if (library.Library.Filter.Length > 0)
+            if (library.VariableGroups.Filter.Length > 0)
             {
                 yield return new PaletteCommand("Library: clear the filter", () => library.StartAction(PipelinesViewModel.ClearFiltersAction)) { Detail = "filter", IconKey = "Icon.Close" };
             }
 
             // The groups by name; never a variable.
-            foreach (var group in library.Library.Groups)
+            foreach (var panel in library.VariableGroups.Panels.All)
             {
-                yield return new PaletteCommand($"Variable group: {group.Name}", () => library.StartAction(LibraryPanel.SelectAction + group.Id.ToString(CultureInfo.InvariantCulture)))
+                foreach (var group in panel.Groups)
                 {
-                    Detail = "select it in the library",
-                    Keywords = "library variable group",
-                };
+                    yield return new PaletteCommand($"Variable group: {group.Name}", () => panel.StartAction(LibraryPanel.SelectAction + group.Id.ToString(CultureInfo.InvariantCulture)))
+                    {
+                        Detail = library.IsOfAll ? $"{panel.Connection.Project} · select it in the library" : "select it in the library",
+                        Keywords = "library variable group",
+                    };
+                }
             }
         }
 
         if (context.Navigator.CurrentPage is PipelinesViewModel { IsPipelinesView: true } pipelines)
         {
             yield return new PaletteCommand("Pipelines: filter by name", () => pipelines.RequestFilterFocus()) { Shortcut = "/", Detail = "filter", IconKey = "Icon.Filter" };
-            if (pipelines.PipelineList.Filter.Length > 0)
+            if (pipelines.Catalog.Filter.Length > 0)
             {
                 yield return new PaletteCommand("Pipelines: clear the filter", () => pipelines.StartAction(PipelinesViewModel.ClearFiltersAction)) { Detail = "filter", IconKey = "Icon.Close" };
             }
 
-            foreach (var pipeline in pipelines.PipelineList.RunnableRows())
+            foreach (var panel in pipelines.Catalog.Panels.All)
             {
-                yield return new PaletteCommand($"Run pipeline: {pipeline.Name}…", () => pipelines.StartAction(ProjectPipelineRunPanel.RunPipelineAction + pipeline.IdText))
+                foreach (var pipeline in panel.RunnableRows())
                 {
-                    Detail = "run new, at its default branch",
-                    Keywords = "run new queue build pipeline",
-                    IconKey = PipelineActions.RunNew.Icon,
-                };
+                    yield return RunNew(pipelines, panel.Connection, pipeline.Name, () => panel.StartAction(ProjectPipelineRunPanel.RunPipelineAction + pipeline.IdText));
+                }
             }
         }
 
         if (context.Navigator.CurrentPage is PipelinesViewModel { IsRunsView: true } page)
         {
             // The scope not shown.
-            yield return page.Panel.Scope == PipelineRunScope.Everyone
+            yield return page.Runs.Scope == PipelineRunScope.Everyone
                 ? new PaletteCommand("Pipelines: show my runs", () => page.StartAction(ProjectPipelineRunPanel.ScopeAction + "mine")) { Detail = "scope" }
                 : new PaletteCommand("Pipelines: show everyone's runs", () => page.StartAction(ProjectPipelineRunPanel.ScopeAction + "everyone")) { Detail = "scope" };
             yield return new PaletteCommand("Pipelines: filter by pipeline, run or id", () => page.RequestFilterFocus()) { Shortcut = "/", Detail = "filter", IconKey = "Icon.Filter" };
-            if (page.Panel.IsFiltered)
+            if (page.Runs.IsFiltered)
             {
                 yield return new PaletteCommand("Pipelines: clear filters", () => page.StartAction(PipelinesViewModel.ClearFiltersAction)) { Detail = "filter", IconKey = "Icon.Close" };
             }
@@ -202,26 +207,24 @@ public static class PipelinesFeature
                 };
             }
 
-            if (page.Panel.HasHidden)
+            if (page.Runs.HasHidden)
             {
-                yield return new PaletteCommand("Pipelines: show all pipelines", () => page.StartAction(ProjectPipelineRunPanel.ShowAllPipelinesAction)) { Detail = page.Panel.HiddenText };
+                yield return new PaletteCommand("Pipelines: show all pipelines", () => page.StartAction(ProjectPipelineRunPanel.ShowAllPipelinesAction)) { Detail = page.Runs.HiddenText };
             }
 
             // Run new: one command per pipeline the page knows (the palette's text finds the one), none for a deploy pipeline.
-            foreach (var pipeline in page.Panel.RunnablePipelines())
+            foreach (var panel in page.Panels)
             {
-                yield return new PaletteCommand($"Run pipeline: {pipeline.Name}…", () => page.StartAction(ProjectPipelineRunPanel.RunPipelineAction + pipeline.Id.ToString(CultureInfo.InvariantCulture)))
+                foreach (var pipeline in panel.RunnablePipelines())
                 {
-                    Detail = "run new, at its default branch",
-                    Keywords = "run new queue build pipeline",
-                    IconKey = PipelineActions.RunNew.Icon,
-                };
+                    yield return RunNew(page, panel.Connection, pipeline.Name, () => panel.StartAction(ProjectPipelineRunPanel.RunPipelineAction + pipeline.Id.ToString(CultureInfo.InvariantCulture)));
+                }
             }
 
             yield return new PaletteCommand("Pipelines: choose which pipelines show", () => page.StartAction(ProjectPipelineRunPanel.PickPipelinesAction)) { Detail = "hide pipelines" };
 
             // The windows not shown.
-            foreach (var days in PipelineRunSettings.Windows.Where(d => d != page.Panel.WindowDays))
+            foreach (var days in PipelineRunSettings.Windows.Where(d => d != page.Runs.WindowDays))
             {
                 yield return new PaletteCommand($"Pipelines: show the {ProjectPipelineRunRules.WindowName(days).ToLowerInvariant()}", () => page.StartAction(ProjectPipelineRunPanel.WindowAction + days.ToString(CultureInfo.InvariantCulture)))
                 {
@@ -230,6 +233,14 @@ public static class PipelinesFeature
             }
         }
 
+        // Of all projects it says which one it runs in: two may have a pipeline of the same name.
+        static PaletteCommand RunNew(PipelinesViewModel page, ActiveConnection project, string pipeline, Action start) =>
+            new(page.IsOfAll ? $"Run pipeline in {project.Project}: {pipeline}…" : $"Run pipeline: {pipeline}…", start)
+            {
+                Detail = "run new, at its default branch",
+                Keywords = "run new queue build pipeline",
+                IconKey = PipelineActions.RunNew.Icon,
+            };
     }
 
     /// <summary>

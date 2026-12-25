@@ -1,0 +1,61 @@
+{
+  "count": 4,
+  "results": [
+    {
+      "project": {
+        "name": "Billing Engine",
+        "id": "5a3c1e00-0000-4000-8000-000000000112"
+      },
+      "fields": {
+        "system.id": "6002",
+        "system.workitemtype": "Theme",
+        "system.title": "Payments match themselves",
+        "system.state": "Funded"
+      },
+      "hits": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6002"
+    },
+    {
+      "project": {
+        "name": "Billing Engine",
+        "id": "5a3c1e00-0000-4000-8000-000000000112"
+      },
+      "fields": {
+        "system.id": "4190",
+        "system.workitemtype": "Requirement",
+        "system.title": "Send paid invoices to the archive",
+        "system.state": "In analysis"
+      },
+      "hits": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4190"
+    },
+    {
+      "project": {
+        "name": "Billing Engine",
+        "id": "5a3c1e00-0000-4000-8000-000000000112"
+      },
+      "fields": {
+        "system.id": "6010",
+        "system.workitemtype": "Requirement",
+        "system.title": "Match payments by reference number",
+        "system.state": "Building"
+      },
+      "hits": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6010"
+    },
+    {
+      "project": {
+        "name": "Billing Engine",
+        "id": "5a3c1e00-0000-4000-8000-000000000112"
+      },
+      "fields": {
+        "system.id": "6020",
+        "system.workitemtype": "Compliance check",
+        "system.title": "Yearly check of the payment journal",
+        "system.state": "Under audit"
+      },
+      "hits": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6020"
+    }
+  ]
+}

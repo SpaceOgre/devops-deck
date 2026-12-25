@@ -32,7 +32,7 @@
         </StackPanel>
 
         <StackPanel IsVisible="{Binding IsMine}">
-        <c:SectionHeader Title="Needs my review" Count="{Binding NeedsMyReview.Listed, StringFormat={}{0}}"
+        <c:SectionHeader Title="Needs my review" Count="{Binding NeedsMyReviewCount}"
                          Padding="{StaticResource Inset.Row}" />
         <ListBox ItemsSource="{Binding NeedsMyReview}"
                  ItemTemplate="{StaticResource RowTemplate}"
@@ -42,7 +42,7 @@
         <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" IsVisible="{Binding IsNeedsMyReviewEmpty}"
                    Text="Nothing waits for your review." />
 
-        <c:SectionHeader Title="Created by me" Count="{Binding CreatedByMe.Listed, StringFormat={}{0}}"
+        <c:SectionHeader Title="Created by me" Count="{Binding CreatedByMeCount}"
                          Padding="{StaticResource Inset.Row}" Margin="{StaticResource Inset.ListGroupGap}" />
         <ListBox ItemsSource="{Binding CreatedByMe}"
                  ItemTemplate="{StaticResource RowTemplate}"

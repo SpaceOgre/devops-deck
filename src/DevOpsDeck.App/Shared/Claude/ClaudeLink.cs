@@ -32,7 +32,7 @@ public static partial class ClaudeLink
     {
         ClaudeRoute.Desktop => DesktopBudget,
         ClaudeRoute.Terminal => TerminalBudget,
-        _ => VsCodeBudget,
+        ClaudeRoute.VsCode => VsCodeBudget,
     };
 
     /// <summary>The scheme whose registration says the route exists.</summary>
@@ -40,14 +40,14 @@ public static partial class ClaudeLink
     {
         ClaudeRoute.Desktop => "claude",
         ClaudeRoute.Terminal => "claude-cli",
-        _ => "vscode",
+        ClaudeRoute.VsCode => "vscode",
     };
 
     private static string Prefix(ClaudeRoute route) => route switch
     {
         ClaudeRoute.Desktop => "claude://code/new?q=",
         ClaudeRoute.Terminal => "claude-cli://open?q=",
-        _ => "vscode://anthropic.claude-code/open?prompt=",
+        ClaudeRoute.VsCode => "vscode://anthropic.claude-code/open?prompt=",
     };
 
     /// <summary>The folder's parameter with its separator, or null for a route that takes none.</summary>
@@ -55,7 +55,7 @@ public static partial class ClaudeLink
     {
         ClaudeRoute.Desktop => "&folder=",
         ClaudeRoute.Terminal => "&cwd=",
-        _ => null,
+        ClaudeRoute.VsCode => null,
     };
 
     /// <summary>The link; a folder the route cannot take, or one that is not allowed, is left out.</summary>

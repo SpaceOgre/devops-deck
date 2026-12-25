@@ -230,7 +230,8 @@ internal sealed class UpdateService : IDisposable
                         PrepareResult.NoInstaller => UpdateProblem.NotInstalled,
                         PrepareResult.Gone => UpdateProblem.Gone,
                         PrepareResult.NotReadable => UpdateProblem.NotInstallable,
-                        _ => UpdateProblem.NotSaved,
+                        // Prepared is not asked about here.
+                        PrepareResult.NotSaved or PrepareResult.Prepared => UpdateProblem.NotSaved,
                     },
                 });
             }
@@ -454,7 +455,7 @@ internal sealed class UpdateService : IDisposable
                 SwapOutcome.DidNotStart => UpdateProblem.PutBack,
                 SwapOutcome.InUse => UpdateProblem.InUse,
                 SwapOutcome.SettingsNotCopied => UpdateProblem.SettingsNotCopied,
-                _ => UpdateProblem.NotInstalled,
+                SwapOutcome.None or SwapOutcome.Cancelled or SwapOutcome.NotWritten or SwapOutcome.Unknown => UpdateProblem.NotInstalled,
             },
             Failed = ended.Outcome == SwapOutcome.DidNotStart ? ended.To : null,
             IsUntold = true,

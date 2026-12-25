@@ -33,6 +33,7 @@ namespace DevOpsDeck.App.Shared.Settings;
 /// <param name="Updates">Whether the app looks for new versions, and what it knows of them; null (an older file): it looks, once a day.</param>
 /// <param name="MoreAccess">What <paramref name="Access"/> says, for each project beside the first; null: nothing.</param>
 /// <param name="ShownProject">The project beside the first that the pages of one project show (read it with <see cref="Connection.ShownProject"/>); null: the first.</param>
+/// <param name="PagesOfAll">The pages that show all projects together, by their keys; null: none.</param>
 /// <param name="ShowTechnicalDetails">
 /// Whether confirm dialogs show the exact request (Settings › General › Advanced); off by default, also in an older file.
 /// </param>
@@ -58,7 +59,8 @@ public sealed record AppSettings(
     WikiPageSettings? Wiki = null,
     UpdateSettings? Updates = null,
     IReadOnlyList<AccessSettings>? MoreAccess = null,
-    Guid? ShownProject = null)
+    Guid? ShownProject = null,
+    IReadOnlyList<string>? PagesOfAll = null)
 {
     public static AppSettings Default { get; } = new();
 

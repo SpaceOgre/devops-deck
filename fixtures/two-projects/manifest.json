@@ -1,6 +1,6 @@
 {
   // Fixture mode (--fixtures fixtures/two-projects): the default set, with the other team's project as a second project of
-  // the same invented organisation. My work shows both, the other pages the one chosen in the row.
+  // the same invented organisation. My work, Pull requests and Pipelines can show both, the other pages the one chosen in the row.
   "basedOn": "../default",
   "moreProjects": [{ "from": "../other-team", "workItems": ["60", "4190]", "4190,"] }]
 }
