@@ -4,6 +4,9 @@ The approvals that wait for me on home, and those that wait for others on the De
 or stops a deployment, so read the whole guide before a change. The root [AGENTS.md](../../AGENTS.md) rules apply:
 read it first.
 
+The rules are in Core, shared with the phone app; its own page, its question and its prompt are in
+[Writing on the phone](android-writing.md#an-answer-to-an-approval). A change to a rule here changes both.
+
 It is in `Features/Pipelines/`, not a slice of its own: an approval is a stage of a run that waits. Its public
 contract is `ApprovalPanel`, `ApprovalSections` (home), `ApprovalGroups` (the Deployments page), `ApprovalRow`,
 `ApprovalDetailView`, `ApprovalKeyboard` and `IApprovalPage`.

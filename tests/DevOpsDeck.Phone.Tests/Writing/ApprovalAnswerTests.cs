@@ -148,11 +148,14 @@ public sealed class ApprovalAnswerTests
     [Test]
     public async Task In_order_only_the_one_whose_turn_it_is_answers()
     {
-        var wire = new Wire { Rewrite = (path, text) => Approval(path, text, Orders, a =>
+        var wire = new Wire
         {
-            a["executionOrder"] = "inSequence";
-            (a["steps"]![0]!["order"], a["steps"]![0]!["status"]) = (2, "uninitiated");
-        }) };
+            Rewrite = (path, text) => Approval(path, text, Orders, a =>
+            {
+                a["executionOrder"] = "inSequence";
+                (a["steps"]![0]!["order"], a["steps"]![0]!["status"]) = (2, "uninitiated");
+            }),
+        };
         using var phone = await OpenAsync(wire, Orders);
         var page = Page(phone, Orders);
         await Assert.That(page.HasButtons && Answers(phone).Check(page).CanRun).IsFalse();

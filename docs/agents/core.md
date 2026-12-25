@@ -26,7 +26,7 @@ package.
 - Anything with an Avalonia type, every view and every view model.
 - **Every write**: `ActionRequest`, `ActionPipeline` and the action files. Core cannot see them, so it cannot build one.
   Never move `ActionRequest` to Core. The clients in `DevOpsDeck.AzureDevOps` do have write methods; what
-  keeps the phone app from all but three of them is in [Writing on the phone](android-writing.md#what-leaves-the-phone).
+  keeps the phone app from all but four of them is in [Writing on the phone](android-writing.md#what-leaves-the-phone).
 - The shell, the panes, settings, notifications, local checkouts and Send to Claude.
 - Code for one operating system: `WindowsCredentialStore`, `MacKeychainStore` and `SecretStores` (which picks one),
   `PowerStatus`, the notifications' interop.
