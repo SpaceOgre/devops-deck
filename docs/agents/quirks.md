@@ -249,9 +249,10 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   review only through a group is not returned.
 - Drafts: `isDraft` in a pull request update ("Set to false to publish a draft pull request" in the
   `GitPullRequestUpdate` reference of the Azure DevOps connector, and `az repos pr update --draft`), although the REST
-  Update page's list of what can be updated does not name it; voting being off on a draft and Mark as draft removing
-  every vote are from Microsoft Learn's "Create pull requests" (draft pull requests). Whether auto-complete set on a
-  pull request survives Mark as draft is not documented; the dialog says so.
+  Update page's list of what can be updated does not name it; no votes on a draft, and Mark as draft removing every vote,
+  are from Microsoft Learn's "Create pull requests". Not documented: whether auto-complete survives Mark as draft (the
+  dialog says so) or merges a draft once it is published, whether the answer to publishing has `isDraft` (without it the
+  phone calls it unsure), and who may set auto-complete on another's pull request.
 - The merge strategy policy: its settings names follow the documented
   `az repos policy merge-strategy` options (`--allow-squash`, `--allow-no-fast-forward`, `--allow-rebase`,
   `--allow-rebase-merge`, and the deprecated `--use-squash-merge`), and its display name is "Require a merge strategy".

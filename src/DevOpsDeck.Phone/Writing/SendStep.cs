@@ -66,7 +66,7 @@ internal sealed record SendIsBusy;
 /// <summary>What came of trying to send the answer to an approval.</summary>
 internal union ApprovalAnswered(ApprovalSent, SendIsBusy);
 
-/// <summary>What came of trying to send a vote, or a change of auto-complete.</summary>
+/// <summary>What came of trying to send a vote or a change of auto-complete, or to publish a draft.</summary>
 internal union PullRequestAnswered(SendResult, SendIsBusy);
 
 /// <summary>An image is in Azure DevOps.</summary>
@@ -396,6 +396,31 @@ internal sealed class SendStep
             // A yes that does not show it on this pull request says nothing.
             yes => yes.Outcome == SendOutcome.Sent && (answer is null || answer.PullRequestId != id || !hasIt(answer)) ? new SendResult(SendOutcome.MayHaveBeenSent)
                 : yes.Outcome == SendOutcome.Sent && answer!.Status == PullRequestStatus.Completed ? yes with { Text = AutoCompleteRules.DoneMerged(id) } : yes);
+        return result is null ? new SendIsBusy() : result;
+    }
+
+    /// <summary>
+    /// The end of a draft. It goes only while <see cref="MayChangePullRequests"/>, and with <paramref name="permission"/>, given for exactly this
+    /// pull request at <paramref name="commit"/>, which this uses up. It counts as sent only when Azure DevOps answers that this pull request is no draft.
+    /// </summary>
+    internal async Task<PullRequestAnswered> PublishAsync(PublishPermission permission, Guid repository, int id, string commit)
+    {
+        if (WhyNot(permission, () => permission.TryUse(id, commit)) is { } no)
+        {
+            return no;
+        }
+
+        PullRequestDraftAnswer? answer = null;
+        var result = await SendAsync(
+            "PATCH",
+            _http.BuildUri(GitClient.PullRequestPath(_project, repository, id)),
+            Json(GitClient.DraftBody(false), AdoJsonContext.Default.PullRequestDraftUpdate),
+            async () => answer = await _git.SetDraftAsync(_project, repository, id, isDraft: false),
+            "Nothing was sent.",
+            ex => PullRequestResultOf(ex, "Azure DevOps did not publish it."),
+            // A yes that does not say that this one is no draft says nothing.
+            yes => yes.Outcome == SendOutcome.Sent && (answer is null || answer.PullRequestId != id || answer.IsDraft != false)
+                ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
         return result is null ? new SendIsBusy() : result;
     }
 

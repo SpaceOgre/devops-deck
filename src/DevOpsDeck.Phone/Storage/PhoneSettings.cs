@@ -34,7 +34,7 @@ public sealed record PhoneSettings
     public bool LeftUnheard { get; init; }
 
     /// <summary>
-    /// Votes, auto-complete, descriptions and pictures of pull requests from the phone. Off until the person turns it on, and again for another organisation, person
+    /// Votes, auto-complete, publishing drafts, descriptions and pictures of pull requests from the phone. Off until the person turns it on, and again for another organisation, person
     /// or project.
     /// </summary>
     public bool ChangePullRequests { get; init; }

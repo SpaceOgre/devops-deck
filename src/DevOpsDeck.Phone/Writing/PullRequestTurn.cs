@@ -22,6 +22,9 @@ internal interface IPullRequestWrite
     /// <summary>One on this pull request may have arrived, and nothing was read since.</summary>
     bool IsUnheard(int id);
 
+    /// <summary>What to say on its page of the last one on it, or null.</summary>
+    string? WordsOf(int id);
+
     /// <summary>The app was left, or is locked.</summary>
     void Leave();
 

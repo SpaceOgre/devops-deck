@@ -415,6 +415,7 @@ internal sealed class Shell : Grid
         VoteSheet vote => new VoteSheetView(this, session, vote.Id),
         VoteAskSheet ask => new VoteAskView(this, session.Votes, ask.Question),
         AutoCompleteAskSheet ask => new AutoCompleteAskView(this, session.AutoComplete, ask.Question),
+        PublishAskSheet ask => new PublishAskView(this, session.Publishing, ask.Question),
         StoppedWriteSheet stopped => new StoppedWriteView(this, session, stopped.Stop),
         ApprovalRefusedSheet { Id: var refused } => new WriteRefusedView(this, session.Approval(refused)),
         StateSheet change => new StateSheetView(this, session, change.Id),

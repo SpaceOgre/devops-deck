@@ -115,11 +115,11 @@ public sealed class AutoCompleteTests
         await Assert.That(await SendAsync(send, AutoCompleteChange.Set)).IsEqualTo((SendOutcome.NotSent, Off));
         await Assert.That(await SendAsync(send, AutoCompleteChange.Cancel)).IsEqualTo((SendOutcome.NotSent, Off));
         await phone.App.CheckTokenAsync();
-        await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).DoesNotContain("Cancel auto-complete").And.DoesNotContain("Set auto-complete on your pull requests");
+        await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).DoesNotContain("Cancel auto-complete").And.DoesNotContain("Set auto-complete on pull requests");
 
         phone.App.Set(s => s with { ChangePullRequests = true });
         await phone.App.CheckTokenAsync();
-        await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).Contains("Cancel auto-complete").And.Contains("Set auto-complete on your pull requests");
+        await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).Contains("Cancel auto-complete").And.Contains("Set auto-complete on pull requests");
         phone.App.Disconnect();
         phone.App.Set(s => s with { ChangePullRequests = true });
         await Assert.That(await SendAsync(send, AutoCompleteChange.Set)).IsEqualTo((SendOutcome.NotSent, Off));
@@ -138,26 +138,73 @@ public sealed class AutoCompleteTests
         await Assert.That(wire.Written).IsEmpty();
     }
 
-    /// <summary>Which ones it can be set on: the desktop's rule, only my own, and never one that is told to pass over its policies.</summary>
+    /// <summary>Which ones it can be set on: the desktop's rule, and never one that is told to pass over its policies.</summary>
     [Test]
-    [Arguments(Theirs, "", "The app sets auto-complete on your own pull requests only.")]
-    [Arguments(Own, "draft", "A draft cannot auto-complete; publish it first.")]
-    [Arguments(Own, "closed", "This pull request is abandoned.")]
-    [Arguments(Own, "bypass", "It is told to merge without what its policies ask for. The app does not do that: set auto-complete in the browser.")]
-    [Arguments(Own, "set by Noor", "Auto-complete is already set by Noor Sample.")]
-    public async Task It_is_set_on_an_own_open_one_only(int id, string what, string why)
+    [Arguments("draft", "A draft cannot auto-complete; publish it first.")]
+    [Arguments("closed", "This pull request is abandoned.")]
+    [Arguments("bypass", "It is told to merge without what its policies ask for. The app does not do that: set auto-complete in the browser.")]
+    [Arguments("set by Noor", "Auto-complete is already set by Noor Sample.")]
+    public async Task It_is_set_on_an_open_one_only(string what, string why)
     {
         var wire = new Wire();
-        if (what.Length > 0)
+        Change(wire, what);
+        using var phone = await OpenAsync(wire, Own, Pretend.NoAutoComplete);
+        var check = Auto(phone).Check(Page(phone, Own), AutoCompleteChange.Set);
+        await Assert.That((check.CanRun, check.Reason)).IsEqualTo((false, why));
+        await Auto(phone).TapAsync(Page(phone, Own), AutoCompleteChange.Set);
+        await Assert.That(Auto(phone).Asking).IsNull();
+    }
+
+    /// <summary>On another's too, with the same question and who it is: whose it is is said, here and in Android's own prompt, and who sets it is me, never its author.</summary>
+    [Test]
+    public async Task On_anothers_it_is_set_as_me()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, Theirs);
+        await Assert.That(Page(phone, Theirs).Details.Value!.Snapshot.Author).IsEqualTo("Noor Sample");
+        wire.Clear();
+        var question = await AskAsync(phone, Theirs, AutoCompleteChange.Set);
+        await Assert.That((wire.Read.Count, question.AsksWho, question.OpenedBy)).IsEqualTo((2, true, "Opened by Noor Sample"));
+        await Assert.That(question.PromptText).IsEqualTo($"Opened by Noor Sample: {question.PullRequest.Title}");
+        if (!question.IsReady)
         {
-            Change(wire, what);
+            Auto(phone).Choose(question, question.Ways.Single(w => w.Strategy == PullRequestMergeStrategy.Squash));
         }
 
-        using var phone = await OpenAsync(wire, id, Pretend.NoAutoComplete);
-        var check = Auto(phone).Check(Page(phone, id), AutoCompleteChange.Set);
-        await Assert.That((check.CanRun, check.Reason)).IsEqualTo((false, why));
-        await Auto(phone).TapAsync(Page(phone, id), AutoCompleteChange.Set);
-        await Assert.That(Auto(phone).Asking).IsNull();
+        var asked = 0;
+        await ConfirmAsync(phone, _ =>
+        {
+            asked++;
+            return Task.FromResult(true);
+        });
+        await Assert.That((asked, wire.Written.Count)).IsEqualTo((1, 1));
+        await Assert.That(wire.Written[0]).Contains($"/pullRequests/{Theirs}?").And.Contains($$$"""{"autoCompleteSetBy":{"id":"{{{Me}}}"},""").And.DoesNotContain(Noor);
+        await Assert.That(Page(phone, Theirs).Details.Value!.Snapshot.AutoCompleteSetBy).IsEqualTo("Alex Example");
+    }
+
+    /// <summary>My own says nothing of whose it is.</summary>
+    [Test]
+    public async Task On_my_own_nobody_is_named()
+    {
+        using var phone = await OpenAsync(new Wire(), Own, Pretend.NoAutoComplete);
+        var question = await AskAsync(phone, Own, AutoCompleteChange.Set);
+        await Assert.That((question.OpenedBy, question.PromptText)).IsEqualTo((null, question.PullRequest.Title));
+    }
+
+    /// <summary>Without who it is, another's gets nothing either.</summary>
+    [Test]
+    public async Task On_anothers_a_no_to_who_it_is_sends_nothing()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, Theirs);
+        var question = await AskAsync(phone, Theirs, AutoCompleteChange.Set);
+        if (!question.IsReady)
+        {
+            Auto(phone).Choose(question, question.Ways[0]);
+        }
+
+        await ConfirmAsync(phone, _ => Task.FromResult(false));
+        await Assert.That((wire.Written.Count, question.Problem is not null)).IsEqualTo((0, true));
     }
 
     /// <summary>Nothing says how it is merged: it is asked, and until then the button does nothing.</summary>
@@ -558,7 +605,7 @@ public sealed class AutoCompleteTests
             .IsEqualTo((SendOutcome.NotSent, PullRequestTurn.GoneWords));
     }
 
-    /// <summary>The body sets auto-complete, cancels it, or changes the description, and does nothing else: every other thing that can be changed there is refused, beside it and inside its options.</summary>
+    /// <summary>The body sets auto-complete, cancels it, publishes, or changes the description, and does nothing else: every other thing that can be changed there is refused, beside it and inside its options.</summary>
     [Test]
     [Arguments("""{"autoCompleteSetBy":{"id":"ME"},"completionOptions":{"mergeStrategy":"squash"}}""", "set")]
     [Arguments("""{"autoCompleteSetBy":{"id":"ME"},"completionOptions":{"mergeStrategy":"rebaseMerge","deleteSourceBranch":false,"transitionWorkItems":true,"squashMerge":true,"mergeCommitMessage":"x","autoCompleteIgnoreConfigIds":[3,4]}}""", "set")]
@@ -588,9 +635,21 @@ public sealed class AutoCompleteTests
     [Arguments("""{"description":"x","status":"completed"}""", null)]
     [Arguments("""{"description":"x","autoCompleteSetBy":{"id":"00000000-0000-0000-0000-000000000000"}}""", null)]
     [Arguments("""{"description":"x","autoCompleteSetBy":{"id":"ME"},"completionOptions":{"mergeStrategy":"squash"}}""", null)]
+    [Arguments("""{"isDraft":false}""", "publish")]
+    [Arguments("""{"isDraft":true}""", null)]
+    [Arguments("""{"isDraft":null}""", null)]
+    [Arguments("""{"isDraft":0}""", null)]
+    [Arguments("""{"isDraft":"false"}""", null)]
+    [Arguments("""{"isDraft":false,"isDraft":false}""", null)]
+    [Arguments("""{"isDraft":true,"isDraft":false}""", null)]
+    [Arguments("""{"IsDraft":false}""", null)]
+    [Arguments("""{"isDraft":false,"status":"active"}""", null)]
+    [Arguments("""{"isDraft":false,"description":"x"}""", null)]
+    [Arguments("""{"isDraft":false,"autoCompleteSetBy":{"id":"00000000-0000-0000-0000-000000000000"}}""", null)]
+    [Arguments("""{"isDraft":false,"autoCompleteSetBy":{"id":"ME"},"completionOptions":{"mergeStrategy":"squash"}}""", null)]
     [Arguments("""{}""", null)]
     [Arguments("""[]""", null)]
-    public async Task The_body_is_one_of_the_three_and_nothing_else(string body, string? what) =>
+    public async Task The_body_is_one_of_the_four_and_nothing_else(string body, string? what) =>
         await Assert.That(KindOf(body)).IsEqualTo(what);
 
     /// <summary>By name, what would complete it, pass over its policies, or change its branch, text or state.</summary>
@@ -600,6 +659,7 @@ public sealed class AutoCompleteTests
     [Arguments("title", "\"x\"")]
     [Arguments("description", "\"x\"")]
     [Arguments("isDraft", "false")]
+    [Arguments("isDraft", "true")]
     [Arguments("bypassPolicy", "true")]
     [Arguments("bypassReason", "\"x\"")]
     [Arguments("lastMergeSourceCommit", "{}")]
@@ -613,7 +673,13 @@ public sealed class AutoCompleteTests
         await Assert.That(KindOf($"{{{setter},\"completionOptions\":{{{options}}},\"{name}\":{value}}}")).IsNull();
         await Assert.That(KindOf($"{{{setter},\"completionOptions\":{{{options},\"{name}\":{value}}}}}")).IsNull();
         await Assert.That(KindOf($"{{{CancelBody[1..^1]},\"{name}\":{value}}}")).IsNull();
-        await Assert.That(KindOf($"{{\"{name}\":{value}}}")).IsEqualTo(name == "description" ? "description" : null);
+        await Assert.That(KindOf($"{{\"{name}\":{value}}}")).IsEqualTo((name, value) switch
+        {
+            ("description", _) => "description",
+            ("isDraft", "false") => "publish",
+            _ => null,
+        });
+        await Assert.That(KindOf($"{{\"description\":\"x\",\"{name}\":{value}}}")).IsNull();
     }
 
     /// <summary>As long as Azure DevOps takes, and not a character longer.</summary>
@@ -632,6 +698,7 @@ public sealed class AutoCompleteTests
             [] => null,
             ["GitClient.SetAutoCompleteAsync"] => "set",
             ["GitClient.CancelAutoCompleteAsync"] => "cancel",
+            ["GitClient.SetDraftAsync"] => "publish",
             ["GitClient.UpdateDescriptionAsync"] => "description",
             _ => "both",
         };
@@ -669,7 +736,7 @@ public sealed class AutoCompleteTests
             : await send.CancelAutoCompleteAsync(new(Own, change, string.Empty, string.Empty, TimeProvider.System), Guid.NewGuid(), Own));
     }
 
-    private static (SendOutcome, string) ResultOf(PullRequestAnswered answered) => answered switch
+    internal static (SendOutcome, string) ResultOf(PullRequestAnswered answered) => answered switch
     {
         SendResult result => (result.Outcome, result.Text),
         SendIsBusy => throw new InvalidOperationException("Busy."),
@@ -708,9 +775,9 @@ public sealed class AutoCompleteTests
     };
 
     // From now on every read of the one pull request says this.
-    internal static void Change(Wire wire, string what) => wire.Rewrite = (path, body) =>
+    internal static void Change(Wire wire, string what, int id = Own) => wire.Rewrite = (path, body) =>
     {
-        if (!path.Contains("/pullrequests/4821?", StringComparison.OrdinalIgnoreCase))
+        if (!path.Contains($"/pullrequests/{id}?", StringComparison.OrdinalIgnoreCase))
         {
             return body;
         }
@@ -726,6 +793,9 @@ public sealed class AutoCompleteTests
                 break;
             case "draft":
                 pr["isDraft"] = true;
+                break;
+            case "published":
+                pr["isDraft"] = false;
                 break;
             case "completed":
                 pr["status"] = "completed";
@@ -743,7 +813,7 @@ public sealed class AutoCompleteTests
                 pr.Remove("autoCompleteSetBy");
                 break;
             case "bypass":
-                pr["completionOptions"]!["bypassPolicy"] = true;
+                (pr["completionOptions"] ??= new JsonObject())["bypassPolicy"] = true;
                 break;
             case "keeps the branch":
                 pr["completionOptions"]!["deleteSourceBranch"] = false;

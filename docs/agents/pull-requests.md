@@ -313,7 +313,8 @@ One rule for both apps, in Core (`ApprovalCountRules`, `ApprovalCount`, the word
 
 - **Drafts**: Azure DevOps disables voting on a draft, so votes and auto-complete are off with a reason that says who
   can publish it. Publish and Mark as draft are for the author only; marking as a draft removes every vote, and
-  publishing notifies the required reviewers and starts the policies: the dialogs say it.
+  publishing notifies the required reviewers and starts the policies: the dialogs say it. When a draft can be published and
+  what is said of it is `PublishRules` in Core, for [the phone](android-writing.md#publishing-a-draft) too.
 - **The merge strategy is always sent, and never the app's own idea** (`MergeStrategyRules.Decided`): without one Azure
   DevOps uses a merge commit, which a squash-only policy blocks. In order: the pull request's own (the deprecated
   `squashMerge` counts only without a policy, as Microsoft Learn says: `MergeStrategyRules.Own`); the only one the target branch's policy allows (what every required

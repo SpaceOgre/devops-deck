@@ -18,14 +18,14 @@ public static class WriteScopes
     /// </summary>
     public const string Approvals = "Pipeline Resources: Use";
 
-    /// <summary>For a vote, auto-complete, and the description and the pictures of a pull request, and nothing else. It lets whoever has the token push code too, which the app never does: only for who turned <see cref="ChangePullRequests"/> on.</summary>
+    /// <summary>For a vote, auto-complete, publishing a draft, and the description and the pictures of a pull request, and nothing else. It lets whoever has the token push code too, which the app never does: only for who turned <see cref="ChangePullRequests"/> on.</summary>
     public const string Code = "Code: Read & write";
 
     /// <summary>The switch in Settings.</summary>
     public const string ChangePullRequests = "Change pull requests";
 
     /// <summary>What it turns on.</summary>
-    public const string ChangePullRequestsUnder = "Votes, auto-complete, descriptions, and pictures in descriptions and comments. A vote and auto-complete can merge one";
+    public const string ChangePullRequestsUnder = "Votes, auto-complete, publishing drafts, descriptions, and pictures in descriptions and comments. The first three can merge one";
 
     /// <summary>What a token with <see cref="Code"/> can do.</summary>
     public const string CodeWarning = "Whoever has that token can push code as you. The app itself never does. Give the token a short life, such as 90 days.";
@@ -40,7 +40,7 @@ public static class WriteScopes
     public const string ApprovalRefused = $"Nothing was answered. The token may lack {Approvals}, or you may not answer this one.";
 
     /// <summary>What a refused write of <see cref="ChangePullRequests"/> needs, as in <see cref="Needed"/>.</summary>
-    public static (string Before, string Scope) ForPullRequests { get; } = ("For votes, auto-complete, descriptions and pictures of pull requests, tick", Code);
+    public static (string Before, string Scope) ForPullRequests { get; } = ("For votes, auto-complete, drafts, descriptions and pictures of pull requests, tick", Code);
 
     /// <summary>What each is for, in the words before and after its name.</summary>
     public static IReadOnlyList<(string Before, string Scope)> Needed { get; } =

@@ -12,24 +12,8 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// </summary>
 public static class PublishPullRequest
 {
-    /// <summary>Only on a draft, and only on my own: the author publishes.</summary>
-    public static ActionAvailability Check(PullRequestSnapshot pr)
-    {
-        ArgumentNullException.ThrowIfNull(pr);
-        if (PullRequestRules.Closed(pr) is { } closed)
-        {
-            return closed;
-        }
-
-        if (!pr.IsDraft)
-        {
-            return ActionAvailability.Unavailable("It is already published.");
-        }
-
-        return pr.CreatedByMe
-            ? ActionAvailability.Available
-            : ActionAvailability.Unavailable($"Only the author publishes a draft; {pr.Author} opened this one.");
-    }
+    /// <summary>Whether it can be published (<see cref="PublishRules.Check"/>).</summary>
+    public static ActionAvailability Check(PullRequestSnapshot pr) => PublishRules.Check(pr);
 
     public static ActionRequest Create(ActiveConnection connection, PullRequestSnapshot pr, Action? refresh)
     {
@@ -37,15 +21,14 @@ public static class PublishPullRequest
         ArgumentNullException.ThrowIfNull(pr);
         var path = GitClient.PullRequestPath(connection.Project, pr.RepositoryId, pr.Id);
         return ActionRequest.ForWrite(
-            $"Publish !{pr.Id}?",
-            $"It is no longer a draft: the required reviewers of {pr.TargetBranch} are added and notified, reviewers can vote, "
-                + "and the branch's required checks and policies start to apply (build validation runs).",
+            PublishRules.Question(pr.Id),
+            PublishRules.Effect(pr),
             WriteRequest.Json(connection.Http, "PATCH", path, GitClient.DraftBody(false), AdoJsonContext.Default.PullRequestDraftUpdate),
             pr.About,
             "Publish",
             ct => connection.Git.SetDraftAsync(connection.Project, pr.RepositoryId, pr.Id, isDraft: false, ct)) with
         {
-            SuccessMessage = $"Published !{pr.Id}.",
+            SuccessMessage = PublishRules.Done(pr.Id),
             Refresh = refresh,
         };
     }

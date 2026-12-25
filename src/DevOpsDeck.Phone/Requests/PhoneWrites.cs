@@ -46,10 +46,13 @@ public static partial class PhoneWrites
     internal const string VoteFor = "the person's own vote on a pull request";
 
     /// <summary>What setting auto-complete is for.</summary>
-    internal const string SetAutoCompleteFor = "auto-complete on a pull request of the person's own";
+    internal const string SetAutoCompleteFor = "auto-complete on a pull request, as the person";
 
     /// <summary>What cancelling it is for.</summary>
     internal const string CancelAutoCompleteFor = "the end of auto-complete on a pull request";
+
+    /// <summary>What publishing is for.</summary>
+    internal const string PublishFor = "the end of a draft, which publishes it";
 
     /// <summary>What changing a description is for.</summary>
     internal const string DescriptionFor = "the description of a pull request, and nothing else of it";
@@ -58,7 +61,7 @@ public static partial class PhoneWrites
     internal const string PullRequestImageFor = "an image for a comment on a pull request or its description";
 
     /// <summary>What there is only while Change pull requests is on in Settings.</summary>
-    internal static IReadOnlyList<string> NeedChangePullRequests { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor, DescriptionFor, PullRequestImageFor];
+    internal static IReadOnlyList<string> NeedChangePullRequests { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor, PublishFor, DescriptionFor, PullRequestImageFor];
 
     public static IReadOnlyList<PhoneWrite> All { get; } =
     [
@@ -94,6 +97,8 @@ public static partial class PhoneWrites
             "api-version=7.1", "application/json", new JsonBody(IsAutoCompleteSet)),
         new(new("GitClient.CancelAutoCompleteAsync", "PATCH", "{name}/_apis/git/repositories/{id}/pullRequests/{n}", CancelAutoCompleteFor),
             "api-version=7.1", "application/json", new JsonBody(IsAutoCompleteCancelled)),
+        new(new("GitClient.SetDraftAsync", "PATCH", "{name}/_apis/git/repositories/{id}/pullRequests/{n}", PublishFor),
+            "api-version=7.1", "application/json", new JsonBody(IsPublished)),
         new(new("GitClient.UpdateDescriptionAsync", "PATCH", "{name}/_apis/git/repositories/{id}/pullRequests/{n}", DescriptionFor),
             "api-version=7.1", "application/json", new JsonBody(IsDescription)),
         new(new("GitClient.UploadAttachmentAsync", "POST", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/attachments/{name}", PullRequestImageFor),
@@ -254,6 +259,9 @@ public static partial class PhoneWrites
 
     // Nobody sets it, and nothing beside that.
     private static bool IsAutoCompleteCancelled(JsonElement body) => Has(body, "autoCompleteSetBy") && IdOf(body.GetProperty("autoCompleteSetBy")) == Guid.Empty;
+
+    // No draft any more, and nothing beside that. Never the other way: making one a draft takes every vote away.
+    private static bool IsPublished(JsonElement body) => Has(body, "isDraft") && body.GetProperty("isDraft").ValueKind == JsonValueKind.False;
 
     // The text and nothing beside it, never emptied, and never longer than Azure DevOps takes: a cut text would be somebody's loss.
     private static bool IsDescription(JsonElement body) =>

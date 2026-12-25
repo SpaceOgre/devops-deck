@@ -84,7 +84,9 @@ public sealed class PhoneSession : IDisposable
             _send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id, IsPullRequest: true), _connection, time, Lists.OutdatePullRequests, turn);
         AutoComplete = new PullRequestAutoComplete(
             _send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id, IsPullRequest: true, IsAutoComplete: true), _connection, () => _profile, time, Lists.OutdatePullRequests, turn);
-        PullRequestWrites = [Votes, AutoComplete];
+        Publishing = new PullRequestPublish(
+            _send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id, IsPullRequest: true, IsPublish: true), _connection, time, Lists.OutdatePullRequests, turn);
+        PullRequestWrites = [Votes, AutoComplete, Publishing];
         OwnComments = new OwnComments(_connection, texts, KeptFor, () => _send.MayChangePullRequests());
         Answers = new ApprovalAnswers(
             _send, unsure, texts, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, id),
@@ -141,7 +143,10 @@ public sealed class PhoneSession : IDisposable
     /// <summary>Setting and cancelling auto-complete.</summary>
     public PullRequestAutoComplete AutoComplete { get; }
 
-    /// <summary>Both, one at a time.</summary>
+    /// <summary>Publishing a draft of mine.</summary>
+    public PullRequestPublish Publishing { get; }
+
+    /// <summary>All of them, one at a time.</summary>
     internal IReadOnlyList<IPullRequestWrite> PullRequestWrites { get; }
 
     /// <summary>The own comments of an item, and the way to change them.</summary>
@@ -238,6 +243,7 @@ public sealed class PhoneSession : IDisposable
         Answers.Take(_unsure.ApprovalsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Votes.Take(_unsure.VotesOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         AutoComplete.Take(_unsure.AutoCompletesOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
+        Publishing.Take(_unsure.PublishedOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
     }
 
     private Task ReadItemAgainAsync(int id) => _workItems.TryGetValue(id, out var page) ? page.ReadItemAgainAsync() : Task.CompletedTask;

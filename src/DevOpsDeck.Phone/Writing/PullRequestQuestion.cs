@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.Phone.PullRequests;
 
 namespace DevOpsDeck.Phone.Writing;
@@ -30,7 +31,7 @@ public abstract class PullRequestQuestion<TChange>
     public abstract string PromptTitle { get; }
 
     /// <summary>What that is about.</summary>
-    public string PromptText => PullRequest.Title;
+    public virtual string PromptText => PullRequest.Title;
 
     /// <summary>The pull request's title.</summary>
     public string Subject => PullRequest.Title;
@@ -47,6 +48,10 @@ public abstract class PullRequestQuestion<TChange>
 
     /// <summary>The commit they were shown.</summary>
     internal string Commit { get; }
+
+    /// <summary><c>You have</c> or <c>Noor Sample has</c>, before "set auto-complete"; null when nobody has.</summary>
+    internal static string? AutoCompleteBy(PullRequestSnapshot pr, Guid? me) => pr.AutoCompleteSetBy is not { } name ? null
+        : me is { } id && PersonKey.IsSame(pr.AutoCompleteSetById, id) ? "You have" : $"{name} has";
 }
 
 /// <summary>A write that was not sent, or not asked about, as the pull request is not as it was shown any more.</summary>

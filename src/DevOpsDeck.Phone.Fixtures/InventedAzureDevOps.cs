@@ -85,6 +85,9 @@ public enum Pretend
     /// <summary>Nor has it then, and nothing is open on it: setting it merges it at once.</summary>
     NothingOpen,
 
+    /// <summary>!4802, which is my draft, has auto-complete, set by me.</summary>
+    DraftHasAutoComplete,
+
     /// <summary>Every pull request of the lists four times over; a copy has no auto-complete, so some are ready to complete.</summary>
     LongDay,
 }

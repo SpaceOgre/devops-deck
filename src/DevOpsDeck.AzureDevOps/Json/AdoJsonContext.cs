@@ -60,6 +60,7 @@ namespace DevOpsDeck.AzureDevOps.Json;
 [JsonSerializable(typeof(PullRequestAutoCompleteUpdate))]
 [JsonSerializable(typeof(PullRequestCompletionUpdate))]
 [JsonSerializable(typeof(PullRequestDraftUpdate))]
+[JsonSerializable(typeof(PullRequestDraftAnswer))]
 [JsonSerializable(typeof(PullRequestStatusUpdate))]
 [JsonSerializable(typeof(PullRequestLabelCreate))]
 [JsonSerializable(typeof(WebApiTagDefinition))]

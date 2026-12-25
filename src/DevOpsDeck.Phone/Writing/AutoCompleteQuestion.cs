@@ -86,6 +86,12 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
     /// <inheritdoc/>
     public override string PromptTitle => $"Set auto-complete on !{PullRequest.Id}";
 
+    /// <summary>Whose it is first: a long title is cut there.</summary>
+    public override string PromptText => OpenedBy is { } by ? $"{by}: {base.PromptText}" : base.PromptText;
+
+    /// <summary>Whose pull request it is; null for my own.</summary>
+    public string? OpenedBy => PullRequest.CreatedByMe ? null : $"Opened by {PullRequest.Author}";
+
     /// <inheritdoc/>
     public override bool IsReady => Change == AutoCompleteChange.Cancel || Strategy is not null;
 
