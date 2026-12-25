@@ -59,7 +59,7 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
 - Paging: projects page with the `x-ms-continuationtoken` header; teams with `$top`/`$skip` and no token. Where
   Definitions - List and Refs - List return the next page's token is not documented (they name a `continuationToken`
   parameter): assumed to be the same header. Builds - List documents the parameter and no header; the app never follows
-  it there and stops at `$top`.
+  it there.
 - The web addresses the app builds (a pull request's `{project}/_git/{repository}/pullrequest/{id}`, a commit's
   `…/commit/{sha}`, a file in a pull request `{pull request}?_a=files&path=<path>`, its commits `?_a=commits`, a run's
   `_build/results?buildId={id}` and a step's log `&view=logs&j=…&t=…`, a tag's `?version=GT{tag}`) are the web's own
@@ -257,9 +257,10 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   `--allow-rebase-merge`, and the deprecated `--use-squash-merge`), and its display name is "Require a merge strategy".
   How an optional one counts beside a required one is **not verified**.
   Microsoft Learn does not print the type id `fa4e907d-c16b-4a4c-9dfa-4916e5d171ab`.
-- The minimum-reviewer policy's `creatorVoteCounts` is from the `az repos policy approver-count` option
-  `--creator-vote-counts` ("Allow requestors to approve their own changes"). Without it, the author can still vote
-  Approve but the vote does not count toward the minimum.
+- [Whether my approval counts](pull-requests.md#whether-my-approval-counts): the settings' names are those of Microsoft's public Terraform
+  provider (read 2026-12-25); Learn prints no JSON. **Not known**: what a setting left out of an answer
+  means, nor who may approve: Azure DevOps does not count others, so "the last approval" is by the policies only.
+  Assumed: an iteration's `author` pushed it. A vote takes no version.
 - Reviewer policies and blocking (the review state, see [Review state](pull-requests.md#review-state)):
   - Documented (Microsoft Learn, branch policies, "Automatically include reviewers"): the automatically included
     reviewers policy is **Optional** ("add reviewers automatically, but not require their approval to complete the
@@ -268,10 +269,8 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     "Allow requestors to approve their own changes", and each applies only to its own policy. The approver count's CLI
     option is `--minimum-approver-count`.
   - Assumed: the configuration's `isBlocking` is that Optional/Required choice (the CLI's `--blocking`), the
-    automatically included reviewers policy is the type `fd2167ab-…` ("Required reviewers") whether optional or not, and
-    the settings' JSON names are `minimumApproverCount`, `requiredReviewerIds` (read as text, an id that is not a GUID
-    skipped), `filenamePatterns`, `message` and `creatorVoteCounts`
-    (the CLI names in camel case; Learn prints no JSON). Also assumed: an optional policy's evaluation stays queued or
+    automatically included reviewers policy is the type `fd2167ab-…` ("Required reviewers") whether optional or not (an id in
+    `requiredReviewerIds` that is not a GUID is skipped). Also assumed: an optional policy's evaluation stays queued or
     running until its reviewers vote, which would
     leave a pull request waiting for people nobody requires. Not yet checked.
   - Assumed: which policy evaluation status an unmet minimum shows (queued, running or rejected) is not documented; the

@@ -4,17 +4,18 @@ using System.Text.Json.Serialization;
 
 namespace DevOpsDeck.Phone.Storage;
 
-/// <summary>Which work item's state was changed, or which approval was answered, and by whom: another person or organisation never sees it.</summary>
+/// <summary>Which work item's state was changed, which approval was answered or which pull request was voted on, and by whom: another person or organisation never sees it.</summary>
 /// <param name="Organisation">The organisation's address.</param>
 /// <param name="User">Who the token belongs to; null when it is not known.</param>
 /// <param name="ProjectId">The connected project.</param>
-/// <param name="Id">The work item's number; 0 for an approval.</param>
-/// <param name="Approval">The approval's id; null for a work item.</param>
-public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id, Guid? Approval = null);
+/// <param name="Id">The number of the work item or the pull request; 0 for an approval.</param>
+/// <param name="Approval">The approval's id; null for anything else.</param>
+/// <param name="IsPullRequest">It is a pull request: the two number apart from each other.</param>
+public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id, Guid? Approval = null, bool IsPullRequest = false);
 
 /// <summary>
-/// The changes of a state and the answers to approvals that were sent and whose answer is not known: noted before one is sent, and taken away when it is
-/// answered, or when the work item or the approval was read again. In memory, and in one small file that is encrypted as the token is
+/// The changes of a state, the answers to approvals and the votes that were sent and whose answer is not known: noted before one is sent, and taken away when it is
+/// answered, or when the work item, the approval or the pull request was read again. In memory, and in one small file that is encrypted as the token is
 /// (<see cref="EncryptedFile"/>). Off, nothing is on the phone's storage. Nothing here is ever sent again.
 /// </summary>
 public sealed class UnsureChanges
@@ -48,17 +49,21 @@ public sealed class UnsureChanges
 
     /// <summary>The changes of this person in this project: the work item, the state it may have now, and whether the person was told.</summary>
     internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId) =>
-        Of(organisation, user, projectId, areApprovals: false);
+        Of(organisation, user, projectId, static c => c is { Approval: null, IsPullRequest: false });
 
     /// <summary>The answers of this person in this project: the approval, what it may be answered with, and whether the person was told.</summary>
     internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> ApprovalsOf(string organisation, Guid? user, Guid projectId) =>
-        Of(organisation, user, projectId, areApprovals: true);
+        Of(organisation, user, projectId, static c => c.Approval is not null);
 
-    private IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId, bool areApprovals)
+    /// <summary>The votes of this person in this project: the pull request, the vote, and whether the person was told.</summary>
+    internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> VotesOf(string organisation, Guid? user, Guid projectId) =>
+        Of(organisation, user, projectId, static c => c.IsPullRequest);
+
+    private IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId, Func<ChangeFor, bool> isOne)
     {
         lock (_gate)
         {
-            return [.. _states.Where(s => IsOf(s.Key, organisation, user) && s.Key.ProjectId == projectId && s.Key.Approval is not null == areApprovals).Select(s => (s.Key, s.Value)).OrderBy(s => s.Key.Id)];
+            return [.. _states.Where(s => IsOf(s.Key, organisation, user) && s.Key.ProjectId == projectId && isOne(s.Key)).Select(s => (s.Key, s.Value)).OrderBy(s => s.Key.Id)];
         }
     }
 
@@ -253,8 +258,8 @@ public sealed class UnsureChanges
     }
 }
 
-/// <summary>The state an item may have now, or the answer an approval may have.</summary>
-/// <param name="State">The state's name, or the answer in a word.</param>
+/// <summary>The state an item may have now, the answer an approval may have, or my vote.</summary>
+/// <param name="State">The state's name, or the answer or the vote in a word.</param>
 /// <param name="IsSaid">The person was told that it is not known: once is enough, and the item's own page goes on saying it.</param>
 internal sealed record UnsureState(string State, bool IsSaid = false);
 

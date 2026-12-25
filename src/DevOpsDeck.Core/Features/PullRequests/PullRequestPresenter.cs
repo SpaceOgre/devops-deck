@@ -299,14 +299,18 @@ public static class PullRequestPresenter
 
     /// <summary>
     /// What stands beside the buttons on my own pull request: its place in the merge queue, else that my own approval does not
-    /// count there (the branch's policy says so); null on someone else's and when neither is known.
+    /// count there (a policy says so); null on someone else's and when neither is known.
     /// </summary>
     public static string? OwnNote(PullRequestSnapshot pr)
     {
         ArgumentNullException.ThrowIfNull(pr);
         return pr is not { CreatedByMe: true, State: PullRequestState.Active, IsDraft: false } ? null
             : MergeQueueState.Of(pr)?.Place is { } place ? $"{MergeQueueStatus.Ordinal(place)} in the merge queue"
-            : pr.CreatorVoteCounts == false ? "your own vote does not count here"
+            : ApprovalCountRules.Of(pr.VotePolicies, pr.CreatedByMe, new Pushes.NotRead()) is ApprovalCount.DoesNotCount { Policy: var policy } ? policy switch
+            {
+                VotePolicyKind.Minimum => "your own vote does not count here",
+                VotePolicyKind.Included => "your own vote does not count for the added reviewers",
+            }
             : null;
     }
 

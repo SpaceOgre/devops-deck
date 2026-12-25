@@ -519,7 +519,7 @@ public sealed partial class PullRequestRowViewModel(int id, Guid? project = null
             MergeQueue = old.MergeQueue,
             DetailsLoaded = true,
             MergePolicy = old.MergePolicy,
-            CreatorVoteCounts = old.CreatorVoteCounts,
+            VotePolicies = old.VotePolicies,
             DetailsReadAt = old.DetailsReadAt,
         }, now);
     }

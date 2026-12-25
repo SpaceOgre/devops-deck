@@ -69,22 +69,22 @@ public class PullRequestActionsTests
         var noSetting = await FindAsync(fixtures, 4809);
 
         await Assert.That(uncounted.CreatedByMe).IsTrue();
-        await Assert.That(uncounted.CreatorVoteCounts).IsFalse();
-        await Assert.That(counted.CreatorVoteCounts).IsTrue();
-        await Assert.That(noSetting.CreatorVoteCounts).IsNull();
-
-        const string Note = "recorded but does not count toward the required reviewers";
+        const string Note = "It will not count on main. The policy of main does not count the approval of the one who made the pull request.";
         var approve = VotePullRequest.Create(fixtures.Connection, uncounted, _me, PullRequestVote.Approve, null);
-        await Assert.That(approve.Consequence).IsEqualTo(
-            $"Your approval is sent to Azure DevOps and shows on the pull request. Your vote is recorded but does not count toward the required reviewers on {uncounted.TargetBranch}.");
+        await Assert.That(uncounted.TargetBranch).IsEqualTo("main");
+        await Assert.That(approve.Consequence).IsEqualTo($"Your approval is sent to Azure DevOps and shows on the pull request. {Note}");
         await Assert.That(VotePullRequest.Create(fixtures.Connection, uncounted, _me, PullRequestVote.ApproveWithSuggestions, null).Consequence).Contains(Note);
-        await Assert.That(VotePullRequest.Create(fixtures.Connection, uncounted, _me, PullRequestVote.Reject, null).Consequence).DoesNotContain(Note);
-        await Assert.That(VotePullRequest.Create(fixtures.Connection, counted, _me, PullRequestVote.Approve, null).Consequence).DoesNotContain(Note);
-        await Assert.That(VotePullRequest.Create(fixtures.Connection, noSetting, _me, PullRequestVote.Approve, null).Consequence).DoesNotContain(Note);
+        await Assert.That(VotePullRequest.Create(fixtures.Connection, uncounted, _me, PullRequestVote.Reject, null).Consequence).DoesNotContain("count");
 
-        // Someone else's pull request on a branch that does not count the creator's vote: my vote counts.
-        var others = Snapshot.Sample() with { CreatorVoteCounts = false };
-        await Assert.That(VotePullRequest.OwnApprovalNote(others)).IsEmpty();
+        // The one policy leaves out who pushed last, and the other everything: neither is claimed to count.
+        foreach (var pr in new[] { counted, noSetting })
+        {
+            await Assert.That(VotePullRequest.Create(fixtures.Connection, pr, _me, PullRequestVote.Approve, null).Consequence).DoesNotContain("will not count").And.DoesNotContain("counts toward");
+        }
+
+        // Someone else's pull request on a branch that does not count the creator's vote: mine is not the creator's.
+        var others = uncounted with { CreatedByMe = false };
+        await Assert.That(VotePullRequest.Create(fixtures.Connection, others, _me, PullRequestVote.Approve, null).Consequence).DoesNotContain("will not count");
     }
 
     [Test]

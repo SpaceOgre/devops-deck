@@ -104,7 +104,13 @@ public sealed record PolicyEvaluationContext(int? BuildId, bool? IsExpired, bool
 /// <param name="IsEnabled">Whether it is switched on.</param>
 /// <param name="Type">Which kind of policy (build, minimum reviewers, status, …).</param>
 /// <param name="Settings">The few settings the app reads; they differ per policy type.</param>
-public sealed record PolicyConfiguration(int Id, bool? IsBlocking, bool IsEnabled, PolicyTypeRef? Type, PolicySettings? Settings);
+/// <param name="IsDeleted">Whether it was deleted since the evaluation was made.</param>
+public sealed record PolicyConfiguration(int Id, bool? IsBlocking, bool IsEnabled, PolicyTypeRef? Type, PolicySettings? Settings, bool IsDeleted = false)
+{
+    /// <summary>It asks something of the pull request: switched on, and still there.</summary>
+    [JsonIgnore]
+    public bool IsInForce => IsEnabled && !IsDeleted;
+}
 
 /// <summary>A policy type.</summary>
 /// <param name="Id">The policy type id; <see cref="PolicyTypes"/> lists the ones the app knows.</param>
@@ -145,7 +151,17 @@ public sealed record PolicySettings(
     int? MinimumApproverCount = null,
     IReadOnlyList<string>? RequiredReviewerIds = null,
     IReadOnlyList<string>? FilenamePatterns = null,
-    int? BuildDefinitionId = null);
+    int? BuildDefinitionId = null)
+{
+    /// <summary>
+    /// A minimum-reviewer policy: the vote of whoever pushed last does not count ("Prohibit the most recent pusher from
+    /// approving their own changes"). Null when the answer leaves it out: that is not known, never no.
+    /// </summary>
+    public bool? BlockLastPusherVote { get; init; }
+
+    /// <summary>A minimum-reviewer policy: "Require at least one approval on every iteration". Null when it is left out.</summary>
+    public bool? RequireVoteOnEachIteration { get; init; }
+}
 
 /// <summary>An evaluation's status. Numbers as in Azure DevOps's <c>PolicyEvaluationStatus</c>.</summary>
 [JsonConverter(typeof(TolerantEnumConverter<PolicyEvaluationStatus>))]

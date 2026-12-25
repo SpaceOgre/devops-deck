@@ -49,6 +49,12 @@ public class OtherTeamTests
                 found.Add($"{stop.Name}: the page is {shell.CurrentPageKey}");
             }
 
+            if (stop.OverThePage)
+            {
+                // Some read what they say first.
+                await Wait.UntilAsync(() => OtherTeamTour.HasDialog(shell), $"{stop.Name} is open");
+            }
+
             if (OtherTeamTour.HasDialog(shell) != stop.OverThePage)
             {
                 found.Add($"{stop.Name}: {(stop.OverThePage ? "nothing opened over the page" : "something is open over the page")}");

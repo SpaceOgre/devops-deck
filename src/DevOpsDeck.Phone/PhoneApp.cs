@@ -69,6 +69,7 @@ public sealed partial class PhoneApp : IDisposable
     private bool _isAway;
     private PhoneMoment? _left;
     private readonly AnswerSheets _answers;
+    private readonly VoteSheets _votes;
 
     public PhoneApp(PhoneEnvironment environment)
     {
@@ -87,6 +88,7 @@ public sealed partial class PhoneApp : IDisposable
         Checking = new TokenCheckPage(this);
         Navigation.Changed += Checking.FollowStack;
         _answers = new AnswerSheets(this);
+        _votes = new VoteSheets(this);
     }
 
     /// <summary>Raised when another of the lock, connecting and the screens is there, or connecting or a setting changed.</summary>
@@ -266,6 +268,7 @@ public sealed partial class PhoneApp : IDisposable
     public void Left()
     {
         Session?.Answers.Leave();
+        Session?.Votes.Leave();
         var now = Environment.Moment();
         if (!_isAway)
         {
@@ -314,6 +317,7 @@ public sealed partial class PhoneApp : IDisposable
         {
             Session?.States.DropUndo();
             Session?.Answers.Leave();
+            Session?.Votes.Leave();
         }
     }
 
@@ -480,12 +484,16 @@ public sealed partial class PhoneApp : IDisposable
         Texts.KeepOnlyOf(connection.Organisation, connection.UserId);
         Unsure.KeepOnlyOf(connection.Organisation, connection.UserId);
 
-        var settings = Settings with { Connection = connection, LeftUnheard = false, AboutToken = notes };
+        var settings = Settings with { Connection = connection, LeftUnheard = false, AboutToken = notes, VoteAndMerge = Settings.VoteAndMerge && IsForTheSame(before, connection) };
         Write(settings);
         Settings = settings;
         Follow();
         await OpenAsync(connection, token);
     }
+
+    // What was turned on was turned on for one person in one project. A new token or another team is still that.
+    private static bool IsForTheSame(PhoneConnection? before, PhoneConnection now) =>
+        before is not null && KeyOf(before.Organisation) == KeyOf(now.Organisation) && before.UserId == now.UserId && before.ProjectId == now.ProjectId;
 
     // The same token in the same organisation keeps what its writes showed; what it reads was asked of one project and team.
     private TokenNotes? NotesFor(PhoneConnection next, string token)
@@ -592,7 +600,10 @@ public sealed partial class PhoneApp : IDisposable
         session.States.Asks += move => Ask(session, move);
         session.States.Changed += () => CloseQuestion(session);
         session.States.Ended += (move, result, now) => Ended(session, move, result, now);
+        // Only of the connection there is, and of the switch as it is at that moment.
+        session.Send.MayVote = () => ReferenceEquals(Session, session) && !IsDisconnecting && Settings.VoteAndMerge;
         _answers.Follow(session);
+        _votes.Follow(session);
         session.Use(Profile?.Used, Profile?.Added ?? default);
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
@@ -644,7 +655,7 @@ public sealed partial class PhoneApp : IDisposable
         if (_words is not var (text, said))
         {
             // Not in place of a line that offers Undo: it waits.
-            return Session?.States is { Undo: null } states ? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() : null;
+            return Session?.States is { Undo: null } states ? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() ?? Session.Votes.TakeUnsaid() : null;
         }
 
         _words = null;

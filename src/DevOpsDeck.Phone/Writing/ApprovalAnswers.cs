@@ -324,10 +324,11 @@ public sealed class ApprovalAnswers
         {
             sent = await SendAsync(question, permission);
         }
-#pragma warning disable CA1031 // The send step tells whatever happens once it has begun: what comes here left before that.
+#pragma warning disable CA1031 // The send step tells whatever happens once it has begun. Should it not, the answer may be there.
         catch (Exception)
 #pragma warning restore CA1031
         {
+            sent = permission.WasUsed ? new ApprovalSent(new SendResult(SendOutcome.MayHaveBeenSent)) : sent;
         }
         finally
         {
