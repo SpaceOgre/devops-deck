@@ -34,6 +34,10 @@ public class ProjectPaletteTests
 
             await Assert.That(row.Project).IsEqualTo(project.Project);
             await Assert.That(row.ToolTip).Contains(project.Project);
+
+            // The title needs the room of the browser's key, which the tooltip has.
+            await Assert.That(row.ShowsBrowserHint).IsFalse();
+            await Assert.That(row.ToolTip).EndsWith("Shift+Enter browser");
             await Assert.That(row.Ref!.Value.Project).IsEqualTo(project.ItemProject);
             await Assert.That(app.Sent.Skip(before).Where(s => s.Uri.Contains(address, StringComparison.Ordinal) && s.Project != 0).Select(s => s.Project).Distinct().Where(p => p != number)).IsEmpty();
             await Assert.That(items.Open(row, inBrowser: false)).IsTrue();

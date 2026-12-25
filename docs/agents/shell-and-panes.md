@@ -768,9 +768,9 @@ see [Work items](work-items-sprints.md#work-items)). What it shows, above the co
   app has no read of a run by build number (`builds?buildNumber=` would be a new kind of request). Ids follow the
   mentions' rule (`ItemAddresses.IdOf`: 1 to 9 digits, above 0). Any other text only filters the commands.
 - **The row**: the kind's icon (a work item's type icon in its colour once read), the id as written (`#4150`, then
-  `Task 4150`), the title and the state with its dot once read, a quiet note trimmed with the title ("Work item · Enter
+  `Task 4150`), title and state once read, a quiet note trimmed with the title ("Work item · Enter
   opens beside" until read, "Not found", "No access", "Could not load: …", or the browser's reason), and "Shift+Enter
-  browser" once the item's page is known.
+  browser" once its page is known (the tooltip beside a project's name).
 - **Reads**: after a pause in typing of `PaletteItems.Debounce` (300 ms on `AppServices.Time`), each item result is read
   once through its kind's `Peek`: a running list's row when one holds it (no request), else **pull request 1**
   (`GET {project}/_apis/git/pullrequests/{id}`), **work item 1** `workitemsbatch` (plus its type's states and type the
