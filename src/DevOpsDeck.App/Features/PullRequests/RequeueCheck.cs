@@ -66,13 +66,12 @@ public static class RequeueCheck
             return ActionAvailability.Unavailable("It was just queued again; the next refresh shows its new run.");
         }
 
-        return check.Status switch
+        return check.IsExpired ? ActionAvailability.Available : check.Status switch
         {
-            _ when check.IsExpired => ActionAvailability.Available,
             StatusKind.Failed => ActionAvailability.Available,
             StatusKind.Running => ActionAvailability.Unavailable("Its build is running."),
             StatusKind.Succeeded => ActionAvailability.Unavailable("It passed."),
-            _ => ActionAvailability.Unavailable("It is queued or waiting already."),
+            StatusKind.Neutral or StatusKind.Waiting => ActionAvailability.Unavailable("It is queued or waiting already."),
         };
     }
 
@@ -184,8 +183,9 @@ public static class RequeueCheck
                 AdoErrorKind.NotFound => $"{check} was not re-queued: Azure DevOps no longer has this check's evaluation, so the policy may no longer apply. Refresh and look again.",
                 AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired => $"{check} was not re-queued: Azure DevOps did not accept the token. Replace it in Settings › Connection.",
                 AdoErrorKind.RateLimited => $"{check} was not re-queued: Azure DevOps asked to slow down. Try again in a moment.",
-                _ when status == 409 => $"{check} was not re-queued: Azure DevOps refused it as a conflict (the evaluation changed meanwhile). Refresh and look again.",
-                _ => $"{check} was not re-queued: Azure DevOps refused it (HTTP {status}); the policy may no longer apply, or the pull request changed. Refresh and look again.",
+                AdoErrorKind.Network or AdoErrorKind.Server or AdoErrorKind.OtherProject or AdoErrorKind.Unexpected => status == 409
+                    ? $"{check} was not re-queued: Azure DevOps refused it as a conflict (the evaluation changed meanwhile). Refresh and look again."
+                    : $"{check} was not re-queued: Azure DevOps refused it (HTTP {status}); the policy may no longer apply, or the pull request changed. Refresh and look again.",
             };
         return $"{words} ({exception.Message})";
 
@@ -194,8 +194,8 @@ public static class RequeueCheck
             AdoErrorKind.Network => "did not answer",
             AdoErrorKind.RateLimited => "asked to slow down",
             AdoErrorKind.Server => $"had an error of its own (HTTP {status})",
-            _ when status == 408 => "timed out",
-            _ => "answered in a way that does not say",
+            AdoErrorKind.SignInRequired or AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden or AdoErrorKind.NotFound or AdoErrorKind.OtherProject or AdoErrorKind.Unexpected =>
+                status == 408 ? "timed out" : "answered in a way that does not say",
         };
     }
 }

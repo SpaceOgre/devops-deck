@@ -100,7 +100,7 @@ public sealed record CheckEntry(CheckRow Row, CursorItem? Link)
         {
             StatusKind.Failed => "Failed",
             StatusKind.Running => "Running",
-            _ => "Waiting",
+            StatusKind.Neutral or StatusKind.Succeeded or StatusKind.Waiting => "Waiting",
         })} · Auto-complete is waiting"
         : AgeText is null ? Row.Metadata : WithAge(Row.Metadata, AgeText);
 

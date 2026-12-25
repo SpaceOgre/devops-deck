@@ -118,7 +118,7 @@ public sealed record DiffThreadLayout(
                 case DiffThreadPlace.Earlier:
                     earlier.Add(item);
                     break;
-                default:
+                case DiffThreadPlace.Line:
                     onLines.Add((item, row, firstRow < 0 || firstRow > row ? row : firstRow));
                     break;
             }

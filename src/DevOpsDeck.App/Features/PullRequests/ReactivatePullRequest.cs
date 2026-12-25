@@ -21,7 +21,7 @@ public static class ReactivatePullRequest
         {
             PullRequestState.Abandoned => ActionAvailability.Available,
             PullRequestState.Completed => PullRequestRules.Closed(pr)!,
-            _ => ActionAvailability.Unavailable("It is not abandoned."),
+            PullRequestState.Active => ActionAvailability.Unavailable("It is not abandoned."),
         };
     }
 

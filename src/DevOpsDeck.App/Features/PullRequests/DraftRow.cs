@@ -60,6 +60,7 @@ public sealed partial class DraftRow : ObservableObject
     {
         CommentDraftKind.Reply => $"Draft reply to {Draft.ThreadName ?? "a thread"}",
         CommentDraftKind.Line => $"Draft on {Path.GetFileName(Draft.Lines!.FilePath)}, {Place!.Lines}",
+        // A draft's kind and state come from the drafts file, which may hold a number that names none: the arm for the rest stays.
         _ => "Draft on the pull request",
     };
 
@@ -108,7 +109,7 @@ public sealed partial class DraftRow : ObservableObject
                     DraftCheck.Alike => $"It was sent without a clear answer{(Finding.IsEarlierText ? ", before you changed the text" : string.Empty)}. {(Finding.Comments.Count == 1 ? "A comment" : $"{Finding.Comments.Count.ToString(CultureInfo.InvariantCulture)} comments")} with {(Finding.IsEarlierText ? "that" : "the same")} text from you {(Finding.Comments.Count == 1 ? "is" : "are")} there{(Finding.WrittenAt is { } written ? $"{(Finding.Comments.Count == 1 ? ", written" : ", the latest written")} {Clock(written)}" : string.Empty)}. The app cannot tell whether that is this one: look before you decide.",
                     DraftCheck.NotThere => $"It was sent without a clear answer. It was not among the comments read at {Clock(Finding.At!.Value)}. The app does not send it again by itself.",
                     DraftCheck.Failed => "It is not known whether it arrived: it was sent without a clear answer, and the comments could not be read.",
-                    _ => "It is not known whether it arrived: it was sent without a clear answer. Reading the comments to see…",
+                    DraftCheck.NotRead or DraftCheck.Reading => "It is not known whether it arrived: it was sent without a clear answer. Reading the comments to see…",
                 };
             }
 
@@ -134,6 +135,7 @@ public sealed partial class DraftRow : ObservableObject
     {
         CommentDraftState.Sending => "It is being sent.",
         CommentDraftState.Unknown => "It is not known whether it arrived.",
+        // Kept, and a number from the drafts file that names no state: the arm for the rest stays.
         _ => _around.Closed ?? (_around.ThreadGone ? "Its thread is gone." : IsLineChanged ? "Its line changed in a newer push." : Draft.AuthorId is null ? "It is not known who wrote it." : null),
     };
 

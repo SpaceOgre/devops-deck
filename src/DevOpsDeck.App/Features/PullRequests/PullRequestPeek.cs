@@ -35,7 +35,7 @@ public static class PullRequestPeek
         {
             PullRequestState.Completed => StatusKind.Succeeded,
             PullRequestState.Abandoned => StatusKind.Neutral,
-            _ => snapshot.IsDraft ? StatusKind.Neutral : StatusKind.Running,
+            PullRequestState.Active => snapshot.IsDraft ? StatusKind.Neutral : StatusKind.Running,
         };
         return new ItemPeek("!" + snapshot.Id.ToString(CultureInfo.InvariantCulture), snapshot.Title, KindIcons.PullRequest, null, state, status, webUrl);
     }

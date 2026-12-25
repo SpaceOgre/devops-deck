@@ -32,6 +32,7 @@ public static class PullRequestFilterRules
             {
                 DraftFilter.OnlyDrafts => pr.IsDraft,
                 DraftFilter.NoDrafts => !pr.IsDraft,
+                // Any, and a number from a saved view in the settings that names no filter: the arm for the rest stays.
                 _ => true,
             }
             && (!filter.FlaggedByMe || pr.FlaggedByMe)
@@ -146,7 +147,7 @@ public static class PullRequestFilterRules
         PullRequestFilterField.Tag => "Tag",
         PullRequestFilterField.FlaggedByMe => FlaggedByMeText,
         PullRequestFilterField.Abandoned => "Abandoned",
-        _ => "Text",
+        PullRequestFilterField.Text => "Text",
     };
 
     /// <summary>The draft filter in words: <c>only drafts</c>, <c>no drafts</c>, <c>any</c>.</summary>
@@ -154,6 +155,7 @@ public static class PullRequestFilterRules
     {
         DraftFilter.OnlyDrafts => "only drafts",
         DraftFilter.NoDrafts => "no drafts",
+        // Any, and a number from a saved view in the settings that names no filter: the arm for the rest stays.
         _ => "any",
     };
 

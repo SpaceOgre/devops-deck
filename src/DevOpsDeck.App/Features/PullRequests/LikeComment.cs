@@ -112,9 +112,11 @@ internal static class CommentLikes
         AdoErrorKind.Network => $"Not known whether the {what} was sent: Azure DevOps did not answer. The comment shows as it is at the next refresh.",
         AdoErrorKind.Server => $"Azure DevOps had a problem with the {what}. The comment shows as it is at the next refresh.",
         // A 503 with Retry-After is throttling too, but may have been processed.
-        AdoErrorKind.RateLimited when ex.WriteMayHaveArrived => $"Not known whether the {what} was sent: Azure DevOps asked to slow down. The comment shows as it is at the next refresh.",
-        AdoErrorKind.RateLimited => $"Azure DevOps asked to slow down, so the {what} was not sent. Try again in a moment.",
-        _ when ex.WriteMayHaveArrived => $"Not known whether the {what} was sent. The comment shows as it is at the next refresh.",
-        _ => $"Azure DevOps refused the {what} ({(ex.StatusCode is { } code ? $"HTTP {(int)code}" : "an unexpected answer")}).",
+        AdoErrorKind.RateLimited => ex.WriteMayHaveArrived
+            ? $"Not known whether the {what} was sent: Azure DevOps asked to slow down. The comment shows as it is at the next refresh."
+            : $"Azure DevOps asked to slow down, so the {what} was not sent. Try again in a moment.",
+        AdoErrorKind.OtherProject or AdoErrorKind.Unexpected => ex.WriteMayHaveArrived
+            ? $"Not known whether the {what} was sent. The comment shows as it is at the next refresh."
+            : $"Azure DevOps refused the {what} ({(ex.StatusCode is { } code ? $"HTTP {(int)code}" : "an unexpected answer")}).",
     };
 }

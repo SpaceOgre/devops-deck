@@ -177,7 +177,7 @@ public sealed partial class FileRow : FileTreeRow
     {
         FileViewedState.Viewed => "Viewed: mark it as not viewed (Shift+V)",
         FileViewedState.ChangedSinceViewed => "Changed since you marked it viewed: mark it viewed again (Shift+V)",
-        _ => "Mark the file as viewed (Shift+V)",
+        FileViewedState.NotViewed => "Mark the file as viewed (Shift+V)",
     };
 
     /// <summary>Whether this is the file whose diff is open (beside the tree).</summary>
