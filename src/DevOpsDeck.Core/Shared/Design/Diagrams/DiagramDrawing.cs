@@ -154,12 +154,18 @@ internal static class DiagramDrawing
             }
         }
 
-        using var svg = new MemoryStream();
-        await MermaidRenderer.RenderSvgAsync(source.Text, svg, OptionsFor(DiagramStatements.All.First(s => s.Name == source.Kind).Type, colours, deadline), cancellationToken);
-        svg.Position = 0;
-        var drawing = DiagramSvg.Load(svg);
+        var drawing = await PlaceByLibraryAsync(source.Text, source.Kind, colours, deadline, cancellationToken);
         DiagramRepairs.All(drawing, source.AxisFormat);
         return drawing;
+    }
+
+    /// <summary>What the drawing library makes of a text, as it is.</summary>
+    internal static async Task<XElement> PlaceByLibraryAsync(string text, string kind, DiagramColours colours, TimeSpan deadline, CancellationToken cancellationToken)
+    {
+        using var svg = new MemoryStream();
+        await MermaidRenderer.RenderSvgAsync(text, svg, OptionsFor(DiagramStatements.All.First(s => s.Name == kind).Type, colours, deadline), cancellationToken);
+        svg.Position = 0;
+        return DiagramSvg.Load(svg);
     }
 
     private static RenderOptions OptionsFor(DiagramTypes type, DiagramColours colours, TimeSpan deadline) => new()

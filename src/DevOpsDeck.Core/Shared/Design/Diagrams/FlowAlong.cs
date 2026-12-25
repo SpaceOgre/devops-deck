@@ -27,31 +27,60 @@ internal sealed class FlowAlong
     // How far the starts and the ends of the groups of a row are from it.
     private readonly Dictionary<FlowBox, (int Before, int After)> _around = [];
 
-    public FlowAlong(Flow flow, FlowTree tree, double[] headings)
+    // Before each row and after it: the room for the starts and the ends of groups. After it: that for the tracks, and how far
+    // down in that the first is.
+    private readonly (int Starts, int Ends, int Tracks, int First)[] _rooms;
+
+    public FlowAlong(Flow flow, FlowTree tree, double[] headings, CancellationToken cancellationToken)
     {
         (_flow, _tree) = (flow, tree);
         (_length, _start, _track) = (new int[tree.Count], new int[tree.Count], new int[tree.Count]);
+        var hasWords = new bool[tree.Count];
         foreach (var leaf in tree.Whole.Leaves)
         {
             _length[leaf.First] = Math.Max(_length[leaf.First], leaf.Length);
+            hasWords[leaf.First] |= leaf.Room == FlowRoom.Words;
         }
 
         Around(tree.Whole);
-        _tracks = [.. Enumerable.Range(0, tree.Count - 1).Select(TracksAfter)];
+        var (boxes, pieces) = (tree.Whole.Boxes.ToList(), tree.Pieces.ToLookup(p => p.Upper.Last));
+        _tracks = new FlowTracks[tree.Count - 1];
+        _rooms = new (int, int, int, int)[tree.Count];
+        foreach (var box in boxes)
+        {
+            _rooms[box.First].Starts = Math.Max(_rooms[box.First].Starts, _around[box].Before);
+            _rooms[box.Last].Ends = Math.Max(_rooms[box.Last].Ends, _around[box].After);
+        }
+
+        for (var row = 0; row < _tracks.Length; row++)
+        {
+            _tracks[row] = TracksAfter(row, pieces[row], boxes, cancellationToken);
+
+            // Links with a head at their upper end need as much room there as below.
+            var stem = pieces[row].Any(HasHeadAbove) ? Head : Stem;
+            var tracks = Math.Max(0, _tracks[row].Count - 1) * Between;
+            var room = Math.Max(hasWords[row] || hasWords[row + 1] ? stem + Head : Least, stem + tracks + Head);
+            (_rooms[row].Tracks, _rooms[row].First) = (room, stem + ((room - stem - tracks - Head) / 2));
+        }
+
         Place();
 
         // A heading beside which the rows go on may be longer than they are.
-        foreach (var box in flow.IsUpright ? [] : tree.Whole.Boxes.OrderBy(b => b.Last - b.First).ToList())
+        foreach (var box in boxes.Where(_ => !flow.IsUpright).OrderBy(b => b.Last - b.First))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var (start, end) = EndsOf(box);
             var lacks = (int)Math.Ceiling(headings[box.Group!.Value]) + 24 - (end - start);
             var rows = box.Last - box.First + 1;
-            for (var row = box.First; lacks > 0 && row <= box.Last; row++)
+            if (lacks > 0)
             {
-                _length[row] += (lacks + rows - 1) / rows;
-            }
+                for (var row = box.First; row <= box.Last; row++)
+                {
+                    _length[row] += (lacks + rows - 1) / rows;
+                }
 
-            Place();
+                Place();
+            }
         }
     }
 
@@ -81,32 +110,23 @@ internal sealed class FlowAlong
             : (before + Inside + (_flow.Direction == FlowWay.Down ? Heading : 0), after + Inside + (_flow.Direction == FlowWay.Up ? Heading : 0));
     }
 
-    private FlowTracks TracksAfter(int row)
+    private FlowTracks TracksAfter(int row, IEnumerable<FlowPiece> pieces, List<FlowBox> boxes, CancellationToken cancellationToken)
     {
-        var bundles = _tree.Pieces.Where(p => p.Upper.Last == row)
+        var bundles = pieces
             .GroupBy(p => _tree.IsStart(p, isUpper: true) ? ((object)p.Upper, p.UpperShift) : _tree.IsStart(p, isUpper: false) ? (p.Lower, p.LowerShift) : (p, 0))
             .Select(g => g.ToList()).ToList();
-        return FlowTracks.Of(bundles, _tree.Whole.Boxes.Where(b => b.IsIn(row) && b.IsIn(row + 1)).SelectMany(b => (int[])[b.Start, b.End]));
+        return FlowTracks.Of(bundles, boxes.Where(b => b.IsIn(row) && b.IsIn(row + 1)).SelectMany(b => (int[])[b.Start, b.End]), cancellationToken);
     }
 
     private void Place()
     {
-        var at = _tree.Whole.Boxes.Where(b => b.First == 0).Select(b => _around[b].Before).DefaultIfEmpty(0).Max();
+        var at = 0;
         for (var row = 0; row < _tree.Count; row++)
         {
-            _start[row] = at;
-            at += _length[row] + _tree.Whole.Boxes.Where(b => b.Last == row).Select(b => _around[b].After).DefaultIfEmpty(0).Max();
-            if (row < _tree.Count - 1)
-            {
-                // Links with a head at their upper end need as much room there as below.
-                var pieces = _tree.Pieces.Where(p => p.Upper.Last == row).ToList();
-                var stem = pieces.Exists(HasHeadAbove) ? Head : Stem;
-                var tracks = Math.Max(0, _tracks[row].Count - 1) * Between;
-                var least = _tree.Whole.Leaves.Any(l => l.First <= row + 1 && l.Last >= row && l.Room == FlowRoom.Words) ? stem + Head : Least;
-                var room = Math.Max(least, stem + tracks + Head);
-                _track[row] = at + stem + ((room - stem - tracks - Head) / 2);
-                at += room + _tree.Whole.Boxes.Where(b => b.First == row + 1).Select(b => _around[b].Before).DefaultIfEmpty(0).Max();
-            }
+            _start[row] = at += _rooms[row].Starts;
+            at += _length[row] + _rooms[row].Ends;
+            _track[row] = at + _rooms[row].First;
+            at += _rooms[row].Tracks;
         }
 
         End = at;

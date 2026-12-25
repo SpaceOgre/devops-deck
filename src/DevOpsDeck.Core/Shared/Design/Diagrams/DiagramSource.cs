@@ -205,12 +205,18 @@ internal sealed partial class DiagramSource
                     }
                 }
 
+                // Counted before they are made: a short line can mean thousands.
+                links += statement.Success ? Links(statement) : 0;
+                if (links > statements.Most.Links)
+                {
+                    throw new DiagramNotDrawnException("It is too large to draw.");
+                }
+
                 if (!statement.Success || !Follow(statement, parts) || !said!.Takes(statement))
                 {
                     throw Line(i, "something the app does not draw");
                 }
 
-                links += Links(statement);
                 source!.Lack(_notFollowed.FirstOrDefault(n => statement.Groups[n.Group].Success && (n.Group != "inner" || parts.Count > 0)).Group);
                 if (statement.Groups["off"].Success)
                 {
@@ -228,7 +234,7 @@ internal sealed partial class DiagramSource
             throw new DiagramNotDrawnException(source is null ? "It is empty." : "A part of it does not end.");
         }
 
-        if (links > statements!.Most.Links || links - named.Count > statements.Most.Extra)
+        if (links - named.Count > statements!.Most.Extra)
         {
             throw new DiagramNotDrawnException("It is too large to draw.");
         }

@@ -35,7 +35,7 @@ internal sealed class FlowAcross
     public static void Settle(Flow flow, FlowTree tree, double[] headings, CancellationToken cancellationToken)
     {
         var across = new FlowAcross(flow, tree);
-        across.Apart(headings);
+        across.Apart(headings, cancellationToken);
         across.Solve(cancellationToken);
         across.Centre(cancellationToken);
     }
@@ -61,10 +61,11 @@ internal sealed class FlowAcross
         static bool IsLine(FlowLeaf? leaf) => leaf?.Room is FlowRoom.Lane or FlowRoom.Edge;
     }
 
-    private void Apart(double[] headings)
+    private void Apart(double[] headings, CancellationToken cancellationToken)
     {
         foreach (var box in _tree.Whole.Boxes.Prepend(_tree.Whole))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (var row = box.First; row <= box.Last; row++)
             {
                 FlowItem? before = null;

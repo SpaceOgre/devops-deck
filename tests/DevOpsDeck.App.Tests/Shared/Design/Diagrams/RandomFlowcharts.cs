@@ -10,23 +10,36 @@ internal sealed class RandomFlowcharts
 {
     private static readonly string[] _ways = ["TD", "TB", "LR", "BT", "RL"];
     private static readonly string[] _shapes = ["[§]", "[§]", "[§]", "(§)", "([§])", "[[§]]", "[(§)]", "((§))", "(((§)))", "{§}", "{§}", "{{§}}", "[/§/]", "[\\§\\]", "[/§\\]", "[\\§/]", ">§]"];
-    private static readonly string[] _links = ["-->", "-->", "-->", "-->", "---", "-.->", "-.-", "==>", "===", "<-->", "<-.->", "~~~", "--->", "---->"];
+
+    // How a link is written without words, how it starts and ends with words in its middle, and what it is: "<..>" is dotted
+    // with a head at both ends.
+    private static readonly (string Plain, string Start, string End, string Look)[] _links =
+    [
+        ("-->", "--", "-->", "-->"), ("-->", "--", "-->", "-->"), ("-->", "--", "-->", "-->"), ("--->", "--", "--->", "-->"), ("---->", "--", "---->", "-->"), ("---", "--", "---", "--"), ("----", "--", "----", "--"),
+        ("<-->", "<--", "-->", "<-->"), ("-.->", "-.", ".->", "..>"), ("-.->", "-.", "-.->", "..>"), ("-..->", "-.", "..->", "..>"), ("-.-", "-.", ".-", ".."), ("<-.->", "<-.", ".->", "<..>"),
+        ("==>", "==", "==>", "==>"), ("===>", "==", "===>", "==>"), ("===", "==", "===", "=="), ("<==>", "<==", "==>", "<==>"),
+    ];
     private static readonly string[] _words = ["order", "a", "stock", "for", "betalning", "the next day", "Grüße", "確認する", "✅", "supercalifragilisticexpialidocious", "is", "R&amp;D", "#35;1", "to see; or not"];
+    private static readonly string[] _plainWords = [.. _words.Where(w => !w.Contains("; ", StringComparison.Ordinal)), "a - b", "v1.2", "a = b"];
 
     private readonly Random _random;
     private readonly StringBuilder _text = new();
     private readonly List<string> _parts = [];
     private readonly List<string> _groups = [];
     private readonly Dictionary<string, List<string>> _around = [];
+    private readonly List<string> _said = [];
 
     private RandomFlowcharts(int seed) => _random = new(seed);
 
-    /// <summary>The text of a flowchart, and the groups around each part and group, the innermost first.</summary>
-    public static (string Text, IReadOnlyDictionary<string, List<string>> Around) Make(int seed)
+    /// <summary>
+    /// The text of a flowchart, the groups around each part and group, the innermost first, and its links as
+    /// <see cref="FlowMeasure.Says"/> gives them, noted here as they are written and never read from the text.
+    /// </summary>
+    public static (string Text, IReadOnlyDictionary<string, List<string>> Around, IReadOnlyList<string> Links) Make(int seed)
     {
         var made = new RandomFlowcharts(seed);
         made.Write(seed);
-        return (made._text.ToString(), made._around);
+        return (made._text.ToString(), made._around, made._said);
     }
 
     private bool Is(int percent) => _random.Next(100) < percent;
@@ -64,12 +77,15 @@ internal sealed class RandomFlowcharts
                 end = group;
             }
 
-            (start, end) = Is(3) ? (end, start) : (start, end);
-            Line($"{start} {Link()} {end}{(Is(10) ? $" & {_parts[_random.Next(_parts.Count)]}" : string.Empty)}");
+            (start, end) = Is(_groups.Contains(end) ? 50 : 3) ? (end, start) : (start, end);
+            Link(Is(8) ? [start, Another()] : [start], Is(10) ? [end, Another()] : [end]);
             if (Is(4))
             {
-                Line($"{start} {Link()} {end}");
+                Link([start], [end]);
             }
+
+            // Not one that a group on the other side holds.
+            string Another() => _parts[_random.Next(_parts.Count)] is var part && _around[part].Exists(g => g == start || g == end) ? $"n{i}" : part;
         }
 
         void Part(List<string> around)
@@ -104,9 +120,26 @@ internal sealed class RandomFlowcharts
         }
     }
 
-    private string Link()
+    private void Link(string[] from, string[] to)
     {
-        var link = _links[_random.Next(_links.Length)];
-        return link != "~~~" && Is(35) ? $"{link}|\"{Some(6)}\"|" : link;
+        var (plain, start, end, look) = _links[_random.Next(_links.Length)];
+        var isHidden = Is(6);
+        var way = isHidden ? 0 : _random.Next(100);
+        var words = way < 60 ? string.Empty : way < 85 ? Some(6) : string.Join(' ', Enumerable.Range(0, _random.Next(1, 5)).Select(_ => _plainWords[_random.Next(_plainWords.Length)]));
+        var space = Is(10) ? "\t" : " ";
+        var link = isHidden ? "~~~" : way switch
+        {
+            < 60 => plain,
+            < 75 => $"{plain}|\"{words}\"|",
+            < 85 => $"{start}{space}\"{words}\"{space}{end}",
+            < 92 => $"{plain}{space}|{space}{words}{space}|",
+            _ => $"{start}{space}{words}{space}{end}",
+        };
+        Line($"{string.Join(" & ", from)}{space}{link}{space}{string.Join(" & ", to)}");
+        if (!isHidden)
+        {
+            var shown = words.Replace("<br/>", " ", StringComparison.Ordinal).Replace("R&amp;D", "R&D", StringComparison.Ordinal).Replace("#35;1", "#1", StringComparison.Ordinal);
+            _said.AddRange(from.SelectMany(f => to.Select(t => FlowMeasure.Say(f, look, t, shown))));
+        }
     }
 }

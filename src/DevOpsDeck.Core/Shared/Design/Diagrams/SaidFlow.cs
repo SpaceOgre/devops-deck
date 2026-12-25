@@ -18,8 +18,6 @@ internal sealed partial class SaidFlow : SaidParts
         ("{{", "}}", FlowShape.Hexagon), ("{", "}", FlowShape.Diamond), (">", "]", FlowShape.Asymmetric),
     ];
 
-    private static readonly System.Buffers.SearchValues<char> _ends = System.Buffers.SearchValues.Create("-=.~");
-
     // The parts and groups as they are drawn: what they are in is known at the end.
     private readonly Dictionary<string, (FlowShape Shape, string Words)?> _named = new(StringComparer.Ordinal);
     private readonly List<string> _order = [];
@@ -86,7 +84,7 @@ internal sealed partial class SaidFlow : SaidParts
             {
                 var form = node.Value[part.Length..];
                 var shape = _shapes.First(s => form.StartsWith(s.Open, StringComparison.Ordinal) && form.EndsWith(s.Close, StringComparison.Ordinal)).Shape;
-                var words = Written(WordsIn(statement, node)!.Value);
+                var words = Written(In("t", node)!.Value);
                 Label(part.Value, FlowShapes.NameOf(shape), DiagramText.Said(words));
                 Note(part.Value);
                 _named[part.Value] = (shape, words);
@@ -101,35 +99,43 @@ internal sealed partial class SaidFlow : SaidParts
         var links = statement.Groups["link"].Captures;
         for (var i = 0; i < links.Count; i++)
         {
-            var at = WordsIn(statement, links[i]);
+            var at = In("t", links[i]);
             var words = string.IsNullOrWhiteSpace(at?.Value) ? string.Empty : Written(at.Value);
-            var line = links[i].Value;
-            var (before, after) = at is not null ? (line[..(at.Index - links[i].Index)], line[(at.Index - links[i].Index + at.Length)..]) : (line, string.Empty);
-            line = (before + after).TrimEnd('|', ' ', '"');
+            var end = In("end", links[i])!.Value;
+            var (startsWithHead, endsWithHead, isHidden) = (In("start", links[i]) is not null, end.EndsWith('>'), end.StartsWith('~'));
+            var style = isHidden ? FlowStyle.Hidden : end.Contains('.', StringComparison.Ordinal) ? FlowStyle.Dotted : end.StartsWith('=') ? FlowStyle.Thick : FlowStyle.Solid;
 
-            // Its end says how long it is: "-->" is one row, "--->" two.
-            var end = after.AsSpan().IndexOfAny(_ends) >= 0 ? after : before;
-            var length = Math.Max(1, line.Contains('.', StringComparison.Ordinal) ? end.Count(c => c == '.') : end.Count(c => c is '-' or '=' or '~') - (end.Contains('>', StringComparison.Ordinal) ? 1 : 2));
+            // "-->" is one row, "--->" two, "-.->" one and "-..->" two.
+            var length = style == FlowStyle.Dotted ? end.Count(c => c == '.') : end.Length - 2;
+            if (startsWithHead && !endsWithHead)
+            {
+                // Mermaid draws "<---" without a head and one row longer. "<===" it draws thin, and with words not at all.
+                if (at is not null && at.Index < In("end", links[i])!.Index || style == FlowStyle.Thick)
+                {
+                    return false;
+                }
 
-            // "~~~" only keeps a distance.
-            var isHidden = line.StartsWith('~');
-            var style = line.Contains("==", StringComparison.Ordinal) ? FlowStyle.Thick : line.Contains('.', StringComparison.Ordinal) ? FlowStyle.Dotted : FlowStyle.Solid;
+                (startsWithHead, length) = (false, style == FlowStyle.Dotted ? length : length + 1);
+            }
+
             foreach (var from in Between(i == 0 ? 0 : links[i - 1].Index, links[i].Index))
             {
                 foreach (var to in Between(links[i].Index, i + 1 == links.Count ? int.MaxValue : links[i + 1].Index))
                 {
+                    // "~~~" only keeps a distance.
                     if (!isHidden)
                     {
-                        Line(from, to, FlowDrawing.NameOf(style), line.StartsWith('<'), line.EndsWith('>'), DiagramText.Said(words));
+                        Line(from, to, FlowDrawing.NameOf(style), startsWithHead, endsWithHead, DiagramText.Said(words));
                     }
 
-                    _links.Add((from, to, isHidden ? FlowStyle.Hidden : style, line.StartsWith('<'), line.EndsWith('>'), words, length));
+                    _links.Add((from, to, style, startsWithHead, endsWithHead, words, length));
                 }
             }
         }
 
         return true;
 
+        Capture? In(string group, Capture part) => statement.Groups[group].Captures.FirstOrDefault(t => t.Index >= part.Index && t.Index + t.Length <= part.Index + part.Length);
         IEnumerable<string> Between(int start, int end) => parts.Where(p => p.Index >= start && p.Index < end).Select(p => p.Value);
     }
 
@@ -169,14 +175,14 @@ internal sealed partial class SaidFlow : SaidParts
         var flow = new Flow(
             _direction,
             [.. parts.Select(id => new FlowPart(id, _named[id]?.Shape ?? FlowShape.Rectangle, _named[id]?.Words ?? id, In(id)))],
-            [.. _groups.Select(g => new FlowGroup(g.Id, g.Words, g.In ?? (g.Id is null ? null : In(g.Id))))],
+            [.. _groups.Select((g, i) => new FlowGroup(i, g.Id, g.Words, g.In ?? (g.Id is null ? null : In(g.Id))))],
             [.. _links.Select(l => new FlowLink(End(l.From), End(l.To), l.Style, l.StartsWithHead, l.EndsWithHead, l.Words, l.Length))]);
         if (Enumerable.Range(0, flow.Groups.Count).Any(g => flow.Around(new(g, true)).Take(MostDeep).Count() == MostDeep))
         {
             throw new DiagramNotDrawnException("Its groups are in each other in a way the app does not draw.");
         }
 
-        return flow.Links.Any(l => l.Style != FlowStyle.Hidden && (l is { IsSelf: true, From.IsGroup: true } || IsAround(l.From, l.To) || IsAround(l.To, l.From)))
+        return flow.Links.Any(l => l is { IsSelf: true, From.IsGroup: true } || IsAround(l.From, l.To) || IsAround(l.To, l.From))
             ? throw new DiagramNotDrawnException("A line of it goes from a group to what is in it.")
             : flow;
 
@@ -186,9 +192,6 @@ internal sealed partial class SaidFlow : SaidParts
     }
 
     protected override (string Shape, string Words) Plain(string id) => (FlowShapes.NameOf(FlowShape.Rectangle), id);
-
-    private static Capture? WordsIn(Match statement, Capture part) =>
-        statement.Groups["t"].Captures.FirstOrDefault(t => t.Index >= part.Index && t.Index + t.Length <= part.Index + part.Length);
 
     // Mermaid breaks a line at "\n" too. Bold and other looks are refused: the words would have their signs in them.
     private static string Written(string words) => Look().IsMatch(words)

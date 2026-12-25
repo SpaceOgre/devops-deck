@@ -25,7 +25,7 @@ internal sealed class FlowTracks
 
     /// <param name="bundles">The pieces between two rows, those together that share their start.</param>
     /// <param name="edges">Where the sides of groups are that go on from one row to the next.</param>
-    public static FlowTracks Of(IReadOnlyList<List<FlowPiece>> bundles, IEnumerable<int> edges)
+    public static FlowTracks Of(IReadOnlyList<List<FlowPiece>> bundles, IEnumerable<int> edges, CancellationToken cancellationToken)
     {
         var tracks = new FlowTracks();
         var pins = bundles.SelectMany(b => b).SelectMany(p => (int[])[p.From, p.To]).Concat(edges).ToHashSet();
@@ -37,7 +37,7 @@ internal sealed class FlowTracks
             parts.Find(p => p[0] == line)!.Clear();
             parts.Find(p => p.Count == 0)!.AddRange([first, second]);
             return (first, second);
-        });
+        }, cancellationToken);
         foreach (var (i, line) in order.Index())
         {
             line.Track = order.Take(i).Where(o => o.Start < line.End + Apart && line.Start < o.End + Apart).Select(o => o.Track + 1).DefaultIfEmpty(0).Max();
@@ -58,12 +58,13 @@ internal sealed class FlowTracks
     }
 
     // From the top. Of those that may come next, the one that crosses the fewest of the rest.
-    private static List<Line> Order(List<Line> lines, Func<Line, (Line, Line)> split)
+    private static List<Line> Order(List<Line> lines, Func<Line, (Line, Line)> split, CancellationToken cancellationToken)
     {
         var rest = lines.ToList();
         var order = new List<Line>();
         while (rest.Count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var free = rest.Where(l => !rest.Exists(o => o != l && o.MustBeAbove(l))).ToList();
             if (free.Count == 0)
             {

@@ -35,6 +35,7 @@ public sealed class DiagramLimitsTests
         var many = string.Join(" & ", Enumerable.Range(0, 60).Select(i => $"a{i}"));
 
         await RefusedAsync($"flowchart TD\n{many} --> {many.Replace('a', 'b')}");
+        await RefusedAsync($"flowchart TD\n{string.Concat(Enumerable.Repeat($"{string.Join(" & ", Enumerable.Repeat("a", 120))} --> {string.Join(" & ", Enumerable.Repeat("a", 120))}\n", 19))}");
         await RefusedAsync($"flowchart TD\n{string.Join(" --> ", Enumerable.Range(0, 20).Select(i => $"a{i} & b{i} & c{i}"))}");
     }
 
@@ -112,6 +113,16 @@ public sealed class DiagramLimitsTests
         await DiagramDrawing.DrawAsync(Text, Diagrams.Colours, CancellationToken.None);
         await Assert.That(DiagramDrawing.Known(Text, Diagrams.Colours)?.Picture is null).IsTrue();
         await Assert.That(DiagramDrawing.Known(Text, Diagrams.Colours)).IsNotNull();
+    }
+
+    // The app writes a flowchart itself and never as a file, so half a character is no reason not to draw it: its text would show the same.
+    [Test]
+    public async Task Half_a_character_does_not_keep_a_flowchart_from_being_drawn()
+    {
+        var drawn = await Diagrams.DrawAsync("flowchart TD\nA[half \ud800 of one] -->|\udc00| B");
+
+        await Assert.That(drawn.WhyNot).IsNull();
+        await Assert.That(drawn.IsKept).IsTrue();
     }
 
     private static async Task RefusedAsync(string text) =>

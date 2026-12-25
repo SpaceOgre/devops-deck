@@ -85,11 +85,15 @@ public sealed class FlowLayoutTests
         var failures = new List<string>();
         for (var seed = first; seed < first + 100; seed++)
         {
-            var (text, around) = RandomFlowcharts.Make(seed);
+            var (text, around, links) = RandomFlowcharts.Make(seed);
             var source = Diagrams.Read(text);
             var place = await DiagramDrawing.PlaceAsync(source, Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
             var drawing = new FlowMeasure(place);
             failures.AddRange(drawing.Faults().Concat(drawing.Misplaced(around)).Prepend(DiagramDrawing.Read(source, place, Diagrams.Colours).WhyNot).OfType<string>().Select(f => $"{seed}: {f}"));
+
+            // What is drawn is what was written, by the writer's own list: nothing of the app has read it.
+            var drawn = drawing.Says().Order(StringComparer.Ordinal).ToList();
+            failures.AddRange(links.Order(StringComparer.Ordinal).SequenceEqual(drawn, StringComparer.Ordinal) ? [] : [$"{seed}: {string.Join(" | ", links.Except(drawn).Take(3))} is drawn as {string.Join(" | ", drawn.Except(links).Take(3))}"]);
         }
 
         await Assert.That(failures).IsEmpty();

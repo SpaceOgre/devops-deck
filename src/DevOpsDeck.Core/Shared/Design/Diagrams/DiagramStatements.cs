@@ -95,15 +95,27 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
 
     private const string FlowNode = "(?:(?<node>(?<named>" + FlowId + ")" + FlowShape + ")|(?<id>" + FlowId + @"))(?::::[\w-]+)?";
 
-    private const string FlowEnd = "-{2,5}>|-{3,6}(?![-xo])|={2,5}>|={3,6}(?![=xo])";
+    // The end of a line, one for each family. As Mermaid reads it, the first one in a link's words ends it, one of another
+    // family does not, and an "x" or "o" right before it is a part of it: such words are refused. So is a name that ends so
+    // after a number or a letter outside of ASCII, where Mermaid starts to read anew.
+    private const string SolidEnd = "(?<end>-{2,5}>|-{3,6}(?![-xo]))";
 
-    private const string FlowLink = @"\s*(?<link><?(?:" + FlowEnd + @"|-\.{1,4}-(?:>|(?![xo]))|~{3,5})(?:\s*\|" + FlowWords + @"\|)?|<?(?:--|==|-\.)\s*(?:""(?<t>[^""]*)""|(?<t>[^""|<>\s-][^""|<>]*?))\s*(?:" + FlowEnd + @"|\.{1,4}-(?:>|(?![xo]))))\s*";
+    private const string ThickEnd = "(?<end>={2,5}>|={3,6}(?![=xo]))";
+
+    private const string DottedEnd = @"\.{1,5}-(?:>|(?![xo])))";
+
+    private const string FlowQuoted = @"\s*""(?<t>[^""]*)""\s*";
+
+    private const string FlowLink = @"(?:\s+|(?<!(?<![\w./-])[0-9]+[xo]|[^\x00-\x7F][xo]))(?<link>(?<start><)?(?:" + SolidEnd + "|" + ThickEnd + "|(?<end>-" + DottedEnd + @")(?:\s*\|" + FlowWords + @"\|)?|(?<end>~{3,5}(?!~))"
+        + @"|(?<start><)?--(?![-xo>])(?:" + FlowQuoted + @"|\s*(?<t>(?!\s)(?:[^""|<>-]|-(?!-))+?)\s*(?<![xo]))" + SolidEnd
+        + @"|(?<start><)?==(?![=xo>])(?:" + FlowQuoted + @"|\s*(?<t>(?!\s)(?:[^""|<>=]|=(?!=))+?)\s*(?<![xo]))" + ThickEnd
+        + @"|(?<start><)?-\.(?!\.|-)(?:" + FlowQuoted + @"|\s*(?<t>(?!\s)(?:[^""|<>.-]|-(?!\.+-)|\.(?!\.*-))+?)\s*(?<![xo]))(?<end>-?" + DottedEnd + @")\s*";
 
     [GeneratedRegex(@"^(?:graph|flowchart)(?:\s+(?<way>TB|TD|BT|RL|LR))?$", Options, Timeout)]
     private static partial Regex FlowHeader();
 
     [GeneratedRegex(@"^(?:(?<open>subgraph)\s+(?:(?<named>" + FlowId + @")\s*\[" + FlowWords + @"\]|(?<named>(?<t>[^\[\]""]+))|""(?<t>[^""]+)"")|(?<close>end)|(?<inner>direction)\s+(?:TB|TD|BT|RL|LR)|"
-        + FlowNode + @"(?:(?:\s*&\s*|" + FlowLink + ")" + FlowNode + ")*)$", Options, Timeout)]
+        + FlowNode + @"(?:(?:\s+&\s+|" + FlowLink + ")" + FlowNode + ")*)$", Options, Timeout)]
     private static partial Regex Flow();
 
     [GeneratedRegex("^(?:" + Style + @"|(?<look>linkStyle\s+(?:default|\d+(?:\s*,\s*\d+)*)(?:\s+interpolate\s+\w+)?(?:" + Css + ")?)|" + UseClass + "|" + Click + ")$", Options, Timeout)]

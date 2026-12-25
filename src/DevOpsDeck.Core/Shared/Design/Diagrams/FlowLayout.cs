@@ -5,7 +5,8 @@ namespace DevOpsDeck.App.Shared.Design.Diagrams;
 /// <summary>
 /// Places a flowchart: its parts in rows (<see cref="FlowRows"/>), what is in each row in an order (<see cref="FlowTree"/>,
 /// <see cref="FlowOrder"/>), all of it apart (<see cref="FlowAcross"/>, <see cref="FlowAlong"/>), and the links in lanes and on
-/// tracks of their own (<see cref="FlowTracks"/>). Everything is worked out as if it went down, and turned at the end.
+/// tracks of their own (<see cref="FlowTracks"/>). What nothing holds together is placed piece by piece (<see cref="FlowPacking"/>).
+/// Everything is worked out as if it went down, and turned at the end.
 /// </summary>
 internal sealed class FlowLayout
 {
@@ -20,6 +21,9 @@ internal sealed class FlowLayout
     private readonly int _before;
     private readonly int _across;
 
+    // Where in the drawing it begins.
+    private DiagramPoint _corner = new(Margin, Margin);
+
     private FlowLayout(Flow flow, FlowRows rows, double[] headings, CancellationToken cancellationToken)
     {
         _flow = flow;
@@ -27,31 +31,48 @@ internal sealed class FlowLayout
         _crossings = FlowOrder.Settle(_tree, cancellationToken);
         _sizes = new(flow, _tree);
         FlowAcross.Settle(flow, _tree, headings, cancellationToken);
-        _along = new(flow, _tree, headings);
+        _along = new(flow, _tree, headings, cancellationToken);
         var ends = _tree.Whole.Leaves.Select(l => (Start: l.At - l.Before, End: l.At + l.After)).Concat(_tree.Whole.Boxes.Select(b => (b.Start, b.End))).ToList();
         _before = ends.Min(e => e.Start);
         _across = ends.Max(e => e.End) - _before;
     }
 
     // What makes a chart hard to follow: crossings most, then turns, long ways and a size that must be made small to fit a page.
-    private double Cost
+    private double Cost(CancellationToken cancellationToken)
     {
-        get
+        var (turns, length) = (0, 0d);
+        foreach (var (i, _) in _flow.Links.Index().Where(l => _tree.Links[l.Index].Count > 0))
         {
-            var lines = _flow.Links.Index().Where(l => _tree.Links[l.Index].Count > 0).Select(l => Points(l.Index)).ToList();
-            var length = lines.Sum(l => l.Zip(l.Skip(1), (a, b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y)).Sum());
-            var (width, height) = Size;
-            return (_crossings * 120) + (lines.Sum(l => l.Count - 2) * 15) + (length * 0.3) + width + (height * 0.6) + (Math.Max(0, width - 900) * 1.5);
+            cancellationToken.ThrowIfCancellationRequested();
+            var line = Points(i);
+            turns += line.Count - 2;
+            length += line.Zip(line.Skip(1), (a, b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y)).Sum();
         }
+
+        var (width, height) = Size;
+        return (_crossings * 120) + (turns * 15) + (length * 0.3) + width + (height * 0.6) + (Math.Max(0, width + (2 * Margin) - 900) * 1.5);
     }
 
-    private (double Width, double Height) Size => _flow.IsUpright ? (_across + (2 * Margin), _along.End + (2 * Margin)) : (_along.End + (2 * Margin), _across + (2 * Margin));
+    private (double Width, double Height) Size => _flow.IsUpright ? (_across, _along.End) : (_along.End, _across);
 
     public static XElement Draw(Flow flow, DiagramColours colours, CancellationToken cancellationToken)
     {
+        var pieces = FlowPacking.Apiece(flow).ConvertAll(p => Best(p, cancellationToken));
+        var (at, width, height) = FlowPacking.Place(flow.Direction, pieces.ConvertAll(p => (p.Size.Width, p.Size.Height, p._flow.Parts.Count + p._flow.Groups.Count == 1)));
+        var drawing = new FlowDrawing(colours);
+        foreach (var (piece, (x, y)) in pieces.Zip(at))
+        {
+            piece._corner = new(x + Margin, y + Margin);
+            piece.Draw(drawing, cancellationToken);
+        }
+
+        return drawing.Whole(width + (2 * Margin), height + (2 * Margin));
+    }
+
+    private static FlowLayout Best(Flow flow, CancellationToken cancellationToken)
+    {
         var headings = flow.Groups.Select(g => DiagramPlaces.WidthOf(HeadingOf(g), HeadingSize, isBold: true)).ToArray();
-        var best = FlowRows.Of(flow, cancellationToken).Select(r => new FlowLayout(flow, r, headings, cancellationToken)).MinBy(l => l.Cost)!;
-        return best.Draw(colours);
+        return FlowRows.Of(flow, cancellationToken).Select(r => new FlowLayout(flow, r, headings, cancellationToken)).MinBy(l => l.Cost(cancellationToken))!;
     }
 
     private static string HeadingOf(FlowGroup group) => string.Join(' ', DiagramText.Lines(group.Words));
@@ -59,10 +80,10 @@ internal sealed class FlowLayout
     // From across and along to a place in the drawing.
     private DiagramPoint At(double across, double along) => _flow.Direction switch
     {
-        FlowWay.Down => new(across - _before + Margin, along + Margin),
-        FlowWay.Up => new(across - _before + Margin, _along.End - along + Margin),
-        FlowWay.Right => new(along + Margin, across - _before + Margin),
-        FlowWay.Left => new(_along.End - along + Margin, across - _before + Margin),
+        FlowWay.Down => new(across - _before + _corner.X, along + _corner.Y),
+        FlowWay.Up => new(across - _before + _corner.X, _along.End - along + _corner.Y),
+        FlowWay.Right => new(along + _corner.X, across - _before + _corner.Y),
+        FlowWay.Left => new(_along.End - along + _corner.X, across - _before + _corner.Y),
     };
 
     // The side of a part that the rows after it are at, or those before.
@@ -103,19 +124,19 @@ internal sealed class FlowLayout
         return [.. points.Select(p => At(p.Across, p.Along))];
     }
 
-    private XElement Draw(DiagramColours colours)
+    private void Draw(FlowDrawing drawing, CancellationToken cancellationToken)
     {
-        var drawing = new FlowDrawing(colours);
         foreach (var box in _tree.Whole.Boxes)
         {
             var (start, end) = _along.EndsOf(box);
             var (one, other) = (At(box.Start, start), At(box.End, end));
             var group = _flow.Groups[box.Group!.Value];
-            drawing.Group(group.Id ?? HeadingOf(group), HeadingOf(group), box.Group.Value, Math.Min(one.X, other.X), Math.Min(one.Y, other.Y), Math.Max(one.X, other.X), Math.Max(one.Y, other.Y));
+            drawing.Group(group.Id ?? HeadingOf(group), HeadingOf(group), group.Number, Math.Min(one.X, other.X), Math.Min(one.Y, other.Y), Math.Max(one.X, other.X), Math.Max(one.Y, other.Y));
         }
 
         foreach (var (i, link) in _flow.Links.Index().Where(l => _tree.Links[l.Index].Count > 0))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             drawing.Link(link, NameOf(link.From), NameOf(link.To), Points(i), _sizes.Links[i]);
         }
 
@@ -136,9 +157,6 @@ internal sealed class FlowLayout
 
             drawing.Part(part, _sizes.Parts[leaf.Number], At(leaf.At, middle), _sizes.Boxes[leaf.Number]);
         }
-
-        var (width, height) = Size;
-        return drawing.Whole(width, height);
 
         void Loop(FlowLeaf leaf, double middle, FlowLoop loop)
         {

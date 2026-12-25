@@ -44,8 +44,9 @@ internal readonly record struct FlowEnd(int Index, bool IsGroup);
 /// <param name="In">The number of the group it is in, or null.</param>
 internal sealed record FlowPart(string Id, FlowShape Shape, string Words, int? In);
 
+/// <param name="Number">Its place among all groups of the text, which gives it its colour.</param>
 /// <param name="In">The number of the group it is in, or null.</param>
-internal sealed record FlowGroup(string? Id, string Words, int? In);
+internal sealed record FlowGroup(int Number, string? Id, string Words, int? In);
 
 /// <param name="Length">Over how many rows it goes at least.</param>
 internal sealed record FlowLink(FlowEnd From, FlowEnd To, FlowStyle Style, bool StartsWithHead, bool EndsWithHead, string Words, int Length)

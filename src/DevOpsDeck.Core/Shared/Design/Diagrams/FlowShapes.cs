@@ -98,7 +98,9 @@ internal static class FlowShapes
             FlowShape.ParallelogramAlt => [new(-x, -y), new(x - Slant, -y), new(x, y), new(-x + Slant, y)],
             FlowShape.Trapezoid => [new(-x + Slant, -y), new(x - Slant, -y), new(x, y), new(-x, y)],
             FlowShape.TrapezoidAlt => [new(-x, -y), new(x, -y), new(x - Slant, y), new(-x + Slant, y)],
-            FlowShape.Asymmetric => [new(-x + Slant, -y), new(x, -y), new(x, y), new(-x + Slant, y), new(-x, 0)],
+
+            // A flag: the notch goes in at the left.
+            FlowShape.Asymmetric => [new(-x, -y), new(x, -y), new(x, y), new(-x, y), new(-x + Slant, 0)],
             FlowShape.Rectangle or FlowShape.Rounded or FlowShape.Stadium or FlowShape.Subroutine or FlowShape.Cylinder or FlowShape.Circle or FlowShape.DoubleCircle => [],
         };
     }

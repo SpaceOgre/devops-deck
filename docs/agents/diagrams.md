@@ -73,7 +73,7 @@ what the text says (`DiagramSaid.Places`):
 - a git graph's commits on their branch, from left to right; a timeline's events below their period; a Gantt chart's tasks at their days, and each date of its axis at its own (`DayScale`).
 
 How wide words are is reckoned from Inter's own widths (`DiagramPlaces.WidthOf`), as a typeface can be asked only on the UI thread:
-another typeface for the app needs another table, and `WikiDiagramWindowTests` compares it with the real widths.
+a space that keeps words together is as wide as another, other spaces of Unicode are reckoned wide; no line is broken at them. Another typeface for the app needs another table, and `WikiDiagramWindowTests` compares it with the real widths.
 
 `DiagramPlaces` knows things by what they are a part of, so it does not see two shapes of one part on each other, or a shape that is
 no part's. `DiagramLegible` looks at every shape in the order it is drawn, whatever it is: no two words lie on each other, nothing
@@ -117,7 +117,7 @@ by itself, without `DiagramPlaces`: hard cases by name, and 400 made from fixed 
 
 ## Flowcharts
 
-The library put parts on each other and lines through them in charts with groups or links back, and drew 86 of the 400 random charts of
+The library put parts on each other and lines through them in charts with groups or links back, and drew 37 of the 400 random charts of
 `FlowLayoutTests`. So the app places **all** flowcharts itself. Where both could, the app's are smaller and have fewer crossings
 (December 2026). `SaidFlow` reads the text into a `Flow` (parts, groups, links) beside its facts, and `FlowLayout` draws that. It is
 worked out as if every chart went down, and turned at the end:
@@ -135,16 +135,28 @@ worked out as if every chart went down, and turned at the end:
    between two rows, and `FlowAlong` makes the room for them.
 6. `FlowDrawing` writes the elements, in layers: groups, parts, links, headings, words.
 
+Pieces of a chart that no link and no group holds together are placed one by one and then packed (`FlowPacking`): in rows about as wide as a page,
+below each other when the chart goes to the side, single parts last.
+
+**As the app draws what it reads, `DiagramFacts` sees no mistake of `SaidFlow`.** `FlowReadingTests` does: links, heads, words, lengths, shapes and
+groups expected **by hand** for every form, the links of the random charts by the list their writer kept, and what the library draws of the
+same text. A new form gets its cases there. Links are read as `flow.jison` and `flowDb.ts` of Mermaid 11.4.0 read them:
+
+- The first end of a link's own family ends its words (`--`, `==`, `-.`); one of another family is words. So `-- a === b -->` is one link.
+- An `x` or `o` that touches the dashes is part of the line: `--over-->`, `-- no-->` (Mermaid writes "n") and `---ops` show as text.
+- `<---` has no head, and is one row longer. `<===` is drawn thin there, and shows as text, as does a head at the start alone with words.
+- `A&B` without spaces is one name, and shows as text.
+
 It is not done through the library's hook for a layout: that is one switch for the whole process, and stands behind the library's
 own reader, which refuses forms Mermaid allows (`A --words--> B`, `a/b`, `A --> |"x"| B`). Nothing falls back to the library: a chart
 that cannot be placed shows as text.
 
 It follows Mermaid where that decides what is said: a part is in the first group that ends with it named, the last shape and label
 count, a longer link goes over more rows, `~~~` only keeps a distance, `\n` breaks a line. A link between a group and what is in it, two
-groups in each other, and a group and a part of one name are refused. `FlowLayoutTests` measures the drawing by itself (`FlowMeasure`), without
+groups in each other, and a group and a part of one name are refused, also for `~~~`. `FlowLayoutTests` measures the drawing by itself (`FlowMeasure`), without
 `DiagramPlaces`: hard cases by name, and 400 made from fixed seeds (`RandomFlowcharts`). A failure names its seed.
 
-A **state diagram** has groups and links too, but starts, ends, forks and notes as well. The library still places it.
+A **state diagram** has groups and links too, but starts, ends, forks and notes as well. The library still places it, so what it puts on each other there still shows as text.
 
 ## What is drawn
 
@@ -152,7 +164,7 @@ These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always wit
 
 | Kind | Drawn | Shown as text because of |
 |---|---|---|
-| Flowchart, `graph` | parts, shapes, links, labels, groups in groups, links to groups and back to where they start | `--x`, `--o` (also `---ops`), `**bold**`, `` `code` ``, new `@{}` shapes, pictures and tags in a label, a link between a group and what is in it |
+| Flowchart, `graph` | parts, shapes, links, labels, groups in groups, links to groups and back to where they start | `--x`, `--o` (also `---ops` and `-- no-->`), `A&B`, `**bold**`, `` `code` ``, new `@{}` shapes, pictures and tags in a label, a link between a group and what is in it |
 | Sequence | all arrows, notes, blocks in blocks, `rect`, `box`, activation, numbers, participants created and destroyed | half arrowheads (`-\|\`), `@{}` shapes of participants, `deactivate` of one who is not at work, a line after one is destroyed, a box around some who do not stand beside each other |
 | Class | also generics, namespaces, a note | `()--`, static `$`, relations with two ends, `*..` and `o..`, an annotation before its name, a `~` around no type |
 | State | also groups, choice, fork, notes | notes that lie on other states, `--` between regions, history, a second description, an empty group |
@@ -178,9 +190,9 @@ one value on one line; another form shows as text.
 
 The text comes from others, and the library stops by itself in time only for some kinds: an entity diagram kept it busy for 14
 seconds and a requirement diagram for 10. So the text is limited **before** the library is called: its length, lines, a line's length, and per kind
-how many links and how many more links than parts (`DiagramStatements.Most`; "A & B --> C & D" is four). Reading a line has a
+how many links and how many more links than parts (`DiagramStatements.Most`; "A & B --> C & D" is four). Links are counted before they are made: a line can mean thousands. Reading a line has a
 limit too. A sequence has at most 60 who take part, 600 steps and 16 blocks in each other; a flowchart 250 parts and groups together, 160 links and 16 groups
-in each other. The app's own placing also stops when its time is up (`DiagramDrawing`), and is then tried once more.
+in each other. The app's own placing looks at its time in every step and stops when it is up (`DiagramDrawing`), and is then tried once more.
 After it: how large the drawing and how many shapes. `DiagramLimitsTests` holds the worst cases; it checks that they are
 refused, not a time.
 
@@ -243,4 +255,4 @@ and "Shown as text" (`--view wiki --action "open-page:/Diagrams"`).
 **Not compared with Azure DevOps**: its own drawing places parts otherwise, and which version of Mermaid it uses is not known here.
 
 What must change together: a kind or form: `DiagramStatements`, its `DiagramSaid`, `diagrams.py`, the table above, `DiagramStatementsTests`, `DiagramFactsTests`, `DiagramPlacesTests`,
-and for a sequence `SequenceLayoutTests`, for a flowchart `FlowLayoutTests`, each with its generator. What the desktop's `DiagramView` gives `MarkdownView.Diagrams.cs`: the phone's too.
+and for a sequence `SequenceLayoutTests`, for a flowchart `FlowLayoutTests` and `FlowReadingTests`, each with its generator. What the desktop's `DiagramView` gives `MarkdownView.Diagrams.cs`: the phone's too.

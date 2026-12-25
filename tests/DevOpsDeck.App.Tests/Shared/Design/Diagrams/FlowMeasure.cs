@@ -13,6 +13,7 @@ internal sealed class FlowMeasure
     private readonly List<(string What, XElement Holder, Area Area)> _words = [];
     private readonly Dictionary<string, (Area Box, Area Heading)> _groups;
     private readonly List<(string From, string To, Area Box)> _labels;
+    private readonly List<XElement> _drawn;
 
     public FlowMeasure(XElement drawing)
     {
@@ -28,14 +29,15 @@ internal sealed class FlowMeasure
             _words.Add((line.Value, text.Parent!, Moved(line, new(left, y - (letters * 0.75), left + width, y + (letters * 0.2)))));
         }
 
-        Parts = Of("node").ToDictionary(n => Data(n, "id"), ShapeOf, StringComparer.Ordinal);
+        _drawn = [.. Of("node")];
+        Parts = _drawn.ToDictionary(n => Data(n, "id"), ShapeOf, StringComparer.Ordinal);
         _groups = Of("subgraph").ToDictionary(g => Data(g, "id"), g =>
         {
             var box = Box(g.Elements().First());
             return (box, box with { Bottom = Number(g.Elements().Last(), "y1") + Shift(g).Y });
         }, StringComparer.Ordinal);
         _labels = [.. Of("edge-label").Select(l => (Data(l, "from"), Data(l, "to"), Box(l.Elements().First())))];
-        Links = [.. Of("edge").Select(e => new Link(Data(e, "from"), Data(e, "to"), $"{Data(e, "style")} {e.Attribute("marker-start") is not null}", e.Attribute("data-label") is not null, Corners(e)))];
+        Links = [.. Of("edge").Select(e => new Link(Data(e, "from"), Data(e, "to"), $"{Data(e, "style")} {e.Attribute("marker-start") is not null}", e.Attribute("data-label") is not null, Seen(e), Corners(e)))];
 
         IEnumerable<XElement> Of(string name) => drawing.Descendants().Where(e => e.Attribute("class")?.Value == name);
     }
@@ -159,8 +161,38 @@ internal sealed class FlowMeasure
         where g.Key != thing.Key && !around.GetValueOrDefault(g.Key, []).Contains(thing.Key) && g.Value.Box.Holds(box) != thing.Value.Contains(g.Key)
         select $"{thing.Key} is {(thing.Value.Contains(g.Key) ? "not " : string.Empty)}in {g.Key}";
 
+    /// <summary>A link in one form, to compare: "A &lt;..&gt; B: words" is dotted with a head at both ends.</summary>
+    public static string Say(string from, string look, string to, string words) => $"{from} {look} {to}{(words.Length > 0 ? $": {words}" : string.Empty)}";
+
+    /// <summary>The links as they look, by their dashes, width, heads and the words that are written on them; those between the same two in any order.</summary>
+    public IEnumerable<string> Says()
+    {
+        var written = _labels.ToList();
+        foreach (var link in Links)
+        {
+            // Its own words lie on it (Faults).
+            var words = string.Empty;
+            if (written.FindIndex(l => link.Pieces.Any(p => Around(p).Meets(l.Box))) is >= 0 and var i)
+            {
+                words = string.Join(' ', _words.Where(w => w.Holder.Attribute("class")?.Value == "edge-label" && written[i].Box.Holds(w.Area)).OrderBy(w => w.Area.Top).Select(w => System.Net.WebUtility.HtmlDecode(w.What)));
+                written.RemoveAt(i);
+            }
+
+            yield return Say(link.From, link.Seen, link.To, words);
+        }
+    }
+
+    /// <summary>A part as it looks: its shape and its words, a "/" between their lines.</summary>
+    public IEnumerable<string> Named() => _drawn.Select(n => $"{Data(n, "id")} {Data(n, "shape")} {string.Join('/', n.Descendants().Where(e => e.Name.LocalName == "tspan").Select(t => System.Net.WebUtility.HtmlDecode(t.Value)))}");
+
+    /// <summary>The groups around a part, by where it stands.</summary>
+    public IEnumerable<string> Around(string part) => _groups.Where(g => g.Value.Box.Holds(Parts[part].Box)).Select(g => g.Key);
+
     /// <summary>How often two links cross.</summary>
     public int Crossings() => Links.Index().Sum(l => Links.Skip(l.Index + 1).Sum(o => l.Item.Pieces.Sum(p => o.Pieces.Count(q => Around(p, 0).Crosses(Around(q, 0))))));
+
+    private static string Seen(XElement edge) =>
+        $"{(edge.Attribute("marker-start") is null ? string.Empty : "<")}{(edge.Attribute("stroke-dasharray") is not null ? ".." : Number(edge, "stroke-width") > 2 ? "==" : "--")}{(edge.Attribute("marker-end") is null ? string.Empty : ">")}";
 
     private bool Reaches(string name, DiagramPoint point) =>
         Parts.TryGetValue(name, out var part) ? Math.Abs(part.Depth(point)) < 1.5 : _groups[name].Box.Depth(point) is > -Near and < Near;
@@ -266,7 +298,7 @@ internal sealed class FlowMeasure
         public double Depth(DiagramPoint point) => Math.Min(Math.Min(point.X - Left, Right - point.X), Math.Min(point.Y - Top, Bottom - point.Y));
     }
 
-    internal sealed record Link(string From, string To, string Look, bool HasWords, List<DiagramPoint> Points)
+    internal sealed record Link(string From, string To, string Look, bool HasWords, string Seen, List<DiagramPoint> Points)
     {
         public IEnumerable<(DiagramPoint A, DiagramPoint B)> Pieces => Points.Zip(Points.Skip(1));
     }
