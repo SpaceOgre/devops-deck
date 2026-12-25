@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml.Linq;
+using static DevOpsDeck.App.Shared.Design.Diagrams.DiagramElements;
 
 namespace DevOpsDeck.App.Shared.Design.Diagrams;
 
@@ -9,22 +10,17 @@ namespace DevOpsDeck.App.Shared.Design.Diagrams;
 /// </summary>
 internal sealed class SequenceDrawing(DiagramColours colours)
 {
-    private const string Text = "var(--fg)";
-    private const string LineColour = "var(--line)";
     private const string Strong = "color-mix(in srgb, var(--fg) 68%, var(--bg))";
     private const string Soft = "color-mix(in srgb, var(--fg) 26%, var(--bg))";
-    private const string Accent = "var(--accent)";
     private const string BlockColour = "#4e79a7";
 
-    private static readonly XNamespace _svg = "http://www.w3.org/2000/svg";
-
-    private readonly XElement _boxes = new(_svg + "g");
-    private readonly XElement _blocks = new(_svg + "g");
-    private readonly XElement _lines = new(_svg + "g");
-    private readonly XElement _bars = new(_svg + "g");
-    private readonly XElement _messages = new(_svg + "g");
-    private readonly XElement _notes = new(_svg + "g");
-    private readonly XElement _heads = new(_svg + "g");
+    private readonly XElement _boxes = Group();
+    private readonly XElement _blocks = Group();
+    private readonly XElement _lines = Group();
+    private readonly XElement _bars = Group();
+    private readonly XElement _messages = Group();
+    private readonly XElement _notes = Group();
+    private readonly XElement _heads = Group();
 
     /// <summary>The name of a message's end, as the library names it.</summary>
     public static string NameOf(SequenceHead head) => head switch
@@ -43,7 +39,7 @@ internal sealed class SequenceDrawing(DiagramColours colours)
     };
 
     /// <summary>Who takes part: at the top, where it comes in, or once more at the end.</summary>
-    public void Head(SequenceActor actor, SequenceWords name, double x, double half, double top, double height, bool isFoot)
+    public void Head(SequenceActor actor, BrokenWords name, double x, double half, double top, double height, bool isFoot)
     {
         var middle = top + (height / 2);
         var head = Element("g", ("class", isFoot ? "actor actor-bottom" : "actor"), ("data-id", actor.Id), ("data-type", actor.IsPerson ? "actor" : "participant"));
@@ -55,7 +51,7 @@ internal sealed class SequenceDrawing(DiagramColours colours)
             head.Add(person);
         }
 
-        Words(head, name, x + (actor.IsPerson ? 13 : 0), middle - (name.Lines.Count * 9), 0.5, SequenceColumns.Normal, 18, 500, Text);
+        Write(head, name, x + (actor.IsPerson ? 13 : 0), middle - (name.Lines.Count * 9), 0.5, SequenceColumns.Normal, 18, 500, TextColour);
         _heads.Add(head);
     }
 
@@ -87,7 +83,7 @@ internal sealed class SequenceDrawing(DiagramColours colours)
 
     /// <summary>A message along <paramref name="points"/>.</summary>
     /// <param name="at">Where its words start from the top, and what of them is there.</param>
-    public void Message(string from, string to, SequenceStep.Message message, DiagramPoint[] points, SequenceWords words, DiagramPoint at, double anchor)
+    public void Message(string from, string to, SequenceStep.Message message, DiagramPoint[] points, BrokenWords words, DiagramPoint at, double anchor)
     {
         var part = Element("g", ("class", "message"), ("data-from", from), ("data-to", to), ("data-line-style", message.IsDashed ? "dashed" : "solid"));
         var line = Element("polyline", ("points", string.Join(' ', points.Select(p => $"{Number(p.X)},{Number(p.Y)}"))), ("fill", "none"), ("stroke", LineColour), ("stroke-width", "1.5"));
@@ -115,30 +111,30 @@ internal sealed class SequenceDrawing(DiagramColours colours)
             var x = points[0].X + (message.IsBoth ? (points[1].X > points[0].X ? 1 : -1) * (half + SequenceColumns.Head) : 0);
             var badge = Element("g", ("class", "autonumber"));
             badge.Add(Rectangle(x - half, points[0].Y - 9, x + half, points[0].Y + 9, 9, Accent, "var(--bg)", 1.5));
-            Words(badge, new([said], 0), x, points[0].Y - 8, 0.5, SequenceColumns.Small, 16, 600, "var(--bg)");
+            Write(badge, new([said], 0), x, points[0].Y - 8, 0.5, SequenceColumns.Small, 16, 600, "var(--bg)");
             part.Add(badge);
         }
 
-        Words(part, words, at.X, at.Y, anchor, SequenceColumns.Small, 16, 500, Text);
+        Write(part, words, at.X, at.Y, anchor, SequenceColumns.Small, 16, 500, TextColour);
         _messages.Add(part);
     }
 
-    public void Note(SequenceStep.Note note, SequenceWords words, double left, double right, double top, double height)
+    public void Note(SequenceStep.Note note, BrokenWords words, double left, double right, double top, double height)
     {
         var part = Element("g", ("class", "sequence-note"), ("data-position", NameOf(note.Side)), ("data-actors", note.About));
         var box = Element("g", ("class", "note"));
         box.Add(Rectangle(left, top, right, top + height, 4, Mix(Accent, 9, "--bg"), Mix(Accent, 42, "--bg"), 1), Rectangle(left, top, left + 3, top + height, 0, Accent, null, 0));
-        Words(box, words, (left + right) / 2, top + 6, 0.5, SequenceColumns.Small, 16, 500, Mix(Accent, 44, "--fg"));
+        Write(box, words, (left + right) / 2, top + 6, 0.5, SequenceColumns.Small, 16, 500, Mix(Accent, 44, "--fg"));
         part.Add(box);
         _notes.Add(part);
     }
 
     /// <summary>A box around some of those who take part.</summary>
-    public void Box(IReadOnlyList<string> actors, SequenceWords title, double left, double right, double top, double bottom)
+    public void Box(IReadOnlyList<string> actors, BrokenWords title, double left, double right, double top, double bottom)
     {
         var box = Element("g", ("class", "actor-box"), ("data-actors", string.Join(',', actors)));
         box.Add(Rectangle(left, top, right, bottom, 8, "color-mix(in srgb, var(--fg) 6%, var(--bg))", null, 0));
-        Words(box, title, (left + right) / 2, top + 5, 0.5, SequenceColumns.Normal, 18, 600, Text);
+        Write(box, title, (left + right) / 2, top + 5, 0.5, SequenceColumns.Normal, 18, 600, TextColour);
         _boxes.Add(box);
     }
 
@@ -153,54 +149,16 @@ internal sealed class SequenceDrawing(DiagramColours colours)
     /// <summary>The whole drawing.</summary>
     public XElement Whole(double width, double height)
     {
-        var drawing = Element("svg", ("viewBox", $"0 0 {Number(width)} {Number(height)}"), ("width", Number(width)), ("height", Number(height)),
-            ("style", $"--bg:{Hex(colours.Background)};--fg:{Hex(colours.Text)};--line:{Hex(colours.Line)};--accent:{Hex(colours.Accent)};--fs-xs:0.75rem;--fs-s:0.875rem"));
+        var drawing = Root(colours, width, height);
         drawing.Add(
             Element("defs",
-                Marker("arrow", 10, Element("polygon", ("points", "0,1.5 10,6 0,10.5"), ("fill", LineColour), ("stroke", LineColour), ("stroke-width", "1"))),
-                Marker("arrow-s", 0, Element("polygon", ("points", "10,1.5 0,6 10,10.5"), ("fill", LineColour), ("stroke", LineColour), ("stroke-width", "1"))),
-                Marker("open", 10, Element("path", ("d", "M0,1.5 L10,6 L0,10.5"), ("fill", "none"), ("stroke", LineColour), ("stroke-width", "1.5"), ("stroke-linecap", "round"))),
-                Marker("cross", 14, Element("path", ("d", "M0,1 L10,11 M10,1 L0,11"), ("fill", "none"), ("stroke", Strong), ("stroke-width", "2"), ("stroke-linecap", "round")))),
+                Marker("sequence", "arrow", 10, "0,1.5 10,6 0,10.5"),
+                Marker("sequence", "arrow-s", 0, "10,1.5 0,6 10,10.5"),
+                Marker("sequence", "open", 10, Element("path", ("d", "M0,1.5 L10,6 L0,10.5"), ("fill", "none"), ("stroke", LineColour), ("stroke-width", "1.5"), ("stroke-linecap", "round"))),
+                Marker("sequence", "cross", 14, Element("path", ("d", "M0,1 L10,11 M10,1 L0,11"), ("fill", "none"), ("stroke", Strong), ("stroke-width", "2"), ("stroke-linecap", "round")))),
             _boxes, _blocks, _lines, _bars, _messages, _notes, _heads);
         return drawing;
-
-        static XElement Marker(string name, int reference, XElement shape) => new(_svg + "marker", new XAttribute("id", $"sequence-mk-{name}"), new XAttribute("refX", reference), new XAttribute("refY", 6), new XAttribute("orient", "auto"), shape);
     }
-
-    private static void Words(XElement parent, SequenceWords words, double x, double top, double anchor, double size, double height, int weight, string colour)
-    {
-        // Without words it is there too: a message that says nothing says so. The middle of a small letter is in the middle of its line.
-        var y = top + (height / 2) + (size * 0.35);
-        var text = Element("text", ("x", Number(x)), ("y", Number(y)), ("text-anchor", anchor > 0 ? "middle" : "start"), ("font-size", size > SequenceColumns.Small ? "var(--fs-s)" : "var(--fs-xs)"), ("font-weight", Number(weight)), ("fill", colour));
-        foreach (var (i, line) in words.Lines.Index())
-        {
-            text.Add(Element("tspan", ("x", Number(x)), ("dy", i == 0 ? "0" : Number(height))));
-            text.Elements().Last().Value = DiagramText.Written(line);
-        }
-
-        parent.Add(text);
-    }
-
-    private static XElement Rectangle(double left, double top, double right, double bottom, double round, string fill, string? stroke, double width)
-    {
-        var box = Element("rect", ("x", Number(left)), ("y", Number(top)), ("width", Number(right - left)), ("height", Number(bottom - top)), ("rx", Number(round)), ("ry", Number(round)), ("fill", fill));
-        if (stroke is not null)
-        {
-            box.Add(new XAttribute("stroke", stroke), new XAttribute("stroke-width", Number(width)));
-        }
-
-        return box;
-    }
-
-    private static XElement Element(string name, params (string Name, string Value)[] attributes) => new(_svg + name, attributes.Select(a => new XAttribute(a.Name, a.Value)));
-
-    private static XElement Element(string name, params XElement[] parts) => new(_svg + name, parts);
-
-    private static string Mix(string colour, int part, string with) => $"color-mix(in srgb, {colour} {part}%, var({with}))";
-
-    private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
-
-    private static string Hex(DiagramColour colour) => $"#{colour.R:x2}{colour.G:x2}{colour.B:x2}";
 
     /// <summary>A block that is being drawn.</summary>
     internal sealed class Block(XElement part, string type, double left, double right, double top)
@@ -211,7 +169,7 @@ internal sealed class SequenceDrawing(DiagramColours colours)
         public void Split(double y) =>
             part.Add(Element("line", ("x1", Number(left)), ("y1", Number(y)), ("x2", Number(right)), ("y2", Number(y)), ("stroke", _edge), ("stroke-width", "1.25"), ("stroke-dasharray", "5 4")));
 
-        public void Heading(SequenceWords words, double x, double y) => Words(part, words, x, y, 0, SequenceColumns.Normal, 18, 600, Mix(BlockColour, 44, "--fg"));
+        public void Heading(BrokenWords words, double x, double y) => Write(part, words, x, y, 0, SequenceColumns.Normal, 18, 600, Mix(BlockColour, 44, "--fg"));
 
         public void End(double bottom)
         {
@@ -224,8 +182,8 @@ internal sealed class SequenceDrawing(DiagramColours colours)
             var width = SequenceColumns.TypeWidth(type);
             var corner = Rectangle(left, top, left + width, top + 21, 6, Mix(BlockColour, 22, "--bg"), _edge, 1.25);
             part.AddFirst(Rectangle(left, top, right, bottom, 6, Mix(BlockColour, 6, "--bg"), _edge, 1.25), corner);
-            var name = new XElement(_svg + "g");
-            Words(name, new([type], 0), left + (width / 2), top + 2.5, 0.5, SequenceColumns.Small, 16, 600, Mix(BlockColour, 44, "--fg"));
+            var name = Group();
+            Write(name, new([type], 0), left + (width / 2), top + 2.5, 0.5, SequenceColumns.Small, 16, 600, Mix(BlockColour, 44, "--fg"));
             corner.AddAfterSelf(name.Elements());
         }
     }
