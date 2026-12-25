@@ -501,6 +501,13 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
         JsonPatchOperation.Add($"/fields/{WorkItem.StateField}", state),
     ];
 
+    /// <summary>
+    /// The patch that changes one large text that is Markdown already, with the same <c>/rev</c> test. It names the format the text has:
+    /// what an update without it does to the format is not documented.
+    /// </summary>
+    public static IReadOnlyList<JsonPatchOperation> MarkdownTextPatch(int rev, string field, string text) =>
+        [RevisionOperation(rev), FieldOperation(field, text), MarkdownOperation(field)];
+
     /// <summary>The patch that assigns the work item to <paramref name="assignee"/> (a unique name), with the same <c>/rev</c> test.</summary>
     public static IReadOnlyList<JsonPatchOperation> AssignPatch(int rev, string assignee) =>
     [

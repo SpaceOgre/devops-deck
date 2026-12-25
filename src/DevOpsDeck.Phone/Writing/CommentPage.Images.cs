@@ -54,7 +54,7 @@ public sealed partial class CommentPage
         if (IsSending)
         {
             read.CallOff();
-            Refuse("The comment was on its way already.");
+            Refuse($"{Words.What} was on its way already.");
             RaiseChanged();
             return Task.CompletedTask;
         }
@@ -140,10 +140,10 @@ public sealed partial class CommentPage
                 Refuse(refusal.Reason);
                 break;
             case PhotoReady when Images.IsFull:
-                Refuse($"A comment can have {PrepareImage.MaxImages} images.");
+                Refuse($"{Words.One} can have {PrepareImage.MaxImages} images.");
                 break;
             case PhotoReady ready when _texts.ImageBytes + ready.Image.Content.Length > KeptTexts.MaxImageBytes:
-                Refuse($"The phone keeps at most {TextImage.SizeText(KeptTexts.MaxImageBytes)} of images of comments that are not sent. Send one first, or remove images.");
+                Refuse($"The phone keeps at most {TextImage.SizeText(KeptTexts.MaxImageBytes)} of images of texts that are not sent. Send one first, or remove images.");
                 break;
             case PhotoReady ready:
                 await StoreAsync(ready, fileName, calledOff);
@@ -241,7 +241,7 @@ public sealed partial class CommentPage
         {
             if (image is not { Problem: null, Content: { } content })
             {
-                return new SendResult(SendOutcome.NotSent, $"{image.Problem ?? $"{image.Name} cannot be read."} The comment was not sent.");
+                return new SendResult(SendOutcome.NotSent, $"{image.Problem ?? $"{image.Name} cannot be read."} {Words.What} was not sent.");
             }
 
             // First on the phone, as the text itself: an app that is stopped now does not take it for one that was not sent.
@@ -277,16 +277,16 @@ public sealed partial class CommentPage
         return null;
     }
 
-    private static (ImageUpload Upload, SendResult? Problem) After(CommentImage image, ImageUpload before, ImageAnswered answered) => answered switch
+    private (ImageUpload Upload, SendResult? Problem) After(CommentImage image, ImageUpload before, ImageAnswered answered) => answered switch
     {
         ImageSent sent => (new ImageUploaded(sent.Address), null),
         ImageSentUnusable => (new UploadUnusable(), new SendResult(
-            SendOutcome.NotSent, $"Azure DevOps took {image.Name} and answered without an address the text can show it by, so the comment was not sent. Remove it to go on.")),
+            SendOutcome.NotSent, $"Azure DevOps took {image.Name} and answered without an address the text can show it by, so {Words.It} was not sent. Remove it to go on.")),
         ImageNotSent { Result.Outcome: SendOutcome.MayHaveBeenSent } => (new UploadUnclear(), new SendResult(
-            SendOutcome.NotSent, $"There was no clear answer to the upload of {image.Name}, so the comment was not sent. Trying again can leave a copy in Azure DevOps that no text shows.")),
+            SendOutcome.NotSent, $"There was no clear answer to the upload of {image.Name}, so {Words.It} was not sent. Trying again can leave a copy in Azure DevOps that no text shows.")),
         ImageNotSent { Result: var result } => (new UploadRefused(), result with
         {
-            Text = $"{image.Name} could not be uploaded, so the comment was not sent either. {result.Text}",
+            Text = $"{image.Name} could not be uploaded, so {Words.It} was not sent either. {result.Text}",
         }),
         SendIsBusy => (before, new SendResult(SendOutcome.NotSent, IsBusyWords)),
     };

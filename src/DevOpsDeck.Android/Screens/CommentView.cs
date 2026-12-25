@@ -49,6 +49,11 @@ internal sealed partial class CommentView : ScreenView
         _shell = shell;
         _session = session;
         _page = session.Comment(screen);
+        if (screen.Field is not null)
+        {
+            _ = _box.Named(_page.Edit!.Words.Title["Edit ".Length..]);
+        }
+
         _box.Text = _page.Text;
         _box.CaretIndex = _page.Text.Length;
         _text = new BoxText(_page.Text);
@@ -341,7 +346,7 @@ internal sealed partial class CommentView : ScreenView
         var icon = _page.IsOnPullRequest ? Ui.Icon("Icon.PullRequest") : ItemRows.TypeIcon(_session.WorkItem(_page.Screen.Id));
         icon.Margin = new Thickness(Sizes.SmallGap, 0, Sizes.Gap, 0);
         grid.Children.Add(icon.At(column: 1));
-        var name = Ui.Text(_page.Edit is null ? $"Comment on {_page.Name}" : "Edit your comment", colour: "Text.Secondary", wrap: false);
+        var name = Ui.Text(_page.Edit?.Words.Title ?? $"Comment on {_page.Name}", colour: "Text.Secondary", wrap: false);
         AutomationProperties.SetHeadingLevel(name, 1);
         grid.Children.Add(name.At(column: 2));
         return grid;

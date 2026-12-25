@@ -94,13 +94,14 @@ public sealed record FileScreen(int PullRequestId, string Path, int? ThreadId = 
 public sealed record WorkItemScreen(int Id, WorkItemTab Tab = WorkItemTab.Overview) : Screen;
 
 /// <summary>
-/// Writing a comment, or changing an own one. The text is not part of it: it is kept encrypted, apart (<see cref="Storage.KeptTexts"/>). Only a tap on
+/// Writing a comment, changing an own one, or changing a long text of a work item. The text is not part of it: it is kept encrypted, apart (<see cref="Storage.KeptTexts"/>). Only a tap on
 /// the item's own screen opens it, never a link.
 /// </summary>
 /// <param name="On">What it is on.</param>
 /// <param name="Id">Its number.</param>
 /// <param name="Edit">The comment that is changed; null to write a new one.</param>
-public sealed record CommentScreen(CommentOn On, int Id, OwnComment? Edit = null) : Screen;
+/// <param name="Field">The long text of the work item that is changed, by its field's reference name; null for a comment.</param>
+public sealed record CommentScreen(CommentOn On, int Id, OwnComment? Edit = null, string? Field = null) : Screen;
 
 /// <summary>A comment that the signed-in person wrote.</summary>
 /// <param name="Id">Its number; on a pull request that is its number in its thread.</param>

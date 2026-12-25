@@ -872,7 +872,7 @@ public sealed class EditCommentTests
 
         await Assert.That(page.Edit!.Stage).IsEqualTo(new EditOvertaken(Theirs, restarts
             ? "Your text from before is still here. There was no clear answer when you saved it, so it may have been there before this one."
-            : "Your text is still here. This time nothing was sent. There was no clear answer to an earlier try, which may have arrived."));
+            : "Your text is still here. This time nothing was saved. There was no clear answer to an earlier try, which may have arrived."));
     }
 
     /// <summary>Whatever the comment is by now, a text that is kept can be given up, and nothing is sent for it.</summary>

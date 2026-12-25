@@ -50,12 +50,12 @@ internal sealed record StateAnswer(SendResult Result, int Rev = 0, string? State
 /// <param name="Updated">The approval as Azure DevOps answered with it; null when it did not say it, or did not take it.</param>
 internal sealed record ApprovalSent(SendResult Result, Approval? Updated = null);
 
-/// <summary>What became of a change of a comment.</summary>
+/// <summary>What became of a change of a comment, or of a long text.</summary>
 /// <param name="Result">How it ended.</param>
 /// <param name="Text">The text Azure DevOps answered with; null when it did not say it, or did not change it.</param>
 internal sealed record CommentChanged(SendResult Result, string? Text = null);
 
-/// <summary>What came of trying to change a comment.</summary>
+/// <summary>What came of trying to change a comment, or a long text.</summary>
 internal union CommentChange(CommentChanged, SendIsBusy);
 
 /// <summary>Another write is on its way, so nothing was begun.</summary>
@@ -184,6 +184,23 @@ internal sealed class SendStep
             ResultOf), answered);
     }
 
+    /// <summary>
+    /// One long text of a work item that is Markdown and stays that, when the item's revision is still <paramref name="rev"/>. The client
+    /// asks first which project the item is in, and sends nothing to one of another project.
+    /// </summary>
+    internal async Task<CommentChange> ChangeLongTextAsync(int id, int rev, string field, string text)
+    {
+        var patch = WorkItemsClient.MarkdownTextPatch(rev, field, text);
+        string? answered = null;
+        return Changed(await SendAsync(
+            "PATCH",
+            _http.BuildUri(WorkItemsClient.WorkItemPath(id), WorkItemsClient.EditQuery(validateOnly: false), WorkItemsClient.CreateApiVersion),
+            Json(patch, AdoJsonContext.Default.IReadOnlyListJsonPatchOperation),
+            async () => answered = (await _workItems.EditAsync(id, patch)).GetString(field),
+            KeptWords,
+            ItemResultOf), answered);
+    }
+
     private static CommentChange Changed(SendResult? result, string? answered) => result is null ? new SendIsBusy() : new CommentChanged(result, answered);
 
     /// <summary>
@@ -200,7 +217,7 @@ internal sealed class SendStep
             Json(patch, AdoJsonContext.Default.IReadOnlyListJsonPatchOperation),
             async () => answer = await _workItems.UpdateAsync(id, patch),
             "Nothing was changed.",
-            StateResultOf);
+            ItemResultOf);
         return result is null ? null : new StateAnswer(result, answer?.Rev ?? 0, answer?.State);
     }
 
@@ -329,8 +346,8 @@ internal sealed class SendStep
     private const string RefusedWords = "Azure DevOps refused it.";
     private const string KeptWords = "Your text is kept: only a new token is needed.";
 
-    // An answer that says no leaves the item as it was: the test of the revision and the state are one request, taken whole or not.
-    private SendResult StateResultOf(AdoApiException ex) => ex switch
+    // An answer that says no leaves the item as it was: the test of the revision and the change are one request, taken whole or not.
+    private SendResult ItemResultOf(AdoApiException ex) => ex switch
     {
         { WriteMayHaveArrived: false, StatusCode: System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed } =>
             new(SendOutcome.ChangedMeanwhile, "It is not as it was shown any more, so it was not changed this time. It is read again."),

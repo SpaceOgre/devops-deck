@@ -169,10 +169,11 @@ public sealed class WorkItemPage
     }
 
     /// <summary>
-    /// Reads the work item itself again, and nothing around it: after its state was changed, or may have been. It is the page's one
+    /// Reads the work item itself again, and nothing around it: after its state or a text of it was changed, or may have been. It is the page's one
     /// read meanwhile. Nothing while the token is refused or Azure DevOps asks to wait.
     /// </summary>
-    internal Task ReadItemAgainAsync()
+    /// <param name="withNames">Whether to ask who and what its texts name that is not known yet: one of them was changed.</param>
+    internal Task ReadItemAgainAsync(bool withNames = false)
     {
         _isItemAlone = true;
         return _reading = RunAsync(_reading);
@@ -187,6 +188,10 @@ public sealed class WorkItemPage
             if (!_isClosed && Stops is null && await ReadItselfAsync() && !_isClosed)
             {
                 ShowMentions();
+                if (withNames && Read.Value is { } read)
+                {
+                    await ReadMentionsAsync(read);
+                }
             }
         }
     }

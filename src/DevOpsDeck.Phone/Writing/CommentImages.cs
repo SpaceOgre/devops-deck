@@ -99,7 +99,7 @@ public sealed class CommentImages
     public bool TakesNoMore => IsAdding || IsFull;
 
     /// <summary>Why none can be added, or null.</summary>
-    public string? Full => IsFull ? $"A comment can have {PrepareImage.MaxImages} images. Remove one to add another." : null;
+    public string? Full => IsFull ? $"It can have {PrepareImage.MaxImages} images. Remove one to add another." : null;
 
     /// <summary>
     /// That the text names an image nobody added to it (a line that was pasted), a whole sentence; null when it names none. Said, and

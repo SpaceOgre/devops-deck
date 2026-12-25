@@ -16,20 +16,27 @@ namespace DevOpsDeck.Phone.Writing;
 /// <param name="screen">The comment.</param>
 /// <param name="pullRequest">The pull request it is on; null for a work item.</param>
 /// <param name="time">The clock.</param>
-internal sealed class OwnCommentText(ActiveConnection connection, SendStep send, CommentScreen screen, PullRequestPage? pullRequest, TimeProvider time)
+internal sealed class OwnCommentText(ActiveConnection connection, SendStep send, CommentScreen screen, PullRequestPage? pullRequest, TimeProvider time) : IEditedText
 {
     private readonly OwnComment _comment = screen.Edit ?? throw new ArgumentException("It changes no comment.", nameof(screen));
 
     // That the item is in the connected project: nothing goes to one without it.
     private CheckedWorkItem? _checked;
 
-    /// <summary>What says that the comment can be changed at all: the item's project, or that the pull request is still open.</summary>
-    internal Task<TextRead> ReadItemAsync() => Read(() => pullRequest is null
+    public EditWords Words { get; } = WordsOf(pullRequest is null ? $"{screen.Id}" : $"!{screen.Id}");
+
+    /// <summary>Only its author can change a comment.</summary>
+    public string? ChangedBy => null;
+
+    /// <summary>The comment itself last, after what says that it can be changed at all: the item's project, or that the pull request is still open.</summary>
+    public async Task<TextRead> ReadToSendAsync() => await ReadItemAsync() is var item and not TextFound ? item : await ReadAsync();
+
+    private Task<TextRead> ReadItemAsync() => IEditedText.Read(() => pullRequest is null
         ? WorkItemCommentText.CheckProjectAsync(connection, screen.Id, item => _checked = item, CancellationToken.None)
         : pullRequest.Shown is { } pr ? PullRequestTexts.DescriptionAsync(connection, pr, CancellationToken.None) : NoPullRequest());
 
     /// <summary>The comment itself, whole, as it is now.</summary>
-    internal Task<TextRead> ReadAsync() => Read(() => EditRules.ReadAsync("The comment", async () =>
+    public Task<TextRead> ReadAsync() => IEditedText.Read(() => EditRules.ReadAsync("The comment", async () =>
     {
         // Whose the comment is can only be told once it is known who is signed in: a screen that a start brings back can be first.
         _ = await connection.GetUserIdAsync();
@@ -38,13 +45,12 @@ internal sealed class OwnCommentText(ActiveConnection connection, SendStep send,
             : await NoPullRequest();
     }));
 
-    /// <summary>Changes it, once, after <see cref="ReadItemAsync"/> and <see cref="ReadAsync"/>.</summary>
-    internal Task<CommentChange> SendAsync(string text) => pullRequest is null
+    /// <summary>Changes it, once, after <see cref="ReadToSendAsync"/>.</summary>
+    public Task<CommentChange> SendAsync(string text) => pullRequest is null
         ? send.ChangeOnWorkItemAsync(_checked!, _comment.Id, text)
         : send.ChangeOnPullRequestAsync(pullRequest.Shown!.RepositoryId, screen.Id, _comment, text);
 
-    /// <summary>Why it could not be read, in the phone's words: never an address or a server's text.</summary>
-    internal Trouble TroubleOf(TextNotRead unread) => unread.Cause is { } cause
+    public Trouble TroubleOf(TextNotRead unread) => unread.Cause is { } cause
         ? Trouble.Of(cause, pullRequest is null ? ReadSubject.WorkItemComment : ReadSubject.PullRequestComment, time)
         : new Trouble(TroubleKind.Other, unread.Reason);
 
@@ -52,17 +58,6 @@ internal sealed class OwnCommentText(ActiveConnection connection, SendStep send,
     private Task<TextRead> NoPullRequest() =>
         Task.FromResult<TextRead>(new TextNotRead(pullRequest!.Details.Trouble?.Text ?? "The pull request could not be read."));
 
-    private static async Task<TextRead> Read(Func<Task<TextRead>> read)
-    {
-        try
-        {
-            return await read();
-        }
-#pragma warning disable CA1031 // Also after a save without an answer: whatever a read meets, that must be told and not end in nothing.
-        catch (Exception)
-#pragma warning restore CA1031
-        {
-            return new TextNotRead("Azure DevOps gave an answer the app does not know.");
-        }
-    }
+    private static EditWords WordsOf(string item) => new(
+        "The comment", "Edit your comment", $"your comment on {item}", $"Your change of a comment on {item}", EditRules.CommentNote);
 }

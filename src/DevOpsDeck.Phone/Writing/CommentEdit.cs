@@ -6,7 +6,7 @@ using DevOpsDeck.Phone.Storage;
 
 namespace DevOpsDeck.Phone.Writing;
 
-/// <summary>The comment is being read: until then there is nothing to change.</summary>
+/// <summary>The text is being read: until then there is nothing to change.</summary>
 public sealed record EditBeingRead;
 
 /// <summary>It could not be read, so it is not known what would be changed. It can be tried again.</summary>
@@ -22,10 +22,14 @@ public sealed record EditOpen(EditNote? Note = null);
 /// <param name="Text">The rest, whole sentences.</param>
 public sealed record EditNote(string Title, string Text);
 
-/// <summary>The comment has another text than the one that was opened: nothing is saved until the person has decided.</summary>
+/// <summary>There is another text than the one that was opened: nothing is saved until the person has decided.</summary>
 /// <param name="Theirs">What it says now, as it was read.</param>
 /// <param name="Text">What that means for the person's own, whole sentences.</param>
-public sealed record EditOvertaken(string Theirs, string Text);
+/// <param name="By">Who changed it, when that is known and it was not the person; else null.</param>
+public sealed record EditOvertaken(string Theirs, string Text, string? By = null)
+{
+    public string Title => $"{By ?? "It"} {(By is null ? "was changed" : "changed it")} meanwhile";
+}
 
 /// <summary>The person decided about the other text. It counts while the screen is open.</summary>
 /// <param name="IsTheirsInBox">The other text is in the box; else their own is, and takes the place of the other when it is saved.</param>
@@ -40,17 +44,17 @@ public sealed record EditChosen(bool IsTheirsInBox)
 /// <param name="Reason">Why, a whole sentence.</param>
 public sealed record EditOver(string Reason);
 
-/// <summary>Where the change of a comment is.</summary>
+/// <summary>Where the change of a text is.</summary>
 public union EditStage(EditBeingRead, EditNotRead, EditOpen, EditOvertaken, EditChosen, EditOver);
 
 /// <summary>
-/// The change of an own comment that <see cref="CommentPage"/> has in its box. Azure DevOps has no version to test for a comment, so
-/// the comment is read right before the one request that changes it, and nothing is sent over another text than the one the person
+/// The change of a text that <see cref="CommentPage"/> has in its box: an own comment, or a long text of a work item. Azure DevOps has
+/// no version to test for a comment, so the text is read right before the one request that changes it, and nothing is sent over another text than the one the person
 /// has seen (<see cref="EditRules"/>, the desktop's rules). Never sent twice: after no answer it is read what is there.
 /// </summary>
 public sealed class CommentEdit
 {
-    private readonly OwnCommentText _comment;
+    private readonly IEditedText _there;
     private readonly TextMentions _writing;
     private readonly CommentImages _images;
     private readonly KeptTexts _texts;
@@ -68,13 +72,16 @@ public sealed class CommentEdit
     private readonly TaskCompletionSource _awaited = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private TaskCompletionSource _read = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    internal CommentEdit(OwnCommentText comment, TextMentions writing, CommentImages images, KeptTexts texts, KeptFor item)
+    internal CommentEdit(IEditedText there, TextMentions writing, CommentImages images, KeptTexts texts, KeptFor item)
     {
-        (_comment, _writing, _images, _texts, _item) = (comment, writing, images, texts, item);
+        (_there, _writing, _images, _texts, _item) = (there, writing, images, texts, item);
         TakeKept();
     }
 
     public EditStage Stage { get; private set; } = new EditBeingRead();
+
+    /// <summary>How the text is called.</summary>
+    public EditWords Words => _there.Words;
 
     /// <summary>The text can be typed in: there is one, and it can still be saved or is asked about.</summary>
     public bool CanType => Stage is EditOpen or EditOvertaken or EditChosen;
@@ -91,9 +98,9 @@ public sealed class CommentEdit
     /// <summary>What saving does besides: who is new in the text, and that it is seen to be edited.</summary>
     internal string Consequence => _writing.NewPeople(_began, _writing.Sent) switch
     {
-        NewNames { Names: [] } => EditRules.CommentNote,
-        NewNames { Names: var names } => $"{WordText.Capital(WordText.Join([.. names]))} may be notified. {EditRules.CommentNote}",
-        NamesNotRead => $"Whom it names could not be read: they may be notified. {EditRules.CommentNote}",
+        NewNames { Names: [] } => Words.Note,
+        NewNames { Names: var names } => $"{WordText.Capital(WordText.Join([.. names]))} may be notified. {Words.Note}",
+        NamesNotRead => $"Whom it names could not be read: they may be notified. {Words.Note}",
     };
 
     // With the address of each image that is in Azure DevOps already.
@@ -157,8 +164,8 @@ public sealed class CommentEdit
     internal string? WhyNoImage => Stage switch
     {
         EditOpen or EditChosen => null,
-        EditBeingRead or EditNotRead => "The comment has to be read first. Add it again when its text is there.",
-        EditOvertaken => "The comment was changed meanwhile. Decide about that first, and add it again.",
+        EditBeingRead or EditNotRead => $"{Words.What} has to be read first. Add it again when its text is there.",
+        EditOvertaken => $"{Words.What} was changed meanwhile. Decide about that first, and add it again.",
         EditOver over => over.Reason,
     };
 
@@ -177,7 +184,7 @@ public sealed class CommentEdit
         (Stage, _isReading) = (new EditBeingRead(), true);
         try
         {
-            var read = await _comment.ReadAsync();
+            var read = await _there.ReadAsync();
             if (read is TextFound named && _writing.Unnamed(named.Text).Count > 0)
             {
                 await readNames();
@@ -201,7 +208,7 @@ public sealed class CommentEdit
                     Stage = new EditOver(locked.Reason);
                     break;
                 case TextNotRead unread:
-                    Stage = new EditNotRead(_comment.TroubleOf(unread));
+                    Stage = new EditNotRead(_there.TroubleOf(unread));
                     break;
             }
 
@@ -245,7 +252,7 @@ public sealed class CommentEdit
 
             (_began, _from, _earlier) = (there, there, []);
             _writing.Show(there);
-            Stage = new EditOpen(kept?.MayHaveBeenSent == true ? new EditNote("Your change was saved", "The comment says what you wrote.") : null);
+            Stage = new EditOpen(kept?.MayHaveBeenSent == true ? new EditNote("Your change was saved", $"{Words.What} says what you wrote.") : null);
             return;
         }
 
@@ -259,7 +266,7 @@ public sealed class CommentEdit
         _began = _from;
         Stage = new EditOvertaken(there, kept.MayHaveBeenSent
             ? "Your text from before is still here. There was no clear answer when you saved it, so it may have been there before this one."
-            : "Your text from before is still here. Nothing was saved.");
+            : "Your text from before is still here. Nothing was saved.", _there.ChangedBy);
     }
 
     private void Put(string text, IReadOnlyList<KeptPerson> people) =>
@@ -408,31 +415,30 @@ public sealed class CommentEdit
         }
 
         goesOut();
-        return await _comment.SendAsync(text) switch
+        return await _there.SendAsync(text) switch
         {
             SendIsBusy => new SendResult(SendOutcome.NotSent, CommentPage.IsBusyWords),
             CommentChanged { Result.Outcome: SendOutcome.Sent, Text: var answered } => Saved(answered is not null && EditRules.IsAnother(answered, text)),
             CommentChanged { Result.Outcome: SendOutcome.MayHaveBeenSent } => await LookAsync(text),
+            CommentChanged { Result: { Outcome: SendOutcome.ChangedMeanwhile or SendOutcome.Rejected } no } => await LookAfterNoAsync(no, text, wasUnsure),
             CommentChanged { Result: var result } => result,
         };
     }
 
-    // The comment itself last.
     private async Task<EditPass> CheckAsync(string text, bool wasUnsure)
     {
-        var item = await _comment.ReadItemAsync();
-        return EditRules.Compare(item is TextFound ? await _comment.ReadAsync() : item, _began, text) switch
+        return EditRules.Compare(await _there.ReadToSendAsync(), _began, text) switch
         {
             EditCanGo can => can,
             EditIsThere there => there,
-            EditIsBehind behind => Stop(new EditOvertaken(behind.Theirs, $"Your text is still here. {(wasUnsure ? $"This time nothing was sent. {EarlierTry}" : "Nothing was saved.")}"), _overtaken),
+            EditIsBehind behind => Stop(OvertakenBy(behind, wasUnsure), new SendResult(SendOutcome.ChangedMeanwhile, $"{Words.What} was changed meanwhile.")),
             TextGone gone => Stop(new EditOver(gone.Reason), new SendResult(SendOutcome.ChangedMeanwhile, gone.Reason)),
             TextLocked locked => Stop(new EditOver(locked.Reason), new SendResult(SendOutcome.ChangedMeanwhile, locked.Reason)),
-            TextNotRead unread => new EditStopped(NotRead(_comment.TroubleOf(unread))),
+            TextNotRead unread => new EditStopped(NotRead(_there.TroubleOf(unread))),
         };
 
-        static SendResult NotRead(Trouble trouble) => new(
-            trouble.Kind == TroubleKind.TokenRefused ? SendOutcome.TokenRefused : SendOutcome.NotSent, $"What the comment says now could not be read, so nothing was sent. {trouble.Text}");
+        SendResult NotRead(Trouble trouble) => new(
+            trouble.Kind == TroubleKind.TokenRefused ? SendOutcome.TokenRefused : SendOutcome.NotSent, $"What {Words.It} says now could not be read, so nothing was sent. {trouble.Text}");
     }
 
     private EditStopped Stop(EditStage stage, SendResult result)
@@ -441,10 +447,36 @@ public sealed class CommentEdit
         return new EditStopped(result);
     }
 
+    private EditOvertaken OvertakenBy(EditIsBehind behind, bool wasUnsure) => new(
+        behind.Theirs, $"Your text is still here. {(wasUnsure ? $"This time nothing was saved. {EarlierTry}" : "Nothing was saved.")}", _there.ChangedBy);
+
+    // Azure DevOps said no because of what is there now, or for a reason of its own: what is there tells which. Nothing is sent again.
+    private async Task<SendResult> LookAfterNoAsync(SendResult no, string text, bool wasUnsure)
+    {
+        var now = EditRules.Compare(await _there.ReadAsync(), _began, text);
+        return no.Outcome == SendOutcome.Rejected && now is EditCanGo or TextNotRead ? no : now switch
+        {
+            EditIsThere => Saved(isAnother: false),
+            EditCanGo => new SendResult(
+                SendOutcome.NotSent, "Something else of the work item was changed at the same moment, so nothing was saved. Your text can still be saved: try again."),
+            EditIsBehind behind => Meanwhile(OvertakenBy(behind, wasUnsure)),
+            TextGone gone => Meanwhile(new EditOver(gone.Reason)),
+            TextLocked locked => Meanwhile(new EditOver(locked.Reason)),
+            TextNotRead unread => new SendResult(
+                SendOutcome.NotSent, $"The work item was changed at the same moment, so nothing was saved, and it could not be read again. {_there.TroubleOf(unread).Text}"),
+        };
+
+        SendResult Meanwhile(EditStage stage)
+        {
+            Stage = stage;
+            return new SendResult(SendOutcome.ChangedMeanwhile);
+        }
+    }
+
     // Nothing is sent again here, whatever it finds: the request may still arrive after this read.
     private async Task<SendResult> LookAsync(string text)
     {
-        switch (EditRules.Compare(await _comment.ReadAsync(), _began, text))
+        switch (EditRules.Compare(await _there.ReadAsync(), _began, text))
         {
             case EditIsThere:
                 return Saved(isAnother: false);
@@ -452,7 +484,7 @@ public sealed class CommentEdit
                 Stage = new EditOpen(_noAnswer);
                 break;
             case EditIsBehind behind:
-                Stage = new EditOvertaken(behind.Theirs, "There was no clear answer when you saved, and the comment is now neither the old one nor yours. Your text is still here.");
+                Stage = new EditOvertaken(behind.Theirs, $"There was no clear answer when you saved, and {Words.It} is now neither the old one nor yours. Your text is still here.", _there.ChangedBy);
                 break;
             case TextGone gone:
                 Stage = new EditOver(gone.Reason);
@@ -462,7 +494,7 @@ public sealed class CommentEdit
                 break;
             case TextNotRead:
                 Stage = new EditOpen(new EditNote(
-                    "Not known whether it was saved", "There was no clear answer, and the comment could not be read again. Your text is kept, and Save first reads what is there."));
+                    "Not known whether it was saved", $"There was no clear answer, and {Words.It} could not be read again. Your text is kept, and Save first reads what is there."));
                 break;
         }
 
@@ -482,8 +514,6 @@ public sealed class CommentEdit
         "There was no clear answer", "Azure DevOps still has the old text. Yours was not sent again: it may arrive late, or Save sends it.");
 
     private const string EarlierTry = "There was no clear answer to an earlier try, which may have arrived.";
-
-    private static readonly SendResult _overtaken = new(SendOutcome.ChangedMeanwhile, "The comment was changed meanwhile.");
 }
 
 /// <summary>Nothing is sent.</summary>
