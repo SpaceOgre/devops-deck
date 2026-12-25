@@ -180,10 +180,10 @@ public sealed partial class ActionPipeline : ObservableObject
     public ActionForm? PendingForm => Pending?.Form;
 
     /// <summary>The dialog's title: a form's review title while it reviews, else the action's.</summary>
-    public string? PendingTitle => Pending?.Form is { IsReviewing: true, ReviewTitle: { } title } ? title : Pending?.Title;
+    public string? PendingTitle => (Pending?.Form is { } form ? form.IsReviewing ? form.ReviewTitle : form.ChoicesTitle : null) ?? Pending?.Title;
 
     /// <summary>The dialog's consequence line: a form's while it reviews, else the action's.</summary>
-    public string? PendingConsequence => Pending?.Form is { IsReviewing: true, ReviewConsequence: { } text } ? text : Imaging.Consequence(Pending?.Consequence);
+    public string? PendingConsequence => (Pending?.Form is { } form ? form.IsReviewing ? form.ReviewConsequence : form.ChoicesConsequence : null) ?? Imaging.Consequence(Pending?.Consequence);
 
     /// <summary>The confirm button's text: the form's review button in its first step, else the action's.</summary>
     public string? PendingConfirmText => Pending?.Form is { IsReviewing: false, ReviewText: { } review } ? review : Pending?.Form?.ConfirmText ?? Imaging.ConfirmText ?? Pending?.ConfirmText;
@@ -325,7 +325,8 @@ public sealed partial class ActionPipeline : ObservableObject
             return Task.FromResult(ActionOutcome.Busy);
         }
 
-        var run = action.Form?.AskedAsync(() => RunCoreAsync(action, cancellationToken)) ?? Imaging.AskedAsync(action, () => RunCoreAsync(action, cancellationToken));
+        var era = _undoEra;
+        var run = action.Form?.AskedAsync(() => RunCoreAsync(action, cancellationToken), () => era == _undoEra && RemovedProject.Of(action) is null) ?? Imaging.AskedAsync(action, () => RunCoreAsync(action, cancellationToken));
         LastRun = run;
         return run;
     }

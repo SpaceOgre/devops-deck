@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.MergeQueue;
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Features.Pipelines.Library;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Features.Settings;
@@ -121,6 +122,9 @@ public partial class ConfirmDialogPlainWordsTests
         new("rerun failed jobs", [typeof(RerunFailedJobs)], "home", ["select-failed-run", "rerun-failed"], [" · "]),
         new("run new", [typeof(RunPipeline)], "pipelines", ["run-pipeline:41", "branch:feature/retry-policy", "variable:runIntegrationTests=true", "check"],
             ["feature/retry-policy", "runIntegrationTests = \"true\""]),
+        new("edit a variable group", [typeof(EditVariableGroup), typeof(GroupEditing)], "pipelines",
+            ["view:library", "select-group:4", "edit", "set:Region=south", "add:Invented.Name=15", "add-secret:Api.Key", "review"],
+            ["Change shared?", "also in Web Shop", "A run that has started may not get them", "cannot be undone", "north", "south", "Invented.Name", "a secret, not shown", "changed only in the browser", "3 variables"]),
         new("tag a version", [typeof(DevOpsDeck.App.Features.Releases.TagVersion)], "releases", ["select-version:v2.9.0", "tag-version", "message:Invented message"],
             ["the tag v2.9.0 in orders-api", "\"Round order totals per line\" of main", "with the message \"Invented message\"", "Pipelines that start on a new tag will start", "10 commits since v2.8.0", "orders-api · Prod: runs v2.7.1"]),
         new("tag any commit", [typeof(DevOpsDeck.App.Features.GitTags.NewGitTag), typeof(DevOpsDeck.App.Features.GitTags.TagContext)], "home",

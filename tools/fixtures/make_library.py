@@ -2,8 +2,12 @@
 
 What it writes (all invented), under fixtures/default/library/:
 
-- groups.json: the project's five variable groups, newest first: one linked to a Key Vault, one shared with another
+- groups.json: the project's six variable groups, newest first: one linked to a Key Vault, one shared with another
   project, a value that is empty, a long one, and secrets, whose values are null as Azure DevOps sends them.
+- group-<id>.json: one group alone, as its edit reads it. Somebody else changes 4 after the first read of it.
+- manageable.json: the groups the person may change: all but orders-api Production.
+- refused.json and no-answer.json: what saving group 21 is answered when a value has "Refused" or "No answer" in it;
+  any other save is answered with what was sent.
 - first.json: the newest group alone, for the reads that only ask whether the groups may be seen.
 
 It also writes the manifest lines that answer with them, between the two "make_library.py" comments of
@@ -12,6 +16,7 @@ fixtures/default/manifest.json. make_other_team.py uses the same functions for t
 Run from the repository root: python tools/fixtures/make_library.py
 """
 
+import copy
 import json
 import shutil
 from pathlib import Path
@@ -51,6 +56,14 @@ def listed(groups):
 
 
 GROUPS = [
+    group(21, "orders-api Staging", "Settings for the orders API in staging", ALEX, "2026-12-13T14:20:00Z", {
+        "Api.BaseUrl": "https://orders.staging.example.com",
+        "Api.TimeoutSeconds": "30",
+        "Database.Name": "orders-staging",
+        "Feature.NewCheckout": "true",
+        "Log.Level": "Information",
+        "Startup.Banner": "Orders API\n  staging ",
+    }, PROJECT),
     group(18, "orders-api Test", "Settings for the orders API in the test environment", ALEX, "2026-12-14T07:12:00Z", {
         "Api.BaseUrl": "https://orders.test.example.com",
         "Api.TimeoutSeconds": "30",
@@ -92,6 +105,13 @@ GROUPS = [
 ]
 
 
+def changed_by_robin(before):
+    after = copy.deepcopy(before)
+    after["variables"]["Region"]["value"] = "west"
+    after["modifiedBy"], after["modifiedOn"] = ROBIN, "2026-12-14T08:11:00Z"
+    return after
+
+
 def write(name, value):
     path = OUT / name
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -102,9 +122,17 @@ def write(name, value):
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     path = f"{PROJECT['name']}/_apis/distributedtask/variablegroups"
+    save = "_apis/distributedtask/variablegroups"
     answers = [
         {"path": path, "query": "$top=1", "file": write("first.json", listed(GROUPS[:1]))},
         {"path": path, "file": write("groups.json", listed(GROUPS))},
+        {"path": path, "query": "actionFilter=manage", "file": write("manageable.json", listed([{"id": g["id"], "name": g["name"]} for g in GROUPS if g["id"] != 17]))},
+        *({"path": f"{path}/{g['id']}", "file": write(f"group-{g['id']}.json", g)} for g in GROUPS),
+        {"path": f"{path}/4", "after": 1, "file": write("group-4-changed.json", changed_by_robin(GROUPS[-1]))},
+        *({"method": "PUT", "path": f"{save}/{i}", "echo": True, "file": f"library/group-{i}.json"} for i in (21, 4)),
+        {"method": "PUT", "path": f"{save}/21", "body": ["Refused"], "status": 403,
+         "file": write("refused.json", {"message": "You do not have permissions to perform this operation on the variable group.", "typeKey": "AccessDeniedException"})},
+        {"method": "PUT", "path": f"{save}/21", "body": ["No answer"], "status": 503, "file": write("no-answer.json", {"message": "The service is unavailable."})},
         {"path": "fabrikam-other/Web Shop/_apis/distributedtask/variablegroups", "file": "token/builds.json"},
     ]
     lines = [f"    {{ {json.dumps(a, ensure_ascii=False)[1:-1]} }}," for a in answers]

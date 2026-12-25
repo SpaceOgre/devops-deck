@@ -362,7 +362,10 @@ public class ConfirmDialog : TemplatedControl
     static ConfirmDialog()
     {
         FormProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
-            dialog.PseudoClasses.Set(":form", e.NewValue is not null));
+        {
+            dialog.PseudoClasses.Set(":form", e.NewValue is not null);
+            dialog.PseudoClasses.Set(":table", e.NewValue is ITableForm);
+        });
         PrimaryTakesEnterProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
         {
             dialog.PseudoClasses.Set(":no-enter", !e.GetNewValue<bool>());

@@ -506,6 +506,10 @@ def library() -> None:
     path = f"{PROJECT}/_apis/distributedtask/variablegroups"
     answer(path, write("library/first.json", listed(groups[:1])), query="$top=1")
     answer(path, write("library/groups.json", listed(groups)))
+    answer(path, write("library/manageable.json", listed([{"id": g["id"]} for g in groups])), query="actionFilter=manage")
+    for g in groups:
+        answer(f"{path}/{g['id']}", write(f"library/group-{g['id']}.json", g))
+    answer("_apis/distributedtask/variablegroups/31", "library/group-31.json", method="PUT", echo=True)
 
 
 def main() -> None:

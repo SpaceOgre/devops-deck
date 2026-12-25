@@ -46,9 +46,12 @@
                         </StackPanel>
 
                         <c:ActionRow Subject="{Binding Selected.IdText, FallbackValue={x:Null}}">
+                            <c:ActionButton For="{Binding EditAction}" />
                             <c:ActionMenuButton Text="Copy" Entries="{Binding CopyEntries}" Subject="{Binding Selected.IdText, FallbackValue={x:Null}}" MenuName="Copy" />
                             <c:ActionButton For="{Binding OpenAction}" />
                         </c:ActionRow>
+                        <TextBlock Classes="small muted" Text="{Binding EditReason}" TextWrapping="Wrap"
+                                   IsVisible="{Binding EditReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </StackPanel>
 
                     <StackPanel Margin="{StaticResource Inset.PaneBody}">
