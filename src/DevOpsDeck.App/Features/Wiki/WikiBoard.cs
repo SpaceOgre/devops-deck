@@ -39,10 +39,10 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _panes = panes ?? throw new ArgumentNullException(nameof(panes));
         _pages = WikiPages.For(connection, services.Sync.Time);
-        Selection = new RowSelection<WikiRowViewModel>(() => Rows, row => row.Ref);
+        Selection = new RowSelection<WikiRowViewModel>(() => [.. NotSaved, .. Rows], row => row.Ref);
         _access = new WikiEditAccess(connection, services, OnAccessChanged);
         _drafts = services.WikiDrafts.For(connection.CacheKey);
-        Editing = new WikiEditing(connection, services, text => panes.Notice = text);
+        Editing = new WikiEditing(connection, services, text => panes.Notice = text) { PlaceFor = place => IsListed(place) ? place : Place };
         Detail = new WikiPageViewModel(this, services);
         NewPageCommand = new AsyncRelayCommand(() => Place is { } place ? Editing.NewPageAsync(place, WikiClient.Root, Detail.Read) : Task.CompletedTask, () => Place is { } place && CanWrite(place).CanRun);
         Editing.Saved += OnSaved;
@@ -70,6 +70,14 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
 
     /// <summary>The tree's rows, or the pages found while <see cref="FindText"/> has text.</summary>
     public ObservableCollection<WikiRowViewModel> Rows { get; } = [];
+
+    /// <summary>The texts written and not saved that have no row among <see cref="Rows"/> now: none is ever out of sight in the tree.</summary>
+    public ObservableCollection<WikiRowViewModel> NotSaved { get; } = [];
+
+    public bool HasNotSaved => NotSaved.Count > 0;
+
+    /// <summary>What is wrong with the file of a text, and where it is; null when nothing is.</summary>
+    public string? TextsProblem => _drafts.Problem;
 
     /// <summary>The wikis, one for each branch they show.</summary>
     public ObservableCollection<WikiPlace> Places { get; } = [];
@@ -210,7 +218,16 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     {
         if (NextOld(place, []) is not null)
         {
-            TreeLoad.Start(ct => ReadOldAsync(place, ct), _ => ShowRows(), "Could not load the pages");
+            TreeLoad.Start(ct => ReadOldAsync(place, ct), _ => ShowRows(), "Could not load the pages", OnTreeRead);
+        }
+    }
+
+    // Without an answer the texts kept here still show.
+    private void OnTreeRead(SelectionLoadEnd end)
+    {
+        if (end == SelectionLoadEnd.Failed)
+        {
+            ShowRows();
         }
     }
 
@@ -239,7 +256,11 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     // The first level or an open one that is to be read again, or null. The selected page's own comes with the page.
     private string? NextOld(WikiPlace place, HashSet<string> read) =>
         WikiTree.Rows(path => LevelOf(place, path), OpenIn(place)).Where(r => r.IsOpen).Select(r => r.Page.Path).Prepend(WikiClient.Root)
-            .FirstOrDefault(path => !read.Contains(path) && _pages.FreshLevel(place, path) is null && !IsReadWithPage(place, path));
+            .FirstOrDefault(path => !read.Contains(path) && _pages.FreshLevel(place, path) is null && !IsReadWithPage(place, path) && !IsOnlyHere(place, path));
+
+    // Written here and never saved: there is no level below it to read.
+    private bool IsOnlyHere(WikiPlace place, string path) =>
+        _drafts.Find(WikiEditing.KeyOf(Connection, place, path)) is { IsNew: true } && _pages.HasPage(place, path) != true;
 
     private bool IsReadWithPage(WikiPlace place, string path) =>
         Detail.PageLoad.IsLoading && Detail.Shown is { } shown && shown.Place == place && shown.Page.Path == path;
@@ -269,7 +290,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
 
         open.Add(row.Page.Path);
         ShowRows();
-        if (_pages.FreshLevel(row.Place, row.Page.Path) is null && !IsReadWithPage(row.Place, row.Page.Path))
+        if (_pages.FreshLevel(row.Place, row.Page.Path) is null && !IsReadWithPage(row.Place, row.Page.Path) && !IsOnlyHere(row.Place, row.Page.Path))
         {
             row.Below.PropertyChanged -= OnLoadChanged;
             row.Below.PropertyChanged += OnLoadChanged;
@@ -348,9 +369,21 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     }
 
     /// <summary>Whether the rows shown hold <paramref name="item"/>.</summary>
-    public WikiRowViewModel? RowOf(ItemRef item) => Rows.FirstOrDefault(r => r.Ref == item);
+    public WikiRowViewModel? RowOf(ItemRef item) => Rows.Concat(NotSaved).FirstOrDefault(r => r.Ref == item);
 
-    public ActionAvailability CanWrite(WikiPlace place) => _access.Problem(place) is { } problem ? ActionAvailability.Unavailable(problem) : ActionAvailability.Available;
+    public bool IsListed(WikiPlace place) => Places.Contains(place);
+
+    public bool OffersElsewhere => true;
+
+    public Task PutElsewhereAsync(WikiShown page) => Editing.PutElsewhereAsync(page);
+
+    public ActionAvailability CanEdit(WikiShown page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return IsUnsaved(page.Place, page.Page.Path) ? ActionAvailability.Available : CanWrite(page.Place);
+    }
+
+    public ActionAvailability CanWrite(WikiPlace place) => !IsListed(place) ? ActionAvailability.Unavailable("This wiki is not shown any more.") : _access.Problem(place) is { } problem ? ActionAvailability.Unavailable(problem) : ActionAvailability.Available;
 
     public Task EditAsync(WikiShown page)
     {
@@ -367,7 +400,8 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     {
         ArgumentNullException.ThrowIfNull(link);
         await (Lists?.WhenLoadedAsync() ?? Task.CompletedTask);
-        if (link.Path is not { } path || Lists?.Value is not { } wikis || link.PlaceIn(wikis, Place) is not { } place || !CanWrite(place).CanRun || !OpenPage(link))
+        if (link.Path is not { } path || Lists?.Value is not { } wikis || link.PlaceIn(wikis, Place) is not { } place
+            || !(newBelow ? CanWrite(place) : CanEdit(new WikiShown(place, new WikiPageRef(path, null, false)))).CanRun || !OpenPage(link))
         {
             return;
         }
@@ -490,7 +524,15 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         NewPageCommand?.NotifyCanExecuteChanged();
     }
 
-    private void OnListChanged(object? sender, PropertyChangedEventArgs e) => Told();
+    private void OnListChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (Lists?.Value is null)
+        {
+            ShowRows(); // refused, or no answer: the texts kept here
+        }
+
+        Told();
+    }
 
     private void OnLoadChanged(object? sender, PropertyChangedEventArgs e) => Told();
 
@@ -500,6 +542,8 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(EmptyText));
         OnPropertyChanged(nameof(Heading));
+        OnPropertyChanged(nameof(HasNotSaved));
+        OnPropertyChanged(nameof(TextsProblem));
     }
 
     // The wikis read: the box's choices, and the wiki shown when it is another than before.
@@ -556,6 +600,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         _place = null;
         LeavePlace();
         Rows.Clear();
+        ShowRows();
     }
 
     private void LeavePlace()
@@ -570,6 +615,13 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     {
         if (Place is not { } place || IsFinding)
         {
+            if (!IsFinding)
+            {
+                ShowNotSaved();
+                Selection.Keep();
+                Told();
+            }
+
             return;
         }
 
@@ -581,8 +633,10 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
             return row;
         })]);
 
+        ShowNotSaved();
+
         // A page that is being read stays, also when its wiki no longer has it: its pane then says so.
-        if (Selection.Selected is not { } selected || Rows.Contains(selected))
+        if (Selection.Selected is not { } selected || Rows.Contains(selected) || NotSaved.Contains(selected))
         {
             Selection.Keep();
         }
@@ -594,6 +648,25 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         }
 
         Told();
+    }
+
+    // Once the tree is there, or cannot be: before that every text would be without a row.
+    private void ShowNotSaved()
+    {
+        var isKnown = Lists switch
+        {
+            { Value: null } lists => lists.Error is not null,
+            _ => Place is not { } place || _pages.Level(place, WikiClient.Root) is not null || TreeLoad.Failed,
+        };
+        KeyedListDiffer.Apply(
+            NotSaved,
+            !isKnown || IsFinding ? [] : [.. WikiKeptText.Without(Rows.Select(r => r.Page.Path).ToHashSet(StringComparer.Ordinal), Place, Places, _drafts.All.Where(d => d.Page.ProjectId == Connection.ProjectId)).Select(text =>
+            {
+                var row = RowOf(text.Place, text.Page);
+                row.ShowFound(text.Page, text.Where);
+                return row;
+            })],
+            row => row.Ref);
     }
 
     private void Find()
@@ -626,6 +699,8 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
             return row;
         })]);
 
+        ShowNotSaved();
+
         // Nothing is chosen by finding: the page being read stays until one is picked.
         Told();
     }
@@ -648,23 +723,17 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
             },
             _ => ShowRows(),
             "Could not load the pages",
-            end =>
-            {
-                if (end == SelectionLoadEnd.Failed)
-                {
-                    ShowRows();
-                }
-            });
+            OnTreeRead);
     }
 
     // The page at a path, whatever case it is written in, once every level down to it is read; null when there is none. A
     // level read some minutes ago may lack a page made since, so it never says alone that there is none.
     private async Task<WikiPageRef?> FindRowAsync(WikiPlace place, string path, CancellationToken cancellationToken)
     {
-        var (found, usedKept) = await WalkAsync(place, path, again: false, cancellationToken);
+        var (found, usedKept) = await _pages.WalkAsync(place, path, again: false, cancellationToken);
         if (found is null && usedKept)
         {
-            (found, _) = await WalkAsync(place, path, again: true, cancellationToken);
+            (found, _) = await _pages.WalkAsync(place, path, again: true, cancellationToken);
         }
 
         // One that is only written here has its row too.
@@ -676,38 +745,6 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         }
 
         return found;
-    }
-
-    private async Task<(WikiPageRef? Found, bool UsedKept)> WalkAsync(WikiPlace place, string path, bool again, CancellationToken cancellationToken)
-    {
-        var at = WikiClient.Root;
-        var usedKept = false;
-        WikiPageRef? found = null;
-        foreach (var step in WikiTree.Above(path).Append(path))
-        {
-            var title = step[(step.LastIndexOf('/') + 1)..];
-            var level = again ? null : _pages.FreshLevel(place, at);
-            usedKept |= level is not null;
-            try
-            {
-                level ??= await _pages.ReadLevelAsync(place, at, cancellationToken);
-            }
-            catch (AdoApiException ex) when (ex.Kind == AdoErrorKind.NotFound && at != WikiClient.Root)
-            {
-                _pages.DropLevel(place, at);
-                return (null, usedKept);
-            }
-
-            found = level.FirstOrDefault(p => p.Title == title) ?? level.FirstOrDefault(p => string.Equals(p.Title, title, StringComparison.OrdinalIgnoreCase));
-            if (found is null)
-            {
-                return (null, usedKept);
-            }
-
-            at = found.Path;
-        }
-
-        return (found, usedKept);
     }
 
     private void Reveal(WikiPlace place, WikiPageRef? page, WikiLink link)
@@ -728,7 +765,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
 
     private WikiRowViewModel RowOf(WikiPlace place, WikiPageRef page)
     {
-        if (!_rows.TryGetValue((place.Id, page.Path), out var row))
+        if (!_rows.TryGetValue((place.Id, page.Path), out var row) || row.Place.Name != place.Name)
         {
             _rows[(place.Id, page.Path)] = row = new WikiRowViewModel(Connection, place, page, Toggle);
         }

@@ -29,7 +29,10 @@
                         <c:ActionButton For="{Binding CopyLinkAction}" c:ActionRow.Leaves="1" />
                     </c:ActionRow>
                     <c:AttentionBox Status="Waiting" Title="{Binding UnsavedTitle}" Detail="{Binding UnsavedDetail}">
-                        <Button Content="{Binding DiscardAction.Action.Label}" Command="{Binding DiscardAction.Command}" />
+                        <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                            <Button Content="{Binding PutElsewhereAction.Action.Label}" Command="{Binding PutElsewhereAction.Command}" IsVisible="{Binding IsHomeless}" />
+                            <Button Content="{Binding DiscardAction.Action.Label}" Command="{Binding DiscardAction.Command}" />
+                        </WrapPanel>
                     </c:AttentionBox>
                 </StackPanel>
             </c:ReadableWidth>

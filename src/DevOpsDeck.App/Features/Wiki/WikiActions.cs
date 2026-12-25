@@ -29,12 +29,16 @@ public static class WikiActions
     /// <summary>Deletes the text kept on this computer.</summary>
     public static ActionDescriptor Discard { get; } = new("discard-wiki-text", "Wiki page: discard my text", "Discard my text…", string.Empty) { Icon = "Icon.Close" };
 
+    /// <summary>Puts the text kept on this computer on another page than its own.</summary>
+    public static ActionDescriptor PutElsewhere { get; } =
+        new("put-wiki-text-elsewhere", "Wiki page: put my text on another page", "Put it on another page…", string.Empty) { Icon = "Icon.Wiki" };
+
     /// <summary>What the app does not do itself.</summary>
     public static ActionDescriptor Rearrange { get; } =
         new("rearrange-wiki-page", "Wiki page: rename, move or delete in browser", "Rename, move or delete in browser", string.Empty) { Icon = "Icon.External" };
 
     /// <summary>Every action on a page being read, in the palette's order.</summary>
-    public static IReadOnlyList<ActionDescriptor> All { get; } = [Edit, NewSubPage, Open, CopyLink, CopyPath, Discard, Rearrange];
+    public static IReadOnlyList<ActionDescriptor> All { get; } = [Edit, NewSubPage, Open, CopyLink, CopyPath, PutElsewhere, Discard, Rearrange];
 
     /// <summary>Ctrl+S in the editor.</summary>
     public static ActionDescriptor Save { get; } = new("save-wiki-page", "Wiki page: save", "Save…", "Ctrl+S") { Icon = "Icon.Wiki", Main = 1 };

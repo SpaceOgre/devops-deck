@@ -75,6 +75,22 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
     // The Wiki page is the first project's, and a page is written there at full width.
     private bool CanGoThere => Opener is INavigator && _services.Connection.Primary?.Key == Connection.Key;
 
+    /// <summary>Its page was read from it, or says that it could not be.</summary>
+    public bool IsListed(WikiPlace place) => true;
+
+    /// <summary>That is done on the Wiki page, which Edit leads to.</summary>
+    public bool OffersElsewhere => false;
+
+    public Task PutElsewhereAsync(WikiShown page) => Task.CompletedTask;
+
+    public ActionAvailability CanEdit(WikiShown page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return CanGoThere && _services.WikiDrafts.For(Connection.CacheKey).Find(WikiEditing.KeyOf(Connection, page.Place, page.Page.Path)) is not null
+            ? ActionAvailability.Available
+            : CanWrite(page.Place);
+    }
+
     public ActionAvailability CanWrite(WikiPlace place) =>
         !CanGoThere ? ActionAvailability.Unavailable("Pages are written on the Wiki page, which shows the first project's wikis.")
         : _access.Problem(place) is { } problem ? ActionAvailability.Unavailable(problem)

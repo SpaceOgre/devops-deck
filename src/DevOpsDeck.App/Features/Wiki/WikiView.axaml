@@ -9,6 +9,38 @@
              xmlns:wiki="using:DevOpsDeck.App.Features.Wiki"
              x:Class="DevOpsDeck.App.Features.Wiki.WikiView"
              x:DataType="wiki:WikiViewModel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="PageRow" x:DataType="wiki:WikiRowViewModel">
+            <Grid ColumnDefinitions="Auto,Auto,*" Height="{StaticResource Size.Row}" ToolTip.Tip="{Binding ToolTip}">
+                <Border Width="{Binding Depth, Converter={x:Static design:IndentConverter.Instance}, ConverterParameter={StaticResource Space.4}}" />
+                <!-- Its place stays when it has nothing below it, so the titles of a level line up. -->
+                <Panel Grid.Column="1" Width="{StaticResource Size.Row.Compact}">
+                    <Button Classes="ghost icon" Click="OnToggleClick" IsVisible="{Binding CanToggle}" Focusable="False"
+                            ToolTip.Tip="{Binding ToggleToolTip}" AutomationProperties.Name="{Binding ToggleToolTip}">
+                        <Panel>
+                            <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsOpen}" />
+                            <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsOpen}" />
+                        </Panel>
+                    </Button>
+                </Panel>
+                <c:TitleFirstRowPanel Grid.Column="2" Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}">
+                    <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Page.Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Where}" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" IsVisible="{Binding Where, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel c:TitleFirstRowPanel.Role="Badges" ClipToBounds="True" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center"
+                                IsVisible="{Binding IsUnsaved}" ToolTip.Tip="Your text for this page is on this computer only">
+                        <c:GlyphIcon Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Center" />
+                        <TextBlock Classes="small" Text="Not saved" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <!-- Clipped: the form the row leaves out gets no width, and would draw past it. -->
+                    <Panel c:TitleFirstRowPanel.Role="CompactBadges" ClipToBounds="True" VerticalAlignment="Center" IsVisible="{Binding IsUnsaved}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Status.Waiting.Foreground}" AutomationProperties.Name="Not saved" />
+                    </Panel>
+                </c:TitleFirstRowPanel>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <Grid x:Name="Panes" ColumnDefinitions="Auto,Auto,*" RowDefinitions="*,Auto">
         <!-- List -->
         <c:PaneFrame x:Name="ListFrame" IsActive="{Binding Panes.IsListFocused}" AutomationProperties.Name="List">
@@ -50,6 +82,16 @@
                     <ScrollViewer>
                         <StackPanel Margin="{StaticResource Inset.1}">
                             <c:ErrorBanner Text="{Binding Board.Error}" Margin="{StaticResource Inset.Row}" />
+                            <c:ErrorBanner Text="{Binding Board.TextsProblem}" Margin="{StaticResource Inset.Row}" />
+                            <!-- The texts of mine without a row among the pages below. -->
+                            <StackPanel x:Name="NotSaved" IsVisible="{Binding Board.HasNotSaved}" Margin="{StaticResource Inset.ListGroupGap}">
+                                <c:SectionHeader Title="Not saved" Padding="{StaticResource Inset.Row}" ToolTip.Tip="Your texts whose page is not among those shown below. They are on this computer only." />
+                                <ListBox ItemsSource="{Binding Board.NotSaved}"
+                                         ItemsPanel="{StaticResource AllRowsPanel}"
+                                         ItemTemplate="{StaticResource PageRow}"
+                                         design:ListSelection.Rows="{Binding Board.Selection}"
+                                         AutomationProperties.Name="Not saved" />
+                            </StackPanel>
                             <c:SectionHeader Title="{Binding Board.Heading}" Padding="{StaticResource Inset.Row}">
                                 <c:SectionHeader.Trailing>
                                     <Button Classes="ghost link" Command="{Binding Board.NewPageCommand}" ToolTip.Tip="A new page in this wiki">
@@ -66,39 +108,9 @@
                             <ListBox x:Name="Pages"
                                      ItemsSource="{Binding Board.Rows}"
                                      ItemsPanel="{StaticResource AllRowsPanel}"
+                                     ItemTemplate="{StaticResource PageRow}"
                                      design:ListSelection.Rows="{Binding Board.Selection}"
                                      AutomationProperties.Name="Pages">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="wiki:WikiRowViewModel">
-                                        <Grid ColumnDefinitions="Auto,Auto,*" Height="{StaticResource Size.Row}" ToolTip.Tip="{Binding ToolTip}">
-                                            <Border Width="{Binding Depth, Converter={x:Static design:IndentConverter.Instance}, ConverterParameter={StaticResource Space.4}}" />
-                                            <!-- Its place stays when it has nothing below it, so the titles of a level line up. -->
-                                            <Panel Grid.Column="1" Width="{StaticResource Size.Row.Compact}">
-                                                <Button Classes="ghost icon" Click="OnToggleClick" IsVisible="{Binding CanToggle}" Focusable="False"
-                                                        ToolTip.Tip="{Binding ToggleToolTip}" AutomationProperties.Name="{Binding ToggleToolTip}">
-                                                    <Panel>
-                                                        <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsOpen}" />
-                                                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsOpen}" />
-                                                    </Panel>
-                                                </Button>
-                                            </Panel>
-                                            <c:TitleFirstRowPanel Grid.Column="2" Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}">
-                                                <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Page.Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Where}" TextTrimming="CharacterEllipsis"
-                                                           VerticalAlignment="Center" IsVisible="{Binding Where, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                                <StackPanel c:TitleFirstRowPanel.Role="Badges" ClipToBounds="True" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center"
-                                                            IsVisible="{Binding IsUnsaved}" ToolTip.Tip="Your text for this page is on this computer only">
-                                                    <c:GlyphIcon Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Center" />
-                                                    <TextBlock Classes="small" Text="Not saved" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Center" />
-                                                </StackPanel>
-                                                <!-- Clipped: the form the row leaves out gets no width, and would draw past it. -->
-                                                <Panel c:TitleFirstRowPanel.Role="CompactBadges" ClipToBounds="True" VerticalAlignment="Center" IsVisible="{Binding IsUnsaved}">
-                                                    <c:GlyphIcon Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Status.Waiting.Foreground}" AutomationProperties.Name="Not saved" />
-                                                </Panel>
-                                            </c:TitleFirstRowPanel>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
                             </ListBox>
                             <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
                                        Text="{Binding Board.CutText}"

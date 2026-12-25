@@ -59,6 +59,37 @@ public static partial class MarkdownEdits
 #pragma warning restore CS8524
     }
 
+    /// <summary>
+    /// Tab and Shift+Tab: the list lines selected go one level in, or out. Null when the selection is not of list lines alone, or there is
+    /// none: the key then means what it does in any box.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="start">One end of the selection.</param>
+    /// <param name="end">The other.</param>
+    /// <param name="isOut">One level out.</param>
+    public static TextEdit? Indent(string text, int start, int end, bool isOut)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        (start, end) = (Math.Clamp(Math.Min(start, end), 0, text.Length), Math.Clamp(Math.Max(start, end), 0, text.Length));
+        if (start == end)
+        {
+            return null;
+        }
+
+        var (from, to) = WholeLines(text, start, end);
+        var marks = text[from..to].Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => ListMark().Match(l).Groups["mark"].Value).ToList();
+        if (marks.Count == 0 || marks.Any(m => m.Length == 0))
+        {
+            return null;
+        }
+
+        // A line belongs to the one above once it starts where that one's text does: after "- ", after "10. ".
+        var step = marks.Max(m => char.IsAsciiDigit(m[0]) ? m.Length : 2);
+        return Lines(text, start, end, (line, _) => !isOut ? new string(' ', step) + line
+            : line.StartsWith('\t') ? line[1..]
+            : line[Math.Min(step, line.Length - line.TrimStart(' ').Length)..]);
+    }
+
     // Spaces at the ends stay outside: "** word **" is not bold.
     private static TextEdit Around(string text, int start, int end, string mark)
     {

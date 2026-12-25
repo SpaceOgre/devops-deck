@@ -79,6 +79,8 @@ public sealed partial class WikiRowViewModel : FetchedRow, IPaneSubject
     internal void Show(WikiTreeRow row) => (Page, Depth, IsOpen, Where) = (row.Page, row.Depth, row.IsOpen, null);
 
     /// <summary>As one of the pages found.</summary>
-    internal void ShowFound(WikiPageRef page) =>
-        (Page, Depth, IsOpen, Where) = (page, 0, false, string.Join(" / ", page.Above));
+    /// <param name="page">The page.</param>
+    /// <param name="where">Where it is; null: the pages above it.</param>
+    internal void ShowFound(WikiPageRef page, string? where = null) =>
+        (Page, Depth, IsOpen, Where) = (page, 0, false, where ?? string.Join(" / ", page.Above));
 }

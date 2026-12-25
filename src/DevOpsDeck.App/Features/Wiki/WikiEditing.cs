@@ -41,6 +41,11 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
 
     public ActiveConnection Connection { get; }
 
+    /// <summary>The wiki that a text of a wiki can be saved in: the same, or the one chosen when that one is not shown any more; null: none.</summary>
+    internal Func<WikiPlace, WikiPlace?> PlaceFor { get; init; } = place => place;
+
+    private bool IsShown(WikiPlace place) => PlaceFor(place) == place;
+
     /// <summary>The page being written; null: none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOpen))]
@@ -139,7 +144,14 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
         }
 
         var key = KeyOf(Connection, place, path);
-        if (_drafts.Open(key) is not { } held)
+        var opened = await _drafts.OpenAsync(key);
+        if (opening != _opening)
+        {
+            opened?.Dispose();
+            return true;
+        }
+
+        if (opened is not { } held)
         {
             _services.Actions.ReportFailure("This page is being written in another window of the app. Close it there first.");
             return false;
@@ -147,8 +159,8 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
 
         _held = held;
         Say($"Opening {TitleOf(path)}…");
-        var now = await WikiNow.ReadAsync(Connection, place, path, CancellationToken.None);
-        if (place.Wiki.IsCode)
+        WikiNow now = IsShown(place) ? await WikiNow.ReadAsync(Connection, place, path, CancellationToken.None) : new WikiMissing();
+        if (place.Wiki.IsCode && IsShown(place))
         {
             await ReadRepositoryAsync(place.Wiki.RepositoryId);
         }
@@ -160,12 +172,12 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
 
         _held = null;
         Say(null);
-        switch (StartOf(key, now, newText))
+        switch (WikiOpening.Of(_drafts, key, now, newText))
         {
-            case Ready ready:
-                Editor = new WikiEditor(this, _services, place, ready.Draft, _pages.Level(place, path) ?? [], mentions, held) { Note = WithProblem(ready.Note, _drafts.ProblemOf(key)) };
+            case WikiReady ready:
+                Editor = new WikiEditor(this, _services, place, ready.Draft, _pages.Level(place, path) ?? [], mentions, held) { Note = WikiOpening.WithProblem(IsShown(place) ? ready.Note : WikiOpening.LostNote, _drafts.ProblemOf(key)) };
                 return true;
-            case Refused refused:
+            case WikiRefused refused:
                 held.Dispose();
                 _services.Actions.ReportFailure(refused.Why);
                 return false;
@@ -173,47 +185,6 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
                 throw new System.Diagnostics.UnreachableException();
         }
     }
-
-    // A text kept here that cannot be shown is said, never passed over as if there had been none.
-    private static WikiEditorNote? WithProblem(WikiEditorNote? note, string? problem) =>
-        problem is null ? note
-        : note is null ? new WikiEditorNote("A text of yours is not shown here", problem)
-        : note with { Detail = $"{note.Detail} {problem}" };
-
-    // What the editor starts with: the text kept here before the page's own, unless the page already says it.
-    private Opened StartOf(WikiDraftKey key, WikiNow now, string? newText)
-    {
-        var kept = _drafts.Find(key);
-        if (kept is not null && now is WikiThere same && WikiContent.AreSame(same.Content, kept.Text) && kept.Pictures.Count == 0)
-        {
-            _drafts.Remove(key);
-            kept = null;
-        }
-
-        return now switch
-        {
-            WikiThere when newText is not null => new Refused($"There is a page {TitleOf(key.Path)} there already. Nothing was changed."),
-            WikiThere { Version: null } when kept is null =>
-                new Refused("Azure DevOps did not say which version of the page this is. Without it a save could overwrite somebody's work, so the page cannot be edited here."),
-            WikiThere there when kept is null => new Ready(new WikiDraft { Page = key, Base = there.Content, Version = there.Version, Text = WikiContent.ToType(there.Content) }, null),
-            WikiThere there when !kept.IsNew && there.Content == kept.Base => new Ready(kept with { Version = there.Version ?? kept.Version, Sent = null }, null),
-            WikiThere there when kept.Sent is { } sent && WikiContent.AreSame(there.Content, sent) =>
-                new Ready(kept with { IsNew = false, Base = there.Content, Version = there.Version, Sent = null }, null),
-            WikiThere => new Ready(kept, new WikiEditorNote(
-                kept.IsNew ? "Someone made this page meanwhile" : "The page was changed after you wrote this",
-                "This is your text. Saving compares the two first: nothing of either is overwritten.")),
-            WikiMissing when kept is { IsNew: false } => new Ready(kept, GoneNote),
-            WikiMissing when kept is not null => new Ready(kept with { Sent = null }, null),
-            WikiMissing when newText is not null => new Ready(new WikiDraft { Page = key, IsNew = true, Base = string.Empty, Text = newText }, null),
-            WikiMissing => new Refused("The page is no longer in the wiki."),
-            WikiUnread unread when kept is not null => new Ready(kept, new WikiEditorNote(
-                "The page could not be read now", $"This is the text you wrote before. {unread.Error.Message}")),
-            WikiUnread unread => new Refused($"The page could not be opened. {unread.Error.Message}"),
-        };
-    }
-
-    private static WikiEditorNote GoneNote { get; } =
-        new("This page is no longer in the wiki", "Somebody moved, renamed or deleted it. Your text is still here: Save lets you put it on another page.");
 
     // The dialog names the repository a save writes to; without the scope Code it only says that it is the wiki's.
     private async Task ReadRepositoryAsync(Guid id)
@@ -250,11 +221,14 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
             "What you wrote and did not save is deleted from this computer. It cannot be brought back. The wiki stays as it is.",
             title,
             "Discard my text",
-            _ =>
+            async _ =>
             {
                 // Another window may be writing in it now.
-                using var held = drafts.Open(page) ?? throw new ActionFailedException("The page is being written in another window of the app, so your text was not discarded.");
-                return drafts.Remove(page) ? Task.CompletedTask : throw new ActionFailedException("Your text is still on this computer: its file could not be deleted.");
+                using var held = await drafts.OpenAsync(page) ?? throw new ActionFailedException("The page is being written in another window of the app, so your text was not discarded.");
+                if (!drafts.Remove(page))
+                {
+                    throw new ActionFailedException("Your text is still on this computer: its file could not be deleted.");
+                }
             },
             "Discarding…",
             "Your text was discarded.") with
@@ -283,8 +257,34 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
     }
 
     // The text of a page that cannot take it: the same dialog, and the text goes on in the new page.
-    private Task AskElsewhereAsync(WikiEditor editor) =>
-        AskNewPageAsync(editor.Place, editor.Page.Parent, editor.Title, [new WikiStart("My text", editor.Text)], editor);
+    private Task AskElsewhereAsync(WikiEditor editor)
+    {
+        if (PlaceFor(editor.Place) is not { } place)
+        {
+            _services.Actions.ReportFailure("There is no wiki here to put your text in. It stays on this computer.");
+            return Task.CompletedTask;
+        }
+
+        // Under the page it was under, unless that is not there either.
+        var parent = editor.Page.Parent;
+        var isThere = parent == WikiClient.Root || (_pages.HasPage(place, parent) ?? place == editor.Place);
+        return AskNewPageAsync(place, isThere ? parent : WikiClient.Root, editor.Title, [new WikiStart("My text", editor.Text)], editor);
+    }
+
+    /// <summary>Opens the text kept here for a page, and asks which other page it is to be put on.</summary>
+    public Task PutElsewhereAsync(WikiShown page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return Work = PutAsync();
+
+        async Task PutAsync()
+        {
+            if (await OpenAsync(page.Place, page.Page.Path, null, null) && Editor is { IsUnsaved: true } editor && editor.Place == page.Place && editor.Page.Path == page.Page.Path)
+            {
+                await AskElsewhereAsync(editor);
+            }
+        }
+    }
 
     private async Task AskNewPageAsync(WikiPlace place, string under, string title, IReadOnlyList<WikiStart> starts, WikiEditor? from)
     {
@@ -352,6 +352,8 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
             return false;
         }
 
+        using var held = isSame ? null : await _drafts.OpenAsync(key);
+
         // What was typed until now goes along, and nothing is waited for from here to the end of the old one.
         await from.WhenKeptAsync();
         if (!ReferenceEquals(from, Editor))
@@ -362,15 +364,30 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
         var old = from.Draft;
 
         // Another text kept for that page is not written over.
-        using var held = isSame ? null : _drafts.Open(key);
         if (!isSame && (held is null || _drafts.Find(key) is not null))
         {
             _services.Actions.ReportFailure($"There is a text of yours for a page {TitleOf(path)} there already. Choose another title.");
             return true;
         }
 
+        List<string> pictures = [.. from.Images.Rows.Where(r => r.Address is null).Select(r => r.Name)];
         try
         {
+            foreach (var name in from.Unread)
+            {
+                if (!isSame && _drafts.ReadPicture(old.Page, name) is { } content)
+                {
+                    _drafts.SavePicture(key, name, content);
+                }
+                else if (!isSame && _drafts.HasPicture(old.Page, name))
+                {
+                    _services.Actions.ReportFailure($"The picture {name} cannot be read now, so your text stays where it is. Try again in a moment.");
+                    return true;
+                }
+
+                pictures.Add(name);
+            }
+
             foreach (var row in from.Images.Rows.Where(r => r.Address is null))
             {
                 _drafts.SavePicture(key, row.Name, row.Image.Content);
@@ -383,7 +400,7 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
                 Base = string.Empty,
                 Version = null,
                 Sent = null,
-                Pictures = [.. from.Images.Rows.Where(r => r.Address is null).Select(r => r.Name)],
+                Pictures = pictures,
             });
         }
         catch (DraftsNotSavedException ex)
@@ -452,6 +469,12 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
 
         Say(null);
         var place = editor.Place;
+        if (!IsShown(place))
+        {
+            await GoneAsync(editor);
+            return;
+        }
+
         var save = new WikiSave(Connection, place, RepositoryOf(place));
         var form = new WikiSaveForm(editor, comment => RequestsOf(editor, comment), (comment, ct) =>
         {
@@ -580,7 +603,7 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
         }
 
         _pages.Forget(editor.Place, key.Path);
-        using var held = _drafts.Open(key);
+        using var held = await _drafts.OpenAsync(key);
         if (held is not null && _drafts.Find(key) is { Pictures.Count: 0 } kept && WikiContent.AreSame(kept.Text, saved.Content))
         {
             _drafts.Remove(key);
@@ -591,9 +614,12 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
 
     private async Task GoneAsync(WikiEditor editor)
     {
-        editor.Note = GoneNote;
+        editor.Note = IsShown(editor.Place) ? WikiOpening.GoneNote : WikiOpening.LostNote;
+        var (title, why) = IsShown(editor.Place)
+            ? ("The page is no longer in the wiki", "Somebody moved, renamed or deleted it while you wrote.")
+            : (WikiOpening.LostNote.Title, "It, or its branch, was taken away.");
         var outcome = await AskAsync(ActionRequest.ForQuestion(
-            "The page is no longer in the wiki", "Somebody moved, renamed or deleted it while you wrote. Your text is still here, and can go on another page.", editor.Title, "Put it on another page…") with
+            title, $"{why} Your text is still here, and can go on another page.", editor.Title, "Put it on another page…") with
         { CancelText = "Keep writing", Name = "wiki-page-gone" });
         if (outcome == ActionOutcome.Sent && ReferenceEquals(editor, Editor))
         {
@@ -706,6 +732,21 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
         var outcome = await AskAsync(ActionRequest.ForForm(
             "Compare both", $"{how} Nothing is sent: you see the text before you save it.", form, "Put them together") with
         {
+            Offer = new ActionOffer("Copy my text", async () =>
+            {
+                if (await _services.Clipboard.SetTextAsync(both.Mine))
+                {
+                    _services.Actions.ReportSuccess("Copied your text.");
+                }
+                else
+                {
+                    _services.Actions.ReportFailure("Your text could not be copied.");
+                }
+            })
+            {
+                Heading = "Keep theirs takes your lines out",
+                Line = "They are then deleted from your text, on this computer too, and there is no Undo. Copy your text first if you may want them.",
+            },
             IsQuestion = true,
             CancelText = "Keep writing",
             Name = "wiki-compare",
@@ -733,10 +774,4 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
     private static string TitleOf(string path) => path[(path.LastIndexOf('/') + 1)..];
 
     public void Dispose() => Close();
-
-    private sealed record Ready(WikiDraft Draft, WikiEditorNote? Note);
-
-    private sealed record Refused(string Why);
-
-    private union Opened(Ready, Refused);
 }

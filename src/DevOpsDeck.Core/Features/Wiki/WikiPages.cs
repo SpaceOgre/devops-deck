@@ -194,6 +194,43 @@ public sealed class WikiPages
         return read;
     }
 
+    /// <summary>
+    /// The page at <paramref name="path"/>, whatever case it is written in, once every level down to it is read; null when there is
+    /// none. The levels read some minutes ago are used unless <paramref name="again"/>, and the answer says whether one was.
+    /// </summary>
+    public async Task<(WikiPageRef? Found, bool UsedKept)> WalkAsync(WikiPlace place, string path, bool again, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        var at = WikiClient.Root;
+        var usedKept = false;
+        WikiPageRef? found = null;
+        foreach (var step in WikiTree.Above(path).Append(path))
+        {
+            var title = step[(step.LastIndexOf('/') + 1)..];
+            var level = again ? null : FreshLevel(place, at);
+            usedKept |= level is not null;
+            try
+            {
+                level ??= await ReadLevelAsync(place, at, cancellationToken);
+            }
+            catch (AdoApiException ex) when (ex.Kind == AdoErrorKind.NotFound && at != WikiClient.Root)
+            {
+                DropLevel(place, at);
+                return (null, usedKept);
+            }
+
+            found = level.FirstOrDefault(p => p.Title == title) ?? level.FirstOrDefault(p => string.Equals(p.Title, title, StringComparison.OrdinalIgnoreCase));
+            if (found is null)
+            {
+                return (null, usedKept);
+            }
+
+            at = found.Path;
+        }
+
+        return (found, usedKept);
+    }
+
     /// <summary>The path of the page with the number <paramref name="pageId"/>, or null when Azure DevOps names none: one request.</summary>
     public async Task<string?> ReadPathAsync(WikiSource wiki, int pageId, CancellationToken cancellationToken)
     {

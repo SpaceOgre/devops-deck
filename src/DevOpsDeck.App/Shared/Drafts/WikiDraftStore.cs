@@ -39,11 +39,14 @@ public sealed class ConnectionWikiDrafts
     private readonly TimeProvider _time;
     private readonly IAppLog _log;
 
-    // _disk first, then _gate, never the other way: the writer holds the disk while it takes what is newest.
+    // _disk first, then _gate, never the other way: the writer holds the disk while it takes what is newest. What is in memory is
+    // _gate's alone, so typing and looking never wait for the disk.
     private readonly Lock _disk = new();
     private readonly Lock _gate = new();
     private readonly Dictionary<WikiDraftKey, WikiDraft> _drafts = [];
-    private readonly Dictionary<WikiDraftKey, (WikiDraft Draft, TaskCompletionSource<bool> Written)> _waiting = [];
+
+    // The newest of each page for the writer; without a text its file goes.
+    private readonly Dictionary<WikiDraftKey, (WikiDraft? Draft, TaskCompletionSource<bool> Written)> _waiting = [];
     private readonly Dictionary<(WikiDraftKey Page, string Name), byte[]> _pictures = [];
 
     // Files that are not this version's to change, by name, and why.
@@ -51,8 +54,8 @@ public sealed class ConnectionWikiDrafts
 
     // Texts whose newest is in memory alone: the last write of them failed.
     private readonly HashSet<WikiDraftKey> _unwritten = [];
-    private string? _setAside;
-    private bool _read;
+    private readonly List<string> _setAside = [];
+    private volatile bool _read;
     private bool _isWriting;
 
     internal ConnectionWikiDrafts(string? folder, TimeProvider time, IAppLog log)
@@ -78,7 +81,7 @@ public sealed class ConnectionWikiDrafts
         }
     }
 
-    /// <summary>What is wrong with a file, for the user: set aside, or not to be used now. Null when nothing is.</summary>
+    /// <summary>What is wrong with each file that is, for the user, a line each: set aside, or not to be used now. Null when nothing is.</summary>
     public string? Problem
     {
         get
@@ -86,7 +89,7 @@ public sealed class ConnectionWikiDrafts
             Read();
             lock (_gate)
             {
-                return _blocked.Values.FirstOrDefault() ?? _setAside;
+                return _blocked.Count + _setAside.Count == 0 ? null : string.Join('\n', [.. _blocked.Values, .. _setAside]);
             }
         }
     }
@@ -112,7 +115,7 @@ public sealed class ConnectionWikiDrafts
 
         if (IsBlocked(page, out var why))
         {
-            return $"{why} It is {PathOf(page)}.";
+            return why;
         }
 
         try
@@ -130,19 +133,16 @@ public sealed class ConnectionWikiDrafts
     /// <summary>Whether the page's newest text, or a picture of it, is in memory alone.</summary>
     public bool IsUnwritten(WikiDraftKey page)
     {
-        lock (_disk)
+        lock (_gate)
         {
-            lock (_gate)
-            {
-                return _unwritten.Contains(page) || (_folder is not null && _pictures.Keys.Any(p => p.Page == page));
-            }
+            return _unwritten.Contains(page) || (_folder is not null && _pictures.Keys.Any(p => p.Page == page));
         }
     }
 
     /// <summary>Whether that picture is in memory alone.</summary>
     public bool IsUnwritten(WikiDraftKey page, string name)
     {
-        lock (_disk)
+        lock (_gate)
         {
             return _folder is not null && _pictures.ContainsKey((page, name));
         }
@@ -153,6 +153,9 @@ public sealed class ConnectionWikiDrafts
     /// from disk again first: that window may have left a newer one. One that could not be written is kept while it is the later, and
     /// written again.
     /// </summary>
+    public Task<IDisposable?> OpenAsync(WikiDraftKey page) => Task.Run(() => Open(page));
+
+    /// <summary>The same, at once: it waits for the disk.</summary>
     public IDisposable? Open(WikiDraftKey page)
     {
         ArgumentNullException.ThrowIfNull(page);
@@ -226,18 +229,12 @@ public sealed class ConnectionWikiDrafts
         ArgumentNullException.ThrowIfNull(draft);
         Read();
         bool isNew;
-        TaskCompletionSource<bool> written;
+        Task<bool> written;
         lock (_gate)
         {
             isNew = !_drafts.ContainsKey(draft.Page);
             _drafts[draft.Page] = draft;
-            written = _waiting.TryGetValue(draft.Page, out var waiting) ? waiting.Written : new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _waiting[draft.Page] = (draft, written);
-            if (!_isWriting)
-            {
-                _isWriting = true;
-                new Thread(WriteWaiting) { Name = "Wiki drafts", IsBackground = false }.Start();
-            }
+            written = Queue(draft.Page, draft);
         }
 
         if (isNew)
@@ -245,8 +242,68 @@ public sealed class ConnectionWikiDrafts
             Changed?.Invoke(this, EventArgs.Empty);
         }
 
+        return written;
+    }
+
+    /// <summary>
+    /// The page's text is its own again while it is typed: there is none here from now on. Completes once its file and pictures are gone
+    /// (true) or cannot be deleted.
+    /// </summary>
+    public Task<bool> ForgetAsync(WikiDraftKey page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        Read();
+        bool was;
+        Task<bool> gone;
+        lock (_gate)
+        {
+            was = TakeOut(page);
+            gone = Queue(page, null);
+        }
+
+        if (was)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        return gone;
+    }
+
+    // Under _gate.
+    private Task<bool> Queue(WikiDraftKey page, WikiDraft? draft)
+    {
+        var written = _waiting.TryGetValue(page, out var waiting) ? waiting.Written : new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _waiting[page] = (draft, written);
+        if (!_isWriting)
+        {
+            _isWriting = true;
+            new Thread(WriteWaiting) { Name = "Wiki drafts", IsBackground = false }.Start();
+        }
+
         return written.Task;
     }
+
+    // Under _gate.
+    private bool TakeOut(WikiDraftKey page)
+    {
+        _unwritten.Remove(page);
+        foreach (var picture in _pictures.Keys.Where(p => p.Page == page).ToList())
+        {
+            _pictures.Remove(picture);
+        }
+
+        return _drafts.Remove(page);
+    }
+
+    // Under _disk.
+    private bool DeleteFiles(WikiDraftKey page) => Delete(() =>
+    {
+        if (_folder is not null && !IsBlocked(page, out _))
+        {
+            File.Delete(PathOf(page));
+            DeleteFolder(PathOf(page, string.Empty));
+        }
+    });
 
     /// <summary>The same, on disk before it returns.</summary>
     /// <exception cref="DraftsNotSavedException">It is not on disk.</exception>
@@ -287,27 +344,14 @@ public sealed class ConnectionWikiDrafts
         {
             lock (_gate)
             {
-                was = _drafts.Remove(page);
-                _unwritten.Remove(page);
+                was = TakeOut(page);
                 if (_waiting.Remove(page, out var waiting))
                 {
                     waiting.Written.SetResult(true);
                 }
-
-                foreach (var picture in _pictures.Keys.Where(p => p.Page == page).ToList())
-                {
-                    _pictures.Remove(picture);
-                }
             }
 
-            isGone = Delete(() =>
-            {
-                if (_folder is not null && !IsBlocked(page, out _))
-                {
-                    File.Delete(PathOf(page));
-                    DeleteFolder(PathOf(page, string.Empty));
-                }
-            });
+            isGone = DeleteFiles(page);
         }
 
         if (was)
@@ -327,20 +371,32 @@ public sealed class ConnectionWikiDrafts
         {
             if (_folder is null)
             {
-                _pictures[(page, name)] = content.ToArray();
+                Hold();
                 return;
             }
 
             try
             {
                 DraftFiles.Write(PicturePath(page, name), stream => stream.Write(content.Span));
-                _pictures.Remove((page, name));
+                lock (_gate)
+                {
+                    _pictures.Remove((page, name));
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _pictures[(page, name)] = content.ToArray();
+                Hold();
                 _log.Warning("drafts", $"A picture of a wiki text could not be written: {ex.GetType().Name}.");
                 throw new DraftsNotSavedException("The picture could not be kept on this computer.", ex);
+            }
+        }
+
+        void Hold()
+        {
+            var held = content.ToArray();
+            lock (_gate)
+            {
+                _pictures[(page, name)] = held;
             }
         }
     }
@@ -350,9 +406,12 @@ public sealed class ConnectionWikiDrafts
     {
         lock (_disk)
         {
-            if (_pictures.TryGetValue((page, name), out var held))
+            lock (_gate)
             {
-                return held;
+                if (_pictures.TryGetValue((page, name), out var held))
+                {
+                    return held;
+                }
             }
 
             try
@@ -365,6 +424,9 @@ public sealed class ConnectionWikiDrafts
             }
         }
     }
+
+    /// <summary>Whether that picture is there, also when it cannot be read now.</summary>
+    public bool HasPicture(WikiDraftKey page, string name) => IsUnwritten(page, name) || (_folder is not null && File.Exists(PicturePath(page, name)));
 
     /// <summary>Whether a file set aside is still there: Disconnect deletes it with the texts.</summary>
     public bool HasSetAside => _folder is not null && Directory.Exists(_folder) && Directory.EnumerateFiles(_folder, "*.unreadable-*").Any();
@@ -387,7 +449,7 @@ public sealed class ConnectionWikiDrafts
                 _pictures.Clear();
                 _unwritten.Clear();
                 _blocked.Clear();
-                _setAside = null;
+                _setAside.Clear();
             }
 
             deleted = Delete(() => DeleteFolder(_folder));
@@ -407,7 +469,8 @@ public sealed class ConnectionWikiDrafts
             lock (_disk)
             {
                 TaskCompletionSource<bool> written;
-                WikiDraft draft;
+                WikiDraft? draft;
+                WikiDraftKey page;
                 lock (_gate)
                 {
                     if (_waiting.Count == 0)
@@ -416,14 +479,23 @@ public sealed class ConnectionWikiDrafts
                         return;
                     }
 
-                    (var page, (draft, written)) = _waiting.First();
+                    (page, (draft, written)) = _waiting.First();
                     _waiting.Remove(page);
                 }
 
                 try
                 {
-                    Write(draft);
-                    written.SetResult(true);
+                    var isDone = true;
+                    if (draft is null)
+                    {
+                        isDone = DeleteFiles(page);
+                    }
+                    else
+                    {
+                        Write(draft);
+                    }
+
+                    written.SetResult(isDone);
                 }
 #pragma warning disable CA1031 // On a thread of its own any exception would end the app; the text is still in memory.
                 catch (Exception)
@@ -470,6 +542,12 @@ public sealed class ConnectionWikiDrafts
 
     private void Read()
     {
+        // Once everything was read nobody waits here, whatever is being written.
+        if (_read)
+        {
+            return;
+        }
+
         lock (_disk)
         {
             if (_read)
@@ -477,23 +555,21 @@ public sealed class ConnectionWikiDrafts
                 return;
             }
 
-            _read = true;
             try
             {
-                if (_folder is null || !Directory.Exists(_folder))
+                if (Directory.Exists(_folder))
                 {
-                    return;
+                    foreach (var file in Directory.GetFiles(_folder, "*.json").Where(f => !Path.GetFileName(f).Contains(".unreadable-", StringComparison.Ordinal)))
+                    {
+                        ReadFile(file);
+                    }
                 }
 
-                foreach (var file in Directory.GetFiles(_folder, "*.json").Where(f => !Path.GetFileName(f).Contains(".unreadable-", StringComparison.Ordinal)))
-                {
-                    ReadFile(file);
-                }
+                _read = true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 _log.Warning("drafts", $"The wiki texts could not be read: {ex.GetType().Name}.");
-                _read = false;
             }
         }
     }
@@ -522,7 +598,12 @@ public sealed class ConnectionWikiDrafts
 
                     break;
                 default:
-                    _setAside = $"A wiki text could not be read. Its file is kept as {DraftFiles.PutAside(path, _time.GetUtcNow())}.";
+                    var aside = DraftFiles.PutAside(path, _time.GetUtcNow());
+                    lock (_gate)
+                    {
+                        _setAside.Add($"A wiki text could not be read. Its file is kept as {aside}.");
+                    }
+
                     _log.Warning("drafts", "A wiki text could not be read and was set aside.");
                     break;
             }
@@ -538,7 +619,7 @@ public sealed class ConnectionWikiDrafts
         {
             lock (_gate)
             {
-                _blocked[file] = why;
+                _blocked[file] = $"{why} It is {path}.";
             }
         }
     }

@@ -436,6 +436,14 @@ public sealed partial class WikiEditingTests
         wiki.Page.StartAction("close-wiki-editor");
         await wiki.Page.WhenLoadedAsync();
 
+        // The text kept here still opens, to be copied; nothing else is written in.
+        await Assert.That(wiki.Page.Board.Detail.NewSubPageAction.CanRun).IsFalse();
+        wiki.Page.StartAction("edit-wiki-page");
+        await wiki.Page.WhenLoadedAsync();
+        await Assert.That(wiki.Editor.Text).EndsWith(Line);
+        wiki.Page.StartAction("close-wiki-editor");
+        wiki.Page.StartAction("open-page:/Welcome");
+        await wiki.Page.WhenLoadedAsync();
         await Assert.That(wiki.Page.Board.Detail.EditAction.CanRun).IsFalse();
         await Assert.That(wiki.Page.Board.Detail.Markdown).IsNotNull();
         wiki.Fixtures.Time.Advance(TimeSpan.FromMinutes(1));
@@ -499,7 +507,7 @@ public sealed partial class WikiEditingTests
 
     private sealed class Writing : IAsyncDisposable
     {
-        private Writing()
+        internal Writing()
         {
             Test = Fixtures.Services();
             Services.Connection.LoadSaved();
@@ -559,6 +567,55 @@ public sealed partial class WikiEditingTests
         {
             Page.StartAction("edit-page:Sample-Project.wiki//" + Uri.EscapeDataString(path));
             await Page.WhenLoadedAsync();
+        }
+
+        /// <summary>A text of a page of this project is kept, as another time left it.</summary>
+        public void Keep(WikiDraftKey page) => Drafts.Save(new WikiDraft { Page = page, Base = "before", Text = "Mine." });
+
+        /// <summary>What another start of the app finds on disk.</summary>
+        public ConnectionWikiDrafts Later() => new WikiDraftStore(Services.Paths.DraftsDirectory, Services.Time, Services.Log).For(Connection.CacheKey);
+
+        public async Task OpenAsync(string path)
+        {
+            Page.StartAction("open-page:" + path);
+            await Page.WhenLoadedAsync();
+        }
+
+        public async Task DiscardAsync()
+        {
+            var count = Drafts.All.Count;
+            Page.StartAction("discard-wiki-text");
+            await AskedAsync();
+            Services.Actions.Confirm();
+            await Wait.UntilAsync(() => Drafts.All.Count == count - 1);
+            await Page.WhenLoadedAsync();
+        }
+
+        public async Task WriteNewAsync(string under, string title, string text)
+        {
+            await NewPageAsync(under, title);
+            Editor.Text = text;
+            await Editor.WhenKeptAsync();
+            Page.StartAction("close-wiki-editor");
+            await Page.WhenLoadedAsync();
+        }
+
+        /// <summary>A picture's name, in the text kept for the page being written, which is closed.</summary>
+        public async Task<string> AddPictureAndCloseAsync()
+        {
+            await Editor.Images.AddAsync([Picture("board.png")]);
+            await Editor.WhenKeptAsync();
+            var name = Editor.Images.Rows.Single().Name;
+            Page.StartAction("close-wiki-editor");
+            await Page.WhenLoadedAsync();
+            return name;
+        }
+
+        public async Task PutElsewhereAsync(string title)
+        {
+            _ = Page.Board.PutElsewhereAsync(new WikiShown(Editor.Place, Editor.Page));
+            ((WikiNewPageForm)(await AskedAsync()).Form!).Title = title;
+            await ConfirmAsync();
         }
 
         public async Task NewPageAsync(string under, string title)

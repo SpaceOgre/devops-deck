@@ -95,7 +95,7 @@ public partial class WikiView : UserControl
 
     private void LeaveSearch()
     {
-        if (Page?.Board is { Selection.Selected: { } row } board && board.Rows.Contains(row))
+        if (Page?.Board is { Selection.Selected: { } row } board && board.RowOf(row.Ref) is not null)
         {
             ListKeyboard.FocusRow(this, row);
         }

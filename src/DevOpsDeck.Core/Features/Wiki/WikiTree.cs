@@ -40,7 +40,8 @@ public static class WikiTree
     }
 
     /// <summary>
-    /// A level with the pages that were written and never saved: last on their own level, and the page above one can be opened.
+    /// A level with the pages that were written and never saved: last on their own level, and the page above one can be opened,
+    /// also when it was never saved itself.
     /// </summary>
     /// <param name="path">The path the level is below.</param>
     /// <param name="level">The level as read, or null.</param>
@@ -48,6 +49,9 @@ public static class WikiTree
     public static IReadOnlyList<WikiPageRef>? WithUnsaved(string path, IReadOnlyList<WikiPageRef>? level, IReadOnlyCollection<string> unsaved)
     {
         ArgumentNullException.ThrowIfNull(unsaved);
+
+        // Below a page that is only here nothing was read, and nothing but such pages can be.
+        level ??= unsaved.Contains(path) ? [] : null;
         if (level is null || unsaved.Count == 0)
         {
             return level;

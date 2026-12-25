@@ -9,7 +9,7 @@ namespace DevOpsDeck.App.Features.Wiki;
 
 /// <summary>
 /// A wiki page being written. Its keys: Ctrl+S saves, Ctrl+B and Ctrl+I format, Ctrl+Shift+P goes between the text and how it
-/// will look where one shows, Esc closes (the text is kept). The text and how it will look stand beside each other in a page of
+/// will look where one shows, Tab and Shift+Tab move selected list lines in and out and leave the box everywhere else, Esc closes (the text is kept). The text and how it will look stand beside each other in a page of
 /// <c>Size.WikiEditor.BothFrom</c>.
 /// </summary>
 public partial class WikiEditorView : UserControl
@@ -94,6 +94,8 @@ public partial class WikiEditorView : UserControl
             (Key.B, KeyModifiers.Control) => Format(MarkdownFormat.Bold),
             (Key.I, KeyModifiers.Control) => Format(MarkdownFormat.Italic),
             (Key.P, KeyModifiers.Control | KeyModifiers.Shift) => Turn(editor),
+            (Key.Tab, KeyModifiers.None) => Indent(isOut: false),
+            (Key.Tab, KeyModifiers.Shift) => Indent(isOut: true),
             _ => false,
         };
     }
@@ -121,7 +123,23 @@ public partial class WikiEditorView : UserControl
         }
 
         var (start, end) = EntryBox.SelectionStart == EntryBox.SelectionEnd ? (EntryBox.CaretIndex, EntryBox.CaretIndex) : (EntryBox.SelectionStart, EntryBox.SelectionEnd);
-        var edit = MarkdownEdits.Apply(format, EntryBox.Text ?? string.Empty, start, end);
+        Make(MarkdownEdits.Apply(format, EntryBox.Text ?? string.Empty, start, end));
+        return true;
+    }
+
+    private bool Indent(bool isOut)
+    {
+        if (!EntryBox.IsFocused || MarkdownEdits.Indent(EntryBox.Text ?? string.Empty, EntryBox.SelectionStart, EntryBox.SelectionEnd, isOut) is not { } edit)
+        {
+            return false;
+        }
+
+        Make(edit);
+        return true;
+    }
+
+    private void Make(TextEdit edit)
+    {
         EntryBox.Focus();
         EntryBox.SelectionStart = edit.Start;
         EntryBox.SelectionEnd = edit.Start + edit.Length;
@@ -129,6 +147,5 @@ public partial class WikiEditorView : UserControl
         EntryBox.CaretIndex = edit.SelectEnd;
         EntryBox.SelectionStart = edit.SelectStart;
         EntryBox.SelectionEnd = edit.SelectEnd;
-        return true;
     }
 }

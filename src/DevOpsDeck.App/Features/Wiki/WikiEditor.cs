@@ -41,7 +41,12 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
     private WikiDraft _draft;
     private WikiDraft? _kept;
     private IReadOnlyList<WikiHeading> _headings = [];
+    private readonly bool _isStarting = true;
     private bool _isRestoring = true;
+
+    // The pictures that could not be read back: the text still has them, and the next time it is opened they may read.
+    private IReadOnlyList<string> _unread = [];
+    private Task _forgetting = Task.CompletedTask;
     private bool _isClosed;
     private int _keeping;
     private TaskCompletionSource _drawNow = new();
@@ -82,6 +87,7 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
             new WikiLinks(connection, place, Page, path => pages.HasPage(place, path)),
             new WikiPictures(connection, place, new DescriptionImages(connection.Http, services.AnonymousHttp, services.Time)));
         Text = draft.Text;
+        _isStarting = false;
         Images.Changed += OnImagesChanged;
         Restored = RestoreAsync();
         Draw(isFirst: true);
@@ -114,6 +120,9 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
 
     /// <summary>The pictures added to it.</summary>
     public TextImages Images { get; }
+
+    /// <summary>The names of pictures kept with the text that could not be read.</summary>
+    internal IReadOnlyList<string> Unread => [.. _unread.Where(n => Text.Contains(n, StringComparison.Ordinal) && Images.Rows.All(r => r.Name != n))];
 
     /// <summary>What its addresses mean, and its pictures, in the preview.</summary>
     public WikiPreview Preview { get; }
@@ -250,7 +259,7 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
             return;
         }
 
-        if (_isRestoring || _isClosed)
+        if (_isStarting || _isClosed)
         {
             return;
         }
@@ -277,12 +286,12 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
     /// <summary>Puts the text on disk, or takes it away when it is the page's own again.</summary>
     private void Keep()
     {
-        if (_isRestoring || _isClosed)
+        if (_isClosed)
         {
             return;
         }
 
-        if (!IsChanged && Images.Rows.Count == 0 && _draft.Sent is null)
+        if (!_isRestoring && !IsChanged && Images.Rows.Count == 0 && _draft.Sent is null)
         {
             _keeping++;
             KeepProblem = null;
@@ -290,13 +299,16 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
             if (_kept is not null)
             {
                 _kept = null;
-                _drafts.Remove(_draft.Page);
+                Kept = _forgetting = _drafts.ForgetAsync(_draft.Page);
             }
 
             return;
         }
 
-        _draft = _draft with { Text = Text, Pictures = [.. Images.Rows.Where(r => r.Address is null).Select(r => r.Name)] };
+        // While its pictures are read back the text has every one it had.
+        var others = _isRestoring ? _draft.Pictures : Unread;
+        List<string> rows = [.. Images.Rows.Where(r => r.Address is null).Select(r => r.Name)];
+        _draft = _draft with { Text = Text, Pictures = [.. rows, .. others.Except(rows)] };
         if (KeepProblem is null && _kept is { } kept && IsSame(kept, _draft))
         {
             return;
@@ -311,6 +323,9 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
 
     private async Task KeepAsync(WikiDraft draft, int number)
     {
+        // What is taken away goes first: it would take this one's pictures with it.
+        await _forgetting;
+
         // A picture first: a text on disk never names one that is not there.
         var problem = await SavePicturesAsync(draft);
         if (number != _keeping)
@@ -352,14 +367,14 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
             var page = _draft.Page;
             var names = _draft.Pictures;
             var kept = await Task.Run(() => names.Select(n => (n, _drafts.ReadPicture(page, n))).ToList());
+            _savedPictures.UnionWith(kept.Where(k => k.Item2 is not null && !_drafts.IsUnwritten(page, k.n)).Select(k => k.n));
             await Images.RestoreAsync([.. kept.Where(k => k.Item2 is not null).Select(k => (k.n, k.Item2!))]);
-            _savedPictures.UnionWith(Images.Rows.Select(r => r.Name).Where(n => !_drafts.IsUnwritten(page, n)));
+            _unread = [.. names.Except(Images.Rows.Select(r => r.Name))];
         }
 
-        var isTypedMeanwhile = Text != _draft.Text;
         _isRestoring = false;
         Images.TextChanged();
-        if (isTypedMeanwhile || Images.Rows.Count > 0)
+        if (Images.Rows.Count > 0)
         {
             Draw(isFirst: false);
         }
@@ -388,14 +403,13 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
     {
         var was = WikiContent.ToType(before);
         List<(int Start, int Length)> ranges = [];
-        var lines = text.Split('\n');
-        var (line, at) = (0, 0);
+        var at = 0;
         foreach (var part in LineMerge.Of(was, WikiContent.ToType(text), was).Parts)
         {
             var start = at;
             foreach (var _ in part.Mine)
             {
-                at += lines[line++].Length + 1;
+                at = NextLine(text, at);
             }
 
             if (part.IsMine && at > start)
@@ -406,6 +420,10 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
 
         return ranges;
     }
+
+    // Where the line after the one at a place starts, however the lines of the box end (a lone CR too); one past the end after the last.
+    private static int NextLine(string text, int at) =>
+        text.AsSpan(at).IndexOfAny('\r', '\n') is >= 0 and var end ? at + end + (text.AsSpan(at + end).StartsWith("\r\n") ? 2 : 1) : text.Length + 1;
 
     /// <summary>The pictures are uploaded: the text names them where they are, on disk too, whatever becomes of the save.</summary>
     internal void TakeAddresses()

@@ -6,6 +6,26 @@ namespace DevOpsDeck.App.Tests.Features.Wiki;
 public sealed class MarkdownEditsTests
 {
     [Test]
+    [Arguments("- one\n- ‹two›", false, "- one\n‹  - two›")]
+    [Arguments("‹- one\n\n  - two›\nx", false, "‹  - one\n\n    - two›\nx")]
+    [Arguments("9. one\n‹10. two›", false, "9. one\n‹    10. two›")]
+    [Arguments("‹- [ ] one›", false, "‹  - [ ] one›")]
+    [Arguments("‹  - one\n    - two›", true, "‹- one\n  - two›")]
+    [Arguments("‹\t- one\n - two›", true, "‹- one\n- two›")]
+    [Arguments("‹- one›", true, "‹- one›")]
+    [Arguments("- one‹›", false, null)]
+    [Arguments("‹- one\ntext›", false, null)]
+    [Arguments("‹text›", true, null)]
+    public async Task Tab_moves_selected_list_lines_alone(string before, bool isOut, string? after)
+    {
+        var (text, start, end) = Read(before);
+
+        var edit = MarkdownEdits.Indent(text, start, end, isOut);
+
+        await Assert.That(edit is null ? null : text.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.With).Insert(edit.SelectEnd, "›").Insert(edit.SelectStart, "‹")).IsEqualTo(after);
+    }
+
+    [Test]
     [Arguments(MarkdownFormat.Bold, "a ‹word› b", "a **‹word›** b")]
     [Arguments(MarkdownFormat.Bold, "a **‹word›** b", "a ‹word› b")]
     [Arguments(MarkdownFormat.Bold, "a ‹**word**› b", "a ‹word› b")]

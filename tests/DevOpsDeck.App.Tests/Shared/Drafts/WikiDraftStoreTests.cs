@@ -223,6 +223,55 @@ public sealed class WikiDraftStoreTests : IDisposable
         await Assert.That(_log.Lines).IsNotEmpty();
     }
 
+    [Test]
+    public async Task Typing_and_looking_never_wait_for_the_disk()
+    {
+        var drafts = Open();
+        drafts.Save(Draft("one"));
+        var other = _page with { Path = "/other" };
+        drafts.Save(Draft("other") with { Page = other });
+        var disk = await HeldDisk.OfAsync(drafts);
+
+        var typed = Task.Run(() =>
+        {
+            var kept = drafts.KeepAsync(Draft("two"));
+            var gone = drafts.ForgetAsync(other);
+            return (kept, gone, All: drafts.All.Count, drafts.Find(_page)!.Text, drafts.Problem, IsHeld: drafts.IsUnwritten(_page, "a.png") || drafts.IsUnwritten(other));
+        });
+        var opened = Task.Run(() => (Opening: drafts.OpenAsync(_page), 0));
+        try
+        {
+            await Wait.UntilAsync(() => typed.IsCompleted && opened.IsCompleted);
+        }
+        finally
+        {
+            await disk.ReleaseAsync();
+        }
+
+        var (keeping, forgetting, count, text, problem, isHeld) = await typed;
+        await Assert.That((count, text, problem, isHeld)).IsEqualTo((1, "two", null, false));
+        await Assert.That(await keeping && await forgetting).IsTrue();
+        using var held = await (await opened).Opening;
+        await Assert.That(held).IsNotNull();
+        await Assert.That(Open().All.Single().Text).IsEqualTo("two");
+    }
+
+    [Test]
+    public async Task Every_file_that_is_wrong_is_said_with_where_it_is()
+    {
+        var other = _page with { Path = "/other" };
+        Open().Save(Draft("mine"));
+        await File.WriteAllTextAsync(File_(), """{"version":99,"draft":{}}""");
+        var newer = File_();
+        Open().Save(Draft("other") with { Page = other });
+        await File.WriteAllTextAsync(Directory.GetFiles(_folder.Path, "*.json", SearchOption.AllDirectories).Single(f => f != newer), "{ broken");
+
+        var problem = Open().Problem!;
+
+        await Assert.That(problem.Split('\n').Length).IsEqualTo(2);
+        await Assert.That(problem).Contains(newer).And.Contains(".unreadable-");
+    }
+
     private ConnectionWikiDrafts Open() => new WikiDraftStore(_folder.Path, new FakeTimeProvider(), _log).For(Organisation);
 
     private string File_() => Directory.GetFiles(_folder.Path, "*.json", SearchOption.AllDirectories).Single();

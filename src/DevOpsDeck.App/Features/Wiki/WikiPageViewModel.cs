@@ -31,6 +31,18 @@ public interface IWikiPageHost
     /// <summary>Whether <paramref name="place"/> can be written in from here.</summary>
     ActionAvailability CanWrite(WikiPlace place);
 
+    /// <summary>Whether <paramref name="page"/> can be opened to be written in: also one that can not, while a text of it is kept here.</summary>
+    ActionAvailability CanEdit(WikiShown page);
+
+    /// <summary>Whether the project still shows that wiki on that branch.</summary>
+    bool IsListed(WikiPlace place);
+
+    /// <summary>Whether a text kept here can be put on another page from here (<see cref="PutElsewhereAsync"/>).</summary>
+    bool OffersElsewhere { get; }
+
+    /// <summary>Asks which other page the text kept for <paramref name="page"/> is to be put on.</summary>
+    Task PutElsewhereAsync(WikiShown page);
+
     /// <summary>Opens the page to be written in, on the Wiki page.</summary>
     Task EditAsync(WikiShown page);
 
@@ -72,7 +84,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         _bound = new BoundActions<WikiShown>(services.Actions, () => Shown, connection: () => _host.Connection);
 
         // These two show their own dialogs, and say themselves what goes wrong.
-        EditAction = _bound.Add(WikiActions.Edit, page => host.CanWrite(page.Place), async page =>
+        EditAction = _bound.Add(WikiActions.Edit, host.CanEdit, async page =>
         {
             await host.EditAsync(page);
             return null;
@@ -86,6 +98,14 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
             WikiActions.Discard,
             _ => Draft is null ? ActionAvailability.Unavailable("There is no text of yours here that is not saved.") : ActionAvailability.Available,
             page => WikiEditing.Discard(_drafts, WikiEditing.KeyOf(host.Connection, page.Place, page.Page.Path)));
+        PutElsewhereAction = _bound.Add(
+            WikiActions.PutElsewhere,
+            _ => Draft is null || !host.OffersElsewhere ? ActionAvailability.Unavailable("There is no text of yours here that is not saved.") : ActionAvailability.Available,
+            async page =>
+            {
+                await host.PutElsewhereAsync(page);
+                return null;
+            });
         RearrangeAction = _bound.Add(WikiActions.Rearrange, null, page => WikiActions.OpenPage(_host.Connection, page, _services.Launcher) with { Name = WikiActions.Rearrange.Name });
         OpenAction = _bound.Add(WikiActions.Open, null, page => WikiActions.OpenPage(_host.Connection, page, _services.Launcher));
         CopyLinkAction = _bound.Add(WikiActions.CopyLink, null, page => WikiActions.CopyPageLink(_host.Connection, page, _services.Clipboard));
@@ -109,7 +129,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     /// <summary>The page the pane is about, also while it is read; null: none.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPage), nameof(Title), nameof(Above), nameof(Where), nameof(More), nameof(WebAddress), nameof(UnsavedTitle), nameof(UnsavedDetail), nameof(CanDiscard))]
+    [NotifyPropertyChangedFor(nameof(HasPage), nameof(Title), nameof(Above), nameof(Where), nameof(More), nameof(WebAddress), nameof(UnsavedTitle), nameof(UnsavedDetail), nameof(IsHomeless))]
     public partial WikiShown? Shown { get; private set; }
 
     /// <summary>The page as read; null until then.</summary>
@@ -167,6 +187,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     public IReadOnlyList<MenuEntry> More => Shown is null ? [] :
     [
         MenuEntry.For(CopyPathAction),
+        .. Draft is null || !_host.OffersElsewhere ? Array.Empty<MenuEntry>() : [MenuEntry.For(PutElsewhereAction)],
         .. Draft is null ? Array.Empty<MenuEntry>() : [MenuEntry.For(DiscardAction)],
         MenuEntry.For(RearrangeAction) with { StartsGroup = true },
         MenuEntry.For(OpenAction),
@@ -179,11 +200,22 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     private bool IsOnlyHere => Draft is { IsNew: true } && Shown is { } shown && _pages.HasPage(shown.Place, shown.Page.Path) != true;
 
     /// <summary>Said over the page while a text of it is not saved; null: none.</summary>
-    public string? UnsavedTitle => Draft is null ? null : IsOnlyHere ? "This page is not in the wiki yet" : "You have changes here that are not saved";
+    public string? UnsavedTitle => Draft is null ? null
+        : IsLost ? "The wiki of this text is not shown any more"
+        : IsOnlyHere ? "This page is not in the wiki yet"
+        : IsGone ? "Your text is of a page that is no longer in the wiki"
+        : "You have changes here that are not saved";
 
-    public string? UnsavedDetail => Draft is null ? null : "They are kept on this computer only. Edit goes on with them.";
+    public string? UnsavedDetail => Draft is null ? null
+        : IsLost || IsGone ? "It is kept on this computer only. Edit opens it."
+        : "They are kept on this computer only. Edit goes on with them.";
 
-    public bool CanDiscard => Draft is not null;
+    /// <summary>Whether there is a text here whose page is not in the wiki: it may go on another.</summary>
+    public bool IsHomeless => Draft is not null && _host.OffersElsewhere && (IsLost || IsOnlyHere || IsGone);
+
+    private bool IsLost => Shown is { } shown && !_host.IsListed(shown.Place);
+
+    private bool IsGone => PageLoad.FailureKind == AdoErrorKind.NotFound;
 
     public IMarkdownMentions Mentions => _mentions;
 
@@ -205,6 +237,9 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     /// <summary>Deletes the text kept here.</summary>
     public BoundAction DiscardAction { get; }
+
+    /// <summary>Puts the text kept here on another page.</summary>
+    public BoundAction PutElsewhereAction { get; }
 
     /// <summary>The browser, for what the app does not do.</summary>
     public BoundAction RearrangeAction { get; }
@@ -259,11 +294,13 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     /// <summary>Whether it can be written in may be another than before.</summary>
     internal void RefreshActions() => _bound.Refresh();
 
-    private void OnDraftsChanged(object? sender, EventArgs e)
+    private void OnDraftsChanged(object? sender, EventArgs e) => TellText();
+
+    private void TellText()
     {
         OnPropertyChanged(nameof(UnsavedTitle));
         OnPropertyChanged(nameof(UnsavedDetail));
-        OnPropertyChanged(nameof(CanDiscard));
+        OnPropertyChanged(nameof(IsHomeless));
         OnPropertyChanged(nameof(More));
         _bound.Refresh();
     }
@@ -386,7 +423,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     private void Load(bool again)
     {
-        if (IsOnlyHere)
+        if (IsOnlyHere || IsLost)
         {
             return;
         }
@@ -423,6 +460,8 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
                 {
                     ShowText(place, old!, oldText);
                 }
+
+                TellText();
             });
     }
 
