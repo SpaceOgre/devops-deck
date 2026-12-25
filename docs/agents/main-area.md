@@ -38,7 +38,7 @@ page's selection is the side pane (`SideKeyMap.IsSelection`), with the page's ow
 `ListKeyboard`). A page asks `PaneFocus.IsDetailFocused` for its own detail pane as before: it is true beside too.
 `IsMainFocused` is the item. Esc and Shift+Z in it go
 back one step (a held Esc too, wherever the focus went: `KeyRepeat.Spend`), Ctrl+W goes back and closes it, h and
-Ctrl+B are refused with the reason. A full-page diff gives the focus to the pane it is in, the selection's too
+Ctrl+B are refused with the reason, as are Alt+1 to Alt+5 (Ctrl+1 to Ctrl+3 are left alone). A full-page diff gives the focus to the pane it is in, the selection's too
 (`PaneFocus.WindowPaneOf`). No kind maps Shift+Z
 (`PaneKeysTests`); Z alone stays the full-page diff, and a text box keeps both. While an item
 has the main area the window shows the one footer under all the panes (`MainFooter`), and the page's takes no room

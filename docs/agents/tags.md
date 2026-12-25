@@ -41,8 +41,8 @@ with a "v" in the code.
 
 **Ways in to any tag** (`new-tag`, no key: it may start a deployment):
 
-- **New tag…** in the palette, on every page and without a profile. With more projects each other one has its own, "New tag in
-  Billing Engine…": a tag is sent with its project's connection, so the project is chosen before the dialog.
+- **New tag…** in the palette, on every page and without a profile. With several projects each has its own, "New tag in
+  Billing Engine…", the one shown first: a tag is sent with its project's connection, so the project is chosen before the dialog.
 - **New tag…** in More on a run: its repository, branch and commit. Off, with the reason, for a run of a pull request (its
   commit is on no branch) and for one whose code is not in Azure Repos. A run of a tag starts on the default branch.
 - **New tag…** in More on a completed pull request: its merge commit on the branch it was completed into.

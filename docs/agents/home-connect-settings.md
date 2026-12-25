@@ -183,7 +183,7 @@ this computer, and leaving. Opening the page sends nothing.
   person's token (by id, or by name for a connection saved without one) says whose it is and needs a second press; the
   stored lists, which are the first person's, are then cleared and read again. The typed token is in the dialog's masked field only, and emptied when it closes. Afterwards what the new token can do is checked by itself.
 - **What it can do**: see below.
-- **Stored on this computer**: **Clear stored lists** (`Features/Settings/ClearCache.cs`, also the palette's "Settings: clear stored lists" while
+- **Stored on this computer**: **Clear stored lists** (`Features/Settings/ClearCache.cs`, of every project, each named, also the palette's "Settings: clear stored lists" while
   connected; `--action clear-cache` shows its dialog), not destructive: the dialog names what goes (this connection's
   stored lists, profile pictures and which runs were hidden) and what stays (the token, the
   connection, the settings), and `Send` is `ConnectionService.ClearCachedDataAsync` with `IAvatarSource.ClearAsync`: it

@@ -2,7 +2,7 @@
 
 How a connection is built so that it can hold more than one project of an organisation, and what every change must do to
 keep two projects apart. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. The app holds up to four: [My work](home-connect-settings.md#my-work-with-several-projects) and the notifications
-cover all of them, the other pages [one at a time](#the-project-a-page-shows) (the Wiki page still the first). Another is added in [Settings › Connection](home-connect-settings.md#the-list-of-projects) or from the notice of a [link to one of its items](#a-link-to-a-project-that-is-not-chosen); `fixtures/two-projects` has two.
+cover all of them, the other pages [one at a time](#the-project-a-page-shows). Another is added in [Settings › Connection](home-connect-settings.md#the-list-of-projects) or from the notice of a [link to one of its items](#a-link-to-a-project-that-is-not-chosen); `fixtures/two-projects` has two.
 
 ## The two objects
 
@@ -72,24 +72,31 @@ now, null once the app no longer works with it.
 
 ## The project a page shows
 
-Every page but My work, Settings and the Wiki shows one project at a time (`PageDefinition.IsOfOneProject`):
+Every page but My work and Settings shows one project at a time (`PageDefinition.IsOfOneProject`):
 
 - **A new one** sets that, takes `RequireConnection()`, gives its `Projects` and has a `ProjectRow` under its toolbar.
 - **The row** is My work's (`ProjectRow`, a `CountPill` each), bound to the window's one `ProjectSwitch`,
   without All, so Alt+2 is the first project on every page. Alt+1 changes nothing and the footer says which keys choose. The
   palette has "Show Billing Engine" for each, and `--action only-project:1|2|3|4`, or an id, works on every page with the row. With
-  one project there is no row, key or command, and nothing is saved.
-- **Which one** is `AppServices.Shown` (`ShownProject`), saved as `shownProject`, null for the first. It is one for all these
-  pages. Choosing one project on My work sets it; choosing on another page does not narrow My work. A project removed is forgotten.
+  one project there is no row, key or command, and nothing is saved. The keys go to the new list's selected row from any pane, also
+  the side pane; over an item in the main area they do nothing and say why. The footer names them once, first to give way.
+- **Which one** is `AppServices.Shown` (`ShownProject`), one for all these pages, saved as `shownProject` by its own id while there
+  are several: another first project leaves it. Null is "nothing chosen yet": the first. A project removed is forgotten. My work's
+  row narrows My work alone.
 - **The place in each project** is its page's view model: `OpenPages` keeps one per page and project while the app runs, with its
-  view, filters, selection and what is typed. After a restart only the project is remembered, beside the choices saved for all
-  (the view, the scope). A change of the project's connection drops its pages, as with one project.
+  view, filters, selection and what is typed. After a restart only the project is remembered. What is saved for all
+  projects (a view, the scope, the days, the saved pull request views) a kept page takes over as it is shown
+  (`IPageLifecycle.OnShowing`); only the pull request view chosen stays each project's own, as its filters do. A change of the project's connection drops its pages, as with one project.
 - **What a kept page costs**: it is read as seldom as any page left, about 5 requests a minute for a project whose pages were all
   opened, and nothing for one not opened (`ProjectPagesTests`).
-- **A page the project has no use for** (no section in its profile, or refused by Azure DevOps there) is off the rail while that
-  project is shown. Choosing the project on such a page opens its start page, and the footer says why (`PageDefinition.WhyNotFor`).
+- **The rail is steady**: it has every page that any of the projects has, whichever is shown (`FeatureRegistry.AvailablePages`), and
+  so have "Go to", `go:` and `--view`. A page the project shown does not have (no section in its profile, or refused by Azure
+  DevOps there) opens for the first project that has it, and the row says which (`ProjectPages.Bring`). Choosing in the row a
+  project without the page opens its start page, and the footer says why (`PageDefinition.WhyNotFor`), as at a start whose
+  "Start on" page it lacks. The app's own changes of page never change the project.
+- **A project that shows only what needs me** is in the row and its pages open as any other's; none of them is read before that.
 - **The side pane's tabs** stay: each has its own project.
-- **"Show in …", a notification's summary and a kept plan** open the page for their own project (`NavigateTo(page, project)`).
+- **"Show in …", a notification's summary, a kept plan and Edit on a wiki page beside** open the page for their own project (`NavigateTo(page, project)`).
 - **A plan** (`PlanStore`) is one per project; what asks before it is lost names the project.
 
 `ProjectPagesTests` has the rules, `ProjectWritesTests` every kind of write sent while another project is shown, both over
@@ -103,11 +110,16 @@ Every page but My work, Settings and the Wiki shows one project at a time (`Page
   `ItemProjectSourceTests` finds one made without.
 - **Opening one**: `FeatureContext.For` gives the item's own connection (`ConnectionService.Of`), or nothing when its project is
   gone: then the footer says so. Never fall back to the first project, where the same number may be another item.
+- **A number typed in the palette** is looked for in the project shown, then, when it is not there, in the others
+  (`PaletteItems.PeekAsync`: at most one read more for each). The row names the project, and the item opens with that project's
+  connection. One of a project the app does not work with opens read-only, with the reason.
+- **A palette command that means one project** names it when there are several: "New tag in Billing Engine…", the one shown first.
 - **An address** (`ItemAddresses.Parse` with the connection of where it stands) is an item only on the organisation's own host
   and of a project the app works with, by name or id. Any other goes to the browser as before. `ActiveConnection.Beside` is
   the other project by name or id.
 - **A write names its project** (`ActionRequest.Connection`, from `BoundActions` or `ActionRequest.On`) and is made with that
-  connection's clients. The pipeline refuses it, and its Undo, once the project is removed; another first project meanwhile
+  connection's clients. While there are several, the pipeline refuses one that
+  names none (`WriteWithoutProject`). It refuses any, and its Undo, once the project is removed; another first project meanwhile
   changes nothing. It does not compare the request's address with the project: that they agree comes from the connection both
   are made with (`SecondProjectItemsTests`, `SecondProjectTests`). `TokenAccess` keeps what was seen for
   that project. A work item is written by its number alone, which is the organisation's: its address names no project.
@@ -158,8 +170,8 @@ project's rules. The notice then says where it is and offers **Add this project*
   still sent when the project is removed meanwhile.
 - **What an action opens afterwards** (the run it started) names its project by `ActiveConnection.ProjectId`, never by
   `ItemProject`: another project may have become the first since. Opening accepts the first project's id too.
-- **Still for the first project only**: the Wiki page, a number typed and the search in the palette, and the profile editor in
-  Settings. The choices saved per page (view, scope) are one for all projects.
+- **Still for the first project only**: the search in the palette, and the profile editor in
+  Settings, whose commands name it.
 
 ## The load of several projects
 

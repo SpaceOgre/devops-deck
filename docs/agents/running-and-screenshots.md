@@ -120,7 +120,7 @@ the other team's set: a connection and answers of its own come before that set's
 `fixtures/two-projects` is the default set with that team's project as a second one ([its projects](projects.md)):
 `"moreProjects"` names the folder of each (`"from"`), whose connection is the project. Of its answers only its own are
 taken, before the set's: under its name or id, and batch reads of work items whose first number starts as `"workItems"` says.
-Every page but the Wiki has the [row that chooses the project](projects.md#the-project-a-page-shows).
+Every page but Settings has the [row that chooses the project](projects.md#the-project-a-page-shows).
 
 `fixtures/runs-on-their-way` (`make_runs_on_their_way.py`) is the default set with four unfinished runs of a build-and-deploy
 pipeline that the app did not start: a CI build and a pull request's, which go nowhere, one just queued with an empty

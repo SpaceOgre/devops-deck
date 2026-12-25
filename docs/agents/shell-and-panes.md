@@ -641,7 +641,7 @@ and `IsSideHidden`, `PaneLayout.Compute`'s two hidden flags):
 - **One footer** (`PaneFooter`, a `ContentControl` across the page's whole width under its panes; its content is the
   kind's keys): the chip, then the focused pane's keys as in the table, Ctrl+B and Ctrl+Alt+B (named "hide list" or
   "show list"), and Ctrl+K at the right. It lays its hints out with `PriorityRowPanel`; they give way in this order
-  (`PaneFooterGiveWay`): hide side, hide list, Shift+Enter browser, O open, the kind's keys, Ctrl+W, Ctrl+Tab, `/`
+  (`PaneFooterGiveWay`): the projects' keys, hide side, hide list, Shift+Enter browser, O open, the kind's keys, Ctrl+W, Ctrl+Tab, `/`
   filter, Enter, Ctrl+K, then show side and show list (a hidden pane's way back stays long), J K, Esc; the chip trims to
   `Size.FooterChip.Min` and never goes. `HidePanesWindowTests` checks the six pane pages (home, Pull requests, Sprints, Releases, Pipelines, Deployments) at 900 and 1440 px in each pane:
   one footer, a chip, no hint over another or out of the footer, and no pane over the footer. It used to sit in the list
@@ -763,7 +763,7 @@ see [Work items](work-items-sprints.md#work-items)). What it shows, above the co
   the connected project (`{project}`, also a work item's type states). A link to **another organisation or
   any other host** (a look-alike, `http`, another port, user info): "Not this connection's organisation: Enter opens it
   in the browser", decided by `AdoOrganization.Owns` (not widened); nothing is ever requested for it.
-- **An id**: `#123` a work item, `!123` a pull request, `123` both (two results, the work item first), `run 123`
+- **An id** ([with several projects](projects.md#items-links-and-writes)): `#123` a work item, `!123` a pull request, `123` both (two results, the work item first), `run 123`
   (`run #123`, `run:123`) a pipeline run by its build id. A run by its build number text (`20261214.1`) is left out: the
   app has no read of a run by build number (`builds?buildNumber=` would be a new kind of request). Ids follow the
   mentions' rule (`ItemAddresses.IdOf`: 1 to 9 digits, above 0). Any other text only filters the commands.
@@ -778,7 +778,7 @@ see [Work items](work-items-sprints.md#work-items)). What it shows, above the co
   connection does not know it, as every work item read asks), **run 1** (`builds?buildIds={id}`). A bare number reads
   both kinds (2 to 4). A keystroke before the pause stops the wait, so typing `!4760` reads once; an item read while the
   palette is open shows its answer again with no request (until the palette closes); closing stops a wait or a read in
-  progress. Nothing blocks typing or the commands below. Enter then costs the kind's normal open (see the table of **Items by id**:
+  progress. Enter then costs the kind's normal open (see the table of **Items by id**:
   the tab reads the item again by id, or takes a list's row). `PaletteTextModeTests` checks the counts and the pause.
 - **Enter** opens the item beside (`INavigator.OpenBeside`, exactly as a link in a pane: the selection's own item
   focuses the detail pane, an open item shows its tab, the ninth closes the oldest) and closes the palette; on a browser
