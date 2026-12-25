@@ -1,6 +1,6 @@
 # Writing on the phone
 
-What may leave the phone app, and how it sends the four things it writes: a comment on a work item, a comment on a pull
+What may leave the phone app, and how it sends the five things it writes: a comment on a work item and an image for it, a comment on a pull
 request itself, the state of a work item, and the answer to an approval that waits for me. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
 this step takes its place there.
 
@@ -17,15 +17,15 @@ Three locks, each enough alone:
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
    not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
    commits and the work items linked to them: their question does not fit in an address). Its `_notRequests` are the methods that send nothing.
-   **`PhoneWrites.All` is the list of writes**, apart: four lines, each with its method, path, whole query, form and what its body may
-   say. The same tests fail for a fifth line, for a write that is called and has no line, and for a write or its permit
+   **`PhoneWrites.All` is the list of writes**, apart: five lines, each with its method, path, whole query, form and what its body may
+   say. The same tests fail for a sixth line, for a write that is called and has no line, and for a write or its permit
    named anywhere but in `SendStep`.
 3. **Nothing else leaves the phone.** `RequestGuard` is the outermost part of the only `HttpClient`. A request that is
    not in the list of reads, by host, method and path, or that has a header naming another method, is refused before it is sent. On
    the search host only the listed searches of the connected project pass, with the desktop's own check (`IsSearch`).
    **A write passes only when both hold**: it is one of `PhoneWrites.All`, in the connected project, with exactly that query and
    a body that says that and nothing more (a file, a line or an answer to a comment is another property, so refused; a change of an item is the test of `/rev`
-   and `/fields/System.State`, those two and in that order, so no other field and none without the test; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`); and
+   and `/fields/System.State`, those two and in that order, so no other field and none without the test; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`; an image is [the one body that is not JSON](#images)); and
    `SendStep` has just allowed exactly this method, address and body (`WritePermit`). A permit is for one try: any write that is
    tried uses it up, also a refused one; a GET is none, and takes nothing from it. A client that only checks a token has no permit at all.
    The address of a change of an item has no project, as Azure DevOps wants it: the client reads which one the item is in first (`WorkItemsClient.UpdateAsync`), and sends nothing to another's.
@@ -152,7 +152,7 @@ second version of one here. One for others stays in the browser, as does everyth
 - **Who is told**: the line under the box names everybody whom the text that is sent mentions (`MarkdownMentions.FindPeople`), pasted ones too; one whose
   name is not known is "a person the app does not know". It stands before "Send again" too.
 - **`CommentScreen`** holds what the comment is on, never the text. The box stays where it is under a preview, so its cursor and place stay.
-- **The preview** is the app's `MarkdownView` with [its rules](markdown.md#markdown) and **asks for nothing**: a picture is a place, and a person or
+- **The preview** is the app's `MarkdownView` with [its rules](markdown.md#markdown) and **asks for nothing**: a picture is [from the phone](#images) or a place, and a person or
   item has a name only when the item's page knew it already.
 - **The keyboard** is asked to learn nothing (`Ui.Prose`; Android's "no personalised learning"), as in the
   search: a comment has names and plans of work in it, which must not come back as a suggestion in another app. It may still
@@ -181,9 +181,46 @@ second version of one here. One for others stays in the browser, as does everyth
   On a screen lower than `Sizes.Short` (on its side over a keyboard) all above the box is hidden while the list is open. Back closes the keyboard (Android's own), then the list, then the screen.
 - A half-typed word of the keyboard is in the box already, so it is matched, and replaced whole.
 
+## Images
+
+A comment on a **work item** can have images; one on a pull request stays text, because its file needs Code: Read & write. The rules are those of
+[Images in texts](images.md#what-must-stay-true), by the same classes of Core. What is the phone's own:
+
+- **Choosing** is Android's picker (`MainActivity.ChooseImage`): the app gets that one image, sees no other and needs no permission. There is no camera. The picker is another
+  app, so the answer waits for the lock (`PhoneApp.ChooseImage`), and goes nowhere when the comment was closed meanwhile.
+- **Reading it** (`ImageRead`) can take long, as a photo may be only in the cloud. "Making the image ready" is there from the picker's OK, and until it is done the comment cannot be sent. Cancel leaves the text as it
+  was; after 60 seconds it ends with words. Another one that is chosen meanwhile comes after it.
+- **Making it ready** (`PreparePhoto`): first what is in the file about itself goes, the place and the camera ([what goes](images.md#what-is-taken-out-of-a-file)). Then one whose **shorter** side is over 1,920 px is made smaller
+  (a photo becomes 2,560 x 1,920, a long screenshot stays readable), and one that is stored lying is turned (Android does not turn a PNG, so the app does), by Android's decoder, which makes it smaller while it reads (`PhotoScaler`: a photo of 50 megapixels is never whole
+  in memory). What that gives is checked and cleaned again. The row says "made smaller" when it has fewer pixels.
+- **HEIC and AVIF**, which a text cannot hold, are decoded by the phone and saved as a JPEG: nothing of the file itself goes on.
+- **Its size**: a file of up to 60 MB is read, and what is sent is at most 20 MB. A larger one is saved anew, as a JPEG when nothing in it can be seen through. One that moves, is still too large or cannot be read is refused in words.
+- **Stored before it is in the text** (`KeptTexts.StoreImage`), so a full phone is said when it is added, and leaving the app has no image to write.
+- **It leaves the list** by its own cross or with the comment, never because the text is empty: a text without words keeps its images, and each says that it is not in the text.
+- **The text** gets `![name](name.png)` on a line of its own at the cursor. The picker gives a photo's number for its name, so it is called `image-1`. Its row says its size and what becomes of it, and its cross takes both out. An undo of a keyboard brings back
+  the line only, and then the screen says that no picture shows there.
+- **The preview** shows it from the phone (`CommentPictures`); any other picture is a place, and nothing is asked for.
+- **Sending** (`CommentPage.UploadImagesAsync`): one tap sends the images that the text shows, one after the other, and then the text. Each is a write of its own with its own permit. The guard asks of
+  the bytes themselves: one of the four formats, at most 20 MB, already without anything about itself (`ImageMetadata.Remove` changes nothing), and a name that ends as what it is.
+- **Never twice.** One counts as there only with the organisation's own address for exactly this file (`AttachmentAddress`). That is stored at once, so neither the next try nor the next start sends it again, also when the comment
+  itself did not go. "It may have been sent" is said of the comment alone, and an upload never makes it so.
+- **The first that does not go through ends it**: nothing more is sent, and text and images stay. Before an upload it is stored that the answer is not known, so an app that is stopped in between says that.
+
+- **A send that was begun goes on after a lock** or while the app is left, as long as Android lets it run: the person tapped Comment before that. It ends as any other, and the lock covers how.
+
+| Answer to an upload | Its row says | Then |
+|---|---|---|
+| An address of this file | "in Azure DevOps already" | The next image, or the text |
+| A success without one | "Uploaded, but it cannot be shown in the text" | It has to be removed first |
+| Refused, or no connection | "Not uploaded", and why under "Not sent" | The next try sends it |
+| No clear answer | "No clear answer, so it may not be uploaded" | The next try sends it, and can leave a copy that no text shows |
+
+They are kept as [the text](#kept-texts) is, each in an encrypted file of its own in `comments-images` (`KeptImageFiles`), since the text is written again at every change. They go when they are sent or removed. All of them together
+take at most 50 MB.
+
 ## Kept texts
 
-`KeptTexts` keeps what was begun, one text for each item (an approval has one for each answer) with [the people chosen in it](#suggesting-while-typing), until it is sent or emptied.
+`KeptTexts` keeps what was begun, one text for each item (an approval has one for each answer) with [the people chosen in it](#suggesting-while-typing), until it is sent, or emptied and without images.
 
 - One file, `comments`, in `NoBackupFilesDir`, encrypted as the token is (`EncryptedFile`) with two keys of its own (`devopsdeck-comments-a`, `-b`).
 - Written 2 seconds after a change, at once when the app is left, and **before a comment is sent**, with the mark that it may have been: when Android
@@ -195,9 +232,9 @@ second version of one here. One for others stays in the browser, as does everyth
 
 ## The permissions
 
-**Work Items: Read & write** (for a comment and for a state), **Pull Request Threads: Read & write** and **Pipeline Resources: Use** (for an answer to an approval) (`WriteScopes`), all optional: without them everything else works. Never
+**Work Items: Read & write** (for a comment with its images and for a state), **Pull Request Threads: Read & write** and **Pipeline Resources: Use** (for an answer to an approval) (`WriteScopes`), all optional: without them everything else works. Never
 Code: Read & write, which would let the token push, nor Build: Read & execute, which would let it start any pipeline. The token step and Settings name them. The app cannot see whether a
 token has them and never says so; it learns it when a write is refused, and forgets it again.
 
-**What it rests on.** Documented (REST 7.1 and 7.2, read 2026-12-24): `vso.work_write` for a comment on a work item and for its state, `vso.threads_full` for a new
+**What it rests on.** Documented (REST 7.1 and 7.2, read 2026-12-24): `vso.work_write` for a comment on a work item, an image for it and its state, `vso.threads_full` for a new
 thread. For an approval two scopes are named, and not whether one is enough ([quirks.md](quirks.md)). **Never tried on a real Azure DevOps**, nor with a token that has only these. That includes what Azure DevOps answers when the test of `/rev` fails ([quirks.md](quirks.md)).

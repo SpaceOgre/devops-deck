@@ -28,6 +28,9 @@ internal sealed class Wire
 
     internal List<string> Written => _written;
 
+    /// <summary>The images that were sent, as they left.</summary>
+    internal List<byte[]> Uploaded { get; } = [];
+
     internal List<string> Read => _read;
 
     /// <summary>The first write has come.</summary>
@@ -52,6 +55,8 @@ internal sealed class Wire
         return answer;
     }
 
+    private static bool IsUpload(string path) => path.Contains("/attachments?", StringComparison.Ordinal);
+
     internal HttpMessageHandler Around(HttpMessageHandler inner) => new Handler(this, inner);
 
     private sealed class Handler(Wire wire, HttpMessageHandler inner) : DelegatingHandler(inner)
@@ -60,9 +65,15 @@ internal sealed class Wire
         {
             var path = request.RequestUri!.PathAndQuery;
             if (request.Method == HttpMethod.Patch
-                || request.Method == HttpMethod.Post && (path.Contains("/comments?", StringComparison.Ordinal) || path.Contains("/threads?", StringComparison.Ordinal)))
+                || request.Method == HttpMethod.Post && (path.Contains("/comments?", StringComparison.Ordinal) || path.Contains("/threads?", StringComparison.Ordinal) || IsUpload(path)))
             {
-                var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+                var bytes = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
+                var body = IsUpload(path) ? $"{bytes.Length} bytes" : Encoding.UTF8.GetString(bytes);
+                if (IsUpload(path))
+                {
+                    wire.Uploaded.Add(bytes);
+                }
+
                 wire._written.Add($"{request.Method} {path} {body}");
                 _ = wire._arrived.TrySetResult();
                 await wire.Until.WaitAsync(cancellationToken);

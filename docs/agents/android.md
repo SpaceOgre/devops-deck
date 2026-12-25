@@ -62,7 +62,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
 
 ## What it may send
 
-Reads that are in a list, and four writes: a comment on a work item, one on a pull request itself, the state of a work item, and the answer to an approval of mine. The three locks that keep it
+Reads that are in a list, and five writes: a comment on a work item, an image for it, a comment on a pull request itself, the state of a work item, and the answer to an approval of mine. The three locks that keep it
 so, the step that sends, and the kept texts: [Writing on the phone](android-writing.md). Read it before you add a request.
 
 ## What a screen reads
@@ -96,7 +96,7 @@ Measured on the fixtures. Only what is on the screen is read; nothing in the bac
 | The branches | 1 | The chooser is opened, by the same rule |
 | Code from another app's link | 1: the repositories, when they were not read yet or are due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
-| Writing a comment | What its item needs, when that is not there or due. The preview and [typing](android-writing.md#suggesting-while-typing): none, but 1 at the first `@` of a run. [Sending](android-writing.md#the-send-step): the write (and before one on a work item 1 read of its project), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
+| Writing a comment | What its item needs, when that is not there or due. The preview and [typing](android-writing.md#suggesting-while-typing): none, but 1 at the first `@` of a run. [Sending](android-writing.md#the-send-step): the write (on a work item 1 read of its project first; both for each [image](android-writing.md#images)), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
 | Changing a state | 1 read of its project and [the change](android-writing.md#the-state-of-a-work-item), then the item: 2 | A state, its question or Undo is tapped |
 | Pictures of people | 1 for each person, once in a run; 3 at a time | When their row is drawn |
 | Pictures in a text | 1 each, only from the organisation's own host; others: a placeholder | When drawn |
@@ -390,7 +390,7 @@ need no button (pull down).
   It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.
 - **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not
   known yet (`CodeLinkScreen`, `WikiLinkScreen`), is in memory only.
-- **The comments you began and did not send**, encrypted ([Kept texts](android-writing.md#kept-texts)). Never where the lists are off.
+- **The comments you began and did not send**, with their images, encrypted ([Kept texts](android-writing.md#kept-texts)). Never where the lists are off.
 - **A change of a state without an answer** (the item's number and the state), encrypted, until it is known. Never where the lists are off.
 - **Nothing else**: descriptions, read comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,
   work item, folder, file or run closes; search text goes with the search.

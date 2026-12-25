@@ -1,35 +1,55 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.Phone.Requests;
 
+/// <summary>A body of JSON.</summary>
+/// <param name="Is">Whether it says this and nothing more.</param>
+public sealed record JsonBody(Func<JsonElement, bool> Is);
+
+/// <summary>
+/// A body that is one image as <see cref="ImageMetadata.Remove"/> leaves it: with a place or a camera in it, it does not go. Its
+/// name is <see cref="PhoneWrites.ImageName"/> in the query, and ends as what it is.
+/// </summary>
+public sealed record ImageBody;
+
+/// <summary>What the body of a write is.</summary>
+public union PhoneWriteBody(JsonBody, ImageBody);
+
 /// <summary>One write the phone app can send.</summary>
 /// <param name="Request">The client method that sends it, its method and its path. Where that begins with a name, it is the connected project's.</param>
-/// <param name="Query">The whole query, without its question mark: nothing in it is variable.</param>
+/// <param name="Query">The whole query, without its question mark: nothing in it is variable but an image's name.</param>
 /// <param name="MediaType">What its body says it is.</param>
-/// <param name="IsBody">Whether a body says this and nothing more.</param>
-public sealed record PhoneWrite(PhoneRequest Request, string Query, string MediaType, Func<JsonElement, bool> IsBody);
+/// <param name="Body">What its body may be.</param>
+public sealed record PhoneWrite(PhoneRequest Request, string Query, string MediaType, PhoneWriteBody Body);
 
 /// <summary>
 /// Every write the phone app can send, apart from the reads (<see cref="PhoneRequests"/>). A line here lets nothing out by
 /// itself: <see cref="RequestGuard"/> sends a write only when it is one of these and <see cref="Writing.SendStep"/> has just
 /// allowed exactly that request (<see cref="WritePermit"/>).
 /// </summary>
-public static class PhoneWrites
+public static partial class PhoneWrites
 {
+    /// <summary>Where the name of an image stands in the query of its upload.</summary>
+    public const string ImageName = "{image}";
+
     public static IReadOnlyList<PhoneWrite> All { get; } =
     [
         new(new("WorkItemsClient.AddCommentAsync", "POST", "{name}/_apis/wit/workItems/{n}/comments", "a comment on a work item"),
-            "format=markdown&api-version=7.2-preview.4", "application/json", IsWorkItemComment),
+            "format=markdown&api-version=7.2-preview.4", "application/json", new JsonBody(IsWorkItemComment)),
         new(new("GitClient.CreateThreadAsync", "POST", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads", "a comment on a pull request itself"),
-            "api-version=7.1", "application/json", IsPullRequestComment),
+            "api-version=7.1", "application/json", new JsonBody(IsPullRequestComment)),
 
         // No project is in its address: the client reads which one the work item is in, and sends nothing to another's.
         new(new("WorkItemsClient.UpdateAsync", "PATCH", "_apis/wit/workitems/{n}", "a work item's state, and nothing else of it"),
-            "api-version=7.1", AdoHttp.JsonPatchMediaType, IsStateChange),
+            "api-version=7.1", AdoHttp.JsonPatchMediaType, new JsonBody(IsStateChange)),
         new(new("ApprovalsClient.UpdateAsync", "PATCH", "{name}/_apis/pipelines/approvals", "the answer to one approval that waits for the person"),
-            "api-version=7.1", "application/json", IsAnswer),
+            "api-version=7.1", "application/json", new JsonBody(IsAnswer)),
+        new(new("WorkItemsClient.UploadAttachmentAsync", "POST", "{name}/_apis/wit/attachments", "an image for a comment on a work item"),
+            $"fileName={ImageName}&api-version=7.1", AdoHttp.BytesMediaType, new ImageBody()),
     ];
 
     /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
@@ -49,22 +69,51 @@ public static class PhoneWrites
 
         var path = uri.AbsolutePath[organisation.BaseUri.AbsolutePath.Length..];
         var query = uri.Query.TrimStart('?');
-        if (All.FirstOrDefault(w => w.Request.Matches(method, path) && string.Equals(w.Query, query, StringComparison.Ordinal)) is not { } write
+        if (All.FirstOrDefault(w => w.Request.Matches(method, path) && IsQuery(w, query)) is not { } write
             || write.Request.Path.StartsWith("{name}/", StringComparison.Ordinal)
                 && !string.Equals(Uri.UnescapeDataString(path.Split('/')[0]), project, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
+        return write.Body switch
+        {
+            JsonBody json => IsJson(json, body),
+            ImageBody => IsImage(ImageNameIn(query), body),
+        } ? write : null;
+    }
+
+    private static bool IsQuery(PhoneWrite write, string query) => write.Body switch
+    {
+        JsonBody => string.Equals(write.Query, query, StringComparison.Ordinal),
+        ImageBody => ImageNameIn(query) is { } name && string.Equals(write.Query.Replace(ImageName, name, StringComparison.Ordinal), query, StringComparison.Ordinal),
+    };
+
+    // As PrepareImage names one: nothing in it is escaped, or means anything in an address or a text.
+    private static string? ImageNameIn(string query) => NamedImage().Match(query) is { Success: true } match ? match.Groups[1].Value : null;
+
+    [GeneratedRegex(@"\AfileName=([A-Za-z0-9_-]{1,64}\.(?:png|jpg|gif|webp))&", RegexOptions.CultureInvariant)]
+    private static partial Regex NamedImage();
+
+    // Asked of the bytes that go, whatever was done to them before: one of the formats, and nothing in it about itself.
+    private static bool IsImage(string? name, ReadOnlySpan<byte> body) =>
+        body.Length <= PrepareImage.MaxBytes
+        && ImageFormats.Detect(body) is { } format
+        && name?.EndsWith(ImageFormats.ExtensionOf(format), StringComparison.Ordinal) == true
+        && ImageMetadata.Remove(body, format) is { } clean
+        && body.SequenceEqual(clean);
+
+    private static bool IsJson(JsonBody wanted, ReadOnlySpan<byte> body)
+    {
         try
         {
             var reader = new Utf8JsonReader(body);
             using var json = JsonDocument.ParseValue(ref reader);
-            return reader.BytesConsumed == body.Length && write.IsBody(json.RootElement) ? write : null;
+            return reader.BytesConsumed == body.Length && wanted.Is(json.RootElement);
         }
         catch (JsonException)
         {
-            return null;
+            return false;
         }
     }
 

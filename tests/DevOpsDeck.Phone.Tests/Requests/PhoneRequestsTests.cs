@@ -58,6 +58,7 @@ public sealed class PhoneRequestsTests
         "ApprovalsClient.UpdateBody",
         "ArtifactUris.Commit",
         "ArtifactUris.TryParse",
+        "AttachmentAddress.OfWorkItem",
         "Build.GetTemplateParameter",
         "BuildClient.DefinitionsText",
         "GitClient.IsObjectId",
@@ -68,6 +69,8 @@ public sealed class PhoneRequestsTests
         "GitVersionDescriptor.Branch",
         "GitVersionDescriptor.Commit",
         "WorkItem.GetString",
+        "WorkItemsClient.AttachmentQuery",
+        "WorkItemsClient.AttachmentsPath",
         "WorkItemsClient.CommentBody",
         "WorkItemsClient.CommentsPath",
         "WorkItemsClient.StatePatch",
@@ -88,7 +91,7 @@ public sealed class PhoneRequestsTests
     private static readonly string[] _writeVerbs =
     [
         "Add", "Remove", "Create", "Set", "Update", "Delete", "Cancel", "Retry", "Requeue", "Like", "Unlike", "Run", "Reorder",
-        "Reactivate", "Patch", "Post", "Put", "Validate", "Preview", "Send",
+        "Reactivate", "Patch", "Post", "Put", "Validate", "Preview", "Send", "Upload",
     ];
 
     [Test]
@@ -101,13 +104,14 @@ public sealed class PhoneRequestsTests
 
     /// <summary>A fifth write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_four_writes() =>
+    public async Task There_are_exactly_five_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
             "GitClient.CreateThreadAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads?api-version=7.1 application/json",
             "WorkItemsClient.UpdateAsync PATCH _apis/wit/workitems/{n}?api-version=7.1 application/json-patch+json",
             "ApprovalsClient.UpdateAsync PATCH {name}/_apis/pipelines/approvals?api-version=7.1 application/json",
+            "WorkItemsClient.UploadAttachmentAsync POST {name}/_apis/wit/attachments?fileName={image}&api-version=7.1 application/octet-stream",
         ]);
 
     /// <summary>One class sends the writes and allows them: nothing else in the app names either.</summary>
@@ -135,6 +139,10 @@ public sealed class PhoneRequestsTests
         string[] steps = ["SendStep.CommentOnWorkItemAsync", "SendStep.CommentOnPullRequestAsync"];
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, steps).Select(c => c.Caller).Distinct()).IsEquivalentTo(["CommentPage"]);
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentPage.SendAsync"])).IsEmpty();
+
+        // An image goes in the same tap, before the text, and in no other way.
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.UploadImageAsync"])).IsEquivalentTo([("CommentPage", "SendStep.UploadImageAsync")]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentPage.UploadImagesAsync"])).IsEquivalentTo([("CommentPage", "CommentPage.UploadImagesAsync")]);
 
         // The screen to write on is opened by the screens, never by a link or a start; only a saved stack brings it back.
         var makers = CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentScreen..ctor"]).Select(c => c.Caller).Distinct();

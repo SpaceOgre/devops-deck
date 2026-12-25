@@ -12,6 +12,15 @@ public class ImageMetadataTests
 
     private static bool Has(byte[] content, ReadOnlySpan<byte> part) => content.AsSpan().IndexOf(part) >= 0;
 
+    /// <summary>A marker the format keeps for later can hold anything, so nothing of it is kept.</summary>
+    [Test]
+    [Arguments((byte)0xC8)]
+    [Arguments((byte)0xF0)]
+    [Arguments((byte)0xFD)]
+    [Arguments((byte)0x02)]
+    public async Task A_jpegs_unknown_parts_are_left_out(byte marker) =>
+        await Assert.That(ImageMetadata.Remove(Jpeg(Segment(marker, _private)), ImageFormat.Jpeg)).IsEquivalentTo(Jpeg());
+
     [Test]
     public async Task A_jpeg_loses_every_part_about_itself_and_keeps_its_picture_and_colours()
     {

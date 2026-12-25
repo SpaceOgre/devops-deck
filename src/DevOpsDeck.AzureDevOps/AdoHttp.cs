@@ -31,7 +31,7 @@ public sealed class AdoHttp
     public const string JsonPatchMediaType = "application/json-patch+json";
     private const int MaxServerMessageLength = 500;
     private const string TextMediaType = "text/plain";
-    private const string BytesMediaType = "application/octet-stream";
+    public const string BytesMediaType = "application/octet-stream";
     private const long MaxErrorBodyBytes = 64 * 1024;
 
     private static readonly ProductInfoHeaderValue _userAgent = new(
