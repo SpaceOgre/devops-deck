@@ -45,6 +45,22 @@ public static class DeploymentPresenter
         };
     }
 
+    /// <summary>A deployment on its way: <c>v2.8.0 waiting for approval (run 9131)</c>.</summary>
+    public static string InFlightRun(Deployment deployment)
+    {
+        ArgumentNullException.ThrowIfNull(deployment);
+        return $"{deployment.Label} {InFlightText(deployment)} (run {Number(deployment.RunId)})";
+    }
+
+    /// <summary>
+    /// What an environment's target runs now: <c>v2.7.1 (run 9119)</c>, or <c>not known</c> (no success among the runs read),
+    /// with what it ran before runs were missed.
+    /// </summary>
+    public static string NowText(TargetDeployments? target) =>
+        target?.Current is { } current ? $"{current.Label} (run {Number(current.RunId)}{(current.IsRunDeleted ? $", {DeletedText}" : string.Empty)})"
+        : target?.LastKnown is { } last ? $"not known ({last.Label} on {PipelineRunRules.At(last.Time)}, later runs not all read)"
+        : "not known";
+
     /// <summary>
     /// <see cref="InFlightText"/> and <see cref="FailedWord"/> as the verb after a deployment's label on its card:
     /// <c>is deploying</c>, <c>waits for you</c>, <c>may go to Prod</c>, <c>was rejected</c>, <c>failed</c>.

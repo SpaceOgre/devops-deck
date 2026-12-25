@@ -25,7 +25,7 @@ public static class DeployGuards
         ArgumentNullException.ThrowIfNull(stages);
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(profile);
-        var reached = RerunFailedJobs.StagesThatRunAgain(stages).ToList();
+        var reached = PipelineRunRules.StagesThatRunAgain(stages).ToList();
         return
         [
             .. from target in targets
@@ -37,11 +37,11 @@ public static class DeployGuards
                    DeploymentPresenter.KeyText(target.Key),
                    target.Target.Environment,
                    profile.IsProduction(target.Target.Environment),
-                   DeploymentForm.Now(target),
+                   DeploymentPresenter.NowText(target),
                    DeploymentRules.WhatItDeploys(run, list, profile).Label,
                    AgeOf(run, target, list, profile),
                    // One that only may go there is not there already.
-                   target.Incoming.FirstOrDefault(d => d.RunId != run.Id && d.MayGoTo is null) is { } other ? DeploymentForm.InFlight(other) : null,
+                   target.Incoming.FirstOrDefault(d => d.RunId != run.Id && d.MayGoTo is null) is { } other ? DeploymentPresenter.InFlightRun(other) : null,
                    stage.Result == StageResult.Failed ? null : stage.Name,
                    NotAllowed(run, target.Target, list, profile)),
         ];
@@ -68,7 +68,7 @@ public static class DeployGuards
         }
 
         if (profile.Deployments?.Deploy is not { } deploy || deploy.Pipeline != source.Pipeline
-            || DeploymentActionRules.Modes(deploy, target.Environment) is not { Count: > 0 } modes
+            || DeploymentRules.Modes(deploy, target.Environment) is not { Count: > 0 } modes
             || modes.Any(m => DeploymentRules.DeploysFrom(m, source.Ref)))
         {
             return null;
@@ -141,10 +141,10 @@ public static class DeployGuards
                    DeploymentPresenter.KeyText(target.Key),
                    target.Environment,
                    profile.IsProduction(target.Environment),
-                   DeploymentForm.Now(now),
+                   DeploymentPresenter.NowText(now),
                    tag,
                    AgeOf(source, now),
-                   now?.Incoming.FirstOrDefault(d => d.MayGoTo is null) is { } other ? DeploymentForm.InFlight(other) : null),
+                   now?.Incoming.FirstOrDefault(d => d.MayGoTo is null) is { } other ? DeploymentPresenter.InFlightRun(other) : null),
         ];
     }
 
@@ -258,7 +258,7 @@ public static class DeployGuards
             if (age != RunDeployAge.NotOlder)
             {
                 environments.Add(target.Target.Environment);
-                var where = $"what {DeploymentPresenter.KeyText(target.Key)} runs now, {DeploymentForm.Now(target)}";
+                var where = $"what {DeploymentPresenter.KeyText(target.Key)} runs now, {DeploymentPresenter.NowText(target)}";
                 warnings.Add(age == RunDeployAge.Older
                     ? $"{waiting.Label} is older than {where}."
                     : $"{waiting.Label} could not be compared with {where}: it may be older.");

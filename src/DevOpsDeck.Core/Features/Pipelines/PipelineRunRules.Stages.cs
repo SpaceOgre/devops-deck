@@ -344,6 +344,16 @@ public static partial class PipelineRunRules
         job.State == TimelineRecordState.Completed
         && job.Result is TaskResult.Succeeded or TaskResult.SucceededWithIssues or TaskResult.Failed;
 
+    /// <summary>
+    /// The stages a rerun of the failed ones may run: the first failed stage and every one after it (Azure DevOps runs what
+    /// depends on a stage again, and the timeline does not say what does).
+    /// </summary>
+    public static IEnumerable<StageSnapshot> StagesThatRunAgain(IReadOnlyList<StageSnapshot> stages)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        return stages.OrderBy(s => s.Order).SkipWhile(s => s.Result != StageResult.Failed);
+    }
+
     private static StageState Map(TimelineRecordState state) => state switch
     {
         TimelineRecordState.Pending => StageState.Pending,

@@ -34,6 +34,7 @@ internal sealed class ConnectView : ScreenView
     [
         (WriteScopes.WorkItems, "optional: to change a status or comment on work items, instead of Read"),
         (WriteScopes.Threads, "optional: to comment on pull requests"),
+        (WriteScopes.Approvals, "optional: to approve or reject deployments"),
     ];
 
     private readonly Shell _shell;

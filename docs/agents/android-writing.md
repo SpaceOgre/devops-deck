@@ -1,7 +1,7 @@
 # Writing on the phone
 
-What may leave the phone app, and how it sends the three things it writes: a comment on a work item, a comment on a pull
-request itself, and the state of a work item. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
+What may leave the phone app, and how it sends the four things it writes: a comment on a work item, a comment on a pull
+request itself, the state of a work item, and the answer to an approval that waits for me. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
 this step takes its place there.
 
 ## What leaves the phone
@@ -17,15 +17,15 @@ Three locks, each enough alone:
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
    not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
    commits and the work items linked to them: their question does not fit in an address). Its `_notRequests` are the methods that send nothing.
-   **`PhoneWrites.All` is the list of writes**, apart: three lines, each with its method, path, whole query, form and what its body may
-   say. The same tests fail for a fourth line, for a write that is called and has no line, and for a write or its permit
+   **`PhoneWrites.All` is the list of writes**, apart: four lines, each with its method, path, whole query, form and what its body may
+   say. The same tests fail for a fifth line, for a write that is called and has no line, and for a write or its permit
    named anywhere but in `SendStep`.
 3. **Nothing else leaves the phone.** `RequestGuard` is the outermost part of the only `HttpClient`. A request that is
    not in the list of reads, by host, method and path, or that has a header naming another method, is refused before it is sent. On
    the search host only the listed searches of the connected project pass, with the desktop's own check (`IsSearch`).
    **A write passes only when both hold**: it is one of `PhoneWrites.All`, in the connected project, with exactly that query and
    a body that says that and nothing more (a file, a line or an answer to a comment is another property, so refused; a change of an item is the test of `/rev`
-   and `/fields/System.State`, those two and in that order, so no other field and none without the test); and
+   and `/fields/System.State`, those two and in that order, so no other field and none without the test; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`); and
    `SendStep` has just allowed exactly this method, address and body (`WritePermit`). A permit is for one try: any write that is
    tried uses it up, also a refused one; a GET is none, and takes nothing from it. A client that only checks a token has no permit at all.
    The address of a change of an item has no project, as Azure DevOps wants it: the client reads which one the item is in first (`WorkItemsClient.UpdateAsync`), and sends nothing to another's.
@@ -47,17 +47,17 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 
 `SendStep` (`DevOpsDeck.Phone/Writing`) is the one place that sends a write.
 
-- **Only a tap sends.** `CommentPage.SendAsync`, `StateChanges.TapAsync` and `StateChanges.ConfirmAsync` are called by the screens and by nothing in `DevOpsDeck.Phone`
-  (`AndroidProjectTests` names the four lines that do): not by opening, coming back, a link, a timer or a start (`PhoneRequestsTests`).
+- **Only a tap sends.** `CommentPage.SendAsync`, `StateChanges.TapAsync`, `StateChanges.ConfirmAsync` and `ApprovalAnswers.ConfirmAsync` are called by the screens and by nothing in `DevOpsDeck.Phone`
+  (`AndroidProjectTests` names the five lines that do): not by opening, coming back, a link, a timer or a start (`PhoneRequestsTests`).
 - **One at a time**, in the whole app. A second tap does nothing.
 - **Never twice by itself.** Its transport has no retries, not even the client's own after a 429, and nothing is queued.
-- **What an answer means** is `AdoApiException.WriteMayHaveArrived`, the desktop's one place for it. For a comment ([for a state](#the-state-of-a-work-item)):
+- **What an answer means** is `AdoApiException.WriteMayHaveArrived`, the desktop's one place for it. For a comment ([for a state](#the-state-of-a-work-item), [for an answer](#an-answer-to-an-approval)):
 
 | Answer | Said | Then |
 |---|---|---|
 | A success, also one whose body cannot be read | "Commented on 4101." | The comments are read again; the new one is there because Azure DevOps says so |
 | No connection to send on; 400, 404, 409, 412, 429; the read of the item's project before it failed | "Not sent", and why | The text stays |
-| 403; 401 or a sign-in page while the token still reads | The sheet that names both permissions | The text stays, and so does everything else |
+| 403; 401 or a sign-in page while the token still reads | The sheet that names the permissions | The text stays, and so does everything else |
 | 401 or a sign-in page, and the token reads nothing either | "Not sent", with "Paste a new token" | The text stays |
 | The connection broke, a time-out, a 5xx, another redirect | "It may have been sent": look in the discussion, send again, or "It is there, remove my text" | The text stays, and says so also after a restart |
 
@@ -95,7 +95,7 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 | A success | "4101 is now Active.", with the state it answered | The item is read again |
 | 409, 412 | It is not as it was shown, so it was not changed this time. Never that somebody else did it: it can be a change of ours that came late | The item is read again |
 | 400 | "Azure DevOps did not change it", and its own words: a rule of the process | The item is read again |
-| 403; 401 or a sign-in page while the token still reads | The sheet that names both permissions | |
+| 403; 401 or a sign-in page while the token still reads | The sheet that names the permissions | |
 | 404, 429, no connection, the read of its project failed, a refused token | Why, on the item | |
 | The connection broke, a time-out, a 5xx, another redirect | It may have been changed, until the item is read again; then, when it is in another state, that the change may yet arrive: that read can be too early | The item is read again |
 
@@ -104,6 +104,44 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
   again when it is shown, however new that is. The answer to a read that was on its way is changed too and counts as old. A search is
   not asked again, as Azure DevOps' index follows only later. What is stored is read after a restart in any case (`Load.IsDueOrStored`).
 - The choice and the question are sheets (`StateSheet`, `StateAskSheet`) that are never saved: after a restart nobody has just tapped anything.
+
+## An answer to an approval
+
+An approval that waits for me is approved or rejected on its own page (`ApprovalPage`, `ApprovalView`). A wrong or a doubled answer is worse
+than none: in doubt there is no button. The rules are the desktop's, from Core, and [Deploy approvals](deploy-approvals.md) explains them. Never a
+second version of one here. One for others stays in the browser, as does everything else about an approval (reassign, bypass).
+
+- **Two buttons, or none** (`ApprovalPage.HasButtons`): only when it is mine, pending and not answered. They are on only when all of it is from a successful
+  read of this visit (`ApprovalPage.WhyNotRead`): the approval, its run, stage and resource, the later run, and with a profile what each target runs. The approval is
+  read first and the targets after it. Stricter than the desktop: a list of deployments with a part missing (`DeploymentList.IsPartial`), or a run whose stages
+  were not read and that may have deployed there (`TargetsNow.StateOf`), turns both off. The reason is said, with "Open in browser". Read means begun after the approval's read was (`Load.Begun`), not ended after it.
+- **What runs there is told only from such a read** (`ApprovalWords.KnowsTargets`): until then, and after a failure, no card, no warning about a target and nothing of what is new. One that has ended needs a read of now as well, and "Ran before" is said only when my own answer completed it (`ApprovalPage.Completed`): nobody here saw what another's answer replaced.
+- **Opening it again asks nothing that is not due** (`ApprovalPage.IsDue`): the deployments are many requests, so a refusal or a wait holds there as anywhere. Pulling down asks.
+- **How it ended is said before what I answered** (`ApprovalWords.State`). A later run is said to everyone, also who cannot answer. A warning's title says its own kind: older, not compared (on any environment), not allowed by the profile, or not known.
+- **Refused work items** leave the commits of what is new, and it says that the items are left out.
+- **The question** (`AnswerQuestion`, `ApprovalAskSheet`) says what the answer does, what runs there and what comes, and every warning of the page, a later run first (left out only when it is deployed and the warning about the older version is about the same target and version). A rejection names the app or the pipeline and says that a later run is there. The name to type is
+  `ApprovalAnswerRules`': the environment's for an older or not comparable version on production, the stage's when no target covers it. One question at a time.
+- **Who it is** (`Fingerprint`): Android's own prompt with a strong fingerprint or face, or the screen lock, right before each answer, whatever the app's own lock is set to. It
+  names the stage and the version. Its yes makes one permission (`AnswerPermission`) for this approval and this answer, used once, gone after 60 seconds, and gone when
+  the app is left or locked, which also closes the prompt. A yes that comes late, twice or for another question finds none. Cancelled or failed: nothing is sent and the sheet
+  stays. A phone without a screen lock cannot answer in the app, and says so.
+- **Read once more after the yes** (`ApprovalPage.ReadNowAsync`), then compared with what was confirmed (`AnswerQuestion.SaysTheSame`, `ApprovalTargetRules.WhyNotSame`). Another
+  approver, run, version, text or warning, or anything not read: nothing is sent, and why is said on the page.
+- **Stored before it is sent**, as a change of state is (`UnsureChanges`). The comment is kept as [a text](#kept-texts) until the approval is answered, and is in the next question with the same answer: what was written for a rejection never goes with an approval.
+- **Everything that showed it knows**: once answered it is gone from My work and is nobody's button on its run, its version and the cards (`AnsweredApprovals`). A read that began
+  before the answer does not bring it back. There is no Undo: Azure DevOps has no way back.
+- **Sent means that the answer has it** (`SendStep.AnswerApprovalAsync`): this approval, with my step and what I answered. A success with anything else in it, or that cannot be read, may have been sent.
+- **Disconnecting waits** while an answer is on its way (`PhoneApp.Disconnect.cs`), since what is noted of it goes too. One that has not gone out goes no more. After 90 seconds it counts as not heard: only the
+  start of an answer is under the limit of a request. The screen that connects says what became of it. The settings keep `LeftUnheard`: a start that finds it with a connection removes everything first, and one without says it
+  until the phone is connected again. A new token or another project, chosen while it waits, calls the removing off.
+- The sheets and the prompt are never saved. After a restart the page is there without them. A link never opens an approval.
+
+| Answer | Said | Then |
+|---|---|---|
+| A success with my answer in it | "Approved Deploy to Prod of …" | The approval and the targets are read again |
+| 400, 404, 409, 429, no connection to send on, a refused token | "Nothing was sent" or that Azure DevOps did not take it, and why | It is read again; a new answer is a new question and a new prompt |
+| 403; 401 or a sign-in page while the token still reads | A sheet of its own (`ApprovalRefusedSheet`): the token may lack the one permission for it, or the person may not, and the browser for this approval | The page says it too, with "Open in browser", until it is read again |
+| The connection broke, a time-out, a 5xx, another redirect, a success without my answer | It may have been sent | It is read. The buttons come back only when a read that began after it shows that it still waits for me |
 
 ## The screen
 
@@ -145,7 +183,7 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 
 ## Kept texts
 
-`KeptTexts` keeps what was begun, one text for each item with [the people chosen in it](#suggesting-while-typing), until it is sent or emptied.
+`KeptTexts` keeps what was begun, one text for each item (an approval has one for each answer) with [the people chosen in it](#suggesting-while-typing), until it is sent or emptied.
 
 - One file, `comments`, in `NoBackupFilesDir`, encrypted as the token is (`EncryptedFile`) with two keys of its own (`devopsdeck-comments-a`, `-b`).
 - Written 2 seconds after a change, at once when the app is left, and **before a comment is sent**, with the mark that it may have been: when Android
@@ -157,9 +195,9 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 
 ## The permissions
 
-**Work Items: Read & write** (for a comment and for a state) and **Pull Request Threads: Read & write** (`WriteScopes`), both optional: without them everything else works. Never
-Code: Read & write, which would let the token push. The token step and Settings name them. The app cannot see whether a
+**Work Items: Read & write** (for a comment and for a state), **Pull Request Threads: Read & write** and **Pipeline Resources: Use** (for an answer to an approval) (`WriteScopes`), all optional: without them everything else works. Never
+Code: Read & write, which would let the token push, nor Build: Read & execute, which would let it start any pipeline. The token step and Settings name them. The app cannot see whether a
 token has them and never says so; it learns it when a write is refused, and forgets it again.
 
 **What it rests on.** Documented (REST 7.1 and 7.2, read 2026-12-24): `vso.work_write` for a comment on a work item and for its state, `vso.threads_full` for a new
-thread. **Never tried on a real Azure DevOps**, nor with a token that has only these. That includes what Azure DevOps answers when the test of `/rev` fails ([quirks.md](quirks.md)).
+thread. For an approval two scopes are named, and not whether one is enough ([quirks.md](quirks.md)). **Never tried on a real Azure DevOps**, nor with a token that has only these. That includes what Azure DevOps answers when the test of `/rev` fails ([quirks.md](quirks.md)).

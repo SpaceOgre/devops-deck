@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 using DevOpsDeck.AzureDevOps.Json;
@@ -44,6 +45,17 @@ public sealed record SendResult(SendOutcome Outcome, string Text = "");
 /// <param name="State">The state it answered with, or null.</param>
 internal sealed record StateAnswer(SendResult Result, int Rev = 0, string? State = null);
 
+/// <summary>What became of the answer to an approval.</summary>
+/// <param name="Result">How it ended.</param>
+/// <param name="Updated">The approval as Azure DevOps answered with it; null when it did not say it, or did not take it.</param>
+internal sealed record ApprovalSent(SendResult Result, Approval? Updated = null);
+
+/// <summary>Another write is on its way, so nothing was begun.</summary>
+internal sealed record SendIsBusy;
+
+/// <summary>What came of trying to send the answer to an approval.</summary>
+internal union ApprovalAnswered(ApprovalSent, SendIsBusy);
+
 /// <summary>
 /// The one place that sends a write, for a tap and for nothing else. It allows exactly the request it is about to send
 /// (<see cref="WritePermit"/>), sends it once, one at a time, and never again by itself: its transport has no retries. What the
@@ -58,6 +70,7 @@ internal sealed class SendStep
     private readonly CoreClient _core;
     private readonly GitClient _git;
     private readonly WorkItemsClient _workItems;
+    private readonly ApprovalsClient _approvals;
 
     internal SendStep(AdoHttp http, WritePermit permit, string project, Guid projectId, TimeProvider time)
     {
@@ -68,6 +81,7 @@ internal sealed class SendStep
         _core = new CoreClient(_http);
         _git = new GitClient(_http, projectId);
         _workItems = new WorkItemsClient(_http, project, projectId);
+        _approvals = new ApprovalsClient(_http);
     }
 
     /// <summary>A write is on its way: no other goes beside it.</summary>
@@ -108,6 +122,46 @@ internal sealed class SendStep
             StateResultOf);
         return result is null ? null : new StateAnswer(result, answer?.Rev ?? 0, answer?.State);
     }
+
+    /// <summary>
+    /// The answer to one approval. It goes only with <paramref name="permission"/>, which the
+    /// person gave for exactly this approval and answer, and which this uses up. It counts as sent only when Azure DevOps answers with
+    /// this approval and this answer of <paramref name="me"/> in it: any other yes says nothing about it.
+    /// </summary>
+    internal async Task<ApprovalAnswered> AnswerApprovalAsync(AnswerPermission permission, Guid id, ApprovalStatus status, string? comment, Guid me)
+    {
+        if (IsBusy)
+        {
+            return new SendIsBusy();
+        }
+
+        if (!permission.TryUse(id, status))
+        {
+            return new ApprovalSent(new SendResult(SendOutcome.NotSent, AnswerPermission.GoneWords));
+        }
+
+        var body = ApprovalsClient.UpdateBody(id, status, comment);
+        Approval? updated = null;
+        var result = await SendAsync(
+            "PATCH",
+            _http.BuildUri(ApprovalsClient.ApprovalsPath(_project)),
+            Json(body, AdoJsonContext.Default.IReadOnlyListApprovalUpdateParameters),
+            async () => updated = (await _approvals.UpdateAsync(_project, body)).FirstOrDefault(a => a.Id == id),
+            "Nothing was answered.",
+            AnswerResultOf);
+        return result switch
+        {
+            null => new SendIsBusy(),
+            { Outcome: SendOutcome.Sent } when updated is null || !Has(updated, status, me) => new ApprovalSent(new SendResult(SendOutcome.MayHaveBeenSent)),
+            { Outcome: SendOutcome.Refused } => new ApprovalSent(result with { Text = $"{WriteScopes.ApprovalRefused} You can answer it in the browser." }),
+            _ => new ApprovalSent(result, updated),
+        };
+    }
+
+    // Its steps say who answered what. An answer without steps says it only as a whole, and one with a hole in them says nothing.
+    private static bool Has(Approval updated, ApprovalStatus status, Guid me) => updated.Steps is { Count: > 0 } steps
+        ? steps.All(s => s is not null) && steps.Any(s => s.Status == status && PersonKey.IsSame(s.ActualApprover?.Id, me))
+        : updated.Status == status;
 
     private static byte[] Json<T>(T body, JsonTypeInfo<T> type) => JsonSerializer.SerializeToUtf8Bytes(body, type);
 
@@ -164,6 +218,16 @@ internal sealed class SendStep
             new(SendOutcome.ChangedMeanwhile, "It is not as it was shown any more, so it was not changed this time. It is read again."),
         { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest, ServerMessage: { Length: > 0 } words } =>
             new(SendOutcome.Rejected, $"Azure DevOps did not change it: {words}"),
+        _ => ResultOf(ex),
+    };
+
+    // Azure DevOps says no to an approval that was answered, or timed out, since it was read a moment ago.
+    private SendResult AnswerResultOf(AdoApiException ex) => ex switch
+    {
+        {
+            WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
+                or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
+        } => new(SendOutcome.ChangedMeanwhile, "Azure DevOps did not take your answer. It may have been answered meanwhile, or no longer waits. It is read again."),
         _ => ResultOf(ex),
     };
 

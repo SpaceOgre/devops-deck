@@ -15,6 +15,9 @@ internal sealed class Wire
     /// <summary>The answer to a read whose address has this in it, instead of the invented one.</summary>
     internal (string Part, Func<Task<HttpResponseMessage>> Answer)? OnRead { get; set; }
 
+    /// <summary>Changes what a read is answered with: its address and the invented answer.</summary>
+    internal Func<string, string, string>? Rewrite { get; set; }
+
     internal Task Until { get; set; } = Task.CompletedTask;
 
     /// <summary>The pull request is completed from now on.</summary>
@@ -86,6 +89,11 @@ internal sealed class Wire
             {
                 var text = await response.Content.ReadAsStringAsync(cancellationToken);
                 response.Content = new StringContent(System.Text.RegularExpressions.Regex.Replace(text, "\"status\":\\s*\"active\"", "\"status\":\"completed\""), Encoding.UTF8, "application/json");
+            }
+
+            if (wire.Rewrite is { } rewrite && request.Method == HttpMethod.Get && response.Content.Headers.ContentType?.MediaType == "application/json")
+            {
+                response.Content = new StringContent(rewrite(path, await response.Content.ReadAsStringAsync(cancellationToken)), Encoding.UTF8, "application/json");
             }
 
             if (wire.Project is { } project && response.Content.Headers.ContentType?.MediaType == "application/json")

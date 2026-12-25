@@ -24,12 +24,9 @@ public sealed class PhoneRequestsTests
     /// </summary>
     private static readonly string[] _coreOnlyReads =
     [
-        "ApprovalsClient.GetCheckConfigurationAsync",
-        "ApprovalsClient.GetWithPermissionsAsync",
         "BuildClient.GetDefinitionAsync",
         "BuildClient.GetRunAsync",
         "BuildClient.ListDefinitionsAsync",
-        "BuildClient.ListPipelineRunsAsync",
         "BuildClient.ListRepositoryRunsAsync",
         "CoreClient.ListTeamMembersAsync",
         "GitClient.FindCommitAsync",
@@ -55,6 +52,8 @@ public sealed class PhoneRequestsTests
         "AdoOrganization.Owns",
         "AdoOrganization.TryParse",
         "AdoPath.Segment",
+        "ApprovalsClient.ApprovalsPath",
+        "ApprovalsClient.UpdateBody",
         "ArtifactUris.Commit",
         "ArtifactUris.TryParse",
         "Build.GetTemplateParameter",
@@ -98,14 +97,15 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A fourth write is a decision, not a line somebody adds.</summary>
+    /// <summary>A fifth write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_three_writes() =>
+    public async Task There_are_exactly_four_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
             "GitClient.CreateThreadAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads?api-version=7.1 application/json",
             "WorkItemsClient.UpdateAsync PATCH _apis/wit/workitems/{n}?api-version=7.1 application/json-patch+json",
+            "ApprovalsClient.UpdateAsync PATCH {name}/_apis/pipelines/approvals?api-version=7.1 application/json",
         ]);
 
     /// <summary>One class sends the writes and allows them: nothing else in the app names either.</summary>
@@ -150,6 +150,19 @@ public sealed class PhoneRequestsTests
         // Both send in one way, and nothing else of the class does.
         await Assert.That(CallersIn(phone, ["StateChanges.SendAsync"])).IsEquivalentTo([("StateChanges", "StateChanges.SendAsync"), ("StateChanges", "StateChanges.SendAsync")]);
         await Assert.That(CallersIn(phone, ["StateSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["StateSheet", "NavigationJsonContext"])).IsEmpty();
+    }
+
+    /// <summary>And for an approval: the screens tap and confirm, Android's yes makes the one permission there is, and one class uses it.</summary>
+    [Test]
+    public async Task Nothing_answers_an_approval_by_itself()
+    {
+        var phone = typeof(PhoneRequests).Assembly.Location;
+        await Assert.That(CallersIn(phone, ["SendStep.AnswerApprovalAsync"])).IsEquivalentTo([("ApprovalAnswers", "SendStep.AnswerApprovalAsync")]);
+        await Assert.That(CallersIn(phone, ["AnswerPermission..ctor"])).IsEquivalentTo([("ApprovalAnswers", "AnswerPermission..ctor")]);
+        await Assert.That(CallersIn(phone, ["AnswerPermission.TryUse"])).IsEquivalentTo([("SendStep", "AnswerPermission.TryUse")]);
+        await Assert.That(CallersIn(phone, ["ApprovalAnswers.Tap", "ApprovalAnswers.ConfirmAsync"])).IsEmpty();
+        await Assert.That(CallersIn(phone, ["ApprovalAnswers.AnswerAsync"])).IsEquivalentTo([("ApprovalAnswers", "ApprovalAnswers.AnswerAsync")]);
+        await Assert.That(CallersIn(phone, ["ApprovalAskSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["ApprovalAskSheet", "AnswerSheets"])).IsEmpty();
     }
 
     [Test]

@@ -516,6 +516,14 @@ public static class DeploymentRules
         return leftOut && on.Count > 0 ? on : null;
     }
 
+    /// <summary>The deploy modes that deploy to <paramref name="environment"/> (a mode without <c>environments</c> deploys everywhere), in profile order.</summary>
+    public static IReadOnlyList<DeployMode> Modes(DeploySettings deploy, string environment)
+    {
+        ArgumentNullException.ThrowIfNull(deploy);
+        return [.. (deploy.Modes ?? []).Where(m => m.Environments is null
+            || m.Environments.Any(e => string.Equals(e, environment, StringComparison.OrdinalIgnoreCase)))];
+    }
+
     /// <summary>
     /// Whether a run at <paramref name="sourceBranch"/> can be one of <paramref name="mode"/>: a tag when it offers versions, a
     /// branch it allows when it offers branches, else the mode's own ref (ignoring case, as the runs are compared).

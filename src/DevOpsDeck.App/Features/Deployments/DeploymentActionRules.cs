@@ -131,12 +131,7 @@ public static class DeploymentActionRules
     }
 
     /// <summary>The deploy modes that deploy to <paramref name="environment"/> (a mode without <c>environments</c> deploys everywhere), in profile order.</summary>
-    public static IReadOnlyList<DeployMode> Modes(DeploySettings deploy, string environment)
-    {
-        ArgumentNullException.ThrowIfNull(deploy);
-        return [.. (deploy.Modes ?? []).Where(m => m.Environments is null
-            || m.Environments.Any(e => string.Equals(e, environment, StringComparison.OrdinalIgnoreCase)))];
-    }
+    public static IReadOnlyList<DeployMode> Modes(DeploySettings deploy, string environment) => DeploymentRules.Modes(deploy, environment);
 
     /// <summary>
     /// The environments a run of <paramref name="mode"/> deploys, in the profile's promotion order, each with the target of

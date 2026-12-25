@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Profiles;
@@ -27,7 +28,7 @@ public sealed record EnvironmentName(string Name, BadgeTone Tone, HexColour? Col
 
 /// <summary>
 /// What a team profile adds to the Pipelines place: what runs where, and the versions. Each has its tab only when the
-/// profile has what it needs. Both only read.
+/// profile has what it needs. Both only read; an approval that waits is answered on its own page (<see cref="Pipelines.ApprovalPage"/>).
 /// </summary>
 public sealed class TeamPages
 {
@@ -44,7 +45,7 @@ public sealed class TeamPages
     {
         _since = since;
         Connection = connection;
-        Deployments = connection.Profile.HasDeployments ? new DeploymentsPage(connection, store, time) : null;
+        Deployments = connection.Profile.HasDeployments ? new DeploymentsPage(connection, AnsweredApprovals.For(others), store, time) : null;
         Releases = connection.Profile.HasVersioning ? new ReleasesPage(connection, others, Deployments, store, time) : null;
         Tabs = [PipelinesTab.Runs, .. Deployments is null ? Array.Empty<PipelinesTab>() : [PipelinesTab.Deployments], .. Releases is null ? Array.Empty<PipelinesTab>() : [PipelinesTab.Releases]];
     }

@@ -122,6 +122,8 @@ public sealed record ReadSubject(string What, string Scope)
 
     public static ReadSubject Approvals { get; } = new("the approvals", BuildScope) { Unauthorized = Refused("the approvals", BuildScope) };
 
+    public static ReadSubject Approval { get; } = new("this approval", BuildScope) { Unauthorized = Refused("this approval", BuildScope) };
+
     public static ReadSubject Log { get; } = new("this log", BuildScope)
     {
         Unauthorized = Refused("this log", BuildScope),

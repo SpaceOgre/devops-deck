@@ -19,7 +19,8 @@ public sealed record RunProblem(string Title, IReadOnlyList<string> Lines, Statu
 /// <param name="IsMine">The approval waits for me, as was read for this page the last time it was opened or pulled down.</param>
 /// <param name="Since">Since when, when it is mine and that is known.</param>
 /// <param name="Title">What is deployed where, when it is mine and My work knows it.</param>
-public sealed record StageWait(StageSnapshot Stage, bool IsMine, DateTimeOffset? Since, string? Title);
+/// <param name="Approval">The approval, when it is mine.</param>
+public sealed record StageWait(StageSnapshot Stage, bool IsMine, DateTimeOffset? Since, string? Title, Guid? Approval = null);
 
 /// <summary>A run in a phone's words, from the desktop's rules (<see cref="PipelineRunRules"/>).</summary>
 public static class RunWords

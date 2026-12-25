@@ -24,6 +24,7 @@ public partial class WaysToProductionTests
         ["Features/Pipelines/AnswerApproval.cs"] = ["approve-deployment", "reject-deployment"],
         ["Features/Pipelines/CancelPipelineRun.cs"] = ["cancel-run"],
         ["Features/PullRequests/RequeueCheck.cs"] = ["Re-queue a check"],
+        ["Writing/SendStep.cs"] = ["AnswerApprovalAsync"],
     };
 
     [Test]
@@ -110,7 +111,7 @@ public partial class WaysToProductionTests
         throw new InvalidOperationException("The repository root was not found above the test's folder.");
     }
 
-    [GeneratedRegex(@"\b(Pipelines\s*\.\s*RunAsync|RetryStageAsync|Builds\s*\.\s*CancelAsync|Approvals\s*\.\s*UpdateAsync|RequeuePolicyEvaluationAsync|Git\s*\.\s*Create(?:Annotated)?TagAsync)\b")]
+    [GeneratedRegex(@"(?:\b|_)(Pipelines\s*\.\s*RunAsync|RetryStageAsync|Builds\s*\.\s*CancelAsync|[Aa]pprovals\s*\.\s*UpdateAsync|RequeuePolicyEvaluationAsync|Git\s*\.\s*Create(?:Annotated)?TagAsync)\b")]
     private static partial Regex SendsRun();
 
     [GeneratedRegex(@"_http\s*\.\s*((?:Post|Patch|Put|Delete)\w*)")]

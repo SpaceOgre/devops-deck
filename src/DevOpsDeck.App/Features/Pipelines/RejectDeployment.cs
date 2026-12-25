@@ -21,7 +21,7 @@ public static class RejectDeployment
             approval,
             ApprovalStatus.Rejected,
             approval.ForOthers ? $"Reject for {ApprovalRules.Asked(approval)}?" : $"Reject {approval.StageOf}?",
-            approval.ForOthers ? $"{AnswerApproval.OwnName} {Consequence(approval)}" : Consequence(approval),
+            approval.ForOthers ? $"{ApprovalAnswerRules.OwnName} {Consequence(approval)}" : Consequence(approval),
             "Reject",
             "Why, for the requester and the run's history",
             $"Rejected {approval.StageOf}.",
@@ -31,18 +31,6 @@ public static class RejectDeployment
         };
     }
 
-    /// <summary>What rejecting does, whoever else approved.</summary>
-    public static string Consequence(ApprovalSnapshot approval)
-    {
-        ArgumentNullException.ThrowIfNull(approval);
-        if (approval.IsAtImplicitStage)
-        {
-            var runs = approval.GatesRunsJobs ? "The run's jobs do not run" : $"{approval.StageText} does not run";
-            return $"{runs} and the run ends as failed. "
-                + "One rejection is enough, whatever the other approvers answer. The run can only continue if someone retries it, which asks for approval again.";
-        }
-
-        return $"{approval.StageText} fails without running its jobs, the stages after it are skipped and the run ends as failed. "
-            + "One rejection is enough, whatever the other approvers answer. The run can only continue if someone reruns the stage, which asks for approval again.";
-    }
+    /// <summary>What it does (<see cref="ApprovalAnswerRules.Reject"/>).</summary>
+    public static string Consequence(ApprovalSnapshot approval) => ApprovalAnswerRules.Reject(approval);
 }
