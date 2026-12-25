@@ -3,17 +3,25 @@ using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Mentions;
+using DevOpsDeck.App.Shared.Sync;
 
 namespace DevOpsDeck.App.Features.WorkItems;
 
-/// <summary>What a comment on a work item suggests while <c>@</c>, <c>#</c> and <c>!</c> are typed.</summary>
-internal static class WorkItemSuggestions
+/// <summary>What a comment on a work item and its long texts suggest while <c>@</c>, <c>#</c> and <c>!</c> are typed.</summary>
+public static class WorkItemSuggestions
 {
+    /// <summary>What the long texts of a work item that does not exist yet suggest: the team, and the work items and pull requests that are held.</summary>
+    public static MentionLookup OfNewItem(ActiveConnection connection, ISnapshotStore store, TimeProvider time, IAppLog log) =>
+        MentionSources.For(connection, () => Task.FromResult<MentionSourceResult>(new MentionPeopleRead([])), log) with
+        {
+            Items = new SuggestedItems(connection, (MentionKind.WorkItem, 0), new LinkedWorkItems(connection, store, time), () => [], () => []),
+        };
+
     /// <summary>
     /// Who it is assigned to and who commented, then the team; and the work items and pull requests that are held. Read from
     /// <paramref name="row"/> as it is when a mark is typed.
     /// </summary>
-    public static MentionLookup For(WorkItemRowViewModel? row, ActiveConnection connection, WorkItemPaneServices? services, IAppLog log) =>
+    internal static MentionLookup For(WorkItemRowViewModel? row, ActiveConnection connection, WorkItemPaneServices? services, IAppLog log) =>
         MentionSources.For(connection, () => Task.FromResult(People(row, connection)), log) with
         {
             Items = new SuggestedItems(

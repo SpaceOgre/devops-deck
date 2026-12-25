@@ -2,6 +2,7 @@ using System.Net;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.App.Tests.Features.WorkItems;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Assertions.Enums;
@@ -580,6 +581,43 @@ public class NewStoryTests
 
         await story.ReopenAsync();
         await Assert.That(story.Actions.PendingWarning).IsNull();
+    }
+
+    [Test]
+    public async Task The_texts_suggest_people_and_items_and_send_a_chosen_person_by_id()
+    {
+        await using var story = await Story.OpenAsync();
+        story.Form.Fill("title:A story");
+        story.Form.Fill("description:Ask @robin");
+        await ChooseAsync(story.Form.DescriptionMentions, text => story.Form.Description = text);
+        story.Form.Fill("acceptance:After #4101 is done");
+        await Assert.That(story.Form.Description).IsEqualTo("Ask @Robin Sample ");
+        await Assert.That(story.Form.DescriptionRanges).IsEquivalentTo([(4, 13)], CollectionOrdering.Matching);
+        await Assert.That(story.Form.Texts.Select(t => t.Note ?? "nothing")).IsEquivalentTo(
+            ["Mentions Robin Sample.", "Names work item #4101, which Azure DevOps may link to this one."], CollectionOrdering.Matching);
+
+        // Closed and opened again: the person is still the one chosen.
+        story.Actions.CancelCommand.Execute(null);
+        await story.Run;
+        await story.ReopenAsync();
+        await Assert.That(story.Form.Description).IsEqualTo("Ask @Robin Sample ");
+
+        await story.ReviewAsync();
+        await story.CreateAsync();
+        var sent = story.Sent().Where(b => b.Uri.Contains("workitems/$", StringComparison.Ordinal)).ToList();
+        await Assert.That(sent.Count).IsEqualTo(2);
+        await Assert.That(sent.All(b => Json.Read(b.Body).Any(o => o.Text == "Ask @<5A3C1E00-0000-4000-8000-000000000002>"))).IsTrue();
+        await Assert.That(sent.All(b => Json.Read(b.Body).Any(o => o.Text == "After #4101 is done"))).IsTrue();
+        await Assert.That(story.Fixtures.Handler.Unmapped).IsEmpty();
+    }
+
+    // Chooses the first person suggested at the end of the text, as Enter does.
+    private static async Task ChooseAsync(TextMentions mentions, Action<string> type)
+    {
+        var suggestions = mentions.Session.Suggestions;
+        suggestions.Update(mentions.Session.Draft.Text.Length, typed: true);
+        await suggestions.WhenLoadedAsync();
+        type(mentions.Session.Put(suggestions.Accept()!).Text);
     }
 
     // The read answers with the new story first on the backlog.

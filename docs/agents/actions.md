@@ -111,7 +111,8 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
 - **Drawing**: `MentionList` sits on a `Canvas` over the dialog in `ActionOverlay` (in the window, so screenshots show
   it), under the `@` or above it (`MentionPlacement`), at most `Size.MentionList.Rows` high, then it scrolls (eight
   rows). `TextHighlights` tints the chosen mentions over the box from its text layout; the box itself is a plain
-  `TextBox`. `--action`: `mention-suggest`, `mention-pick`, `mention-search`.
+  `TextBox`. `--action`: `mention-suggest`, `mention-pick`, `mention-search`. A form's boxes join with
+  `MentionBox.Mentions` and `ActionForm.Typing`.
 - **Comment field**: `ActionRequest.ForWriteWithComment(title, consequence, comment => WriteRequest, subject, confirm,
   label, placeholder, send)` adds an optional text box to the dialog (`ActionRequest.Comment`: label, placeholder, the
   details for a comment, and a `Send` that receives it). The pipeline keeps the typed text (`ActionPipeline.Comment`,

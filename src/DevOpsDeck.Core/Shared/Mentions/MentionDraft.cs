@@ -27,8 +27,11 @@ public enum TextEditKind
 /// then none, since which was meant cannot be told. A cut or copied mention pasted again stays one. A wrong mention is
 /// public, so in doubt a name is plain text. No Avalonia types.
 /// </summary>
-public sealed class MentionDraft
+/// <param name="clip">What was cut or copied, shared with other texts; null: this text's alone.</param>
+public sealed class MentionDraft(MentionClip? clip = null)
 {
+    private readonly MentionClip _clip = clip ?? new MentionClip();
+
     // Every state the text has left, by a hash of the text: each different set of ranges it had.
     private readonly Dictionary<string, List<MentionRange[]>> _seen = new(StringComparer.Ordinal);
 
@@ -36,7 +39,6 @@ public sealed class MentionDraft
     private readonly List<(string From, MentionRange Chosen)> _chosen = [];
     private string? _left;
     private List<MentionRange> _ranges = [];
-    private (string Text, MentionRange[] Ranges)? _clip;
     private (int Start, int End, TextEditKind Kind)? _expected;
     private bool _restoring;
     private bool _pasting;
@@ -122,7 +124,6 @@ public sealed class MentionDraft
         _seen.Clear();
         _chosen.Clear();
         _left = null;
-        _clip = null;
         Text = text;
         _ranges = [];
         foreach (var range in ranges.OrderBy(r => r.Start))
@@ -165,7 +166,7 @@ public sealed class MentionDraft
     {
         var start = Math.Clamp(Math.Min(selectionStart, selectionEnd), 0, Text.Length);
         var end = Math.Clamp(Math.Max(selectionStart, selectionEnd), 0, Text.Length);
-        _clip = (Text[start..end], [.. _ranges.Where(r => r.Start >= start && r.End <= end).Select(r => r with { Start = r.Start - start })]);
+        _clip.Set(Text[start..end], _ranges.Where(r => r.Start >= start && r.End <= end).Select(r => r with { Start = r.Start - start }));
     }
 
     /// <summary>
@@ -205,9 +206,9 @@ public sealed class MentionDraft
         placed ??= restoring ? null : Before(Text, text, caret);
         var (start, removed, inserted) = placed ?? Difference(Text, text);
         var kept = placed is null ? Certain(Text, text) : Moved(start, removed, inserted);
-        if (pasting && _clip is { } clip && string.Equals(text.Substring(start, inserted), clip.Text, StringComparison.Ordinal))
+        if (pasting)
         {
-            kept.AddRange(clip.Ranges.Select(r => r with { Start = r.Start + start }));
+            kept.AddRange(_clip.In(text.Substring(start, inserted)).Select(r => r with { Start = r.Start + start }));
             kept.Sort((a, b) => a.Start.CompareTo(b.Start));
         }
 
