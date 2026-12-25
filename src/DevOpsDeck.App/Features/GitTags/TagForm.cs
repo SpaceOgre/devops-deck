@@ -120,7 +120,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
             }
 
             var pipelines = WordText.Join([.. started.Runs.Select(r => r.Definition!.Name ?? "a pipeline").Distinct(StringComparer.Ordinal)]);
-            var text = started.Problem is not null ? $"What {started.Tag} started could not be read."
+            var text = started is TagStarts.Unread ? $"What {started.Tag} started could not be read."
                 : pipelines.Length > 0 ? $"{started.Tag} started {pipelines}"
                 : _earlier.Count == 0 ? "There is no earlier tag to tell which."
                 : $"{WordText.Join([.. _earlier.Take(TagReads.EarlierTags)])} started none that Azure DevOps still has.";
@@ -548,7 +548,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     private async Task RequireSameDeploysAsync(NewTag tag, CancellationToken cancellationToken)
     {
         var started = _startedRuns!;
-        if (started.Problem is not null && await Reads.StartedByAsync(_earlier, cancellationToken) is { Problem: null } read)
+        if (started is TagStarts.Unread && await Reads.StartedByAsync(_earlier, cancellationToken) is TagStarts.Looked read)
         {
             _startedRuns = started = read;
         }

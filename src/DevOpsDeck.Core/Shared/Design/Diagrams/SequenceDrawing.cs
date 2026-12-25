@@ -27,7 +27,6 @@ internal sealed class SequenceDrawing(DiagramColours colours)
     private readonly XElement _heads = new(_svg + "g");
 
     /// <summary>The name of a message's end, as the library names it.</summary>
-#pragma warning disable CS8524 // Only a name of its own is a head: a new one must be named here.
     public static string NameOf(SequenceHead head) => head switch
     {
         SequenceHead.None => string.Empty,
@@ -42,7 +41,6 @@ internal sealed class SequenceDrawing(DiagramColours colours)
         SequenceSide.Right => "right",
         SequenceSide.Over => "over",
     };
-#pragma warning restore CS8524
 
     /// <summary>Who takes part: at the top, where it comes in, or once more at the end.</summary>
     public void Head(SequenceActor actor, SequenceWords name, double x, double half, double top, double height, bool isFoot)

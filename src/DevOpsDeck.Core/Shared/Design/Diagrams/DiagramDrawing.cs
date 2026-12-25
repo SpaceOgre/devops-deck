@@ -109,25 +109,25 @@ internal static class DiagramDrawing
         }
         catch (DiagramNotDrawnException e)
         {
-            return new(null, e.Message, IsKept: e.InnerException is not RegexMatchTimeoutException);
+            return new Drawn.NotMade(e.Message, ByTheText: e.InnerException is not RegexMatchTimeoutException);
         }
         catch (MermaidResourceLimitException)
         {
-            return new(null, "It is too large to draw.");
+            return new Drawn.NotMade("It is too large to draw.");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new(null, "It takes too long to draw.", IsKept: false);
+            return new Drawn.NotMade("It takes too long to draw.", ByTheText: false);
         }
         catch (MermaidParseException e)
         {
-            return new(null, e.Line is { } ? "The app cannot read a line of it." : "The app cannot read it.");
+            return new Drawn.NotMade(e.Line is { } ? "The app cannot read a line of it." : "The app cannot read it.");
         }
 #pragma warning disable CA1031 // The text is anyone's: whatever goes wrong with it, it shows as text.
         catch (Exception e) when (e is not OperationCanceledException)
 #pragma warning restore CA1031
         {
-            return new(null, "The app cannot draw it.", IsKept: false);
+            return new Drawn.NotMade("The app cannot draw it.", ByTheText: false);
         }
     }
 
@@ -135,11 +135,11 @@ internal static class DiagramDrawing
     internal static Drawn Read(DiagramSource source, XElement drawing, DiagramColours colours)
     {
         var (width, height, shapes) = DiagramSvg.Read(drawing, colours);
-        return width > MaxSide || height > MaxSide || shapes.Count > MaxShapes ? new(null, "It is too large to draw.")
-            : shapes.Count == 0 || !source.Facts.AreIn(DiagramFacts.Of(drawing)) ? new(null, "The app would leave out a part of it.")
-            : !DiagramLegible.IsAll(shapes) || DiagramPlaces.Of(shapes) is not { } places ? new(null, "The app would draw parts of it on each other.")
-            : !source.Places.AreIn(places) ? new(null, Misplaced)
-            : new(new DiagramPicture(source.Kind, source.Title, source.Lacks, width, height, [.. shapes.Select(s => s.Shape)]) { Start = DiagramPlaces.StartOf(shapes) }, null);
+        return width > MaxSide || height > MaxSide || shapes.Count > MaxShapes ? new Drawn.NotMade("It is too large to draw.")
+            : shapes.Count == 0 || !source.Facts.AreIn(DiagramFacts.Of(drawing)) ? new Drawn.NotMade("The app would leave out a part of it.")
+            : !DiagramLegible.IsAll(shapes) || DiagramPlaces.Of(shapes) is not { } places ? new Drawn.NotMade("The app would draw parts of it on each other.")
+            : !source.Places.AreIn(places) ? new Drawn.NotMade(Misplaced)
+            : new Drawn.Made(new DiagramPicture(source.Kind, source.Title, source.Lacks, width, height, [.. shapes.Select(s => s.Shape)]) { Start = DiagramPlaces.StartOf(shapes) });
     }
 
     /// <summary>What the drawing library makes of a text that was read, with its sizes put right, or what the app does itself.</summary>
@@ -180,5 +180,16 @@ internal static class DiagramDrawing
 }
 
 /// <summary>A diagram's drawing, or in a few words why there is none.</summary>
-/// <param name="IsKept">Whether the text alone decides it. A busy moment does not: it is tried once more the next time it is shown.</param>
-internal sealed record Drawn(DiagramPicture? Picture, string? WhyNot, bool IsKept = true);
+internal closed record Drawn
+{
+    public DiagramPicture? Picture => this is Made made ? made.Drawing : null;
+
+    public string? WhyNot => this is NotMade not ? not.Why : null;
+
+    /// <summary>Whether the text alone decides it. A busy moment does not: it is tried once more the next time it is shown.</summary>
+    public bool IsKept => this is not NotMade { ByTheText: false };
+
+    public sealed record Made(DiagramPicture Drawing) : Drawn;
+
+    public sealed record NotMade(string Why, bool ByTheText = true) : Drawn;
+}

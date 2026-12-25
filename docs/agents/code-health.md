@@ -1,4 +1,4 @@
-# Code health: ten rules
+# Code health: eleven rules
 
 What keeps the code from growing the same thing twice. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
 first.
@@ -37,3 +37,9 @@ request says why.
     at most 8,000 words and a section 1,500, so that it is read. Release notes are one line in the coming version's
     file ([Releasing](../../AGENTS.md#releasing)). *Test: the limits, every link, and that each `Type.Member` and
     design token a guide names exists.*
+11. **A switch over an enum of ours, a union or a closed record names every case**, so that the build stops at a new one
+    (CS8509; CS8524, for a number without a name, is off). `_`, `var x` and a `default:` that does not throw are for
+    values from elsewhere, such as an enum of what Azure DevOps sends. The compiler checks no switch statement: use an
+    expression where a forgotten case could look like success. An answer with several outcomes is a union, or a closed
+    record when the cases share members or are written as JSON; a view binds a union's `Value`. *Test: the arms for the
+    rest over our enums; unions, closed records and statements are for the review.*

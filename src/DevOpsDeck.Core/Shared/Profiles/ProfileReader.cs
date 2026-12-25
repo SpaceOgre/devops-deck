@@ -82,19 +82,19 @@ public static class ProfileReader
         }
         catch (JsonException ex)
         {
-            return new ProfileReading(null, Describe(source, ex), ex.LineNumber is { } line ? (int)line + 1 : null, []);
+            return new ProfileReading.Unreadable(Describe(source, ex), ex.LineNumber is { } line ? (int)line + 1 : null);
         }
 
         if (read is null)
         {
-            return new ProfileReading(null, $"{source} is empty: a profile is a JSON object with at least \"organizationUrl\".", 1, []);
+            return new ProfileReading.Unreadable($"{source} is empty: a profile is a JSON object with at least \"organizationUrl\".", 1);
         }
 
         var lines = ProfileLines.Read(json);
         var problems = ProfileValidation.Problems(read, source, lines)
             .Select(p => new ProfileReading.Located(p, lines.LineOfNearest(p.Path)))
             .ToList();
-        return new ProfileReading(read, null, null, problems);
+        return new ProfileReading.Read(read, problems);
     }
 
     private static string Describe(string source, JsonException ex)
@@ -110,16 +110,30 @@ public static class ProfileReader
     }
 }
 
-/// <summary>What <see cref="ProfileReader.Check"/> found.</summary>
-/// <param name="Profile">The profile the text holds, when it reads as one (also with <paramref name="Problems"/>).</param>
-/// <param name="JsonError">Why the text does not read (not JSON, a value of the wrong type), or null.</param>
-/// <param name="JsonErrorLine">The line of <paramref name="JsonError"/>, when known.</param>
-/// <param name="Problems">What <see cref="ProfileValidation"/> found, each with its line.</param>
-internal sealed record ProfileReading(Profile? Profile, string? JsonError, int? JsonErrorLine, IReadOnlyList<ProfileReading.Located> Problems)
+/// <summary>What <see cref="ProfileReader.Check"/> found: a text that does not read, or the profile it holds.</summary>
+internal closed record ProfileReading
 {
+    /// <summary>The profile the text holds, when it reads as one (also with <see cref="Problems"/>).</summary>
+    public Profile? Profile => this is Read read ? read.Held : null;
+
+    /// <summary>Why the text does not read (not JSON, a value of the wrong type), or null.</summary>
+    public string? JsonError => this is Unreadable not ? not.Why : null;
+
+    /// <summary>The line of <see cref="JsonError"/>, when known.</summary>
+    public int? JsonErrorLine => this is Unreadable not ? not.Line : null;
+
+    /// <summary>What <see cref="ProfileValidation"/> found, each with its line.</summary>
+    public IReadOnlyList<Located> Problems => this is Read read ? read.Found : [];
+
     /// <summary>Whether the text reads and holds together, so it could be applied.</summary>
-    public bool IsValid => Profile is not null && JsonError is null && Problems.Count == 0;
+    public bool IsValid => this is Read { Found.Count: 0 };
 
     /// <summary>A problem and its line.</summary>
     public sealed record Located(ProfileProblem Problem, int? Line);
+
+    /// <summary>The text does not read.</summary>
+    public sealed record Unreadable(string Why, int? Line) : ProfileReading;
+
+    /// <summary>The text reads as a profile.</summary>
+    public sealed record Read(Profile Held, IReadOnlyList<Located> Found) : ProfileReading;
 }

@@ -129,7 +129,7 @@ public static class DeploymentRules
             {
                 StageCheckOutcome.ApprovalRejected => DeployStop.Rejected,
                 StageCheckOutcome.ApprovalTimedOut => DeployStop.TimedOut,
-                _ => DeployStop.CheckFailed,
+                StageCheckOutcome.CheckFailed => DeployStop.CheckFailed,
             }))
             .FirstOrDefault();
     }
@@ -464,7 +464,7 @@ public static class DeploymentRules
             {
                 DeployStageState.Running => 0,
                 DeployStageState.Waiting => 1,
-                _ => 2,
+                DeployStageState.Queued or DeployStageState.Succeeded or DeployStageState.Failed or DeployStageState.Canceled or DeployStageState.NotRun => 2,
             })
             .ThenByDescending(d => d.Version)
             .ThenByDescending(d => d.QueuedAt)
@@ -636,7 +636,7 @@ public static class DeploymentRules
                 DeployStageState.Succeeded => NewerRunProgress.Deployed,
                 DeployStageState.Running => NewerRunProgress.Running,
                 DeployStageState.Waiting => NewerRunProgress.Waiting,
-                _ => NewerRunProgress.Queued,
+                DeployStageState.Queued or DeployStageState.Failed or DeployStageState.Canceled or DeployStageState.NotRun => NewerRunProgress.Queued,
             },
             null,
             string.Join("\n", superseded.Select(x => SupersededWarning(x.Target, x.Superseded)).Distinct()),
@@ -664,8 +664,8 @@ public static class DeploymentRules
                 DeployStageState.Succeeded => $"was deployed to {where}",
                 DeployStageState.Waiting => $"waits for approval at {where}",
                 DeployStageState.Running => $"is deploying to {where}",
-                _ when by.SentHere => $"is queued for {where}",
-                _ => $"is on its way to {where}",
+                DeployStageState.Queued or DeployStageState.Failed or DeployStageState.Canceled or DeployStageState.NotRun when by.SentHere => $"is queued for {where}",
+                DeployStageState.Queued or DeployStageState.Failed or DeployStageState.Canceled or DeployStageState.NotRun => $"is on its way to {where}",
             };
             return $"Another run of {older} (run {run}) {doing}: approving this one deploys the same version.";
         }
@@ -681,9 +681,9 @@ public static class DeploymentRules
             DeployStageState.Running =>
                 $"{by.Label} is deploying to {where} now (run {run}). Approving deploys {older} over it once it is done.",
             // Just sent from here: the run may not have reached any stage yet.
-            _ when by.SentHere =>
+            DeployStageState.Queued or DeployStageState.Failed or DeployStageState.Canceled or DeployStageState.NotRun when by.SentHere =>
                 $"{by.Label} is queued for {where} (run {run}). Approving deploys {older} until {by.Label} replaces it.",
-            _ =>
+            DeployStageState.Queued or DeployStageState.Failed or DeployStageState.Canceled or DeployStageState.NotRun =>
                 $"{by.Label} is on its way to {where} (run {run}, at an earlier stage). Approving deploys {older} until {by.Label} replaces it.",
         };
     }

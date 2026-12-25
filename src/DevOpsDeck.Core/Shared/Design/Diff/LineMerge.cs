@@ -118,14 +118,12 @@ public sealed record LineMerge(IReadOnlyList<MergePart> Parts)
             return part.IsMine ? part.Mine : part.Theirs;
         }
 
-#pragma warning disable CS8524 // A number that is none of the names.
         return choose(part) switch
         {
             MergeChoice.Mine => part.Mine,
             MergeChoice.Theirs => part.Theirs,
             MergeChoice.Both => [.. part.Theirs, .. part.Mine],
         };
-#pragma warning restore CS8524
     }
 
     private static string[] Split(string text) => LineBreaks.Normalize(text).Split('\n');
