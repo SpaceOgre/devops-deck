@@ -94,7 +94,7 @@ public sealed partial class MergeQueueDetailViewModel : ObservableObject, IDispo
             $"No longer in the merge queue. Its last word: {said}",
         { IsKept: true } => "No longer in the merge queue",
         { Entry: { } entry } => entry.Queue.Describe(_panel.Now),
-        _ => null,
+        { Entry: null } or null => null,
     };
 
     /// <summary>The queue's second line: the queue it is in and since when.</summary>

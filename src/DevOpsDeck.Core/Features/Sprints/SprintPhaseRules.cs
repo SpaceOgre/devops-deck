@@ -95,6 +95,6 @@ public static class SprintPhaseRules
     {
         SprintPhase.Releasing => 0,
         SprintPhase.Test => 1,
-        _ => 2,
+        SprintPhase.Development or null => 2,
     };
 }

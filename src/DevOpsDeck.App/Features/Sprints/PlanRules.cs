@@ -251,7 +251,7 @@ public static class PlanRules
                 ? $"{item.Target.Name} is over, so its order is not changed: take the change out of the plan"
                 : $"{item?.Target.Name} can take no stories any more: move it somewhere else",
             PlanIssue.PlaceLost => "the stories it was placed between are gone: place it again",
-            _ => string.Empty,
+            PlanIssue.None => string.Empty,
         };
     }
 

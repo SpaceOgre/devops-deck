@@ -153,7 +153,7 @@ public static class SprintFilterRules
             SprintFilterField.Assignee => filter with { Assignee = null },
             SprintFilterField.Type => filter with { Type = null },
             SprintFilterField.State => filter with { State = null },
-            _ => filter with { Text = null },
+            SprintFilterField.Text => filter with { Text = null },
         };
     }
 
