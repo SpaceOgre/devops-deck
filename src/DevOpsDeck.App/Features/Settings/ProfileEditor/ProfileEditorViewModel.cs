@@ -142,7 +142,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         ProfileSection.MergeQueue => MergeQueue,
         ProfileSection.PullRequests => PullRequests,
         ProfileSection.Deployments => Deployments,
-        ProfileSection.General or ProfileSection.Release or ProfileSection.Repositories or ProfileSection.Pipelines or ProfileSection.Other => null,
+        ProfileSection.General or ProfileSection.Release or ProfileSection.Repositories or ProfileSection.Pipelines or ProfileSection.Other or null => null,
     };
 
     public bool IsEnvironmentsForm => IsForm && FormSection == ProfileSection.Environments;
