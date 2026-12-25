@@ -6,7 +6,9 @@ How Mermaid diagrams are drawn in every text of Azure DevOps, what is drawn and 
 ## From the text to the drawing
 
 `::: mermaid` and a fenced block named `mermaid` are found by `DiagramExtension` (Core), so they work in a wiki page, a pull
-request, a comment and a work item alike. `Shared/Design/Diagrams/` does the rest, off the UI thread, one diagram at a time:
+request, a comment and a work item alike. `Shared/Design/Diagrams/` does the rest, off the UI thread, one diagram at a time. All of it
+without a UI (steps 1 to 5, `DiagramZoom`, `DiagramNames`) is in [Core](core.md) with `Mermaider`; step 6 and the views are the app's, and
+[the phone](#on-the-phone) links the canvas and the painter:
 
 1. `DiagramSource.Read` reads every line against the statements of its kind (`DiagramStatements`). A line that is not on that
    list, or is too much, ends it there: **the drawing library never gets a text that was not understood**.
@@ -166,6 +168,34 @@ It is a young library that changes often. Its version is pinned; before another 
 5. The size of the published app and [its start](platform.md#start-up-path), and the licences
    ([Publishing](../../AGENTS.md#publishing)).
 
+## On the phone
+
+The phone app draws the same diagrams with the same code and limits, so what is drawn there and what shows as text is the same.
+Its views are its own: `Controls/DiagramView`, a stand-in with the desktop's name and constructor, so the linked
+`MarkdownView.Diagrams.cs` puts it into every text (a comment's Preview too), and `Screens/LargeDiagramView` over `LargeDiagram` and
+`DiagramCard` in `DevOpsDeck.Phone`.
+
+- **When it draws**: the phone builds a whole text at once, so the view itself draws only within one screen of what is in sight, and
+  not under another screen. Before it is drawn it is one line, "Drawing the diagram…".
+- **Its height is known late**: a card that begins above what is in sight moves the page by what it grew, and nothing grows while a
+  finger rests on the page (`Shell.IsTouched`).
+- **The line under it** is "Too wide to read here. Tap to open it large" when most of its letters would be under 10 dp, else "Tap to
+  open it large" (`DiagramCard.Hint`).
+- **What cannot be drawn** has its kind, the reason and its text, and "Open in browser" where the text has an address of its own.
+- **Large** it starts with its words at the text's size, at its first part (`DiagramPicture.Start`), not at an empty corner. Two
+  fingers change the size about the point between them, one moves it, two taps go between that size and all of it; `-`, `+` and
+  "Show all" are under it, clear of the system's edges. The middle stays when the phone is turned. Copy text is in its bar.
+- **The typeface** is Inter also here, for diagrams alone: the room for words is reckoned from it. It and `Mermaider` are loaded with
+  the first diagram and never at the start.
+- **A screen reader** has "Flowchart diagram, open it large", and in the large view the name and then the text. Both are the name: on
+  Android a help text is read in the name's place.
+- **Five seconds, not two**, may the library take (`DiagramDrawing`). On the emulator the first diagram after a start took 0.2 to 0.4 s, the
+  others of the page "Diagrams" 10 to 60 ms, and the largest within the limits 0.2 to 0.6 s (December 2026); a real phone may be several
+  times slower, and was not tried.
+- A `DiagramScreen` holds the text, so it is never saved: after Android stopped the app, the page under it opens.
+
+`DiagramCardTests`, `LargeDiagramTests` and `NavigationTests` hold this; how fingers reach the view is seen on the emulator only.
+
 ## Fixtures
 
 `tools/fixtures/diagrams.py` has one of each kind and five that are shown as text; `make_wiki.py` writes them as the pages "Diagrams"
@@ -174,4 +204,4 @@ and "Shown as text" (`--view wiki --action "open-page:/Diagrams"`).
 **Not compared with Azure DevOps**: its own drawing places parts otherwise, and which version of Mermaid it uses is not known here.
 
 What must change together: a kind or form: `DiagramStatements`, its `DiagramSaid`, `diagrams.py`, the table above, `DiagramStatementsTests`, `DiagramFactsTests`, `DiagramPlacesTests`,
-and for a sequence `SequenceLayoutTests` and its generator.
+and for a sequence `SequenceLayoutTests` and its generator. What the desktop's `DiagramView` gives `MarkdownView.Diagrams.cs`: the phone's too.

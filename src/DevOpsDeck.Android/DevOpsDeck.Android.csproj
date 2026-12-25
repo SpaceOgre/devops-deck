@@ -51,6 +51,8 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" />
+    <!-- For diagrams alone: how much room their words need is reckoned from it. -->
+    <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="MarkView.Avalonia.SyntaxHighlighting" />
   </ItemGroup>
@@ -72,6 +74,7 @@
     <AvaloniaResource Include="$(Design)/Markdown/MarkdownTheme.axaml" Link="Design/MarkdownTheme.axaml" />
     <Compile Include="$(Design)/Markdown/*.cs" Link="Design/Markdown/%(Filename)%(Extension)" />
     <Compile Include="$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs;$(Design)/Controls/TextHighlights.cs" Link="Design/%(Filename)%(Extension)" />
+    <Compile Include="$(Design)/Diagrams/DiagramCanvas.cs;$(Design)/Diagrams/DiagramPainter.cs;$(Design)/Diagrams/MarkdownView.Diagrams.cs" Link="Design/Diagrams/%(Filename)%(Extension)" />
     <Using Remove="Android.Widget;Android.App" />
   </ItemGroup>
 
