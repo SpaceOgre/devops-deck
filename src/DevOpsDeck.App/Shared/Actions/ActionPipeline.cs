@@ -180,10 +180,10 @@ public sealed partial class ActionPipeline : ObservableObject
     public string? PendingTitle => Pending?.Form is { IsReviewing: true, ReviewTitle: { } title } ? title : Pending?.Title;
 
     /// <summary>The dialog's consequence line: a form's while it reviews, else the action's.</summary>
-    public string? PendingConsequence => Pending?.Form is { IsReviewing: true, ReviewConsequence: { } text } ? text : Pending?.Consequence;
+    public string? PendingConsequence => Pending?.Form is { IsReviewing: true, ReviewConsequence: { } text } ? text : Imaging.Consequence(Pending?.Consequence);
 
     /// <summary>The confirm button's text: the form's review button in its first step, else the action's.</summary>
-    public string? PendingConfirmText => Pending?.Form is { IsReviewing: false, ReviewText: { } review } ? review : Pending?.Form?.ConfirmText ?? Pending?.ConfirmText;
+    public string? PendingConfirmText => Pending?.Form is { IsReviewing: false, ReviewText: { } review } ? review : Pending?.Form?.ConfirmText ?? Imaging.ConfirmText ?? Pending?.ConfirmText;
 
     /// <summary>Whether the request shows: not while a form with a review step still shows its choices.</summary>
     public bool PendingShowsDetails => Pending?.Form is not { IsReviewing: false, ReviewText: not null };
@@ -212,6 +212,9 @@ public sealed partial class ActionPipeline : ObservableObject
     public string? PendingWarning => RemovedProject.Warning(Pending) ?? Drafting.Problem ?? (Pending is { Form: { } form } ? form.Warning : Pending?.Warning);
 
     internal void WarningChanged() => OnFormChanged(null, new(null));
+
+    /// <summary>The images of the message shown.</summary>
+    public DialogImages Imaging => field ??= new DialogImages(this);
 
     /// <summary>"Save as draft" of the dialog shown.</summary>
     public DialogDraft Drafting => field ??= new DialogDraft(this);
@@ -242,12 +245,12 @@ public sealed partial class ActionPipeline : ObservableObject
 
     /// <summary>Whether Confirm can be pressed: a dialog is shown, and a message it requires is typed.</summary>
     public bool CanConfirm => Pending is { } pending && RemovedProject.Of(pending) is null
-        && (pending.Comment?.Accepts(Comment) ?? true)
+        && (pending.Comment?.Accepts(Comment) ?? true) && Imaging.Images?.Problem is null
         && (pending.Form is not { } form ? NameTyped()
             : form is { ReviewText: not null, IsReviewing: false } ? form.Problem is null : form.IsReady && NameTyped());
 
     /// <summary>The pending action's technical block as it will be sent with <see cref="Comment"/>.</summary>
-    public string? PendingDetails => Pending?.DetailsFor(SentComment);
+    public string? PendingDetails => Imaging.Details(Pending, SentComment);
 
     /// <summary>
     /// The setting "Show technical details": whether dialogs show the exact request. It changes what is shown, never what is
@@ -319,7 +322,7 @@ public sealed partial class ActionPipeline : ObservableObject
             return Task.FromResult(ActionOutcome.Busy);
         }
 
-        var run = action.Form?.AskedAsync(() => RunCoreAsync(action, cancellationToken)) ?? RunCoreAsync(action, cancellationToken);
+        var run = action.Form?.AskedAsync(() => RunCoreAsync(action, cancellationToken)) ?? Imaging.AskedAsync(action, () => RunCoreAsync(action, cancellationToken));
         LastRun = run;
         return run;
     }
@@ -445,7 +448,7 @@ public sealed partial class ActionPipeline : ObservableObject
             PreviewMentions = Mentions is { } session
                 ? new ChosenMentions(session.Draft, action.Comment!.PreviewMentions)
                 : action.Comment?.PreviewMentions;
-            Drafting.Open(action.Comment?.Draft);
+            Drafting.Open(action.Comment?.Draft, Imaging.TakeAgain());
             TypedName = string.Empty;
             IsPreviewing = false;
             Watch(action.Form);
@@ -497,7 +500,7 @@ public sealed partial class ActionPipeline : ObservableObject
         IsSending = true;
         try
         {
-            await action.SendAsync(sentComment, cancellationToken);
+            await Imaging.SendAsync(action, sentComment, cancellationToken);
             wrote?.Invoke(null);
             var done = action.Form?.SuccessMessage ?? action.SuccessMessage ?? "Done.";
             var followUp = action.Undo is { } undo ? UndoOf(undo, action.UndoBlocked, action.Connection) with { Done = done } : action.Form?.FollowUp;
@@ -540,7 +543,7 @@ public sealed partial class ActionPipeline : ObservableObject
         catch (ActionFailedException ex)
         {
             // Part of it was accepted: the refusal of the rest says nothing about the scope.
-            if (!ex.PartWay && ex.InnerException is AdoApiException refusal)
+            if (!ex.PartWay && !ex.IsBeforeWrite && ex.InnerException is AdoApiException refusal)
             {
                 wrote?.Invoke(refusal);
             }
@@ -663,7 +666,7 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     /// <summary>Completes when the pending form's dry run, if one runs, has ended (screenshots wait for it).</summary>
-    public Task WhenFormIdleAsync() => Drafting.Ending is { IsCompleted: false } ending ? ending : Pending?.Form?.WhenCheckedAsync() ?? Mentions?.Suggestions.WhenLoadedAsync() ?? Task.CompletedTask;
+    public Task WhenFormIdleAsync() => Drafting.Ending is { IsCompleted: false } ending ? ending : Pending?.Form?.WhenCheckedAsync() ?? Imaging.Adding ?? Mentions?.Suggestions.WhenLoadedAsync() ?? Task.CompletedTask;
 
     /// <summary>
     /// Told a write's name (or its <see cref="ActionRequest.ScopeKey"/>) and its project before it is sent; what it returns is told how it ended (<c>TokenAccess.Track</c>: which

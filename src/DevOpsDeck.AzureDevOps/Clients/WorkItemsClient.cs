@@ -321,6 +321,25 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
             WorkItemPath(id), operations, AdoJsonContext.Default.WorkItem, EditQuery(validateOnly), CreateApiVersion, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Uploads a file for the texts of work item <paramref name="id"/> (Attachments - Create, a simple upload:
+    /// <c>POST {project}/_apis/wit/attachments?fileName=…</c>). It is not added to the work item's attachments: a text names its address.
+    /// </summary>
+    public async Task<UploadedAttachment> UploadAttachmentAsync(
+        string project, int id, string fileName, ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default)
+    {
+        await EnsureOwnProjectAsync(id, cancellationToken).ConfigureAwait(false);
+        var path = AttachmentsPath(project);
+        return await _http.PostBytesOnceAsync(
+            path, path, content, AdoJsonContext.Default.UploadedAttachment, AttachmentQuery(fileName), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The path a file is uploaded to: <c>{project}/_apis/wit/attachments</c>.</summary>
+    public static string AttachmentsPath(string project) => $"{AdoPath.Segment(project)}/_apis/wit/attachments";
+
+    /// <summary>The query of an upload: <c>fileName</c>.</summary>
+    public static AdoQuery AttachmentQuery(string fileName) => new() { { "fileName", fileName } };
+
     // The one check every change of an existing work item passes, read now: the item may be from a link, or moved since.
     private async Task EnsureOwnProjectAsync(int id, CancellationToken cancellationToken)
     {

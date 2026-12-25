@@ -442,8 +442,9 @@ already makes, through the existing clients and their token rule. All are GETs.
 | Graph | `GET vssps …/_apis/graph/Subjects/{the signed-in user}/avatars` | yes: `vso.graph` ("Not checked" when `connectionData` has no descriptor) |
 | Test Management | `GET {project}/_apis/test/runs` (`buildUri` of build 1, `$top=1`) | yes: `vso.test` |
 | Wiki | `GET {project}/_apis/wiki/wikis` | yes: `vso.wiki` |
+| Variable Groups | `GET {project}/_apis/distributedtask/variablegroups` (`$top=1`) | yes: `vso.variablegroups_read` |
 
-The reads go one after the other over `AdoHttp.WithoutRetries()` (the same client, credential and token rule), so a
+The reads go one after the other over `AdoHttp.WithoutRetries()`, so a
 throttled one is not sent again. After a 429 (or a 503 with `Retry-After`) or no answer the rest is "Could not check"
 without being sent. Before each read the check stops when the connection or its generation changed, or when Settings was
 left (`TokenTabViewModel.StopChecking`, only for a check the button started); then it has no result. A check asked for while

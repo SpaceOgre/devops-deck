@@ -527,6 +527,9 @@
          request shown under it scrolls past this height. -->
     <x:Double x:Key="Size.Dialog.Wide">600</x:Double>
     <x:Double x:Key="Size.MessageBox.Min">104</x:Double>
+    <!-- The small picture of an image added to a text, in the list under it. -->
+    <x:Double x:Key="Size.ImageThumbnail">52</x:Double>
+    <x:Double x:Key="Size.ImageThumbnail.Height">34</x:Double>
     <x:Double x:Key="Size.MessageBox.Max">240</x:Double>
     <x:Double x:Key="Size.DialogDetails.Max">180</x:Double>
     <!-- The last send's report over the Plan view's bar: four lines, then it scrolls, so the lists keep their height. -->

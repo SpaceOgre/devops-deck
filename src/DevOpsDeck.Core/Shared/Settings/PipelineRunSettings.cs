@@ -20,6 +20,9 @@ public enum PipelinesPageView
 
     /// <summary>One row per pipeline, by folder, with its latest run.</summary>
     Pipelines,
+
+    /// <summary>One row per variable group of the project's Library.</summary>
+    Library,
 }
 
 /// <summary>

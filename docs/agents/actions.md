@@ -73,8 +73,9 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
   message through `MarkdownView` in the box's place, within the box's size limits, and scrolls past them; with nothing
   typed it says "Nothing to preview." (muted). Ctrl+Shift+P switches (free everywhere: no page, the palette or a text
   box uses it, and it is the Markdown preview key of common editors); Ctrl+Enter sends and Esc cancels in both; the
-  keyboard stays in the dialog (the Preview tab takes the focus, the box takes it back in Write). The preview loads no
-  image (each shows its placeholder: typing an address must not fetch it from any host while the message is written)
+  keyboard stays in the dialog (the Preview tab takes the focus, the box takes it back in Write). The preview shows
+  [added images](images.md) from this computer, no other
+  (a placeholder: typing an address must not fetch it from any host)
   and opens no link; `#123` and `!123` stay text, and a person mention (`@<GUID>`) shows the person when the page already
   knows them (`ActionComment.PreviewMentions`, `ActionPipeline.PreviewMentions`; never read while typing), else
   `@unknown user`. The state is the pipeline's, with no Avalonia type: `ActionPipeline.CanPreview`

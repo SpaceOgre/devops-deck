@@ -1,0 +1,100 @@
+<!--
+  The selected variable group of the Library: its name, what it is for, who changed it, Copy and Open in browser, then its
+  variables as a table. A click or j/k puts the cursor on a variable; Enter copies its value. Names and values can be
+  selected as text, and what the filter found is marked in both.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:lib="using:DevOpsDeck.App.Features.Pipelines.Library"
+             xmlns:panes="using:DevOpsDeck.App.Shared.Panes"
+             x:Class="DevOpsDeck.App.Features.Pipelines.Library.LibraryDetailView"
+             x:DataType="lib:LibraryDetailViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.variable">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.Bottom}" />
+            <Setter Property="MinHeight" Value="{StaticResource Size.Row}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Cell}" />
+        </Style>
+        <Style Selector="Border.variable.cursor">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+        </Style>
+        <Style Selector="c|PaneFrame:not(:active) Border.variable.cursor">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected.Inactive}" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer x:Name="Scroll" Background="{DynamicResource Surface.App}">
+        <Panel>
+            <TextBlock Classes="muted" Margin="{StaticResource Inset.6}" TextWrapping="Wrap"
+                       IsVisible="{Binding !HasSelection}" Text="Select a variable group to see its variables." />
+
+            <c:ReadableWidth>
+                <StackPanel IsVisible="{Binding HasSelection}">
+                    <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.3}">
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <c:PaneHeader Kind="Variable group" Id="{Binding Selected.IdText, StringFormat='#{0}', FallbackValue={x:Null}}" Title="{Binding Title}"
+                                          ReadAt="{Binding Selected.ReadAt, FallbackValue={x:Null}}" IsReadOld="{Binding IsReadOld}" />
+                            <SelectableTextBlock Classes="secondary" Text="{Binding Description}" TextWrapping="Wrap"
+                                                 IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <SelectableTextBlock Classes="secondary" Text="{Binding ChangedText}" TextWrapping="Wrap"
+                                                 IsVisible="{Binding ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <SelectableTextBlock Classes="secondary" Text="{Binding NoteText}" TextWrapping="Wrap"
+                                                 IsVisible="{Binding NoteText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+
+                        <c:ActionRow Subject="{Binding Selected.IdText, FallbackValue={x:Null}}">
+                            <c:ActionMenuButton Text="Copy" Entries="{Binding CopyEntries}" Subject="{Binding Selected.IdText, FallbackValue={x:Null}}" MenuName="Copy" />
+                            <c:ActionButton For="{Binding OpenAction}" />
+                        </c:ActionRow>
+                    </StackPanel>
+
+                    <StackPanel Margin="{StaticResource Inset.PaneBody}">
+                        <TextBlock Classes="small muted" Text="{Binding EmptyText}"
+                                   IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <Border Classes="variable" IsVisible="{Binding HasVariables}">
+                            <Grid ColumnDefinitions="2*,3*" ColumnSpacing="{StaticResource Space.3}" VerticalAlignment="Center">
+                                <TextBlock Classes="small secondary" Text="Name" />
+                                <TextBlock Grid.Column="1" Classes="small secondary" Text="Value" />
+                            </Grid>
+                        </Border>
+                        <ItemsControl x:Name="Variables" ItemsSource="{Binding Variables}" AutomationProperties.Name="Variables">
+                            <!-- Virtualised: a group can have thousands of variables, and only the rows in view are made. -->
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="panes:CursorItem">
+                                    <Border Classes="variable" Classes.cursor="{Binding IsCursor}">
+                                        <Grid ColumnDefinitions="2*,3*" ColumnSpacing="{StaticResource Space.3}" VerticalAlignment="Center"
+                                              DataContext="{Binding Value}" x:DataType="lib:LibraryVariableRow" AutomationProperties.Name="{Binding AccessibleName}">
+                                            <lib:MarkedText Classes="small mono" Content="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                            <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                                <ContentControl Content="{Binding Value}" VerticalAlignment="Center">
+                                                    <ContentControl.DataTemplates>
+                                                        <DataTemplate DataType="lib:MarkedTextContent" x:DataType="lib:MarkedTextContent">
+                                                            <lib:MarkedText Classes="small mono" Content="{Binding}" TextWrapping="Wrap" />
+                                                        </DataTemplate>
+                                                        <DataTemplate DataType="lib:PlaceholderText" x:DataType="lib:PlaceholderText">
+                                                            <TextBlock Classes="small secondary" Text="{Binding Words}" TextWrapping="Wrap" />
+                                                        </DataTemplate>
+                                                    </ContentControl.DataTemplates>
+                                                </ContentControl>
+                                                <c:Badge Grid.Column="1" Text="Secret" Tone="Draft" IsVisible="{Binding IsSecret}" VerticalAlignment="Center" />
+                                                <c:Badge Grid.Column="1" Text="Copied" Tone="Neutral" IsVisible="{Binding IsCopied}" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </c:ReadableWidth>
+        </Panel>
+    </ScrollViewer>
+</UserControl>
