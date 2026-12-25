@@ -25,7 +25,7 @@ internal enum Semicolon
 /// <c>named</c> one that comes with a label, <c>t</c> are words, <c>link</c> is a line between parts, <c>open</c> and
 /// <c>close</c> are the ends of a group of statements, <c>body</c> starts one that holds only <see cref="Member"/>s, and
 /// <c>note</c> starts words that end with "end note". A <c>node</c> is a name with its label, and <c>says</c> a whole statement
-/// that labels one: the library knows neither after the name was used without.
+/// that labels one: the library does not know it after the name was used without.
 /// </summary>
 internal sealed partial record DiagramStatements(string Name, DiagramTypes Type, Regex Header, Regex Statement, Func<DiagramSaid> Said)
 {
@@ -97,9 +97,9 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
 
     private const string FlowEnd = "-{2,5}>|-{3,6}(?![-xo])|={2,5}>|={3,6}(?![=xo])";
 
-    private const string FlowLink = @"\s*(?<link><?(?:" + FlowEnd + @"|-\.{1,4}-(?:>|(?![xo]))|~{3,5})(?:(?<gap>\s*)\|" + FlowWords + @"\|)?|<?(?:--|==|-\.)\s*(?:""(?<t>[^""]*)""|(?<t>[^""|<>\s-][^""|<>]*?))\s*(?:" + FlowEnd + @"|\.{1,4}-(?:>|(?![xo]))))\s*";
+    private const string FlowLink = @"\s*(?<link><?(?:" + FlowEnd + @"|-\.{1,4}-(?:>|(?![xo]))|~{3,5})(?:\s*\|" + FlowWords + @"\|)?|<?(?:--|==|-\.)\s*(?:""(?<t>[^""]*)""|(?<t>[^""|<>\s-][^""|<>]*?))\s*(?:" + FlowEnd + @"|\.{1,4}-(?:>|(?![xo]))))\s*";
 
-    [GeneratedRegex(@"^(?:graph|flowchart)(?:\s+(?:TB|TD|BT|RL|LR)|(?<bare>))$", Options, Timeout)]
+    [GeneratedRegex(@"^(?:graph|flowchart)(?:\s+(?<way>TB|TD|BT|RL|LR))?$", Options, Timeout)]
     private static partial Regex FlowHeader();
 
     [GeneratedRegex(@"^(?:(?<open>subgraph)\s+(?:(?<named>" + FlowId + @")\s*\[" + FlowWords + @"\]|(?<named>(?<t>[^\[\]""]+))|""(?<t>[^""]+)"")|(?<close>end)|(?<inner>direction)\s+(?:TB|TD|BT|RL|LR)|"

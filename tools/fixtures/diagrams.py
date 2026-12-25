@@ -16,6 +16,54 @@ KINDS = {
     F --> H{{Follow up}}
     H --> I[/Report/]
 """,
+    "Flowchart of two groups": """flowchart LR
+    subgraph EXT[Outside]
+        U[Customers]
+        O[Sign-in/OIDC/Federation]
+        S[Text message service]
+        N[Map geocoding]
+        G[Address validation service]
+        LM[National place names]
+        X[Mail delivery reports service]
+        AI[Cloud application insights]
+        E[Receiver of an email]
+    end
+
+    subgraph INT[Inside]
+        F[Frontend]
+        A[Orders API]
+        D[SQL Server]
+        W[Worker]
+        M[SMTP server in our net]
+        L[Internal log server]
+    end
+
+    U --> F
+    F --> A
+    A --> D
+    W --> D
+    A --> O
+    W --> M
+    M --> E
+    W --> S
+    A --> N
+    A --> G
+    A --> LM
+    W --> X
+    A --> AI
+    W --> AI
+    A --> L
+    W --> L
+""",
+    "Flowchart with links back": """flowchart LR;
+ WP[Shop plugin] -->|Starts CRON| CRON[CRON job]
+ CRON -->|SIGN IN & TOKEN| API[Orders API]
+ API -->|Reads JSON| PROCESS[Work on and save orders]
+ PROCESS -->|Saves one order at a time| STORAGE[Kept in Uploads]
+ CRON -->|Imports 50 orders every 5 minutes| CHECK{MORE IN UPLOADS}
+ CHECK -->|TRUE - GO ON| CRON
+ CHECK -->|FALSE - READ ALL AGAIN| CRON
+""",
     "Sequence diagram": """sequenceDiagram
     autonumber
     actor C as Customer

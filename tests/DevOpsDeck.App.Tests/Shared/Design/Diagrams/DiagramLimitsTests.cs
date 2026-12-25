@@ -88,18 +88,23 @@ public sealed class DiagramLimitsTests
     [Test]
     public async Task A_drawing_that_took_too_long_is_not_kept()
     {
-        var drawn = await DiagramDrawing.DrawAsync("flowchart TD\nToo --> Long", Diagrams.Colours, TimeSpan.Zero, CancellationToken.None);
+        var drawn = await DiagramDrawing.DrawAsync("stateDiagram-v2\nToo --> Long", Diagrams.Colours, TimeSpan.Zero, CancellationToken.None);
 
         await Assert.That(drawn.WhyNot).IsEqualTo("It takes too long to draw.");
         await Assert.That(drawn.IsKept).IsFalse();
-        await Assert.That((await Diagrams.DrawAsync("flowchart TD\nToo --x Long")).IsKept).IsTrue();
+        await Assert.That((await Diagrams.DrawAsync("stateDiagram-v2\nToo --x Long")).IsKept).IsTrue();
     }
+
+    // The app's own placing looks at the same limit: here nothing is left of it from the start.
+    [Test]
+    public async Task A_flowchart_whose_time_is_up_is_not_placed() =>
+        await Assert.That(() => Diagrams.Read("flowchart TD\nToo --> Long").Draw(Diagrams.Colours, new CancellationToken(canceled: true))).Throws<OperationCanceledException>();
 
     // One that fails each time must not be tried for each time it is shown.
     [Test]
     public async Task A_drawing_that_fails_for_no_reason_in_its_text_is_tried_once_more()
     {
-        const string Text = "flowchart TD\nA[half \ud800 of one] --> B";
+        const string Text = "stateDiagram-v2\nA : half \ud800 of one";
 
         await Assert.That((await DiagramDrawing.DrawAsync(Text, Diagrams.Colours, CancellationToken.None)).IsKept).IsFalse();
         await Assert.That(DiagramDrawing.Known(Text, Diagrams.Colours)).IsNull();

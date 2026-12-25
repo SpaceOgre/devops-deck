@@ -56,7 +56,7 @@ internal sealed partial class DiagramSource
     public string Text { get; private set; } = string.Empty;
 
     /// <summary>The drawing of a kind the app places itself, or null for one the library places from <see cref="Text"/>.</summary>
-    public XElement? Draw(DiagramColours colours) => _said.Draw(colours);
+    public XElement? Draw(DiagramColours colours, CancellationToken cancellationToken) => _said.Draw(colours, cancellationToken);
 
     /// <summary>How the days of a Gantt chart's axis are to be written, or null.</summary>
     public string? AxisFormat => _said.AxisFormat;
@@ -184,10 +184,8 @@ internal sealed partial class DiagramSource
                     source._lacks.AddRange(statements.Lacks is { } always ? [always] : []);
                     source.Lack(header.Groups["right"].Success ? "right" : null);
                     source.Lack(hasLook ? "look" : null);
-                    said.TakeTitle(header);
-
-                    // Without a direction it goes down.
-                    kept.Add(header.Groups["bare"].Success ? $"{line} TD" : line);
+                    said.TakeHeader(header);
+                    kept.Add(line);
                     continue;
                 }
 

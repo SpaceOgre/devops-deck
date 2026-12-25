@@ -9,7 +9,7 @@ internal sealed class SaidSlices : DiagramSaid
 
     public override bool Takes(Match statement)
     {
-        TakeTitle(statement);
+        TakeHeader(statement);
         if (Words(statement, "t") is not { } words)
         {
             return true;
@@ -40,7 +40,7 @@ internal sealed class SaidJourney : DiagramSaid
 
     public override bool Takes(Match statement)
     {
-        TakeTitle(statement);
+        TakeHeader(statement);
         if (Words(statement, "section") is { } section)
         {
             _section++;
@@ -88,7 +88,7 @@ internal sealed class SaidPeriods : DiagramSaid
 
     public override bool Takes(Match statement)
     {
-        TakeTitle(statement);
+        TakeHeader(statement);
         if (Words(statement, "section") is { } section)
         {
             Facts.AddWords(section);

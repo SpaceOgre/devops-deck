@@ -12,8 +12,8 @@ without a UI (steps 1 to 5, `DiagramZoom`, `DiagramNames`) is in [Core](core.md)
 
 1. `DiagramSource.Read` reads every line against the statements of its kind (`DiagramStatements`). A line that is not on that
    list, or is too much, ends it there: **the drawing library never gets a text that was not understood**.
-2. `Mermaider` (MIT, C#, no script and no browser) places the parts and writes SVG. A sequence the app places itself
-   ([below](#sequences)), in the same SVG, so all that follows is the same for it.
+2. `Mermaider` (MIT, C#, no script and no browser) places the parts and writes SVG. A [sequence](#sequences) and a
+   [flowchart](#flowcharts) the app places itself, in the same SVG, so all that follows is the same for it.
 3. `DiagramSvg` reads that SVG against a strict list of elements, attributes, classes and markers. Anything else ends it. DOCTYPE,
    entities and addresses are refused; nothing in it is run, followed or asked for.
 4. `DiagramFacts` compares what the text says with what is drawn, and both must be equal ([below](#nothing-is-lost)).
@@ -49,8 +49,8 @@ dashes, heads and words, each member, message, task and commit in its place. `Di
   (`Semicolon`), that `---ops` ends in a circle. Where Mermaid is unclear, it refuses.
 - A line taken out before drawing (`Left`: looks, `click`, `link`) has one exact form, and is looked for only when it is no
   statement. In the body of a class, an entity or a requirement only its members count (`Member`): one may be named `style`.
-- What the library reads wrong and Mermaid allows is handed over in another form, never patched in the drawing: the label that counts
-  moves to the first mention, `~` around a type becomes two marks of our own.
+- What the library reads wrong and Mermaid allows is handed over in another form, never patched in the drawing: a label that comes
+  after the first mention goes first, `~` around a type becomes two marks of our own.
 - `&lt;`, `&#35;` and Mermaid's `#35;` are read once, as characters (`DiagramText`), after the library.
 
 Not compared: what the library adds (an axis, a legend, percentages). A Gantt task's state is one word in the drawing, so
@@ -93,7 +93,7 @@ where neither has a place to compare (a journey's faces and their line, the mark
   be a hair before its day: `Rounded` allows for that;
 - one of two nearly equal colours for the people of a journey.
 
-`DiagramSvg` makes the picture larger for words outside it. Nothing else is moved: what the library places wrong shows as text, or the app places the kind itself, as it does sequences.
+`DiagramSvg` makes the picture larger for words outside it. Nothing else is moved: what the library places wrong shows as text, or the app places the kind itself, as it does sequences and flowcharts.
 
 ## Sequences
 
@@ -115,13 +115,44 @@ one who is created comes in with the next message, and one who is destroyed goes
 name of the kind. `activate` gives nobody a place: one named for the first time after it stands where that is. `SequenceLayoutTests` measures the drawing
 by itself, without `DiagramPlaces`: hard cases by name, and 400 made from fixed seeds (`RandomSequences`). A failure names its seed.
 
+## Flowcharts
+
+The library put parts on each other and lines through them in charts with groups or links back, and drew 86 of the 400 random charts of
+`FlowLayoutTests`. So the app places **all** flowcharts itself. Where both could, the app's are smaller and have fewer crossings
+(December 2026). `SaidFlow` reads the text into a `Flow` (parts, groups, links) beside its facts, and `FlowLayout` draws that. It is
+worked out as if every chart went down, and turned at the end:
+
+1. `FlowRows` gives each part a row, so that links go on and are short (`FlowSolver`: network simplex, in whole numbers). A link that
+   closes a circle goes back up. There are two ways, as a group's parts may be far apart: by the links alone, or with each group in one piece. Both are placed,
+   and the one that costs less is drawn (`FlowLayout.Cost`: crossings, turns, length, size).
+2. `FlowTree` puts everything in boxes: a group is a box in its box, a link that passes rows has a lane in each, and its words have a place in a row of their
+   own. **What is in a box has one order for all its rows**, so groups are always rectangles around exactly what is theirs, whatever
+   the order is.
+3. `FlowOrder` looks for the order with the fewest crossings, within a number of steps (`MostWork`), not a time.
+4. `FlowSizes` breaks the words, and says where on a part's side each link starts and ends. Links that look the same leave a part together;
+   **each arrives at a place of its own**, or it could not be told whose head it is.
+5. `FlowAcross` puts everything apart across, with as many links straight as can be; `FlowTracks` gives each link that goes aside a track of its own
+   between two rows, and `FlowAlong` makes the room for them.
+6. `FlowDrawing` writes the elements, in layers: groups, parts, links, headings, words.
+
+It is not done through the library's hook for a layout: that is one switch for the whole process, and stands behind the library's
+own reader, which refuses forms Mermaid allows (`A --words--> B`, `a/b`, `A --> |"x"| B`). Nothing falls back to the library: a chart
+that cannot be placed shows as text.
+
+It follows Mermaid where that decides what is said: a part is in the first group that ends with it named, the last shape and label
+count, a longer link goes over more rows, `~~~` only keeps a distance, `\n` breaks a line. A link between a group and what is in it, two
+groups in each other, and a group and a part of one name are refused. `FlowLayoutTests` measures the drawing by itself (`FlowMeasure`), without
+`DiagramPlaces`: hard cases by name, and 400 made from fixed seeds (`RandomFlowcharts`). A failure names its seed.
+
+A **state diagram** has groups and links too, but starts, ends, forks and notes as well. The library still places it.
+
 ## What is drawn
 
 These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always with the reason.
 
 | Kind | Drawn | Shown as text because of |
 |---|---|---|
-| Flowchart, `graph` | parts, shapes, links, labels, groups | `--x`, `--o` (also `---ops`), `**bold**`, new `@{}` shapes, pictures and tags in a label |
+| Flowchart, `graph` | parts, shapes, links, labels, groups in groups, links to groups and back to where they start | `--x`, `--o` (also `---ops`), `**bold**`, `` `code` ``, new `@{}` shapes, pictures and tags in a label, a link between a group and what is in it |
 | Sequence | all arrows, notes, blocks in blocks, `rect`, `box`, activation, numbers, participants created and destroyed | half arrowheads (`-\|\`), `@{}` shapes of participants, `deactivate` of one who is not at work, a line after one is destroyed, a box around some who do not stand beside each other |
 | Class | also generics, namespaces, a note | `()--`, static `$`, relations with two ends, `*..` and `o..`, an annotation before its name, a `~` around no type |
 | State | also groups, choice, fork, notes | notes that lie on other states, `--` between regions, history, a second description, an empty group |
@@ -139,16 +170,17 @@ Any other kind (`mindmap`, `C4Context`, ...) and settings in front matter or `%%
 `box`, a theme, other settings of its look), a direction inside a group, a git graph's direction and branch order, a Gantt chart's `tickInterval`,
 `weekday` and an `axisFormat` with a letter not in `GanttAxis.Specifiers` (hours, `%-d`), the
 comments on an entity's columns. A git graph's commits without a name get a number, which can be the same as a name in the text:
-that is said when one of its names is a number. Not said: a longer link's length, bold inside a line. A title in front matter is read as YAML writes
+that is said when one of its names is a number. Not said: bold inside a line. A title in front matter is read as YAML writes
 one value on one line; another form shows as text.
-`click` and `link` lines do nothing. A line may cross a group's heading, as the library places it.
+`click` and `link` lines do nothing. A line into a group may go behind its heading.
 
 ## Limits
 
 The text comes from others, and the library stops by itself in time only for some kinds: an entity diagram kept it busy for 14
 seconds and a requirement diagram for 10. So the text is limited **before** the library is called: its length, lines, a line's length, and per kind
 how many links and how many more links than parts (`DiagramStatements.Most`; "A & B --> C & D" is four). Reading a line has a
-limit too. A sequence has at most 60 who take part, 600 steps and 16 blocks in each other.
+limit too. A sequence has at most 60 who take part, 600 steps and 16 blocks in each other; a flowchart 250 parts and groups together, 160 links and 16 groups
+in each other. The app's own placing also stops when its time is up (`DiagramDrawing`), and is then tried once more.
 After it: how large the drawing and how many shapes. `DiagramLimitsTests` holds the worst cases; it checks that they are
 refused, not a time.
 
@@ -205,10 +237,10 @@ Its views are its own: `Controls/DiagramView`, a stand-in with the desktop's nam
 
 ## Fixtures
 
-`tools/fixtures/diagrams.py` has one of each kind and five that are shown as text; `make_wiki.py` writes them as the pages "Diagrams"
+`tools/fixtures/diagrams.py` has one of each kind, three flowcharts, and five that are shown as text; `make_wiki.py` writes them as the pages "Diagrams"
 and "Shown as text" (`--view wiki --action "open-page:/Diagrams"`).
 
 **Not compared with Azure DevOps**: its own drawing places parts otherwise, and which version of Mermaid it uses is not known here.
 
 What must change together: a kind or form: `DiagramStatements`, its `DiagramSaid`, `diagrams.py`, the table above, `DiagramStatementsTests`, `DiagramFactsTests`, `DiagramPlacesTests`,
-and for a sequence `SequenceLayoutTests` and its generator. What the desktop's `DiagramView` gives `MarkdownView.Diagrams.cs`: the phone's too.
+and for a sequence `SequenceLayoutTests`, for a flowchart `FlowLayoutTests`, each with its generator. What the desktop's `DiagramView` gives `MarkdownView.Diagrams.cs`: the phone's too.
