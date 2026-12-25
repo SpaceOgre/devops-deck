@@ -237,7 +237,7 @@ public class EditVariableGroupTests
         await edit.SaveAsync();
 
         await Assert.That(edit.Puts.Length).IsEqualTo(1);
-        await Assert.That(edit.Actions.PendingWarning).Contains("your changes are not saved");
+        await Assert.That(edit.Actions.PendingWarning).Contains("your changes are not there yet").And.Contains("may still arrive");
         await Assert.That(edit.Form.Edits.Count).IsEqualTo(1);
     }
 
@@ -267,6 +267,178 @@ public class EditVariableGroupTests
 
         await Assert.That(edit.Puts.Length).IsEqualTo(1);
         await Assert.That(edit.Actions.PendingWarning).Contains("may have been saved");
+    }
+
+    // A save whose answer and whose look after it were both lost, though it arrived when `arrives`.
+    private static async Task<Editing> LostAsync(bool arrives, params string[] fills)
+    {
+        var edit = await OpenAsync(21);
+        await edit.EditAsync([.. fills, "review"]);
+        var sent = false;
+        edit.Fixtures.Capture.NoAnswer = (method, uri) => (sent |= method == "PUT") && uri.Contains(Groups, StringComparison.Ordinal);
+        await edit.SaveAsync();
+        edit.Fixtures.Capture.NoAnswer = null;
+        if (arrives)
+        {
+            var there = JsonNode.Parse(edit.Puts.Single())!;
+            there["modifiedOn"] = "2026-12-14T09:00:00Z";
+            foreach (var (_, variable) in there["variables"]!.AsObject().Where(v => v.Value!["isSecret"] is not null))
+            {
+                variable!["value"] = null;
+            }
+
+            edit.Fixtures.Capture.MapBody = (uri, text) => IsOne(uri, 21) && uri.Contains("/_apis", StringComparison.Ordinal) ? there.ToJsonString() : text;
+        }
+
+        return edit;
+    }
+
+    [Test]
+    public async Task A_save_that_arrived_unseen_is_mine_and_not_sent_again()
+    {
+        using var edit = await LostAsync(arrives: true, "set:Log.Level=Debug");
+        await Assert.That(edit.Form.IsReviewing).IsTrue();
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.Pending).IsNull();
+        await Assert.That(edit.Actions.LastResult!.Succeeded).IsTrue();
+        await Assert.That(edit.Actions.LastResult.Message).Contains("your changes are there; nothing was sent again.");
+    }
+
+    [Test]
+    public async Task A_save_with_a_new_secret_that_arrived_unseen_is_no_group_with_secrets_of_somebody_else()
+    {
+        using var edit = await LostAsync(arrives: true, "add-secret:Api.Key");
+        edit.Form.Rows.Single(r => r.Name == "Api.Key").Value = "invented-again";
+        edit.Fill("review");
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.Pending).IsNull();
+        await Assert.That(edit.Actions.LastResult!.Message).EndsWith("A secret has the value typed then.");
+    }
+
+    [Test]
+    public async Task What_was_changed_after_a_save_that_arrived_unseen_is_looked_at_first()
+    {
+        using var edit = await LostAsync(arrives: true, "set:Log.Level=Debug");
+        edit.Fill("back", "set:Log.Level=Trace", "set:Api.TimeoutSeconds=60");
+        await Assert.That(edit.Actions.PendingWarning).Contains("may have been saved");
+        edit.Fill("review");
+        await Assert.That(edit.Actions.PendingWarning).Contains("did not answer the last save");
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That((edit.Form.IsEditing, edit.Form.HasConflict)).IsEqualTo((true, false));
+        await Assert.That(edit.Actions.PendingWarning).StartsWith("The save that Azure DevOps did not answer had arrived.");
+        edit.Fill("review");
+        await Assert.That(string.Join('|', edit.Form.ReviewRows.Select(r => r.InWords).Order(StringComparer.Ordinal))).IsEqualTo("Changed: Api.TimeoutSeconds: 30 → 60|Changed: Log.Level: Debug → Trace");
+    }
+
+    [Test]
+    public async Task A_change_after_a_save_without_an_answer_is_not_called_somebody_elses_alone()
+    {
+        using var edit = await LostAsync(arrives: false, "set:Log.Level=Debug");
+        edit.Fixtures.Capture.MapBody = (uri, text) => IsOne(uri, 21) ? text.Replace("\"true\"", "\"false\"", StringComparison.Ordinal) : text;
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.PendingConsequence).StartsWith("Azure DevOps did not answer").And.DoesNotContain("Nothing was saved");
+        await Assert.That(edit.Said[^1]).Contains("the save that was not answered may be among it");
+    }
+
+    [Test]
+    public async Task A_throttled_save_is_refused_and_the_next_one_reads_again()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("set:Log.Level=Debug", "review");
+        edit.Fixtures.Capture.Status = (method, _) => method == "PUT" ? HttpStatusCode.TooManyRequests : null;
+        await edit.SaveAsync();
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.PendingWarning).Contains("nothing was saved");
+
+        edit.Fixtures.Capture.Status = null;
+        var before = edit.Fixtures.Capture.Sent.Count;
+        await edit.SaveAsync();
+        await Assert.That(string.Join(' ', edit.Fixtures.Capture.Sent.Skip(before).Select(s => s.Method).Take(2))).IsEqualTo("GET PUT");
+        await Assert.That(edit.Actions.LastResult!.Succeeded).IsTrue();
+    }
+
+    [Test]
+    public async Task A_shared_group_whose_other_project_is_left_out_is_edited_in_the_browser()
+    {
+        using var edit = await OpenAsync(4, f => f.Capture.MapBody = (uri, text) =>
+        {
+            if (!IsOne(uri, 4))
+            {
+                return text;
+            }
+
+            var group = JsonNode.Parse(text)!;
+            group["variableGroupProjectReferences"]!.AsArray().RemoveAt(1);
+            group["isShared"] = false;
+            return group.ToJsonString();
+        });
+        await edit.EditAsync();
+        await Assert.That(edit.Actions.Pending!.Form).IsNull();
+        await Assert.That(edit.Actions.PendingConsequence).StartsWith("Azure DevOps did not name every project that uses it.");
+    }
+
+    [Test]
+    public async Task Who_gets_it_is_what_was_just_read()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("set:Log.Level=Debug", "review");
+        await Assert.That(edit.Form.ReviewConsequence).DoesNotContain("also in");
+        edit.Fixtures.Capture.MapBody = (uri, text) =>
+        {
+            if (!IsOne(uri, 21))
+            {
+                return text;
+            }
+
+            var group = JsonNode.Parse(text)!;
+            group["isShared"] = true;
+            group["variableGroupProjectReferences"]!.AsArray().Add(JsonNode.Parse("""{"projectReference":{"id":"5a3c1e00-0000-4000-8000-000000000301","name":"Web Shop"},"name":"orders-api Staging"}"""));
+            return group.ToJsonString();
+        };
+        await edit.SaveAsync();
+        await Assert.That(edit.Form.TheirChanges.Select(d => d.InWords)).Contains("New: Project that uses it: Web Shop");
+        edit.Actions.Confirm();
+        await Assert.That(edit.Form.IsReviewing).IsTrue();
+        await Assert.That(edit.Form.ReviewConsequence).Contains("also in Web Shop");
+    }
+
+    [Test]
+    public async Task A_new_name_alone_of_a_shared_group_promises_no_other_project_anything()
+    {
+        using var edit = await OpenAsync(4);
+        await edit.EditAsync("group-name:common", "review");
+        await Assert.That(edit.Form.ReviewConsequence).StartsWith("Only its name or description changes, and only in this project.").And.DoesNotContain("Web Shop");
+        await Assert.That(edit.Form.ReviewRows.Single().Note!).EndsWith("Only in this project: it stays as it is in Web Shop.");
+    }
+
+    [Test]
+    public async Task The_dialog_does_not_come_back_for_a_connection_that_was_replaced_while_it_was_saved()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("set:Log.Level=Refused", "review");
+        var replaced = false;
+        edit.Fixtures.Capture.NoAnswer = (method, _) =>
+        {
+            if (method == "PUT" && !replaced)
+            {
+                replaced = true;
+                edit.Actions.ForgetUndo();
+            }
+
+            return false;
+        };
+        edit.Actions.Confirm();
+        await edit.Actions.LastRun;
+        await Assert.That(replaced).IsTrue();
+        await Assert.That(edit.Actions.Pending).IsNull();
     }
 
     [Test]

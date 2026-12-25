@@ -28,6 +28,12 @@ public sealed record LibraryVariable(string Name, LibraryValue Value)
     public override string ToString() => "Variable";
 }
 
+/// <summary>A project that uses a group. Its id is empty when Azure DevOps left it out.</summary>
+public sealed record LibraryProject(Guid Id, string Name)
+{
+    public override string ToString() => "Project";
+}
+
 /// <summary>A variable group as the Library shows it.</summary>
 /// <param name="Id">Its id.</param>
 /// <param name="Name">Its name.</param>
@@ -49,6 +55,9 @@ public sealed record LibraryGroup(
     DateTimeOffset? ChangedAt,
     IReadOnlyList<LibraryVariable> Variables)
 {
+    /// <summary>The same other projects, by id: a read for an edit must name each of them too.</summary>
+    public IReadOnlyList<LibraryProject> Others { get; init; } = [];
+
     /// <summary>Whether this person may change it, as Azure DevOps says; null when that is not known.</summary>
     public bool? MayManage { get; init; }
 
@@ -143,7 +152,8 @@ public static class LoadLibrary
                     .Select(v => new LibraryVariable(v.Key, ValueOf(v.Value, isKeyVault)))
                     .OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase)
                     .ThenBy(v => v.Name, StringComparer.Ordinal),
-            ]);
+            ])
+        { Others = [.. others.Select(p => new LibraryProject(p.Id, p.Name ?? string.Empty))] };
     }
 
     // A value that came with a secret all the same is dropped here, so no later step can show or copy it.

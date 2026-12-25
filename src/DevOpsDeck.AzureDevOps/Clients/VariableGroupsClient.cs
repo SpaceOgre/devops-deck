@@ -46,21 +46,25 @@ public sealed class VariableGroupsClient(AdoHttp http)
 
     /// <summary>
     /// One group exactly as Azure DevOps sends it (Variablegroups - Get 7.1), so that everything in it can go back with
-    /// <see cref="UpdateAsync"/>, also what the app does not know. Null when the answer is null.
+    /// <see cref="UpdateAsync"/>, also what the app does not know. Its names are found by their exact spelling. Throws
+    /// <see cref="AdoApiException"/> for an answer that is no object, null included.
     /// </summary>
-    public Task<JsonObject?> GetAsync(string project, int id, CancellationToken cancellationToken = default) =>
-        _http.GetAsync<JsonObject?>($"{GroupsPath(project)}/{id.ToString(CultureInfo.InvariantCulture)}", AdoJsonContext.Default.JsonObject!, cancellationToken: cancellationToken);
+    public async Task<JsonObject> GetAsync(string project, int id, CancellationToken cancellationToken = default) =>
+        Exact(await _http.GetAsync($"{GroupsPath(project)}/{id.ToString(CultureInfo.InvariantCulture)}", AdoJsonContext.Default.JsonObject, cancellationToken: cancellationToken).ConfigureAwait(false));
 
     /// <summary>
     /// Replaces a group with <paramref name="group"/> (Variablegroups - Update 7.1): what it leaves out is gone, for every
-    /// project that uses the group, and Azure DevOps tests no revision. Sent once: not again after a 503, and not to where a
-    /// redirect points, since it holds every value.
+    /// project that uses the group, and Azure DevOps tests no revision. Sent once: not again after a 503 or a 429, and not to where
+    /// a redirect points, since it holds every value.
     /// </summary>
-    public Task<JsonObject> UpdateAsync(int id, JsonObject group, CancellationToken cancellationToken = default)
+    public async Task<JsonObject> UpdateAsync(int id, JsonObject group, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(group);
-        return _http.PutOnceAsync(GroupPath(id), group, AdoJsonContext.Default.JsonObject, AdoJsonContext.Default.JsonObject, cancellationToken);
+        return Exact(await _http.PutOnceAsync(GroupPath(id), group, AdoJsonContext.Default.JsonObject, AdoJsonContext.Default.JsonObject, cancellationToken).ConfigureAwait(false));
     }
+
+    // The context reads names without regard to case, and its objects go on doing so: "Region" and "region" would be one variable.
+    private static JsonObject Exact(JsonObject read) => (JsonObject)JsonNode.Parse(read.ToJsonString(), new JsonNodeOptions { PropertyNameCaseInsensitive = false })!;
 
     /// <summary>The path a group is saved at: the organisation's, as a group can be in several projects.</summary>
     public static string GroupPath(int id) => $"_apis/distributedtask/variablegroups/{id.ToString(CultureInfo.InvariantCulture)}";

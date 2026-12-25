@@ -69,6 +69,7 @@ public class VariableGroupsClientTests
 
     [Test]
     [Arguments(System.Net.HttpStatusCode.ServiceUnavailable)]
+    [Arguments(System.Net.HttpStatusCode.TooManyRequests)]
     [Arguments(System.Net.HttpStatusCode.TemporaryRedirect)]
     public async Task A_save_is_never_sent_twice(System.Net.HttpStatusCode answer)
     {
@@ -82,6 +83,28 @@ public class VariableGroupsClientTests
 
         await Assert.That(async () => await new VariableGroupsClient(ado.Http).UpdateAsync(7, [])).Throws<AdoApiException>();
         await Assert.That(ado.Handler.Requests.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_throttled_save_was_not_done()
+    {
+        var ado = new TestAdo();
+        ado.Handler.RespondJson("{}", r => r.StatusCode = System.Net.HttpStatusCode.TooManyRequests);
+
+        var error = await Assert.That(async () => await new VariableGroupsClient(ado.Http).UpdateAsync(7, [])).Throws<AdoApiException>();
+        await Assert.That((error!.Kind, error.WriteMayHaveArrived)).IsEqualTo((AdoErrorKind.RateLimited, false));
+    }
+
+    [Test]
+    public async Task Names_are_read_by_their_exact_spelling_and_null_is_no_group()
+    {
+        var ado = new TestAdo();
+        ado.Handler.RespondJson("""{"variables":{"Region":{"value":"a"},"region":{"value":"b"}}}""").RespondJson("null");
+        var client = new VariableGroupsClient(ado.Http);
+
+        var variables = (await client.GetAsync("Sample Project", 7))["variables"]!.AsObject();
+        await Assert.That((variables.Count, (string?)variables["Region"]!["value"], (string?)variables["region"]!["value"], variables["REGION"])).IsEqualTo((2, "a", "b", null));
+        await Assert.That(async () => await client.GetAsync("Sample Project", 7)).Throws<AdoApiException>();
     }
 
     [Test]

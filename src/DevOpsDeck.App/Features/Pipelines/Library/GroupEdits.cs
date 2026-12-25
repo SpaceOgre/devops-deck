@@ -17,8 +17,8 @@ public closed record VariableEdit
     /// <param name="IsValueGone">The value was sent once and let go of: it must be typed again.</param>
     public sealed record Change(string Name, string? NewName, string? NewValue, bool MakesSecret, bool IsValueGone = false) : VariableEdit;
 
-    /// <summary>A new variable.</summary>
-    public sealed record Add(string Name, string Value, bool IsSecret, bool IsValueGone = false) : VariableEdit;
+    /// <summary>A new variable, or one somebody else removed that is put back: <paramref name="From"/> is then all it was.</summary>
+    public sealed record Add(string Name, string Value, bool IsSecret, bool IsValueGone = false, JsonObject? From = null) : VariableEdit;
 
     /// <summary>A variable that is there goes.</summary>
     public sealed record Remove(string Name) : VariableEdit;
@@ -90,7 +90,8 @@ public sealed record GroupEdits(string? Name, string? Description, IReadOnlyList
 
         foreach (var added in Variables.OfType<VariableEdit.Add>())
         {
-            var variable = new JsonObject { ["value"] = added.IsSecret && isShown ? Hidden : added.Value };
+            var variable = (JsonObject?)added.From?.DeepClone() ?? [];
+            variable["value"] = added.IsSecret && isShown ? Hidden : added.Value;
             if (added.IsSecret)
             {
                 variable["isSecret"] = true;
@@ -106,13 +107,13 @@ public sealed record GroupEdits(string? Name, string? Description, IReadOnlyList
     /// <summary>What stands for a secret's value wherever the request is shown.</summary>
     public const string Hidden = "***";
 
-    // A group has a name and a description in each of its projects. Those of this project follow, when they were the group's own;
-    // the other projects keep theirs.
+    // A group has a name and a description in each of its projects. Those of this project follow, unless they say something else
+    // than the group; one that says none has the group's. The other projects keep theirs.
     private static void RenameHere(JsonObject body, string field, string old, string now, Guid project)
     {
         foreach (var reference in ((JsonArray)body["variableGroupProjectReferences"]!).OfType<JsonObject>())
         {
-            if (Guid.TryParse(GroupState.ProjectOf(reference), out var id) && id == project && GroupState.Text(reference[field]) == old)
+            if (GroupState.IsProject(reference, project) && (GroupState.Text(reference[field]) is not { Length: > 0 } said || said == old))
             {
                 reference[field] = now;
             }
@@ -220,7 +221,7 @@ public static class GroupEditRules
                 // They removed it. Mine puts it back, whole; a secret nobody typed cannot be.
                 var value = change.NewValue ?? before?.Value;
                 var isSecret = change.MakesSecret || before?.IsSecret == true;
-                var back = new VariableEdit.Add(change.NewName ?? change.Name, value ?? string.Empty, isSecret, change.IsValueGone || value is null);
+                var back = new VariableEdit.Add(change.NewName ?? change.Name, value ?? string.Empty, isSecret, change.IsValueGone || value is null, began.CopyOf(change.Name));
                 return Mine(new GroupClash(KeyOf(change.Name), change.Name, "removed", MineText(change, before))) ? back : null;
             }
 
@@ -302,12 +303,70 @@ public static class GroupEditRules
                 case ({ } old, { } now) when old != now:
                     found.Add(new GroupDifference("Changed", name, ValueText(old), ValueText(now)));
                     break;
+                case ({ }, { }) when !JsonNode.DeepEquals(before.CopyOf(name), after.CopyOf(name)):
+                    found.Add(new GroupDifference("Changed", name, null, null, "Something else of it than its value."));
+                    break;
                 default:
                     break;
             }
         }
 
+        found.AddRange(Projects(before, after));
+        var (whole, wholeNow) = (before.Copy(), after.Copy());
+        string[] said = ["name", "description", "variables", "variableGroupProjectReferences", "createdBy", "modifiedBy", "modifiedOn"];
+        if (!IsRest(whole, wholeNow, said) || !IsRest(wholeNow, whole, said))
+        {
+            found.Add(new GroupDifference("Changed", "The group", null, null, "Something else than its name, description, variables and projects."));
+        }
+
         return found;
+    }
+
+    // Whether every field of one but these is the same in the other; one that is null may be left out there.
+    private static bool IsRest(JsonObject one, JsonObject other, params ReadOnlySpan<string> but)
+    {
+        foreach (var (field, value) in one)
+        {
+            if (!but.Contains(field) && !JsonNode.DeepEquals(value, other[field]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Who has the group, and what it is called there.
+    private static IEnumerable<GroupDifference> Projects(GroupState before, GroupState after)
+    {
+        var (old, now) = (ById(before), ById(after));
+        foreach (var id in old.Keys.Union(now.Keys, StringComparer.OrdinalIgnoreCase))
+        {
+            var (was, isNow) = (old.GetValueOrDefault(id), now.GetValueOrDefault(id));
+            var project = (isNow ?? was) is { } any && GroupState.ProjectName(any) is { Length: > 0 } name ? name : "a project without a name";
+            if (was is null)
+            {
+                yield return new GroupDifference("New", "Project that uses it", null, project, "It gets your changes too.");
+            }
+            else if (isNow is null)
+            {
+                yield return new GroupDifference("Removed", "Project that uses it", project, null);
+            }
+            else if (Words(was) != Words(isNow))
+            {
+                yield return new GroupDifference("Changed", $"Name or description in {project}", Words(was), Words(isNow));
+            }
+            else if (!JsonNode.DeepEquals(was, isNow))
+            {
+                yield return new GroupDifference("Changed", project, null, null, "Something else of how it uses the group.");
+            }
+        }
+
+        static Dictionary<string, JsonObject> ById(GroupState group) =>
+            GroupState.References(group.Copy()).DistinctBy(GroupState.ProjectOf, StringComparer.OrdinalIgnoreCase).ToDictionary(r => GroupState.ProjectOf(r)!, StringComparer.OrdinalIgnoreCase);
+
+        static string Words(JsonObject reference) =>
+            Visible(string.Join(": ", new[] { GroupState.Text(reference["name"]), GroupState.Text(reference["description"]) }.Where(t => !string.IsNullOrEmpty(t))));
     }
 
     /// <summary>The review: what each edit does.</summary>
@@ -315,7 +374,8 @@ public static class GroupEditRules
     {
         ArgumentNullException.ThrowIfNull(group);
         ArgumentNullException.ThrowIfNull(edits);
-        List<GroupDifference> rows = [.. Texts(group, edits.Name ?? group.Name, edits.Description ?? group.Description)];
+        List<GroupDifference> rows = [.. Texts(group, edits.Name ?? group.Name, edits.Description ?? group.Description)
+            .Select(r => group.IsShared ? r with { Note = $"{(r.Note is null ? string.Empty : r.Note + " ")}Only in this project: it stays as it is in {group.OthersText}." } : r)];
         foreach (var edit in edits.Variables)
         {
             switch (edit)
@@ -369,55 +429,65 @@ public static class GroupEditRules
 
     /// <summary>
     /// What differs between what was sent and what is there after it, in kinds and never by a variable's name, as it is said in a
-    /// notice; none when the save is as it was meant. Whether a secret kept its value cannot be read.
+    /// notice; none when the save is as it was meant. Everything that was sent is compared, also what the app does not know, but
+    /// for who changed the group last and when. Whether a secret kept its value cannot be read.
     /// </summary>
     public static IReadOnlyList<string> NotAsSent(JsonObject sent, JsonObject there)
     {
         ArgumentNullException.ThrowIfNull(sent);
         ArgumentNullException.ThrowIfNull(there);
         List<string> wrong = [];
-        if (GroupState.Text(sent["name"]) != GroupState.Text(there["name"]) || (GroupState.Text(sent["description"]) ?? string.Empty) != (GroupState.Text(there["description"]) ?? string.Empty))
+        void Say(bool differs, string what)
         {
-            wrong.Add("the group's name or description");
+            if (differs && !wrong.Contains(what))
+            {
+                wrong.Add(what);
+            }
         }
 
-        if (!string.Equals(GroupState.Text(sent["type"]), GroupState.Text(there["type"]), StringComparison.OrdinalIgnoreCase))
+        Say(!IsText(sent, there, "name") || !IsText(sent, there, "description"), "the group's name or description");
+        Say(!string.Equals(GroupState.Text(sent["type"]), GroupState.Text(there["type"]), StringComparison.OrdinalIgnoreCase), "its type");
+
+        var (mine, theirs) = (Objects(sent["variables"]), Objects(there["variables"]));
+        Say(!mine.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(theirs.Keys), "which variables it has");
+        foreach (var (name, variable) in mine)
         {
-            wrong.Add("its type");
+            if (!theirs.TryGetValue(name, out var now))
+            {
+                continue;
+            }
+
+            var isSecret = GroupState.IsTrue(variable["isSecret"]);
+            Say(isSecret != GroupState.IsTrue(now["isSecret"]), "which variables are secret");
+            Say(!isSecret && !GroupState.IsTrue(now["isSecret"]) && !IsText(variable, now, "value"), "a value");
+            Say(GroupState.IsTrue(variable["isReadOnly"]) != GroupState.IsTrue(now["isReadOnly"]), "which variables are read-only");
+            Say(!IsRest(variable, now, "value", "isSecret", "isReadOnly"), "something else of a variable");
         }
 
-        var (mine, theirs) = (Variables(sent), Variables(there));
-        if (!mine.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(theirs.Keys))
+        var (projects, projectsNow) = (ByProject(sent), ByProject(there));
+        Say(!projects.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(projectsNow.Keys), "the projects that use it");
+        foreach (var (id, reference) in projects)
         {
-            wrong.Add("which variables it has");
+            if (projectsNow.TryGetValue(id, out var now))
+            {
+                Say(!IsText(reference, now, "name") || !IsText(reference, now, "description"), "its name or description in a project");
+                Say(!IsRest(reference, now, "name", "description", "projectReference"), "something else of a project that uses it");
+            }
         }
 
-        var both = mine.Where(v => theirs.ContainsKey(v.Key)).Select(v => (Sent: v.Value, There: theirs[v.Key])).ToList();
-        if (both.Any(v => v.Sent.IsSecret != v.There.IsSecret))
-        {
-            wrong.Add("which variables are secret");
-        }
-
-        if (both.Any(v => v is { Sent.IsSecret: false, There.IsSecret: false } && (v.Sent.Value ?? string.Empty) != (v.There.Value ?? string.Empty)))
-        {
-            wrong.Add("a value");
-        }
-
-        if (!Projects(sent).SetEquals(Projects(there)))
-        {
-            wrong.Add("the projects that use it");
-        }
-
+        Say(GroupState.IsTrue(sent["isShared"]) != GroupState.IsTrue(there["isShared"]), "whether other projects use it");
+        Say(!JsonNode.DeepEquals(sent["providerData"], there["providerData"]), "its provider's data");
+        Say(!IsRest(sent, there, "name", "description", "type", "variables", "variableGroupProjectReferences", "isShared", "providerData", "createdBy", "createdOn", "modifiedBy", "modifiedOn"), "something else of the group");
         return wrong;
 
-        static Dictionary<string, (string? Value, bool IsSecret)> Variables(JsonObject group) =>
-            (group["variables"] as JsonObject ?? []).ToDictionary(
-                v => v.Key,
-                v => (GroupState.Text(v.Value?["value"]), v.Value?["isSecret"]?.GetValueKind() == System.Text.Json.JsonValueKind.True),
-                StringComparer.Ordinal);
+        static bool IsText(JsonObject one, JsonObject other, string field) => (GroupState.Text(one[field]) ?? string.Empty) == (GroupState.Text(other[field]) ?? string.Empty);
 
-        static HashSet<string> Projects(JsonObject group) =>
-            (group["variableGroupProjectReferences"] as JsonArray ?? []).Select(p => $"{GroupState.ProjectOf(p)} {GroupState.Text(p?["name"])}").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        static Dictionary<string, JsonObject> Objects(JsonNode? of) =>
+            (of as JsonObject ?? []).ToDictionary(v => v.Key, v => v.Value as JsonObject ?? [], StringComparer.Ordinal);
+
+        static Dictionary<string, JsonObject> ByProject(JsonObject group) =>
+            GroupState.References(group).DistinctBy(r => GroupState.ProjectOf(r) ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(r => GroupState.ProjectOf(r) ?? string.Empty, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>

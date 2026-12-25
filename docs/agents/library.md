@@ -60,20 +60,31 @@ tests no revision. So:
   project reference and an untouched secret's `null` too. Never build the body from the app's own records.
 - **A group that is not wholly understood is not edited** (`GroupState.Read`): another `type`, another form, two names that differ
   by case alone, a value that is no text. The dialog then says why and opens the browser.
+- **Nobody may make up a project reference.** A project left out of what is sent loses the group. So the group is edited only when
+  the answer names this project, every other one the list named (`GroupProjects`), and two at least when it says `isShared`. An
+  answer without any, as Microsoft's sample of this read is, is a form the app does not know.
+- **Who gets it** is said from the group just read, never from the list; a change of the projects is among theirs in a conflict.
+- **Names are found by their exact spelling** (`VariableGroupsClient.Exact`): a name changed in case alone is a change.
 - **It is read again right before the PUT.** Any difference (`IsSameAs`: everything but how people are described) stops it, and
   the dialog shows theirs. "Put mine on top of theirs" lays the changes, not the values the person merely saw, on the new state
   (`Rebase`); what both changed is asked one by one, with nothing chosen beforehand; then the review comes again.
 - **What cannot be closed**: a change made between that read and the PUT is overwritten. Azure DevOps has no way to refuse it.
-- **The PUT is sent once**: not after a 503, not to a redirect. Its answer is compared with what was sent (`NotAsSent`: names, plain values, which are
-  secret, the projects), else the group is read and compared. A notice names the kind of difference, never a variable.
-- **No answer**: the group is read. There: saved. As it was: "not saved". Neither: somebody else's change is shown. Not read: "may
-  have been saved". Nothing is sent again until the person saves again, which reads first.
+- **The PUT is sent once**: not after a 503, not after a 429 (after its wait the read before it is old), not to a redirect. Its
+  answer is compared with everything that was sent but who changed it and when (`NotAsSent`), else the group is read and compared.
+  A notice names the kind of difference, never a variable.
+- **No answer**: the group is read. There: saved. As it was: "not there yet", as it may still arrive. Neither: the change is shown,
+  and said to be perhaps one's own. Not read: "may have been saved". The form remembers what was sent (`_unanswered`), without
+  secrets' values, until a read shows it: the next Save then says that it is saved, or lays what was changed since on it, and never
+  calls it somebody else's. Nothing is sent again until the person saves again, which reads first.
+- **A variable they removed and "Mine" puts back** is all it was, with the change on it (`VariableEdit.Add.From`).
+- **Another connection meanwhile**: the dialog does not come back for the old one (`ActionForm.AskedAsync`, for every form).
 - **No Undo**, as the old values are gone: the review says so and can be copied, without secrets.
 - **Rights**: `actionFilter=manage` is asked once beside the first list; only ids are read of it. Not in the answer: Edit is off, with
   the reason. No answer, or a group that came later: not known, so Edit is there and a refusal says what is needed. The scope
   is Variable Groups (Read, create & manage), optional; a save is what tells that the token has it (`WriteScopes`).
 - Azure DevOps's own words of a refusal are only in the dialog: they may name a variable.
-- A new name of the group follows in this project's reference when it had the same one; other projects keep theirs.
+- A new name or description of the group follows in this project's reference, unless that says something else than the group; other
+  projects keep theirs, and the review says so.
 - A plain variable can become a secret, never the other way. A value keeps its line breaks and spaces: the note under it and the
   marks in the review show them. A box of one line takes line breaks when a text with them is pasted.
 - Closing drops what was typed: Esc asks once. It is never kept as a draft.
@@ -117,6 +128,8 @@ change), `use-theirs` and `use-mine` (the first one not chosen). None of them sa
   token without the scope is answered 401; and that a person who may see no group gets an empty list, which leaves nothing out.
 - [Documented](https://learn.microsoft.com/rest/api/azure/devops/distributedtask/variablegroups/update?view=azure-devops-rest-7.1):
   the save, `PUT _apis/distributedtask/variablegroups/{id}`, its scope `vso.variablegroups_manage`, its fields, and `actionFilter`.
+- **Not known: whether the read of one group names its projects.** The field is documented, the sample has none. If it does not,
+  Edit never opens but in the browser, and another read is needed.
 - Assumed: that it takes the group as it was read, with fields it does not list; that `modifiedOn` changes with every save; that a run reads a group when
   it starts; that names are unique ignoring case; and what a secret sent as `null` becomes (above).
 - Nothing here has been tried against Azure DevOps.

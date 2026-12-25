@@ -12,6 +12,10 @@ public class GroupEditRulesTests
 {
     private static readonly Guid _here = new("5a3c1e00-0000-4000-8000-000000000101");
 
+    private static readonly LibraryProject _other = new(new("5a3c1e00-0000-4000-8000-000000000301"), "Theirs");
+
+    private static readonly GroupProjects _projects = new(_here, [_other]);
+
     private const string Raw = """
         {"id":7,"type":"Vsts","name":"orders Test","description":"d","odd":{"Deep":[1,2.50,null]},"providerData":null,
         "modifiedBy":{"id":"a","displayName":"Alex Example"},"modifiedOn":"2026-12-14T07:12:00.123Z",
@@ -25,7 +29,7 @@ public class GroupEditRulesTests
     {
         var json = (JsonObject)JsonNode.Parse(raw)!;
         change?.Invoke(json);
-        return ((GroupRead.Editable)GroupState.Read(json, 7, areSecretsKept: true)).Group;
+        return ((GroupRead.Editable)GroupState.Read(json, 7, areSecretsKept: true, new GroupProjects(_here, []))).Group;
     }
 
     private static GroupEdits Edits(params VariableEdit[] edits) => new(null, null, edits);
@@ -94,6 +98,8 @@ public class GroupEditRulesTests
     [Arguments("""{"variables":{"x":{"value":"1"},"X":{"value":"2"}}}""", "form")]
     [Arguments("""{"variables":{"x":{"value":"1","value":"2"}}}""", "form")]
     [Arguments("""{"variableGroupProjectReferences":[]}""", "form")]
+    [Arguments("""{"isShared":"true"}""", "form")]
+    [Arguments("""{"IsShared":true}""", "form")]
     [Arguments("""{"variableGroupProjectReferences":[{"name":"x"}]}""", "form")]
     public async Task A_group_that_is_not_wholly_understood_is_not_edited(string with, string why)
     {
@@ -110,14 +116,14 @@ public class GroupEditRulesTests
             raw = (JsonObject)JsonNode.Parse(Raw.Replace("\"b\":{\"value\":\"2\"", "\"b\":{\"value\":\"2\",\"value\":\"3\"", StringComparison.Ordinal))!;
         }
 
-        await Assert.That(((GroupRead.BrowserOnly)GroupState.Read(raw, 7, areSecretsKept: true)).Why).Contains(why);
+        await Assert.That(((GroupRead.BrowserOnly)GroupState.Read(raw, 7, areSecretsKept: true, _projects)).Why).Contains(why);
     }
 
     [Test]
     public async Task A_group_with_a_secret_is_edited_only_with_the_switch()
     {
-        await Assert.That(((GroupRead.BrowserOnly)GroupState.Read((JsonObject)JsonNode.Parse(Raw)!, 7, areSecretsKept: false)).Why).StartsWith("It has secrets.");
-        await Assert.That(GroupState.Read(null, 7, areSecretsKept: false)).IsTypeOf<GroupRead.Gone>();
+        await Assert.That(((GroupRead.BrowserOnly)GroupState.Read((JsonObject)JsonNode.Parse(Raw)!, 7, areSecretsKept: false, _projects)).Why).StartsWith("It has secrets.");
+        await Assert.That(GroupState.Read(null, 7, areSecretsKept: false, _projects)).IsTypeOf<GroupRead.Gone>();
     }
 
     [Test]
@@ -152,7 +158,7 @@ public class GroupEditRulesTests
         await Assert.That(sent["variables"]!.ToJsonString()).IsEqualTo(
             """{"b":{"value":"mine","isReadOnly":true,"later":"x"},"Password":{"value":null,"isSecret":true},"a":{"value":"theirs"},"theirs":{"value":"t"},"new":{"value":"1"}}""");
         await Assert.That((int)sent["later"]!).IsEqualTo(1);
-        await Assert.That(GroupEditRules.Between(State(), now).Select(d => d.InWords)).IsEquivalentTo(["Changed: a: ·1␍↵\n → theirs", "New: theirs: t"], CollectionOrdering.Matching);
+        await Assert.That(GroupEditRules.Between(State(), now).Select(d => d.InWords)).IsEquivalentTo(["Changed: a: ·1␍↵\n → theirs", "New: theirs: t", "Changed: The group"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -209,7 +215,7 @@ public class GroupEditRulesTests
         // They removed the secret I gave a value: mine puts it back, and its value is typed again.
         var gone = State(change: g => g["variables"]!.AsObject().Remove("Password"));
         var back = GroupEditRules.Rebase(Edits(new VariableEdit.Change("Password", "Pass", null, false)), State(), gone, _ => true).Edits.Variables.Single();
-        await Assert.That(back).IsEqualTo(new VariableEdit.Add("Pass", string.Empty, true, IsValueGone: true));
+        await Assert.That((VariableEdit.Add)back with { From = null }).IsEqualTo(new VariableEdit.Add("Pass", string.Empty, true, IsValueGone: true));
     }
 
     [Test]
@@ -230,6 +236,137 @@ public class GroupEditRulesTests
         await Assert.That(GroupEditRules.NotAsSent(sent, There(g => g["variables"]!.AsObject().Remove("a")))).IsEquivalentTo(["which variables it has"]);
         await Assert.That(GroupEditRules.NotAsSent(sent, There(g => g["variableGroupProjectReferences"]!.AsArray().RemoveAt(1)))).IsEquivalentTo(["the projects that use it"]);
         await Assert.That(GroupEditRules.NotAsSent(sent, There(g => g["name"] = "x"))).IsEquivalentTo(["the group's name or description"]);
+    }
+
+    [Test]
+    public async Task Everything_that_was_sent_is_compared_and_what_differs_is_named()
+    {
+        var sent = GroupEdits.None.On(State(change: g => (g["isShared"], g["providerData"]) = (true, new JsonObject { ["vault"] = "v" })), _here, isShown: true);
+        foreach (var (what, change) in new (string, Action<JsonObject>)[]
+        {
+            ("which variables are read-only", g => g["variables"]!["b"]!["isReadOnly"] = false),
+            ("which variables are read-only", g => g["variables"]!["a"]!["isReadOnly"] = true),
+            ("something else of a variable", g => g["variables"]!["b"]!.AsObject().Remove("later")),
+            ("its name or description in a project", g => g["variableGroupProjectReferences"]![0]!["description"] = "x"),
+            ("its name or description in a project", g => g["variableGroupProjectReferences"]![1]!["name"] = "x"),
+            ("whether other projects use it", g => g["isShared"] = false),
+            ("its provider's data", g => g["providerData"] = null),
+            ("something else of the group", g => g["odd"]!["Deep"]![0] = 2),
+        })
+        {
+            var there = (JsonObject)sent.DeepClone();
+            change(there);
+            await Assert.That(GroupEditRules.NotAsSent(sent, there)).IsEquivalentTo([what]);
+        }
+
+        var same = (JsonObject)sent.DeepClone();
+        same["variables"]!["none"]!.AsObject().Remove("value");
+        same["variableGroupProjectReferences"]![1]!["description"] = null;
+        same["modifiedBy"] = new JsonObject { ["id"] = "b" };
+        await Assert.That(GroupEditRules.NotAsSent(sent, same)).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_group_whose_projects_are_not_all_named_is_not_edited()
+    {
+        GroupRead Read(Action<JsonObject> change, params LibraryProject[] others)
+        {
+            var raw = (JsonObject)JsonNode.Parse(Raw)!;
+            change(raw);
+            return GroupState.Read(raw, 7, areSecretsKept: true, new GroupProjects(_here, others));
+        }
+
+        static void Alone(JsonObject g) => g["variableGroupProjectReferences"]!.AsArray().RemoveAt(1);
+
+        foreach (var read in new[]
+        {
+            Read(g => { Alone(g); g["isShared"] = true; }),
+            Read(g => { g["variableGroupProjectReferences"]![1] = g["variableGroupProjectReferences"]![0]!.DeepClone(); g["isShared"] = true; }),
+            Read(Alone, _other),
+            Read(Alone, new LibraryProject(Guid.Empty, "Theirs")),
+            Read(_ => { }, _other, new LibraryProject(new("5a3c1e00-0000-4000-8000-000000000999"), "Third")),
+            Read(g => g["variableGroupProjectReferences"]!.AsArray().RemoveAt(0)),
+        })
+        {
+            await Assert.That(((GroupRead.BrowserOnly)read).Why).StartsWith("Azure DevOps did not name every project");
+        }
+
+        await Assert.That(Read(Alone)).IsTypeOf<GroupRead.Editable>();
+        var both = ((GroupRead.Editable)Read(g => g["isShared"] = true, _other, new LibraryProject(Guid.Empty, "theirs"))).Group;
+        await Assert.That((both.IsShared, both.OthersText)).IsEqualTo((true, "Theirs"));
+    }
+
+    [Test]
+    public async Task A_change_of_the_projects_or_of_what_is_not_shown_is_named()
+    {
+        static string Said(Action<JsonObject> change) => string.Join('|', GroupEditRules.Between(State(), State(change: change)).Select(d => $"{d.InWords} {d.Note}"));
+
+        await Assert.That(Said(g => g["variableGroupProjectReferences"]!.AsArray().Add((JsonNode)new JsonObject { ["projectReference"] = new JsonObject { ["id"] = "5a3c1e00-0000-4000-8000-000000000999", ["name"] = "Third" } })))
+            .IsEqualTo("New: Project that uses it: Third It gets your changes too.");
+        await Assert.That(Said(g => g["variableGroupProjectReferences"]!.AsArray().RemoveAt(1))).StartsWith("Removed: Project that uses it, was Theirs");
+        await Assert.That(Said(g => g["variableGroupProjectReferences"]![1]!["name"] = "other")).StartsWith("Changed: Name or description in Theirs: orders Test → other");
+        await Assert.That(Said(g => g["variables"]!["b"]!["isReadOnly"] = false)).StartsWith("Changed: b Something else");
+        await Assert.That(Said(g => g["odd"] = 1)).StartsWith("Changed: The group Something else");
+        await Assert.That(Said(g => g["modifiedOn"] = "2026-12-15T07:12:00Z")).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task A_name_that_differs_in_case_alone_is_another_one()
+    {
+        var now = State(change: g =>
+        {
+            var variables = g["variables"]!.AsObject();
+            var b = variables["b"]!.DeepClone();
+            variables.Remove("b");
+            variables["B"] = b;
+        });
+
+        await Assert.That(State().IsSameAs(now)).IsFalse();
+        await Assert.That(GroupEditRules.Between(State(), now).Select(d => d.InWords)).IsEquivalentTo(["Removed: b, was 2", "New: B: 2"]);
+    }
+
+    [Test]
+    public async Task A_removed_variable_that_mine_puts_back_is_all_it_was()
+    {
+        var gone = State(change: g => g["variables"]!.AsObject().Remove("b"));
+        var edits = GroupEditRules.Rebase(Edits(new VariableEdit.Change("b", null, "mine", false)), State(), gone, _ => true).Edits;
+
+        await Assert.That(edits.On(gone, _here)["variables"]!["b"]!.ToJsonString()).IsEqualTo("""{"value":"mine","isReadOnly":true,"later":"x"}""");
+    }
+
+    [Test]
+    [Arguments(null, "new")]
+    [Arguments("", "new")]
+    [Arguments("d", "new")]
+    [Arguments("its own", "its own")]
+    public async Task This_projects_description_follows_unless_it_says_something_else(string? said, string becomes)
+    {
+        var group = State(change: g =>
+        {
+            var here = g["variableGroupProjectReferences"]![0]!.AsObject();
+            here.Remove("description");
+            if (said is not null)
+            {
+                here["description"] = said;
+            }
+        });
+        var sent = new GroupEdits(null, "new", []).On(group, _here);
+
+        await Assert.That((string?)sent["variableGroupProjectReferences"]![0]!["description"]).IsEqualTo(becomes);
+        await Assert.That(sent["variableGroupProjectReferences"]![1]!["description"]).IsNull();
+
+        // A group without one too: null and nothing are the same.
+        var bare = State(change: g => { g["description"] = null; g["variableGroupProjectReferences"]![0]!.AsObject().Remove("description"); });
+        await Assert.That((string?)new GroupEdits(null, "new", []).On(bare, _here)["variableGroupProjectReferences"]![0]!["description"]).IsEqualTo("new");
+    }
+
+    [Test]
+    public async Task A_new_name_of_a_shared_group_says_who_keeps_the_old_one()
+    {
+        var row = GroupEditRules.Review(State(), new GroupEdits("orders", null, [])).Single();
+        await Assert.That(row.Note!).EndsWith("Only in this project: it stays as it is in Theirs.");
+        var alone = State(change: g => g["variableGroupProjectReferences"]!.AsArray().RemoveAt(1));
+        await Assert.That(GroupEditRules.Review(alone, new GroupEdits("orders", null, [])).Single().Note!).DoesNotContain("Only in this project");
     }
 
     [Test]

@@ -10,6 +10,14 @@ public sealed record GroupVariable(string Name, string? Value, bool IsSecret)
     public override string ToString() => "Variable";
 }
 
+/// <summary>What was known of a group's projects before it was read for an edit.</summary>
+/// <param name="Here">This project's id.</param>
+/// <param name="Others">The other projects that use the group, as the Library's list named them.</param>
+public sealed record GroupProjects(Guid Here, IReadOnlyList<LibraryProject> Others)
+{
+    public override string ToString() => "Projects";
+}
+
 /// <summary>What reading one group for an edit gave.</summary>
 public closed record GroupRead
 {
@@ -32,11 +40,21 @@ public sealed class GroupState
     private const string PlainType = "Vsts";
     private const string Unknown = "Azure DevOps sent it in a form the app does not know, so it can only be changed in the browser.";
 
+    private const string Incomplete =
+        "Azure DevOps did not name every project that uses it. A save would take it from the ones left out, so it can only be changed in the browser. "
+        + "If it was just taken out of a project, refresh the Library first.";
+
     private readonly JsonObject _raw;
 
-    private GroupState(JsonObject raw, int id, string name, string description, IReadOnlyList<GroupVariable> variables)
+    private GroupState(JsonObject raw, int id, string name, string description, IReadOnlyList<GroupVariable> variables, GroupProjects projects)
     {
-        (_raw, Id, Name, Description, Variables) = (raw, id, name, description, variables);
+        (_raw, Id, Name, Description, Variables, Projects) = (raw, id, name, description, variables, projects);
+        OtherProjects =
+        [
+            .. References(raw).Where(r => !IsProject(r, projects.Here)).Select(ProjectName).Where(n => n.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase),
+        ];
+        IsShared = IsTrue(raw["isShared"]) || References(raw).Any(r => !IsProject(r, projects.Here));
         ChangedBy = raw["modifiedBy"] is JsonObject by && Text(by["displayName"]) is { } who ? who : string.Empty;
         ChangedAt = Text(raw["modifiedOn"]) is { } at && DateTimeOffset.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : null;
     }
@@ -57,6 +75,18 @@ public sealed class GroupState
     /// <summary>By name, as the pane shows them.</summary>
     public IReadOnlyList<GroupVariable> Variables { get; }
 
+    /// <summary>What was known of its projects before: every read of it is held against that.</summary>
+    public GroupProjects Projects { get; }
+
+    /// <summary>Whether other projects use it.</summary>
+    public bool IsShared { get; }
+
+    /// <summary>The other projects that use it, as far as they have a name.</summary>
+    public IReadOnlyList<string> OtherProjects { get; }
+
+    /// <summary>The other projects in words, for a sentence.</summary>
+    public string OthersText => OtherProjects.Count > 0 ? DevOpsDeck.App.Shared.Lists.WordText.Join(OtherProjects) : "other projects";
+
     public string ChangedBy { get; }
 
     public DateTimeOffset? ChangedAt { get; }
@@ -65,6 +95,9 @@ public sealed class GroupState
     public JsonObject Copy() => (JsonObject)_raw.DeepClone();
 
     public GroupVariable? Find(string name) => Variables.FirstOrDefault(v => string.Equals(v.Name, name, StringComparison.Ordinal));
+
+    /// <summary>A copy of everything Azure DevOps sent of a variable; null when it is not there.</summary>
+    public JsonObject? CopyOf(string name) => (_raw["variables"] as JsonObject)?[name]?.DeepClone() as JsonObject;
 
     /// <summary>The variable a new one called <paramref name="name"/> would collide with: names differ by more than case.</summary>
     public GroupVariable? Like(string name) => Variables.FirstOrDefault(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -75,8 +108,10 @@ public sealed class GroupState
     /// <param name="raw">The answer.</param>
     /// <param name="id">The group asked for.</param>
     /// <param name="areSecretsKept"><see cref="AreSecretsKept"/>; tests pass their own.</param>
-    public static GroupRead Read(JsonObject? raw, int id, bool areSecretsKept)
+    /// <param name="projects">What was known of its projects.</param>
+    public static GroupRead Read(JsonObject? raw, int id, bool areSecretsKept, GroupProjects projects)
     {
+        ArgumentNullException.ThrowIfNull(projects);
         if (raw is null)
         {
             return new GroupRead.Gone();
@@ -86,7 +121,7 @@ public sealed class GroupState
         {
             // Goes through all of it, so that nothing in it fails later, between a read and a save.
             _ = JsonNode.DeepEquals(raw, raw.DeepClone());
-            return Parse(raw, id, areSecretsKept);
+            return Parse(raw, id, areSecretsKept, projects);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or JsonException or FormatException)
         {
@@ -113,7 +148,7 @@ public sealed class GroupState
         }
     }
 
-    private static GroupRead Parse(JsonObject raw, int id, bool areSecretsKept)
+    private static GroupRead Parse(JsonObject raw, int id, bool areSecretsKept, GroupProjects known)
     {
         var type = Text(raw["type"]);
         if (string.Equals(type, "AzureKeyVault", StringComparison.OrdinalIgnoreCase))
@@ -122,23 +157,33 @@ public sealed class GroupState
         }
 
         if (!string.Equals(type, PlainType, StringComparison.OrdinalIgnoreCase)
-            || !HasOnlyKnownSpelling(raw, "id", "type", "name", "description", "variables", "variableGroupProjectReferences", "modifiedBy", "modifiedOn")
+            || !HasOnlyKnownSpelling(raw, "id", "type", "name", "description", "variables", "variableGroupProjectReferences", "isShared", "providerData", "modifiedBy", "modifiedOn")
             || raw["id"] is not JsonValue number || !number.TryGetValue<int>(out var sentId) || sentId != id
             || Text(raw["name"]) is not { Length: > 0 } name
             || (raw["description"] is { } described && Text(described) is null)
+            || (raw["isShared"] is { } shared && !IsFlag(shared))
             || raw["variables"] is not JsonObject variables
             || raw["variableGroupProjectReferences"] is not JsonArray { Count: > 0 } projects || projects.Any(p => ProjectOf(p) is null))
         {
             return new GroupRead.BrowserOnly(Unknown);
         }
 
+        // A project that is left out would lose the group with the save, and nobody can make up its reference.
+        var used = projects.OfType<JsonObject>().ToList();
+        if ((IsTrue(raw["isShared"]) && used.DistinctBy(ProjectOf, StringComparer.OrdinalIgnoreCase).Count() < 2)
+            || !used.Any(r => IsProject(r, known.Here))
+            || known.Others.Any(o => !used.Any(r => o.Id != Guid.Empty ? IsProject(r, o.Id) : string.Equals(ProjectName(r), o.Name, StringComparison.OrdinalIgnoreCase))))
+        {
+            return new GroupRead.BrowserOnly(Incomplete);
+        }
+
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         List<GroupVariable> read = [];
         foreach (var (key, node) in variables)
         {
-            if (node is not JsonObject variable || !names.Add(key) || !HasOnlyKnownSpelling(variable, "value", "isSecret")
+            if (node is not JsonObject variable || !names.Add(key) || !HasOnlyKnownSpelling(variable, "value", "isSecret", "isReadOnly")
                 || (variable["value"] is { } sent && Text(sent) is null)
-                || (variable["isSecret"] is { } flag && flag.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)))
+                || (variable["isSecret"] is { } flag && !IsFlag(flag)))
             {
                 return new GroupRead.BrowserOnly(Unknown);
             }
@@ -160,8 +205,19 @@ public sealed class GroupState
 
         return new GroupRead.Editable(new GroupState(
             raw, id, name, Text(raw["description"]) ?? string.Empty,
-            [.. read.OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(v => v.Name, StringComparer.Ordinal)]));
+            [.. read.OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(v => v.Name, StringComparer.Ordinal)], known));
     }
+
+    internal static IEnumerable<JsonObject> References(JsonObject group) => (group["variableGroupProjectReferences"] as JsonArray ?? []).OfType<JsonObject>();
+
+    internal static bool IsProject(JsonNode? reference, Guid project) => Guid.TryParse(ProjectOf(reference), out var id) && id == project;
+
+    /// <summary>The name of a reference's project; empty without one.</summary>
+    internal static string ProjectName(JsonObject reference) => reference["projectReference"] is JsonObject project ? Text(project["name"]) ?? string.Empty : string.Empty;
+
+    internal static bool IsTrue(JsonNode? node) => node?.GetValueKind() == JsonValueKind.True;
+
+    private static bool IsFlag(JsonNode node) => node.GetValueKind() is JsonValueKind.True or JsonValueKind.False;
 
     /// <summary>A project reference's project, by its id, or null when it names none.</summary>
     internal static string? ProjectOf(JsonNode? reference) =>

@@ -244,8 +244,9 @@ public abstract partial class ActionForm : ObservableObject
     /// </summary>
     protected bool AsksAgain { get; set; }
 
-    /// <summary>Asks with <paramref name="ask"/>, and again for as long as the send says so (<see cref="AsksAgain"/>).</summary>
-    internal async Task<ActionOutcome> AskedAsync(Func<Task<ActionOutcome>> ask)
+    /// <summary>Asks with <paramref name="ask"/>, and again for as long as the send says so (<see cref="AsksAgain"/>) and <paramref name="goesOn"/>
+    /// does: never for a connection that was replaced while it was sent.</summary>
+    internal async Task<ActionOutcome> AskedAsync(Func<Task<ActionOutcome>> ask, Func<bool> goesOn)
     {
         try
         {
@@ -255,7 +256,7 @@ public abstract partial class ActionForm : ObservableObject
                 AsksAgain = false;
                 outcome = await ask();
             }
-            while (AsksAgain);
+            while (AsksAgain && goesOn());
 
             return outcome;
         }

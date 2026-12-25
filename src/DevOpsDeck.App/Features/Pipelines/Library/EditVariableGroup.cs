@@ -19,7 +19,7 @@ public closed record GroupSaved
     /// <summary>Azure DevOps refused it: nothing is saved.</summary>
     public sealed record Refused(string Words, AdoApiException Error) : GroupSaved;
 
-    /// <summary>No answer, and the group is as it was.</summary>
+    /// <summary>No answer, and the group is as it was: it may still arrive.</summary>
     public sealed record NotThere(string Words, AdoApiException Error) : GroupSaved;
 
     /// <summary>No answer, and the group is neither as it was nor as it was sent.</summary>
@@ -51,19 +51,36 @@ public static class EditVariableGroup
             : ActionAvailability.Available;
     }
 
-    /// <summary>The group as it is now. Throws <see cref="AdoApiException"/> when it cannot be read.</summary>
-    public static async Task<GroupRead> ReadAsync(ActiveConnection connection, int id, CancellationToken cancellationToken)
+    /// <summary>
+    /// The group as Azure DevOps sends it now; null when it is not there. Throws <see cref="AdoApiException"/> when it cannot be read.
+    /// </summary>
+    public static async Task<JsonObject?> GetAsync(ActiveConnection connection, int id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         try
         {
-            return GroupState.Read(await connection.VariableGroups.GetAsync(connection.Project, id, cancellationToken), id, GroupState.AreSecretsKept);
+            return await connection.VariableGroups.GetAsync(connection.Project, id, cancellationToken);
         }
         catch (AdoApiException ex) when (ex.Kind == AdoErrorKind.NotFound)
         {
-            return new GroupRead.Gone();
+            return null;
         }
     }
+
+    /// <summary>The group as it is now, to edit.</summary>
+    public static async Task<GroupRead> ReadAsync(ActiveConnection connection, int id, GroupProjects projects, CancellationToken cancellationToken) =>
+        GroupState.Read(await GetAsync(connection, id, cancellationToken), id, GroupState.AreSecretsKept, projects);
+
+    /// <summary>What a save of <paramref name="edits"/> leaves there, to compare with: it holds no secret's value.</summary>
+    public static JsonObject Meant(ActiveConnection connection, GroupState group, GroupEdits edits)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(edits);
+        return edits.On(group, connection.ProjectId, isShown: true);
+    }
+
+    /// <summary>Whether <paramref name="there"/> is what <paramref name="meant"/> says.</summary>
+    public static bool IsThere(JsonObject meant, JsonObject there) => Differences(meant, there).Count == 0;
 
     /// <summary>What is sent for <paramref name="edits"/>, as the dialog shows it: a secret's new value is <c>***</c>.</summary>
     public static WriteRequest Shown(ActiveConnection connection, GroupState group, GroupEdits edits)
@@ -72,7 +89,7 @@ public static class EditVariableGroup
         ArgumentNullException.ThrowIfNull(edits);
         ArgumentNullException.ThrowIfNull(group);
         return WriteRequest.Json(
-            connection.Http, "PUT", VariableGroupsClient.GroupPath(group.Id), edits.On(group, connection.ProjectId, isShown: true), AzureDevOps.Json.AdoJsonContext.Default.JsonObject);
+            connection.Http, "PUT", VariableGroupsClient.GroupPath(group.Id), Meant(connection, group, edits), AzureDevOps.Json.AdoJsonContext.Default.JsonObject);
     }
 
     /// <summary>
@@ -107,8 +124,7 @@ public static class EditVariableGroup
             unanswered = ex.WriteWasAccepted ? null : ex;
         }
 
-        // What it is compared with holds no secret's value.
-        var meant = edits.On(group, connection.ProjectId, isShown: true);
+        var meant = Meant(connection, group, edits);
         if (answer is not null && Differences(meant, answer) is { Count: 0 })
         {
             return new GroupSaved.Done("Saved the variable group.");
@@ -117,7 +133,7 @@ public static class EditVariableGroup
         JsonObject? there;
         try
         {
-            there = await connection.VariableGroups.GetAsync(connection.Project, group.Id, CancellationToken.None);
+            there = await GetAsync(connection, group.Id, CancellationToken.None);
         }
         catch (AdoApiException)
         {
@@ -141,9 +157,9 @@ public static class EditVariableGroup
             return new GroupSaved.Done("Saved the variable group. Azure DevOps did not answer, but your changes are there.");
         }
 
-        var now = GroupState.Read(there, group.Id, GroupState.AreSecretsKept);
+        var now = GroupState.Read(there, group.Id, GroupState.AreSecretsKept, group.Projects);
         return now is GroupRead.Editable { Group: var read } && read.IsSameAs(group)
-            ? new GroupSaved.NotThere("Azure DevOps did not answer, and the group is as it was: your changes are not saved. Nothing is sent again by itself.", unanswered)
+            ? new GroupSaved.NotThere("Azure DevOps did not answer, and your changes are not there yet. They may still arrive. Nothing is sent again by itself: Save reads the group first.", unanswered)
             : new GroupSaved.Changed(now, unanswered);
     }
 
@@ -237,7 +253,7 @@ public sealed class GroupEditing(LibraryPanel panel, AppServices services)
         try
         {
             var connection = panel.Connection;
-            var read = await EditVariableGroup.ReadAsync(connection, group.Id, stop.Token);
+            var read = await EditVariableGroup.ReadAsync(connection, group.Id, new GroupProjects(connection.ProjectId, group.Others), stop.Token);
             var wasRefused = (await services.Connection.TokenAccess.ReadWritesAsync(connection, stop.Token))
                 .Any(w => w.Refused && w.Scope == TokenScopes.VariableGroupsManage.Scope);
             if (stop.IsCancellationRequested)
@@ -260,7 +276,7 @@ public sealed class GroupEditing(LibraryPanel panel, AppServices services)
             return read switch
             {
                 GroupRead.Editable { Group: var state } => EditVariableGroup.Request(
-                    new EditGroupForm(connection, state, group.OtherProjects, group.IsInOtherProjects, services.Clipboard, panel.Clock, wasRefused), panel.Refresh),
+                    new EditGroupForm(connection, state, services.Clipboard, panel.Clock, wasRefused), panel.Refresh),
                 GroupRead.BrowserOnly { Why: var why } => EditVariableGroup.InBrowser(group.Name, why),
                 GroupRead.Gone => null,
             };

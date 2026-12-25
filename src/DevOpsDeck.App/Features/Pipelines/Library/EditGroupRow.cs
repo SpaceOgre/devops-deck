@@ -7,12 +7,14 @@ namespace DevOpsDeck.App.Features.Pipelines.Library;
 public sealed partial class EditGroupRow : ObservableObject
 {
     private readonly EditGroupForm _form;
+    private readonly System.Text.Json.Nodes.JsonObject? _from;
     private bool _filling;
 
     internal EditGroupRow(EditGroupForm form, GroupVariable? original, VariableEdit? edit)
     {
         _form = form;
         Original = original;
+        _from = (edit as VariableEdit.Add)?.From;
         _filling = true;
         Fill(edit);
         _filling = false;
@@ -122,7 +124,7 @@ public sealed partial class EditGroupRow : ObservableObject
         {
             if (Original is not { } original)
             {
-                return new VariableEdit.Add(Name, Value, IsSecret, IsValueGone);
+                return new VariableEdit.Add(Name, Value, IsSecret, IsValueGone, _from);
             }
 
             if (IsRemoved)

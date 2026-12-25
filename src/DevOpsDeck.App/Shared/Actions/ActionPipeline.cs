@@ -329,7 +329,8 @@ public sealed partial class ActionPipeline : ObservableObject
             return Task.FromResult(ActionOutcome.Busy);
         }
 
-        var run = action.Form?.AskedAsync(() => RunCoreAsync(action, cancellationToken)) ?? Imaging.AskedAsync(action, () => RunCoreAsync(action, cancellationToken));
+        var era = _undoEra;
+        var run = action.Form?.AskedAsync(() => RunCoreAsync(action, cancellationToken), () => era == _undoEra && RemovedProject.Of(action) is null) ?? Imaging.AskedAsync(action, () => RunCoreAsync(action, cancellationToken));
         LastRun = run;
         return run;
     }
