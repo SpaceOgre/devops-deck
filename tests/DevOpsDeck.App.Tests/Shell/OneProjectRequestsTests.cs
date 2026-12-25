@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
 
@@ -23,7 +24,17 @@ public class OneProjectRequestsTests
         var builder = new ShellBuilder();
         DevOpsDeck.App.Shell.Features.RegisterAll(builder);
         var shell = new MainWindowViewModel(builder.Registry, test.Services);
+
+        // The reviews before my own, always: a row selected in the list that comes first is read, and the first row of all after it.
+        var reviews = new TaskCompletionSource();
+        fixtures.Capture.Hold = uri => uri.Contains("searchCriteria.creatorId=", StringComparison.Ordinal) ? reviews.Task : Task.CompletedTask;
         shell.Start(page);
+        if (shell.CurrentPage is PullRequestsViewModel pulls)
+        {
+            await pulls.Panel.Lists.ReviewingSource.FirstLoad;
+        }
+
+        reviews.SetResult();
         await SettleAsync();
         if (action.Length > 0)
         {
