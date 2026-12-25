@@ -29,7 +29,6 @@ public sealed record NotificationKindSettings(
         NotificationKind.MyRunFailed => MyRunFailed,
         NotificationKind.ApprovalWaiting => ApprovalWaiting,
         NotificationKind.WorkItemAssigned => WorkItemAssigned,
-        _ => false,
     };
 
     public NotificationKindSettings With(NotificationKind kind, bool on) => kind switch
@@ -39,7 +38,6 @@ public sealed record NotificationKindSettings(
         NotificationKind.MyRunFailed => this with { MyRunFailed = on },
         NotificationKind.ApprovalWaiting => this with { ApprovalWaiting = on },
         NotificationKind.WorkItemAssigned => this with { WorkItemAssigned = on },
-        _ => this,
     };
 }
 

@@ -160,6 +160,7 @@ public sealed class PaletteItems
         AdoApiException { Kind: AdoErrorKind.NotFound } => "Not found",
         AdoApiException { Kind: AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden or AdoErrorKind.SignInRequired } => "No access",
         AdoApiException api => "Could not load: " + api.Message,
+        // Any exception can arrive here, so this switch keeps its arm for the rest.
         _ => "Could not load",
     };
 
@@ -229,19 +230,22 @@ public sealed class PaletteItems
             return PaletteItemResult.ForItem(kind, address.Number!.Value, label, IconOf(address.Kind), address, of.ItemProject);
         }
 
+        PaletteItemResult NotAnItem() => PaletteItemResult.ForBrowser(address.Uri, label, "Not an item the app opens: Enter opens it in the browser", address);
         return address.Kind switch
         {
-            ItemAddressKind.WorkItem or ItemAddressKind.PullRequest or ItemAddressKind.PipelineRun or ItemAddressKind.WikiPage when address.Scope == ItemAddressScope.OtherProject =>
-                PaletteItemResult.ForBrowser(
-                    address.Uri,
-                    label,
-                    address.Project is { } other
-                        ? $"In project {other}, {(of.Session.Projects.Count > 1 ? "not one of yours here" : $"not {of.Project}")}: Enter opens it in the browser"
-                        : "No project in the address: Enter opens it in the browser",
-                    address),
+            ItemAddressKind.WorkItem or ItemAddressKind.PullRequest or ItemAddressKind.PipelineRun or ItemAddressKind.WikiPage =>
+                address.Scope != ItemAddressScope.OtherProject
+                    ? NotAnItem()
+                    : PaletteItemResult.ForBrowser(
+                        address.Uri,
+                        label,
+                        address.Project is { } other
+                            ? $"In project {other}, {(of.Session.Projects.Count > 1 ? "not one of yours here" : $"not {of.Project}")}: Enter opens it in the browser"
+                            : "No project in the address: Enter opens it in the browser",
+                        address),
             ItemAddressKind.Commit => PaletteItemResult.ForBrowser(address.Uri, "Commit " + address.Id![..Math.Min(8, address.Id!.Length)], "A commit has no place in the app: Enter opens it in the browser", address),
             ItemAddressKind.Pipeline => PaletteItemResult.ForBrowser(address.Uri, label, "A pipeline opens in the browser: Enter", address),
-            _ => PaletteItemResult.ForBrowser(address.Uri, label, "Not an item the app opens: Enter opens it in the browser", address),
+            ItemAddressKind.Page => NotAnItem(),
         };
     }
 
@@ -294,7 +298,7 @@ public sealed class PaletteItems
         ItemAddressKind.WorkItem => "#" + id.ToString(CultureInfo.InvariantCulture),
         ItemAddressKind.PullRequest => "!" + id.ToString(CultureInfo.InvariantCulture),
         ItemAddressKind.PipelineRun => "Run " + id.ToString(CultureInfo.InvariantCulture),
-        _ => id.ToString(CultureInfo.InvariantCulture),
+        ItemAddressKind.Commit or ItemAddressKind.Pipeline or ItemAddressKind.WikiPage or ItemAddressKind.Page => id.ToString(CultureInfo.InvariantCulture),
     };
 
     private static string IconOf(ItemAddressKind kind) => kind switch
@@ -302,7 +306,7 @@ public sealed class PaletteItems
         ItemAddressKind.WorkItem => KindIcons.WorkItem,
         ItemAddressKind.PullRequest => KindIcons.PullRequest,
         ItemAddressKind.PipelineRun => KindIcons.PipelineRun,
-        _ => "Icon.External",
+        ItemAddressKind.Commit or ItemAddressKind.Pipeline or ItemAddressKind.WikiPage or ItemAddressKind.Page => "Icon.External",
     };
 }
 

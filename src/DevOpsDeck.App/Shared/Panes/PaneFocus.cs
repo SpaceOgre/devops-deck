@@ -321,7 +321,7 @@ public sealed partial class PaneFocus : ObservableObject
     {
         Pane.Detail => "Detail",
         Pane.Side => "Side",
-        _ => "List",
+        Pane.List => "List",
     };
 
     // Going into the side pane from another pane: Esc there comes back here.

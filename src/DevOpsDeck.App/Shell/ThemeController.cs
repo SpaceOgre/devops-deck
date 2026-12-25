@@ -17,7 +17,7 @@ internal sealed class ThemeController(Application application) : IThemeControlle
         {
             AppliedTheme.Dark => ThemeVariant.Dark,
             AppliedTheme.Light => ThemeVariant.Light,
-            _ => ThemeVariant.Default,
+            AppliedTheme.FollowSystem => ThemeVariant.Default,
         };
     }
 }

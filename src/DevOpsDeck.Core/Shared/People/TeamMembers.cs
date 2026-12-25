@@ -60,6 +60,7 @@ public sealed class TeamMembers(CoreClient core, string project, string team, Ti
             {
                 AdoApiException { Kind: AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden or AdoErrorKind.SignInRequired } => null,
                 AdoApiException { Kind: AdoErrorKind.RateLimited, RetryAfter: var wait } => time.GetUtcNow() + (wait ?? _unsaid),
+                // Any exception can arrive here, so this switch keeps its arm for the rest.
                 _ => time.GetUtcNow(),
             };
             log.Warning("mentions", $"Team members for mention suggestions: {(ex is AdoApiException ado ? LogText.Failure(ado) : ex.GetType().Name)}");

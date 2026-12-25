@@ -58,7 +58,7 @@ public partial class App : Application
                         GalleryPage.Composite => new CompositeView { DataContext = new CompositeViewModel() },
                         GalleryPage.Rows => SliceGallery(),
                         GalleryPage.Details => new ScrollViewer { Content = new DetailPiecesView { Margin = new Thickness(24) } },
-                        _ => FullGallery(),
+                        GalleryPage.Full or GalleryPage.None => FullGallery(),
                     },
                 };
                 Show(desktop, gallery, arguments, whenReady: null);

@@ -159,7 +159,7 @@ public sealed class WikiClient(AdoHttp http)
         return new()
         {
             { "path", path },
-            { "recursionLevel", below switch { WikiPagesBelow.OneLevel => "oneLevel", WikiPagesBelow.All => "full", _ => "none" } },
+            { "recursionLevel", below switch { WikiPagesBelow.OneLevel => "oneLevel", WikiPagesBelow.All => "full", WikiPagesBelow.None => "none" } },
             { "includeContent", content ? "true" : "false" },
             { "versionDescriptor.version", branch },
             { "versionDescriptor.versionType", branch is null ? null : "branch" },

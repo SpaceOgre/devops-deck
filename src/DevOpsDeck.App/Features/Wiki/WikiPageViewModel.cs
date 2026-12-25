@@ -215,7 +215,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     {
         WikiPlaceState.Shown => IsOnlyHere || IsGone,
         WikiPlaceState.Gone => true,
-        _ => false, // no wiki is known that it could go to
+        WikiPlaceState.Refused or WikiPlaceState.Unread => false, // no wiki is known that it could go to
     };
 
     private WikiPlaceState State => Shown is { } shown ? _host.StateOf(shown.Place) : WikiPlaceState.Shown;
