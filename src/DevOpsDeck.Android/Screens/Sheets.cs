@@ -79,13 +79,21 @@ internal abstract class SheetView : ScreenView
 
     protected void Close() => Shell.Navigation.Back();
 
-    /// <summary>One of the choices, with a mark at the one shown.</summary>
-    protected static Control Choice(string name, string? note, bool isShown, Action choose)
+    /// <summary>
+    /// One of the choices, with a mark at the one shown: before the name, or at the end of a row that has a
+    /// <paramref name="sign"/> of its own.
+    /// </summary>
+    protected static Control Choice(string name, string? note, bool isShown, Action choose, Control? sign = null)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = Sizes.IconGap };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(sign is null ? "Auto,*" : "Auto,*,Auto"), ColumnSpacing = Sizes.IconGap };
         var mark = Ui.Icon("Icon.Check", colour: "Text.Accent");
         mark.Opacity = isShown ? 1 : 0;
-        grid.Children.Add(mark);
+        if (sign is not null)
+        {
+            grid.Children.Add(sign);
+        }
+
+        grid.Children.Add(mark.At(column: sign is null ? 0 : 2));
 
         // The note goes under the name when both do not fit beside each other.
         var words = new WrapPanel { ItemSpacing = Sizes.IconGap, Children = { Ui.Text(name, bold: isShown) } };

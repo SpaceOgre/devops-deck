@@ -4,8 +4,37 @@ using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.PullRequests;
 using DevOpsDeck.Phone.Writing;
+using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
+
+/// <summary>The icon of each vote, in the colour of its status: the sheet's rows and the pull request's button.</summary>
+internal static class VoteSign
+{
+    /// <summary>For the number Azure DevOps has, read as <see cref="PullRequestRules.DescribeVote"/> reads it.</summary>
+    internal static Viewbox Of(int vote) => Of(vote switch
+    {
+        >= PullRequestRules.Approved => PullRequestVote.Approve,
+        >= PullRequestRules.ApprovedWithSuggestions => PullRequestVote.ApproveWithSuggestions,
+        <= PullRequestRules.Rejected => PullRequestVote.Reject,
+        <= PullRequestRules.WaitingForAuthor => PullRequestVote.WaitForAuthor,
+        _ => PullRequestVote.Reset,
+    });
+
+    internal static Viewbox Of(PullRequestVote vote)
+    {
+        var status = $"Status.{PullRequestPresenter.VoteStatus((int)vote)}.Foreground";
+        var (icon, colour) = vote switch
+        {
+            PullRequestVote.Approve => ("Icon.Succeeded", status),
+            PullRequestVote.ApproveWithSuggestions => ("Icon.Comment", status),
+            PullRequestVote.WaitForAuthor => ("Icon.Waiting", status),
+            PullRequestVote.Reject => ("Icon.Failed", status),
+            PullRequestVote.Reset => ("Icon.Undo", "Text.Muted"),
+        };
+        return Ui.Icon(icon, Sizes.BarIcon, colour);
+    }
+}
 
 /// <summary>The five votes, with the one that is given.</summary>
 internal sealed class VoteSheetView : SheetView
@@ -61,7 +90,7 @@ internal sealed class VoteSheetView : SheetView
             {
                 _ = _voting.TapAsync(_page, vote);
             }
-        });
+        }, VoteSign.Of(vote));
     }
 }
 
