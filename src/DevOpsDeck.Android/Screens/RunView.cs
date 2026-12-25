@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using DevOpsDeck.App.Features.Pipelines;
@@ -109,8 +108,7 @@ internal sealed class RunView : ScreenView
 
     private Control Facts(string title, string? number, PipelineRunSnapshot? run)
     {
-        var name = Ui.Text(title, TextSize.Heading, bold: true);
-        AutomationProperties.SetHeadingLevel(name, 1);
+        var name = Ui.Title(title);
         var facts = Ui.Column(Sizes.SmallGap, name);
         if (run is null)
         {

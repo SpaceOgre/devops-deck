@@ -13,16 +13,19 @@ internal sealed class Folded : StackPanel
     internal Folded(Control content)
     {
         _clip = new Cut { Child = content, ClipToBounds = true };
-        _open = Ui.Flat(Ui.Text("Show all", colour: "Text.Accent"), () =>
-        {
-            _clip.IsOpen = true;
-            _open!.IsVisible = false;
-        });
+        _open = Ui.Flat(Ui.Text("Show all", colour: "Text.Accent"), Open);
         _open.Padding = new Thickness(0, Sizes.Gap);
         _open.IsVisible = false;
         _clip.IsCutChanged += cut => _open.IsVisible = cut;
         Children.Add(_clip);
         Children.Add(_open);
+    }
+
+    /// <summary>Shows all of it, from now on.</summary>
+    internal void Open()
+    {
+        _clip.IsOpen = true;
+        _open.IsVisible = false;
     }
 
     private sealed class Cut : Decorator

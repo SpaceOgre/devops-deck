@@ -238,3 +238,24 @@ warnings; and the run cost (a dense block at `MaxRuns` with `--timing-probe`).
 Unverified against Azure DevOps: the attachment address forms (`{org}/{projectId}/_apis/git/repositories/
 {repoId}/pullRequests/{id}/attachments/{name}` is from the REST reference; an organisation on `*.visualstudio.com`
 whose attachments use dev.azure.com addresses would load them without the token and fail).
+
+## Selecting on the phone
+
+A word that is held is selected, with two handles and a bar: Copy, Select all, Share, and Copy link when the finger rested on
+a link. MarkView 12.5.0 can only select everything, so the phone has a selection of its own (`TextSelection`), one at a time:
+
+- **It is a place in the text**, not in a control (`SelectableText`): a block that is not drawn any more is still copied, and a text
+  that is drawn anew and reads the same keeps it. Another text, another page, back or a tap beside it ends it.
+- **Only what is seen can be pulled into it** (`TextSelection.PlaceAt`): not what is folded away under "Show all" or moved out
+  sideways. "Select all" unfolds the text. What lies between two handles is copied, also cells that are moved out of sight.
+- A mention, a picture or a diagram is taken whole. A picture without a text cannot be selected alone: nothing would be copied.
+- A table is copied with a tab between its cells and a line for each row, which a sheet takes as cells.
+- A second finger does nothing to a selection that is pulled. A handle at the side edge does not move a table or code sideways.
+- What is copied is never logged.
+
+**What of MarkView this rests on** (`TextPieces`; an upgrade can move it, and `TextPiecesTests` then fails, as it compares a whole
+copy with MarkView's own): the viewer's `Content` is a grid whose first child is the panel of blocks, which keeps the ones it does
+not draw; the classes `markdown-code-block`, `markdown-list` and `markdown-table`; a list's item is a grid with the mark in
+column 0; code with line numbers is the second child of a grid; words are a `MarkdownSelectableTextBlock`, a link in them a
+`MarkdownHyperlink`, and anything else says what it copies as through `MarkdownSelection`. `SelectAll` followed by
+`ClearSelection` makes all blocks of a long text.

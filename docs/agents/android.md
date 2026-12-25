@@ -420,8 +420,9 @@ need no button (pull down).
   would load pictures again and fold an opened description.
 - `RowsPanel` draws a file: Avalonia's own list guesses the height of rows that are not built, and with comments between
   lines the screen jumped while scrolling. A line has a fixed height here, and comments and gaps are always built.
-- A finger that moves scrolls: `ThreadCard.Markdown` keeps the text viewer from selecting under it. Sideways in a file is
-  `SideDrag`.
+- **A part of a text is selected** by holding a word: titles (`Ui.Title`), descriptions, comments and wiki pages, each made with
+  `TextSelection.In` ([Selecting on the phone](markdown.md#selecting-on-the-phone)).
+- A finger that moves scrolls, it does not select (`TextSelectionStarter`). Sideways in a file is `SideDrag`.
 - Sizes: `PhoneType` sets the design's font sizes to a phone's, times Android's font size setting; when that changes the
   activity is made anew. The words of the bar at the bottom stop growing at 1.3, with a size of their own (`TextSize.InBar`):
   a size set on a text goes when the theme changes. Whatever is tapped is at least 48 dp.

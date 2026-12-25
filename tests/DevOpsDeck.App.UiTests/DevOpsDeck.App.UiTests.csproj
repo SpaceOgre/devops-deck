@@ -17,6 +17,8 @@
   <ItemGroup>
     <!-- The fast project's test helpers, compiled here too (one source, no copy). -->
     <Compile Include="..\DevOpsDeck.App.Tests\Support\*.cs" Link="Support\Shared\%(Filename)%(Extension)" />
+    <!-- How the phone finds the pieces of a text: the Android project itself is not in the solution. -->
+    <Compile Include="..\..\src\DevOpsDeck.Android\Controls\TextPieces.cs" Link="Shared\Design\Phone\TextPieces.cs" />
     <!-- IconTests read the icon keys and the gallery's rail row from the source. -->
     <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Icons.axaml" Link="Shared\Design\Icons.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Gallery\GalleryView.axaml" Link="Shared\Design\Gallery\GalleryView.axaml" CopyToOutputDirectory="PreserveNewest" />
@@ -28,5 +30,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DevOpsDeck.App\DevOpsDeck.App.csproj" />
+    <ProjectReference Include="..\..\src\DevOpsDeck.Phone\DevOpsDeck.Phone.csproj" />
   </ItemGroup>
 </Project>

@@ -468,8 +468,7 @@ internal sealed class ReleaseView : ScreenView
 
     private static Border Title(string name, string? about)
     {
-        var title = Ui.Text(name, TextSize.Heading, bold: true);
-        AutomationProperties.SetHeadingLevel(title, 1);
+        var title = Ui.Title(name);
         return Ui.Padded(about is null ? title : Ui.Column(Sizes.SmallGap, title, Ui.Small(about, "Text.Secondary")), Sizes.SmallGap);
     }
 

@@ -1,7 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Interactivity;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Design.Markdown;
@@ -88,7 +86,7 @@ internal static class ThreadCard
     internal static MarkdownView Markdown(Shell shell, PhoneSession session, IMarkdownMentions mentions, string text, CommentPictures? pictures = null)
     {
         var open = new Run<MarkdownMention>(mention => shell.Navigation.Push(ScreenOf(mention)));
-        var view = new MarkdownView
+        return TextSelection.In(new MarkdownView
         {
             Images = pictures is null ? session.Images : pictures,
             Addresses = pictures,
@@ -96,11 +94,7 @@ internal static class ThreadCard
             LinkCommand = new Run<Uri>(shell.OpenLink),
             Own = new MentionLines(mentions, open),
             Markdown = text,
-        };
-
-        // A finger that moves scrolls (a gesture sees handled moves too); the viewer would select the text under it.
-        view.AddHandler(InputElement.PointerMovedEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
-        return view;
+        });
     }
 
     /// <summary>The screen of what a text mentions.</summary>
