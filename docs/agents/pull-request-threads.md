@@ -109,10 +109,13 @@ pull requests, in one list (the field's part: [Actions](actions.md#actions)).
   (a pull request's work items; a work item's parent, children, mentioned items and linked open pull requests), then the lists that are
   running (My work, the sprints, the backlog; Mine and All active), then the latest 20 of each kind that a pane showed on this
   connection (`ShownItems`, in memory only). At most `MentionSuggestions.MostHeld` rows.
-- **Never offered**: the item itself, another project's item, a pull request that is not open.
+- **Never offered**: the item itself, another project's item, a pull request known to be closed, or that a list had and has no more
+  (`LetGoPullRequests`: the pane that showed it may still say active).
 - **"Search all work items for …"** is the last row, and only choosing it asks: one search with the palette's request
   (`SearchWorkItems`). It is never selected by itself, so Enter in a text that matches nothing is a new line. What it finds goes
   under the rows that are there; one that failed says so and keeps the row.
+- **A number that is only begun links nothing unseen**: after a mark alone, or a number no held item has exactly, no row is selected. Enter is a
+  new line then, Down selects the first row, Tab takes it.
 - Chosen, it is `#4101` or `!4821` with a space after it, plain text that Azure DevOps reads as a mention. A number that is not held stays as typed.
 
 ## What must change together

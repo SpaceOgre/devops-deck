@@ -26,25 +26,16 @@ public sealed class ShownItems
     public void Show(MentionItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        Forget(item.Shown.Kind, item.Shown.Id);
         if (!_items.TryGetValue(item.Shown.Kind, out var items))
         {
             _items[item.Shown.Kind] = items = [];
         }
 
+        items.RemoveAll(i => i.Shown.Id == item.Shown.Id);
         items.Insert(0, item);
         if (items.Count > Max)
         {
             items.RemoveAt(Max);
-        }
-    }
-
-    /// <summary>It is none to suggest any more (a pull request was completed).</summary>
-    public void Forget(MentionKind kind, int id)
-    {
-        if (_items.TryGetValue(kind, out var items))
-        {
-            items.RemoveAll(i => i.Shown.Id == id);
         }
     }
 }

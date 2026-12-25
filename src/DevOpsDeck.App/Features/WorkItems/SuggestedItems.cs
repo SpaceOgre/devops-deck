@@ -33,10 +33,9 @@ public sealed class SuggestedItems(
     [
         .. (kind switch
             {
-                MentionKind.WorkItem => WorkItems(),
-                MentionKind.PullRequest => nearPullRequests().Concat(SuggestedPullRequests.Held(connection)),
+                MentionKind.WorkItem => WorkItems().Concat(ShownItems.For(connection).Of(kind)),
+                MentionKind.PullRequest => SuggestedPullRequests.Held(connection, nearPullRequests()),
             })
-            .Concat(ShownItems.For(connection).Of(kind))
             .Where(i => !IsOwn(kind, i.Shown.Id))
             .DistinctBy(i => i.Shown.Id),
     ];

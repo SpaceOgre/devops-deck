@@ -14,18 +14,27 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// </summary>
 public static class SuggestedPullRequests
 {
-    /// <summary>Those of the running lists of <paramref name="connection"/>.</summary>
-    public static IEnumerable<MentionItem> Held(ActiveConnection connection)
+    /// <summary>
+    /// <paramref name="near"/>, those of the running lists of <paramref name="connection"/>, then those a pane showed lately;
+    /// none that is known to be closed or that the lists have let go.
+    /// </summary>
+    public static IEnumerable<MentionItem> Held(ActiveConnection connection, IEnumerable<MentionItem> near)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return RunningPullRequests.Of(connection)
+        var gone = LetGoPullRequests.For(connection);
+        return near.Where(i => !gone.Has(i.Shown.Id))
+            .Concat(Listed(connection))
+            .Concat(ShownItems.For(connection).Of(MentionKind.PullRequest).Where(i => !gone.Has(i.Shown.Id)));
+    }
+
+    private static IEnumerable<MentionItem> Listed(ActiveConnection connection) =>
+        RunningPullRequests.Of(connection)
             .Where(l => !l.IsAbandoned)
             .SelectMany(l => l.Rows)
             .Select(r => r.Snapshot)
             .OfType<PullRequestSnapshot>()
             .Where(p => p.State == PullRequestState.Active)
             .Select(p => Of(p, connection.UserId));
-    }
 
     /// <summary>A pull request as the list shows it.</summary>
     public static MentionItem Of(PullRequestSnapshot pullRequest, Guid? me)
@@ -60,14 +69,13 @@ public static class SuggestedPullRequests
             return;
         }
 
-        var shown = ShownItems.For(connection);
         if (pullRequest.State == PullRequestState.Active)
         {
-            shown.Show(Of(pullRequest, connection.UserId));
+            ShownItems.For(connection).Show(Of(pullRequest, connection.UserId));
         }
         else
         {
-            shown.Forget(MentionKind.PullRequest, pullRequest.Id);
+            LetGoPullRequests.Read(connection, pullRequest);
         }
     }
 }

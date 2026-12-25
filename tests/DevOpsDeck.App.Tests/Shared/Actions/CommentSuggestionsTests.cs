@@ -188,12 +188,48 @@ public class CommentSuggestionsTests
         await Assert.That((await open.TypeAsync("Now !4999")).Rows).IsEmpty();
     }
 
+    /// <summary>What the pane showed says active still, and a list that has it no more says otherwise.</summary>
+    [Test]
+    public async Task A_pull_request_the_lists_have_let_go_is_offered_no_more()
+    {
+        await using var open = await Open.OnPullRequestAsync();
+        var connection = open.Fixtures.Connection;
+        var mine = PullRequestLists.Peek(connection)!;
+        var leaves = mine.CreatedByMe.First(r => r.Id != 4821).Snapshot!;
+        SuggestedPullRequests.Shown(connection, leaves);
+        await Assert.That((await open.TypeAsync($"!{leaves.Id}")).Rows.Count).IsEqualTo(1);
+
+        open.Fixtures.Capture.MapBody = (uri, body) => uri.Contains("creatorId=", StringComparison.Ordinal) ? Without(body, leaves.Id) : body;
+        mine.RefreshNow();
+        await Wait.UntilAsync(() => mine.CreatedByMe.All(r => r.Id != leaves.Id), "the list lets it go");
+        await Assert.That((await open.TypeAsync($"Now !{leaves.Id}")).Rows).IsEmpty();
+
+        // The pane is drawn again with what it had: that says nothing new.
+        SuggestedPullRequests.Shown(connection, leaves);
+        await Assert.That((await open.TypeAsync($"Still !{leaves.Id}")).Rows).IsEmpty();
+
+        // Reactivated, the list has it again.
+        open.Fixtures.Capture.MapBody = null;
+        mine.RefreshNow();
+        await Wait.UntilAsync(() => mine.CreatedByMe.Any(r => r.Id == leaves.Id), "the list has it again");
+        await Assert.That((await open.TypeAsync($"Again !{leaves.Id}")).Rows.Count).IsEqualTo(1);
+    }
+
+    private static string Without(string body, int id)
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse(body)!;
+        var value = json["value"]!.AsArray();
+        value.Remove(value.Single(p => p!["pullRequestId"]!.GetValue<int>() == id));
+        return json.ToJsonString();
+    }
+
     [Test]
     public async Task Chosen_items_are_sent_as_their_numbers()
     {
         await using var open = await Open.OnPullRequestAsync();
         await open.TypeAsync("After #41");
         var id = ((MentionItemRow)open.List.Rows[0]).Item.Id;
+        open.List.Move(1);
         open.Choose();
         await Assert.That(open.Actions.Comment).IsEqualTo($"After #{id} ");
         await Assert.That(open.Actions.PendingMentionsText).IsNull();
@@ -220,6 +256,7 @@ public class CommentSuggestionsTests
 
         // And it suggests as before.
         await open.TypeAsync(open.Actions.Comment + " #41");
+        open.List.Move(1);
         open.Choose();
         open.Fixtures.Capture.NoAnswer = null;
         await Assert.That(await open.ConfirmAsync()).IsEqualTo(ActionOutcome.Sent);
@@ -270,6 +307,7 @@ public class CommentSuggestionsTests
         await open.Actions.WhenConfirmingAsync();
         await Assert.That(open.Actions.PendingMentionsText).IsEqualTo("Mentions Robin Sample");
         await open.TypeAsync(open.Actions.Comment + "#41");
+        open.List.Move(1);
         open.Choose();
         await Assert.That(open.Actions.SentComment).Contains(Robin).And.Contains("#41");
         open.Actions.Cancel();

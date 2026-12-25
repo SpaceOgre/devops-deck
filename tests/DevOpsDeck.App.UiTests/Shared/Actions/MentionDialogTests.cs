@@ -423,6 +423,61 @@ public class MentionDialogTests
     }
 
     [Test]
+    public async Task A_held_key_does_not_repeat_a_search_that_failed()
+    {
+        var items = new Items();
+        items.Answer.SetResult(new MentionSearchFailed("Why"));
+        var (held, again) = await OnUi(() =>
+        {
+            using var dialog = new Dialog(items: items);
+            dialog.Type("#zzz");
+            dialog.Press(Key.Down, PhysicalKey.ArrowDown);
+            for (var i = 0; i < 5; i++)
+            {
+                dialog.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                dialog.Run();
+            }
+
+            var held = (items.Searched, dialog.Box.Text);
+            dialog.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            dialog.Press(Key.Enter, PhysicalKey.Enter);
+            return (held, items.Searched);
+        });
+
+        await Assert.That(held).IsEqualTo((1, "#zzz"));
+        await Assert.That(again).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Of_a_number_that_is_only_begun_enter_makes_a_new_line_and_the_other_keys_choose()
+    {
+        var found = await OnUi(() =>
+        {
+            List<string> found = [];
+            foreach (var (typed, key, physical) in new[]
+            {
+                ("see #410", Key.Enter, PhysicalKey.Enter), ("Super !", Key.Enter, PhysicalKey.Enter), ("#410", Key.Tab, PhysicalKey.Tab),
+                ("#410", Key.Down, PhysicalKey.ArrowDown), ("#4101", Key.Enter, PhysicalKey.Enter), ("#exp", Key.Enter, PhysicalKey.Enter),
+            })
+            {
+                using var dialog = new Dialog(items: new Items());
+                dialog.Type(typed);
+                dialog.Press(key, physical);
+                if (key == Key.Down)
+                {
+                    dialog.Press(Key.Enter, PhysicalKey.Enter);
+                }
+
+                found.Add($"{dialog.Box.Text!.ReplaceLineEndings("/")}|{dialog.IsOpen}");
+            }
+
+            return found;
+        });
+
+        await Assert.That(string.Join(", ", found)).IsEqualTo("see #410/|False, Super !/|False, #4101 |False, #4101 |False, #4101 |False, #4101 |False");
+    }
+
+    [Test]
     public async Task A_click_on_the_search_searches_and_keeps_the_focus()
     {
         var items = new Items();

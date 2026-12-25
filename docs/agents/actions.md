@@ -101,9 +101,9 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
   model where the next change happens and `Settle` forgets that after a key that changed nothing; a change with no key
   to go by (the box's context menu) keeps only the mentions it cannot have touched however it is read, and none where
   that text has had others. A new way to edit the box must tell the model.
-- **Keys of the list**: Up and Down move (they stop at the ends), Enter and Tab insert, Esc closes the list only and
+- **Keys of the list**: Up and Down move (they stop at the ends), Enter (on a selected row) and Tab insert, Esc closes the list only and
   it stays closed for that `@`, Ctrl+Enter still sends, Backspace (or Ctrl+Backspace) right after a mention removes it
-  whole. Choosing with the caret inside the word replaces the whole word. The list closes when the focus or a click
+  whole. With the caret inside the word all of it is replaced. The list closes when the focus or a click
   leaves the box. `Shared/Actions/MentionInput` takes these in the tunnel phase, above the box and the dialog. Esc is the
   exception: a window's key binding runs before the key reaches any control, so it binds
   `ActionPipeline.EscapeCommand` (closes the list, else cancels), not `CancelCommand`. While an input method composes

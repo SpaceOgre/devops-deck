@@ -87,8 +87,8 @@
                 <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}">
                     <c:KeyHint Keys="Up" />
                     <c:KeyHint Keys="Down" />
-                    <c:KeyHint Keys="Enter" />
-                    <TextBlock Classes="muted small" Text="or" VerticalAlignment="Center" />
+                    <c:KeyHint Keys="Enter" IsVisible="{Binding TakesEnter}" />
+                    <TextBlock Classes="muted small" Text="or" VerticalAlignment="Center" IsVisible="{Binding TakesEnter}" />
                     <c:KeyHint Keys="Tab" />
                     <TextBlock Classes="muted small" Text="insert" VerticalAlignment="Center" />
                     <c:KeyHint Keys="Esc" />

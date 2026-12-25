@@ -75,6 +75,7 @@ public sealed class WrittenPullRequests
             return;
         }
 
+        LetGoPullRequests.Read(_connection, read.Details.Snapshot);
         mine?.Show(read, tags);
         AllPullRequestLists.Peek(_connection)?.Show(read, tags);
         Read?.Invoke(row.Id, read.Details.Snapshot);

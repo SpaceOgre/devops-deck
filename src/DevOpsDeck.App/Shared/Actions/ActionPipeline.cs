@@ -111,7 +111,7 @@ public sealed partial class ActionPipeline : ObservableObject
     /// <summary>Asks the view to open the suggestions for the text typed so far (<c>--action mention-suggest</c>).</summary>
     public event EventHandler? MentionSuggestRequested;
 
-    /// <summary>Asks the view to choose the selected suggestion, as Enter does (<c>--action mention-pick</c>).</summary>
+    /// <summary>Asks the view to choose the selected suggestion, as Tab does (<c>--action mention-pick</c>).</summary>
     public event EventHandler? MentionPickRequested;
 
     /// <summary>False when no open message takes mentions.</summary>

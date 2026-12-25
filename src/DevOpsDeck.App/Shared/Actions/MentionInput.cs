@@ -269,16 +269,17 @@ internal sealed class MentionInput
                     _list.ShowSelected();
                     e.Handled = true;
                     return;
+                case Key.Enter or Key.Tab when _spent == e.Key:
+                    // Still held down from the search: it does not choose from what was found, nor search again after a failure.
+                    e.Handled = true;
+                    return;
                 case Key.Enter or Key.Tab when suggestions.IsSearchSelected:
                     Search();
                     _spent = e.Key;
                     e.Handled = true;
                     return;
-                case Key.Enter or Key.Tab when _spent == e.Key:
-                    // Still held down from the search: it does not choose from what was found.
-                    e.Handled = true;
-                    return;
-                case Key.Enter or Key.Tab when suggestions.IsOpen:
+                case Key.Enter when suggestions.TakesEnter:
+                case Key.Tab when suggestions.IsOpen:
                     AcceptSelected();
                     e.Handled = true;
                     return;
@@ -371,6 +372,12 @@ internal sealed class MentionInput
 
     private void AcceptSelected()
     {
+        // Nothing is selected for a number that is only begun: Tab, which is no part of the text, takes the first.
+        if (_session?.Suggestions is { IsOpen: true, SelectedIndex: < 0 } suggestions)
+        {
+            suggestions.Select(0);
+        }
+
         if (_session is null || _box is null || _session.Suggestions.Accept() is not { } choice)
         {
             return;
