@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Features.WorkItems;
@@ -27,8 +28,9 @@ public sealed partial class EditedText : ObservableObject
     /// <param name="name">What the type calls it.</param>
     /// <param name="isOnType">Whether the item's type has it.</param>
     /// <param name="images">Where images added to it are uploaded, once the form is saved.</param>
-    /// <param name="changed">Told when the text or its images changed.</param>
-    public EditedText(string field, string name, bool isOnType, ImageTarget images, Action changed)
+    /// <param name="changed">Told when the text, a person chosen in it or its images changed.</param>
+    /// <param name="writing">What it suggests while it is typed; null: nothing.</param>
+    public EditedText(string field, string name, bool isOnType, ImageTarget images, Action changed, TextWriting? writing = null)
     {
         Field = field;
         Name = name;
@@ -36,7 +38,19 @@ public sealed partial class EditedText : ObservableObject
         _changed = changed;
         Images = new TextImages(images, ImageWords.Edit, () => Text, text => Text = text);
         Images.Changed += (_, _) => _changed();
+        Mentions = new TextMentions(writing ?? new TextWriting());
+        Mentions.Marked += () =>
+        {
+            OnPropertyChanged(nameof(MentionRanges));
+            _changed();
+        };
     }
+
+    /// <summary>The people named in it, and what it suggests.</summary>
+    public TextMentions Mentions { get; }
+
+    /// <summary>Where the names stand that are sent as mentions.</summary>
+    public IReadOnlyList<(int Start, int Length)> MentionRanges => Mentions.Ranges;
 
     /// <summary>The images added to it, while it can be typed in.</summary>
     public TextImages Images { get; }
@@ -45,8 +59,9 @@ public sealed partial class EditedText : ObservableObject
 
     public string Name { get; }
 
+    /// <summary>What the box shows: a person who is known by <c>@Name</c>.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PreviewText))]
+    [NotifyPropertyChangedFor(nameof(PreviewText), nameof(MentionRanges))]
     public partial string Text { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -66,7 +81,7 @@ public sealed partial class EditedText : ObservableObject
     public bool IsWriting => CanType && !IsPreviewing;
 
     /// <summary>The text while its preview shows, else null: typing renders nothing.</summary>
-    public string? PreviewText => IsPreviewing && CanType ? Text : null;
+    public string? PreviewText => IsPreviewing && CanType ? Mentions.Sent : null;
 
     /// <summary>The item's own text where it cannot be changed; else null.</summary>
     public WorkItemText? ReadOnly { get; private set; }
@@ -90,11 +105,11 @@ public sealed partial class EditedText : ObservableObject
     /// <summary>Why it cannot be changed here, or what saving does with it; null for nothing to say.</summary>
     public string? Note { get; private set; }
 
-    /// <summary>What the user's text is, or null while they have none to say (a read-only text).</summary>
-    public string? Mine => CanType || IsStranded ? Text : null;
+    /// <summary>What the user's text is as it is sent and kept, or null while they have none to say (a read-only text).</summary>
+    public string? Mine => CanType || IsStranded ? Mentions.Sent : null;
 
     /// <summary>What is in the box is not what the item has.</summary>
-    internal bool IsChanged => CanType && Text != _now;
+    internal bool IsChanged => CanType && Mentions.Sent != _now;
 
     /// <summary>Shows it as <paramref name="item"/> has it, with <paramref name="mine"/> in its place when the user typed one.</summary>
     /// <param name="item">The item.</param>
@@ -126,7 +141,7 @@ public sealed partial class EditedText : ObservableObject
             Images.Clear();
         }
 
-        Text = mine ?? _now;
+        Text = Mentions.Show(mine ?? _now);
         OnPropertyChanged(string.Empty);
     }
 
@@ -153,7 +168,7 @@ public sealed partial class EditedText : ObservableObject
         }
 
         (ConvertedFrom, CanType, ReadOnly, Note) = (new(_html!, markdown), true, null, null);
-        Text = markdown;
+        Text = Mentions.Show(markdown);
         OnPropertyChanged(string.Empty);
         _changed();
     }
@@ -177,7 +192,7 @@ public sealed partial class EditedText : ObservableObject
     {
         IsStranded = false;
         Images.Clear();
-        Text = _now;
+        Text = Mentions.Show(_now);
         OnPropertyChanged(string.Empty);
         _changed();
     }
@@ -188,6 +203,10 @@ public sealed partial class EditedText : ObservableObject
     [RelayCommand]
     private void ShowPreview() => IsPreviewing = true;
 
-    // The images follow the text first, then tell what goes for both.
-    partial void OnTextChanged(string value) => Images.TextChanged();
+    // The mentions and the images follow the text first, then the images tell what goes for all.
+    partial void OnTextChanged(string value)
+    {
+        Mentions.Update(value);
+        Images.TextChanged();
+    }
 }

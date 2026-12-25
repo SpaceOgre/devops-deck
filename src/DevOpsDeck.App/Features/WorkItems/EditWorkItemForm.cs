@@ -9,6 +9,7 @@ using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.App.Shared.Tags;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
@@ -30,6 +31,7 @@ public sealed partial class EditWorkItemForm : ActionForm
     private readonly EditWorkItemContext _context;
     private readonly Func<Uri, Task<bool>> _openInBrowser;
     private readonly HashSet<string> _created = new(StringComparer.OrdinalIgnoreCase);
+    private readonly EditMentions _mentions;
     private EditedItem _item;
     private EditedItem? _theirs;
     private IReadOnlyList<string> _tags = [];
@@ -44,8 +46,10 @@ public sealed partial class EditWorkItemForm : ActionForm
     /// <param name="seenTags">The tags the app has seen, offered when the project's cannot be read.</param>
     /// <param name="openInBrowser">Opens the item's page.</param>
     /// <param name="kept">What an earlier form of this item was closed with, or null.</param>
+    /// <param name="writing">What the long texts suggest while they are typed; null: nothing.</param>
     public EditWorkItemForm(
-        EditWorkItemContext context, TagEditor tags, Func<IEnumerable<string>> seenTags, Func<Uri, Task<bool>> openInBrowser, KeptEdit? kept = null)
+        EditWorkItemContext context, TagEditor tags, Func<IEnumerable<string>> seenTags, Func<Uri, Task<bool>> openInBrowser, KeptEdit? kept = null,
+        TextWriting? writing = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
@@ -69,13 +73,15 @@ public sealed partial class EditWorkItemForm : ActionForm
         }
 
         var changes = kept?.Changes ?? new EditedChanges();
+        writing = (writing ?? new TextWriting()) with { Chosen = kept?.People };
+        Mentions = writing.People;
         Texts =
         [
             .. EditedItem.TextFields
                 .Where(f => context.FieldNames.ContainsKey(f.Field) || changes.Texts.ContainsKey(f.Field))
-                .Select(f => new EditedText(f.Field, context.FieldNames.GetValueOrDefault(f.Field) ?? f.Name, context.FieldNames.ContainsKey(f.Field), ImageTarget.ForWorkItem(context.Connection, Id, Name), FieldChanged)),
+                .Select(f => new EditedText(f.Field, context.FieldNames.GetValueOrDefault(f.Field) ?? f.Name, context.FieldNames.ContainsKey(f.Field), ImageTarget.ForWorkItem(context.Connection, Id, Name), FieldChanged, writing)),
         ];
-        Images = new EditImages(Name, Texts);
+        (Images, _mentions) = (new EditImages(Name, Texts), new EditMentions(Texts));
         _item = kept is not null && kept.Base.Rev != context.Item.Rev ? kept.Base : context.Item;
         Show(changes);
         Images.Take(kept?.Images);
@@ -89,8 +95,10 @@ public sealed partial class EditWorkItemForm : ActionForm
     /// <summary>Told the item as Azure DevOps answered the save, before anything is reported.</summary>
     public Action<WorkItem>? Saved { get; init; }
 
-    /// <summary>Names the people the texts mention, in the previews; null shows them as unknown.</summary>
-    public IMarkdownMentions? Mentions { get; init; }
+    /// <summary>Names the people a text that is only shown mentions; null shows them as unknown.</summary>
+    public IMarkdownMentions? Mentions { get; }
+
+    public override MentionSession? Typing => _mentions.Typing;
 
     public int Id => _context.Item.Id;
 
@@ -165,7 +173,7 @@ public sealed partial class EditWorkItemForm : ActionForm
     }.Against(_item);
 
     /// <summary>What to keep when the form closes without saving.</summary>
-    public KeptEdit Kept => new(_item, Images.WithAddresses(Changes)) { Images = Images.Kept };
+    public KeptEdit Kept => new(_item, Images.WithAddresses(Changes)) { Images = Images.Kept, People = _mentions.Chosen };
 
     public bool HasChanges => Changes.Count > 0;
 
@@ -321,7 +329,7 @@ public sealed partial class EditWorkItemForm : ActionForm
 
     // ---- The dialog ----
 
-    public override Task WhenCheckedAsync() => Task.WhenAll(base.WhenCheckedAsync(), Images.WhenAddedAsync());
+    public override Task WhenCheckedAsync() => Task.WhenAll(base.WhenCheckedAsync(), Images.WhenAddedAsync(), _mentions.WhenLoadedAsync());
 
     public override string ReviewText => "Review…";
 
@@ -740,23 +748,12 @@ public sealed partial class EditWorkItemForm : ActionForm
                 ChooseTags([.. _tags.Where(t => !TagNames.Same(t, value))], null);
                 return true;
             case "description":
-                return Type(WorkItem.DescriptionField, value);
+                return _mentions.Write(WorkItem.DescriptionField, value);
             case "acceptance":
-                return Type(WorkItem.AcceptanceCriteriaField, value);
+                return _mentions.Write(WorkItem.AcceptanceCriteriaField, value);
             default:
                 return Images.Fill(name[..colon], value);
         }
-    }
-
-    private bool Type(string field, string value)
-    {
-        if (Texts.FirstOrDefault(t => t.Field == field && t.CanType) is not { } text)
-        {
-            return false;
-        }
-
-        text.Text = value.Replace("\\n", "\n", StringComparison.Ordinal);
-        return true;
     }
 
     partial void OnTitleTextChanged(string value) => FieldChanged();

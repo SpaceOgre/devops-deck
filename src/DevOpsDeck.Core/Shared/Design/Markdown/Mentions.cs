@@ -136,6 +136,14 @@ public static partial class MarkdownMentions
             .Distinct()];
     }
 
+    /// <summary><paramref name="markdown"/> with <c>@Name</c> for each person mention that <paramref name="nameOf"/> knows: to read, never to send.</summary>
+    public static string WithPeople(string markdown, Func<Guid, string?> nameOf)
+    {
+        ArgumentNullException.ThrowIfNull(markdown);
+        ArgumentNullException.ThrowIfNull(nameOf);
+        return PersonCandidate().Replace(markdown, m => nameOf(Guid.Parse(m.ValueSpan[2..^1])) is { } name ? "@" + name : m.Value);
+    }
+
     /// <summary>
     /// The mentions of <paramref name="markdown"/> in order, each once, parsed by the same rules the view renders by
     /// (so none in code, link text or addresses).

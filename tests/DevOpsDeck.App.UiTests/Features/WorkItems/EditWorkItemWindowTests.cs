@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
@@ -198,6 +199,90 @@ public class EditWorkItemWindowTests
             if (shell.Services.Actions.Pending is not null)
             {
                 found.Add("Esc without an open list did not close the form");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task Each_long_text_suggests_while_it_is_typed_in_and_the_list_goes_with_the_focus()
+    {
+        const string Robin = "@<5A3C1E00-0000-4000-8000-000000000002>";
+        var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>
+        {
+            await StartAsync(window, shell, [.. _open, "edit", "description:First", "acceptance:Second"]);
+            var form = (EditWorkItemForm)shell.Services.Actions.PendingForm!;
+            var boxes = window.GetVisualDescendants().OfType<EditWorkItemFormView>().Single().GetVisualDescendants().OfType<TextBox>()
+                .Where(b => b.Name == "EntryBox" && b.IsEffectivelyVisible).ToList();
+            var list = window.GetVisualDescendants().OfType<MentionList>().Single();
+            var (description, acceptance) = (boxes[0], boxes[1]);
+
+            await TypeAsync(acceptance, " @rob");
+            Is(list.IsVisible, "typing @rob opens the list");
+            var corner = list.TranslatePoint(default, window) ?? default;
+            Is(corner.X >= 0 && corner.Y >= 0 && corner.X + list.Bounds.Width <= window.Bounds.Width && corner.Y + list.Bounds.Height <= window.Bounds.Height, "the list is in the window");
+            await PressAsync(Key.Enter);
+            Is(!list.IsVisible && acceptance.Text == "Second @Robin Sample ", $"Enter chooses, without a new line: {acceptance.Text}");
+            Is(form.Texts[1].Mine == $"Second {Robin} ", $"the id is sent: {form.Texts[1].Mine}");
+
+            await TypeAsync(description, " @no");
+            Is(list.IsVisible, "the other text has the list too");
+            await PressAsync(Key.Escape);
+            Is(!list.IsVisible && shell.Services.Actions.PendingForm == form, "Esc closes the list alone");
+            await TypeAsync(description, " #4103");
+            Is(list.IsVisible, "a number opens it");
+            await PressAsync(Key.Tab);
+            Is(description.Text == "First @no #4103 ", $"Tab chooses the item: {description.Text}");
+            Is(form.Texts[0].Mine == "First @no #4103 " && form.Texts[1].Mine == $"Second {Robin} ", "each text has its own people");
+
+            await TypeAsync(description, "@r");
+            Is(list.IsVisible, "it opens again");
+            window.MouseWheel(description.TranslatePoint(new Point(4, 4), window)!.Value, new Vector(0, -1));
+            await SettleAsync(window, shell);
+            Is(!list.IsVisible, "scrolling the form closes it");
+            await StartAsync(window, shell, ["description:First @no #4103 @r", "mention-suggest"]);
+            await SettleAsync(window, shell);
+            Is(list.IsVisible && description.IsFocused, "an --action opens it in a form");
+            window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "TitleBox" && b.IsEffectivelyVisible).Focus();
+            await SettleAsync(window, shell);
+            Is(!list.IsVisible, "the list goes when the focus does");
+            window.KeyTextInput(" @r");
+            await SettleAsync(window, shell);
+            Is(!list.IsVisible, "a title suggests nobody");
+
+            // What the app puts in the text itself, here the same name before the chosen one, moves the one chosen.
+            form.Texts[1].Images.Box!.Replace(0, 0, "@Robin Sample ");
+            await SettleAsync(window, shell);
+            Is(form.Texts[1].Mine == $"@Robin Sample Second {Robin} ", $"an insertion keeps who was chosen: {form.Texts[1].Mine}");
+            acceptance.CaretIndex = "@Robin Sample Second @Robin Sample".Length;
+            await PressAsync(Key.Back);
+            Is(acceptance.Text == "@Robin Sample Second  ", $"Backspace takes the name whole: {acceptance.Text}");
+
+            void Is(bool holds, string what)
+            {
+                if (!holds)
+                {
+                    found.Add($"Not so: {what}");
+                }
+            }
+
+            async Task TypeAsync(TextBox box, string text)
+            {
+                box.Focus();
+                box.CaretIndex = box.Text?.Length ?? 0;
+                foreach (var c in text)
+                {
+                    window.KeyTextInput(c.ToString());
+                }
+
+                await SettleAsync(window, shell);
+            }
+
+            async Task PressAsync(Key key)
+            {
+                Keys.Press(window, key, RawInputModifiers.None);
+                await SettleAsync(window, shell);
             }
         });
 

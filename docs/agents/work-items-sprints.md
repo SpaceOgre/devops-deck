@@ -443,7 +443,7 @@ narrows the form and says why.
 Fields: Title (required, at most 255 characters); Where (the backlog, then the sprints Move to sprint offers); Place
 (top or bottom of the backlog; off with a reason for a sprint, an empty backlog or no order field); Parent; Assigned to
 (Nobody, Me, the people on the loaded items; team members are not read); Description (Write and Preview) and Acceptance
-criteria, both sent as Markdown.
+criteria, both sent as Markdown ([mentions](edit-work-item.md#mentions)).
 
 **Review and create** shows what will be created and both requests, and checks the create with `validateOnly=true`; a
 refusal shows Azure DevOps's message and leaves Create off. **Create** sends the create, then the reorder when Place

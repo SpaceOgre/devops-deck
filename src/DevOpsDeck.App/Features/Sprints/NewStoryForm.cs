@@ -5,6 +5,7 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 using DevOpsDeck.AzureDevOps.Json;
@@ -63,7 +64,7 @@ public sealed partial class NewStoryForm : ActionForm
     private BacklogEnds _ends;
     private bool _backlogChanged;
 
-    public NewStoryForm(NewStoryContext context, StoryDraft? draft = null, string? warning = null)
+    public NewStoryForm(NewStoryContext context, StoryDraft? draft = null, string? warning = null, MentionLookup? suggest = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
@@ -82,8 +83,12 @@ public sealed partial class NewStoryForm : ActionForm
         Parent = context.Parents.FirstOrDefault(p => p.Id == draft.Parent?.Id) ?? context.Parents[0];
         Assignee = context.People.FirstOrDefault(p => string.Equals(p.UniqueName, draft.AssigneeUniqueName, StringComparison.OrdinalIgnoreCase))
             ?? context.People[0];
-        Description = context.HasDescription ? draft.Description : string.Empty;
-        AcceptanceCriteria = context.HasAcceptanceCriteria ? draft.AcceptanceCriteria : string.Empty;
+        var writing = new TextWriting(suggest, null, draft.People);
+        (DescriptionMentions, AcceptanceMentions) = (new TextMentions(writing), new TextMentions(writing));
+        Description = DescriptionMentions.Show(context.HasDescription ? draft.Description : string.Empty);
+        AcceptanceCriteria = AcceptanceMentions.Show(context.HasAcceptanceCriteria ? draft.AcceptanceCriteria : string.Empty);
+        DescriptionMentions.Marked += OnMarked;
+        AcceptanceMentions.Marked += OnMarked;
         _ready = true;
         BuildTexts();
     }
@@ -154,6 +159,22 @@ public sealed partial class NewStoryForm : ActionForm
     [ObservableProperty]
     public partial string AcceptanceCriteria { get; set; } = string.Empty;
 
+    /// <summary>The people named in the description, and what it suggests.</summary>
+    public TextMentions DescriptionMentions { get; }
+
+    /// <summary>The same for the acceptance criteria.</summary>
+    public TextMentions AcceptanceMentions { get; }
+
+    // The text an --action wrote last.
+    private TextMentions? _written;
+
+    public override MentionSession? Typing =>
+        (new[] { DescriptionMentions, AcceptanceMentions }.FirstOrDefault(t => t.Session.Suggestions.IsShown)
+            ?? _written ?? (HasDescription ? DescriptionMentions : HasAcceptanceCriteria ? AcceptanceMentions : null))?.Session;
+
+    public override Task WhenCheckedAsync() => Task.WhenAll(
+        base.WhenCheckedAsync(), DescriptionMentions.Session.Suggestions.WhenLoadedAsync(), AcceptanceMentions.Session.Suggestions.WhenLoadedAsync());
+
     /// <summary>Whether the description shows as it will read instead of its box.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWriting))]
@@ -182,8 +203,12 @@ public sealed partial class NewStoryForm : ActionForm
         PlaceChoice?.Place ?? StoryPlace.Top,
         Parent,
         Assignee?.UniqueName,
-        Description,
-        AcceptanceCriteria);
+        DescriptionMentions.Sent,
+        AcceptanceMentions.Sent)
+    {
+        People = DescriptionMentions.Chosen is null ? AcceptanceMentions.Chosen
+            : DescriptionMentions.Chosen.Concat(AcceptanceMentions.Chosen ?? new Dictionary<Guid, string>()).DistinctBy(p => p.Key).ToDictionary(),
+    };
 
     public override string ReviewText => "Review and create";
 
@@ -239,9 +264,9 @@ public sealed partial class NewStoryForm : ActionForm
     private void BuildTexts() =>
         Texts =
         [
-            .. new[] { ("Description", Description), ("Acceptance criteria", AcceptanceCriteria) }
+            .. new[] { ("Description", Description, DescriptionMentions), ("Acceptance criteria", AcceptanceCriteria, AcceptanceMentions) }
                 .Where(t => !string.IsNullOrWhiteSpace(t.Item2))
-                .Select(t => new StoryReviewText(t.Item1, t.Item2.Trim())),
+                .Select(t => new StoryReviewText(t.Item1, t.Item2.Trim(), t.Item3.NewlyNamed(string.Empty, t.Item3.Sent, own: 0))),
         ];
 
     public override string Subject => $"{Type} · {_context.Connection.Project}";
@@ -340,9 +365,11 @@ public sealed partial class NewStoryForm : ActionForm
                 Assignee = person;
                 return true;
             case "description" when HasDescription:
+                _written = DescriptionMentions;
                 Description = text;
                 return true;
             case "acceptance" when HasAcceptanceCriteria:
+                _written = AcceptanceMentions;
                 AcceptanceCriteria = text;
                 return true;
             default:
@@ -435,9 +462,33 @@ public sealed partial class NewStoryForm : ActionForm
 
     partial void OnAssigneeChanged(StoryPerson? value) => FieldChanged();
 
-    partial void OnDescriptionChanged(string value) => FieldChanged();
+    partial void OnDescriptionChanged(string value)
+    {
+        DescriptionMentions.Update(value);
+        FieldChanged();
+        OnPropertyChanged(nameof(DescriptionRanges));
+    }
 
-    partial void OnAcceptanceCriteriaChanged(string value) => FieldChanged();
+    partial void OnAcceptanceCriteriaChanged(string value)
+    {
+        AcceptanceMentions.Update(value);
+        FieldChanged();
+        OnPropertyChanged(nameof(AcceptanceRanges));
+    }
+
+    /// <summary>Where the names stand in the description that are sent as mentions.</summary>
+    public IReadOnlyList<(int Start, int Length)> DescriptionRanges => DescriptionMentions.Ranges;
+
+    /// <summary>The same in the acceptance criteria.</summary>
+    public IReadOnlyList<(int Start, int Length)> AcceptanceRanges => AcceptanceMentions.Ranges;
+
+    // The text in the box is the same, what is sent is not.
+    private void OnMarked()
+    {
+        FieldChanged();
+        OnPropertyChanged(nameof(DescriptionRanges));
+        OnPropertyChanged(nameof(AcceptanceRanges));
+    }
 
     private MoveTarget Target => Where ?? Wheres[0];
 
@@ -481,13 +532,16 @@ public sealed partial class NewStoryForm : ActionForm
 }
 
 /// <summary>One long text of the new story in its review: its start, and all of it when asked.</summary>
-public sealed partial class StoryReviewText(string name, string text) : ObservableObject
+public sealed partial class StoryReviewText(string name, string text, string? note = null) : ObservableObject
 {
     private const int Lines = 3;
     private const int Characters = 240;
 
     /// <summary>The heading: <c>Description (sent as Markdown)</c>.</summary>
     public string Heading { get; } = $"{name} (sent as Markdown)";
+
+    /// <summary>Who it mentions and which work items it names, or null.</summary>
+    public string? Note { get; } = note;
 
     /// <summary>Whether there is more than the start shows.</summary>
     public bool IsLong { get; } = !string.Equals(Start(text), text, StringComparison.Ordinal);

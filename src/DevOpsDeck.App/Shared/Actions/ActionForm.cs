@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shared.Actions;
@@ -104,6 +105,9 @@ public abstract partial class ActionForm : ObservableObject
 
     /// <summary>Esc: whether the form used it itself (it closed a list of its own), so the dialog stays open.</summary>
     public virtual bool TakesEscape() => false;
+
+    /// <summary>The long text whose suggestions are open, else the one an <c>--action</c> wrote last or would write in; null: none takes mentions.</summary>
+    public virtual MentionSession? Typing => null;
 
     /// <summary>The dialog's title while reviewing, or null to keep the action's.</summary>
     public virtual string? ReviewTitle => null;

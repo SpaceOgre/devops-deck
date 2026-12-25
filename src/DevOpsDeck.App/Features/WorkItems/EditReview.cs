@@ -61,16 +61,22 @@ internal static class EditReview
                 var isConverted = changes.IsConverted(item, text.Field);
                 var before = isConverted ? changes.ConvertedFrom[text.Field].Markdown : item.TypedTextOf(text.Field);
                 var lines = TextChanges.Between(before, string.IsNullOrWhiteSpace(after) ? string.Empty : after);
-                rows.Add(new(text.Name, string.Empty, isConverted && lines.Lines.Count == 0 ? "Only its format changes" : lines.Summary, lines.Lines)
+                rows.Add(new(text.Name, string.Empty, isConverted && lines.Lines.Count == 0 ? "Only its format changes" : lines.Summary,
+                    [.. lines.Lines.Select(l => l with { Text = text.Mentions.InNames(l.Text) })])
                 {
                     Note = string.IsNullOrWhiteSpace(after) ? "The text is emptied."
-                        : isConverted ? "It uses the older formatting (HTML). Saving turns it into Markdown for good."
-                        : item.KindOf(text.Field) == EditTextKind.Empty ? "It is saved as Markdown."
-                        : null,
+                        : Joined(
+                            isConverted ? "It uses the older formatting (HTML). Saving turns it into Markdown for good."
+                            : item.KindOf(text.Field) == EditTextKind.Empty ? "It is saved as Markdown."
+                            : null,
+                            text.Mentions.NewlyNamed(before, after, item.Id)),
                 });
             }
         }
 
         return rows;
     }
+
+    private static string? Joined(string? first, string? second) =>
+        first is null ? second : second is null ? first : $"{first} {second}";
 }

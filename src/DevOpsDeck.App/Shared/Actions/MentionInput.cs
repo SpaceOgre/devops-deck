@@ -12,7 +12,8 @@ using DevOpsDeck.App.Shared.Mentions;
 namespace DevOpsDeck.App.Shared.Actions;
 
 /// <summary>
-/// Joins a message dialog's box to its mentions (<see cref="ActionPipeline.Mentions"/>): tells the model where each
+/// Joins a message dialog's box to its mentions (<see cref="ActionPipeline.Mentions"/>), or, while it has the focus, a form's
+/// (<see cref="MentionBox"/>): tells the model where each
 /// change happens, moves the list's keys before the box and the dialog see them, inserts what was chosen, places the
 /// list at its mark and tints the chosen mentions. Without a session it does nothing.
 /// </summary>
@@ -46,8 +47,10 @@ internal sealed class MentionInput
         overlay.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         // After the box had the key: what it did not change is no longer expected.
         overlay.AddHandler(InputElement.KeyDownEvent, (_, _) => _session?.Draft.Settle(keepPaste: true), RoutingStrategies.Bubble, handledEventsToo: true);
+        overlay.AddHandler(InputElement.PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel, handledEventsToo: true);
+        overlay.AddHandler(InputElement.GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         overlay.AddHandler(InputElement.KeyUpEvent, (_, _) => _spent = null, RoutingStrategies.Tunnel, handledEventsToo: true);
-        dialog.TemplateApplied += (_, _) => Attach();
+        dialog.TemplateApplied += (_, _) => Attach(_dialog.CommentBox, _dialog.CommentHighlights);
         list.Chosen += (_, _) => AcceptSelected();
         list.SearchChosen += (_, _) => Search();
         overlay.LayoutUpdated += (_, _) => Place();
@@ -73,7 +76,28 @@ internal sealed class MentionInput
         SetSession(_pipeline?.Mentions);
     }
 
-    private void Attach()
+    // A form's box is joined while it has the focus; the message's is the one that is left.
+    private void OnGotFocus(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is TextBox box && !ReferenceEquals(box, _box) && MentionBox.GetMentions(box) is { } mentions)
+        {
+            SetSession(null);
+            Attach(box, null);
+            SetSession(mentions.Session);
+        }
+    }
+
+    private void Leave()
+    {
+        if (_box is not null && !ReferenceEquals(_box, _dialog.CommentBox))
+        {
+            SetSession(null);
+            Attach(_dialog.CommentBox, _dialog.CommentHighlights);
+            SetSession(_pipeline?.Mentions);
+        }
+    }
+
+    private void Attach(TextBox? box, TextHighlights? highlights)
     {
         if (_box is not null)
         {
@@ -84,8 +108,8 @@ internal sealed class MentionInput
             _box.LostFocus -= OnBoxLostFocus;
         }
 
-        _box = _dialog.CommentBox;
-        _highlights = _dialog.CommentHighlights;
+        _box = box;
+        _highlights = highlights;
         if (_box is not null)
         {
             _box.PropertyChanged += OnBoxChanged;
@@ -103,6 +127,10 @@ internal sealed class MentionInput
         if (e.PropertyName == nameof(ActionPipeline.Mentions))
         {
             SetSession(_pipeline?.Mentions);
+        }
+        else if (e.PropertyName == nameof(ActionPipeline.PendingForm))
+        {
+            Leave();
         }
         else if (e.PropertyName == nameof(ActionPipeline.IsPreviewing) && _pipeline?.IsPreviewing == true)
         {
@@ -229,12 +257,22 @@ internal sealed class MentionInput
         }
     }
 
+    // A form scrolls its boxes away under the dialog's title and buttons, and the list would stay over them.
+    private void OnWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (_box is not null && !ReferenceEquals(_box, _dialog.CommentBox) && e.Source is Visual source && !_list.IsVisualAncestorOf(source))
+        {
+            _session?.Suggestions.Close();
+        }
+    }
+
     private void OnBoxLostFocus(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(_overlay)?.FocusManager?.GetFocusedElement() is not Visual focused || !IsPartOfTyping(focused))
         {
             _typed = false;
             _session?.Suggestions.Close();
+            Leave();
         }
     }
 
@@ -419,7 +457,12 @@ internal sealed class MentionInput
     {
         // An --action can ask before the dialog was ever laid out.
         TopLevel.GetTopLevel(_overlay)?.UpdateLayout();
-        if (_box is null)
+        if (_pipeline?.PendingForm?.Typing is { } typing)
+        {
+            _dialog.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(b => MentionBox.GetMentions(b)?.Session == typing && b.IsEffectivelyVisible)?.Focus();
+        }
+
+        if (_box is null || _session is null)
         {
             return;
         }

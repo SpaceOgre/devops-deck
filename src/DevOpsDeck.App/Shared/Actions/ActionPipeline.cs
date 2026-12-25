@@ -67,8 +67,7 @@ public sealed partial class ActionPipeline : ObservableObject
 
     /// <summary>
     /// Whether a message dialog shows the typed message rendered (Preview) instead of the box it is typed in (Write).
-    /// Write when a dialog opens; only a message (<see cref="CanPreview"/>) has a preview. Confirm and Cancel work the
-    /// same in both.
+    /// Write when a dialog opens; only a message (<see cref="CanPreview"/>) has a preview. Both have Confirm and Cancel.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PreviewMarkdown))]
@@ -84,8 +83,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public bool CanPreview => Pending?.Comment?.IsMultiline == true;
 
     /// <summary>
-    /// What the preview's mentions name (the page's known people, and those chosen while typing); null: they show as
-    /// typed.
+    /// What the preview's mentions name (the page's known people, those chosen while typing); null: they show as typed.
     /// </summary>
     [ObservableProperty]
     public partial IMarkdownMentions? PreviewMentions { get; private set; }
@@ -93,6 +91,9 @@ public sealed partial class ActionPipeline : ObservableObject
     /// <summary>The open dialog's chosen mentions and suggestions, for a message that takes them; else null.</summary>
     [ObservableProperty]
     public partial MentionSession? Mentions { get; private set; }
+
+    /// <summary>What is typed in now: the message, or a long text of the form.</summary>
+    public MentionSession? Typing => Mentions ?? PendingForm?.Typing;
 
     /// <summary>The text as it is sent: <see cref="Comment"/>, with each chosen mention as <c>@&lt;GUID&gt;</c>.</summary>
     public string SentComment => Mentions?.Draft.Encode() ?? Comment;
@@ -117,7 +118,7 @@ public sealed partial class ActionPipeline : ObservableObject
     /// <summary>False when no open message takes mentions.</summary>
     public bool SuggestMentions()
     {
-        if (Mentions is null)
+        if (Typing is null)
         {
             return false;
         }
@@ -129,7 +130,7 @@ public sealed partial class ActionPipeline : ObservableObject
     /// <summary>Chooses the selected suggestion, or the one named (a person's name, <c>#4101</c>, <c>!4821</c>); false while the list is closed or has none such.</summary>
     public bool PickMention(string? name)
     {
-        if (Mentions?.Suggestions is not { IsOpen: true } suggestions || (name is not null && !suggestions.Select(name)))
+        if (Typing?.Suggestions is not { IsOpen: true } suggestions || (name is not null && !suggestions.Select(name)))
         {
             return false;
         }
@@ -141,7 +142,7 @@ public sealed partial class ActionPipeline : ObservableObject
     /// <summary>Searches all work items for what is typed, as the list's last row does (<c>--action mention-search</c>); false when that is not offered.</summary>
     public bool SearchMentions()
     {
-        if (Mentions?.Suggestions is not { SearchFor: not null } suggestions)
+        if (Typing?.Suggestions is not { SearchFor: not null } suggestions)
         {
             return false;
         }
@@ -776,7 +777,7 @@ public sealed partial class ActionPipeline : ObservableObject
             return;
         }
 
-        if (Mentions?.Suggestions is { IsShown: true } suggestions)
+        if (Typing?.Suggestions is { IsShown: true } suggestions)
         {
             suggestions.Dismiss();
         }

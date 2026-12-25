@@ -106,7 +106,11 @@ Noise, left out without a word (`HtmlConversion.Look.cs`):
   the format and the links in the answer (without them the pane waits for its next read). Every type has the title,
   state, assignee and tags. How a failed `/rev` test is answered is not documented: the app reads the item again instead.
   A rule's refusal names its field as "Rule Error for field X".
-- Documented for comments only: `@<user id>` as a mention in Markdown (Use @mentions). Nothing says it for a field, so a mention is a loss.
+- Documented for comments only: `@<user id>` as a mention in Markdown (Use @mentions). Nothing says it for a field, so a converted mention is a loss.
+- Documented (release notes of sprint 156): people, work items and pull requests can be mentioned in all long text fields; `@` there
+  notifies as in a comment, `#` makes a link between the two work items.
+- Assumed: `@<user id>` is a mention in a Markdown field too, and a text saved through the REST API notifies and links as one saved on
+  the web. If not, the web shows the id as text. The review therefore says "may link".
 - Assumed: Azure DevOps reads the escapes and tables of a Markdown field as our parser does (CommonMark; its Markdown guidance says a
   backslash escapes a character), and an image in HTML keeps working by the same address in Markdown.
 - Not yet tried against Azure DevOps.
@@ -119,6 +123,20 @@ Markdown texts, 4110 HTML ones, 4120 an unmarked one. After `edit`: `title:<text
 break), `preview`, `review`, `show` (a text's lines), `back`, `check`, `show-theirs`,
 `use-theirs` (the first field both changed), `keep-mine`, `convert` (the first HTML text not refused yet: on 4110 the description is
 refused, then the acceptance criteria are converted), `description-image:<path>`, `acceptance-image:<path>`. None of them saves.
+
+## Mentions
+
+`@`, `#` and `!` suggest in every long text that can be typed in, as [in a comment](pull-request-threads.md#suggesting-while-typing), here and in
+[New user story](work-items-sprints.md#new-user-story). One `TextMentions` per text (`Shared/Mentions/`) holds who was chosen in it; a form's box takes
+part through `MentionBox.Mentions`, and the dialog's one list goes to the box with the focus.
+
+- **Two forms of one text.** The box shows `@Name`; what is compared, kept, laid on another version and sent has `@<ID>`
+  (`TextMentions.Sent`, `EditedText.Mine`). The names chosen are kept beside it, by id (`KeptEdit.People`, `StoryDraft.People`).
+- **Only Markdown is typed in**, so only Markdown's form is ever sent. An HTML text stays as it is; converted, it takes a person as Markdown.
+- **A person the text named before** shows by name when the app knows it and goes back as it came, to the character; any other id is left as written.
+- **A name typed by hand is text**, and notifies nobody.
+- **The review** says per text who is newly mentioned and which work items are newly named (`NewlyNamed`): not what was there before, nor the item itself.
+- A new story suggests the team and the items the app holds; it has no people of its own.
 
 What must change together: `EditWorkItem*.cs`, `Edited*.cs`, `EditReview*.cs`, `OtherChange`, `TextChanges`, `WorkItemEditing`,
 `WorkItemEditStore`, `WorkItemsClient.EditAsync` / `ValidateEditAsync`, and `EditWorkItemTests`, `EditedChangesTests`, `HtmlConversion*`, `HtmlContents`, `HtmlTree`, `MarkdownBlocks` and `HtmlConversionTests`,
