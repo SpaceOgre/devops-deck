@@ -63,7 +63,7 @@ public class MarkdownViewTests
         {
             var command = new RecordingCommand();
             var (window, viewer) = await ShowAsync(new MarkdownView { Markdown = Links, LinkCommand = command });
-            var links = HyperlinkPeers(viewer);
+            var links = TextLinks.In(viewer);
             foreach (var link in links)
             {
                 link.GetProvider<IInvokeProvider>()!.Invoke();
@@ -374,26 +374,6 @@ public class MarkdownViewTests
         await Task.Yield();
         Dispatcher.UIThread.RunJobs();
         return (window, view.GetVisualDescendants().OfType<MarkdownViewer>().Single());
-    }
-
-    private static List<AutomationPeer> HyperlinkPeers(MarkdownViewer viewer)
-    {
-        var found = new List<AutomationPeer>();
-        Collect(ControlAutomationPeer.CreatePeerForElement(viewer));
-        return found;
-
-        void Collect(AutomationPeer peer)
-        {
-            foreach (var child in peer.GetChildren())
-            {
-                if (child.GetAutomationControlType() == AutomationControlType.Hyperlink && child.GetProvider<IInvokeProvider>() is not null)
-                {
-                    found.Add(child);
-                }
-
-                Collect(child);
-            }
-        }
     }
 
     private sealed class RecordingCommand : ICommand

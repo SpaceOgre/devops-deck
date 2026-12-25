@@ -43,6 +43,9 @@ internal sealed class Shell : Grid
     private ScreenView? _front;
     private Phone.Connection.PhoneSession? _shown;
 
+    // What the Code place was called and showed: a wiki that is there, or not, changes both.
+    private (string Name, Phone.Code.CodeTab Tab)? _codePlace;
+
     // The change that the line at the bottom offers to undo.
     private Phone.Writing.StateMove? _undo;
 
@@ -211,6 +214,7 @@ internal sealed class Shell : Grid
         _app.Changed -= Follow;
         CloseFrom(0);
         _shown?.States.Changed -= FollowUndo;
+        _shown?.CodePlace.Changed -= FollowCode;
         _shown = null;
         Front(null);
         if (ReferenceEquals(Current, this))
@@ -228,8 +232,10 @@ internal sealed class Shell : Grid
             // Every view is of another connection.
             CloseFrom(0);
             _shown?.States.Changed -= FollowUndo;
+            _shown?.CodePlace.Changed -= FollowCode;
             _shown = _app.Session;
             _shown?.States.Changed += FollowUndo;
+            _shown?.CodePlace.Changed += FollowCode;
         }
 
         var wasBehind = _front is not null;
@@ -279,7 +285,16 @@ internal sealed class Shell : Grid
         }
     }
 
-    /// <summary>Another tab of the Pipelines place was chosen, which has a view of its own.</summary>
+    // Not at once: the view that showed what was read is not taken away while it draws it.
+    private void FollowCode()
+    {
+        if (_shown is { CodePlace: var place } && _codePlace is { } drawn && drawn != (place.Name, place.Tab))
+        {
+            Dispatcher.UIThread.Post(ShowTop);
+        }
+    }
+
+    /// <summary>Another tab of the Pipelines or the Code place was chosen, which has a view of its own.</summary>
     internal void FollowTab() => ShowTop();
 
     private void ShowTop()
@@ -346,6 +361,14 @@ internal sealed class Shell : Grid
         view.Show(screen);
     }
 
+#pragma warning disable CS8524 // A new tab is to be drawn here; a number without a name is none.
+    private ScreenView CodeOf(Phone.Connection.PhoneSession session) => session.CodePlace.Tab switch
+    {
+        Phone.Code.CodeTab.Code => new CodeView(this, session),
+        Phone.Code.CodeTab.Wiki => new WikiView(this, session),
+    };
+#pragma warning restore CS8524
+
     private ScreenView Create(Phone.Connection.PhoneSession session, Screen screen) => screen switch
     {
         PlaceScreen { Place: Place.MyWork } => new MyWorkView(this, session),
@@ -365,7 +388,11 @@ internal sealed class Shell : Grid
         FailedTestScreen test => new FailedTestView(this, session, test),
         RunScopeSheet => new RunScopeSheetView(this, session),
         RunPipelineSheet => new RunPipelineSheetView(this, session),
-        PlaceScreen => new CodeView(this, session),
+        PlaceScreen { Place: Place.Code } => CodeOf(session),
+        WikiPageScreen page => new WikiPageView(this, session, page),
+        WikiLinkScreen link => new WikiLinkView(this, session, link),
+        WikiSheet => new WikiSheetView(this, session),
+        WikiSearchScreen => new WikiSearchView(this, session),
         CodeFolderScreen folder => new FolderView(this, session, folder),
         CodeFileScreen file => new CodeFileView(this, session, file),
         CodeLinkScreen link => new CodeLinkView(this, session, link),
@@ -398,21 +425,23 @@ internal sealed class Shell : Grid
 
     private void DrawPlaces()
     {
+        var session = _app.Session!;
+        _codePlace = (session.CodePlace.Name, session.CodePlace.Tab);
         _places.Children.Clear();
 
         // As much room as its word needs, and the rest shared out: with a fifth each, the longest is cut on a narrow phone.
-        _places.ColumnDefinitions = [.. Navigation.Places.Select(p => new ColumnDefinition(Ui.WidthInBar(Navigation.NameOf(p)) + Sizes.IconGap, GridUnitType.Star))];
+        _places.ColumnDefinitions = [.. Navigation.Places.Select(p => new ColumnDefinition(Ui.WidthInBar(session.NameOf(p)) + Sizes.IconGap, GridUnitType.Star))];
         for (var i = 0; i < Navigation.Places.Count; i++)
         {
             var place = Navigation.Places[i];
-            var name = Navigation.NameOf(place);
+            var name = session.NameOf(place);
             var here = place == Navigation.Place;
             var colour = here ? "Text.Primary" : "Text.Muted";
 
             // Like Android's own bars, these words stop growing before they are cut.
             var label = Ui.Text(name, TextSize.InBar, colour, bold: here, wrap: false);
             label.HorizontalAlignment = HorizontalAlignment.Center;
-            var picture = Ui.Icon(_icons[place], Sizes.BarIcon, colour);
+            var picture = Ui.Icon(place == Place.Code && session.CodePlace.Tabs.Contains(Phone.Code.CodeTab.Wiki) ? "Icon.Phone.Book" : _icons[place], Sizes.BarIcon, colour);
             picture.HorizontalAlignment = HorizontalAlignment.Center;
             var button = Ui.Flat(Ui.Column(Sizes.SmallGap, picture, label), () => Navigation.Go(place), here ? $"{name}, shown" : name);
             button.HorizontalAlignment = HorizontalAlignment.Stretch;

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Code;
@@ -7,12 +8,14 @@ using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>The Code place: the project's repositories, those opened recently first.</summary>
+/// <summary>The Code tab of the Code place: the project's repositories, those opened recently first.</summary>
 internal sealed class CodeView : ScreenView
 {
     private readonly Shell _shell;
     private readonly PhoneSession _session;
     private readonly RepositoriesPage _page;
+    private readonly Border _title = new();
+    private readonly Border _tabs = new();
     private readonly PlaceLineView _line = new();
     private readonly StackPanel _says = new();
     private readonly StackPanel _body;
@@ -23,25 +26,34 @@ internal sealed class CodeView : ScreenView
         _shell = shell;
         _session = session;
         _page = session.Code;
-        _filter = Ui.Padded(Ui.Filter("Filter repositories", _page.Filter, _page.Show), 0, 0);
-        var header = Ui.Column(0, PlaceHeader.Build(shell, Place.Code, _line), _says);
+        _filter = Ui.Padded(Ui.Filter("Filter repositories", _page.Filter, _page.Show), Sizes.IconGap, 0);
+        var header = Ui.Column(0, PlaceHeader.Around(shell, PlaceHeader.Words(_title, _line)), _tabs, _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        (var whole, _body) = Scrolled(session.CodePlace.RefreshAsync);
         Children.Add(whole.At(row: 1));
-        _page.Changed += Draw;
+        session.CodePlace.Changed += Draw;
         Draw();
     }
 
-    internal override bool IsOf(Screen screen) => screen is PlaceScreen { Place: Place.Code };
+    internal override bool IsOf(Screen screen) => CodeTop.IsShown(_session, screen, CodeTab.Code);
 
-    internal override void Opened() => _ = _page.OpenAsync();
+    internal override void Opened() => _ = _session.CodePlace.OpenAsync();
 
-    internal override void Closed() => _page.Changed -= Draw;
+    internal override void Closed() => _session.CodePlace.Changed -= Draw;
 
     private void Draw()
     {
         var all = _page.All;
+        var name = _session.CodePlace.Name;
+        _title.Child = Part("title", [name], () =>
+        {
+            var title = PlaceHeader.Title(name);
+            AutomationProperties.SetHeadingLevel(title, 1);
+            return title;
+        });
+        var tabs = _session.CodePlace.Tabs;
+        _tabs.Child = Part("tabs", [.. tabs], () => CodeTop.Tabs(_shell, _session.CodePlace, tabs));
         _line.Line = _page.Line;
         var at = all.ReadAt is { } read ? Trouble.Clock(read, _session.Time) : null;
         var trouble = all.IsReading ? null : _page.Trouble;

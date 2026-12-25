@@ -78,7 +78,8 @@ Code is never changed, fenced or indented (`WikiText.IndentedCode` asks the pars
 heading alone; a file name's hyphens are spaces and its escapes are read back (`WikiFiles`); `?anchor=` names a heading as `#` does. A title may end as a file does (`Node.js`):
 what is under `.attachments` is a file, else the pages that were read decide (`WikiPages.HasPage`), else a picture's or a
 document's ending is a file's and any other a page's. A link to the same page on another branch is another page. What is not understood opens in
-the browser.
+the browser. `WikiText` writes a link to a heading of the page itself (`#heading`, and the contents list) as the page's own address with
+it: MarkView keeps `#…` for itself and scrolls its own viewer, which stands still in the pane.
 
 **Headings.** `WikiHeadings` gives each the id the Markdown view would, and finds one by its letters alone when the marks
 differ. Scrolling there is `MarkdownView.ScrollToHeading`: the Markdown control scrolls only itself and draws only what is near,

@@ -84,8 +84,7 @@ internal static class ThreadCard
     /// <param name="withPictures">Reads the organisation's pictures; else each shows its place only, and nothing is asked for.</param>
     internal static MarkdownView Markdown(Shell shell, PhoneSession session, IMarkdownMentions mentions, string text, bool withPictures = true)
     {
-        var open = new Run<MarkdownMention>(mention => shell.Navigation.Push(
-            mention.Kind == MentionKind.PullRequest ? new PullRequestScreen(mention.Id) : new WorkItemScreen(mention.Id)));
+        var open = new Run<MarkdownMention>(mention => shell.Navigation.Push(ScreenOf(mention)));
         var view = new MarkdownView
         {
             Images = withPictures ? session.Images : null,
@@ -99,4 +98,8 @@ internal static class ThreadCard
         view.AddHandler(InputElement.PointerMovedEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
         return view;
     }
+
+    /// <summary>The screen of what a text mentions.</summary>
+    internal static Screen ScreenOf(MarkdownMention mention) =>
+        mention.Kind == MentionKind.PullRequest ? new PullRequestScreen(mention.Id) : new WorkItemScreen(mention.Id);
 }

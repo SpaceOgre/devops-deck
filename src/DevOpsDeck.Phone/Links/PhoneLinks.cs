@@ -121,7 +121,7 @@ public sealed class PhoneLinks
             return;
         }
 
-        _app.Navigation.Arrive(link.Screen is CodeLinkScreen code ? session.Find(code) ?? link.Screen : link.Screen, link.StartsApp);
+        _app.Navigation.Arrive(session.Find(link.Screen) ?? link.Screen, link.StartsApp);
     }
 
     /// <summary>The connection was removed, and what waited for it.</summary>

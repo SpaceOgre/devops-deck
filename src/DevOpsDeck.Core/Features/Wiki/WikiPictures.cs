@@ -11,6 +11,10 @@ namespace DevOpsDeck.App.Features.Wiki;
 /// </summary>
 public sealed class WikiPictures(ActiveConnection connection, WikiPlace place, IMarkdownImages others) : IMarkdownImages
 {
+    /// <summary>What is said once <see cref="Refused"/> was raised.</summary>
+    public static string RefusedText { get; } =
+        $"The pictures do not show: they are files of the wiki's repository, which this token may not read. It needs {TokenScopes.Code.Scope} (Read).";
+
     private readonly string _own = WikiFiles.PicturesOf(connection, place);
 
     /// <summary>Raised once, when the token may not read the wiki's repository: its pictures cannot show.</summary>
