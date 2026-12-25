@@ -208,14 +208,14 @@ public sealed partial class ApprovalAnswerTests
         var until = new TaskCompletionSource();
         var wire = new Wire { Until = until.Task };
         using var phone = await OpenAsync(wire, Orders);
-        phone.App.Set(s => s with { VoteAndMerge = true });
+        phone.App.Set(s => s with { ChangePullRequests = true });
         var send = phone.App.Session!.Send;
         _ = Ask(phone, Orders);
         var sending = ConfirmAsync(phone);
         await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
-        await Assert.That(send.MayVote()).IsTrue();
+        await Assert.That(send.MayChangePullRequests()).IsTrue();
         phone.App.Disconnect();
-        await Assert.That((phone.App.IsDisconnecting, send.MayVote())).IsEqualTo((true, false));
+        await Assert.That((phone.App.IsDisconnecting, send.MayChangePullRequests())).IsEqualTo((true, false));
         until.SetResult();
         await sending;
     }

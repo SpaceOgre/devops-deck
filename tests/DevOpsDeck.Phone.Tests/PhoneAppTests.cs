@@ -410,6 +410,23 @@ public sealed class PhoneAppTests
         await Assert.That(FilesOf(phone)).IsEquivalentTo(["settings.json"]);
     }
 
+    /// <summary>The switch of an earlier build turned on less than this one, so it does not count: the person turns this one on. The rest of the file is read.</summary>
+    [Test]
+    public async Task The_switch_of_an_earlier_build_does_not_turn_on_the_one_of_now()
+    {
+        using var phone = new InventedApp(startsConnected: true);
+        await phone.App.StartAsync();
+        phone.App.Set(s => s with { ChangePullRequests = true, RememberLists = false, Theme = ThemeChoice.Dark });
+        var file = Path.Combine(phone.Folder, "settings.json");
+        var text = await File.ReadAllTextAsync(file);
+        await Assert.That(text).Contains("\"ChangePullRequests\"");
+        await File.WriteAllTextAsync(file, text.Replace("\"ChangePullRequests\"", "\"VoteAndMerge\"", StringComparison.Ordinal));
+        var before = phone.App.Settings;
+        var next = phone.Again();
+        await next.StartAsync();
+        await Assert.That(next.Settings).IsEqualTo(before with { ChangePullRequests = false });
+    }
+
     /// <summary>Connecting after that is for another person perhaps: the lists of before do not stay.</summary>
     [Test]
     public async Task Connecting_after_settings_that_cannot_be_read_forgets_the_lists()

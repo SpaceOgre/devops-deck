@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
@@ -14,9 +15,12 @@ public sealed record JsonBody(Func<JsonElement, bool> Is);
 
 /// <summary>
 /// A body that is one image as <see cref="ImageMetadata.Remove"/> leaves it: with a place or a camera in it, it does not go. Its
-/// name is <see cref="PhoneWrites.ImageName"/> in the query, and ends as what it is.
+/// name is <see cref="PhoneWrites.ImageName"/> in the query, or the end of the path, and ends as what it is.
 /// </summary>
-public sealed record ImageBody;
+/// <param name="IsNameInPath">
+/// The name is its address (<see cref="ImageAddress.NewFileName"/>): without the twelve characters no other has it could take the place of a file that is there, and does not go.
+/// </param>
+public sealed record ImageBody(bool IsNameInPath = false);
 
 /// <summary>What the body of a write is.</summary>
 public union PhoneWriteBody(JsonBody, ImageBody);
@@ -47,8 +51,14 @@ public static partial class PhoneWrites
     /// <summary>What cancelling it is for.</summary>
     internal const string CancelAutoCompleteFor = "the end of auto-complete on a pull request";
 
-    /// <summary>What there is only while Vote and merge is on in Settings.</summary>
-    internal static IReadOnlyList<string> NeedVoteAndMerge { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor];
+    /// <summary>What changing a description is for.</summary>
+    internal const string DescriptionFor = "the description of a pull request, and nothing else of it";
+
+    /// <summary>What an image of a pull request is for.</summary>
+    internal const string PullRequestImageFor = "an image for a comment on a pull request or its description";
+
+    /// <summary>What there is only while Change pull requests is on in Settings.</summary>
+    internal static IReadOnlyList<string> NeedChangePullRequests { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor, DescriptionFor, PullRequestImageFor];
 
     public static IReadOnlyList<PhoneWrite> All { get; } =
     [
@@ -75,7 +85,7 @@ public static partial class PhoneWrites
         new(new("WorkItemsClient.UploadAttachmentAsync", "POST", "{name}/_apis/wit/attachments", "an image for a comment or a long text of a work item"),
             $"fileName={ImageName}&api-version=7.1", AdoHttp.BytesMediaType, new ImageBody()),
 
-        // Only while Vote and merge is on in Settings. Azure DevOps takes no version with it: the app reads the pull request right before.
+        // Only while Change pull requests is on in Settings. Azure DevOps takes no version with it: the app reads the pull request right before.
         new(new("GitClient.SetVoteAsync", "PUT", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/reviewers/{id}", VoteFor),
             "api-version=7.1", "application/json", new JsonBody(IsVote)),
 
@@ -84,6 +94,10 @@ public static partial class PhoneWrites
             "api-version=7.1", "application/json", new JsonBody(IsAutoCompleteSet)),
         new(new("GitClient.CancelAutoCompleteAsync", "PATCH", "{name}/_apis/git/repositories/{id}/pullRequests/{n}", CancelAutoCompleteFor),
             "api-version=7.1", "application/json", new JsonBody(IsAutoCompleteCancelled)),
+        new(new("GitClient.UpdateDescriptionAsync", "PATCH", "{name}/_apis/git/repositories/{id}/pullRequests/{n}", DescriptionFor),
+            "api-version=7.1", "application/json", new JsonBody(IsDescription)),
+        new(new("GitClient.UploadAttachmentAsync", "POST", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/attachments/{name}", PullRequestImageFor),
+            "api-version=7.1", AdoHttp.BytesMediaType, new ImageBody(IsNameInPath: true)),
     ];
 
     /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
@@ -108,7 +122,7 @@ public static partial class PhoneWrites
             if (write.Request.Matches(method, path) && IsQuery(write, query) && IsIn(write, path, project) && write.Body switch
             {
                 JsonBody json => IsJson(json, body),
-                ImageBody => IsImage(ImageNameIn(query), body),
+                ImageBody image => IsImage(image.IsNameInPath ? ImageNameAtEnd(path) : ImageNameIn(query), body),
             })
             {
                 return write;
@@ -125,7 +139,7 @@ public static partial class PhoneWrites
 
     private static bool IsQuery(PhoneWrite write, string query) => write.Body switch
     {
-        JsonBody => string.Equals(write.Query, query, StringComparison.Ordinal),
+        JsonBody or ImageBody { IsNameInPath: true } => string.Equals(write.Query, query, StringComparison.Ordinal),
         ImageBody => ImageNameIn(query) is { } name && string.Equals(write.Query.Replace(ImageName, name, StringComparison.Ordinal), query, StringComparison.Ordinal),
     };
 
@@ -134,6 +148,11 @@ public static partial class PhoneWrites
 
     [GeneratedRegex(@"\AfileName=([A-Za-z0-9_-]{1,64}\.(?:png|jpg|gif|webp))&", RegexOptions.CultureInvariant)]
     private static partial Regex NamedImage();
+
+    private static string? ImageNameAtEnd(string path) => path[(path.LastIndexOf('/') + 1)..] is var name && NewImage().IsMatch(name) ? name : null;
+
+    [GeneratedRegex(@"\A[A-Za-z0-9_-]{1,64}-[0-9a-f]{12}\.(?:png|jpg|gif|webp)\z", RegexOptions.CultureInvariant)]
+    private static partial Regex NewImage();
 
     // Asked of the bytes that go, whatever was done to them before: one of the formats, and nothing in it about itself.
     private static bool IsImage(string? name, ReadOnlySpan<byte> body) =>
@@ -235,6 +254,10 @@ public static partial class PhoneWrites
 
     // Nobody sets it, and nothing beside that.
     private static bool IsAutoCompleteCancelled(JsonElement body) => Has(body, "autoCompleteSetBy") && IdOf(body.GetProperty("autoCompleteSetBy")) == Guid.Empty;
+
+    // The text and nothing beside it, never emptied, and never longer than Azure DevOps takes: a cut text would be somebody's loss.
+    private static bool IsDescription(JsonElement body) =>
+        Has(body, "description") && IsText(body.GetProperty("description")) && body.GetProperty("description").GetString()!.Length <= EditRules.MaxDescription;
 
     private static Guid? IdOf(JsonElement person) =>
         Has(person, "id") && person.GetProperty("id") is { ValueKind: JsonValueKind.String } id && Guid.TryParseExact(id.GetString(), "D", out var read) ? read : null;

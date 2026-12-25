@@ -35,7 +35,7 @@ internal sealed class OwnCommentText(ActiveConnection connection, SendStep send,
 
     private Task<TextRead> ReadItemAsync() => IEditedText.Read(() => pullRequest is null
         ? WorkItemCommentText.CheckProjectAsync(connection, screen.Id, item => _checked = item, CancellationToken.None)
-        : pullRequest.Shown is { } pr ? PullRequestTexts.DescriptionAsync(connection, pr, CancellationToken.None) : NoPullRequest());
+        : PullRequestDescription.ReadAsync(connection, pullRequest));
 
     /// <summary>The comment itself, whole, as it is now.</summary>
     public Task<TextRead> ReadAsync() => IEditedText.Read(() => EditRules.ReadAsync("The comment", async () =>
@@ -44,7 +44,7 @@ internal sealed class OwnCommentText(ActiveConnection connection, SendStep send,
         _ = await connection.GetUserIdAsync();
         return pullRequest is null ? await WorkItemCommentText.ReadAsync(connection, screen.Id, _comment.Id, CancellationToken.None)
             : pullRequest.Shown is { } pr ? await PullRequestTexts.CommentAsync(connection, pr, _comment.Thread, _comment.Id, CancellationToken.None)
-            : await NoPullRequest();
+            : await PullRequestDescription.NotKnown(pullRequest);
     }));
 
     /// <summary>Changes it, once, after <see cref="ReadToSendAsync"/>.</summary>
@@ -55,10 +55,6 @@ internal sealed class OwnCommentText(ActiveConnection connection, SendStep send,
     public Trouble TroubleOf(TextNotRead unread) => unread.Cause is { } cause
         ? Trouble.Of(cause, pullRequest is null ? ReadSubject.WorkItemComment : ReadSubject.PullRequestComment, time)
         : new Trouble(TroubleKind.Other, unread.Reason);
-
-    // Its address names the repository, which the pull request says.
-    private Task<TextRead> NoPullRequest() =>
-        Task.FromResult<TextRead>(new TextNotRead(pullRequest!.Details.Trouble?.Text ?? "The pull request could not be read."));
 
     private static EditWords WordsOf(string item) => new(
         "The comment", "Edit your comment", $"your comment on {item}", $"Your change of a comment on {item}", EditRules.CommentNote);

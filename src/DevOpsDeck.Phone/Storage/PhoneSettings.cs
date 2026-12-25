@@ -33,8 +33,11 @@ public sealed record PhoneSettings
     /// </summary>
     public bool LeftUnheard { get; init; }
 
-    /// <summary>Votes on pull requests can be given from the phone. Off until the person turns it on, and again for another organisation, person or project.</summary>
-    public bool VoteAndMerge { get; init; }
+    /// <summary>
+    /// Votes, auto-complete, descriptions and pictures of pull requests from the phone. Off until the person turns it on, and again for another organisation, person
+    /// or project.
+    /// </summary>
+    public bool ChangePullRequests { get; init; }
 
     /// <summary>What a check and the writes showed of the stored token; null when nothing is known. Never the token.</summary>
     public TokenNotes? AboutToken { get; init; }

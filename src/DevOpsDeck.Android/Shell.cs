@@ -422,7 +422,7 @@ internal sealed class Shell : Grid
         SprintFilterSheet => new SprintFilterView(this, session),
         PullRequestScreen pr => new PullRequestView(this, session, pr.Id),
         CommentScreen comment => new CommentView(this, session, comment),
-        WriteRefusedSheet refused => new WriteRefusedView(this, isVote: refused.IsVote),
+        WriteRefusedSheet refused => new WriteRefusedView(this, needsCode: refused.NeedsCode),
         VoteSheet vote => new VoteSheetView(this, session, vote.Id),
         VoteAskSheet ask => new VoteAskView(this, session.Votes, ask.Question),
         AutoCompleteAskSheet ask => new AutoCompleteAskView(this, session.AutoComplete, ask.Question),

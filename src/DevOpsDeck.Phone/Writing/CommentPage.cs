@@ -150,7 +150,7 @@ public sealed partial class CommentPage
 
     /// <summary>Why nothing can be sent to the item now, or null.</summary>
     public string? Waits => IsOnPullRequest
-        ? _pullRequest!.Shown is { } pr ? PullRequestRules.Closed(pr)?.Reason : _pullRequest.Details.Trouble?.Text ?? "Reading the pull request"
+        ? _pullRequest!.Shown is { } pr ? PullRequestRules.Closed(pr)?.Reason ?? (_screen.Field is not null && !_send.MayChangePullRequests() ? $"{WriteScopes.ChangePullRequests} is off in Settings." : WaitsForImages) : _pullRequest.Details.Trouble?.Text ?? "Reading the pull request"
         : _workItem!.OtherProject is { } project ? WorkItemRules.OtherProjectReason(project)
         : _workItem.Read.Value is null ? _workItem.Read.Trouble?.Text ?? "Reading the work item" : null;
 
@@ -234,13 +234,7 @@ public sealed partial class CommentPage
         Images = Images.Kept,
     };
 
-    private void FollowImages()
-    {
-        if (TakesImages)
-        {
-            Images.Follow(Text);
-        }
-    }
+    private void FollowImages() => Images.Follow(Text);
 
     private void TakeKept()
     {
@@ -344,15 +338,15 @@ public sealed partial class CommentPage
 
         // Now, while it is known: the pull request may be read again meanwhile.
         var repository = _pullRequest?.Shown?.RepositoryId;
-        (IsSending, NotSent) = (true, null);
+        (IsSending, NotSent, WasImageRefused) = (true, null, false);
         RaiseChanged();
 
         SendResult result;
         try
         {
             result = Edit is null
-                ? await UploadImagesAsync(wasUnsure) ?? await SendStoredAsync(repository)
-                : await Edit.SaveAsync(() => UploadImagesAsync(wasUnsure), NotStored);
+                ? await UploadImagesAsync(wasUnsure, repository) ?? await SendStoredAsync(repository)
+                : await Edit.SaveAsync(() => UploadImagesAsync(wasUnsure, repository), NotStored);
         }
 #pragma warning disable CA1031 // The send step tells whatever happens once it has begun: what comes here left before that.
         catch (Exception)
@@ -405,18 +399,18 @@ public sealed partial class CommentPage
         // Not before: the item's screen may have come back already, and reads all of itself when it is outdated.
         if (_screen.Field is not null && result.Outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile)
         {
-            _workItem!.OutdateTexts();
-            if (isAway && result.Outcome != SendOutcome.Sent)
+            _workItem?.OutdateTexts();
+            if (result.Outcome != SendOutcome.Sent)
             {
-                // The item's screen is there already.
-                await _workItem.ReadItemAgainAsync(withNames: true);
+                // The item's screen may be there already. That of a pull request does not know by itself that it is old.
+                await (_pullRequest is not null ? _pullRequest.ReadCommentsAsync() : isAway ? _workItem!.ReadItemAgainAsync(withNames: true) : Task.CompletedTask);
             }
         }
 
         if (result.Outcome == SendOutcome.Sent)
         {
             // It is on the item's screen when Azure DevOps says so.
-            await (_screen.Field is null ? ReadCommentsAsync() : _workItem!.ReadItemAgainAsync(withNames: true));
+            await (_screen.Field is not null && _workItem is not null ? _workItem.ReadItemAgainAsync(withNames: true) : ReadCommentsAsync());
         }
 
         await reopening;

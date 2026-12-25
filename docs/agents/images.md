@@ -2,7 +2,7 @@
 
 How an image is added to a comment, a description or acceptance criteria on the desktop: from paste, drop or a file to the
 address in the text. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. How images that are already in a text
-are shown is in [Markdown](markdown.md#markdown). The phone adds them to a comment on a work item: [its own part](android-writing.md#images).
+are shown is in [Markdown](markdown.md#markdown). The phone adds them too: [its own part](android-writing.md#images).
 
 ## What must stay true
 
@@ -66,7 +66,7 @@ item, and on a pull request a comment, a reply and a comment on a line.
 | A work item's comment, or Edit's Save | the project check, `POST {project}/_apis/wit/attachments?fileName=` once per image, then the comment or the PATCH |
 | A pull request's comment | `POST {project}/_apis/git/repositories/{id}/pullRequests/{id}/attachments/{name}` once per image, then the comment |
 
-A pull request's file has its name in its address, so the app adds twelve random characters (`ImageTarget.NewFileName`); the
+A pull request's file has its name in its address, so the app adds twelve random characters (`ImageAddress.NewFileName`); the
 technical block shows that name. The technical block shows the uploads first, their body in words, and an address not known
 yet as "(the address … gets when it is uploaded)".
 
@@ -109,7 +109,7 @@ in quality. What goes:
 - Documented: Attachments - Create (work items: `id` and `url` in the answer, 200 or 201; larger files in chunks, which the app
   never needs) and Pull Request Attachments - Create (201).
 - Assumed: that the answered `url` works as an image's address in a work item's comment and Markdown field and in a pull
-  request's comment, and that a file whose EXIF holds only its orientation is shown upright.
+  request's comment and description, and that a file whose EXIF holds only its orientation is shown upright.
 - Not said: whether a file no text names is ever removed. An image that is only in a text is not in the work item's
   Attachments list, as on the web.
 - Not yet tried against Azure DevOps.

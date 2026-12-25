@@ -1,6 +1,6 @@
 namespace DevOpsDeck.Phone.Writing;
 
-/// <summary>Changing an own comment, or a long text of a work item, instead of writing a new comment: what of it is on this screen. The rest is <see cref="CommentEdit"/>'s.</summary>
+/// <summary>Changing an own comment, a long text of a work item or the description of a pull request, instead of writing a new comment: what of it is on this screen. The rest is <see cref="CommentEdit"/>'s.</summary>
 public sealed partial class CommentPage
 {
     // Its screen was closed while it was on its way.

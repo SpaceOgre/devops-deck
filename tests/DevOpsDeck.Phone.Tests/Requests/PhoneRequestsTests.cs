@@ -56,12 +56,15 @@ public sealed class PhoneRequestsTests
         "ApprovalsClient.UpdateBody",
         "ArtifactUris.Commit",
         "ArtifactUris.TryParse",
+        "AttachmentAddress.OfPullRequest",
         "AttachmentAddress.OfWorkItem",
         "Build.GetTemplateParameter",
         "BuildClient.DefinitionsText",
+        "GitClient.AttachmentPath",
         "GitClient.AutoCompleteBody",
         "GitClient.CommentPath",
         "GitClient.CommentUpdateBody",
+        "GitClient.DescriptionBody",
         "GitClient.IsObjectId",
         "GitClient.PullRequestPath",
         "GitClient.NewThreadBody",
@@ -109,9 +112,9 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A twelfth write is a decision, not a line somebody adds.</summary>
+    /// <summary>A fourteenth write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_eleven_writes() =>
+    public async Task There_are_exactly_thirteen_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
@@ -125,6 +128,8 @@ public sealed class PhoneRequestsTests
             "GitClient.SetVoteAsync PUT {name}/_apis/git/repositories/{id}/pullRequests/{n}/reviewers/{id}?api-version=7.1 application/json",
             "GitClient.SetAutoCompleteAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
             "GitClient.CancelAutoCompleteAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
+            "GitClient.UpdateDescriptionAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
+            "GitClient.UploadAttachmentAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/attachments/{name}?api-version=7.1 application/octet-stream",
         ]);
 
     /// <summary>One class sends the writes and allows them: nothing else in the app names either.</summary>
@@ -157,12 +162,14 @@ public sealed class PhoneRequestsTests
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.ChangeOnWorkItemAsync", "SendStep.ChangeOnPullRequestAsync"]).Select(c => c.Caller).Distinct())
             .IsEquivalentTo(["OwnCommentText"]);
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.ChangeLongTextAsync"])).IsEquivalentTo([("LongText", "SendStep.ChangeLongTextAsync")]);
-        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["OwnCommentText.SendAsync", "LongText.SendAsync"])).IsEmpty();
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.ChangeDescriptionAsync"])).IsEquivalentTo([("PullRequestDescription", "SendStep.ChangeDescriptionAsync")]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["OwnCommentText.SendAsync", "LongText.SendAsync", "PullRequestDescription.SendAsync"])).IsEmpty();
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["IEditedText.SendAsync"])).IsEquivalentTo([("CommentEdit", "IEditedText.SendAsync")]);
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentEdit.SaveAsync"])).IsEquivalentTo([("CommentPage", "CommentEdit.SaveAsync")]);
 
         // An image goes in the same tap, before the text, and in no other way.
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.UploadImageAsync"])).IsEquivalentTo([("CommentPage", "SendStep.UploadImageAsync")]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.UploadPullRequestImageAsync"])).IsEquivalentTo([("CommentPage", "SendStep.UploadPullRequestImageAsync")]);
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentPage.UploadImagesAsync"]).Distinct()).IsEquivalentTo([("CommentPage", "CommentPage.UploadImagesAsync")]);
 
         // The screen to write on is opened by the screens, never by a link or a start; only a saved stack brings it back.
@@ -197,7 +204,7 @@ public sealed class PhoneRequestsTests
         await Assert.That(CallersIn(phone, ["ApprovalAskSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["ApprovalAskSheet", "AnswerSheets"])).IsEmpty();
     }
 
-    /// <summary>And for a vote: the screens choose and confirm, a yes makes the one permission there is, and only the app itself says whether voting is on.</summary>
+    /// <summary>And for a vote: the screens choose and confirm, a yes makes the one permission there is, and only the app itself says whether pull requests may be changed.</summary>
     [Test]
     public async Task Nothing_votes_by_itself()
     {
@@ -205,7 +212,7 @@ public sealed class PhoneRequestsTests
         await Assert.That(CallersIn(phone, ["SendStep.VoteAsync"])).IsEquivalentTo([("PullRequestVotes", "SendStep.VoteAsync")]);
         await Assert.That(CallersIn(phone, ["VotePermission..ctor"])).IsEquivalentTo([("PullRequestVotes", "VotePermission..ctor")]);
         await Assert.That(CallersIn(phone, ["VotePermission.TryUse"])).IsEquivalentTo([("SendStep", "VotePermission.TryUse")]);
-        await Assert.That(CallersIn(phone, ["SendStep.set_MayVote"])).IsEquivalentTo([("PhoneApp", "SendStep.set_MayVote")]);
+        await Assert.That(CallersIn(phone, ["SendStep.set_MayChangePullRequests"])).IsEquivalentTo([("PhoneApp", "SendStep.set_MayChangePullRequests")]);
         await Assert.That(CallersIn(phone, ["PullRequestVotes.TapAsync"])).IsEmpty();
 
         // What it shares with auto-complete: only the screens confirm, and that is the one way to the send.

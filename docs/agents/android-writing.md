@@ -1,7 +1,7 @@
 # Writing on the phone
 
-What may leave the phone app, and how it sends the eleven things it writes: a comment on a work item and an image for it, a comment on a pull
-request itself, a change of an own comment on either, the state of a work item, one long text of it, the answer to an approval that waits for me, and, when the person turned it on, a vote on a pull request, and setting or cancelling its auto-complete. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
+What may leave the phone app, and how it sends the thirteen things it writes: a comment on a work item and an image for it, a comment on a pull
+request itself, a change of an own comment on either, the state of a work item, one long text of it, the answer to an approval that waits for me, and, when the person turned it on, a vote on a pull request, setting or cancelling its auto-complete, its description, and an image for it. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
 this step takes its place there.
 
 ## What leaves the phone
@@ -17,15 +17,15 @@ Three locks, each enough alone:
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
    not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
    commits and the work items linked to them: their question does not fit in an address). Its `_notRequests` are the methods that send nothing.
-   **`PhoneWrites.All` is the list of writes**, apart: eleven lines, each with its method, path, whole query, form and what its body may
-   say. The same tests fail for a twelfth line, for a write that is called and has no line, and for a write or its permit
+   **`PhoneWrites.All` is the list of writes**, apart: thirteen lines, each with its method, path, whole query, form and what its body may
+   say. The same tests fail for a fourteenth line, for a write that is called and has no line, and for a write or its permit
    named anywhere but in `SendStep`.
 3. **Nothing else leaves the phone.** `RequestGuard` is the outermost part of the only `HttpClient`. A request that is
    not in the list of reads, by host, method and path, or that has a header naming another method, is refused before it is sent. On
    the search host only the listed searches of the connected project pass, with the desktop's own check (`IsSearch`).
    **A write passes only when both hold**: it is one of `PhoneWrites.All`, in the connected project, with exactly that query and
    a body that says that and nothing more (a file, a line or an answer to a comment is another property, so refused; a change of an item is the test of `/rev`
-   and `/fields/System.State`, those two and in that order, so no other field and none without the test; a change of a long text is that test, one of the four fields with words, and `Markdown` for the same field, those three; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`; a vote is `vote` alone, one of the five numbers; [auto-complete](#auto-complete) is one of two bodies; a change of a comment is its text alone, by the id of the comment; an image is [the one body that is not JSON](#images)); and
+   and `/fields/System.State`, those two and in that order, so no other field and none without the test; a change of a long text is that test, one of the four fields with words, and `Markdown` for the same field, those three; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`; a vote is `vote` alone, one of the five numbers; [auto-complete](#auto-complete) is one of two bodies, and `description` alone, not blank and at most 4,000 characters, a third at the same address: each body goes through one line, and two of them together through none; a change of a comment is its text alone, by the id of the comment; an image is [the one body that is not JSON](#images)); and
    `SendStep` has just allowed exactly this method, address and body (`WritePermit`). A permit is for one try: any write that is
    tried uses it up, also a refused one; a GET is none, and takes nothing from it. A client that only checks a token has no permit at all.
    The address of a change of an item has no project, as Azure DevOps wants it: the client reads which one the item is in first (`WorkItemsClient.UpdateAsync`), and sends nothing to another's. A state and a long text have the same address: the query tells them apart, and each body takes its own fields only.
@@ -145,8 +145,8 @@ second version of one here. One for others stays in the browser, as does everyth
 
 ## A vote on a pull request
 
-Only while **Vote and merge** is on in Settings (`PhoneSettings.VoteAndMerge`): off at first, and off again after Disconnect and for another organisation, person or
-project; another team or a new token keeps it. Off, there is no button and no other request, and **the send step gives no permit** (`SendStep.MayVote`, asked right before each vote and each change of auto-complete, and
+Only while **Change pull requests** is on in Settings (`PhoneSettings.ChangePullRequests`): off at first, and off again after Disconnect and for another organisation, person or
+project; another team or a new token keeps it. Off, there is no button and no other request, and **the send step gives no permit** (`SendStep.MayChangePullRequests`, asked right before each vote, change of auto-complete or of a [description](#the-description-of-a-pull-request) and [image](#images) on a pull request, and
 true only for the session of now), whatever the screens show. It is a switch because the permission lets whoever has the token push code.
 
 When a vote can be given, what it does and whether it counts are the desktop's rules in Core (`VoteRules`, `ApprovalCount`; [Votes and policies](pull-requests.md#whether-my-approval-counts)). What is the phone's own (`PullRequestVotes`):
@@ -220,7 +220,7 @@ merges with and the words are the desktop's, in Core (`AutoCompleteRules`; [Draf
 [the desktop's edit](pull-request-threads.md) are shared, not copied: `EditRules`, `PullRequestTexts` and `WorkItemCommentText` in Core. What is the phone's own:
 
 - **Which** (`OwnComments`): the signed-in person's, by id and never by a name, on a work item of this project, or on an open pull request itself. One at a line of a file is not
-  changed here, as none is written here. One that is not Markdown says so, with "Open in the browser". Deleting is not part of it, nor is a pull request's description.
+  changed here, as none is written here. One that is not Markdown says so, with "Open in the browser". Deleting is not part of it.
 - **Read by itself before there is a text to change** (`OwnCommentText`), as a list may cut it, and only once it is known who is signed in: a screen that a start brings back is the first to ask.
 - **Saving** (`CommentEdit.SaveAsync`) is one tap: the text is stored, then the item's project (or that the pull request is still open) is read, then the comment, last, then the one request. With images the
   two reads come before the first upload too. When the comment says something else than the text the person saw, **nothing is sent**. The moment between that read and the request stays ([quirks.md](quirks.md)).
@@ -235,7 +235,7 @@ merges with and the words are the desktop's, in Core (`AutoCompleteRules`; [Draf
 - **The kept text** is one of its own for each comment (`KeptFor.Edit`), with the text it was written from (`KeptEdit.From`), so another text there is asked about after a restart too. A begun change says "Go on editing";
   one whose comment is not in the list, or whose item is closed, has a line over the comment field (`OwnComments.NotInSight`).
 - **Who is told**: only people who are new in the text, and "may be". Not known is whether Azure DevOps tells anybody.
-- The states are the union `EditStage`; the screen's part is `CommentView.Edit.cs`. Pretend `CommentOvertaken` changes the comment, or the long text, right before the first save of each.
+- The states are the union `EditStage`; the screen's part is `CommentView.Edit.cs`. Pretend `CommentOvertaken` changes the comment, the long text or the description right before the first save of each.
 
 ## Changing a long text of a work item
 
@@ -250,7 +250,17 @@ merges with and the words are the desktop's, in Core (`AutoCompleteRules`; [Draf
   text shows the server's words, or that something else of the item changed, but only when its revision is newer (`IsNewerThanSent`); else that Azure DevOps refused it.
 - **Who changed it** is named only when one revision lies between two reads here and it was somebody else's. Else "It was changed meanwhile".
 - **Kept** by field (`KeptFor.Field`), apart from the comments. One whose text is not shown any more has a line at the bottom of Overview (`OwnComments.TextsNotInSight`).
-- After a save the item is read again, with nothing around it. Its page is outdated after that, after no clear answer and when somebody was faster, so it never keeps the old text. A pull request's description is not changed on the phone.
+- After a save the item is read again, with nothing around it. Its page is outdated after that, after no clear answer and when somebody was faster, so it never keeps the old text.
+
+## The description of a pull request
+
+**Edit** beside "Description" on Overview, only while [Change pull requests](#a-vote-on-a-pull-request) is on. It is `CommentEdit` too (`PullRequestDescription`), and saved, kept and compared as [an own comment](#changing-an-own-comment):
+it has no version, so the moment between the read and the request stays. What differs:
+
+- **Which**: any open pull request's, whoever made it, also an empty one, as on [the desktop](pull-request-threads.md#editing-a-text).
+- **Never a cut text**: it is read by the pull request's own id (`PullRequestTexts.DescriptionAsync`), as a list gives only its beginning. That read also says that it is still open.
+- **At most 4,000 characters** (`EditRules.MaxDescription`), counted as they are sent: a person as an id, and an image not yet uploaded with the length its address will have (`ImageAddress`). A longer text is said and not sent.
+- **Turned off** with a change begun: it is hidden, stays on the phone, and shows again when it is on.
 
 ## Suggesting while typing
 
@@ -277,7 +287,7 @@ merges with and the words are the desktop's, in Core (`AutoCompleteRules`; [Draf
 
 ## Images
 
-A comment on a **work item**, and a long text of it, can have images; one on a pull request stays text, because its file needs Code: Read & write. The rules are those of
+A comment on a **work item**, and a long text of it, can have images. A comment on a **pull request**, new or changed, and its description can while [Change pull requests](#a-vote-on-a-pull-request) is on, because its file needs Code: Read & write; turned off, one that was added and not sent waits, and its cross still removes it. One that is in Azure DevOps already goes on: its comment is then only a text, so it is sent with the switch off too. The rules are those of
 [Images in texts](images.md#what-must-stay-true), by the same classes of Core. What is the phone's own:
 
 - **Choosing** is Android's picker (`MainActivity.ChooseImage`): the app gets that one image, sees no other and needs no permission. There is no camera. The picker is another
@@ -297,6 +307,7 @@ A comment on a **work item**, and a long text of it, can have images; one on a p
   that a comment had when it was read to be changed: they are read as in the discussion, from the organisation's own host only. An address that was typed or pasted stays a place.
 - **Sending** (`CommentPage.UploadImagesAsync`): one tap sends the images that the text shows, one after the other, and then the text. Each is a write of its own with its own permit. The guard asks of
   the bytes themselves: one of the four formats, at most 20 MB, already without anything about itself (`ImageMetadata.Remove` changes nothing), and a name that ends as what it is.
+- **On a pull request the name is the address**: each try gets twelve random characters of its own (`ImageAddress.NewFileName`, the desktop's), so it cannot take another file's place. The guard refuses a name without them.
 - **Never twice.** One counts as there only with the organisation's own address for exactly this file (`AttachmentAddress`). That is stored at once, so neither the next try nor the next start sends it again, also when the comment
   itself did not go. "It may have been sent" is said of the comment alone, and an upload never makes it so.
 - **The first that does not go through ends it**: nothing more is sent, and text and images stay. Before an upload it is stored that the answer is not known, so an app that is stopped in between says that.
@@ -328,8 +339,8 @@ take at most 50 MB.
 ## The permissions
 
 **Work Items: Read & write** (for a comment, its images and its change, for a state and for a long text), **Pull Request Threads: Read & write** and **Pipeline Resources: Use** (for an answer to an approval) (`WriteScopes`), all optional: without them everything else works.
-**Code: Read & write**, which lets the token push, is named only while [Vote and merge](#a-vote-on-a-pull-request) is on, with a warning, and is used for the vote and auto-complete alone. Never Build: Read & execute, which would let it start any pipeline. The token step and Settings name them. The app cannot see whether a
+**Code: Read & write**, which lets the token push, is named only while [Change pull requests](#a-vote-on-a-pull-request) is on, with a warning, and is used for the vote, auto-complete, the description and images on a pull request alone. Never Build: Read & execute, which would let it start any pipeline. The token step and Settings name them. The app cannot see whether a
 token has them and never says so; it learns it when a write is refused, and forgets it again.
 
 **What it rests on.** Documented (REST 7.1 and 7.2, read 2026-12-24): `vso.work_write` for a comment on a work item, an image for it, its state and its fields, `vso.threads_full` for a new
-thread, `vso.code_write` for a vote and for auto-complete. For an approval two scopes are named, and not whether one is enough ([quirks.md](quirks.md)). **Never tried on a real Azure DevOps**, nor with a token that has only these. That includes what Azure DevOps answers when the test of `/rev` fails ([quirks.md](quirks.md)).
+thread, `vso.code_write` for a vote, auto-complete, a description and an image on a pull request. For an approval two scopes are named, and not whether one is enough ([quirks.md](quirks.md)). **Never tried on a real Azure DevOps**, nor with a token that has only these. That includes what Azure DevOps answers when the test of `/rev` fails ([quirks.md](quirks.md)).

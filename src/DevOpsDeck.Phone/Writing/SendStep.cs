@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
@@ -117,10 +118,10 @@ internal sealed class SendStep
     internal Action<PhoneWrite, SendOutcome>? Ended { get; set; }
 
     /// <summary>
-    /// Whether the person has turned Vote and merge on, for the connection of now. Asked right before each write that needs it: with a
+    /// Whether the person has turned Change pull requests on, for the connection of now. Asked right before each write that needs it: with a
     /// no it gets no permit, whatever the screens show. No until the app says otherwise.
     /// </summary>
-    internal Func<bool> MayVote { get; set; } = static () => false;
+    internal Func<bool> MayChangePullRequests { get; set; } = static () => false;
 
     /// <summary>A write is on its way: no other goes beside it.</summary>
     internal bool IsBusy { get; private set; }
@@ -148,13 +149,39 @@ internal sealed class SendStep
             async () => answer = await _workItems.UploadAttachmentAsync(_project, id, name, content),
             KeptWords,
             ResultOf);
-        return result switch
-        {
-            null => new SendIsBusy(),
-            { Outcome: SendOutcome.Sent } => AttachmentAddress.OfWorkItem(_http.Organization, answer?.Url, name) is { } address ? new ImageSent(address) : new ImageSentUnusable(),
-            _ => new ImageNotSent(result),
-        };
+        return Uploaded(result, AttachmentAddress.OfWorkItem(_http.Organization, answer?.Url, name));
     }
+
+    /// <summary>
+    /// An image for a comment on a pull request or for its description, as <see cref="UploadImageAsync"/> does it for a work item, and only while
+    /// <see cref="MayChangePullRequests"/>. Its name is its address, so each try has one of its own.
+    /// </summary>
+    internal async Task<ImageAnswered> UploadPullRequestImageAsync(Guid repository, int id, string name, ReadOnlyMemory<byte> content)
+    {
+        if (!MayChangePullRequests())
+        {
+            return new ImageNotSent(IsOff);
+        }
+
+        var file = ImageAddress.NewFileName(name);
+        UploadedAttachment? answer = null;
+        var result = await SendAsync(
+            "POST",
+            _http.BuildUri(GitClient.AttachmentPath(_project, repository, id, file)),
+            content.ToArray(),
+            async () => answer = await _git.UploadAttachmentAsync(_project, repository, id, file, content),
+            KeptWords,
+            ResultOf);
+        return Uploaded(result, AttachmentAddress.OfPullRequest(_http.Organization, answer?.Url, repository, id, file));
+    }
+
+    // The address counts only with a success; without one of this file nothing can show the image.
+    private static ImageAnswered Uploaded(SendResult? result, Uri? address) => result switch
+    {
+        null => new SendIsBusy(),
+        { Outcome: SendOutcome.Sent } => address is not null ? new ImageSent(address) : new ImageSentUnusable(),
+        _ => new ImageNotSent(result),
+    };
 
     /// <summary>A comment on a pull request itself, as a new thread; null when another write is on its way.</summary>
     internal Task<SendResult?> CommentOnPullRequestAsync(Guid repository, int id, string text) => SendAsync(
@@ -210,6 +237,27 @@ internal sealed class SendStep
             KeptWords,
             ItemResultOf), answered);
     }
+
+    /// <summary>The description of a pull request and nothing else of it, after its own read, and only while <see cref="MayChangePullRequests"/>.</summary>
+    internal async Task<CommentChange> ChangeDescriptionAsync(Guid repository, int id, string text)
+    {
+        if (!MayChangePullRequests())
+        {
+            return new CommentChanged(IsOff);
+        }
+
+        string? answered = null;
+        return Changed(await SendAsync(
+            "PATCH",
+            _http.BuildUri(GitClient.PullRequestPath(_project, repository, id)),
+            Json(GitClient.DescriptionBody(text), AdoJsonContext.Default.PullRequestDescriptionUpdate),
+            async () => answered = await _git.UpdateDescriptionAsync(_project, repository, id, text) is { } pr && pr.PullRequestId == id ? pr.Description : null,
+            KeptWords,
+            ItemResultOf), answered);
+    }
+
+    // Not that nothing was sent: an image before it may have been.
+    private static SendResult IsOff { get; } = new(SendOutcome.NotSent, $"{WriteScopes.ChangePullRequests} is off in Settings.");
 
     private static CommentChange Changed(SendResult? result, string? answered) => result is null ? new SendIsBusy() : new CommentChanged(result, answered);
 
@@ -275,7 +323,7 @@ internal sealed class SendStep
 
     /// <summary>
     /// The vote of <paramref name="me"/>, the person the token belongs to, on a pull request. It goes only while
-    /// <see cref="MayVote"/>, and with <paramref name="permission"/>, given for exactly this vote on this pull request at
+    /// <see cref="MayChangePullRequests"/>, and with <paramref name="permission"/>, given for exactly this vote on this pull request at
     /// <paramref name="commit"/>, which this uses up. It counts as sent only when Azure DevOps answers with this vote of this person.
     /// </summary>
     internal async Task<PullRequestAnswered> VoteAsync(VotePermission permission, Guid repository, int id, PullRequestVote vote, string commit, Guid me)
@@ -300,7 +348,7 @@ internal sealed class SendStep
     }
 
     /// <summary>
-    /// Auto-complete on a pull request, as <paramref name="me"/>, the person the token belongs to. It goes only while <see cref="MayVote"/>,
+    /// Auto-complete on a pull request, as <paramref name="me"/>, the person the token belongs to. It goes only while <see cref="MayChangePullRequests"/>,
     /// and with <paramref name="permission"/>, given for exactly these options on this pull request at <paramref name="commit"/>, which this
     /// uses up. It counts as sent only when Azure DevOps answers with this pull request, set by this person and merged this way, or
     /// merged already.
@@ -351,7 +399,7 @@ internal sealed class SendStep
         return result is null ? new SendIsBusy() : result;
     }
 
-    // What keeps back a write that needs Vote and merge. Null: the permission is used up, and it goes.
+    // What keeps back a write that needs Change pull requests. Null: the permission is used up, and it goes.
     private PullRequestAnswered? WhyNot(Permission permission, Func<bool> tryUse)
     {
         // First: a session that another took the place of may not vote either, and there the switch is not the reason.
@@ -360,10 +408,10 @@ internal sealed class SendStep
             return new SendResult(SendOutcome.NotSent, PullRequestTurn.GoneWords);
         }
 
-        if (!MayVote())
+        if (!MayChangePullRequests())
         {
             permission.End();
-            return new SendResult(SendOutcome.NotSent, $"Nothing was sent: {WriteScopes.VoteAndMerge} is off in Settings.");
+            return IsOff with { Text = $"Nothing was sent: {IsOff.Text}" };
         }
 
         if (IsBusy)

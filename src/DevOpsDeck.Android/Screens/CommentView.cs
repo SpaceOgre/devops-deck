@@ -177,7 +177,7 @@ internal sealed partial class CommentView : ScreenView
         {
             parts.Add(Part("preview", [_page.Sent, string.Join(' ', _page.Images.All.Where(i => i.Content is not null).Select(i => i.Kept.Id))], Preview));
         }
-        else if (_page.TakesImages && CanType)
+        else if (_page.ShowsImages && CanType)
         {
             AddImages(parts);
         }
@@ -240,6 +240,11 @@ internal sealed partial class CommentView : ScreenView
                 parts.Add(Part("notified", [isPreview, _page.Notified], () => Ui.Small(isPreview || _page.Edit is not null ? _page.Notified : $"Markdown works. {_page.Notified}")));
             }
 
+            if (_page.Edit is { Length: { } length } counted)
+            {
+                parts.Add(Part("length", [length, counted.TooLong], () => counted.TooLong is { } tooLong ? Alive(Ui.Small(tooLong, "Status.Failed.Foreground")) : Ui.Small(length)));
+            }
+
             parts.Add(Part("send", [_page.IsSending, _page.CanSend], () => Ui.Primary(SendWords, Send, _page.CanSend)));
             if (_page.Edit is { } change)
             {
@@ -291,6 +296,12 @@ internal sealed partial class CommentView : ScreenView
             return;
         }
 
+        if (!_page.TakesImages)
+        {
+            // What it has can still be removed: the line over the button says why it cannot be uploaded.
+            return;
+        }
+
         if (images.Full is { } full)
         {
             parts.Add(Part("full", [full], () => Ui.Small(full, "Text.Secondary")));
@@ -304,6 +315,13 @@ internal sealed partial class CommentView : ScreenView
             add.HorizontalAlignment = HorizontalAlignment.Stretch;
             return add;
         }));
+    }
+
+    // Said by a screen reader when it comes.
+    private static TextBlock Alive(TextBlock words)
+    {
+        AutomationProperties.SetLiveSetting(words, AutomationLiveSetting.Polite);
+        return words;
     }
 
     private void AddRefusal(string refusal, List<Control> parts) =>
@@ -550,13 +568,13 @@ internal sealed class WriteRefusedView : SheetView
     private readonly Screen _screen;
 
     /// <param name="approval">The approval whose answer was refused, which the browser can answer; null for another write.</param>
-    /// <param name="isVote">It was a vote, or a change of auto-complete.</param>
-    internal WriteRefusedView(Shell shell, ApprovalPage? approval = null, bool isVote = false)
+    /// <param name="needsCode">It was a vote, or another change that needs Change pull requests.</param>
+    internal WriteRefusedView(Shell shell, ApprovalPage? approval = null, bool needsCode = false)
         : base(shell, WriteScopes.RefusedTitle)
     {
-        _screen = approval is null ? new WriteRefusedSheet(isVote) : new ApprovalRefusedSheet(approval.Id);
+        _screen = approval is null ? new WriteRefusedSheet(needsCode) : new ApprovalRefusedSheet(approval.Id);
         var words = Ui.Column(Sizes.IconGap, Ui.Text(approval is null ? WriteScopes.Refused : WriteScopes.ApprovalRefused));
-        foreach (var (before, scope) in isVote ? [WriteScopes.ForVotes] : WriteScopes.Needed.Where(n => approval is null || n.Scope == WriteScopes.Approvals))
+        foreach (var (before, scope) in needsCode ? [WriteScopes.ForPullRequests] : WriteScopes.Needed.Where(n => approval is null || n.Scope == WriteScopes.Approvals))
         {
             var line = Ui.Text(string.Empty);
             line.Inlines!.Add($"{before} ");

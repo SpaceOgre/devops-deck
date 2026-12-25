@@ -28,7 +28,12 @@ public sealed record OwnEdit(CommentScreen Screen, bool IsBegun)
     /// <summary>What a screen reader says.</summary>
     public string Name => $"{Text} {What}{(IsBegun ? ", it is not saved" : string.Empty)}";
 
-    private string What => Screen.Field is { } text ? $"the {WorkItemLongText.TitleOf(text)?.ToLowerInvariant() ?? "text"}" : "your comment";
+    private string What => Screen switch
+    {
+        { Field: null } => "your comment",
+        { On: CommentOn.PullRequest } => "the description",
+        { Field: { } text } => $"the {WorkItemLongText.TitleOf(text)?.ToLowerInvariant() ?? "text"}",
+    };
 }
 
 /// <summary>What the signed-in person can do with a comment, or a long text of a work item.</summary>
@@ -36,16 +41,17 @@ public union CommentOwner(NotOwn, OwnOnly, OwnInBrowser, OwnEdit);
 
 /// <summary>
 /// The signed-in person's comments, by their id and never by a name, and the way to change them. A change that was begun stays in
-/// reach, also where nothing can be saved any more. The same for the long texts of a work item, which are nobody's own.
+/// reach, also where nothing can be saved any more. The same for the long texts of a work item and the description of a pull request, which are nobody's own.
 /// </summary>
 public sealed class OwnComments
 {
     private readonly ActiveConnection _connection;
     private readonly KeptTexts _texts;
     private readonly Func<CommentScreen, KeptFor> _keptFor;
+    private readonly Func<bool> _mayChangePullRequests;
 
-    internal OwnComments(ActiveConnection connection, KeptTexts texts, Func<CommentScreen, KeptFor> keptFor) =>
-        (_connection, _texts, _keptFor) = (connection, texts, keptFor);
+    internal OwnComments(ActiveConnection connection, KeptTexts texts, Func<CommentScreen, KeptFor> keptFor, Func<bool> mayChangePullRequests) =>
+        (_connection, _texts, _keptFor, _mayChangePullRequests) = (connection, texts, keptFor, mayChangePullRequests);
 
     /// <summary>A comment on a work item.</summary>
     public CommentOwner Of(WorkItemPage page, WorkItemCommentSnapshot comment)
@@ -88,17 +94,31 @@ public sealed class OwnComments
             : new OwnOnly();
     }
 
+    /// <summary>
+    /// The description of a pull request, also an empty one: whoever made it, while it is open. Only with Change pull requests on: without it a
+    /// change that was begun stays on the phone and shows again when it is on.
+    /// </summary>
+    public CommentOwner Of(PullRequestPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var screen = new CommentScreen(CommentOn.PullRequest, page.Id, Field: PullRequestDescription.Field);
+        return !_mayChangePullRequests() ? new OwnOnly()
+            : IsBegun(screen) ? new OwnEdit(screen, IsBegun: true)
+            : page.Details.Value is { Snapshot: var pr } && PullRequestRules.Closed(pr) is null ? new OwnEdit(screen, IsBegun: false)
+            : new OwnOnly();
+    }
+
     /// <summary>The changes that were begun on an item, of comments that <paramref name="shown"/> does not have: they were deleted, or are not in sight.</summary>
     /// <param name="item">The item, as for a new comment on it.</param>
     /// <param name="shown">The comments in sight.</param>
     public IReadOnlyList<OwnEdit> NotInSight(CommentScreen item, IEnumerable<OwnComment> shown) =>
         [.. _texts.EditsOn(_keptFor(item)).Except(shown).Select(e => new OwnEdit(item with { Edit = e }, IsBegun: true))];
 
-    /// <summary>The changes that were begun of long texts of a work item that <paramref name="shown"/> does not have.</summary>
-    /// <param name="item">The work item, as for a new comment on it.</param>
+    /// <summary>The changes that were begun of long texts of a work item, or of a pull request's description, that <paramref name="shown"/> does not have.</summary>
+    /// <param name="item">The item, as for a new comment on it.</param>
     /// <param name="shown">The fields in sight.</param>
     public IReadOnlyList<OwnEdit> TextsNotInSight(CommentScreen item, IEnumerable<string> shown) =>
-        [.. _texts.FieldsOn(_keptFor(item)).Except(shown).Select(f => new OwnEdit(item with { Field = f }, IsBegun: true))];
+        item.On == CommentOn.PullRequest && !_mayChangePullRequests() ? [] : [.. _texts.FieldsOn(_keptFor(item)).Except(shown).Select(f => new OwnEdit(item with { Field = f }, IsBegun: true))];
 
     /// <summary>The line for <see cref="NotInSight"/> and <see cref="TextsNotInSight"/>.</summary>
     public static string NotInSightText(IReadOnlyList<OwnEdit> edits)

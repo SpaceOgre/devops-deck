@@ -150,7 +150,7 @@ internal sealed class PullRequestSheets<TQuestion, TChange>
 
         if (isOnTop && result.Outcome == SendOutcome.Refused)
         {
-            _app.Navigation.Push(new WriteRefusedSheet(IsVote: true));
+            _app.Navigation.Push(new WriteRefusedSheet(NeedsCode: true));
         }
 
         _app.RaiseChanged();

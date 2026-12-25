@@ -24,7 +24,7 @@ internal static class OwnCommentRows
         }
     }
 
-    /// <summary>The heading of a long text of a work item, with the way to change it at its end.</summary>
+    /// <summary>The heading of a long text of a work item, or of a description, with the way to change it at its end.</summary>
     internal static Control Heading(Shell shell, string title, CommentOwner owner) => Ui.Section(title, way: owner is OwnEdit edit ? Way(shell, edit) : null);
 
     /// <summary>The comment's text, and under an own one that only the browser can change, why.</summary>

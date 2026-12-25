@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Design.Diff;
@@ -136,12 +135,10 @@ public sealed partial class MessageEdit : ObservableObject
 
     /// <summary>For the dialog's foot: how long <paramref name="text"/> is of how much is allowed, else <see cref="Note"/>.</summary>
     public string? FootNote(string text) =>
-        MaxLength is { } max ? $"{Number(AsSent(text).Length)} of {Number(max)} characters" : Note;
+        MaxLength is { } max ? EditRules.LengthText(AsSent(text).Length, max) : Note;
 
     private string? TooLong(string sent) =>
-        MaxLength is { } max && sent.Length > max ? $"It is {Number(sent.Length)} characters long and can have {Number(max)}." : null;
-
-    private static string Number(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+        MaxLength is { } max ? EditRules.TooLong(sent.Length, max) : null;
 
     // ---- Somebody else's change ----
 

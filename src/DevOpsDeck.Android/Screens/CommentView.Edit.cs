@@ -6,7 +6,7 @@ using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>Changing an own comment, or a long text of a work item: what the screen says besides, and what the person decides when it has another text by now.</summary>
+/// <summary>Changing an own comment, a long text of a work item or the description of a pull request: what the screen says besides, and what the person decides when it has another text by now.</summary>
 internal sealed partial class CommentView
 {
     // Whether to remove the person's text is asked, in place of the button.

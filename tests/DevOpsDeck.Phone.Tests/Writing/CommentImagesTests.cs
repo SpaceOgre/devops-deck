@@ -284,9 +284,9 @@ public sealed class CommentImagesTests
         await Assert.That(page.Images.Refusal).IsNull();
     }
 
-    /// <summary>Its file needs a permission that the phone never asks for.</summary>
+    /// <summary>Its file needs a permission that the token has only for Change pull requests, which is off.</summary>
     [Test]
-    public async Task A_pull_requests_comment_has_none()
+    public async Task A_pull_requests_comment_has_none_while_the_switch_is_off()
     {
         var wire = new Wire();
         var screen = new CommentScreen(CommentOn.PullRequest, 4821);

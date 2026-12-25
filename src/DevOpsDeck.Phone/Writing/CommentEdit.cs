@@ -48,8 +48,8 @@ public sealed record EditOver(string Reason);
 public union EditStage(EditBeingRead, EditNotRead, EditOpen, EditOvertaken, EditChosen, EditOver);
 
 /// <summary>
-/// The change of a text that <see cref="CommentPage"/> has in its box: an own comment, or a long text of a work item. Azure DevOps has
-/// no version to test for a comment, so the text is read right before the one request that changes it, and nothing is sent over another text than the one the person
+/// The change of a text that <see cref="CommentPage"/> has in its box: an own comment, a long text of a work item, or the description of a pull request. Azure DevOps has
+/// no version to test for a comment or a description, so the text is read right before the one request that changes it, and nothing is sent over another text than the one the person
 /// has seen (<see cref="EditRules"/>, the desktop's rules). Never sent twice: after no answer it is read what is there.
 /// </summary>
 public sealed class CommentEdit
@@ -87,7 +87,16 @@ public sealed class CommentEdit
     public bool CanType => Stage is EditOpen or EditOvertaken or EditChosen;
 
     /// <summary>It says something else than the comment does, and can go there.</summary>
-    internal bool CanSave => Stage is EditOpen or EditChosen && !string.IsNullOrWhiteSpace(_writing.Sent) && !EditRules.SaysTheSame(Mine, _began);
+    internal bool CanSave => Stage is EditOpen or EditChosen && !string.IsNullOrWhiteSpace(_writing.Sent) && !EditRules.SaysTheSame(Mine, _began) && TooLong is null;
+
+    /// <summary>How long it is of how much is allowed; null for a text without a limit.</summary>
+    public string? Length => CanType && _there.MaxLength is { } max ? EditRules.LengthText(LengthToSend, max) : null;
+
+    /// <summary>Why it cannot be saved for its length, a whole sentence, or null.</summary>
+    public string? TooLong => CanType && _there.MaxLength is { } max ? EditRules.TooLong(LengthToSend, max) : null;
+
+    // As it is sent: people by their ids, images with their addresses, and lines that end as they did.
+    private int LengthToSend => TextChanges.WithEndingsOf(_images.WithRoom(_writing.Sent, _there.AddressLengthOf), _began).Length;
 
     /// <summary>An earlier text of the person gave way to the one in the box, and can be brought back.</summary>
     public bool HasEarlier => _earlier.Count > 0 && Stage is EditOpen or EditChosen;
@@ -411,7 +420,13 @@ public sealed class CommentEdit
 
         if (_texts.Find(_item) is null)
         {
-            return new SendResult(SendOutcome.NotSent, "The phone was disconnected meanwhile, so nothing was sent.");
+            return new SendResult(SendOutcome.NotSent, "The phone was disconnected meanwhile, so the text was not saved.");
+        }
+
+        // Counted before too, with addresses of the length they were expected to have.
+        if (_there.MaxLength is { } max && EditRules.TooLong(text.Length, max) is { } tooLong)
+        {
+            return new SendResult(SendOutcome.NotSent, $"{tooLong} {_images.Uploaded switch { null => "Nothing was sent.", var there => $"The text was not saved. {there}" }}");
         }
 
         goesOut();
@@ -441,7 +456,7 @@ public sealed class CommentEdit
         };
 
         SendResult NotRead(Trouble trouble) => new(
-            trouble.Kind == TroubleKind.TokenRefused ? SendOutcome.TokenRefused : SendOutcome.NotSent, $"What {Words.It} says now could not be read, so nothing was sent. {trouble.Text}");
+            trouble.Kind == TroubleKind.TokenRefused ? SendOutcome.TokenRefused : SendOutcome.NotSent, $"What {Words.It} says now could not be read, so {_images.Uploaded switch { null => "nothing was sent.", var there => $"the text was not saved. {there}" }} {trouble.Text}");
     }
 
     private EditStopped Stop(EditStage stage, SendResult result)
@@ -461,13 +476,13 @@ public sealed class CommentEdit
         {
             EditIsThere => Saved(),
             EditCanGo => new SendResult(SendOutcome.NotSent, _there.IsNewerThanSent
-                ? "Something else of the work item was changed at the same moment, so nothing was saved. Your text can still be saved: try again."
-                : "Azure DevOps refused it, although the work item is as it was. Your text is kept."),
+                ? $"Something else of {Words.Item} was changed at the same moment, so nothing was saved. Your text can still be saved: try again."
+                : $"Azure DevOps refused it, although {Words.Item} is as it was. Your text is kept."),
             EditIsBehind behind => Meanwhile(OvertakenBy(behind, wasUnsure)),
             TextGone gone => Meanwhile(new EditOver(gone.Reason)),
             TextLocked locked => Meanwhile(new EditOver(locked.Reason)),
             TextNotRead unread => new SendResult(
-                SendOutcome.NotSent, $"Azure DevOps refused it, so nothing was saved, and the work item could not be read again. Your text is kept. {_there.TroubleOf(unread).Text}"),
+                SendOutcome.NotSent, $"Azure DevOps refused it, so nothing was saved, and {Words.Item} could not be read again. Your text is kept. {_there.TroubleOf(unread).Text}"),
         };
 
         SendResult Meanwhile(EditStage stage)

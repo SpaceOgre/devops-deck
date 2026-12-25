@@ -85,7 +85,7 @@ public sealed class PhoneSession : IDisposable
         AutoComplete = new PullRequestAutoComplete(
             _send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id, IsPullRequest: true, IsAutoComplete: true), _connection, () => _profile, time, Lists.OutdatePullRequests, turn);
         PullRequestWrites = [Votes, AutoComplete];
-        OwnComments = new OwnComments(_connection, texts, KeptFor);
+        OwnComments = new OwnComments(_connection, texts, KeptFor, () => _send.MayChangePullRequests());
         Answers = new ApprovalAnswers(
             _send, unsure, texts, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, id),
             (id, approves) => new KeptFor(saved.Organisation, saved.UserId, saved.ProjectId, approves ? CommentOn.Approving : CommentOn.Rejecting, 0, id), _answered, time, OutdateApproval);
@@ -300,7 +300,7 @@ public sealed class PhoneSession : IDisposable
             _comments[screen] = page = new CommentPage(
                 screen, isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, _texts, KeptFor(screen), _send, Suggested(screen), Held(screen), Images,
                 (ended, result) => CommentEnded?.Invoke(ended, result),
-                screen.Field is { } field ? new LongText(_connection, _send, screen.Id, field, Time)
+                screen.Field is { } field ? isOnPullRequest ? new PullRequestDescription(_connection, _send, PullRequest(screen.Id), Time) : new LongText(_connection, _send, screen.Id, field, Time)
                     : screen.Edit is null ? null
                     : new OwnCommentText(_connection, _send, screen, isOnPullRequest ? PullRequest(screen.Id) : null, Time));
         }

@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 namespace DevOpsDeck.Phone.Fixtures;
 
 /// <summary>
-/// The votes that were given in the invented organisation, and the auto-complete that was set or cancelled: each is answered as Azure DevOps
+/// The votes that were given in the invented organisation, the auto-complete that was set or cancelled, and the descriptions: each is answered as Azure DevOps
 /// answers one, and is there when the pull request is read again. It also says of every pull request which commit it is at, and plays what they can meet
 /// (<see cref="Pretend"/>). In memory, and gone with the app.
 /// </summary>
@@ -23,12 +23,19 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
     // The last push of !4821 in the folder, which its files are of.
     private const string OwnCommit = "5000000000000000000000000000000000004821";
 
+    // A list gives no more of a description.
+    private const int ListLimit = 400;
+
     private readonly Lock _gate = new();
     private readonly Dictionary<int, int> _votes = [];
     private readonly Dictionary<string, int> _reads = [];
 
     // What auto-complete was set with; null is cancelled.
     private readonly Dictionary<int, JsonObject?> _autoCompletes = [];
+
+    // What was saved, or what somebody else made of it.
+    private readonly Dictionary<int, string> _descriptions = [];
+    private readonly HashSet<int> _overtaken = [];
 
     /// <summary>A vote on a pull request.</summary>
     internal static bool IsVote(HttpRequestMessage request) => request.Method == HttpMethod.Put && request.RequestUri!.Segments is [.., "reviewers/", _];
@@ -47,10 +54,10 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
         return Json(request, reviewer);
     }
 
-    /// <summary>Auto-complete is set or cancelled on a pull request.</summary>
-    internal static bool IsAutoComplete(HttpRequestMessage request) => request.Method == HttpMethod.Patch && request.RequestUri!.Segments is [.., "pullRequests/", _];
+    /// <summary>Auto-complete is set or cancelled on a pull request, or its description is changed.</summary>
+    internal static bool IsChange(HttpRequestMessage request) => request.Method == HttpMethod.Patch && request.RequestUri!.Segments is [.., "pullRequests/", _];
 
-    internal async Task<HttpResponseMessage> ChangeAutoCompleteAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    internal async Task<HttpResponseMessage> ChangeAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var id = int.Parse(request.RequestUri!.Segments[^1], CultureInfo.InvariantCulture);
         var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;
@@ -61,14 +68,22 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
 
         lock (_gate)
         {
-            _autoCompletes[id] = (string?)body["autoCompleteSetBy"]!["id"] == Me ? body["completionOptions"]!.DeepClone().AsObject() : null;
+            if (body["description"] is { } description)
+            {
+                _descriptions[id] = (string)description!;
+            }
+            else
+            {
+                _autoCompletes[id] = (string?)body["autoCompleteSetBy"]!["id"] == Me ? body["completionOptions"]!.DeepClone().AsObject() : null;
+            }
+
             Follow(pr, isMoved: false);
         }
 
         return Json(request, pr);
     }
 
-    /// <summary>The answer to a read, with the votes and the auto-complete since the app started.</summary>
+    /// <summary>The answer to a read, with the votes, the auto-complete and the descriptions since the app started.</summary>
     internal async Task<HttpResponseMessage> WithChangesAsync(HttpRequestMessage request, HttpResponseMessage answer, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
@@ -102,15 +117,33 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
             }
             else if (read["value"] is JsonArray all)
             {
-                all.OfType<JsonObject>().ToList().ForEach(pr => Follow(pr, isMoved: false));
+                foreach (var pr in all.OfType<JsonObject>())
+                {
+                    Follow(pr, isMoved: false);
+                    if ((string?)pr["description"] is { Length: > ListLimit } whole)
+                    {
+                        pr["description"] = whole[..ListLimit];
+                    }
+                }
             }
             else
             {
+                Overtake(read.AsObject(), path);
                 Follow(read.AsObject(), pretends() == Pretend.PushedMeanwhile && Reads(path) > 1);
             }
         }
 
         return Json(request, read);
+    }
+
+    // Its page reads it, then its opening for a change, and then the save.
+    private void Overtake(JsonObject pr, string path)
+    {
+        var id = (int)pr["pullRequestId"]!;
+        if (pretends() == Pretend.CommentOvertaken && Reads(path) > 2 && _overtaken.Add(id))
+        {
+            _descriptions[id] = $"{_descriptions.GetValueOrDefault(id) ?? (string?)pr["description"]}\n\nThe retry limit is settled: **five**.".Trim();
+        }
     }
 
     private int Reads(string what) => _reads[what] = _reads.GetValueOrDefault(what) + 1;
@@ -128,6 +161,11 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
         if (merges)
         {
             pr["autoCompleteSetBy"] = Person(Noor, "Noor Sample");
+        }
+
+        if (_descriptions.TryGetValue(id, out var description))
+        {
+            pr["description"] = description;
         }
 
         FollowAutoComplete(pr, id);

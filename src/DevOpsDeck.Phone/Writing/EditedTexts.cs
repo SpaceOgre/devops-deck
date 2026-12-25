@@ -14,6 +14,9 @@ public sealed record EditWords(string What, string Title, string Mine, string Ch
 {
     /// <summary>In a sentence: <c>the comment</c>.</summary>
     public string It { get; } = $"t{What[1..]}";
+
+    /// <summary>What it is a text of, in a sentence.</summary>
+    public string Item { get; init; } = "the work item";
 }
 
 /// <summary>A text in Azure DevOps that the person changes: its reads, and the one request that changes it.</summary>
@@ -26,6 +29,12 @@ internal interface IEditedText
 
     /// <summary>The last read found a newer version than the one the last change was for. Never so for a text without versions.</summary>
     bool IsNewerThanSent { get; }
+
+    /// <summary>The most characters it can have; null when Azure DevOps does not say one.</summary>
+    int? MaxLength => null;
+
+    /// <summary>How many characters the address of an image will have in it; asked only where there is a <see cref="MaxLength"/>.</summary>
+    int AddressLengthOf(string image) => 0;
 
     /// <summary>The text, whole, as it is now.</summary>
     Task<TextRead> ReadAsync();
