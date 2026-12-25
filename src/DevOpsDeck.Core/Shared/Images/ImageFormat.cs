@@ -26,7 +26,6 @@ public static class ImageFormats
         : null;
 
     /// <summary>The extension a file of this format gets, whatever the one it came with.</summary>
-#pragma warning disable CS8524 // No unnamed value: Detect is the only source.
     public static string ExtensionOf(ImageFormat format) => format switch
     {
         ImageFormat.Png => ".png",
@@ -34,7 +33,6 @@ public static class ImageFormats
         ImageFormat.Gif => ".gif",
         ImageFormat.WebP => ".webp",
     };
-#pragma warning restore CS8524
 
     private static bool IsPng(ReadOnlySpan<byte> content) =>
         content.Length >= 8 && BinaryPrimitives.ReadUInt64BigEndian(content) == 0x89504E470D0A1A0A;

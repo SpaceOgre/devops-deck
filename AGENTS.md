@@ -53,7 +53,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the prompt texts, the links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
 | [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its commands, adding a topic or picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
 | [updates.md](docs/agents/updates.md) | In-app updates: the signed file, installing, putting back, the key | `Shared/Updates/`, `UpdateInstaller`, `UpdateStart`, `tools/release/`, `release.yml` |
-| [code-health.md](docs/agents/code-health.md) | Ten rules that keep the code from growing the same thing twice, each with what checks it | **every change to code or to a guide** (one page) |
+| [code-health.md](docs/agents/code-health.md) | Eleven rules that keep the code from growing the same thing twice, each with what checks it | **every change to code or to a guide** (one page) |
 | [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the pull request rows section, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
 
 The rules of this file apply to every guide; nothing in a guide relaxes them.

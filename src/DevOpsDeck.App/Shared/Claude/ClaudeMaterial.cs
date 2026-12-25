@@ -26,7 +26,7 @@ public sealed record ClaudeMaterial(
 public sealed record ClaudeFolderCandidate(RepositoryRef Repository, string? Branch);
 
 /// <summary>Quoted material: it goes into the prompt inside a fence it cannot close, labelled as data.</summary>
-public abstract record ClaudeBlock;
+public closed record ClaudeBlock;
 
 /// <summary>How a text is cut when the prompt is too long.</summary>
 public enum ClaudeCut
