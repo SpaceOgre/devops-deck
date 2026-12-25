@@ -56,7 +56,7 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
     // Gives the page its approvals, or takes them, as home's block of them: refused, unless that block is shown anyway.
     private void ShowApprovals(AppSettings settings)
     {
-        var leftOut = PipelinesFeature.AreApprovalsLeftOut(settings);
+        var leftOut = PipelinesFeature.AreApprovalsLeftOut(settings, _connection.Key);
         if (!leftOut && Approvals is null)
         {
             _approvalTargets = DeploymentApprovalTargets.For(_connection, _services.Sync, _services.Settings)
@@ -126,6 +126,9 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
 
     /// <summary>Which pane has the focus (the window's).</summary>
     public PaneFocus Panes { get; }
+
+    /// <inheritdoc />
+    public ProjectSwitch? Projects => Panes.Projects;
 
     /// <summary>The list pane's saved width, shared with the other pages that have one.</summary>
     public ListPaneWidth ListPane { get; }

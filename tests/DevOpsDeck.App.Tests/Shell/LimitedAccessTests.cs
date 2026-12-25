@@ -5,6 +5,7 @@ using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Settings;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shared.Panes;
@@ -638,9 +639,9 @@ public class LimitedAccessTests
 
         public bool BelongsTo(Uri organization, Guid projectId, Guid teamId) => true;
 
-        public string? PlannedFor(int id) => null;
+        public string? PlannedFor(ActiveConnection project, int id) => null;
 
-        public void Remove(int id)
+        public void Remove(ActiveConnection project, int id)
         {
         }
 

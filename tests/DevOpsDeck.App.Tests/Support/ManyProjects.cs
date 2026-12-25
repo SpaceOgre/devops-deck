@@ -1,4 +1,3 @@
-using System.Text;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Features.Pipelines;
@@ -20,7 +19,7 @@ namespace DevOpsDeck.App.Tests.Support;
 internal sealed class ManyProjects : IDisposable
 {
     private readonly DefaultFixtures _fixtures = new();
-    private readonly Copies _transport;
+    private readonly ProjectCopies _transport;
     private readonly List<IDisposable> _held = [];
     private readonly List<Action<bool>> _show = [];
     private readonly MyWorkViewModel _page;
@@ -31,7 +30,7 @@ internal sealed class ManyProjects : IDisposable
     /// <param name="paced">Whether the projects beside the first are shown as such; false: each as if it were alone.</param>
     public ManyProjects(IReadOnlyList<ProjectFollow> others, bool notifications, bool paced = true)
     {
-        _transport = new Copies(_fixtures.Capture, _fixtures.Connection);
+        _transport = new ProjectCopies(_fixtures.Capture, _fixtures.Connection);
         Test = TestServices.Over(_transport);
         var first = _fixtures.Connection;
         Test.Services.Settings.Save(new AppSettings(
@@ -40,7 +39,7 @@ internal sealed class ManyProjects : IDisposable
             {
                 MoreProjects = others.Count == 0 ? null
                     : [.. others.Select((follow, at) => SavedProject.Create(
-                        Copies.Name(at + 2), Copies.Id(at + 2), first.Team, first.TeamId, follow, follow == ProjectFollow.Everything ? first.Profile : null))],
+                        ProjectCopies.Name(at + 2), ProjectCopies.Id(at + 2), first.Team, first.TeamId, follow, follow == ProjectFollow.Everything ? first.Profile : null))],
             },
             Notifications: new NotificationSettings(notifications)));
         Test.Secrets.Write(ConnectionService.SecretKey(first.Organization), FixtureMode.Token);
@@ -81,7 +80,7 @@ internal sealed class ManyProjects : IDisposable
     public IReadOnlyList<ActiveConnection> Projects => Test.Services.Connection.Projects;
 
     /// <summary>Every request so far: when, and of which project (1 for the first).</summary>
-    public IReadOnlyList<(DateTimeOffset At, int Project, string Uri)> Sent => _transport.Sent;
+    public IReadOnlyList<(DateTimeOffset At, int Project, string Uri)> Sent => [.. _transport.Sent.Select(s => (s.At, Math.Max(s.Project, 1), s.Uri))];
 
     /// <summary>The most requests that were on their way at once.</summary>
     public int MostAtOnce => _transport.MostAtOnce;
@@ -134,87 +133,5 @@ internal sealed class ManyProjects : IDisposable
     {
         _held.Add(held);
         return held;
-    }
-
-    // Project n is the fixtures' project under another name and id, in the requests and in the answers.
-    private sealed class Copies(HttpMessageHandler inner, ActiveConnection real) : HttpMessageHandler
-    {
-        private readonly HttpMessageInvoker _inner = new(inner, disposeHandler: false);
-        private readonly Lock _gate = new();
-        private readonly List<(DateTimeOffset, int, string)> _sent = [];
-        private int _now;
-
-        public static string Name(int n) => $"Copy {n}";
-
-        public static Guid Id(int n) => Guid.Parse($"5a3c1e00-0000-4000-8000-00000000090{n}");
-
-        public DateTimeOffset Now { get; set; }
-
-        public int MostAtOnce { get; private set; }
-
-        public IReadOnlyList<(DateTimeOffset At, int Project, string Uri)> Sent
-        {
-            get
-            {
-                lock (_gate)
-                {
-                    return [.. _sent];
-                }
-            }
-        }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var uri = request.RequestUri!.AbsoluteUri;
-            var body = request.Content is { } content ? await content.ReadAsStringAsync(cancellationToken) : null;
-            var project = Enumerable.Range(2, 3).FirstOrDefault(n => Names(n, uri) || (body is not null && Names(n, body)), 1);
-            lock (_gate)
-            {
-                _sent.Add((Now, project, uri));
-                MostAtOnce = Math.Max(MostAtOnce, ++_now);
-            }
-
-            try
-            {
-                // Everything asked for at one moment is on its way before the first answer.
-                await Task.Yield();
-                if (project == 1)
-                {
-                    return await _inner.SendAsync(request, cancellationToken);
-                }
-
-                request.RequestUri = new Uri(ToReal(project, uri));
-                if (body is not null)
-                {
-                    request.Content = new StringContent(ToReal(project, body), Encoding.UTF8, request.Content!.Headers.ContentType!.MediaType!);
-                }
-
-                var response = await _inner.SendAsync(request, cancellationToken);
-                var text = await response.Content.ReadAsStringAsync(cancellationToken);
-                response.Content = new StringContent(
-                    text.Replace(real.Project, Name(project), StringComparison.Ordinal)
-                        .Replace(Uri.EscapeDataString(real.Project), Uri.EscapeDataString(Name(project)), StringComparison.Ordinal)
-                        .Replace(real.ProjectId.ToString("D"), Id(project).ToString("D"), StringComparison.OrdinalIgnoreCase),
-                    Encoding.UTF8,
-                    "application/json");
-                return response;
-            }
-            finally
-            {
-                lock (_gate)
-                {
-                    _now--;
-                }
-            }
-        }
-
-        private static bool Names(int n, string text) =>
-            text.Contains(Uri.EscapeDataString(Name(n)), StringComparison.Ordinal) || text.Contains(Name(n), StringComparison.Ordinal)
-            || text.Contains(Id(n).ToString("D"), StringComparison.OrdinalIgnoreCase);
-
-        private string ToReal(int n, string text) => text
-            .Replace(Uri.EscapeDataString(Name(n)), Uri.EscapeDataString(real.Project), StringComparison.Ordinal)
-            .Replace(Name(n), real.Project, StringComparison.Ordinal)
-            .Replace(Id(n).ToString("D"), real.ProjectId.ToString("D"), StringComparison.OrdinalIgnoreCase);
     }
 }

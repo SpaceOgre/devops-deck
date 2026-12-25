@@ -23,9 +23,10 @@ public static class ReleasesFeature
             "Releases",
             KindIcons.Release,
             RailPlacement.Top,
-            context => new ReleasesViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
+            context => new ReleasesViewModel(context.RequireConnection(), context.Services, context.Panes))
         {
             RequiresConnection = true,
+            IsOfOneProject = true,
             Area = AccessArea.Releases,
             IsAvailable = IsAvailable,
             Needs = "a profile with a versioning section",
@@ -50,7 +51,7 @@ public static class ReleasesFeature
     // The selected version's commands, while the version pane is the subject: its actions, then its work items beside.
     internal static IEnumerable<PaletteCommand> SubjectCommands(FeatureContext context, object content)
     {
-        if (content is not ReleaseDetailViewModel { Selected: { } row } detail || !IsAvailable(context.Services.Connection.Primary))
+        if (content is not ReleaseDetailViewModel { Selected: { } row } detail || !IsAvailable(detail.Connection))
         {
             yield break;
         }

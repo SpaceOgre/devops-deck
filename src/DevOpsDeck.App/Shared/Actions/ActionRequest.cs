@@ -42,6 +42,12 @@ public sealed record ActionRequest(
     /// </summary>
     public ActiveConnection? Connection { get; init; }
 
+    /// <summary>
+    /// Whether it sends a request to Azure DevOps, so its project must be known: every builder but
+    /// <see cref="ForLocalChoice"/>, <see cref="ForQuestion"/> and the local ones sets it.
+    /// </summary>
+    public bool IsWrite { get; private init; }
+
     /// <summary>This request, for an item of <paramref name="connection"/>'s project.</summary>
     public ActionRequest On(ActiveConnection connection) => this with { Connection = connection };
 
@@ -186,7 +192,7 @@ public sealed record ActionRequest(
     public static ActionRequest ForForm(string title, string consequence, ActionForm form, string confirmText)
     {
         ArgumentNullException.ThrowIfNull(form);
-        return new ActionRequest(title, consequence, form.Details, confirmText, form.SendAsync) { Form = form, Subject = form.Subject };
+        return new ActionRequest(title, consequence, form.Details, confirmText, form.SendAsync) { Form = form, Subject = form.Subject, IsWrite = true };
     }
 
     /// <summary>
@@ -216,6 +222,7 @@ public sealed record ActionRequest(
         return new ActionRequest(title, consequence, Show([request(string.Empty)]), confirmText, ct => send(string.Empty, ct))
         {
             Subject = subject,
+            IsWrite = true,
             Comment = new ActionComment(label, placeholder, comment => Show([request(comment)]), send),
         };
     }
@@ -324,6 +331,7 @@ public sealed record ActionRequest(
             Subject = subject,
             Name = name,
             Kind = ActionKind.Direct,
+            IsWrite = true,
             Undo = undo,
             SuccessMessage = what,
         };
@@ -365,7 +373,7 @@ public sealed record ActionRequest(
     {
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentOutOfRangeException.ThrowIfZero(requests.Count);
-        return new ActionRequest(title, consequence, Show(requests), confirmText, send) { Subject = subject };
+        return new ActionRequest(title, consequence, Show(requests), confirmText, send) { Subject = subject, IsWrite = true };
     }
 
     /// <summary>Requests as the dialog shows them: each <c>{METHOD} {uri}</c>, its content type when not JSON and its body.</summary>

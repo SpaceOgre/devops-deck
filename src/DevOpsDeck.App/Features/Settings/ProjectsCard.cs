@@ -30,7 +30,7 @@ public sealed partial class ProjectsCard : ObservableObject, IDisposable
 
     /// <summary>What the two choices mean and what several projects do; null with one.</summary>
     public string? Note => HasSeveral
-        ? "My work and the notifications cover all of them. The other pages show the first one."
+        ? "My work and the notifications cover all of them. The other pages show one at a time: the row at the top chooses it."
         : null;
 
     public bool CanAdd => _services.Connection.Primary is not null && Rows.Count < ConnectionService.MaxProjects;
@@ -93,7 +93,7 @@ public sealed partial class ProjectRow(ProjectKey key, AppServices services) : O
     [ObservableProperty]
     public partial string Description { get; private set; } = string.Empty;
 
-    /// <summary>The project the other pages show; it is changed, not removed.</summary>
+    /// <summary>The first project; it is changed, not removed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRemovable), nameof(WhatNeedsMeTip))]
     [NotifyCanExecuteChangedFor(nameof(ShowCommand), nameof(RemoveCommand), nameof(ChangeCommand))]
@@ -114,7 +114,7 @@ public sealed partial class ProjectRow(ProjectKey key, AppServices services) : O
 
     /// <summary>What the choice means, or why the first project does not have it.</summary>
     public string WhatNeedsMeTip => IsFirst
-        ? "Your first project always shows everything: the other pages are of it"
+        ? "Your first project always shows everything"
         : FollowText.Of(ProjectFollow.WhatNeedsMe);
 
     public void Update(ActiveConnection project, bool hasChoice)

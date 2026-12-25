@@ -21,8 +21,14 @@ public sealed partial class PaletteItemResult : ObservableObject
         Note = note;
     }
 
-    /// <summary>The item to open beside; null for a result that only opens the browser.</summary>
-    public ItemRef? Ref { get; private init; }
+    /// <summary>
+    /// The item to open beside, of the project it was found in once it is read; null for a result that only opens the browser.
+    /// </summary>
+    public ItemRef? Ref { get; private set; }
+
+    /// <summary>The project the item is in once it is read, while the app works with several; else null.</summary>
+    [ObservableProperty]
+    public partial string? Project { get; private set; }
 
     /// <summary>The kind that shows <see cref="Ref"/> (its peek, its part action); null for a browser result.</summary>
     public ItemKindDefinition? Kind { get; private init; }
@@ -82,14 +88,18 @@ public sealed partial class PaletteItemResult : ObservableObject
     /// <summary>The note as the row shows it after the title: two spaces first when there is a title.</summary>
     public string NoteAfterTitle => Note.Length == 0 ? string.Empty : Title.Length > 0 ? "  " + Note : Note;
 
-    /// <summary>Whether the row shows Shift+Enter: an item whose page is known (a pasted address, or once read).</summary>
-    public bool ShowsBrowserHint => IsItem && BrowserUri is not null && !IsUnavailable;
+    /// <summary>Whether the row shows Shift+Enter: an item whose page is known (a pasted address, or once read). Not where the row names the project: the title needs the room, and the tooltip has it.</summary>
+    public bool ShowsBrowserHint => OpensInBrowser && Project is null;
+
+    private bool OpensInBrowser => IsItem && BrowserUri is not null && !IsUnavailable;
 
     /// <summary>Whether <see cref="State"/> has a value (the view shows its badge).</summary>
     public bool HasState => State is { Length: > 0 };
 
     /// <summary>The row's accessible name and tooltip.</summary>
-    public string ToolTip => string.Join(" · ", new[] { Label, Title, State ?? string.Empty, Note }.Where(t => t.Length > 0));
+    public string ToolTip => string.Join(
+        " · ",
+        new[] { Label, Title, Project ?? string.Empty, State ?? string.Empty, Note, OpensInBrowser && Project is not null ? "Shift+Enter browser" : string.Empty }.Where(t => t.Length > 0));
 
     /// <summary>An item of <paramref name="kind"/> to open beside; <paramref name="address"/> when it came from a pasted link.</summary>
     internal static PaletteItemResult ForItem(ItemKindDefinition kind, int id, string label, string iconKey, ItemAddress? address, Guid? project = null) =>
@@ -118,10 +128,13 @@ public sealed partial class PaletteItemResult : ObservableObject
     internal static PaletteItemResult ForBrowser(Uri uri, string label, string note, ItemAddress? address = null) =>
         new("Icon.External", label, note) { BrowserUri = uri, Address = address };
 
-    /// <summary>Shows what the item's read gave.</summary>
-    internal void Show(ItemPeek peek)
+    /// <summary>Shows what the item's read gave: from now on it is an item of the project it was found in.</summary>
+    internal void Show(PaletteFound found)
     {
-        ArgumentNullException.ThrowIfNull(peek);
+        ArgumentNullException.ThrowIfNull(found);
+        var peek = found.Peek;
+        Ref = Ref!.Value with { Project = found.Of.ItemProject };
+        Project = found.Project;
         IconKey = peek.IconKey;
         IconColour = peek.IconColour;
         Label = peek.Label;
@@ -135,12 +148,21 @@ public sealed partial class PaletteItemResult : ObservableObject
         IsUnavailable = false;
     }
 
+    /// <summary>Enter was pressed before it was read: it opens once its project is known.</summary>
+    internal void ShowWaiting() => Note = "Opens once it is read";
+
     /// <summary>Shows why the item could not be read (<c>Not found</c>, <c>No access</c>), quietly.</summary>
     internal void ShowUnavailable(string note)
     {
         Note = note;
         IsLoading = false;
         IsUnavailable = true;
+    }
+
+    partial void OnProjectChanged(string? value)
+    {
+        OnPropertyChanged(nameof(ToolTip));
+        OnPropertyChanged(nameof(ShowsBrowserHint));
     }
 
     partial void OnStateChanged(string? value) => OnPropertyChanged(nameof(HasState));
@@ -159,7 +181,15 @@ public sealed partial class PaletteItemResult : ObservableObject
         OnPropertyChanged(nameof(NoteAfterTitle));
     }
 
-    partial void OnBrowserUriChanged(Uri? value) => OnPropertyChanged(nameof(ShowsBrowserHint));
+    partial void OnBrowserUriChanged(Uri? value)
+    {
+        OnPropertyChanged(nameof(ToolTip));
+        OnPropertyChanged(nameof(ShowsBrowserHint));
+    }
 
-    partial void OnIsUnavailableChanged(bool value) => OnPropertyChanged(nameof(ShowsBrowserHint));
+    partial void OnIsUnavailableChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ToolTip));
+        OnPropertyChanged(nameof(ShowsBrowserHint));
+    }
 }

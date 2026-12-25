@@ -16,22 +16,7 @@
                 <DockPanel>
                     <c:PageToolbar DockPanel.Dock="Top" Title="My work" Status="{Binding Status}" RefreshCommand="{Binding RefreshCommand}" />
                     <!-- Several projects: all of them or one, each with how much needs me there -->
-                    <Border x:Name="ProjectRow" DockPanel.Dock="Top" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Bottom}"
-                            Padding="{StaticResource Inset.3}" IsVisible="{Binding HasSeveralProjects}">
-                        <ItemsControl ItemsSource="{Binding Choices}" AutomationProperties.Name="Projects">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="m:HomeProjectChoice">
-                                    <c:CountPill Text="{Binding Name}" Count="{Binding Count}" IsIncomplete="{Binding IsIncomplete}" IsSelected="{Binding IsSelected}" Command="{Binding Command}"
-                                                 MaxWidth="{StaticResource Size.Mention.Title}" ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Border>
+                    <c:ProjectRow x:Name="ProjectRow" DockPanel.Dock="Top" Choices="{Binding Choices}" />
                     <!-- What is left out for lack of access, until it is closed or changes -->
                     <Grid x:Name="LeftOutRow" DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}"
                           Margin="{StaticResource Inset.PaneHeader}"

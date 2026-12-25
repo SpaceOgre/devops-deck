@@ -14,7 +14,7 @@ public sealed record PaneLinkWords(string Rows, string Enter);
 /// </summary>
 /// <remarks>
 /// When the footer is too narrow for one line, the hints give way in this order (<see cref="PaneFooterGiveWay"/>, the first goes
-/// first): the hide keys of the panes shown (Ctrl+Alt+B, then Ctrl+B), Shift+Enter, O, the selection's kind keys, Ctrl+W,
+/// first): the project keys, the hide keys of the panes shown (Ctrl+Alt+B, then Ctrl+B), Shift+Enter, O, the selection's kind keys, Ctrl+W,
 /// Ctrl+Tab, / (filter), Enter, Ctrl+K, the show keys of a hidden pane, j/k, Esc; the chip trims last and never goes.
 /// </remarks>
 public sealed partial class PaneFooterHints : ObservableObject, IDisposable
@@ -24,7 +24,7 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
         nameof(ChipPane), nameof(ChipSubject), nameof(ShowsChip), nameof(ShowsListKeys), nameof(ShowsLinkKeys), nameof(ShowsBrowserKey), nameof(LinksText), nameof(EnterText), nameof(ShowsSideKeys), nameof(ShowsCloseKey),
         nameof(ShowsFilterHint), nameof(EscText), nameof(ShowsEsc), nameof(ShowsOpen), nameof(ShowsKindKeys), nameof(ListToggleText),
         nameof(ListToggleGiveWay), nameof(ShowsListToggle), nameof(ShowsSideToggle), nameof(SideToggleText), nameof(SideToggleGiveWay),
-        nameof(SideKindKeys), nameof(ShowsSideKindKeys),
+        nameof(SideKindKeys), nameof(ShowsSideKindKeys), nameof(ProjectKeys), nameof(ShowsProjectKeys),
     ];
 
     /// <param name="panes">The window's pane focus.</param>
@@ -125,6 +125,12 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
 
     public bool ShowsSideKindKeys => SideKindKeys.Count > 0;
 
+    /// <summary>The keys that choose the page's project, or null.</summary>
+    public ProjectKeys? ProjectKeys => Panes.ProjectKeys;
+
+    /// <summary>Alt+2 to Alt+5 project: where they work, so not over an item in the main area or a full-page diff.</summary>
+    public bool ShowsProjectKeys => ProjectKeys is not null && !Panes.IsItemInMain && !Panes.IsExpanded;
+
     /// <summary>Ctrl+B: <c>hide list</c> or <c>show list</c>.</summary>
     public string ListToggleText => Panes.ListToggleText;
 
@@ -163,19 +169,20 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
 /// <summary>The order in which the footer's hints give way (1 first; see the remarks).</summary>
 public static class PaneFooterGiveWay
 {
-    public const int HideSide = 1;
-    public const int HideList = 2;
-    public const int Browser = 3;
-    public const int Open = 4;
-    public const int KindKeys = 5;
-    public const int CloseTab = 6;
-    public const int NextTab = 7;
-    public const int Filter = 8;
-    public const int Enter = 9;
-    public const int Palette = 10;
-    public const int ShowSide = 11;
-    public const int ShowList = 12;
-    public const int Move = 13;
-    public const int Esc = 14;
+    public const int Projects = 1;
+    public const int HideSide = 2;
+    public const int HideList = 3;
+    public const int Browser = 4;
+    public const int Open = 5;
+    public const int KindKeys = 6;
+    public const int CloseTab = 7;
+    public const int NextTab = 8;
+    public const int Filter = 9;
+    public const int Enter = 10;
+    public const int Palette = 11;
+    public const int ShowSide = 12;
+    public const int ShowList = 13;
+    public const int Move = 14;
+    public const int Esc = 15;
     public const int Chip = 20;
 }

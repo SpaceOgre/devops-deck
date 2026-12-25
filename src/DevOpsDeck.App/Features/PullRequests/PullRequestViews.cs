@@ -134,6 +134,44 @@ public sealed partial class PullRequestViews : ObservableObject
         return true;
     }
 
+    /// <summary>
+    /// Takes over the views saved, renamed and deleted while this page was not shown (another project's page did it). The view
+    /// chosen stays, also under a new name; one that is gone or holds something else now is followed only while the list
+    /// shows just what it held. Nothing is remembered: the user chose nothing here.
+    /// </summary>
+    public void FollowSettings()
+    {
+        var before = Options.Where(o => o.IsSaved).ToList();
+        if (_settings.Current.PullRequestViewOptions.Views.Select(OptionOf).SequenceEqual(before))
+        {
+            return;
+        }
+
+        Dialog = PullRequestViewDialog.None;
+        var was = Selected;
+        Rebuild();
+        if (was is null)
+        {
+            return;
+        }
+
+        var isAsSaved = _panel.Scope == was.Scope && _panel.Filter == was.Filter;
+        var now = Find(was.Name)
+            ?? Options.FirstOrDefault(o => o.IsSaved && o.Scope == was.Scope && o.Filter == was.Filter && !before.Any(b => Same(b.Name, o.Name)));
+        if (now is not null && !isAsSaved)
+        {
+            Mark(now);
+        }
+        else if (now is not null || isAsSaved)
+        {
+            Choose(now ?? Options[0], remember: false);
+        }
+        else
+        {
+            Mark(Options.First(o => !o.IsSaved && o.Scope == _panel.Scope));
+        }
+    }
+
     /// <summary>Opens the save dialog for what the list shows now, with <paramref name="name"/> typed (else the view's name).</summary>
     [RelayCommand]
     public void Save(string? name = null)
@@ -220,16 +258,7 @@ public sealed partial class PullRequestViews : ObservableObject
     // Shows the view: the panel takes its scope and filters, and the settings remember it for the next start.
     private void Choose(PullRequestViewOption view, bool remember)
     {
-        _choosing = true;
-        try
-        {
-            Selected = view;
-        }
-        finally
-        {
-            _choosing = false;
-        }
-
+        Mark(view);
         _panel.Scope = view.Scope;
         _panel.Filter = view.Filter;
         if (remember)
@@ -244,6 +273,19 @@ public sealed partial class PullRequestViews : ObservableObject
         _settings.Update(s => s with { PullRequestViews = new PullRequestViewSettings(views, show) });
         Rebuild();
         var view = Find(show) ?? Options[0];
+        Mark(view);
+
+        // A view saved or renamed is what the list shows already; after a delete, Mine shows.
+        if (_panel.Scope != view.Scope || _panel.Filter != view.Filter)
+        {
+            _panel.Scope = view.Scope;
+            _panel.Filter = view.Filter;
+        }
+    }
+
+    // The switcher says the view; the list stays as it is.
+    private void Mark(PullRequestViewOption view)
+    {
         _choosing = true;
         try
         {
@@ -253,14 +295,10 @@ public sealed partial class PullRequestViews : ObservableObject
         {
             _choosing = false;
         }
-
-        // A view saved or renamed is what the list shows already; after a delete, Mine shows.
-        if (_panel.Scope != view.Scope || _panel.Filter != view.Filter)
-        {
-            _panel.Scope = view.Scope;
-            _panel.Filter = view.Filter;
-        }
     }
+
+    private static PullRequestViewOption OptionOf(SavedPullRequestView view) =>
+        new(view.Name, view.Scope, view.Filter ?? PullRequestFilter.None, IsSaved: true);
 
     private void Rebuild()
     {
@@ -272,7 +310,7 @@ public sealed partial class PullRequestViews : ObservableObject
             Options.Add(new PullRequestViewOption(AllActiveName, PullRequestScope.AllActive, PullRequestFilter.None, IsSaved: false));
             foreach (var view in _settings.Current.PullRequestViewOptions.Views)
             {
-                Options.Add(new PullRequestViewOption(view.Name, view.Scope, view.Filter ?? PullRequestFilter.None, IsSaved: true));
+                Options.Add(OptionOf(view));
             }
         }
         finally

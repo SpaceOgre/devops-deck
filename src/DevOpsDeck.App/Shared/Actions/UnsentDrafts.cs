@@ -17,8 +17,8 @@ public sealed record UnsentDrafts(IReadOnlyList<IUnsentDraft> All)
     // "plan" is one; "work item edits", or two kinds together, are many.
     private bool IsOne => All is [{ Noun: var noun }] && !noun.EndsWith('s');
 
-    /// <summary><c>plan</c>, <c>plan and work item edits</c>.</summary>
-    public string Noun => WordText.Join([.. All.Select(d => d.Noun)]);
+    /// <summary><c>plan</c>, <c>plan and work item edits</c>, <c>plans</c> for those of two projects.</summary>
+    public string Noun => WordText.Join([.. All.GroupBy(d => d.Noun).Select(n => n.Count() > 1 && !n.Key.EndsWith('s') ? $"{n.Key}s" : n.Key)]);
 
     /// <summary><c>is</c> or <c>are</c>.</summary>
     public string Is => IsOne ? "is" : "are";

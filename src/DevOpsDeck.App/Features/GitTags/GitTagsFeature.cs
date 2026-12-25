@@ -5,7 +5,7 @@ using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Features.GitTags;
 
-/// <summary>Registers the dialog that creates any tag and its palette command, one for each project the app works with.</summary>
+/// <summary>Registers the dialog that creates any tag and its palette command, one for each project the app works with, by its name when there are several, the one shown first.</summary>
 public static class GitTagsFeature
 {
     public static void Register(ShellBuilder shell)
@@ -19,10 +19,12 @@ public static class GitTagsFeature
     private static IEnumerable<PaletteCommand> Commands(FeatureContext context)
     {
         var services = context.Services;
-        foreach (var project in services.Connection.Projects.Where(p => !services.Access.Of(p).IsRefused(AccessArea.Releases)))
+        var projects = services.Connection.Projects;
+        var shown = services.Shown.Connection;
+        foreach (var project in projects.OrderByDescending(p => ReferenceEquals(p, shown)).Where(p => !services.Access.Of(p).IsRefused(AccessArea.Releases)))
         {
             yield return new PaletteCommand(
-                ReferenceEquals(project, services.Connection.Primary) ? "New tag…" : $"New tag in {project.Project}…",
+                projects.Count == 1 ? "New tag…" : $"New tag in {project.Project}…",
                 () => _ = OpenAsync(services, project))
             { IconKey = KindIcons.Release, Keywords = "git tag create repository" };
         }

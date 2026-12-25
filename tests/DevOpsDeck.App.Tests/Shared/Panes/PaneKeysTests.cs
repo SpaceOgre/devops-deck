@@ -237,6 +237,10 @@ public class PaneKeysTests
 
         // Alt with the keypad types a character by its number.
         await Assert.That(PaneKeys.ProjectFor(Key.NumPad1, KeyModifiers.Alt)).IsEqualTo(0);
+
+        // Not under a full-page diff, which says so.
+        var covered = PaneKeys.Route(Pane.Detail, Key.D2, KeyModifiers.Alt, map with { IsExpanded = true });
+        await Assert.That((covered.Kind, covered.Notice)).IsEqualTo((KeyRouteKind.Refused, "Alt+2 chooses the page's project, and a diff has the full page: Z leaves it."));
         await Assert.That(PaneKeys.Route(Pane.List, Key.D1, KeyModifiers.Alt, map with { ProjectChoices = 0 }).Kind).IsEqualTo(KeyRouteKind.None);
     }
 

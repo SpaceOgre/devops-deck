@@ -53,7 +53,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         Environments = ReleaseAttempts.Environments(connection.Profile);
         Headers = [.. Environments.Select(e => new EnvironmentHeader(e, EnvironmentTone.Of(connection.Profile, e), EnvironmentTone.ColourOf(connection.Profile, e)))];
         _tagging = new TagContext(
-            services.Actions, services.Launcher, services.DeployTargets, () => services.Connection.Primary, services.Connection.TokenAccess, services.Sync.Time,
+            services.Actions, services.Launcher, services.DeployTargets, () => services.Connection.Now(connection), services.Connection.TokenAccess, services.Sync.Time,
             opening => services.DialogOpening = opening);
         Detail = new ReleaseDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, VisibleRows, _tagging);
     }
@@ -184,12 +184,12 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
 
     // The page needs the deploy targets, and Azure DevOps refuses the runs they are read from.
     private bool AreDeploymentsLeftOut(AppSettings settings) =>
-        ReleaseAttempts.NeedsDeployments(Connection) && DeploymentsFeature.IsLeftOut(settings);
+        ReleaseAttempts.NeedsDeployments(Connection) && DeploymentsFeature.IsLeftOut(settings, Connection.Key);
 
     // Holds the lease on the deploy targets while the page needs them and they may be read. Whether that changed.
     private bool FollowDeployments(AppSettings settings)
     {
-        var wanted = ReleaseAttempts.NeedsDeployments(Connection) && !DeploymentsFeature.IsLeftOut(settings);
+        var wanted = ReleaseAttempts.NeedsDeployments(Connection) && !DeploymentsFeature.IsLeftOut(settings, Connection.Key);
         if (wanted == _deployments is not null)
         {
             return false;

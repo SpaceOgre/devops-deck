@@ -144,7 +144,17 @@ public class ProjectsCardTests
 
         await Assert.That(pages.HasRefusals).IsTrue();
         await Assert.That(pages.RefusedText).StartsWith("Azure DevOps refused to show the approvals in Billing Engine.");
-        await Assert.That(pages.Blocks.Any(b => b.IsLeftOut)).IsFalse();
+        var row = pages.Blocks.Single(b => b.IsLeftOut);
+        await Assert.That((row.Key, row.HasSwitch)).IsEqualTo((HomeBlocks.Approvals, true));
+        await Assert.That(row.Note).StartsWith("Left out: Azure DevOps refused to show the approvals in Billing Engine (");
+
+        // Show anyway is for the project that refuses, and for no other.
+        row.ShowAnywayNow();
+        pages.Read();
+        await Assert.That((row.IsLeftOut, row.IsShownAnyway)).IsEqualTo((false, true));
+        var place = AccessSettings.BlockKey(HomeBlocks.Approvals);
+        await Assert.That(test.Services.Access.Of(second).IsShownAnyway(place)).IsTrue();
+        await Assert.That(test.Services.Access.Current.IsShownAnyway(place)).IsFalse();
     }
 
     private static FeatureRegistry Registry()

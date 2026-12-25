@@ -61,7 +61,7 @@ public sealed class PaletteItems
         {
             if (_registry.FindItemKind(kind) is { } definition)
             {
-                results.Add(PaletteItemResult.ForItem(definition, id, Written(kind, id), IconOf(kind), null));
+                results.Add(PaletteItemResult.ForItem(definition, id, Written(kind, id), IconOf(kind), null, _context.Services.Shown.Connection?.ItemProject));
             }
         }
 
@@ -100,16 +100,58 @@ public sealed class PaletteItems
         return LooksLikeAddress(text.Trim(), out _);
     }
 
-    /// <summary>Reads what <paramref name="result"/>'s row shows; throws the client's <see cref="AdoApiException"/> when it cannot.</summary>
-    public Task<ItemPeek> PeekAsync(PaletteItemResult result, CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads what <paramref name="result"/>'s row shows; throws the client's <see cref="AdoApiException"/> when it cannot. A typed
+    /// number is looked for in the project shown, then in the others; an item that turns out to be another project's is read
+    /// again there, so what it opens with is its own connection.
+    /// </summary>
+    public async Task<PaletteFound> PeekAsync(PaletteItemResult result, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(result);
-        return result.Kind?.Peek is { } peek
-            ? peek(
-                _context.For(result.Ref!.Value) ?? throw new AdoApiException(AdoErrorKind.Unexpected, "Not connected to its project."),
+        if (result.Kind?.Peek is not { } peek)
+        {
+            throw new InvalidOperationException("This result has nothing to read.");
+        }
+
+        var connections = _context.Services.Connection;
+        var first = connections.Of(result.Ref!.Value) ?? throw new AdoApiException(AdoErrorKind.Unexpected, "Not connected to its project.");
+        var several = connections.Projects.Count > 1;
+        AdoApiException? missing = null;
+        foreach (var project in result.Address is null ? connections.Projects.Where(p => !ReferenceEquals(p, first)).Prepend(first) : [first])
+        {
+            try
+            {
+                var (read, of) = (await ReadIn(project), project);
+                if (read.OtherProject is { } other && project.Beside(other) is { } own && !ReferenceEquals(own, project))
+                {
+                    (read, of) = (await ReadIn(own), own);
+                }
+
+                return new PaletteFound(read, of, several ? read.OtherProject ?? of.Project : null);
+            }
+            catch (AdoApiException error) when (error.Kind is AdoErrorKind.NotFound or AdoErrorKind.OtherProject or AdoErrorKind.Forbidden)
+            {
+                missing ??= error;
+            }
+        }
+
+        throw missing!;
+
+        Task<ItemPeek> ReadIn(ActiveConnection project) =>
+            peek(
+                _context.For(result.Ref!.Value with { Project = project.ItemProject }) ?? throw new AdoApiException(AdoErrorKind.Unexpected, "Not connected to its project."),
                 result.Id,
-                cancellationToken)
-            : throw new InvalidOperationException("This result has nothing to read.");
+                cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether Enter waits for the read of <paramref name="result"/>: a typed number may be another project's than the one
+    /// shown, which only its read tells.
+    /// </summary>
+    public bool WaitsForRead(PaletteItemResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result is { IsItem: true, IsLoading: true, Address: null } && _context.Services.Connection.Projects.Count > 1;
     }
 
     /// <summary>What a failed read shows, quietly: <c>Not found</c>, <c>No access</c>, else <c>Could not load: …</c>.</summary>
@@ -263,3 +305,9 @@ public sealed class PaletteItems
         _ => "Icon.External",
     };
 }
+
+/// <summary>What the read of a result found.</summary>
+/// <param name="Peek">The item.</param>
+/// <param name="Of">The project it opens with.</param>
+/// <param name="Project">The project it is in, for the row, while the app works with several; else null.</param>
+public sealed record PaletteFound(ItemPeek Peek, ActiveConnection Of, string? Project);

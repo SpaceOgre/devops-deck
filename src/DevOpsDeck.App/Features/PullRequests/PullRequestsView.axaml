@@ -13,6 +13,7 @@
                         BorderThickness="{StaticResource Edge.Right}">
                     <DockPanel>
                         <c:PageToolbar DockPanel.Dock="Top" Title="Pull requests" Status="{Binding Panel.Status}" RefreshCommand="{Binding Panel.RefreshCommand}" />
+                        <c:ProjectRow DockPanel.Dock="Top" Choices="{Binding Panes.Projects.Choices}" />
 
                         <!-- The view switcher and the filters. -->
                         <Border DockPanel.Dock="Top"

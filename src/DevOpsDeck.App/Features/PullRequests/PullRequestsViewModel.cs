@@ -58,6 +58,9 @@ public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IR
     /// <summary>Which pane has the focus: the list or the detail pane (the window's).</summary>
     public PaneFocus Panes { get; }
 
+    /// <inheritdoc />
+    public ProjectSwitch? Projects => Panes.Projects;
+
     /// <summary>What the keys act on: the selected pull request (<c>!4821</c>), or null.</summary>
     public string? SubjectName => Panel.Detail.Selected?.IdText;
 
@@ -91,6 +94,13 @@ public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IR
 
     /// <summary>The list pane's saved width, shared with the other pages that have one.</summary>
     public ListPaneWidth ListPane { get; }
+
+    /// <inheritdoc />
+    public void OnShowing()
+    {
+        Views.FollowSettings();
+        Panel.Detail.UpdateTreeColumn();
+    }
 
     public void OnShown()
     {

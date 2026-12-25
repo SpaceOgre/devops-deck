@@ -72,8 +72,8 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
     {
     }
 
-    // The Wiki page is the first project's, and a page is written there at full width.
-    private bool CanGoThere => Opener is INavigator && _services.Connection.Primary?.Key == Connection.Key;
+    // A page is written on the Wiki page, at full width, which shows this page's project then.
+    private bool CanGoThere => Opener is INavigator && _services.Connection.Now(Connection) is not null;
 
     /// <summary>Its page was read from it, or says that it could not be.</summary>
     public WikiPlaceState StateOf(WikiPlace place) => WikiPlaceState.Shown;
@@ -92,7 +92,7 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
     }
 
     public ActionAvailability CanWrite(WikiPlace place) =>
-        !CanGoThere ? ActionAvailability.Unavailable("Pages are written on the Wiki page, which shows the first project's wikis.")
+        !CanGoThere ? ActionAvailability.Unavailable($"Pages are written on the Wiki page, which does not show {Connection.Project}.")
         : _access.Problem(place) is { } problem ? ActionAvailability.Unavailable(problem)
         : ActionAvailability.Available;
 
@@ -103,9 +103,15 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
     private Task GoThereAsync(string action, WikiShown page)
     {
         ArgumentNullException.ThrowIfNull(page);
-        if (Opener is INavigator navigator)
+        if (Opener is INavigator navigator && _services.Connection.Now(Connection) is { } project)
         {
-            navigator.NavigateTo(WikiFeature.PageKey);
+            navigator.NavigateTo(WikiFeature.PageKey, project);
+            if (navigator.CurrentPage is WikiViewModel { Board: var board } && board.Connection.Key != Connection.Key)
+            {
+                // Never another project's page of the same name.
+                return Task.CompletedTask;
+            }
+
             navigator.StartAction(action + new WikiLink(page.Place.Wiki.Id.ToString("D"), page.Page.Path, null, page.Place.Branch, null).ItemId);
         }
 

@@ -19,8 +19,9 @@ public static class WikiFeature
             "Wiki",
             KindIcons.Wiki,
             RailPlacement.Top,
-            context => new WikiViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
+            context => new WikiViewModel(context.RequireConnection(), context.Services, context.Panes))
         {
+            IsOfOneProject = true,
             RequiresConnection = true,
             Area = AccessArea.Wiki,
             ListsKinds = [WikiLink.ItemKind],

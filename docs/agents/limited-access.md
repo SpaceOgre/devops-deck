@@ -62,7 +62,8 @@ follows the settings while it is held:
   is being read stays. One line (`LeftOutLine`) names what is left out, not what the user turned off; Why? opens
   Settings › Pages, and the × hides it until the set changes. With every block left out and the line closed, one muted
   text says why home is empty (`MyWorkViewModel.AllLeftOut`).
-- **With several projects** the pages follow the first one, home's blocks each its own project, and the line names the project.
+- **With several projects** a page is left out in the project that refuses it and [stays in the others](projects.md#the-project-a-page-shows); home's blocks
+  follow each its own project. The line and Settings › Pages name the project, and Show anyway is for that one.
 - **Settings › Pages**: a row left out says why and when, with Show anyway in place of its switch. The page then shows with
   its normal error, and "Leave out" undoes it. Check again shows only while something is refused, and
   its row names every refused area, also one that no row shows (the approvals with their block turned off).

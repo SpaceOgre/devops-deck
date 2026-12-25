@@ -37,9 +37,10 @@ public static class MergeQueueFeature
             "Merge queue",
             KindIcons.MergeQueue,
             RailPlacement.Top,
-            context => new MergeQueueViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
+            context => new MergeQueueViewModel(context.RequireConnection(), context.Services, context.Panes))
         {
             RequiresConnection = true,
+            IsOfOneProject = true,
             Area = AccessArea.PullRequests,
             IsAvailable = IsAvailable,
             Needs = "a profile with a merge queue (mergeQueue.statusContext)",

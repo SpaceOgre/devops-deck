@@ -42,6 +42,7 @@
                                    IsVisible="{Binding IsPipelinesView}" />
                     <c:PageToolbar DockPanel.Dock="Top" Title="Pipelines" Views="{Binding Views}" Status="{Binding Library.Status}" RefreshCommand="{Binding Library.RefreshCommand}"
                                    IsVisible="{Binding IsLibraryView}" />
+                    <c:ProjectRow DockPanel.Dock="Top" Choices="{Binding Panes.Projects.Choices}" />
 
                     <!-- The scope switcher and the filters. -->
                     <Border DockPanel.Dock="Top"

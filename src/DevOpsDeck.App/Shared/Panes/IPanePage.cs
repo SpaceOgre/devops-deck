@@ -77,13 +77,19 @@ public interface IPanePage
     PageViews? Views => null;
 
     /// <summary>
-    /// How many choices the page has of which projects it shows (all of them, and each alone): Alt+1 and up choose one from
-    /// any pane, but not from a text box (Option with a digit types on a Mac). 0 (the default) for a page of one project.
+    /// The window's row of projects (<see cref="PaneFocus.Projects"/>) on a page that shows one project at a time; null (the
+    /// default) on a page that is of no project, or shows several.
     /// </summary>
-    int ProjectChoices => 0;
+    ProjectSwitch? Projects => null;
+
+    /// <summary>
+    /// How many choices the page has of which projects it shows (all of them, and each alone): Alt+1 and up choose one from
+    /// any pane, but not from a text box (Option with a digit types on a Mac). 0 with one project.
+    /// </summary>
+    int ProjectChoices => Projects?.Count ?? 0;
 
     /// <summary>Makes choice <paramref name="number"/> (from 1) of <see cref="ProjectChoices"/>; false when there is none.</summary>
-    bool ChooseProject(int number) => false;
+    bool ChooseProject(int number) => Projects?.Choose(number) == true;
 }
 
 /// <summary>The openable links of a detail pane, walked by a cursor (j/k) and opened with Enter.</summary>

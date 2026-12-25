@@ -237,7 +237,7 @@ public class PlanWindowTests
         var problems = await ShellWindow.RunAsync(async (window, shell, test, found) =>
         {
             // A long report of an earlier send, above the bar.
-            PlanStore.For(test.Services).Report = string.Join(' ', Enumerable.Repeat("Not moved: 4165, someone changed it while you planned.", 40));
+            PlanStore.For(test.Services, test.Services.Connection.Primary!).Report = string.Join(' ', Enumerable.Repeat("Not moved: 4165, someone changed it while you planned.", 40));
             await Open(window, shell);
             var page = (SprintsViewModel)shell.CurrentPage!;
             page.Plan.MoveAcross();

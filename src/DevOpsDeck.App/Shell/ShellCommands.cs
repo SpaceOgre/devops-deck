@@ -9,12 +9,14 @@ namespace DevOpsDeck.App.Shell;
 /// <param name="shell">The window: its page, panes and side pane.</param>
 /// <param name="registry">The slices' pages and commands.</param>
 /// <param name="context">What the slices' commands are given.</param>
+/// <param name="projects">The page's row of projects.</param>
 /// <param name="recent">The items opened beside lately.</param>
 /// <param name="lastShown">The pages shown, the last first.</param>
 /// <param name="exit">Closes the app; null leaves Exit out.</param>
-public sealed class ShellCommands(
+internal sealed class ShellCommands(
     MainWindowViewModel shell,
     FeatureRegistry registry,
+    ProjectPages projects,
     FeatureContext context,
     PaletteRecent recent,
     List<string> lastShown,
@@ -122,15 +124,17 @@ public sealed class ShellCommands(
             commands.AddRange(shell.Panes.IsExpanded || shell.Panes.IsItemInMain ? source(context).Select(ShowingThePage) : source(context));
         }
 
+        commands.AddRange(projects.Commands());
+
         // The Sprints page's two lists name themselves (Backlog: expand all).
         return InGroup(new PaletteGroup(PaletteGroupKind.ThisPage, $"This page: {page.Title}", page.IconKey), commands, $"{page.Title}: ", "Backlog: ");
     }
 
-    // Every page that exists for the connection; just opened, the ones not shown, the last visited first.
+    // Every page the rail has; just opened, the ones not shown, the last visited first.
     private IEnumerable<PaletteCommand> GoToGroup()
     {
         var group = new PaletteGroup(PaletteGroupKind.GoTo, "Go to", KindIcons.Home) { AllTitle = "All pages…" };
-        var pages = registry.AvailablePages(shell.Services.Connection.Primary).ToList();
+        var pages = registry.AvailablePages(shell.Services.Shown.Connection, shell.Services.Connection.Projects).ToList();
         var commands = pages.Select((page, at) =>
         {
             var key = page.Key;
