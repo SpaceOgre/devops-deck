@@ -32,7 +32,7 @@ internal sealed class ConnectView : ScreenView
 
     private static readonly (string Scope, string For)[] _writeScopes =
     [
-        (WriteScopes.WorkItems, "optional: to change a status or comment on work items, instead of Read"),
+        (WriteScopes.WorkItems, "optional: to comment on work items and change their status or texts, instead of Read"),
         (WriteScopes.Threads, "optional: to comment on pull requests"),
         (WriteScopes.Approvals, "optional: to approve or reject deployments"),
     ];
@@ -281,7 +281,7 @@ internal sealed class ConnectView : ScreenView
             column.Children.Add(Ui.Beside(isNeeded ? Ui.StatusIcon(StatusKind.Succeeded) : Ui.Icon("Icon.Neutral", colour: "Text.Muted"), Ui.Column(2, name, Ui.Small(what))));
         }
 
-        column.Children.Add(Ui.Text("Only if you want to comment from the phone:"));
+        column.Children.Add(Ui.Text("Only if you want to comment, change work items or answer approvals from the phone:"));
         foreach (var (scope, what) in _writeScopes)
         {
             column.Children.Add(Ui.Beside(Ui.Icon("Icon.Neutral", colour: "Text.Muted"), Ui.Column(2, Ui.Text(scope), Ui.Small(what))));

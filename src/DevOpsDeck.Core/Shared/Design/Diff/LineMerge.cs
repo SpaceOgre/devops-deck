@@ -138,7 +138,7 @@ public sealed record LineMerge(IReadOnlyList<MergePart> Parts)
             {
                 DiffSpanKind.Deleted => (span.Length, -span.Length),
                 DiffSpanKind.Inserted => (0, span.Length),
-                _ => (0, 0), // equal: no change
+                DiffSpanKind.Equal => (0, 0), // no change
             };
             if (growth == 0)
             {

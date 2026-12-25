@@ -54,7 +54,7 @@ public sealed record ToastSettingReading(ToastSetting Setting, int? HResult = nu
             // Seen on Windows 11: right after the keys are written the setting reads ERROR_NOT_FOUND until the first toast
             // has shown, and Enabled from then on.
             "Windows lists DevOpsDeck once its first notification has shown: send a test notification to check. If this stays after one, the log says why.",
-        _ => $"Could not read whether Windows shows DevOpsDeck's notifications (error 0x{HResult ?? 0:X8}).",
+        ToastSetting.Unknown => $"Could not read whether Windows shows DevOpsDeck's notifications (error 0x{HResult ?? 0:X8}).",
     };
 }
 

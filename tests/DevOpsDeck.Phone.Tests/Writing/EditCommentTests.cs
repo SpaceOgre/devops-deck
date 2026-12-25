@@ -476,15 +476,35 @@ public sealed class EditCommentTests
         await Assert.That(phone.App.TakeWords()).IsEqualTo("Saved your comment on 4101.");
     }
 
+    /// <summary>A yes that does not say the text that was sent is not known to be saved: the comment is read, and what was typed stays until then.</summary>
     [Test]
-    public async Task An_answer_with_another_text_is_told()
+    [Arguments("""{"id":205,"text":"Something else","format":"markdown"}""", "Azure DevOps answered with another text than was sent")]
+    [Arguments("""{"id":205}""", "Azure DevOps did not say what it saved")]
+    public async Task A_yes_without_the_text_that_was_sent_is_looked_at(string answer, string why)
     {
-        var wire = new Wire { Answer = _ => Said("""{"id":205,"text":"Something else","format":"markdown"}""") };
-        using var phone = await OpenAsync(wire, _onItem);
-        var page = await PageAsync(phone, _onItem);
-        page.Write(Mine);
-        await page.SendAsync();
-        await Assert.That(phone.App.TakeWords()).IsEqualTo("Saved your comment on 4101. Azure DevOps answered with another text than was sent: read it through.");
+        foreach (var there in new[] { Theirs, Mine })
+        {
+            var wire = new Wire();
+            using var phone = await OpenAsync(wire, _onItem);
+            var page = await PageAsync(phone, _onItem);
+            page.Write(Mine);
+            wire.Answer = _ =>
+            {
+                SaysInstead(wire, _onItem, there);
+                return Said(answer);
+            };
+            await page.SendAsync();
+            await Assert.That(wire.Written).HasSingleItem();
+            if (there == Mine)
+            {
+                await Assert.That(phone.App.TakeWords()).IsEqualTo("Saved your comment on 4101.");
+                continue;
+            }
+
+            await Assert.That(page.Edit!.Stage).IsEqualTo(new EditOvertaken(Theirs, $"{why}, and the comment is now neither the old one nor yours. Your text is still here."));
+            await Assert.That(page.Text).IsEqualTo(Mine);
+            await Assert.That(phone.App.TakeWords()).IsNull();
+        }
     }
 
     /// <summary>What a token gives is learned from an answer to the write itself, never from the reads before it or from somebody else's change.</summary>
@@ -872,7 +892,7 @@ public sealed class EditCommentTests
 
         await Assert.That(page.Edit!.Stage).IsEqualTo(new EditOvertaken(Theirs, restarts
             ? "Your text from before is still here. There was no clear answer when you saved it, so it may have been there before this one."
-            : "Your text is still here. This time nothing was sent. There was no clear answer to an earlier try, which may have arrived."));
+            : "Your text is still here. This time nothing was saved. There was no clear answer to an earlier try, which may have arrived."));
     }
 
     /// <summary>Whatever the comment is by now, a text that is kept can be given up, and nothing is sent for it.</summary>

@@ -82,7 +82,7 @@ public class AttentionBox : ContentControl
         StatusKind.Failed => "Failed",
         StatusKind.Running => "Running",
         StatusKind.Waiting => "Waiting",
-        _ => "Note",
+        StatusKind.Neutral => "Note",
     };
 
     protected override AutomationPeer OnCreateAutomationPeer() => new AttentionBoxAutomationPeer(this);

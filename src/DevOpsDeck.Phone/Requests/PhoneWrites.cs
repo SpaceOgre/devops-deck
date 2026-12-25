@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
@@ -52,9 +53,13 @@ public static partial class PhoneWrites
         // No project is in its address: the client reads which one the work item is in, and sends nothing to another's.
         new(new("WorkItemsClient.UpdateAsync", "PATCH", "_apis/wit/workitems/{n}", "a work item's state, and nothing else of it"),
             "api-version=7.1", AdoHttp.JsonPatchMediaType, new JsonBody(IsStateChange)),
+
+        // The same address, told apart by its query and its body: each takes only its own fields.
+        new(new("WorkItemsClient.EditAsync", "PATCH", "_apis/wit/workitems/{n}", "one long text of a work item that is Markdown already"),
+            "$expand=all&api-version=7.2-preview.3", AdoHttp.JsonPatchMediaType, new JsonBody(IsLongTextChange)),
         new(new("ApprovalsClient.UpdateAsync", "PATCH", "{name}/_apis/pipelines/approvals", "the answer to one approval that waits for the person"),
             "api-version=7.1", "application/json", new JsonBody(IsAnswer)),
-        new(new("WorkItemsClient.UploadAttachmentAsync", "POST", "{name}/_apis/wit/attachments", "an image for a comment on a work item"),
+        new(new("WorkItemsClient.UploadAttachmentAsync", "POST", "{name}/_apis/wit/attachments", "an image for a comment or a long text of a work item"),
             $"fileName={ImageName}&api-version=7.1", AdoHttp.BytesMediaType, new ImageBody()),
     ];
 
@@ -143,12 +148,26 @@ public static partial class PhoneWrites
     private static bool IsStateChange(JsonElement body) =>
         body.ValueKind == JsonValueKind.Array
         && body.GetArrayLength() == 2
-        && IsOperation(body[0], "test", "/rev")
-        && body[0].GetProperty("value") is { ValueKind: JsonValueKind.Number } revision
-        && revision.TryGetInt32(out var number)
-        && number > 0
+        && IsRevisionTest(body[0])
         && IsOperation(body[1], "add", $"/fields/{WorkItem.StateField}")
         && IsText(body[1].GetProperty("value"));
+
+    // Three operations: the revision that was read, one of the long texts, and that this very text is Markdown. Never emptied, and
+    // never another form: Azure DevOps takes no HTML back.
+    private static bool IsLongTextChange(JsonElement body) =>
+        body.ValueKind == JsonValueKind.Array
+        && body.GetArrayLength() == 3
+        && IsRevisionTest(body[0])
+        && WorkItemLongText.Fields.Any(f => IsOperation(body[1], "add", $"/fields/{f.Field}") && IsOperation(body[2], "add", $"/multilineFieldsFormat/{f.Field}"))
+        && IsText(body[1].GetProperty("value"))
+        && body[2].GetProperty("value") is { ValueKind: JsonValueKind.String } format
+        && format.ValueEquals("Markdown");
+
+    private static bool IsRevisionTest(JsonElement operation) =>
+        IsOperation(operation, "test", "/rev")
+        && operation.GetProperty("value") is { ValueKind: JsonValueKind.Number } revision
+        && revision.TryGetInt32(out var number)
+        && number > 0;
 
     // One approval, approved or rejected. Azure DevOps takes several in one request, and has a property that gives an approval to
     // somebody else: neither ever leaves the phone. That it is the one that was shown is the permit's to say.

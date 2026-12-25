@@ -10,7 +10,7 @@ using DevOpsDeck.Phone.WorkItems;
 namespace DevOpsDeck.Phone.Writing;
 
 /// <summary>
-/// A comment being written on a work item or a pull request. Its text is kept with every change (<see cref="KeptTexts"/>), so
+/// A comment being written on a work item or a pull request, or a text there that is changed (<see cref="Edit"/>). Its text is kept with every change (<see cref="KeptTexts"/>), so
 /// closing the screen loses nothing. <see cref="SendAsync"/> is for a tap on the button and nothing else; a comment that is on
 /// its way goes on when the screen is closed.
 /// <para>A chosen person stands in the text as <c>@Name</c> and is sent as <c>@&lt;GUID&gt;</c>. Whom a name means is kept with
@@ -35,7 +35,7 @@ public sealed partial class CommentPage
     private bool _isChanging;
     private bool _isClosed;
 
-    internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, MentionLookup suggested, HeldItems held, IMarkdownImages pictures, Action<CommentPage, SendResult> ended, OwnCommentText? own = null)
+    internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, MentionLookup suggested, HeldItems held, IMarkdownImages pictures, Action<CommentPage, SendResult> ended, IEditedText? there = null)
     {
         (_screen, _workItem, _pullRequest, _texts, _item, _send, _ended) = (screen, workItem, pullRequest, texts, item, send, ended);
         _held = held;
@@ -43,13 +43,13 @@ public sealed partial class CommentPage
         _writing = new TextMentions(new TextWriting(suggested with { Items = held, MostRows = MostRows }, known));
         Mentions = new ChosenMentions(_mentions.Draft, known, held);
         Pictures = new CommentPictures(Images, pictures);
-        if (own is null)
+        if (there is null)
         {
             TakeKept();
         }
         else
         {
-            Edit = new CommentEdit(own, _writing, Images, texts, item);
+            Edit = new CommentEdit(there, _writing, Images, texts, item);
             BoxChanged(string.Empty);
         }
 
@@ -60,6 +60,9 @@ public sealed partial class CommentPage
     }
 
     public event Action? Changed;
+
+    /// <summary>How the text is called.</summary>
+    private (string What, string It, string One) Words => Edit is null ? ("The comment", "the comment", "A comment") : (Edit.Words.What, Edit.Words.It, _screen.Field is null ? "A comment" : "A text");
 
     private MentionSession _mentions => _writing.Session;
 
@@ -393,14 +396,27 @@ public sealed partial class CommentPage
         _ended(this, result);
 
         // Before anything is waited for: from now on an opening is a new one, which nothing here may end.
+        var isAway = _isClosed || _wasLeft && !_isBack;
         var reopening = EndLeaveAsync();
 
         // Not a moment later: an app that is stopped now would say at its next start that this may have been sent.
         await Task.Run(_texts.Flush);
+
+        // Not before: the item's screen may have come back already, and reads all of itself when it is outdated.
+        if (_screen.Field is not null && result.Outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile)
+        {
+            _workItem!.OutdateTexts();
+            if (isAway && result.Outcome != SendOutcome.Sent)
+            {
+                // The item's screen is there already.
+                await _workItem.ReadItemAgainAsync(withNames: true);
+            }
+        }
+
         if (result.Outcome == SendOutcome.Sent)
         {
-            // It is in the list when Azure DevOps says so.
-            await ReadCommentsAsync();
+            // It is on the item's screen when Azure DevOps says so.
+            await (_screen.Field is null ? ReadCommentsAsync() : _workItem!.ReadItemAgainAsync(withNames: true));
         }
 
         await reopening;
@@ -416,7 +432,7 @@ public sealed partial class CommentPage
     }
 
     private SendResult NotStored() =>
-        new(SendOutcome.NotSent, _texts.IsUnreadable ? CannotRead : "The phone could not store the comment, and it does that before it sends one. Try again.");
+        new(SendOutcome.NotSent, _texts.IsUnreadable ? CannotRead : $"The phone could not store {Words.It}, and it does that before it sends one. Try again.");
 
     /// <summary>It is on no screen any more.</summary>
     internal void Close()
@@ -432,7 +448,7 @@ public sealed partial class CommentPage
 
     internal const string IsBusyWords = "Another comment, or a change, is on its way. Try again when it is sent.";
     private const string CannotRead =
-        "The phone stores a comment before it sends it, and cannot read the ones it stored before. Try again. If that never helps, remove them: what you began on other items and did not send is lost, this text stays.";
+        "The phone stores a text before it sends it, and cannot read the ones it stored before. Try again. If that never helps, remove them: what you began on other items and did not send is lost, this text stays.";
 
     private Task<SendResult?> SendOnceAsync(Guid? repository, string text) => IsOnPullRequest
         ? _send.CommentOnPullRequestAsync(repository!.Value, _screen.Id, text)

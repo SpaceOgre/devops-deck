@@ -5,15 +5,19 @@ using System.Text.Json.Nodes;
 namespace DevOpsDeck.Phone.Fixtures;
 
 /// <summary>
-/// The states that were changed in the invented organisation: a change is answered as Azure DevOps answers one, with the next
+/// The states and long texts that were changed in the invented organisation: a change is answered as Azure DevOps answers one, with the next
 /// revision, and only when it tests the one there is; every later read of the work item has it. In memory, and gone with the app.
 /// </summary>
-internal sealed class InventedStates(Func<int, CancellationToken, Task<JsonObject?>> find)
+internal sealed class InventedWorkItems(Func<int, CancellationToken, Task<JsonObject?>> find)
 {
-    private const string State = "System.State";
+    private const string FieldPath = "/fields/";
+    private const string ChangedBy = "System.ChangedBy";
 
     private readonly Lock _gate = new();
-    private readonly Dictionary<int, (int Rev, string State)> _changed = [];
+
+    // By work item: its revision, and the fields that have another value than in the folder.
+    private readonly Dictionary<int, (int Rev, Dictionary<string, JsonNode> Fields)> _changed = [];
+    private readonly HashSet<string> _overtaken = [];
 
     /// <summary>A change of a work item.</summary>
     internal static bool IsChange(HttpRequestMessage request) =>
@@ -37,11 +41,46 @@ internal sealed class InventedStates(Func<int, CancellationToken, Task<JsonObjec
                 return Answer(request, HttpStatusCode.PreconditionFailed, new JsonObject { ["message"] = "The work item has been changed since, invented." });
             }
 
-            _changed[id] = ((int)item["rev"]! + 1, (string)patch[1]!["value"]!);
-            Follow(item);
+            Change(item, ((string)patch[1]!["path"]!)[FieldPath.Length..], patch[1]!["value"]!, new JsonObject { ["displayName"] = "Alex Example", ["id"] = "5a3c1e00-0000-4000-8000-000000000001" });
         }
 
         return Answer(request, HttpStatusCode.OK, item);
+    }
+
+    /// <summary>Somebody changes the text right before the first change of it arrives.</summary>
+    internal async Task OvertakeAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (!IsChange(request))
+        {
+            return;
+        }
+
+        var id = int.Parse(request.RequestUri!.Segments[^1], System.Globalization.CultureInfo.InvariantCulture);
+        var path = (string)JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))![1]!["path"]!;
+        if (path == $"{FieldPath}System.State" || await find(id, cancellationToken) is not { } item)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (_overtaken.Add($"{id}{path}"))
+            {
+                Follow(item);
+                var field = path[FieldPath.Length..];
+                Change(item, field, $"{(string)item["fields"]![field]!}\n\nRounding is settled: **two decimals**, also for JPY.",
+                    new JsonObject { ["displayName"] = "Noor Sample", ["id"] = "5a3c1e00-0000-4000-8000-000000000011" });
+            }
+        }
+    }
+
+    // Under _gate.
+    private void Change(JsonObject item, string field, JsonNode value, JsonObject by)
+    {
+        var fields = _changed.TryGetValue((int)item["id"]!, out var before) ? before.Fields : [];
+        (fields[field], fields[ChangedBy]) = (value.DeepClone(), by);
+        _changed[(int)item["id"]!] = ((int)item["rev"]! + 1, fields);
+        Follow(item);
     }
 
     /// <summary>The answer to a read of work items, with what was changed.</summary>
@@ -78,9 +117,12 @@ internal sealed class InventedStates(Func<int, CancellationToken, Task<JsonObjec
         if (_changed.TryGetValue((int)item["id"]!, out var now))
         {
             item["rev"] = now.Rev;
-            if (item["fields"] is JsonObject fields && fields.ContainsKey(State))
+            foreach (var (name, value) in now.Fields)
             {
-                fields[State] = now.State;
+                if (item["fields"] is JsonObject fields && fields.ContainsKey(name))
+                {
+                    fields[name] = value.DeepClone();
+                }
             }
         }
     }

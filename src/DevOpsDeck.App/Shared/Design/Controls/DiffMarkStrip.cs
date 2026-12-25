@@ -89,7 +89,7 @@ public sealed class DiffMarkStrip : Control
             DiffMarkKind.Removed => (0, lane / 2),
             DiffMarkKind.Added => (lane / 2, lane / 2),
             DiffMarkKind.Thread => (lane, lane),
-            _ => (lane * 2, lane),
+            DiffMarkKind.Word or DiffMarkKind.Find or DiffMarkKind.CurrentFind => (lane * 2, lane),
         };
         return new Rect(x, Math.Min(top, Math.Max(0, Bounds.Height - height)), w, height);
     }
