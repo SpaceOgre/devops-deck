@@ -138,11 +138,12 @@ public static class ReleaseSprints
         ArgumentNullException.ThrowIfNull(dates);
         return sprint.Phase switch
         {
-            null => new ReleaseSprint(dates, ReleasePhase.Running, sprint.DaysLeft, IsOpened: false),
             SprintPhase.Releasing => new ReleaseSprint(dates, ReleasePhase.Releasing, sprint.DaysLeft, IsOpened: false),
             SprintPhase.Test => new ReleaseSprint(dates, ReleasePhase.Test, Left(today, dates.Finish), IsOpened: false),
-            _ when today >= dates.Freeze => new ReleaseSprint(dates, ReleasePhase.Test, Left(today, dates.Finish), IsOpened: false),
-            _ => new ReleaseSprint(dates, ReleasePhase.Development, Left(today, dates.Freeze.AddDays(-1)), IsOpened: false),
+            SprintPhase.Development => today >= dates.Freeze
+                ? new ReleaseSprint(dates, ReleasePhase.Test, Left(today, dates.Finish), IsOpened: false)
+                : new ReleaseSprint(dates, ReleasePhase.Development, Left(today, dates.Freeze.AddDays(-1)), IsOpened: false),
+            null => new ReleaseSprint(dates, ReleasePhase.Running, sprint.DaysLeft, IsOpened: false),
         };
     }
 
@@ -158,7 +159,7 @@ public static class ReleaseSprints
         ReleasePhase.Releasing => 2,
         ReleasePhase.Test => 3,
         ReleasePhase.Development or ReleasePhase.Running => 4,
-        _ => 5,
+        ReleasePhase.Planned => 5,
     };
 }
 
@@ -205,7 +206,7 @@ public sealed record ReleaseSprint(SprintDates Dates, ReleasePhase Phase, int? D
         ReleasePhase.Test => "test",
         ReleasePhase.Development => "development",
         ReleasePhase.Running => null,
-        _ => "planned",
+        ReleasePhase.Planned => "planned",
     };
 
     /// <summary><c>3 days left</c>, <c>last day</c>, or null without days left.</summary>

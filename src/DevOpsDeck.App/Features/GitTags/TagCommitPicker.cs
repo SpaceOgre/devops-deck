@@ -25,7 +25,7 @@ public sealed record TagCommitRow(TagCommit Commit, CommitBuild Build, IReadOnly
         CommitBuildState.Failed => StatusKind.Failed,
         CommitBuildState.Running => StatusKind.Running,
         CommitBuildState.PartlyPassed or CommitBuildState.Cancelled => StatusKind.Waiting,
-        _ => StatusKind.Neutral,
+        CommitBuildState.None or CommitBuildState.NotRead => StatusKind.Neutral,
     };
 
     public string TagsText => string.Join(", ", Tags);
