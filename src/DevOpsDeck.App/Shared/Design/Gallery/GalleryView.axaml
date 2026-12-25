@@ -1284,7 +1284,7 @@
                                          CommentText="Not before the freeze ends." />
                     </StackPanel>
                     <TextBlock Classes="small muted" TextWrapping="Wrap"
-                               Text="With a form (Form set, a two-phase action: Deploy, Redeploy): the choices, then the dry run's check and its answer. Confirm enables only once a dry run accepted exactly what would be sent; a refused one sends nothing else. On production Enter never confirms (PrimaryTakesEnter off) and a name may have to be typed exactly (TypedNameLabel)." />
+                               Text="With a form (Form set, a two-phase action: Deploy, Redeploy): the choices, then the dry run's check and its answer. Its button enables only once a dry run accepted exactly what would be sent; a refused one sends nothing else. On production Enter never confirms (PrimaryTakesEnter off) and a name may have to be typed exactly (TypedNameLabel)." />
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.6}">
                         <c:ConfirmDialog Title="Deploy orders-api?"
                                          Description="Queues a run that deploys the version you pick, stage by stage; each stage's checks and approvals still apply."
@@ -1292,7 +1292,7 @@
                                          CancelText="Cancel"
                                          CheckText="Check (dry run)"
                                          CheckPassed="True"
-                                         CheckMessage="Azure DevOps accepted the dry run: it created no run. Confirm now sends it for real.">
+                                         CheckMessage="Azure DevOps accepted the dry run: it created no run. Deploy now sends it for real.">
                             <c:ConfirmDialog.Form>
                                 <StackPanel Spacing="{StaticResource Space.2}">
                                     <TextBlock Classes="small secondary" Text="Mode" />
@@ -1317,7 +1317,7 @@
                                          PrimaryTakesEnter="False"
                                          NoCheckNote="A stage retry has no dry run: Azure DevOps checks it only when it is sent."
                                          TypedNameLabel="Type Prod to confirm"
-                                         ReadyText="Type the environment's name, Prod, exactly to enable Confirm.">
+                                         ReadyText="Type the environment's name, Prod, exactly to enable Roll back.">
                             <c:ConfirmDialog.Form>
                                 <StackPanel Spacing="{StaticResource Space.2}">
                                     <TextBlock Classes="small secondary" Text="Go back to" />

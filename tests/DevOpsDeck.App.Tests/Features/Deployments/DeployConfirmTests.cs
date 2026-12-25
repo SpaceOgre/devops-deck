@@ -479,7 +479,7 @@ public class DeployConfirmTests
         await Assert.That(TypedNames.For(["Prod-EU", "Prod-US", "prod-eu"])).IsEqualTo(new TypedNames("Prod-EU and Prod-US", TypedNames.Several));
         await Assert.That(TypedNames.For(["Prod"])).IsEqualTo(new TypedNames("Prod", "environment"));
         await Assert.That(TypedNames.For([])).IsNull();
-        await Assert.That(TypedNames.Ask(TypedNames.Several, "Prod-EU and Prod-US")).IsEqualTo("Type it exactly as written, Prod-EU and Prod-US, to enable Confirm.");
+        await Assert.That(TypedNames.Ask(TypedNames.Several, "Prod-EU and Prod-US", "Roll back")).IsEqualTo("Type it exactly as written, Prod-EU and Prod-US, to enable Roll back.");
 
         // Demo is a second production environment here: a rerun, a roll back and a deploy that reach both.
         using var fixtures = new DefaultFixtures(profile: p => p with
@@ -499,7 +499,7 @@ public class DeployConfirmTests
         var back = await DeploymentActionsTests.StartAsync<RollBackForm>(test, page, "web/Test", "roll-back");
         await Assert.That(back.Fill("run:9105")).IsTrue();
         await Assert.That((back.RequiredName, back.RequiredNameOf)).IsEqualTo(("Prod and Demo", "environments"));
-        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Type it exactly as written, Prod and Demo, to enable Confirm.");
+        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Type it exactly as written, Prod and Demo, to enable Roll back.");
         pipeline.TypedName = "Prod";
         await Assert.That(pipeline.CanConfirm).IsFalse();
         pipeline.TypedName = "Prod and Demo";

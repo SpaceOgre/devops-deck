@@ -380,8 +380,8 @@ the profile's, and a template parameter the profile does not name is never sent.
   ("Azure DevOps may run the stages after it again: Deploy to Prod (web · Prod, production) and …"), and when one of them
   deploys to production the dialog has the production rules with that environment's name (`RollBackForm.Later`).
 - **The dry run**: Deploy and Redeploy run Runs - Run Pipeline with `previewRun: true` and exactly the body
-  Confirm would send (`PipelinesClient.PreviewRunAsync`), from the dialog's **Check (dry run)**. Confirm enables only once
-  it accepted exactly what Confirm would send; any change of choice after it disables Confirm again ("The choices changed since the dry
+  the dialog's button would send (`PipelinesClient.PreviewRunAsync`), from the dialog's **Check (dry run)**. It enables only once
+  it accepted exactly what it would send; any change of choice after it disables it again ("The choices changed since the dry
   run: check again …"); a refused one shows Azure DevOps's safe message ("Azure DevOps refused the dry run; nothing else
   was sent. …") and nothing else is sent.
 - **Production** (`ConnectionProfile.IsProduction`): a dialog is production when an environment it deploys

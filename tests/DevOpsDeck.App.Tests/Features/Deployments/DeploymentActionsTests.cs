@@ -82,9 +82,11 @@ public class DeploymentActionsTests
         // What the mode sends beyond the parts and the pipeline's defaults is said in words.
         await Assert.That(form.Facts.Single(f => f.StartsWith("Parameters sent: ", StringComparison.Ordinal))).Contains("environment = Release");
 
-        // No dry run yet: Confirm is off, and nothing can be sent round it.
+        await Assert.That(form.Facts.Single(f => f.StartsWith("Approvals: ", StringComparison.Ordinal))).StartsWith("Approvals: Test and Prod ask for one now");
+
+        // No dry run yet: the button is off, and nothing can be sent round it.
         await Assert.That(pipeline.CanConfirm).IsFalse();
-        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Check (dry run) first: Confirm enables once Azure DevOps accepts exactly these choices.");
+        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Check (dry run) first: Deploy enables once Azure DevOps accepts exactly these choices.");
         await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionFailedException>();
         await Assert.That(Sent(fixtures).Count).IsEqualTo(0);
 
@@ -97,7 +99,7 @@ public class DeploymentActionsTests
         form.Parts.Single(p => p.Part.Parameter == "deployWeb").IsOn = false;
         await Assert.That(form.State).IsEqualTo(DryRunState.Changed);
         await Assert.That(pipeline.CanConfirm).IsFalse();
-        await Assert.That(pipeline.PendingReadyText).IsEqualTo("The choices changed since the dry run: check again before Confirm enables.");
+        await Assert.That(pipeline.PendingReadyText).IsEqualTo("The choices changed since the dry run: check again before Deploy enables.");
         await CheckAsync(form);
         await Assert.That(pipeline.CanConfirm).IsTrue();
 
@@ -191,7 +193,7 @@ public class DeploymentActionsTests
         await Assert.That(pipeline.TypedNameLabel).IsEqualTo("Type Prod to confirm");
         await CheckAsync(form);
         await Assert.That(pipeline.CanConfirm).IsFalse();
-        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Type the environment's name, Prod, exactly to enable Confirm.");
+        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Type the environment's name, Prod, exactly to enable Deploy.");
         foreach (var wrong in new[] { "prod", "PROD", "Pro", "Prod!", "P rod" })
         {
             pipeline.TypedName = wrong;
