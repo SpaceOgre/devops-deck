@@ -2,7 +2,7 @@
 
 How an image is added to a comment, a description or acceptance criteria on the desktop: from paste, drop or a file to the
 address in the text. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. How images that are already in a text
-are shown is in [Markdown](markdown.md#markdown).
+are shown is in [Markdown](markdown.md#markdown). The phone adds them to a comment on a work item: [its own part](android-writing.md#images).
 
 ## What must stay true
 

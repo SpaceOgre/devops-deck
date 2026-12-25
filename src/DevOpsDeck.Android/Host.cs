@@ -38,6 +38,7 @@ internal static class Host
     {
         Moment = PhoneState.Now,
         HasScreenLock = HasScreenLock,
+        MakeSmaller = PhotoScaler.Run,
         Keys = _keys,
         Invented = (Invented.Connection, InventedAzureDevOps.Token),
     });
@@ -62,6 +63,6 @@ internal static class Host
             notRead.Count == 0 ? "Every file could be read." : "Not readable: " + string.Join(", ", notRead));
     }
 #else
-    private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, TimeProvider.System, PhoneSession.Network, Version) { Moment = PhoneState.Now, HasScreenLock = HasScreenLock, Keys = _keys });
+    private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, TimeProvider.System, PhoneSession.Network, Version) { Moment = PhoneState.Now, HasScreenLock = HasScreenLock, MakeSmaller = PhotoScaler.Run, Keys = _keys });
 #endif
 }

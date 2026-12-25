@@ -95,6 +95,8 @@ public sealed class InventedAzureDevOps : IDisposable
 
     private InventedComments Comments { get; }
 
+    private InventedImages Images { get; } = new();
+
     private InventedStates States { get; }
 
     private InventedApprovals Approvals { get; }
@@ -221,7 +223,11 @@ public sealed class InventedAzureDevOps : IDisposable
         }
 
         private async Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            InventedComments.IsNew(request)
+            InventedImages.IsNew(request)
+                ? await TakeImageAsync(request, cancellationToken)
+                : invented.Images.Find(request) is { } image
+                ? image
+                : InventedComments.IsNew(request)
                 ? await invented.Comments.TakeAsync(request, cancellationToken)
                 : InventedStates.IsChange(request)
                 ? await invented.States.TakeAsync(request, cancellationToken)
@@ -230,7 +236,18 @@ public sealed class InventedAzureDevOps : IDisposable
                 : await invented.Approvals.WithAnswersAsync(request, await invented.States.WithChangedAsync(
                     request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken), cancellationToken);
 
-        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedStates.IsChange(request) || InventedApprovals.IsAnswer(request);
+        private async Task<HttpResponseMessage> TakeImageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var answer = await base.SendAsync(request, cancellationToken);
+            if (answer.IsSuccessStatusCode)
+            {
+                await invented.Images.TakeAsync(request, cancellationToken);
+            }
+
+            return answer;
+        }
+
+        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedImages.IsNew(request) || InventedStates.IsChange(request) || InventedApprovals.IsAnswer(request);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 

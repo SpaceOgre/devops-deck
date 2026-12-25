@@ -164,7 +164,7 @@ public static class ImageMetadata
             {
                 orientation = Math.Max(orientation, OrientationOf(data[6..]));
             }
-            else if (marker is not ((>= 0xE0 and <= 0xEF) or 0xFE)
+            else if (marker is (>= 0xC0 and <= 0xCF and not 0xC8) or (>= 0xDA and <= 0xDD)
                 || (marker == 0xE2 && data.StartsWith("ICC_PROFILE\0"u8))
                 || (marker == 0xEE && data.StartsWith("Adobe"u8)))
             {
