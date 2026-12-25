@@ -96,6 +96,17 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
         }
     }
 
+    /// <summary>The person chose whether the source branch is deleted, where the pull request does not say; not any more once it is confirmed.</summary>
+    public void ChooseBranch(AutoCompleteQuestion question, bool isDeleted)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        if (Asking == question && !IsBusy && question.AsksBranch)
+        {
+            question.DeletesBranch = isDeleted;
+            RaiseChanged();
+        }
+    }
+
     internal override string DoneWords(AutoCompleteQuestion question) => question.Change switch
     {
         AutoCompleteChange.Set => AutoCompleteRules.DoneSet(question.PullRequest.Id, question.Options.MergeStrategy!.Value),
@@ -189,7 +200,8 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
         var strategy = question.Options.MergeStrategy!.Value;
         return !MergeStrategyRules.Allowed(now.MergePolicy).Contains(strategy) ? NotSet(now, $"{now.TargetBranch} does not allow this way to merge any more: {MergeStrategyRules.Describe(strategy)}.")
             : now.MergePolicy != shown.MergePolicy ? NotSet(now, $"{now.TargetBranch} allows other ways to merge now.")
-            : AutoCompleteQuestion.TextOf(AutoCompleteRules.OptionsOf(now, AutoCompleteDefaults.Default)) != AutoCompleteQuestion.TextOf(AutoCompleteRules.OptionsOf(shown, AutoCompleteDefaults.Default))
+            // Also when it now says just what the app would have: the person may have chosen otherwise.
+            : now.Completion is null != shown.Completion is null || AutoCompleteQuestion.TextOf(AutoCompleteRules.OptionsOf(now, AutoCompleteDefaults.Default)) != AutoCompleteQuestion.TextOf(AutoCompleteRules.OptionsOf(shown, AutoCompleteDefaults.Default))
                 ? NotSet(now, "How it is merged, or what happens after that, was changed meanwhile.")
             : read.Wait is AutoCompleteWait.AtOnce && question.Wait is not AutoCompleteWait.AtOnce ? NotSet(now, "Nothing holds it any more, so this would merge it at once.")
             : read.Wait is AutoCompleteWait.NotKnown && question.Wait is AutoCompleteWait.Open ? NotSet(now, "It is not certain any more that something holds it, so this could merge it at once.")

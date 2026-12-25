@@ -108,6 +108,18 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
     /// <summary>Why it is asked, or null.</summary>
     public string? WhyAsked { get; private init; }
 
+    /// <summary>
+    /// Whether the person says what becomes of the source branch: only where the pull request has no completion options. Options without a
+    /// value for the branch do say: Azure DevOps leaves out what is false, so they keep it.
+    /// </summary>
+    public bool AsksBranch => Change == AutoCompleteChange.Set && PullRequest.Completion is null;
+
+    /// <summary>Whether the source branch is deleted, where <see cref="AsksBranch"/>; at first the app's usual choice.</summary>
+    public bool DeletesBranch { get; internal set; } = AutoCompleteDefaults.Default.DeleteSourceBranch;
+
+    /// <summary>What the switch for it does, the same in both positions: nothing under it moves.</summary>
+    public string BranchWords => $"On deletes {PullRequest.SourceBranch} after the merge, off keeps it";
+
     /// <summary>That it merges at once, or that this is not certain; null when something is open.</summary>
     public VoteNote? Merges => Wait switch
     {
@@ -126,7 +138,7 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
                 return [];
             }
 
-            var options = AutoCompleteRules.OptionsOf(PullRequest, AutoCompleteDefaults.Default);
+            var options = AutoCompleteRules.OptionsOf(PullRequest, Defaults);
             List<AutoCompleteFact> facts = [];
             if (Decided is { } decided)
             {
@@ -135,9 +147,10 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
 
             facts.Add(new("Then",
             [
-                AutoCompleteRules.BranchAfter(PullRequest, options),
+                // The switch says it where there is one.
+                .. AsksBranch ? (IEnumerable<string>)[] : [AutoCompleteRules.BranchAfter(PullRequest, options)],
                 WordText.Capital(AutoCompleteRules.WorkItemsAfter(options)),
-                .. PullRequest.Completion is null ? ["The pull request does not say, so this is the app's usual choice."] : AutoCompleteRules.Kept(options),
+                .. AsksBranch ? ["The pull request does not say, so this is the app's usual choice."] : AutoCompleteRules.Kept(options),
             ]));
             if (MergeQueueNote.OnSet(_queue, PullRequest).Trim() is { Length: > 0 } joins)
             {
@@ -163,7 +176,10 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
 
     /// <summary>What is sent as the completion options. Only with a <see cref="Strategy"/>.</summary>
     internal GitPullRequestCompletionOptions Options =>
-        AutoCompleteRules.Options(PullRequest, Strategy ?? throw new InvalidOperationException("No way to merge is chosen."), AutoCompleteDefaults.Default);
+        AutoCompleteRules.Options(PullRequest, Strategy ?? throw new InvalidOperationException("No way to merge is chosen."), Defaults);
+
+    // Only what the pull request does not say is taken from these.
+    private AutoCompleteDefaults Defaults => AutoCompleteDefaults.Default with { DeleteSourceBranch = DeletesBranch };
 
     private MergeStrategyChoice? Decided { get; init; }
 

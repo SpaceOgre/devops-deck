@@ -176,7 +176,7 @@ public sealed class AutoCompleteTests
         var question = await AskAsync(phone, Undecided, AutoCompleteChange.Set);
         await Assert.That((question.IsReady, question.Ways.Count, question.WhyAsked is not null)).IsEqualTo((false, ways, true));
         await Assert.That(question.Facts.Select(f => f.Name)).IsEquivalentTo(["Then", "Waits for"]);
-        await Assert.That(question.Facts[0].Lines).IsEquivalentTo([$"{question.PullRequest.SourceBranch} is deleted", "Linked work items are left as they are", "The pull request does not say, so this is the app's usual choice."]);
+        await Assert.That(question.Facts[0].Lines).IsEquivalentTo(["Linked work items are left as they are", "The pull request does not say, so this is the app's usual choice."]);
         var asked = 0;
         await ConfirmAsync(phone, _ =>
         {
@@ -194,6 +194,91 @@ public sealed class AutoCompleteTests
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).HasSingleItem();
         await Assert.That(wire.Written[0]).EndsWith($$$"""{"autoCompleteSetBy":{"id":"{{{Me}}}"},"completionOptions":{"mergeStrategy":"rebaseMerge","deleteSourceBranch":true,"transitionWorkItems":false}}""");
+    }
+
+    /// <summary>The pull request does not say what becomes of its branch: the person does, and what the switch shows at the yes is what is sent.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task The_branch_is_deleted_or_kept_as_chosen(bool isDeleted)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, Undecided);
+        var question = await AskAsync(phone, Undecided, AutoCompleteChange.Set);
+        await Assert.That((question.AsksBranch, question.DeletesBranch)).IsEqualTo((true, true));
+        await Assert.That(question.BranchWords).IsEqualTo($"On deletes {question.PullRequest.SourceBranch} after the merge, off keeps it");
+        var facts = question.Facts.SelectMany(f => f.Lines).ToList();
+        Auto(phone).Choose(question, question.Ways.Single(w => w.Strategy == PullRequestMergeStrategy.Squash));
+        Auto(phone).ChooseBranch(question, false);
+        await Assert.That(question.DeletesBranch).IsFalse();
+        Auto(phone).ChooseBranch(question, isDeleted);
+
+        // No line beside the switch speaks of the branch, in either position.
+        await Assert.That(question.Facts.SelectMany(f => f.Lines)).IsEquivalentTo(facts);
+        await Assert.That(facts.Where(l => l.Contains(question.PullRequest.SourceBranch, StringComparison.Ordinal))).IsEmpty();
+        await ConfirmAsync(phone, asked =>
+        {
+            // After the yes nothing changes it.
+            Auto(phone).ChooseBranch(asked, !isDeleted);
+            return Task.FromResult(true);
+        });
+        await Assert.That(question.DeletesBranch).IsEqualTo(isDeleted);
+        await Assert.That(wire.Written).HasSingleItem();
+        await Assert.That(wire.Written[0]).EndsWith($$$"""{"autoCompleteSetBy":{"id":"{{{Me}}}"},"completionOptions":{"mergeStrategy":"squash","deleteSourceBranch":{{{(isDeleted ? "true" : "false")}}},"transitionWorkItems":false}}""");
+    }
+
+    /// <summary>
+    /// The pull request says it itself: shown, not asked, and its own is sent. Options without the value keep the branch, as Azure DevOps leaves out what is false.
+    /// </summary>
+    [Test]
+    [Arguments("as it is", "is deleted", ",\"deleteSourceBranch\":true")]
+    [Arguments("keeps the branch", "is kept", ",\"deleteSourceBranch\":false")]
+    [Arguments("no word of the branch", "is kept", "")]
+    public async Task What_the_pull_request_says_of_its_branch_is_not_asked(string what, string words, string sent)
+    {
+        var wire = new Wire();
+        if (what != "as it is")
+        {
+            Change(wire, what);
+        }
+
+        using var phone = await OpenAsync(wire, Own, Pretend.NoAutoComplete);
+        var question = await AskAsync(phone, Own, AutoCompleteChange.Set);
+        Auto(phone).ChooseBranch(question, !question.DeletesBranch);
+        await Assert.That((question.AsksBranch, question.DeletesBranch)).IsEqualTo((false, true));
+        await Assert.That(question.Facts.Single(f => f.Name == "Then").Lines[0]).IsEqualTo($"feature/export-retry {words}");
+        await ConfirmAsync(phone);
+        await Assert.That(wire.Written).IsEquivalentTo([Sent(Own, SetBody.Replace(",\"deleteSourceBranch\":true", sent, StringComparison.Ordinal))]);
+    }
+
+    /// <summary>It says it since it was asked, and just what the app would have: the choice does not go over it. Asked anew, nothing is remembered.</summary>
+    [Test]
+    public async Task A_choice_does_not_go_over_what_the_pull_request_says_since()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, Undecided);
+        var question = await AskAsync(phone, Undecided, AutoCompleteChange.Set);
+        Auto(phone).Choose(question, question.Ways.Single(w => w.Strategy == PullRequestMergeStrategy.Squash));
+        Auto(phone).ChooseBranch(question, false);
+        wire.Rewrite = (path, body) =>
+        {
+            if (!path.Contains($"/pullrequests/{Undecided}?", StringComparison.OrdinalIgnoreCase))
+            {
+                return body;
+            }
+
+            var pr = JsonNode.Parse(body)!.AsObject();
+            pr["completionOptions"] = new JsonObject { ["deleteSourceBranch"] = true, ["transitionWorkItems"] = false };
+            return pr.ToJsonString();
+        };
+        await ConfirmAsync(phone);
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(((StoppedWriteSheet)phone.App.Navigation.Top).Stop.Text).IsEqualTo("How it is merged, or what happens after that, was changed meanwhile.");
+        phone.App.Back();
+        wire.Rewrite = null;
+        await Page(phone, Undecided).RefreshAsync();
+        question = await AskAsync(phone, Undecided, AutoCompleteChange.Set);
+        await Assert.That((question.AsksBranch, question.DeletesBranch)).IsEqualTo((true, true));
     }
 
     /// <summary>Nothing is open: that it merges at once is said when it is certain, else that it can.</summary>
@@ -644,6 +729,9 @@ public sealed class AutoCompleteTests
                 break;
             case "keeps the branch":
                 pr["completionOptions"]!["deleteSourceBranch"] = false;
+                break;
+            case "no word of the branch":
+                pr["completionOptions"]!.AsObject().Remove("deleteSourceBranch");
                 break;
             case "another strategy":
                 pr["completionOptions"]!["mergeStrategy"] = "rebase";

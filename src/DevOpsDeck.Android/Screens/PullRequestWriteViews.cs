@@ -175,6 +175,7 @@ internal sealed class AutoCompleteAskView : PullRequestAskView<AutoCompleteQuest
 {
     private readonly PullRequestAutoComplete _autoComplete;
     private readonly StackPanel _ways = new();
+    private readonly StackPanel _branch = new();
 
     internal AutoCompleteAskView(Shell shell, PullRequestAutoComplete autoComplete, AutoCompleteQuestion question)
         : base(shell, autoComplete, question)
@@ -183,18 +184,32 @@ internal sealed class AutoCompleteAskView : PullRequestAskView<AutoCompleteQuest
         AddWords(question.Words);
         AddNote(question.Merges);
         Rows.Children.Add(_ways);
-        Rows.Children.AddRange(question.Facts.Select(f => new Border
+        foreach (var fact in question.Facts)
+        {
+            var isUnderSwitch = question.AsksBranch && fact.Name == "Then";
+            if (isUnderSwitch)
+            {
+                // The switch has a line under it, and the ways to merge one under them.
+                Rows.Children.Add(question.Ways.Count > 0 ? _branch : new Border { Child = _branch, BorderThickness = new Avalonia.Thickness(0, 1, 0, 0) }.Token(Border.BorderBrushProperty, "Border.Subtle"));
+            }
+
+            Rows.Children.Add(FactOf(fact, hasLine: !isUnderSwitch));
+        }
+
+        Draw();
+    }
+
+    internal override bool IsOf(Screen screen) => screen is AutoCompleteAskSheet { Question: var question } && question == Question;
+
+    private static Border FactOf(AutoCompleteFact f, bool hasLine) =>
+        new Border
         {
             // The name over the value in all of them: side by side only the short ones would fit.
             Child = Ui.Column(Sizes.SmallGap, [Ui.Small(f.Name, "Text.Secondary"), .. f.Lines.Select((line, i) => Ui.Text(line, bold: i == 0 && (f.Lines.Count == 1 || f.Name == "Merge")))]),
             Margin = new Avalonia.Thickness(Sizes.Edge, 0),
             Padding = new Avalonia.Thickness(0, Sizes.IconGap),
-            BorderThickness = new Avalonia.Thickness(0, 1, 0, 0),
-        }.Token(Border.BorderBrushProperty, "Border.Subtle")));
-        Draw();
-    }
-
-    internal override bool IsOf(Screen screen) => screen is AutoCompleteAskSheet { Question: var question } && question == Question;
+            BorderThickness = new Avalonia.Thickness(0, hasLine ? 1 : 0, 0, 0),
+        }.Token(Border.BorderBrushProperty, "Border.Subtle");
 
     protected override void Draw()
     {
@@ -211,6 +226,12 @@ internal sealed class AutoCompleteAskView : PullRequestAskView<AutoCompleteQuest
                 choice.Children.AddRange(Question.Ways.Select(w => Choice(w.Name, w.Meaning, w == Question.Chosen, () => _autoComplete.Choose(Question, w))));
                 return choice;
             })]);
+        }
+
+        if (Question.AsksBranch)
+        {
+            Fill(_branch, [Part("branch", [Question.DeletesBranch], () =>
+                Ui.Switch("Delete the source branch", Question.BranchWords, Question.DeletesBranch, () => _autoComplete.ChooseBranch(Question, !Question.DeletesBranch)))]);
         }
 
         base.Draw();
