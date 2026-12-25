@@ -49,6 +49,7 @@
                     BorderThickness="{StaticResource Edge.Right}">
                 <DockPanel>
                     <c:PageToolbar DockPanel.Dock="Top" Title="Wiki" Status="{Binding Board.Status}" RefreshCommand="{Binding Board.RefreshCommand}" />
+                    <c:ProjectRow DockPanel.Dock="Top" Choices="{Binding Panes.Projects.Choices}" />
                     <Border DockPanel.Dock="Top"
                             Padding="{StaticResource Inset.Panel}"
                             BorderBrush="{DynamicResource Border.Subtle}"

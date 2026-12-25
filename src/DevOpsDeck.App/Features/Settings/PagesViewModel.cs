@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
@@ -92,7 +93,7 @@ public sealed partial class PagesViewModel : ObservableObject
     public void Read()
     {
         var settings = _services.Settings.Current;
-        var connection = _services.Connection.Primary;
+        IReadOnlyList<ActiveConnection> projects = _services.Connection.Projects;
         _reading = true;
         try
         {
@@ -105,11 +106,14 @@ public sealed partial class PagesViewModel : ObservableObject
             foreach (var row in Pages)
             {
                 var page = _registry.FindPage(row.Key)!;
-                var available = page.AvailableFor(connection);
-                row.IsAvailable = available;
+                List<ActiveConnection> having = [.. projects.Where(page.AvailableFor)];
+                var needs = page.Needs ?? "something this connection does not have";
+                row.IsAvailable = projects.Count == 0 ? page.AvailableFor(null) : having.Count > 0;
                 row.IsOn = page.SwitchedOnIn(settings);
-                row.Note = available ? null : $"Needs {page.Needs ?? "something this connection does not have"}.";
-                ReadAccess(row, AccessSettings.PageKey(page.Key), page.Area);
+                row.Note = !row.IsAvailable ? $"Needs {needs}."
+                    : having.Count < projects.Count ? $"Not in {WordText.Join([.. projects.Except(having).Select(p => p.Project)])}: needs {needs}."
+                    : null;
+                ReadAccess(row, AccessSettings.PageKey(page.Key), page.Area, having);
             }
 
             Sync(Blocks, HomeBlocks.Ordered(settings.PageOptions), key =>
@@ -127,20 +131,19 @@ public sealed partial class PagesViewModel : ObservableObject
                 row.IsAvailable = true;
                 row.IsOn = !settings.PageOptions.IsBlockOff(row.Key);
                 row.Note = null;
-                ReadAccess(row, AccessSettings.BlockKey(row.Key), HomeBlocks.All.First(b => b.Key == row.Key).Area);
+                ReadAccess(row, AccessSettings.BlockKey(row.Key), HomeBlocks.All.First(b => b.Key == row.Key).Area, projects);
                 if (row.HasRunDays)
                 {
                     row.SelectedRunDays = row.RunDayChoices.First(c => c.Days == settings.PipelineRunOptions.FailedDays);
                 }
             }
 
-            var projects = _services.Connection.Projects;
             var refused = projects.Select(p => (p.Project, Access.Of(p).Areas)).Where(p => p.Areas.Count > 0).ToList();
             HasRefusals = refused.Count > 0;
             RefusedText = HasRefusals
                 ? $"Azure DevOps refused to show {WordText.Join([.. refused.Select(p => WordText.Join([.. p.Areas.Select(a => a.Refused)]) + (projects.Count > 1 ? $" in {p.Project}" : string.Empty))])}. It is asked again at each start, so new access shows by itself."
                 : string.Empty;
-            var choices = _registry.AvailablePages(connection).Where(p => p.IsListed).Select(p => new StartChoice(p.Key, p.Title)).ToList();
+            var choices = _registry.OrderedPages().Where(p => p.IsListed && _registry.IsAvailableIn(p, _services.Shown.Connection, projects)).Select(p => new StartChoice(p.Key, p.Title)).ToList();
             if (!choices.SequenceEqual(StartChoices))
             {
                 StartChoices.Clear();
@@ -153,8 +156,10 @@ public sealed partial class PagesViewModel : ObservableObject
                 OnPropertyChanged(nameof(StartNote));
             }
 
-            var start = _registry.StartPage(connection);
-            SelectedStart = StartChoices.FirstOrDefault(c => c.Key == start);
+            // The page chosen, also while the project shown does not have it.
+            var start = _registry.StartPage(_services.Shown.Connection);
+            SelectedStart = StartChoices.FirstOrDefault(c => string.Equals(c.Key, settings.PageOptions.Start, StringComparison.OrdinalIgnoreCase))
+                ?? StartChoices.FirstOrDefault(c => c.Key == start);
 
             // The drop-down forgets its selection while its items change: announce it again.
             OnPropertyChanged(nameof(SelectedStart));
@@ -165,18 +170,30 @@ public sealed partial class PagesViewModel : ObservableObject
         }
     }
 
-    // Says why a row the user has on is left out, or that it shows although it is refused. The switch stays the user's own.
-    private void ReadAccess(PlaceRow row, string place, AccessArea? area)
+    // Says why a row the user has on is left out, or that it shows although it is refused, and in which of several projects.
+    // The switch stays the user's own. The button is for every project that refuses it.
+    private void ReadAccess(PlaceRow row, string place, AccessArea? area, IReadOnlyList<ActiveConnection> having)
     {
-        var known = Access.Current;
-        var refusedAt = row is { IsAvailable: true, IsOn: true } ? known.RefusedAt(area) : null;
-        row.IsLeftOut = refusedAt is not null && !known.IsShownAnyway(place);
-        row.IsShownAnyway = refusedAt is not null && known.IsShownAnyway(place);
-        row.ShowAnyway = shown => Access.ShowAnyway(place, shown);
-        if (refusedAt is { } at)
+        var refused = !row.IsOn ? [] : having.Select(p => (Project: p, At: Access.Of(p).RefusedAt(area))).Where(p => p.At is not null).ToList();
+        var leftOut = refused.Where(p => !Access.Of(p.Project).IsShownAnyway(place)).ToList();
+        row.IsLeftOut = leftOut.Count > 0;
+        row.IsShownAnyway = refused.Count > 0 && leftOut.Count == 0;
+        row.HasSwitch = leftOut.Count == 0 || leftOut.Count < having.Count;
+        row.ShowAnyway = shown =>
         {
-            var refused = $"Azure DevOps refused to show {area!.Refused} ({Access.TimeOf(at)})";
-            row.Note = row.IsLeftOut ? $"Left out: {refused}" : $"Shown anyway: {refused}";
+            foreach (var (project, _) in refused)
+            {
+                Access.ShowAnyway(project.Key, place, shown);
+            }
+        };
+
+        var told = row.IsLeftOut ? leftOut : refused;
+        if (told.Count > 0)
+        {
+            var where = _services.Connection.Projects.Count > 1 ? $" in {WordText.Join([.. told.Select(p => p.Project.Project)])}" : string.Empty;
+            var why = $"Azure DevOps refused to show {area!.Refused}{where} ({Access.TimeOf(told.Max(p => p.At!.Value))})";
+            var missing = row.Note is { } note ? $"{note} " : string.Empty;
+            row.Note = missing + (row.IsLeftOut ? $"Left out: {why}" : $"Shown anyway: {why}");
         }
     }
 
@@ -378,7 +395,11 @@ public sealed partial class PlaceRow : ObservableObject
 
     public bool HasNote => Note is not null;
 
-    /// <summary>On, and left out all the same: Azure DevOps refused it. "Show anyway" stands where the switch does.</summary>
+    /// <summary>Whether the switch shows: not for what is left out in every project, where "Show anyway" stands.</summary>
+    [ObservableProperty]
+    public partial bool HasSwitch { get; set; } = true;
+
+    /// <summary>On, and left out all the same in at least one project: Azure DevOps refused it there. "Show anyway" shows.</summary>
     [ObservableProperty]
     public partial bool IsLeftOut { get; set; }
 

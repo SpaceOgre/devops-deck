@@ -32,6 +32,10 @@ public static class WorkItemPeek
 
         var row = new WorkItemRowViewModel(id, connection.ItemProject);
         row.UpdateAlone(item, type, services.Time.GetUtcNow(), null, null, null);
-        return new ItemPeek(row.Name, row.Title, row.IconKey, row.TypeColour, row.State, row.StateStatus, OpenWorkItemInBrowser.Url(connection, item));
+        return new ItemPeek(row.Name, row.Title, row.IconKey, row.TypeColour, row.State, row.StateStatus, OpenWorkItemInBrowser.Url(connection, item))
+        {
+            // A work item is read by its number alone, which is the organisation's.
+            OtherProject = WorkItemRules.OtherProjectOf(item, connection.Project),
+        };
     }
 }

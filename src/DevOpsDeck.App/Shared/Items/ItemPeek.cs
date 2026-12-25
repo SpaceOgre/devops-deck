@@ -21,4 +21,8 @@ public sealed record ItemPeek(
     HexColour? IconColour,
     string? State,
     StatusKind Status,
-    Uri? WebUrl);
+    Uri? WebUrl)
+{
+    /// <summary>The name of the project it is in when that is not the one it was read in; else null.</summary>
+    public string? OtherProject { get; init; }
+}

@@ -47,6 +47,9 @@ public sealed class ReleasesViewModel : ObservableObject, IPageLifecycle, IRefre
 
     public PaneFocus Panes { get; }
 
+    /// <inheritdoc />
+    public ProjectSwitch? Projects => Panes.Projects;
+
     /// <summary>What the keys act on: the selected version (<c>v2.8.0</c>), or null.</summary>
     public string? SubjectName => Board.Detail.Selected?.Name;
 

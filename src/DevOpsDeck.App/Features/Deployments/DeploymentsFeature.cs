@@ -25,9 +25,9 @@ public static class DeploymentsFeature
     /// page anyway: nothing holds <see cref="DeploymentLists"/> then, on any page.
     /// </summary>
     /// <param name="settings">The settings.</param>
-    /// <param name="project">The project; the first when left out.</param>
-    public static bool IsLeftOut(AppSettings settings, ProjectKey? project = null) =>
-        (project is null ? AccessSettings.Of(settings) : AccessSettings.Of(settings, project)).LeavesOut(AccessSettings.PageKey(PageKey), AccessArea.Runs);
+    /// <param name="project">The project.</param>
+    public static bool IsLeftOut(AppSettings settings, ProjectKey project) =>
+        AccessSettings.Of(settings, project).LeavesOut(AccessSettings.PageKey(PageKey), AccessArea.Runs);
 
     public static void Register(ShellBuilder shell)
     {
@@ -37,9 +37,10 @@ public static class DeploymentsFeature
             "Deployments",
             KindIcons.Deployment,
             RailPlacement.Top,
-            context => new DeploymentsViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
+            context => new DeploymentsViewModel(context.RequireConnection(), context.Services, context.Panes))
         {
             RequiresConnection = true,
+            IsOfOneProject = true,
             ListsKinds = [Pipelines.PipelinesFeature.ApprovalItemKind],
             Area = AccessArea.Runs,
             IsAvailable = IsAvailable,
@@ -59,7 +60,7 @@ public static class DeploymentsFeature
     // On this page only (AddPageCommands), which exists only with deploy targets: the same condition holds.
     private static IEnumerable<PaletteCommand> Commands(FeatureContext context)
     {
-        if (context.Navigator.CurrentPage is not DeploymentsViewModel page || !IsAvailable(context.Services.Connection.Primary))
+        if (context.Navigator.CurrentPage is not DeploymentsViewModel page)
         {
             yield break;
         }

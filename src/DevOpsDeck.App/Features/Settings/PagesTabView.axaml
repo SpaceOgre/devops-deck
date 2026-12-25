@@ -20,7 +20,7 @@
                                     AutomationProperties.Name="{Binding Title, StringFormat='Show {0} anyway'}" />
                             <Button Content="Leave out" Command="{Binding LeaveOutCommand}" IsVisible="{Binding IsShownAnyway}"
                                     AutomationProperties.Name="{Binding Title, StringFormat='Leave out {0}'}" />
-                            <c:Switch IsChecked="{Binding IsOn}" IsEnabled="{Binding IsAvailable}" IsVisible="{Binding !IsLeftOut}"
+                            <c:Switch IsChecked="{Binding IsOn}" IsEnabled="{Binding IsAvailable}" IsVisible="{Binding HasSwitch}"
                                       VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}" />
                         </StackPanel>
                     </c:SettingRow>

@@ -84,6 +84,8 @@ public sealed partial class PhoneApp : IDisposable
         IsLocked = Settings.AskFingerprint;
         Links = new PhoneLinks(this);
         Navigation.Changed += WithdrawQuestion;
+        Checking = new TokenCheckPage(this);
+        Navigation.Changed += Checking.FollowStack;
         _answers = new AnswerSheets(this);
     }
 
@@ -95,6 +97,9 @@ public sealed partial class PhoneApp : IDisposable
     public PhoneSettings Settings { get; private set; }
 
     public Navigation Navigation { get; } = new();
+
+    /// <summary>The check of the stored token.</summary>
+    public TokenCheckPage Checking { get; }
 
     /// <summary>Links from other apps.</summary>
     public PhoneLinks Links { get; }
@@ -218,7 +223,7 @@ public sealed partial class PhoneApp : IDisposable
             return;
         }
 
-        var (token, problem, mayPass) = Token(saved);
+        var (token, problem, mayPass) = StoredToken(saved);
         if (token is not null)
         {
             _waitsForToken = null;
@@ -364,7 +369,7 @@ public sealed partial class PhoneApp : IDisposable
         if (Settings.Connection is { } saved)
         {
             StayConnected();
-            var (token, problem, mayPass) = Token(saved);
+            var (token, problem, mayPass) = StoredToken(saved);
             if (token is null)
             {
                 AskForToken(saved, problem, mayPass);
@@ -374,6 +379,13 @@ public sealed partial class PhoneApp : IDisposable
                 Begin(ConnectFlow.AnotherProject(this, saved, token));
             }
         }
+    }
+
+    /// <summary>Opens the screen of the stored token's check, and checks: the tap on its row in Settings.</summary>
+    public Task CheckTokenAsync()
+    {
+        Navigation.Push(new TokenCheckScreen());
+        return Checking.CheckAsync();
     }
 
     /// <summary>Changes the settings, and what depends on them.</summary>
@@ -424,10 +436,17 @@ public sealed partial class PhoneApp : IDisposable
 
     public void Dispose()
     {
+        _isDisposed = true;
         IsDisconnecting = false;
+        Checking.Leave();
         Connecting?.Dispose();
         Session?.Dispose();
     }
+
+    // How often a session that waits to be opened anew looks whether the writing has ended.
+    private static readonly TimeSpan _looksAgainAfter = TimeSpan.FromMilliseconds(500);
+
+    private bool _isDisposed;
 
     /// <summary>Keeps a checked token and what it is for, and opens the app with them.</summary>
     internal async Task SaveAsync(PhoneConnection connection, string token)
@@ -440,6 +459,10 @@ public sealed partial class PhoneApp : IDisposable
             // From here on a start finds settings, and without a connection in them it removes a token that was left.
             Write(Settings);
         }
+
+        // What was found out about the token goes with it, so the one there was is read before it is replaced.
+        var notes = NotesFor(connection, token);
+        Checking.Leave();
 
         // The token first: a connection without one asks for it. The phone's store has room for one and keeps the one it has
         // until the new one is in its place, so nothing is deleted here, also not for another organisation.
@@ -457,18 +480,47 @@ public sealed partial class PhoneApp : IDisposable
         Texts.KeepOnlyOf(connection.Organisation, connection.UserId);
         Unsure.KeepOnlyOf(connection.Organisation, connection.UserId);
 
-        var settings = Settings with { Connection = connection, LeftUnheard = false };
+        var settings = Settings with { Connection = connection, LeftUnheard = false, AboutToken = notes };
         Write(settings);
         Settings = settings;
         Follow();
         await OpenAsync(connection, token);
     }
 
+    // The same token in the same organisation keeps what its writes showed; what it reads was asked of one project and team.
+    private TokenNotes? NotesFor(PhoneConnection next, string token)
+    {
+        if (Settings.Connection is not { } before || Settings.AboutToken is not { } notes
+            || KeyOf(before.Organisation) != KeyOf(next.Organisation) || StoredToken(before).Token != token)
+        {
+            return null;
+        }
+
+        return before.ProjectId == next.ProjectId && before.TeamId == next.TeamId ? notes : notes with { Check = null };
+    }
+
+    /// <summary>
+    /// Opens the session anew after a check, as a start does, so that what was refused, or waited for, is asked again when it
+    /// is shown. While something is being written it waits until that has ended. Not while the person is connecting.
+    /// </summary>
+    internal async Task AskAgainAsync(PhoneSession session, string token)
+    {
+        while (!_isDisposed && ReferenceEquals(Session, session) && session.IsWriting)
+        {
+            await Task.Delay(_looksAgainAfter, Environment.Time);
+        }
+
+        if (!_isDisposed && ReferenceEquals(Session, session) && Connecting is null && Settings.Connection is { } saved)
+        {
+            await OpenAsync(saved, token);
+        }
+    }
+
     /// <summary>Back from connecting to the connection there is.</summary>
     internal void LeaveConnecting() => Begin(null);
 
     /// <summary>The stored token of a fixture build, which looks for it in the phone's files; null in any other build.</summary>
-    public string? InventedToken => Environment.IsInvented && Settings.Connection is { } saved ? Token(saved).Token : null;
+    public string? InventedToken => Environment.IsInvented && Settings.Connection is { } saved ? StoredToken(saved).Token : null;
 
     // The organisation is part of the key, and the store binds the token to its key: a token cannot be read for another.
     private static string KeyOf(string? organisation) =>
@@ -508,7 +560,7 @@ public sealed partial class PhoneApp : IDisposable
         Begin(flow);
     }
 
-    private (string? Token, string Problem, bool MayPass) Token(PhoneConnection saved)
+    internal (string? Token, string Problem, bool MayPass) StoredToken(PhoneConnection saved)
     {
         try
         {
@@ -529,6 +581,14 @@ public sealed partial class PhoneApp : IDisposable
         Session?.Dispose();
         var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time, Texts, Unsure);
         session.CommentEnded += (page, result) => Ended(session, page, result);
+        session.Send.Ended = (write, outcome) =>
+        {
+            // One of a connection that is gone says nothing about the token of now.
+            if (ReferenceEquals(Session, session))
+            {
+                Checking.Note(write, outcome);
+            }
+        };
         session.States.Asks += move => Ask(session, move);
         session.States.Changed += () => CloseQuestion(session);
         session.States.Ended += (move, result, now) => Ended(session, move, result, now);
@@ -732,7 +792,7 @@ public sealed partial class PhoneApp : IDisposable
             return;
         }
 
-        if (!TeamProfile.TryAccept(name, content, connection, text => Token(connection).Token is { Length: >= 4 } token && text.Contains(token, StringComparison.Ordinal), out var text, out var error))
+        if (!TeamProfile.TryAccept(name, content, connection, text => StoredToken(connection).Token is { Length: >= 4 } token && text.Contains(token, StringComparison.Ordinal), out var text, out var error))
         {
             ProfileRefusal = error;
             return;

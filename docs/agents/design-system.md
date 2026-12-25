@@ -43,7 +43,7 @@ Controls/               shared controls and their themes (Controls.axaml): Glyph
                         up, Move down and Remove; Alt+Up and Alt+Down),
                         CommentBlock (one comment of a discussion: author line over its body, a reply indented on a
                         rule; see "Rules"),
-                        SettingCard + SettingRow, Switch, ChoiceButtons, SideMenu (see "Setting rows"),
+                        SettingCard + SettingRow, Switch, ProjectRow (which project a page shows), ChoiceButtons, SideMenu (see "Setting rows"),
                         PriorityRowPanel (a row line whose parts give way in a stated order: the pull request row),
                         FitSwitch (full or compact form), TagChips (tags, then "+N"),
                         PaneFrame (a pane the keys go to: the focus frame while active), PaneChip (the footer's

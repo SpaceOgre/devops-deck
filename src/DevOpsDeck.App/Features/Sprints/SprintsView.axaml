@@ -32,6 +32,7 @@
                     <c:PageToolbar DockPanel.Dock="Top" Title="Sprints" Views="{Binding Views}"
                                    Status="{Binding Backlog.Status}" RefreshCommand="{Binding Backlog.RefreshCommand}"
                                    IsVisible="{Binding IsBacklogView}" />
+                    <c:ProjectRow DockPanel.Dock="Top" Choices="{Binding Panes.Projects.Choices}" />
 
                     <!-- The scope and the filters. -->
                     <Border DockPanel.Dock="Top"

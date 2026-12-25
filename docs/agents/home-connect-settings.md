@@ -108,7 +108,7 @@ them together, or one:
   Under the rows a `HomeNote` says what a list has to say: it failed, or waits to be read. A group never looks empty while one waits.
 - **A row says its project** with a `ProjectChip`, only with several: first on line 2 of a pull request and a work item;
   approvals and runs have two lines then (`ApprovalProjectRow`, `PipelineRunProjectRow`). It gives way before the title does.
-- **The row of projects** (`HomeProjectChoice`, a `CountPill` each): All, then each project, with how much needs me there
+- **The row of projects** (`ProjectRow` with a `HomeProjectChoice` each; [the other pages](projects.md#the-project-a-page-shows) have it too): All, then each project, with how much needs me there
   (approvals, reviews and failed runs, by kind in the tooltip); "…" until something is read. When a list failed or is refused the
   number is the known one, a sign beside it says that it is not complete, and the tooltip names what is missing of which project. Choosing one hides the others'
   rows, reads nothing away, and is not kept after a restart, nor when a project is added or one is left. A chosen project that shows only what needs me, with only the work items block on, says so with "Show everything". Alt+1 is All, Alt+2 the first project, and so on, with the focus on the list's
@@ -183,7 +183,7 @@ this computer, and leaving. Opening the page sends nothing.
   person's token (by id, or by name for a connection saved without one) says whose it is and needs a second press; the
   stored lists, which are the first person's, are then cleared and read again. The typed token is in the dialog's masked field only, and emptied when it closes. Afterwards what the new token can do is checked by itself.
 - **What it can do**: see below.
-- **Stored on this computer**: **Clear stored lists** (`Features/Settings/ClearCache.cs`, also the palette's "Settings: clear stored lists" while
+- **Stored on this computer**: **Clear stored lists** (`Features/Settings/ClearCache.cs`, of every project, each named, also the palette's "Settings: clear stored lists" while
   connected; `--action clear-cache` shows its dialog), not destructive: the dialog names what goes (this connection's
   stored lists, profile pictures and which runs were hidden) and what stays (the token, the
   connection, the settings), and `Send` is `ConnectionService.ClearCachedDataAsync` with `IAvatarSource.ClearAsync`: it
@@ -206,7 +206,7 @@ this computer, and leaving. Opening the page sends nothing.
 `ProjectsCard`, `ProjectRow`: a row per project with its team, team profile and what a lighter one shows, and a "…" menu.
 
 - **How much is shown**: Everything, or What needs me (`FollowText` has the words, `ConnectionService.SetFollow`). It applies at once. The
-  first project always has everything, since the other pages show it: its second choice is off and the tooltip says why.
+  first project always has everything, as the app starts with it: its second choice is off and the tooltip says why.
 - **Add a project…** (`ChangeProjectPrompt.AskToAddAsync`, `--action project:add`): the dialog of Change with the project, its team
   and how much to show. Off with four projects, with the reason in its tooltip. The notice offers Undo.
 - **The menu**: Change… for the first project; Remove… for another, which [asks first](projects.md#a-link-to-a-project-that-is-not-chosen).

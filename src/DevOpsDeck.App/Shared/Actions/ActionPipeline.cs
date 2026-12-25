@@ -327,7 +327,8 @@ public sealed partial class ActionPipeline : ObservableObject
         }
 
         var era = _undoEra;
-        var run = action.Form?.AskedAsync(() => RunCoreAsync(action, cancellationToken), () => era == _undoEra && RemovedProject.Of(action) is null) ?? Imaging.AskedAsync(action, () => RunCoreAsync(action, cancellationToken));
+        var run = WriteWithoutProject.IsRefused(this, action) ? Task.FromResult(ActionOutcome.NotSent)
+            : action.Form?.AskedAsync(() => RunCoreAsync(action, cancellationToken), () => era == _undoEra && RemovedProject.Of(action) is null) ?? Imaging.AskedAsync(action, () => RunCoreAsync(action, cancellationToken));
         LastRun = run;
         return run;
     }
@@ -805,6 +806,9 @@ public sealed partial class ActionPipeline : ObservableObject
         followUp?.Run();
         LastResult ??= IsBusy ? null : Kept.Notice();
     }
+
+    /// <summary>Whether the app works with several projects: a write then names its own (<see cref="ActionRequest.Connection"/>).</summary>
+    internal Func<bool> HasSeveralProjects { get; set; } = () => false;
 
     /// <summary>What an action started while another is open or being sent says; nothing is sent.</summary>
     public const string FinishTheOpenActionFirst = "Finish the open action first: nothing was sent.";

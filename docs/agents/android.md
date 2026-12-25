@@ -245,6 +245,8 @@ them.
 
 ## The token
 
+Checking the one that is stored, from Settings: [its own guide](android-token-check.md#checking-the-stored-token).
+
 - `TokenStore` (in `DevOpsDeck.Phone`, so the tests run it) keeps the file, `KeystoreKeys` the keys: AES-256 in GCM, made in
   Android's Keystore, which never gives them out. The file `token` in `NoBackupFilesDir` is which key, the IV's length, the
   IV and the encrypted token (`EncryptedFile`). The organisation's address is bound to it (associated data), so it cannot be read for another

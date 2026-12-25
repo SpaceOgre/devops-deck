@@ -393,7 +393,7 @@ public class GitTagFormTests
         shell.OpenPalette();
         shell.Palette.Filter = "New tag";
         var commands = shell.Palette.Items.Where(c => c.Title.StartsWith("New tag", StringComparison.Ordinal)).ToList();
-        await Assert.That(commands.Select(c => c.Title)).IsEquivalentTo(["New tag…", "New tag in Billing Engine…"], CollectionOrdering.Matching);
+        await Assert.That(commands.Select(c => c.Title)).IsEquivalentTo(["New tag in Sample Project…", "New tag in Billing Engine…"], CollectionOrdering.Matching);
 
         var before = projects.SecondCapture.Sent.Count;
         commands[1].Run();

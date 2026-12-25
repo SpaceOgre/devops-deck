@@ -318,7 +318,7 @@ public class SecondProjectItemsTests
         }
 
         await Assert.That(pasted.Ref!.Value.Project).IsEqualTo(setup.Other.ProjectId);
-        await Assert.That((await items.PeekAsync(pasted, CancellationToken.None)).Title).IsNotEmpty();
+        await Assert.That((await items.PeekAsync(pasted, CancellationToken.None)).Peek.Title).IsNotEmpty();
         await Assert.That(items.Open(pasted, inBrowser: false)).IsTrue();
         await Assert.That(setup.Shell.SidePane.Tabs.Single().Tab.Connection).IsSameReferenceAs(setup.Other);
 

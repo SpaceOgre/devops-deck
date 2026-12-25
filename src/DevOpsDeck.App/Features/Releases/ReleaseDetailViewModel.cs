@@ -94,6 +94,9 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
 
     public RowSelection<ReleaseRowViewModel> Selection { get; }
 
+    /// <summary>The project whose versions it shows.</summary>
+    public ActiveConnection Connection => _host.Connection;
+
     public ReleaseRowViewModel? Selected => Selection.Selected;
 
     public bool HasSelection => Selection.HasSelection;

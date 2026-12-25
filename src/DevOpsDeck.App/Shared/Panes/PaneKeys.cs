@@ -121,6 +121,9 @@ public sealed record PaneKeyMap(string? Subject, KeyKind? Kind, IReadOnlyList<Ke
     /// <summary>How many choices of projects the page has (<see cref="IPanePage.ProjectChoices"/>): Alt+1 and up choose one; 0 without.</summary>
     public int ProjectChoices { get; init; }
 
+    /// <summary>A full-page diff covers the page (<see cref="PaneFocus.IsExpanded"/>): the page's project is not chosen under it.</summary>
+    public bool IsExpanded { get; init; }
+
     /// <summary>
     /// A side tab's item has the main area (<see cref="PaneFocus.Main"/>): what going back shows (<c>Sprints</c>). The
     /// subject, kind and kinds are the item's then, and the page's selection is one of the side pane's tabs. Null: the
@@ -229,7 +232,10 @@ public static class PaneKeys
 
         if (ProjectFor(key, modifiers) is var project and not 0)
         {
-            return project <= map.ProjectChoices ? new KeyRoute(KeyRouteKind.ChooseProject, Delta: project) : KeyRoute.None;
+            return project > map.ProjectChoices ? KeyRoute.None
+                : map.IsExpanded ? new KeyRoute(KeyRouteKind.Refused, Notice: $"Alt+{project} chooses the page's project, and a diff has the full page: Z leaves it.")
+                : map.BackTo is null ? new KeyRoute(KeyRouteKind.ChooseProject, Delta: project)
+                : new KeyRoute(KeyRouteKind.Refused, Notice: $"Alt+{project} chooses the page's project, and {map.Subject} has the main area: Esc there goes back to {map.BackTo}.");
         }
 
         var inSide = focused == Pane.Side;

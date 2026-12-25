@@ -20,6 +20,7 @@
                     BorderThickness="{StaticResource Edge.Right}">
                 <DockPanel>
                     <c:PageToolbar DockPanel.Dock="Top" Title="Merge queue" Status="{Binding Panel.Status}" RefreshCommand="{Binding Panel.RefreshCommand}" />
+                    <c:ProjectRow DockPanel.Dock="Top" Choices="{Binding Panes.Projects.Choices}" />
 
                     <!-- What the page covers, which queue it shows, and the filter. -->
                     <Border DockPanel.Dock="Top"
