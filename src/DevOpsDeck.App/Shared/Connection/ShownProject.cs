@@ -29,6 +29,23 @@ public sealed class ShownProject
             : _connections.Primary;
 
     /// <summary>
+    /// Whether the page <paramref name="page"/> shows all projects together: chosen on that page alone and kept, until a
+    /// project is chosen there. The other pages keep the project shown, which "All" leaves as it is. False with one project.
+    /// </summary>
+    public bool IsOfAll(string page) => _connections.Projects.Count > 1 && _settings.Current.PagesOfAll?.Contains(page) == true;
+
+    /// <summary>The page <paramref name="page"/> shows all projects from now on, or one at a time.</summary>
+    public void SetOfAll(string page, bool ofAll)
+    {
+        if (IsOfAll(page) != ofAll && _connections.Projects.Count > 1)
+        {
+            _ = _settings.Update(s => (s.PagesOfAll ?? []).Where(p => p != page).Concat(ofAll ? [page] : Array.Empty<string>()).ToList() is { Count: > 0 } pages
+                ? s with { PagesOfAll = pages }
+                : s with { PagesOfAll = null });
+        }
+    }
+
+    /// <summary>
     /// The projects are others than before. The one shown stays, by its own id, also when another is the first now. One that is
     /// gone is forgotten: else it would show by itself when it is added again. With one project nothing is kept. A saved
     /// connection that could not be loaded (its token cannot be read) says nothing about its projects, so the choice waits for it.
@@ -44,9 +61,9 @@ public sealed class ShownProject
 
         bool IsHere(Guid? id) => projects.Any(p => p.ProjectId == id);
         var kept = projects.Count < 2 ? null : IsHere(chosen) ? chosen : IsHere(_last) ? _last : null;
-        if (kept != chosen)
+        if (kept != chosen || (projects.Count < 2 && _settings.Current.PagesOfAll is not null))
         {
-            _ = _settings.Update(s => s with { ShownProject = kept });
+            _ = _settings.Update(s => s with { ShownProject = kept, PagesOfAll = projects.Count < 2 ? null : s.PagesOfAll });
         }
 
         _last = Connection?.ProjectId;

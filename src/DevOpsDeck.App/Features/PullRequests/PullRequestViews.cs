@@ -39,11 +39,11 @@ public sealed partial class PullRequestViews : ObservableObject
     /// <summary>The switcher's second entry.</summary>
     public const string AllActiveName = "All active";
 
-    private readonly PullRequestPanel _panel;
+    private readonly IPullRequestList _panel;
     private readonly SettingsStore _settings;
     private bool _choosing;
 
-    public PullRequestViews(PullRequestPanel panel, SettingsStore settings)
+    public PullRequestViews(IPullRequestList panel, SettingsStore settings)
     {
         _panel = panel ?? throw new ArgumentNullException(nameof(panel));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));

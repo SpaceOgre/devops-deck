@@ -51,6 +51,9 @@ public interface IRowSelection
     /// anything that is not a row is ignored.
     /// </summary>
     void SelectRow(object row);
+
+    /// <summary>Whether <paramref name="row"/> is one of the rows shown now.</summary>
+    bool Holds(object row);
 }
 
 /// <summary>Moves a selection across one list or a chain of them.</summary>
@@ -390,6 +393,9 @@ public sealed partial class RowSelection<TRow> : ObservableObject, IRowSelection
             RowPicked?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    /// <inheritdoc />
+    public bool Holds(object row) => row is TRow shown && IndexOf(_rows(), shown) >= 0;
 
     public void Dispose()
     {
