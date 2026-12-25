@@ -59,11 +59,14 @@ internal sealed partial class DiagramSource
     public XElement? Draw(DiagramColours colours) => _said.Draw(colours);
 
     /// <summary>The kind a text says it is, or null: also for one that is not drawn.</summary>
-    public static string? KindOf(string text)
+    public static string? KindOf(string text) =>
+        HeaderLine(text) is { } header ? DiagramStatements.All.FirstOrDefault(k => k.Header.IsMatch(header.Split(';')[0].Trim()))?.Name : null;
+
+    /// <summary>The line that says what kind it is, or null.</summary>
+    public static string? HeaderLine(string text)
     {
         var lines = Lines(text);
-        var header = lines.Skip(HeaderOf(lines) is var (start, end) && end > start ? end + 1 : 0).Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("%%", StringComparison.Ordinal));
-        return header is null ? null : DiagramStatements.All.FirstOrDefault(k => k.Header.IsMatch(header.Split(';')[0].Trim()))?.Name;
+        return lines.Skip(HeaderOf(lines) is var (start, end) && end > start ? end + 1 : 0).Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("%%", StringComparison.Ordinal));
     }
 
     /// <summary>Reads a text; throws <see cref="DiagramNotDrawnException"/> with the reason when it is not one the app draws whole.</summary>

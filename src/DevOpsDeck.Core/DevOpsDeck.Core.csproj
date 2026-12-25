@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Markdig" />
+    <PackageReference Include="Mermaider" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="TextMateSharp" />
     <PackageReference Include="TextMateSharp.Grammars" />
@@ -22,6 +23,9 @@
     <InternalsVisibleTo Include="DevOpsDeck.App.UiTests" />
     <!-- The phone app links the desktop's Markdown renderers, which use the internals of the text model here. -->
     <InternalsVisibleTo Include="DevOpsDeck.Android" />
+    <!-- The phone says and moves what the diagrams here draw. -->
+    <InternalsVisibleTo Include="DevOpsDeck.Phone" />
+    <InternalsVisibleTo Include="DevOpsDeck.Phone.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DevOpsDeck.AzureDevOps\DevOpsDeck.AzureDevOps.csproj" />

@@ -20,6 +20,7 @@ package.
   [image](images.md) checked, cleaned and found in a text.
 - **Markdown's rules**: the parser's pipeline, HTML to Markdown, links, mentions, details, code colours by scope, and suggesting while a mention is typed. What draws
   it stays in the app.
+- **[Diagrams](diagrams.md)** up to the shapes to draw, and how large one is shown and where (`DiagramZoom`).
 
 ## What stays in the app
 
@@ -39,11 +40,12 @@ package.
 - **Folders and namespaces**: a file in Core keeps the folder and the namespace it had in the app
   (`DevOpsDeck.App.Shared.Sync` in `src/DevOpsDeck.Core/Shared/Sync/`). A path in these guides that starts with `Shared/` or
   `Features/` is in one of the two projects; a type is in only one of them.
-- **Visibility**: Core shows its internals to the app, the app's test projects and `DevOpsDeck.Android`, which links the
-  app's Markdown (`InternalsVisibleTo`). Do not make a type
+- **Visibility**: Core shows its internals to the app, the app's test projects, `DevOpsDeck.Android`, which links the
+  app's Markdown, and `DevOpsDeck.Phone` with its tests, for the diagrams (`InternalsVisibleTo`). Do not make a type
   public only because it is in Core.
 - **`ConfigureAwait`**: as in the app, not as in `DevOpsDeck.AzureDevOps` ([Feature slices](../../AGENTS.md#feature-slices)).
 - **Packages**: only ones without a UI. `Markdig` is the parser MarkView uses; keep its version at the one MarkView asks for.
+  `Mermaider` places [diagrams](diagrams.md#an-upgrade-of-mermaider).
 - **Tests** stay in `DevOpsDeck.App.Tests`. A test that checks a rule by reading the source or the compiled types takes the
   projects from `Support/AppSources`, so it covers Core too.
 
@@ -73,4 +75,4 @@ What the phone app's next steps may need, and the cut to make then. None of thes
 | `ReleaseRowViewModel`, `ReleaseDetailViewModel` | Rows and the pane: they name its links and its actions | A cell's words are `EnvironmentLine`, a row's `ReleaseWords`. The box is `ReleaseAttention`, and the lines about a version's contents are `VersionContentsWords`, both in Core. |
 | `ApprovalContentsSource`, `DeploymentApprovalTargets`, `AnswerApproval` | The first two lease the two lists, and the first reads the settings; the last builds the request | None. What they decide is in Core: `ApprovalAnswerRules` (when, what it does, what is typed), `ApprovalTargetRules` over `DeployGuards` (the targets' verdict, and whether it still holds), `AnsweredApprovals`, and `LoadApprovalContents` (what is new). |
 | `StageRow`, `JobRow`, `RunAttention` | Rows of the run pane: they name its item links, its box and its actions | A stage's words are `PipelineRunRules`, `ApproverRow` and `RunFailure`, in Core. If the phone needs the box, split `RunAttention`'s causes from its links (`PaneAttention` is in Core). |
-| The design system: tokens, themes, icons, `MarkdownView` | Avalonia, with 13 `avares://DevOpsDeck/` addresses and tests that read its files by path. The phone app links the files it needs (`Tokens.axaml`, `Icons.axaml`, `Markdown/`, `MarkdownView`, `MarkdownDetails`, `LinkButton`; the list is in `DevOpsDeck.Android.csproj`) and has stand-ins for `MentionChip` and `PersonMention` | A project of its own, `DevOpsDeck.Design`, with the assembly name in every one of those addresses, the tests' paths and `InternalsVisibleTo` changed with it. First cut `MentionChip` and `PersonMention` loose from the person card and the panes. `ListKeyboard`, `ListSelection` and the pane controls stay: they need the panes. |
+| The design system: tokens, themes, icons, `MarkdownView` | Avalonia, with 13 `avares://DevOpsDeck/` addresses and tests that read its files by path. The phone app links the files it needs (`Tokens.axaml`, `Icons.axaml`, `Markdown/`, `MarkdownView`, `MarkdownDetails`, `LinkButton`, `DiagramCanvas`, `DiagramPainter`; the list is in `DevOpsDeck.Android.csproj`) and has stand-ins for `MentionChip`, `PersonMention` and `DiagramView` | A project of its own, `DevOpsDeck.Design`, with the assembly name in every one of those addresses, the tests' paths and `InternalsVisibleTo` changed with it. First cut `MentionChip` and `PersonMention` loose from the person card and the panes. `ListKeyboard`, `ListSelection` and the pane controls stay: they need the panes. |

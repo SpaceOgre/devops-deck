@@ -48,7 +48,7 @@ internal static class PhoneType
 
         app.Resources[TextSize.Name] = Name;
 
-        // Inter is not in the app: Android's own font, which also has every alphabet a name is written in.
+        // Inter is in the app for diagrams alone: Android's own font, which also has every alphabet a name is written in.
         app.Resources["Font.Ui"] = FontFamily.Default;
         app.Resources["Font.Mono"] = new FontFamily("monospace");
         return true;

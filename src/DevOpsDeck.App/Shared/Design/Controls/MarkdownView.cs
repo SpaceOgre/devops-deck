@@ -260,7 +260,7 @@ public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
     /// <summary>The text is rendered as Markdown (not <see cref="IsFallback"/>).</summary>
     public bool IsRendered => !_isFallback;
 
-    // Draws Mermaid diagrams (Shared/Design/Diagrams); without that part, as on the phone, they show as code.
+    // Draws Mermaid diagrams (Shared/Design/Diagrams).
     partial void AddDiagrams(MarkdownViewer viewer);
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)

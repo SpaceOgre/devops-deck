@@ -19,7 +19,7 @@
     <None Include="..\..\src\DevOpsDeck.Android\Resources\**\*.xml" Link="android\Resources\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Tokens.axaml" Link="android\Tokens.axaml" CopyToOutputDirectory="PreserveNewest" />
     <!-- The desktop files it compiles in: AndroidProjectTests checks that these are all of them. -->
-    <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Markdown\*.cs;..\..\src\DevOpsDeck.App\Shared\Design\Controls\MarkdownView.cs;..\..\src\DevOpsDeck.App\Shared\Design\Controls\MarkdownDetails.cs;..\..\src\DevOpsDeck.App\Shared\Design\Controls\LinkButton.cs"
+    <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Markdown\*.cs;..\..\src\DevOpsDeck.App\Shared\Design\Controls\MarkdownView.cs;..\..\src\DevOpsDeck.App\Shared\Design\Controls\MarkdownDetails.cs;..\..\src\DevOpsDeck.App\Shared\Design\Controls\LinkButton.cs;..\..\src\DevOpsDeck.App\Shared\Design\Diagrams\DiagramCanvas.cs;..\..\src\DevOpsDeck.App\Shared\Design\Diagrams\DiagramPainter.cs;..\..\src\DevOpsDeck.App\Shared\Design\Diagrams\MarkdownView.Diagrams.cs"
           Link="android-linked\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

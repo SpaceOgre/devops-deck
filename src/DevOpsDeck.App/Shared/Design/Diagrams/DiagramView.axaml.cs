@@ -65,14 +65,10 @@ public partial class DiagramView : UserControl
         Open.IsVisible = drawn.Picture is not null;
         AsText.IsVisible = drawn.Picture is null;
         Why.Text = $"{kind} (Mermaid), shown as its text. {drawn.WhyNot}";
-        AutomationProperties.SetName(this, NameOf(kind, drawn.Picture?.Title));
-        AutomationProperties.SetName(Open, $"{NameOf(kind, drawn.Picture?.Title)}, open it large");
+        AutomationProperties.SetName(this, DiagramNames.Of(kind, drawn.Picture?.Title));
+        AutomationProperties.SetName(Open, $"{DiagramNames.Of(kind, drawn.Picture?.Title)}, open it large");
         AutomationProperties.SetHelpText(Open, _written);
     }
-
-    /// <summary>What a screen reader calls a diagram: "Flowchart diagram", "Pie chart: Orders".</summary>
-    internal static string NameOf(string kind, string? title) =>
-        (kind.Contains("diagram", StringComparison.OrdinalIgnoreCase) || kind.Contains("chart", StringComparison.Ordinal) && kind != "Flowchart" ? kind : $"{kind} diagram") + (title is null ? string.Empty : $": {title}");
 
     private void OpenInBrowser()
     {

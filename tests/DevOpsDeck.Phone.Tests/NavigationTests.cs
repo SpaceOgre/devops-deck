@@ -46,6 +46,21 @@ public sealed class NavigationTests
         await Assert.That(Navigation.NameOf(place)).IsEqualTo(name);
     }
 
+    /// <summary>A diagram's text is what was read, or what somebody is writing: after a restart the page it is on is shown.</summary>
+    [Test]
+    public async Task A_diagram_opened_large_is_never_saved()
+    {
+        var navigation = new Navigation();
+        navigation.Push(new WorkItemScreen(4102));
+        navigation.Push(new DiagramScreen("graph TD\n Secret --> Plan", new Uri("https://dev.azure.com/sample/page")));
+        var saved = navigation.Save();
+        await Assert.That(saved).DoesNotContain("Secret").And.DoesNotContain("sample/page");
+
+        var restored = new Navigation();
+        restored.Restore(saved);
+        await Assert.That(restored.Top).IsEqualTo(new WorkItemScreen(4102));
+    }
+
     [Test]
     public async Task A_tab_is_not_a_step_back()
     {
