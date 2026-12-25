@@ -42,4 +42,5 @@ request says why.
     values from elsewhere, such as an enum of what Azure DevOps sends. The compiler checks no switch statement: use an
     expression where a forgotten case could look like success; a nullable enum needs a `null` arm, last, and no build misses it. An answer with several outcomes is a union, or a closed
     record when the cases share members or are written as JSON; a view binds a union's `Value`. *Test: the arms for the
-    rest over our enums; unions, closed records and statements are for the review.*
+    rest over our enums; unions, closed records and statements are for the review.* A nullable enum without a `null` arm
+    builds: `NullArmTests` fails on it.

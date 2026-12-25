@@ -64,8 +64,7 @@ internal abstract class TestScreenView : ScreenView
 
     protected static Control Facts(string title, string? under)
     {
-        var name = Ui.Text(title, TextSize.Heading, bold: true);
-        AutomationProperties.SetHeadingLevel(name, 1);
+        var name = Ui.Title(title);
         return Ui.Padded(under is null ? name : Ui.Column(Sizes.SmallGap, name, Ui.Small(under, "Text.Secondary")), Sizes.SmallGap);
     }
 

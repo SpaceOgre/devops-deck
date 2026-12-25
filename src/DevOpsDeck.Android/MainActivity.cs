@@ -93,11 +93,12 @@ public sealed class MainActivity : AvaloniaMainActivity
         FollowSettings();
         FollowCover();
 
-        // Off at the first screen, where Android's own back leaves the app.
+        // Off at the first screen, where Android's own back leaves the app, unless a selection is to be ended first.
         _back = new BackCallback();
         OnBackPressedDispatcher.AddCallback(this, _back);
         Host.App.Navigation.Changed += UpdateBack;
         Host.App.Changed += UpdateBack;
+        Controls.TextSelection.Changed += UpdateBack;
         Host.App.Changed += FollowSettings;
         Host.App.Changed += FollowCover;
         UpdateBack();
@@ -107,6 +108,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         Host.App.Navigation.Changed -= UpdateBack;
         Host.App.Changed -= UpdateBack;
+        Controls.TextSelection.Changed -= UpdateBack;
         Host.App.Changed -= FollowSettings;
         Host.App.Changed -= FollowCover;
         _isMadeAnew = IsChangingConfigurations;
@@ -242,12 +244,15 @@ public sealed class MainActivity : AvaloniaMainActivity
     }
 
     /// <summary>Android's own list of where to send an address.</summary>
-    internal void Share(string title, Uri address)
+    internal void Share(string title, Uri address) => Share(title, address.AbsoluteUri);
+
+    /// <summary>Android's own list of where to send a text.</summary>
+    internal void Share(string? title, string text)
     {
         var send = new Intent(Intent.ActionSend);
         send.SetType("text/plain");
         send.PutExtra(Intent.ExtraSubject, title);
-        send.PutExtra(Intent.ExtraText, address.AbsoluteUri);
+        send.PutExtra(Intent.ExtraText, text);
         StartActivity(Intent.CreateChooser(send, (string?)null));
     }
 
@@ -376,7 +381,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         }
     }
 
-    private void UpdateBack() => _back?.Enabled = Host.App.CanGoBack;
+    private void UpdateBack() => _back?.Enabled = Host.App.CanGoBack || Controls.TextSelection.Current is not null;
 
     private void FollowSettings()
     {
@@ -447,10 +452,16 @@ public sealed class MainActivity : AvaloniaMainActivity
         public override void HandleOnBackPressed()
         {
             Shell.Current?.BackProgress(0);
-            Host.App.Back();
+
+            // As in Android's own texts: the first back ends a selection.
+            if (!Controls.TextSelection.End())
+            {
+                Host.App.Back();
+            }
         }
 
-        public override void HandleOnBackProgressed(BackEventCompat backEvent) => Shell.Current?.BackProgress(backEvent.Progress);
+        public override void HandleOnBackProgressed(BackEventCompat backEvent) =>
+            Shell.Current?.BackProgress(Controls.TextSelection.Current is null ? backEvent.Progress : 0);
 
         public override void HandleOnBackCancelled() => Shell.Current?.BackProgress(0);
     }

@@ -51,6 +51,14 @@ internal static class Ui
         return block.Token(TextBlock.FontSizeProperty, size).Token(TextBlock.ForegroundProperty, colour);
     }
 
+    /// <summary>The title of a page that shows one thing: a heading to a screen reader, of which a part can be selected.</summary>
+    internal static TextBlock Title(string text, string size = TextSize.Heading)
+    {
+        var title = TextSelection.In(Text(text, size, bold: true));
+        AutomationProperties.SetHeadingLevel(title, 1);
+        return title;
+    }
+
     internal static TextBlock Small(string text, string colour = "Text.Muted", bool bold = false) => Text(text, TextSize.Small, colour, bold);
 
     /// <summary>A design icon: 1.5 px round strokes on a 16 x 16 grid, scaled.</summary>
