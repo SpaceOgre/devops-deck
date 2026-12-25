@@ -2,6 +2,7 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.App.Shared.People;
@@ -45,7 +46,7 @@ public static class SuggestedPullRequests
 
     /// <summary>A pull request as the list shows it, from what was read of it.</summary>
     public static MentionItem Of(int id, string title, string? author, string? authorId, Guid? me) => new(
-        new MarkdownMention(MentionKind.PullRequest, id, title, "Icon.PullRequest", null, null, null, StatusKind.Neutral),
+        new MarkdownMention(MentionKind.PullRequest, id, title, KindIcons.PullRequest, null, null, null, StatusKind.Neutral),
         author,
         me is { } user && PersonKey.IsSame(authorId, user));
 
