@@ -199,7 +199,18 @@ internal static class Ui
     internal static Button Secondary(string text, Action run, string colour = "Text.Primary", string? icon = null)
     {
         var words = Text(text, colour: colour);
-        var button = Framed(icon is null ? words : Beside(Icon(icon, colour: "Text.Accent"), words), run, text);
+        Control content = words;
+        if (icon is not null)
+        {
+            // In the middle of its words, also in the largest text.
+            var sign = Icon(icon, colour: "Text.Accent");
+            words.VerticalAlignment = VerticalAlignment.Center;
+            content = Beside(sign, words);
+            sign.VerticalAlignment = VerticalAlignment.Center;
+            sign.Margin = default;
+        }
+
+        var button = Framed(content, run, text);
         button.BorderThickness = new Thickness(1);
         return button.Token(Button.BackgroundProperty, "Surface.Raised").Token(Button.BorderBrushProperty, "Border.Strong");
     }

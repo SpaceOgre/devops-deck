@@ -531,8 +531,8 @@ public sealed class PhoneSession : IDisposable
             _branches.Remove(id);
         }
 
-        // One that is on its way needs its item: its comments are read when it is there.
-        foreach (var (screen, page) in _comments.Where(p => !p.Value.IsSending && !screens.Contains(p.Key)).ToList())
+        // One that is on its way needs its item: its comments are read when it is there. One that gets an image is written to yet.
+        foreach (var (screen, page) in _comments.Where(p => !p.Value.IsBusy && !screens.Contains(p.Key)).ToList())
         {
             page.Close();
             _comments.Remove(screen);

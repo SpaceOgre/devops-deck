@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Images;
+using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Auth;
 using DevOpsDeck.AzureDevOps.Dtos;
@@ -152,7 +154,7 @@ public sealed class RequestGuardTests
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 
-    /// <summary>Each of the four writes, allowed as it is: it goes once. The same again, or one more, does not.</summary>
+    /// <summary>Each of the writes with a body of JSON, allowed as it is: it goes once. The same again, or one more, does not.</summary>
     [Test]
     [Arguments("POST", Comments, Comment)]
     [Arguments("POST", Threads, Thread)]
@@ -366,6 +368,92 @@ public sealed class RequestGuardTests
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 
+    private const string Attachments = Base + "Sample%20Project/_apis/wit/attachments?";
+    private const string Bytes = "application/octet-stream";
+
+    /// <summary>An image that is clean goes once, under a name that says what it is.</summary>
+    [Test]
+    public async Task An_image_that_was_allowed_goes_once()
+    {
+        foreach (var (name, body) in new[] { ("a-1.png", SampleImages.Png()), ("a_B.jpg", SampleImages.Jpeg()), ("a.gif", SampleImages.Gif()) })
+        {
+            var address = $"{Attachments}fileName={name}&api-version=7.1";
+            var permit = new WritePermit();
+            using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+            using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+            using var allowed = permit.Allow("POST", new Uri(address), body);
+            using var sent = await UploadAsync(client, address, body);
+            await Assert.That(network.Sent).IsEqualTo(1).Because(name);
+            await Assert.That(async () => await UploadAsync(client, address, body)).Throws<RequestRefusedException>();
+            await Assert.That(network.Sent).IsEqualTo(1);
+        }
+    }
+
+    /// <summary>One image was allowed: no other name, project or picture goes in its place, and the permit is used up.</summary>
+    [Test]
+    public async Task Another_image_than_the_allowed_one_is_refused()
+    {
+        const string Address = Attachments + "fileName=a.png&api-version=7.1";
+        foreach (var (address, body) in new[]
+        {
+            (Attachments + "fileName=b.png&api-version=7.1", SampleImages.Png()),
+            (Address, SampleImages.Png(5)),
+            (Base + "Another%20Project/_apis/wit/attachments?fileName=a.png&api-version=7.1", SampleImages.Png()),
+        })
+        {
+            var permit = new WritePermit();
+            using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+            using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+            using var allowed = permit.Allow("POST", new Uri(Address), SampleImages.Png());
+            await Assert.That(async () => await UploadAsync(client, address, body)).Throws<RequestRefusedException>();
+            await Assert.That(async () => await UploadAsync(client, Address, SampleImages.Png())).Throws<RequestRefusedException>();
+            await Assert.That(network.Sent).IsEqualTo(0);
+        }
+    }
+
+    /// <summary>Allowed, and no image that the phone may send: another file, one with its place in it, too large, or another address.</summary>
+    [Test]
+    public async Task What_is_no_clean_image_is_refused_even_when_it_was_allowed()
+    {
+        const string Address = Attachments + "fileName=a.png&api-version=7.1";
+        var png = SampleImages.Png();
+        (string What, string Address, byte[] Body, string Type)[] all =
+        [
+            ("nothing", Address, [], Bytes),
+            ("text", Address, "Hello"u8.ToArray(), Bytes),
+            ("SVG", Address, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"u8.ToArray(), Bytes),
+            ("SVG by its name", Attachments + "fileName=a.svg&api-version=7.1", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"u8.ToArray(), Bytes),
+            ("a text in it", Address, SampleImages.Png(extra: SampleImages.Chunk("tEXt", Encoding.ASCII.GetBytes(SampleImages.Private))), Bytes),
+            ("its place in it", Attachments + "fileName=a.jpg&api-version=7.1", SampleImages.Jpeg(SampleImages.Segment(0xE1, [.. "Exif\0\0"u8, .. SampleImages.Exif(1)])), Bytes),
+            ("more after its end", Address, [.. png, 1], Bytes),
+            ("half of it", Address, png[..^6], Bytes),
+            ("too large", Address, SampleImages.Png(extra: SampleImages.Chunk("sPLT", new byte[PrepareImage.MaxBytes])), Bytes),
+            ("another kind than its name", Attachments + "fileName=a.jpg&api-version=7.1", png, Bytes),
+            ("no name", Attachments + "api-version=7.1", png, Bytes),
+            ("an empty name", Attachments + "fileName=.png&api-version=7.1", png, Bytes),
+            ("an escaped name", Attachments + "fileName=a%20b.png&api-version=7.1", png, Bytes),
+            ("a path", Attachments + "fileName=..%2Fa.png&api-version=7.1", png, Bytes),
+            ("a long name", Attachments + "fileName=" + new string('a', 65) + ".png&api-version=7.1", png, Bytes),
+            ("more in the query", Address + "&uploadType=Chunked", png, Bytes),
+            ("the other way round", Attachments + "api-version=7.1&fileName=a.png", png, Bytes),
+            ("another project", Base + "Another%20Project/_apis/wit/attachments?fileName=a.png&api-version=7.1", png, Bytes),
+            ("no project", Base + "_apis/wit/attachments?fileName=a.png&api-version=7.1", png, Bytes),
+            ("another organisation", "https://dev.azure.com/another/Sample%20Project/_apis/wit/attachments?fileName=a.png&api-version=7.1", png, Bytes),
+            ("another host", "https://images.example.com/fabrikam-sample/Sample%20Project/_apis/wit/attachments?fileName=a.png&api-version=7.1", png, Bytes),
+            ("a pull request", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/attachments/a.png?api-version=7.1", png, Bytes),
+            ("another form", Address, png, "image/png"),
+        ];
+        foreach (var (what, address, body, type) in all)
+        {
+            var permit = new WritePermit();
+            using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+            using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+            using var allowed = permit.Allow("POST", new Uri(address), body);
+            await Assert.That(async () => await UploadAsync(client, address, body, type)).Throws<RequestRefusedException>().Because(what);
+            await Assert.That(network.Sent).IsEqualTo(0).Because(what);
+        }
+    }
+
     [Test]
     public async Task What_it_says_holds_no_address()
     {
@@ -378,6 +466,12 @@ public sealed class RequestGuardTests
     // As the client says it: a patch of a work item has a form of its own.
     private static string TypeOf(string method, string address) =>
         method == "PATCH" && !address.Contains("approvals", StringComparison.Ordinal) ? Patch : "application/json";
+
+    private static async Task<HttpResponseMessage> UploadAsync(HttpClient client, string address, byte[] body, string type = Bytes)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = new ByteArrayContent(body) { Headers = { ContentType = new(type) } } };
+        return await client.SendAsync(request);
+    }
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string method, string address, string body, string type = "application/json", string? header = null)
     {
