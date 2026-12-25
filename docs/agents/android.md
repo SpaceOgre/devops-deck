@@ -92,7 +92,7 @@ Measured on the fixtures. None in the background.
 | Search | None while typing or when a tab is chosen. 1 for each time Azure DevOps is asked, 1 for Show more, and only for the tab that is shown | Enter, or the button |
 | Search in one repository | As Search, only the code; and 1 for the repositories when they are not read yet, when it opens | As Search |
 | Code | 1: the repositories; once 1 for [the wiki](android-wiki.md#what-is-read) | As My work |
-| A folder | 1, never what is in the folders under it, and 1 for its README when that is another than the one read. 1 for the repositories when its name is unknown | As Code |
+| A folder | 1, never what is in the folders under it, and 1 for its README when another than the one read. 1 for the repositories when its name is unknown | As Code |
 | The branches | 1 | The chooser is opened, by the same rule |
 | Code from another app's link | 1: the repositories, when not read yet or due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
