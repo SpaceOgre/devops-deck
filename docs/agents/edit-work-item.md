@@ -135,7 +135,10 @@ part through `MentionBox.Mentions`, and the dialog's one list goes to the box wi
 - **Only Markdown is typed in**, so only Markdown's form is ever sent. An HTML text stays as it is; converted, it takes a person as Markdown.
 - **A person the text named before** shows by name when the app knows it and goes back as it came, to the character; any other id is left as written.
 - **A name typed by hand is text**, and notifies nobody.
-- **The review** says per text who is newly mentioned and which work items are newly named (`NewlyNamed`): not what was there before, nor the item itself.
+- **Cut or copied, a mention stays one** in every text and comment of the organisation (`MentionClip`), by key or menu, only when exactly that text is pasted.
+  A form's box tells its cuts and pastes for as long as it is there, not only while it has the focus: its menu takes that.
+- **The review** says per text who is newly mentioned and which work items are newly named (`NewlyNamed`): not what was there before, nor the item itself; or
+  that they could not be read. Who shares a name with anyone in the text before or after has the sign-in name too. Their change shows names the same way.
 - A new story suggests the team and the items the app holds; it has no people of its own.
 
 What must change together: `EditWorkItem*.cs`, `Edited*.cs`, `EditReview*.cs`, `OtherChange`, `TextChanges`, `WorkItemEditing`,

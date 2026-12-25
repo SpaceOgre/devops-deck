@@ -17,6 +17,8 @@ public sealed record TextWriting(MentionLookup? Suggest = null, IMarkdownMention
 /// </summary>
 public sealed class TextMentions
 {
+    private const string Unread = "Whom and what it names could not be read.";
+
     private readonly IMarkdownMentions? _people;
     private readonly Dictionary<Guid, string> _names;
     private string? _sent;
@@ -28,15 +30,11 @@ public sealed class TextMentions
         _names = new(writing.Chosen ?? new Dictionary<Guid, string>());
         Session = new MentionSession(writing.Suggest ?? new MentionLookup(null, []));
         Preview = new ChosenMentions(Session.Draft, _people);
-        Session.Draft.Edited += (_, _, _) => _sent = null;
+        // A paste too can bring somebody who was chosen in another text.
+        Session.Draft.Edited += (_, _, _) => Learn();
         Session.Draft.Marked += () =>
         {
-            _sent = null;
-            foreach (var range in Session.Draft.Ranges)
-            {
-                _names[range.Id] = range.Name;
-            }
-
+            Learn();
             Marked?.Invoke();
         };
     }
@@ -85,47 +83,52 @@ public sealed class TextMentions
         return Session.Draft.Text;
     }
 
-    /// <summary><paramref name="text"/> with the names of those who are known in place of their ids, to read.</summary>
-    public string InNames(string text)
+    /// <summary>
+    /// How to read a line of either text: the names of those who are known in place of their ids, with the sign-in name where
+    /// the two texts together name others called the same.
+    /// </summary>
+    public Func<string, string> InNames(string before, string after)
     {
-        ArgumentNullException.ThrowIfNull(text);
-        return MarkdownMentions.WithPeople(text, NameOf);
+        List<Guid> among = [.. PeopleIn(before) ?? [], .. PeopleIn(after) ?? []];
+        return line => MarkdownMentions.WithPeople(line, id => NameAmong(id, among));
     }
 
     /// <summary>
     /// What a change from <paramref name="before"/> to <paramref name="after"/> newly names, both as sent: the people it mentions and
-    /// the work items; null for nothing. What was named before is not said again.
+    /// the work items, or that it could not be read; null for nothing. What was named before is not said again.
     /// </summary>
     /// <param name="before">The text before.</param>
     /// <param name="after">The text after.</param>
     /// <param name="own">The work item the text belongs to, which is no link to another; 0 for a new one.</param>
     public string? NewlyNamed(string before, string after, int own)
     {
+        if (PeopleIn(before) is not { } named || PeopleIn(after) is not { } names)
+        {
+            return Unread;
+        }
+
         List<string> said = [];
-        List<Guid> people;
+        List<Guid> people = [.. names.Except(named)];
         List<int> items;
         try
         {
-            people = [.. MarkdownMentions.FindPeople(after).Except(MarkdownMentions.FindPeople(before))];
             items = [.. MarkdownMentions.Find(after).Except(MarkdownMentions.Find(before)).Where(m => m.Kind == MentionKind.WorkItem && m.Id != own).Select(m => m.Id)];
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // A text the parser gives up on (nested too deep) shows no mention either.
-            return null;
+            return Unread;
         }
 
         if (people.Count > 0)
         {
             var known = people.Where(id => NameOf(id) is not null).ToList();
-            var names = known.Select(id => known.Count(o => string.Equals(NameOf(o), NameOf(id), StringComparison.OrdinalIgnoreCase)) > 1
-                && Session.SignInName?.Invoke(id) is { } signIn ? $"{NameOf(id)} ({signIn})" : NameOf(id)!).ToList();
+            List<string> added = [.. known.Select(id => NameAmong(id, [.. named, .. names])!)];
             if (people.Count - known.Count is > 0 and var others)
             {
-                names.Add($"{(others == 1 ? "a person" : $"{others.ToString(CultureInfo.InvariantCulture)} people")} known only by id");
+                added.Add($"{(others == 1 ? "a person" : $"{others.ToString(CultureInfo.InvariantCulture)} people")} known only by id");
             }
 
-            said.Add($"Mentions {WordText.Join(names)}.");
+            said.Add($"Mentions {WordText.Join(added)}.");
         }
 
         if (items.Count > 0)
@@ -137,23 +140,41 @@ public sealed class TextMentions
         return said.Count == 0 ? null : string.Join(' ', said);
     }
 
+    // Several of one name, whichever of the texts names them, are told apart by how they sign in.
+    private string? NameAmong(Guid id, IReadOnlyCollection<Guid> among) =>
+        NameOf(id) is not { } name ? null
+        : among.Any(o => o != id && string.Equals(NameOf(o), name, StringComparison.OrdinalIgnoreCase)) && Session.SignInName?.Invoke(id) is { } signIn ? $"{name} ({signIn})"
+        : name;
+
+    // Null for a text the parser gives up on (nested too deep).
+    private static IReadOnlyList<Guid>? PeopleIn(string text)
+    {
+        try
+        {
+            return MarkdownMentions.FindPeople(text);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    private void Learn()
+    {
+        _sent = null;
+        foreach (var range in Session.Draft.Ranges)
+        {
+            _names[range.Id] = range.Name;
+        }
+    }
+
     private string? NameOf(Guid id) => _names.TryGetValue(id, out var name) ? name : _people?.FindPerson(id)?.Person.Name;
 
     // Each mention of a known person: where it stands in the text as sent, who, and their name.
     private List<(int At, Guid Id, string Name)> Places(string sent)
     {
         List<(int At, Guid Id, string Name)> places = [];
-        IReadOnlyList<Guid> people;
-        try
-        {
-            people = MarkdownMentions.FindPeople(sent);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return places;
-        }
-
-        foreach (var id in people)
+        foreach (var id in PeopleIn(sent) ?? [])
         {
             if (NameOf(id) is not { Length: > 0 } name)
             {

@@ -266,7 +266,7 @@ public sealed partial class NewStoryForm : ActionForm
         [
             .. new[] { ("Description", Description, DescriptionMentions), ("Acceptance criteria", AcceptanceCriteria, AcceptanceMentions) }
                 .Where(t => !string.IsNullOrWhiteSpace(t.Item2))
-                .Select(t => new StoryReviewText(t.Item1, t.Item2.Trim(), t.Item3.NewlyNamed(string.Empty, t.Item3.Sent, own: 0))),
+                .Select(t => new StoryReviewText(t.Item1, t.Item3.InNames(string.Empty, t.Item3.Sent)(t.Item3.Sent.Trim()), t.Item3.NewlyNamed(string.Empty, t.Item3.Sent, own: 0))),
         ];
 
     public override string Subject => $"{Type} · {_context.Connection.Project}";

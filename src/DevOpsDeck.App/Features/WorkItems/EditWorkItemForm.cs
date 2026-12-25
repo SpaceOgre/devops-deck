@@ -297,7 +297,7 @@ public sealed partial class EditWorkItemForm : ActionForm
         _sawTheirs = false;
         _taken.Clear();
         IsShowingTheirs = false;
-        TheirChanges = [.. OtherChange.Between(_item, theirs, _context.FieldNames).Select(c => new EditReviewRow(c.Name, c.Before, c.After, c.Lines) { Field = c.Field })];
+        TheirChanges = [.. OtherChange.Between(_item, theirs, _context.FieldNames).Select(c => new EditReviewRow(c.Name, c.Before, c.After, _mentions.InNames(c)) { Field = c.Field })];
         MarkBoth();
         ConflictChanged();
         ChoicesChanged();

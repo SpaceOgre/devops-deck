@@ -102,9 +102,6 @@ internal sealed class MentionInput
         if (_box is not null)
         {
             _box.PropertyChanged -= OnBoxChanged;
-            _box.CopyingToClipboard -= OnCopying;
-            _box.CuttingToClipboard -= OnCopying;
-            _box.PastingFromClipboard -= OnPasting;
             _box.LostFocus -= OnBoxLostFocus;
         }
 
@@ -113,13 +110,20 @@ internal sealed class MentionInput
         if (_box is not null)
         {
             _box.PropertyChanged += OnBoxChanged;
-            _box.CopyingToClipboard += OnCopying;
-            _box.CuttingToClipboard += OnCopying;
-            _box.PastingFromClipboard += OnPasting;
             _box.LostFocus += OnBoxLostFocus;
         }
 
+        JoinCommentBox();
         Highlight();
+    }
+
+    // A form's boxes are joined to the clipboard by themselves.
+    private void JoinCommentBox()
+    {
+        if (_box is not null && ReferenceEquals(_box, _dialog.CommentBox))
+        {
+            MentionBox.JoinClipboard(_box, _session);
+        }
     }
 
     private void OnPipelineChanged(object? sender, PropertyChangedEventArgs e)
@@ -154,6 +158,7 @@ internal sealed class MentionInput
             _session.Suggestions.PropertyChanged += OnSuggestionsChanged;
         }
 
+        JoinCommentBox();
         Show();
         Highlight();
     }
@@ -285,7 +290,7 @@ internal sealed class MentionInput
     {
         if (_session is not null && ReferenceEquals(e.Source, _box) && _box is not null)
         {
-            var (start, end) = Selection(_box);
+            var (start, end) = MentionBox.Selection(_box);
             _session.Draft.Expect(start, end, TextEditKind.Insert);
         }
     }
@@ -328,7 +333,7 @@ internal sealed class MentionInput
             }
         }
 
-        var (start, end) = Selection(_box);
+        var (start, end) = MentionBox.Selection(_box);
         var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
         if (keys is not null && (Matches(keys.Undo, e) || Matches(keys.Redo, e)))
         {
@@ -367,32 +372,6 @@ internal sealed class MentionInput
     }
 
     private static bool Matches(List<KeyGesture> gestures, KeyEventArgs e) => gestures.Any(g => g.Matches(e));
-
-    private void OnCopying(object? sender, RoutedEventArgs e)
-    {
-        if (_session is null || _box is null)
-        {
-            return;
-        }
-
-        var (start, end) = Selection(_box);
-        _session.Draft.Copy(start, end);
-        _session.Draft.Expect(start, end, TextEditKind.Delete);
-    }
-
-    private void OnPasting(object? sender, RoutedEventArgs e)
-    {
-        if (_session is not null && _box is not null)
-        {
-            var (start, end) = Selection(_box);
-            _session.Draft.ExpectPaste(start, end);
-        }
-    }
-
-    private static (int Start, int End) Selection(TextBox box) =>
-        box.SelectionStart == box.SelectionEnd
-            ? (box.CaretIndex, box.CaretIndex)
-            : (Math.Min(box.SelectionStart, box.SelectionEnd), Math.Max(box.SelectionStart, box.SelectionEnd));
 
     // Through the box's own editing, so it can be undone.
     private void Replace(int start, int end, string text)

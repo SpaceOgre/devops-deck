@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Mentions;
+using DevOpsDeck.App.Tests.Support;
 using TUnit.Assertions.Enums;
 
 namespace DevOpsDeck.App.Tests.Features.WorkItems;
@@ -120,6 +121,34 @@ public partial class EditWorkItemTests
         await Assert.That(edit.Form).IsNotEqualTo(form);
         await Assert.That(edit.Form.Texts[1].Text).EndsWith("Ask @Rosa Example ");
         await Assert.That(edit.Form.Texts[1].Mine).EndsWith($"Ask {Rosa} ");
+    }
+
+    [Test]
+    public async Task Their_change_is_shown_with_names()
+    {
+        await using var edit = await Edit.OpenAsync(4101);
+        edit.Fill("title:Mine");
+        edit.TheyChange(item => item["fields"]![Acceptance] = $"{Noor} decides");
+        await edit.ReviewAsync();
+        var lines = edit.Form.TheirChanges.Single(c => c.Field == Acceptance).Lines;
+        await Assert.That(lines.Where(l => l.IsAdded).Select(l => l.Text)).IsEquivalentTo(["@Noor Sample decides"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_mention_goes_from_one_text_to_the_other_and_from_a_comment()
+    {
+        await using var edit = await Edit.OpenAsync(4101);
+        await ChooseAsync(edit.Form.Texts[1], "\nAsk @rosa");
+        var from = edit.Form.Texts[1].Mentions.Session.Draft;
+        from.Copy(from.Text.Length - "@Rosa Example ".Length, from.Text.Length);
+        var to = edit.Form.Texts[0];
+        to.Mentions.Session.Draft.ExpectPaste(to.Text.Length, to.Text.Length);
+        to.Text += "@Rosa Example ";
+
+        // The comments of the same connection share it.
+        await Assert.That(to.Mine).EndsWith($"{Rosa} ");
+        await Assert.That(DevOpsDeck.App.Shared.Mentions.MentionSources.For(
+            edit.Fixtures.Connection, () => throw new InvalidOperationException(), new MemoryLog()).Clip).IsSameReferenceAs(edit.Fixtures.Connection.Session.MentionClip);
     }
 
     [Test]

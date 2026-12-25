@@ -16,6 +16,18 @@ internal sealed class EditMentions(IReadOnlyList<EditedText> texts)
     public IReadOnlyDictionary<Guid, string> Chosen =>
         texts.SelectMany(t => t.Mentions.Chosen ?? new Dictionary<Guid, string>()).DistinctBy(p => p.Key).ToDictionary();
 
+    /// <summary>The lines of someone else's change with names in place of ids, as in the review, also for a text the form lacks.</summary>
+    public IReadOnlyList<ChangedLine> InNames(OtherChange change)
+    {
+        if ((texts.FirstOrDefault(t => t.Field == change.Field) ?? (texts.Count > 0 ? texts[0] : null)) is not { } text)
+        {
+            return change.Lines;
+        }
+
+        var inNames = text.Mentions.InNames(change.Texts.Before, change.Texts.After);
+        return [.. change.Lines.Select(l => l with { Text = inNames(l.Text) })];
+    }
+
     /// <summary>Completes when nothing that is suggested is being read.</summary>
     public Task WhenLoadedAsync() => Task.WhenAll(texts.Select(t => t.Mentions.Session.Suggestions.WhenLoadedAsync()));
 

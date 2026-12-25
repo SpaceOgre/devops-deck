@@ -8,6 +8,7 @@ public sealed class MentionSession
 {
     public MentionSession(MentionLookup lookup)
     {
+        Draft = new MentionDraft(lookup.Clip);
         Suggestions = new MentionSuggestions(Draft, lookup);
         SignInName = lookup.SignInName;
     }
@@ -15,7 +16,7 @@ public sealed class MentionSession
     /// <summary>A person's sign-in name by id, to tell people of the same name apart, or null when not known.</summary>
     public Func<Guid, string?>? SignInName { get; }
 
-    public MentionDraft Draft { get; } = new();
+    public MentionDraft Draft { get; }
 
     public MentionSuggestions Suggestions { get; }
 

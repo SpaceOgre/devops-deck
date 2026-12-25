@@ -61,8 +61,9 @@ internal static class EditReview
                 var isConverted = changes.IsConverted(item, text.Field);
                 var before = isConverted ? changes.ConvertedFrom[text.Field].Markdown : item.TypedTextOf(text.Field);
                 var lines = TextChanges.Between(before, string.IsNullOrWhiteSpace(after) ? string.Empty : after);
+                var inNames = text.Mentions.InNames(before, after);
                 rows.Add(new(text.Name, string.Empty, isConverted && lines.Lines.Count == 0 ? "Only its format changes" : lines.Summary,
-                    [.. lines.Lines.Select(l => l with { Text = text.Mentions.InNames(l.Text) })])
+                    [.. lines.Lines.Select(l => l with { Text = inNames(l.Text) })])
                 {
                     Note = string.IsNullOrWhiteSpace(after) ? "The text is emptied."
                         : Joined(

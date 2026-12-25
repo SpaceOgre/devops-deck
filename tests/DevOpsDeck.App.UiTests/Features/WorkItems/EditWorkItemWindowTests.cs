@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
@@ -282,6 +283,104 @@ public class EditWorkItemWindowTests
             async Task PressAsync(Key key)
             {
                 Keys.Press(window, key, RawInputModifiers.None);
+                await SettleAsync(window, shell);
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_mention_cut_or_copied_with_the_menu_is_pasted_as_one_in_the_other_text()
+    {
+        const string Rosa = "@<5A3C1E00-0000-4000-8000-000000000017>";
+        var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>
+        {
+            await StartAsync(window, shell, [.. _open, "edit", "description:First ", "acceptance:Ask @rosa", "mention-suggest", "mention-pick"]);
+            var form = (EditWorkItemForm)shell.Services.Actions.PendingForm!;
+            var boxes = window.GetVisualDescendants().OfType<EditWorkItemFormView>().Single().GetVisualDescendants().OfType<TextBox>()
+                .Where(b => b.Name == "EntryBox" && b.IsEffectivelyVisible).ToList();
+            var (description, acceptance) = (boxes[0], boxes[1]);
+            Is("chosen", "First ", $"Ask {Rosa} ");
+
+            // Shift+F10 is a menu gesture that Windows adds to the menu key; the headless platform has the key alone.
+            var gestures = Application.Current!.PlatformSettings!.HotkeyConfiguration.OpenContextMenu;
+            if (!gestures.Any(g => g.Key == Key.F10))
+            {
+                gestures.Add(new KeyGesture(Key.F10, KeyModifiers.Shift));
+            }
+
+            await MenuAsync(acceptance, 4, 17, "Cut", Key.None);
+            Is("cut", "First ", "Ask  ");
+            await MenuAsync(description, 6, 6, "Paste", Key.Apps);
+            Is("pasted in the other text", $"First {Rosa}", "Ask  ");
+            await MenuAsync(description, 6, 19, "Copy", Key.F10);
+            await MenuAsync(acceptance, 4, 4, "Paste", Key.None);
+            Is("copied back", $"First {Rosa}", $"Ask {Rosa} ");
+
+            // With the keys, and a name that was not cut or copied with its person is a name.
+            acceptance.Focus();
+            (acceptance.SelectionStart, acceptance.SelectionEnd) = (4, 17);
+            Keys.Press(window, Key.X, RawInputModifiers.Control);
+            await SettleAsync(window, shell);
+            Keys.Press(window, Key.V, RawInputModifiers.Control);
+            await SettleAsync(window, shell);
+            Is("cut and pasted with the keys", $"First {Rosa}", $"Ask {Rosa} ");
+            await window.Clipboard!.SetTextAsync("or @Rosa Example");
+            await MenuAsync(acceptance, 18, 18, "Paste", Key.None);
+            Is("other text pasted", $"First {Rosa}", $"Ask {Rosa} or @Rosa Example");
+
+            void Is(string what, string first, string second)
+            {
+                if (form.Texts[0].Mine != first || form.Texts[1].Mine != second)
+                {
+                    found.Add($"Not so: {what}: {form.Texts[0].Mine} / {form.Texts[1].Mine}");
+                }
+            }
+
+            // Opened with the right button, the menu key or Shift+F10, which each take the focus out of the box.
+            async Task MenuAsync(TextBox box, int start, int end, string item, Key key)
+            {
+                box.Focus();
+                (box.CaretIndex, box.SelectionStart, box.SelectionEnd) = (end, start, end);
+                await SettleAsync(window, shell);
+                if (key == Key.None)
+                {
+                    var at = box.TranslatePoint(new Point(box.Bounds.Width / 2, box.Bounds.Height / 2), window)!.Value;
+                    window.MouseDown(at, MouseButton.Right);
+                    window.MouseUp(at, MouseButton.Right);
+                    if (start == end)
+                    {
+                        (box.CaretIndex, box.SelectionStart, box.SelectionEnd) = (end, start, end);
+                    }
+                }
+                else
+                {
+                    Keys.Press(window, key, key == Key.F10 ? RawInputModifiers.Shift : RawInputModifiers.None);
+                }
+
+                await SettleAsync(window, shell);
+                if (box.ContextFlyout is not MenuFlyout { IsOpen: true } menu
+                    || menu.Items.OfType<MenuItem>().FirstOrDefault(i => i.Header as string == item) is not { } entry)
+                {
+                    found.Add($"Not so: {key} opens a menu with {item}: {box.ContextFlyout}");
+                    return;
+                }
+
+                entry.Focus();
+                await SettleAsync(window, shell);
+                if (box.IsFocused)
+                {
+                    found.Add("Not so: the menu has the focus");
+                }
+
+                Keys.Press(window, Key.Enter, RawInputModifiers.None);
+                if (menu.IsOpen)
+                {
+                    entry.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                    menu.Hide();
+                }
+
                 await SettleAsync(window, shell);
             }
         });
