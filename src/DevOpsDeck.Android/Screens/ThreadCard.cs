@@ -34,7 +34,8 @@ internal static class ThreadCard
         for (var i = 0; i < thread.Comments.Count; i++)
         {
             var comment = thread.Comments[i];
-            var top = Ui.Wrapped(Ui.Person(session.Pictures, new PersonKey(comment.AuthorId, comment.Author, Descriptor: comment.AuthorDescriptor)));
+            var owner = session.OwnComments.Of(page, thread, comment);
+            var top = Ui.Wrapped(OwnCommentRows.Author(session, new PersonKey(comment.AuthorId, comment.Author, Descriptor: comment.AuthorDescriptor), owner));
             if (comment.PublishedAt is { } at)
             {
                 top.Children.Add(new AgeText(at, session.Time));
@@ -50,6 +51,7 @@ internal static class ThreadCard
                 top.Children.Add(Ui.Row(Sizes.SmallGap, Ui.Icon("Icon.Like", Sizes.SmallIcon), Ui.Small(Ui.Count(comment.Likes.Count))).Named($"{comment.Likes.Count} likes"));
             }
 
+            OwnCommentRows.AddEdit(top, shell, owner);
             content.Children.Add(Ui.Column(6, top, Markdown(shell, session, page.Mentions, comment.Content)));
         }
 

@@ -11,7 +11,8 @@ namespace DevOpsDeck.Phone.Storage;
 /// <param name="On">A work item, a pull request or an approval.</param>
 /// <param name="Id">Its number; 0 for an approval.</param>
 /// <param name="Approval">The approval's id; null for the others.</param>
-public sealed record KeptFor(string Organisation, Guid? User, Guid ProjectId, CommentOn On, int Id, Guid? Approval = null);
+/// <param name="Edit">The own comment that it changes; null for a new one.</param>
+public sealed record KeptFor(string Organisation, Guid? User, Guid ProjectId, CommentOn On, int Id, Guid? Approval = null, OwnComment? Edit = null);
 
 /// <summary>A comment that was written and is not known to be sent.</summary>
 /// <param name="Text">The text.</param>
@@ -24,10 +25,49 @@ public sealed record KeptText(string Text, bool MayHaveBeenSent = false)
     /// <summary>The images added to it, in that order, whether or not it shows them.</summary>
     public IReadOnlyList<KeptImage> Images { get; init; } = [];
 
+    /// <summary>What it was written from, when it changes a comment that is there; null for a new one.</summary>
+    public KeptEdit? Edit { get; init; }
+
+    /// <summary>What is kept once this is not needed any more: the text it took the place of, with the images, or null.</summary>
+    internal KeptText? Under => Edit?.Under(Images);
+
     public bool Equals(KeptText? other) =>
-        other is not null && Text == other.Text && MayHaveBeenSent == other.MayHaveBeenSent && People.SequenceEqual(other.People) && Images.SequenceEqual(other.Images);
+        other is not null && Text == other.Text && MayHaveBeenSent == other.MayHaveBeenSent && People.SequenceEqual(other.People) && Images.SequenceEqual(other.Images)
+        && Equals(Edit, other.Edit);
 
     public override int GetHashCode() => HashCode.Combine(Text, MayHaveBeenSent, People.Count, Images.Count);
+}
+
+/// <summary>
+/// What a text that changes a comment was written from. What the person decided about somebody's change in between is not in it:
+/// that counts while the screen is open, and is asked again after it.
+/// </summary>
+/// <param name="From">The comment's text then, as Azure DevOps had it.</param>
+public sealed record KeptEdit(string From)
+{
+    /// <summary>Texts of the person that gave way to a newer one of the comment, the last first. They go when one is saved.</summary>
+    public IReadOnlyList<EarlierText> Earlier { get; init; } = [];
+
+    /// <summary>The first of <see cref="Earlier"/> in place of the text, or null.</summary>
+    internal KeptText? Under(IReadOnlyList<KeptImage> images) =>
+        Earlier is [var first, ..] ? new KeptText(first.Text) { People = first.People, Images = images, Edit = new KeptEdit(first.From) { Earlier = [.. Earlier.Skip(1)] } } : null;
+
+    public bool Equals(KeptEdit? other) => other is not null && From == other.From && Earlier.SequenceEqual(other.Earlier);
+
+    public override int GetHashCode() => HashCode.Combine(From, Earlier.Count);
+}
+
+/// <summary>A text that was typed and gave way to another.</summary>
+/// <param name="Text">The text.</param>
+/// <param name="From">The comment's text that it was written from.</param>
+public sealed record EarlierText(string Text, string From)
+{
+    /// <summary>The people chosen in it.</summary>
+    public IReadOnlyList<KeptPerson> People { get; init; } = [];
+
+    public bool Equals(EarlierText? other) => other is not null && Text == other.Text && From == other.From && People.SequenceEqual(other.People);
+
+    public override int GetHashCode() => HashCode.Combine(Text, From, People.Count);
 }
 
 /// <summary>A person chosen in a kept text.</summary>
@@ -113,6 +153,16 @@ public sealed class KeptTexts
         lock (_gate)
         {
             return _texts.GetValueOrDefault(item);
+        }
+    }
+
+    /// <summary>The own comments of an item whose change is kept.</summary>
+    /// <param name="item">The item, as for a new comment on it.</param>
+    public IReadOnlyList<OwnComment> EditsOn(KeptFor item)
+    {
+        lock (_gate)
+        {
+            return [.. _texts.Where(t => t is { Key.Edit: not null, Value: not null } && t.Key with { Edit = null } == item).Select(t => t.Key.Edit!).OrderBy(e => e.Thread).ThenBy(e => e.Id)];
         }
     }
 

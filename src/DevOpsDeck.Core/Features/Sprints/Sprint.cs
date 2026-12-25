@@ -73,7 +73,7 @@ public sealed record SprintInPhase(Sprint Sprint, SprintPhase? Phase, DateOnly S
         SprintPhase.Test => "test",
         SprintPhase.Releasing => "releasing",
         SprintPhase.Development => "development",
-        _ => null,
+        null => null,
     };
 
     /// <summary><c>3 days left</c>, <c>last day</c>.</summary>
