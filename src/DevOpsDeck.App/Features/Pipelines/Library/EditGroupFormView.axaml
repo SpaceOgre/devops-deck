@@ -1,0 +1,225 @@
+<!--
+  The Edit dialog of a variable group, drawn inside the confirm dialog (ConfirmDialog.Form): the group's name and description,
+  then its variables as rows of two boxes, then the review: every change, old to new. When somebody else changed the group, what
+  they did stands in place of the fields.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:lib="using:DevOpsDeck.App.Features.Pipelines.Library"
+             x:Class="DevOpsDeck.App.Features.Pipelines.Library.EditGroupFormView"
+             x:DataType="lib:EditGroupForm">
+    <UserControl.Resources>
+        <!-- What changed, its old value struck out, its new one, and what follows from it. -->
+        <DataTemplate x:Key="DifferenceTemplate" x:DataType="lib:GroupDifference">
+            <StackPanel Spacing="{StaticResource Space.1}" AutomationProperties.Name="{Binding InWords}">
+                <SelectableTextBlock Classes="small mono" Text="{Binding Name}" TextWrapping="Wrap" />
+                <WrapPanel>
+                    <SelectableTextBlock Classes="small mono old" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding HasOld}" />
+                    <TextBlock Classes="small secondary arrow" Text="→" IsVisible="{Binding HasBoth}" />
+                    <SelectableTextBlock Classes="small mono new" Text="{Binding Now}" TextWrapping="Wrap" IsVisible="{Binding HasNow}" />
+                </WrapPanel>
+                <TextBlock Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Panel>
+        <!-- 1. The fields. -->
+        <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsEditing}">
+            <Grid ColumnDefinitions="2*,3*" ColumnSpacing="{StaticResource Space.2}">
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small secondary" Text="Name of the group" />
+                    <TextBox x:Name="GroupNameBox" Text="{Binding NameText, Mode=TwoWay}" AutomationProperties.Name="Name of the group" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small secondary" Text="Description" />
+                    <TextBox x:Name="DescriptionBox" Text="{Binding DescriptionText, Mode=TwoWay}" TextWrapping="Wrap" AutomationProperties.Name="Description of the group" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <Grid ColumnDefinitions="5*,8*,3*,3*" ColumnSpacing="{StaticResource Space.2}">
+                    <TextBlock Classes="small secondary" Text="Name" />
+                    <TextBlock Grid.Column="1" Classes="small secondary" Text="Value" />
+                </Grid>
+                <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}" AutomationProperties.Name="Variables">
+                    <!-- Virtualised, as the pane's table: only the rows in view are made. -->
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="lib:EditGroupRow">
+                            <Border Classes="variable" Background="Transparent">
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <Grid ColumnDefinitions="5*,8*,3*,3*" ColumnSpacing="{StaticResource Space.2}">
+                                        <TextBox Name="NameBox" Classes="mono" Text="{Binding Name, Mode=TwoWay}" IsEnabled="{Binding CanType}"
+                                                 Classes.removed="{Binding IsRemoved}" VerticalAlignment="Top" AutomationProperties.Name="Name of the variable" />
+                                        <TextBox Grid.Column="1" Name="ValueBox" Classes="mono" AcceptsReturn="{Binding TakesLines}" NewLine="{Binding LineBreak}"
+                                                 PasswordChar="{Binding Mask}" Text="{Binding Value, Mode=TwoWay}" IsEnabled="{Binding CanType}"
+                                                 Classes.lines="{Binding HasLines}" Classes.marked="{Binding IsMarked}" Classes.removed="{Binding IsRemoved}"
+                                                 PlaceholderText="{Binding Placeholder}" VerticalAlignment="Top" AutomationProperties.Name="{Binding ValueName}" />
+                                        <Panel Grid.Column="2" VerticalAlignment="Center">
+                                            <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}">
+                                                <c:Badge Text="Secret" Tone="Draft" IsVisible="{Binding IsSecret}" HorizontalAlignment="Left" />
+                                                <TextBlock Classes="small state" Text="{Binding StateText}" IsVisible="{Binding IsMarked}" VerticalAlignment="Center" />
+                                            </WrapPanel>
+                                            <Button Classes="ghost link offer" Content="Make secret" Command="{Binding MakeSecretCommand}"
+                                                    IsVisible="{Binding OffersSecret}" AutomationProperties.Name="{Binding MakeSecretName}" />
+                                        </Panel>
+                                        <Button Grid.Column="3" Classes="ghost link" Content="{Binding ActionText}" Command="{Binding RemoveOrUndoCommand}"
+                                                VerticalAlignment="Center" HorizontalAlignment="Left" AutomationProperties.Name="{Binding ActionName}" />
+                                    </Grid>
+                                    <TextBlock Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap"
+                                               IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <TextBlock Classes="small error" Text="{Binding Error}"
+                                               IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                <Button Content="Add variable" Command="{Binding AddVariableCommand}" />
+                <Button Content="Add secret" Command="{Binding AddSecretCommand}" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- 2. Somebody else changed it. -->
+        <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsShowingTheirs}">
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.6}" RowSpacing="{StaticResource Space.3}">
+                <TextBlock Classes="small secondary" Text="Theirs" />
+                <Panel Grid.Column="1">
+                    <TextBlock Classes="small" Text="{Binding OtherChangeText}" TextWrapping="Wrap"
+                               IsVisible="{Binding OtherChangeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <ItemsControl ItemsSource="{Binding TheirChanges}" ItemTemplate="{StaticResource DifferenceTemplate}" AutomationProperties.Name="Their changes">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="{StaticResource Space.3}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </Panel>
+                <TextBlock Grid.Row="1" Classes="small secondary" Text="Yours" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="small" Text="{Binding MineText}" TextWrapping="Wrap" />
+            </Grid>
+            <Border Classes="box" IsVisible="{Binding HasClashes}">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                    <TextBlock Classes="small" Text="You both changed these. Which one counts?" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Clashes}" AutomationProperties.Name="Changed by both">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="{StaticResource Space.3}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="lib:GroupClashRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                        <SelectableTextBlock Classes="small mono" Text="{Binding Clash.Title}" TextWrapping="Wrap" />
+                                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                            <TextBlock Classes="small secondary" Text="Theirs" />
+                                            <SelectableTextBlock Grid.Column="1" Classes="small mono" Text="{Binding Clash.Theirs}" TextWrapping="Wrap" />
+                                            <TextBlock Grid.Row="1" Classes="small secondary" Text="Mine" />
+                                            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="small mono" Text="{Binding Clash.Mine}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </StackPanel>
+                                    <c:TabBar Grid.Column="1" VerticalAlignment="Top" AutomationProperties.Name="{Binding Clash.Title}">
+                                        <c:TabBarItem Title="Theirs" IsSelected="{Binding TakesTheirs, Mode=OneWay}" Command="{Binding UseTheirsCommand}" />
+                                        <c:TabBarItem Title="Mine" IsSelected="{Binding TakesMine, Mode=OneWay}" Command="{Binding UseMineCommand}" />
+                                    </c:TabBar>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- 3. The review. -->
+        <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsReviewing}" Grid.IsSharedSizeScope="True">
+            <ItemsControl x:Name="ReviewList" ItemsSource="{Binding ReviewRows}" AutomationProperties.Name="Changes">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="{StaticResource Space.3}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="lib:GroupDifference">
+                        <Grid ColumnSpacing="{StaticResource Space.6}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="Kind" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Classes="small state" Text="{Binding Kind}" />
+                            <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource DifferenceTemplate}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnSpacing="{StaticResource Space.6}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Kind" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Classes="small secondary" Text="Kept" />
+                <TextBlock Grid.Column="1" Classes="small secondary" Text="{Binding KeptText}" TextWrapping="Wrap" />
+            </Grid>
+            <TextBlock Classes="small muted" Text="{Binding MarksText}" TextWrapping="Wrap"
+                       IsVisible="{Binding MarksText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button HorizontalAlignment="Left" Content="{Binding CopyText}" Command="{Binding CopyReviewCommand}" />
+        </StackPanel>
+    </Panel>
+
+    <UserControl.Styles>
+        <Style Selector="Border.box">
+            <Setter Property="Background" Value="{DynamicResource Surface.App}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.3}" />
+        </Style>
+        <Style Selector="Border.variable">
+            <Setter Property="Padding" Value="{StaticResource Inset.TableRow}" />
+        </Style>
+        <Style Selector="TextBox.mono">
+            <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        </Style>
+        <Style Selector="TextBox.lines">
+            <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Max}" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <Style Selector="TextBox.marked">
+            <Setter Property="BorderBrush" Value="{DynamicResource Status.Waiting.Foreground}" />
+        </Style>
+        <Style Selector="TextBlock.state">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+        </Style>
+        <Style Selector="TextBlock.error">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Failed.Foreground}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="SelectableTextBlock.old">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Failed.Foreground}" />
+            <Setter Property="TextDecorations" Value="Strikethrough" />
+        </Style>
+        <Style Selector="SelectableTextBlock.new">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Succeeded.Foreground}" />
+        </Style>
+        <Style Selector="TextBlock.arrow">
+            <Setter Property="Margin" Value="{StaticResource Inset.Chip}" />
+        </Style>
+        <!-- Offered on the row under the pointer or with the keyboard: on every row at once it would be a column of the same words. -->
+        <Style Selector="Button.offer">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Border.variable:pointerover Button.offer, Border.variable:focus-within Button.offer">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

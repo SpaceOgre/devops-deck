@@ -362,6 +362,18 @@
     // make_library.py writes from here (the Library's variable groups; more in its docstring).
     { "path": "Sample Project/_apis/distributedtask/variablegroups", "query": "$top=1", "file": "library/first.json" },
     { "path": "Sample Project/_apis/distributedtask/variablegroups", "file": "library/groups.json" },
+    { "path": "Sample Project/_apis/distributedtask/variablegroups", "query": "actionFilter=manage", "file": "library/manageable.json" },
+    { "path": "Sample Project/_apis/distributedtask/variablegroups/21", "file": "library/group-21.json" },
+    { "path": "Sample Project/_apis/distributedtask/variablegroups/18", "file": "library/group-18.json" },
+    { "path": "Sample Project/_apis/distributedtask/variablegroups/17", "file": "library/group-17.json" },
+    { "path": "Sample Project/_apis/distributedtask/variablegroups/12", "file": "library/group-12.json" },
+    { "path": "Sample Project/_apis/distributedtask/variablegroups/9", "file": "library/group-9.json" },
+    { "path": "Sample Project/_apis/distributedtask/variablegroups/4", "file": "library/group-4.json" },
+    { "path": "Sample Project/_apis/distributedtask/variablegroups/4", "after": 1, "file": "library/group-4-changed.json" },
+    { "method": "PUT", "path": "_apis/distributedtask/variablegroups/21", "echo": true, "file": "library/group-21.json" },
+    { "method": "PUT", "path": "_apis/distributedtask/variablegroups/4", "echo": true, "file": "library/group-4.json" },
+    { "method": "PUT", "path": "_apis/distributedtask/variablegroups/21", "body": ["Refused"], "status": 403, "file": "library/refused.json" },
+    { "method": "PUT", "path": "_apis/distributedtask/variablegroups/21", "body": ["No answer"], "status": 503, "file": "library/no-answer.json" },
     { "path": "fabrikam-other/Web Shop/_apis/distributedtask/variablegroups", "file": "token/builds.json" },
     // make_library.py writes to here.
 

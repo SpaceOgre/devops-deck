@@ -1,0 +1,373 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Features.Pipelines.Library;
+using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shell;
+using DevOpsDeck.App.Tests.Support;
+using TUnit.Core.Executors;
+
+namespace DevOpsDeck.App.Tests.Features.Pipelines.Library;
+
+/// <summary>
+/// Edit on a variable group over the default fixtures: what is sent, that it is sent once, somebody else's change, a refusal, a
+/// lost answer, and that nothing of it is said, logged or stored. Group 21 has no secret, 4 is in two projects and is changed by
+/// somebody else after its first read, 18 has a secret, 17 may not be changed, 12 is a Key Vault's.
+/// </summary>
+[TestExecutor<DedicatedThreadExecutor>]
+public class EditVariableGroupTests
+{
+    private const string Groups = "/_apis/distributedtask/variablegroups/";
+
+    private sealed class Editing(DefaultFixtures fixtures, TestServices test, MainWindowViewModel shell) : IDisposable
+    {
+        public DefaultFixtures Fixtures => fixtures;
+
+        public TestServices Test => test;
+
+        public ActionPipeline Actions => test.Services.Actions;
+
+        public PipelinesViewModel Page => (PipelinesViewModel)shell.CurrentPage!;
+
+        public EditGroupForm Form => (EditGroupForm)Actions.Pending!.Form!;
+
+        public string[] Puts => [.. fixtures.Capture.Bodies.Where(b => b.Method == "PUT").Select(b => b.Body)];
+
+        public static async Task<Editing> OpenAsync(int id, Action<DefaultFixtures>? before = null)
+        {
+            var fixtures = new DefaultFixtures();
+            before?.Invoke(fixtures);
+            var test = fixtures.Services();
+            test.Services.Connection.LoadSaved();
+            var builder = new ShellBuilder();
+            DevOpsDeck.App.Shell.Features.RegisterAll(builder);
+            var editing = new Editing(fixtures, test, new MainWindowViewModel(builder.Registry, test.Services));
+            editing.Shell.Start(PipelinesFeature.PageKey);
+            await editing.SettleAsync();
+            editing.Shell.StartAction("view:library");
+            await editing.SettleAsync();
+            editing.Shell.StartAction($"select-group:{id}");
+            return editing;
+        }
+
+        private MainWindowViewModel Shell => shell;
+
+        public async Task SettleAsync()
+        {
+            await test.Services.Sync.WhenSettledAsync();
+            await shell.WhenIdleAsync();
+        }
+
+        public async Task EditAsync(params string[] fills)
+        {
+            await Assert.That(Page.StartAction("edit")).IsTrue();
+            await test.Services.DialogOpening;
+            Fill(fills);
+        }
+
+        public void Fill(params string[] fills)
+        {
+            foreach (var fill in fills)
+            {
+                if (!Form.Fill(fill))
+                {
+                    throw new InvalidOperationException($"{fill} did nothing: {Form.Problem}");
+                }
+            }
+        }
+
+        /// <summary>Presses Save and waits until it is answered: the dialog is closed, or open again.</summary>
+        public async Task SaveAsync()
+        {
+            var wasSending = false;
+            void Watch(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+            {
+                wasSending |= Actions.IsSending;
+                if (e.PropertyName == nameof(ActionPipeline.LastResult) && Actions.LastResult is { } result)
+                {
+                    Said.Add($"{result} {result.Message}");
+                }
+            }
+
+            Actions.PropertyChanged += Watch;
+            Actions.Confirm();
+            await Wait.UntilAsync(() => wasSending && !Actions.IsSending && (Actions.Pending is not null || Actions.LastRun.IsCompleted));
+            Actions.PropertyChanged -= Watch;
+            await SettleAsync();
+        }
+
+        /// <summary>Every notice a save gave, also one the dialog took the place of when it opened again.</summary>
+        public List<string> Said { get; } = [];
+
+        public async Task CloseAsync()
+        {
+            Actions.Cancel();
+            await Actions.LastRun;
+            await SettleAsync();
+        }
+
+        public void Dispose()
+        {
+            test.Dispose();
+            fixtures.Dispose();
+        }
+    }
+
+    private static Task<Editing> OpenAsync(int id, Action<DefaultFixtures>? before = null) => Editing.OpenAsync(id, before);
+
+    private static bool IsOne(string uri, int id) => uri.Contains($"{Groups}{id}?", StringComparison.Ordinal);
+
+    [Test]
+    public async Task A_save_reads_the_group_again_and_sends_it_once_with_only_the_changes()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("set:Api.TimeoutSeconds=60", "add:Cache.Minutes=15");
+        await Assert.That(edit.Actions.PendingTitle).IsEqualTo("Edit orders-api Staging");
+        await Assert.That(edit.Form.Edits.Count).IsEqualTo(2);
+        edit.Fill("review");
+        await Assert.That(edit.Actions.PendingTitle).IsEqualTo("Change orders-api Staging?");
+        await Assert.That(string.Join('|', edit.Form.ReviewRows.Select(r => r.InWords))).IsEqualTo("Changed: Api.TimeoutSeconds: 30 → 60|New: Cache.Minutes: 15");
+        await Assert.That(edit.Form.KeptText).IsEqualTo("5 variables");
+        var before = edit.Fixtures.Capture.Sent.Count;
+
+        await edit.SaveAsync();
+
+        var expected = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", "default", "library", "group-21.json")))!;
+        expected["variables"]!["Api.TimeoutSeconds"]!["value"] = "60";
+        expected["variables"]!["Cache.Minutes"] = new JsonObject { ["value"] = "15" };
+        await Assert.That(JsonNode.DeepEquals(JsonNode.Parse(edit.Puts.Single()), expected)).IsTrue();
+        var sent = edit.Fixtures.Capture.Sent.Skip(before).Select(s => s.Method).Take(2);
+        await Assert.That(string.Join(' ', sent)).IsEqualTo("GET PUT");
+        await Assert.That(edit.Actions.LastResult!.Message).IsEqualTo("Saved the variable group.");
+        await Assert.That(edit.Actions.Pending).IsNull();
+        await Assert.That(edit.Fixtures.Handler.Unmapped).IsEmpty();
+    }
+
+    [Test]
+    public async Task Opening_and_reviewing_change_nothing_and_a_value_with_line_breaks_stays()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync();
+        await Assert.That(edit.Form.Problem).IsEqualTo("Nothing is changed yet.");
+        var banner = edit.Form.Rows.Single(r => r.Name == "Startup.Banner");
+        await Assert.That((banner.Value, banner.HasLines, banner.Note, banner.LineBreak)).IsEqualTo(("Orders API\n  staging ", true, "It has 1 space at the end and 2 lines.", "\n"));
+        edit.Fill("set:Log.Level=Debug", "undo:Log.Level");
+        await Assert.That(edit.Form.Edits.Count).IsEqualTo(0);
+        await Assert.That(edit.Puts).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("add:log.level=x", "There is another variable called")]
+    [Arguments("add: =x", "Give the variable a name.")]
+    [Arguments("add: a=x", "starts or ends with a space")]
+    [Arguments("rename:Log.Level=Database.Name", "There is another variable called")]
+    [Arguments("group-name: ", "Give the group a name.")]
+    public async Task A_name_that_cannot_be_is_said_before_the_review(string fill, string problem)
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync(fill);
+        await Assert.That(edit.Form.Problem).Contains(problem);
+        await Assert.That(edit.Form.Fill("review")).IsFalse();
+    }
+
+    [Test]
+    public async Task Somebody_elses_change_stops_the_save_and_only_mine_goes_on_top()
+    {
+        using var edit = await OpenAsync(4);
+        await edit.EditAsync("set:Notify.Channel=alerts", "set:Region=south", "review");
+        await Assert.That(edit.Form.ReviewConsequence).Contains("Web Shop").And.Contains("cannot be undone").And.Contains("may not get them");
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts).IsEmpty();
+        await Assert.That(edit.Actions.PendingTitle).IsEqualTo("Somebody else changed it");
+        await Assert.That(edit.Actions.PendingConsequence).StartsWith("shared was changed by Robin Sample at ").And.EndsWith("while you were editing. Nothing was saved.");
+        await Assert.That(edit.Said.Single()).Contains("Nothing was saved: somebody else changed the variable group.");
+        await Assert.That(edit.Form.TheirChanges.Single().InWords).IsEqualTo("Changed: Region: north → west");
+        await Assert.That(edit.Form.MineText).IsEqualTo("2 changes, still here");
+        await Assert.That(edit.Actions.ConfirmCommand.CanExecute(null)).IsFalse();
+
+        edit.Fill("use-mine");
+        await Assert.That(edit.Actions.PendingConfirmText).IsEqualTo("Put mine on top of theirs");
+        edit.Actions.Confirm();
+        await Assert.That(edit.Form.IsReviewing).IsTrue();
+        await Assert.That(string.Join('|', edit.Form.ReviewRows.Select(r => r.InWords))).IsEqualTo("Changed: Notify.Channel: releases → alerts|Changed: Region: west → south");
+        await edit.SaveAsync();
+
+        var sent = JsonNode.Parse(edit.Puts.Single())!;
+        await Assert.That(((string?)sent["variables"]!["Region"]!["value"], (string?)sent["modifiedOn"], sent["variableGroupProjectReferences"]!.AsArray().Count)).IsEqualTo(("south", "2026-12-14T08:11:00Z", 2));
+        await Assert.That(edit.Actions.LastResult!.Succeeded).IsTrue();
+    }
+
+    [Test]
+    public async Task Theirs_for_everything_leaves_nothing_to_save()
+    {
+        using var edit = await OpenAsync(4);
+        await edit.EditAsync("set:Region=south", "review");
+        await edit.SaveAsync();
+        edit.Fill("use-theirs");
+        edit.Actions.Confirm();
+        await Assert.That((edit.Form.IsReviewing, edit.Form.IsEditing, edit.Form.Edits.Count)).IsEqualTo((false, true, 0));
+        await Assert.That(edit.Form.Rows.Single(r => r.Name == "Region").Value).IsEqualTo("west");
+        await Assert.That(edit.Puts).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_refusal_says_what_it_needs_and_a_typed_secret_is_gone()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("set:Log.Level=Refused", "add-secret:Api.Key", "review");
+        await Assert.That(edit.Actions.PendingConsequence).EndsWith("changed only in the browser.");
+        await Assert.That(edit.Actions.PendingDetails).DoesNotContain("invented").And.Contains("***");
+        await Assert.That(edit.Form.ReviewRows.Any(r => r.InWords.Contains("invented", StringComparison.Ordinal))).IsFalse();
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Single()).Contains("invented");
+        await Assert.That(edit.Actions.PendingWarning).Contains("Read, create & manage");
+        await Assert.That(edit.Said.Single()).Contains("Azure DevOps refused to save the variable group.");
+        var row = edit.Form.Rows.Single(r => r.Name == "Api.Key");
+        await Assert.That((row.Value, row.IsValueGone, edit.Form.IsReviewing)).IsEqualTo((string.Empty, true, false));
+        await Assert.That(edit.Form.Problem).StartsWith("Type the value again");
+    }
+
+    [Test]
+    public async Task A_lost_answer_is_looked_up_and_never_sent_again_by_itself()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("set:Log.Level=No answer", "review");
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.PendingWarning).Contains("your changes are not saved");
+        await Assert.That(edit.Form.Edits.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_lost_answer_whose_change_is_there_is_saved()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("set:Log.Level=No answer", "review");
+        var saved = false;
+        edit.Fixtures.Capture.NoAnswer = (method, _) => method == "PUT" && (saved = true);
+        edit.Fixtures.Capture.MapBody = (uri, text) => saved && IsOne(uri, 21) ? text.Replace("\"Information\"", "\"No answer\"", StringComparison.Ordinal) : text;
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.Pending).IsNull();
+        await Assert.That(edit.Actions.LastResult!.Message).IsEqualTo("Saved the variable group. Azure DevOps did not answer, but your changes are there.");
+    }
+
+    [Test]
+    public async Task A_lost_answer_that_cannot_be_looked_up_may_have_been_saved()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("set:Log.Level=Debug", "review");
+        var sent = false;
+        edit.Fixtures.Capture.NoAnswer = (method, uri) => (sent |= method == "PUT") && uri.Contains(Groups, StringComparison.Ordinal);
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.PendingWarning).Contains("may have been saved");
+    }
+
+    [Test]
+    public async Task An_answer_that_is_not_what_was_sent_is_read_again_and_told()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("set:Log.Level=Debug", "review");
+        edit.Fixtures.Capture.MapBody = (uri, text) => IsOne(uri, 21) && uri.Contains("/fabrikam-sample/_apis", StringComparison.Ordinal) ? """{"id":21}""" : text;
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.Pending).IsNull();
+        await Assert.That(edit.Actions.LastResult!.Message).StartsWith("The variable group was saved, but not everything is as it was sent: a value.");
+    }
+
+    [Test]
+    public async Task A_group_with_secrets_is_edited_in_the_browser()
+    {
+        using var edit = await OpenAsync(18);
+        await edit.EditAsync();
+        await Assert.That(edit.Actions.Pending!.Form).IsNull();
+        await Assert.That(edit.Actions.PendingTitle).IsEqualTo("Edit orders-api Test in the browser?");
+        await Assert.That(edit.Actions.PendingConsequence).StartsWith("It has secrets.");
+        edit.Actions.Confirm();
+        await Wait.UntilAsync(() => edit.Test.Launcher.Opened.Count > 0);
+        await Assert.That(edit.Test.Launcher.Opened.Single().AbsoluteUri).EndsWith("variableGroupId=18");
+        await Assert.That(edit.Puts).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_secret_somebody_added_meanwhile_stops_the_edit()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("set:Log.Level=Debug", "review");
+        edit.Fixtures.Capture.MapBody = (uri, text) => IsOne(uri, 21) ? text.Replace("\"value\": \"true\"", "\"value\": null, \"isSecret\": true", StringComparison.Ordinal) : text;
+        await edit.SaveAsync();
+        await Assert.That(edit.Puts).IsEmpty();
+        await Assert.That(edit.Actions.PendingWarning).Contains("Nothing was saved.").And.Contains("It has secrets.");
+        await Assert.That(edit.Actions.ConfirmCommand.CanExecute(null)).IsFalse();
+    }
+
+    [Test]
+    [Arguments(17, EditVariableGroup.NotAllowedReason)]
+    [Arguments(12, EditVariableGroup.KeyVaultReason)]
+    [Arguments(21, null)]
+    public async Task Edit_says_why_it_does_not_apply(int id, string? reason)
+    {
+        using var edit = await OpenAsync(id);
+        await Assert.That(edit.Page.Library.Detail.EditReason).IsEqualTo(reason);
+        await Assert.That(edit.Fixtures.Capture.Sent.Count(s => s.Uri.Contains("actionFilter=manage", StringComparison.Ordinal))).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task What_may_be_changed_is_not_known_when_Azure_DevOps_does_not_say()
+    {
+        using var edit = await OpenAsync(17, f => f.Capture.Status = (_, uri) => uri.Contains("actionFilter", StringComparison.Ordinal) ? HttpStatusCode.InternalServerError : null);
+        await Assert.That(edit.Page.Library.Detail.EditReason).IsNull();
+        await Assert.That(edit.Page.Library.VisibleRows.Count).IsEqualTo(6);
+    }
+
+    [Test]
+    public async Task Esc_asks_once_before_it_drops_what_was_typed_and_nothing_of_it_stays()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("add-secret:Api.Key");
+        var form = edit.Form;
+        edit.Actions.Escape();
+        await Assert.That(edit.Actions.PendingWarning).StartsWith("Esc again closes and drops 1 change");
+        edit.Actions.Escape();
+        await edit.Actions.LastRun;
+        await Assert.That(edit.Actions.Pending).IsNull();
+        await Assert.That(form.Rows).IsEmpty();
+        await edit.EditAsync();
+        await Assert.That(edit.Form.Edits.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Nothing_of_an_edit_is_on_disk_in_the_log_or_in_a_notice()
+    {
+        using var edit = await OpenAsync(21);
+        var said = edit.Said;
+        foreach (var value in new[] { "Refused", "No answer", "invented-value" })
+        {
+            await edit.EditAsync($"set:Log.Level={value}", "add:Invented.Name=invented-value", "add-secret:Api.Key", "review");
+            await edit.SaveAsync();
+            await edit.CloseAsync();
+        }
+
+        await Assert.That(said.Count).IsEqualTo(3);
+        said.Add(edit.Test.ReadLog());
+        foreach (var file in Directory.EnumerateFiles(edit.Test.DataDirectory, "*", SearchOption.AllDirectories))
+        {
+            await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, System.Text.Encoding.Latin1);
+            said.Add(await reader.ReadToEndAsync());
+        }
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(3);
+        foreach (var word in new[] { "invented-value", "invented-secret", "Invented.Name", "Log.Level", "Api.Key", "orders-api Staging", "orders.staging", "permissions to perform" })
+        {
+            await Assert.That(said.Any(s => s.Contains(word, StringComparison.OrdinalIgnoreCase))).IsFalse().Because(word);
+        }
+    }
+}

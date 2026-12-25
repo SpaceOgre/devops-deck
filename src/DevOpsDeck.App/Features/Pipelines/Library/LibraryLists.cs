@@ -36,7 +36,37 @@ public sealed class LibraryLists : ConnectionList<LibraryGroupList>
         return _shared.Acquire(connection, () => new LibraryLists(connection, sync));
     }
 
-    protected override Task<LibraryGroupList> LoadAsync(CancellationToken cancellationToken) => LoadLibrary.RunAsync(Connection, cancellationToken);
+    // Which groups the person may change, asked once beside the first list, and the groups that answer was about.
+    private (IReadOnlySet<int> Known, IReadOnlySet<int> Manageable)? _rights;
+
+    protected override async Task<LibraryGroupList> LoadAsync(CancellationToken cancellationToken)
+    {
+        var asking = _rights is null ? LoadLibrary.ManageableAsync(Connection, cancellationToken) : null;
+        LibraryGroupList list;
+        try
+        {
+            list = await LoadLibrary.RunAsync(Connection, cancellationToken);
+        }
+        finally
+        {
+            if (asking is not null)
+            {
+                await ((Task)asking).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            }
+        }
+
+        // A project with more groups than are read has an answer that is cut too: what is not in it is then not known.
+        if (asking is { IsCompletedSuccessfully: true, Result: { } ids } && ids.Count <= LoadLibrary.MaxGroups)
+        {
+            _rights = (list.Groups.Select(g => g.Id).ToHashSet(), ids.ToHashSet());
+        }
+
+        // A group that came later is not in that answer: not known, so Edit is there and a refusal says why.
+        return _rights is not { } rights ? list : list with
+        {
+            Groups = [.. list.Groups.Select(g => rights.Known.Contains(g.Id) ? g with { MayManage = rights.Manageable.Contains(g.Id) } : g)],
+        };
+    }
 
     protected override void Apply(LibraryGroupList value)
     {

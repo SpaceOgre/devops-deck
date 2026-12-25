@@ -1,7 +1,7 @@
 # Library
 
 The Pipelines page's third view (`Features/Pipelines/Library/`): the project's variable groups, a group's variables, a
-filter that finds both, and Copy. It only reads. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
+filter that finds both, Copy, and Edit. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 
 ## Names and values are sensitive
 
@@ -12,6 +12,8 @@ Also when they are not marked secret. This binds every change here:
 - **Not in the log**: the records' `ToString` names an id or nothing, in the client's DTOs and the view's models alike.
 - **A secret is dropped when it is read** (`LoadLibrary`): a value that came with one all the same is not kept, so nothing later
   can show, find or copy it. Every variable of a Key Vault group is a secret.
+- **A secret that is typed** shows as dots, cannot be copied, is `***` in the technical details and "not shown" in the review, and is
+  let go of as soon as the save is sent (`EditGroupRow.ForgetSecret`) or the dialog closes. After a save that failed it is typed again.
 - A toast says "Copied the value", never which or what: the row says "Copied" until the cursor leaves it. The palette names
   groups, never variables.
 
@@ -48,6 +50,41 @@ five minutes while it is shown. The view holds its lease only then, so nothing i
 - **The palette**, while the view is shown: "Variable group: …" selects one, also one the filter hides.
 - **No name says anything**: a group called "Production" is a group like any other.
 
+## Editing a group
+
+`Edit…` (Shift+E): `GroupEditing` reads the group, `EditGroupForm` is the dialog, `EditVariableGroup.SaveAsync` the save,
+`GroupState` and `GroupEditRules` the rules. A save replaces the **whole** group, for every project that has it, and Azure DevOps
+tests no revision. So:
+
+- **What goes back is what was just read**, as JSON (`JsonObject`), with only this person's changes in it: unknown fields, every
+  project reference and an untouched secret's `null` too. Never build the body from the app's own records.
+- **A group that is not wholly understood is not edited** (`GroupState.Read`): another `type`, another form, two names that differ
+  by case alone, a value that is no text. The dialog then says why and opens the browser.
+- **It is read again right before the PUT.** Any difference (`IsSameAs`: everything but how people are described) stops it, and
+  the dialog shows theirs. "Put mine on top of theirs" lays the changes, not the values the person merely saw, on the new state
+  (`Rebase`); what both changed is asked one by one, with nothing chosen beforehand; then the review comes again.
+- **What cannot be closed**: a change made between that read and the PUT is overwritten. Azure DevOps has no way to refuse it.
+- **The PUT is sent once**: not after a 503, not to a redirect. Its answer is compared with what was sent (`NotAsSent`: names, plain values, which are
+  secret, the projects), else the group is read and compared. A notice names the kind of difference, never a variable.
+- **No answer**: the group is read. There: saved. As it was: "not saved". Neither: somebody else's change is shown. Not read: "may
+  have been saved". Nothing is sent again until the person saves again, which reads first.
+- **No Undo**, as the old values are gone: the review says so and can be copied, without secrets.
+- **Rights**: `actionFilter=manage` is asked once beside the first list; only ids are read of it. Not in the answer: Edit is off, with
+  the reason. No answer, or a group that came later: not known, so Edit is there and a refusal says what is needed. The scope
+  is Variable Groups (Read, create & manage), optional; a save is what tells that the token has it (`WriteScopes`).
+- Azure DevOps's own words of a refusal are only in the dialog: they may name a variable.
+- A new name of the group follows in this project's reference when it had the same one; other projects keep theirs.
+- A plain variable can become a secret, never the other way. A value keeps its line breaks and spaces: the note under it and the
+  marks in the review show them. A box of one line takes line breaks when a text with them is pasted.
+- Closing drops what was typed: Esc asks once. It is never kept as a draft.
+
+### Groups with secrets
+
+`GroupState.AreSecretsKept` is **off**, and such a group is edited in the browser, also when a secret came in while the dialog was
+open. That a secret sent back as `null` keeps its value is not documented; if it does not, a save empties every secret of the
+group, and nothing can show it afterwards. Turn it on only after a person has tried it on a test group with a pipeline that compares
+the secret's hash. The rules for it are written and tested both ways (`GroupEditRulesTests`).
+
 ## Without access
 
 `AccessArea.Library` is a view, not a page: refused, the Pipelines page is without its tab (`PipelinesFeature.IsLibraryLeftOut`),
@@ -59,7 +96,15 @@ back, but never under someone who looks at another. The scope Variable Groups (R
 ## Fixtures and tests
 
 `tools/fixtures/make_library.py` writes `fixtures/default/library/`; `make_other_team.py` uses its functions.
-`VariableGroupsClientTests`, `LibraryRulesTests`, `LibraryViewTests`, `LibraryWindowTests`; a stop in `OtherTeamTour`.
+`VariableGroupsClientTests`, `LibraryRulesTests`, `LibraryViewTests`, `LibraryWindowTests`; `GroupEditRulesTests`,
+`EditVariableGroupTests`, `EditGroupWindowTests`; two stops in `OtherTeamTour`.
+
+To edit: 21 (no secret; a value with "Refused" is refused, with "No answer" gets none), 4 (in two projects; somebody else changes
+it after its first read), 18 (a secret), 17 (may not be changed), 12 (Key Vault). In the open dialog `--action` takes
+`set:<variable>=<value>` (`\n` for a line break, no comma), `rename:<variable>=<name>`, `remove:<variable>`, `undo:<variable>`,
+`make-secret:<variable>`, `add:<name>=<value>`, `add-secret:<name>` (an invented value), `group-name:<text>`,
+`group-description:<text>`, `review`, `back`, `look` (in the review: reads the group as Save does, so 4 shows somebody else's
+change), `use-theirs` and `use-mine` (the first one not chosen). None of them saves.
 
 ## What is documented and assumed
 
@@ -70,4 +115,8 @@ back, but never under someone who looks at another. The scope Variable Groups (R
   (any other is shown as the first); the project references may be left out of the list; the web address of a group
   (`LibraryActions.WebAddress`, for the browser and Copy link); that a
   token without the scope is answered 401; and that a person who may see no group gets an empty list, which leaves nothing out.
+- [Documented](https://learn.microsoft.com/rest/api/azure/devops/distributedtask/variablegroups/update?view=azure-devops-rest-7.1):
+  the save, `PUT _apis/distributedtask/variablegroups/{id}`, its scope `vso.variablegroups_manage`, its fields, and `actionFilter`.
+- Assumed: that it takes the group as it was read, with fields it does not list; that `modifiedOn` changes with every save; that a run reads a group when
+  it starts; that names are unique ignoring case; and what a secret sent as `null` becomes (above).
 - Nothing here has been tried against Azure DevOps.

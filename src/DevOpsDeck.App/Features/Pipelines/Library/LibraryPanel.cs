@@ -62,6 +62,8 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
 
     public IRelayCommand RefreshCommand { get; }
 
+    public TimeProvider Clock => _sync.Time;
+
     /// <summary>The time rows are aged against.</summary>
     public DateTimeOffset Now => _sync.Time.GetUtcNow();
 

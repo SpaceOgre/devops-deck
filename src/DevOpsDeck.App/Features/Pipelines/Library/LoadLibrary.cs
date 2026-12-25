@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Features.Pipelines.Library;
@@ -48,6 +49,9 @@ public sealed record LibraryGroup(
     DateTimeOffset? ChangedAt,
     IReadOnlyList<LibraryVariable> Variables)
 {
+    /// <summary>Whether this person may change it, as Azure DevOps says; null when that is not known.</summary>
+    public bool? MayManage { get; init; }
+
     public override string ToString() => $"Variable group {Id}";
 }
 
@@ -78,6 +82,20 @@ public static class LoadLibrary
     {
         ArgumentNullException.ThrowIfNull(connection);
         return Map(await connection.VariableGroups.ListAsync(connection.Project, MaxGroups + 1, cancellationToken), connection.ProjectId, connection.Project);
+    }
+
+    /// <summary>Which groups the person may change; null when Azure DevOps does not say.</summary>
+    public static async Task<IReadOnlyList<int>?> ManageableAsync(ActiveConnection connection, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        try
+        {
+            return await connection.VariableGroups.ListManageableAsync(connection.Project, MaxGroups + 1, cancellationToken);
+        }
+        catch (AdoApiException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The answer as the view keeps it: each group once, at most <paramref name="max"/>, by name.</summary>

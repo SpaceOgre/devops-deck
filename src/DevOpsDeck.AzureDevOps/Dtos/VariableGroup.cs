@@ -27,6 +27,9 @@ public sealed record VariableGroup(
     public override string ToString() => $"Variable group {Id}";
 }
 
+/// <summary>A variable group's id alone, for a list whose other contents are not wanted.</summary>
+public sealed record VariableGroupId(int Id);
+
 /// <summary>A variable of a group. Its text never holds the value.</summary>
 /// <param name="Value">The value; null for a secret, whose value Azure DevOps never sends.</param>
 /// <param name="IsSecret">Whether it is a secret; left out by Azure DevOps when it is not.</param>

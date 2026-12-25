@@ -400,6 +400,10 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
                 _ when scope == TokenScopes.TestManagement => await ReadAsync(scope, () => connection.Tests.ListRunsForBuildAsync(project, 1, 1, cancellationToken)),
                 _ when scope == TokenScopes.Wiki => await ReadAsync(scope, () => connection.Wikis.ListAsync(project, cancellationToken)),
                 _ when scope == TokenScopes.VariableGroups => await ReadAsync(scope, () => connection.VariableGroups.ListAsync(project, 1, cancellationToken)),
+                _ when scope == TokenScopes.VariableGroupsManage => new ScopeResult(
+                    scope,
+                    ScopeSeen.NotChecked,
+                    "No read tells it from Variable Groups (Read): only saving a variable group does."),
                 _ when scope == TokenScopes.TagMessages => new ScopeResult(
                     scope,
                     ScopeSeen.NotChecked,

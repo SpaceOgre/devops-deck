@@ -105,6 +105,12 @@ public abstract partial class ActionForm : ObservableObject
     /// <summary>Esc: whether the form used it itself (it closed a list of its own), so the dialog stays open.</summary>
     public virtual bool TakesEscape() => false;
 
+    /// <summary>The dialog's title while the choices show, for a form that shows something else in their place; null keeps the action's.</summary>
+    public virtual string? ChoicesTitle => null;
+
+    /// <summary>The dialog's consequence line while the choices show, or null to keep the action's.</summary>
+    public virtual string? ChoicesConsequence => null;
+
     /// <summary>The dialog's title while reviewing, or null to keep the action's.</summary>
     public virtual string? ReviewTitle => null;
 

@@ -35,6 +35,56 @@ public class VariableGroupsClientTests
     }
 
     [Test]
+    public async Task What_may_be_managed_is_asked_for_by_itself_and_only_ids_are_kept()
+    {
+        var ado = new TestAdo();
+        ado.Handler.RespondJson("""{ "count": 2, "value": [ { "id": 7, "name": "a", "variables": { "Log.Level": { "value": "Debug" } } }, { "id": 3 } ] }""");
+
+        var ids = await new VariableGroupsClient(ado.Http).ListManageableAsync("Sample Project", 1001);
+
+        await Assert.That(ids).IsEquivalentTo([7, 3]);
+        await Assert.That(ado.SingleRequest.Uri.Query).Contains("actionFilter=manage");
+    }
+
+    [Test]
+    public async Task A_group_goes_back_as_it_came_with_its_nulls_and_what_the_app_does_not_know()
+    {
+        const string Group = """{"id":7,"type":"Vsts","name":"å","odd":{"Deep":[1,2.50,null]},"variables":{"Password":{"value":null,"isSecret":true},"Log.Level":{"value":" a\r\nb ","isReadOnly":true}},"description":null}""";
+        var ado = new TestAdo();
+        ado.Handler.RespondJson(Group).RespondJson("""{"id":7}""");
+        var client = new VariableGroupsClient(ado.Http);
+
+        var read = await client.GetAsync("Sample Project", 7);
+        await client.UpdateAsync(7, read!);
+
+        await Assert.That(ado.Handler.Requests[0].Uri.AbsoluteUri).IsEqualTo(
+            "https://dev.azure.com/contoso-test/Sample%20Project/_apis/distributedtask/variablegroups/7?api-version=7.1");
+        await Assert.That(ado.Handler.Requests[1].Method).IsEqualTo(HttpMethod.Put);
+        await Assert.That(ado.Handler.Requests[1].Uri.AbsoluteUri).IsEqualTo("https://dev.azure.com/contoso-test/_apis/distributedtask/variablegroups/7?api-version=7.1");
+        await Assert.That(System.Text.Json.Nodes.JsonNode.DeepEquals(
+            System.Text.Json.Nodes.JsonNode.Parse(ado.Handler.Requests[1].Body!), System.Text.Json.Nodes.JsonNode.Parse(Group))).IsTrue();
+        await Assert.That(ado.Handler.Requests[1].Body!).Contains("\"value\":null");
+        await Assert.That(ado.Handler.Requests[1].Body!).Contains("2.50");
+    }
+
+    [Test]
+    [Arguments(System.Net.HttpStatusCode.ServiceUnavailable)]
+    [Arguments(System.Net.HttpStatusCode.TemporaryRedirect)]
+    public async Task A_save_is_never_sent_twice(System.Net.HttpStatusCode answer)
+    {
+        var ado = new TestAdo();
+        ado.Handler.RespondJson("{}", r =>
+        {
+            r.StatusCode = answer;
+            r.Headers.Location = new Uri("https://elsewhere.example.test/");
+            r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
+        });
+
+        await Assert.That(async () => await new VariableGroupsClient(ado.Http).UpdateAsync(7, [])).Throws<AdoApiException>();
+        await Assert.That(ado.Handler.Requests.Count).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task Printing_a_group_names_no_variable_and_no_value()
     {
         var ado = new TestAdo();

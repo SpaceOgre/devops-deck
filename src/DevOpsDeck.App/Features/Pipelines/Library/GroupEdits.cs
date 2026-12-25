@@ -1,0 +1,518 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using DevOpsDeck.App.Shared.Lists;
+
+namespace DevOpsDeck.App.Features.Pipelines.Library;
+
+/// <summary>What a person does to one variable. Its text (<see cref="ToString"/>) names nothing of it.</summary>
+public closed record VariableEdit
+{
+    public sealed override string ToString() => "Variable edit";
+
+    /// <summary>A variable that is there gets another name, another value, or becomes a secret; null and false leave it.</summary>
+    /// <param name="Name">What it was called when it was read.</param>
+    /// <param name="NewName">Its new name.</param>
+    /// <param name="NewValue">Its new value.</param>
+    /// <param name="MakesSecret">Whether a plain variable becomes a secret.</param>
+    /// <param name="IsValueGone">The value was sent once and let go of: it must be typed again.</param>
+    public sealed record Change(string Name, string? NewName, string? NewValue, bool MakesSecret, bool IsValueGone = false) : VariableEdit;
+
+    /// <summary>A new variable.</summary>
+    public sealed record Add(string Name, string Value, bool IsSecret, bool IsValueGone = false) : VariableEdit;
+
+    /// <summary>A variable that is there goes.</summary>
+    public sealed record Remove(string Name) : VariableEdit;
+}
+
+/// <summary>Everything a person changed of a group; null leaves the name or the description.</summary>
+public sealed record GroupEdits(string? Name, string? Description, IReadOnlyList<VariableEdit> Variables)
+{
+    public static GroupEdits None { get; } = new(null, null, []);
+
+    public int Count => Variables.Count + (Name is null ? 0 : 1) + (Description is null ? 0 : 1);
+
+    public override string ToString() => $"{Count} edits";
+
+    /// <summary>
+    /// <paramref name="group"/> as Azure DevOps sent it with only these edits in it: what is sent. Every field the app does not know,
+    /// every project and every variable not named here goes back as it came. <paramref name="isShown"/> puts <c>***</c> in the
+    /// place of a secret's new value, for the dialog.
+    /// </summary>
+    public JsonObject On(GroupState group, Guid project, bool isShown = false)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        var body = group.Copy();
+        if (Name is not null)
+        {
+            RenameHere(body, "name", group.Name, Name, project);
+            body["name"] = Name;
+        }
+
+        if (Description is not null)
+        {
+            RenameHere(body, "description", group.Description, Description, project);
+            body["description"] = Description;
+        }
+
+        // Built anew, so a renamed variable stays where it was and a new name that differs in case alone is no second one.
+        var variables = new JsonObject();
+        foreach (var (key, node) in (JsonObject)body["variables"]!)
+        {
+            if (Variables.OfType<VariableEdit.Remove>().Any(r => r.Name == key))
+            {
+                continue;
+            }
+
+            var variable = (JsonObject)node!.DeepClone();
+            if (Variables.OfType<VariableEdit.Change>().FirstOrDefault(c => c.Name == key) is not { } change)
+            {
+                variables.Add(key, variable);
+                continue;
+            }
+
+            if (change.MakesSecret)
+            {
+                variable["isSecret"] = true;
+            }
+
+            var isSecret = change.MakesSecret || variable["isSecret"]?.GetValue<bool>() == true;
+            if (change.NewValue is { } value)
+            {
+                variable["value"] = isSecret && isShown ? Hidden : value;
+            }
+            else if (change.MakesSecret && isShown)
+            {
+                variable["value"] = Hidden;
+            }
+
+            variables.Add(change.NewName ?? key, variable);
+        }
+
+        foreach (var added in Variables.OfType<VariableEdit.Add>())
+        {
+            var variable = new JsonObject { ["value"] = added.IsSecret && isShown ? Hidden : added.Value };
+            if (added.IsSecret)
+            {
+                variable["isSecret"] = true;
+            }
+
+            variables.Add(added.Name, variable);
+        }
+
+        body["variables"] = variables;
+        return body;
+    }
+
+    /// <summary>What stands for a secret's value wherever the request is shown.</summary>
+    public const string Hidden = "***";
+
+    // A group has a name and a description in each of its projects. Those of this project follow, when they were the group's own;
+    // the other projects keep theirs.
+    private static void RenameHere(JsonObject body, string field, string old, string now, Guid project)
+    {
+        foreach (var reference in ((JsonArray)body["variableGroupProjectReferences"]!).OfType<JsonObject>())
+        {
+            if (Guid.TryParse(GroupState.ProjectOf(reference), out var id) && id == project && GroupState.Text(reference[field]) == old)
+            {
+                reference[field] = now;
+            }
+        }
+    }
+}
+
+/// <summary>Something both the person and somebody else changed: the person says which one counts.</summary>
+/// <param name="Key">Which one: a variable's name after <c>v:</c>, or the group's <c>name</c> or <c>description</c>.</param>
+/// <param name="Title">What it is.</param>
+/// <param name="Theirs">What the other person left.</param>
+/// <param name="Mine">What this person wants.</param>
+public sealed record GroupClash(string Key, string Title, string Theirs, string Mine)
+{
+    public override string ToString() => "Clash";
+}
+
+/// <summary>One difference between two states of a group, or one edit, for a list.</summary>
+/// <param name="Kind">Changed, New, Removed, Renamed or Secret.</param>
+/// <param name="Name">The variable, or the group's name or description.</param>
+/// <param name="Old">What it was, made visible; null when there was none.</param>
+/// <param name="Now">What it becomes; null when it goes.</param>
+/// <param name="Note">What follows from it, or null.</param>
+public sealed record GroupDifference(string Kind, string Name, string? Old, string? Now, string? Note = null)
+{
+    public bool HasOld => Old is not null;
+
+    public bool HasNow => Now is not null;
+
+    public bool HasBoth => HasOld && HasNow;
+
+    public bool HasNote => Note is not null;
+
+    /// <summary>As it is copied and read aloud.</summary>
+    public string InWords => $"{Kind}: {Name}" + (Old, Now) switch
+    {
+        (null, null) => string.Empty,
+        (null, _) => $": {Now}",
+        (_, null) => $", was {Old}",
+        _ => $": {Old} → {Now}",
+    };
+
+    public override string ToString() => "Difference";
+}
+
+/// <summary>The rules of editing a variable group. Pure; tests call it.</summary>
+public static class GroupEditRules
+{
+    public const string HiddenNew = "a new value, not shown";
+    private const string HiddenOld = "a secret";
+
+    /// <summary>
+    /// The edits made on <paramref name="began"/>, for <paramref name="now"/>, which somebody else changed meanwhile: only what the
+    /// person did, never what they merely saw. What is there already falls away. What both changed is a <see cref="GroupClash"/>,
+    /// and <paramref name="isMine"/> says for its key which one counts.
+    /// </summary>
+    public static (GroupEdits Edits, IReadOnlyList<GroupClash> Clashes) Rebase(GroupEdits edits, GroupState began, GroupState now, Func<string, bool> isMine)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        ArgumentNullException.ThrowIfNull(began);
+        ArgumentNullException.ThrowIfNull(now);
+        ArgumentNullException.ThrowIfNull(isMine);
+        List<GroupClash> clashes = [];
+
+        string? Text(string key, string title, string? mine, string before, string theirs)
+        {
+            if (mine is null || mine == theirs)
+            {
+                return null;
+            }
+
+            return theirs == before || Mine(new GroupClash(key, title, Visible(theirs), Visible(mine))) ? mine : null;
+        }
+
+        bool Mine(GroupClash clash)
+        {
+            clashes.Add(clash);
+            return isMine(clash.Key);
+        }
+
+        var name = Text("name", "Name of the group", edits.Name, began.Name, now.Name);
+        var description = Text("description", "Description of the group", edits.Description, began.Description, now.Description);
+        List<VariableEdit> kept = [];
+        foreach (var edit in edits.Variables)
+        {
+            VariableEdit? on = edit switch
+            {
+                VariableEdit.Change change => OfChange(change),
+                VariableEdit.Remove remove => OfRemove(remove),
+                VariableEdit.Add add => OfAdd(add),
+            };
+            if (on is not null)
+            {
+                kept.Add(on);
+            }
+        }
+
+        return (new GroupEdits(name, description, kept), clashes);
+
+        VariableEdit? OfChange(VariableEdit.Change change)
+        {
+            var before = began.Find(change.Name);
+            if (now.Find(change.Name) is not { } theirs)
+            {
+                // They removed it. Mine puts it back, whole; a secret nobody typed cannot be.
+                var value = change.NewValue ?? before?.Value;
+                var isSecret = change.MakesSecret || before?.IsSecret == true;
+                var back = new VariableEdit.Add(change.NewName ?? change.Name, value ?? string.Empty, isSecret, change.IsValueGone || value is null);
+                return Mine(new GroupClash(KeyOf(change.Name), change.Name, "removed", MineText(change, before))) ? back : null;
+            }
+
+            var rest = change;
+            if (change.MakesSecret && theirs.IsSecret)
+            {
+                rest = rest with { MakesSecret = false };
+            }
+
+            if (change.NewValue is not null && !theirs.IsSecret && !change.MakesSecret && change.NewValue == theirs.Value)
+            {
+                rest = rest with { NewValue = null };
+            }
+
+            // Another value of theirs is only in the way of a value of mine, or of the secret I make of the one I saw.
+            if ((rest.NewValue is not null || rest.IsValueGone || rest.MakesSecret) && theirs != before
+                && !Mine(new GroupClash(KeyOf(change.Name), change.Name, ValueText(theirs), MineText(change, before))))
+            {
+                rest = rest with { NewValue = null, IsValueGone = false, MakesSecret = false };
+            }
+            else if (rest is { MakesSecret: true, NewValue: null, IsValueGone: false } && theirs != before)
+            {
+                rest = rest with { NewValue = before?.Value, IsValueGone = before?.Value is null };
+            }
+
+            return rest is { NewName: null, NewValue: null, MakesSecret: false, IsValueGone: false } ? null : rest;
+        }
+
+        VariableEdit? OfRemove(VariableEdit.Remove remove) =>
+            now.Find(remove.Name) is not { } theirs ? null
+            : theirs == began.Find(remove.Name) || Mine(new GroupClash(KeyOf(remove.Name), remove.Name, ValueText(theirs), "removed")) ? remove
+            : null;
+
+        VariableEdit? OfAdd(VariableEdit.Add add)
+        {
+            // Mine alone, or there with the same value. One of mine that is renamed or removed in the same edit is not in the way.
+            if (now.Like(add.Name) is not { } theirs || began.Like(add.Name) is not null)
+            {
+                return add;
+            }
+
+            if (theirs is { IsSecret: false, Value: { } value } && !add.IsSecret && value == add.Value && theirs.Name == add.Name)
+            {
+                return null;
+            }
+
+            return Mine(new GroupClash(KeyOf(theirs.Name), theirs.Name, ValueText(theirs), add.IsSecret ? HiddenNew : Visible(add.Value)))
+                ? new VariableEdit.Change(theirs.Name, theirs.Name == add.Name ? null : add.Name, add.IsValueGone ? null : add.Value, add.IsSecret && !theirs.IsSecret, add.IsValueGone)
+                : null;
+        }
+    }
+
+    private static string KeyOf(string variable) => $"v:{variable}";
+
+    private static string ValueText(GroupVariable variable) => variable.IsSecret ? HiddenOld : Visible(variable.Value ?? string.Empty);
+
+    private static string MineText(VariableEdit.Change change, GroupVariable? before) =>
+        change.MakesSecret ? "a secret"
+        : change.NewValue is null ? change.NewName is { } name ? $"renamed to {name}" : "a value to type again"
+        : before?.IsSecret == true ? HiddenNew
+        : Visible(change.NewValue);
+
+    /// <summary>What somebody else changed between two reads, for the dialog.</summary>
+    public static IReadOnlyList<GroupDifference> Between(GroupState before, GroupState after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        List<GroupDifference> found = [.. Texts(before, after.Name, after.Description)];
+        foreach (var name in before.Variables.Concat(after.Variables).Select(v => v.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCultureIgnoreCase))
+        {
+            switch (before.Find(name), after.Find(name))
+            {
+                case (null, { } added):
+                    found.Add(new GroupDifference("New", name, null, ValueText(added)));
+                    break;
+                case ({ } removed, null):
+                    found.Add(new GroupDifference("Removed", name, ValueText(removed), null));
+                    break;
+                case ({ } old, { } now) when old != now:
+                    found.Add(new GroupDifference("Changed", name, ValueText(old), ValueText(now)));
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>The review: what each edit does.</summary>
+    public static IReadOnlyList<GroupDifference> Review(GroupState group, GroupEdits edits)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        ArgumentNullException.ThrowIfNull(edits);
+        List<GroupDifference> rows = [.. Texts(group, edits.Name ?? group.Name, edits.Description ?? group.Description)];
+        foreach (var edit in edits.Variables)
+        {
+            switch (edit)
+            {
+                case VariableEdit.Change change:
+                    var before = group.Find(change.Name) ?? new GroupVariable(change.Name, null, false);
+                    if (change.NewName is { } renamed)
+                    {
+                        rows.Add(new GroupDifference("Renamed", change.Name, change.Name, renamed, "Pipelines that use the old name get nothing."));
+                    }
+
+                    if (change.MakesSecret)
+                    {
+                        rows.Add(new GroupDifference(
+                            "Secret", change.NewName ?? change.Name, ValueText(before), change.NewValue is null ? "the same value, as a secret" : HiddenNew,
+                            "It cannot be seen afterwards, nor made plain again here."));
+                    }
+                    else if (change.NewValue is { } value)
+                    {
+                        rows.Add(new GroupDifference("Changed", change.NewName ?? change.Name, ValueText(before), before.IsSecret ? HiddenNew : Visible(value)));
+                    }
+
+                    break;
+                case VariableEdit.Add add:
+                    rows.Add(new GroupDifference("New", add.Name, null, add.IsSecret ? "a secret, not shown" : Visible(add.Value), add.IsSecret ? "It cannot be seen afterwards." : null));
+                    break;
+                case VariableEdit.Remove remove:
+                    rows.Add(new GroupDifference("Removed", remove.Name, ValueText(group.Find(remove.Name) ?? new GroupVariable(remove.Name, null, false)), null, "Pipelines that use it get nothing."));
+                    break;
+            }
+        }
+
+        return rows;
+    }
+
+    /// <summary><c>5 variables, 1 of them secret</c>: what the edits leave alone.</summary>
+    public static string KeptText(GroupState group, GroupEdits edits)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        ArgumentNullException.ThrowIfNull(edits);
+        var touched = edits.Variables.Select(e => e switch
+        {
+            VariableEdit.Change change => change.Name,
+            VariableEdit.Remove remove => remove.Name,
+            VariableEdit.Add => null,
+        }).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var kept = group.Variables.Where(v => !touched.Contains(v.Name)).ToList();
+        var secrets = kept.Count(v => v.IsSecret);
+        return kept.Count == 0 ? "no variable" : WordText.Count(kept.Count, "variable") + (secrets > 0 ? $", {secrets.ToString(CultureInfo.InvariantCulture)} of them secret" : string.Empty);
+    }
+
+    /// <summary>
+    /// What differs between what was sent and what is there after it, in kinds and never by a variable's name, as it is said in a
+    /// notice; none when the save is as it was meant. Whether a secret kept its value cannot be read.
+    /// </summary>
+    public static IReadOnlyList<string> NotAsSent(JsonObject sent, JsonObject there)
+    {
+        ArgumentNullException.ThrowIfNull(sent);
+        ArgumentNullException.ThrowIfNull(there);
+        List<string> wrong = [];
+        if (GroupState.Text(sent["name"]) != GroupState.Text(there["name"]) || (GroupState.Text(sent["description"]) ?? string.Empty) != (GroupState.Text(there["description"]) ?? string.Empty))
+        {
+            wrong.Add("the group's name or description");
+        }
+
+        if (!string.Equals(GroupState.Text(sent["type"]), GroupState.Text(there["type"]), StringComparison.OrdinalIgnoreCase))
+        {
+            wrong.Add("its type");
+        }
+
+        var (mine, theirs) = (Variables(sent), Variables(there));
+        if (!mine.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(theirs.Keys))
+        {
+            wrong.Add("which variables it has");
+        }
+
+        var both = mine.Where(v => theirs.ContainsKey(v.Key)).Select(v => (Sent: v.Value, There: theirs[v.Key])).ToList();
+        if (both.Any(v => v.Sent.IsSecret != v.There.IsSecret))
+        {
+            wrong.Add("which variables are secret");
+        }
+
+        if (both.Any(v => v is { Sent.IsSecret: false, There.IsSecret: false } && (v.Sent.Value ?? string.Empty) != (v.There.Value ?? string.Empty)))
+        {
+            wrong.Add("a value");
+        }
+
+        if (!Projects(sent).SetEquals(Projects(there)))
+        {
+            wrong.Add("the projects that use it");
+        }
+
+        return wrong;
+
+        static Dictionary<string, (string? Value, bool IsSecret)> Variables(JsonObject group) =>
+            (group["variables"] as JsonObject ?? []).ToDictionary(
+                v => v.Key,
+                v => (GroupState.Text(v.Value?["value"]), v.Value?["isSecret"]?.GetValueKind() == System.Text.Json.JsonValueKind.True),
+                StringComparer.Ordinal);
+
+        static HashSet<string> Projects(JsonObject group) =>
+            (group["variableGroupProjectReferences"] as JsonArray ?? []).Select(p => $"{GroupState.ProjectOf(p)} {GroupState.Text(p?["name"])}").ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// A value with what cannot be seen in it made visible: spaces at either end, line breaks, tabs and other characters without a
+    /// form of their own. <see cref="WhitespaceNote"/> says what the marks are.
+    /// </summary>
+    public static string Visible(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (value.Length == 0)
+        {
+            return "(empty)";
+        }
+
+        var (start, end) = (value.Length - value.TrimStart(' ').Length, value.TrimEnd(' ').Length);
+        var text = new System.Text.StringBuilder(value.Length + 8);
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            _ = c switch
+            {
+                ' ' when i < start || i >= end => text.Append('·'),
+                ' ' => text.Append(c),
+                '\n' => text.Append("↵\n"),
+                '\r' => text.Append(i + 1 < value.Length && value[i + 1] == '\n' ? "␍" : "␍\n"),
+                '\t' => text.Append('⇥'),
+                _ when IsUnseen(c) => text.Append(CultureInfo.InvariantCulture, $"[U+{(int)c:X4}]"),
+                _ => text.Append(c),
+            };
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>What cannot be seen in a value, in words; null when there is nothing.</summary>
+    public static string? WhitespaceNote(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        List<string> notes = [];
+        var trimmed = value.Trim(' ');
+        var before = value.Length - value.TrimStart(' ').Length;
+        if (value.Length > 0 && trimmed.Length == 0)
+        {
+            notes.Add($"only {WordText.Count(value.Length, "space")}");
+        }
+        else
+        {
+            if (before > 0)
+            {
+                notes.Add($"{WordText.Count(before, "space")} at the start");
+            }
+
+            if (value.Length - before - trimmed.Length is > 0 and var after)
+            {
+                notes.Add($"{WordText.Count(after, "space")} at the end");
+            }
+        }
+
+        if (HasLineBreak(value))
+        {
+            notes.Add(WordText.Count(value.ReplaceLineEndings("\n").Count(c => c == '\n') + 1, "line"));
+        }
+
+        if (value.Contains('\t', StringComparison.Ordinal))
+        {
+            notes.Add("tabs");
+        }
+
+        if (value.Any(IsUnseen))
+        {
+            notes.Add("characters that cannot be seen");
+        }
+
+        return notes.Count == 0 ? null : $"It has {WordText.Join(notes)}.";
+    }
+
+    public static bool HasLineBreak(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.AsSpan().IndexOfAny('\r', '\n') >= 0;
+    }
+
+    private static bool IsUnseen(char c) => c is not (' ' or '\t' or '\r' or '\n')
+        && (char.IsControl(c) || char.IsWhiteSpace(c) || char.GetUnicodeCategory(c) is UnicodeCategory.Format);
+
+    private static IEnumerable<GroupDifference> Texts(GroupState before, string name, string description)
+    {
+        if (before.Name != name)
+        {
+            yield return new GroupDifference("Renamed", "Name of the group", Visible(before.Name), Visible(name), "Pipelines name a group by its name: those that use the old one stop finding it.");
+        }
+
+        if (before.Description != description)
+        {
+            yield return new GroupDifference("Changed", "Description of the group", Visible(before.Description), Visible(description));
+        }
+    }
+}

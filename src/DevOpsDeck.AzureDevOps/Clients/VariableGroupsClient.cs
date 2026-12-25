@@ -1,12 +1,13 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using DevOpsDeck.AzureDevOps.Dtos;
 using DevOpsDeck.AzureDevOps.Json;
 
 namespace DevOpsDeck.AzureDevOps;
 
 /// <summary>
-/// The variable groups of a project's Library (scope Variable Groups (Read), <c>vso.variablegroups_read</c>), on the
-/// organisation's own host. It only reads.
+/// The variable groups of a project's Library, on the organisation's own host. Reading needs the scope Variable Groups (Read),
+/// <c>vso.variablegroups_read</c>; saving one needs Variable Groups (Read, create &amp; manage), <c>vso.variablegroups_manage</c>.
 /// </summary>
 public sealed class VariableGroupsClient(AdoHttp http)
 {
@@ -27,6 +28,42 @@ public sealed class VariableGroupsClient(AdoHttp http)
             new AdoQuery { { "$top", Math.Min(max, PageSize).ToString(CultureInfo.InvariantCulture) }, { "queryOrder", "idDescending" } },
             max,
             cancellationToken);
+
+    /// <summary>
+    /// The ids of the groups the signed-in person may change (<c>actionFilter=manage</c>), at most <paramref name="max"/>, newest
+    /// first. The answer has the variables too: nothing but the ids is read from it.
+    /// </summary>
+    public async Task<IReadOnlyList<int>> ListManageableAsync(string project, int max, CancellationToken cancellationToken = default)
+    {
+        var groups = await _http.GetPagedListAsync(
+            GroupsPath(project),
+            AdoJsonContext.Default.AdoListVariableGroupId,
+            new AdoQuery { { "$top", Math.Min(max, PageSize).ToString(CultureInfo.InvariantCulture) }, { "queryOrder", "idDescending" }, { "actionFilter", "manage" } },
+            max,
+            cancellationToken).ConfigureAwait(false);
+        return [.. groups.Select(g => g.Id)];
+    }
+
+    /// <summary>
+    /// One group exactly as Azure DevOps sends it (Variablegroups - Get 7.1), so that everything in it can go back with
+    /// <see cref="UpdateAsync"/>, also what the app does not know. Null when the answer is null.
+    /// </summary>
+    public Task<JsonObject?> GetAsync(string project, int id, CancellationToken cancellationToken = default) =>
+        _http.GetAsync<JsonObject?>($"{GroupsPath(project)}/{id.ToString(CultureInfo.InvariantCulture)}", AdoJsonContext.Default.JsonObject!, cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Replaces a group with <paramref name="group"/> (Variablegroups - Update 7.1): what it leaves out is gone, for every
+    /// project that uses the group, and Azure DevOps tests no revision. Sent once: not again after a 503, and not to where a
+    /// redirect points, since it holds every value.
+    /// </summary>
+    public Task<JsonObject> UpdateAsync(int id, JsonObject group, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        return _http.PutOnceAsync(GroupPath(id), group, AdoJsonContext.Default.JsonObject, AdoJsonContext.Default.JsonObject, cancellationToken);
+    }
+
+    /// <summary>The path a group is saved at: the organisation's, as a group can be in several projects.</summary>
+    public static string GroupPath(int id) => $"_apis/distributedtask/variablegroups/{id.ToString(CultureInfo.InvariantCulture)}";
 
     /// <summary>The path of a project's variable groups.</summary>
     public static string GroupsPath(string project) => $"{AdoPath.Segment(project)}/_apis/distributedtask/variablegroups";
