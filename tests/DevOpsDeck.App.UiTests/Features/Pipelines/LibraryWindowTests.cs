@@ -184,6 +184,7 @@ public sealed class LibraryWindowTests
                 (text.SelectionStart, text.SelectionEnd) = (0, 4);
                 var selected = text.SelectedText;
                 shell.Refresh();
+                await test.Services.Sync.WhenSettledAsync();
                 await shell.WhenIdleAsync();
                 await Layouts.SettleAsync(window);
                 Check(Math.Abs(scroll.Offset.Y - at) < 1 && !IsInView("Name.1500"), "a refresh leaves the pane where it was scrolled");
@@ -237,6 +238,7 @@ public sealed class LibraryWindowTests
                 shell.StartAction("select-group:18");
                 gone = true;
                 shell.Refresh();
+                await test.Services.Sync.WhenSettledAsync();
                 await shell.WhenIdleAsync();
                 await Layouts.SettleAsync(window);
                 List<LibraryRow> Rows() => [.. window.GetVisualDescendants().OfType<LibraryRow>().Where(r => r.IsEffectivelyVisible)];
