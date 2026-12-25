@@ -1,4 +1,6 @@
 using DevOpsDeck.App.Features.MyWork;
+using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Actions;
@@ -7,6 +9,7 @@ using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
+using TUnit.Assertions.Enums;
 using TUnit.Core.Executors;
 
 namespace DevOpsDeck.App.Tests.Shell;
@@ -15,7 +18,7 @@ namespace DevOpsDeck.App.Tests.Shell;
 [TestExecutor<DedicatedThreadExecutor>]
 public class ProjectPagesTests
 {
-    private static readonly string[] _pages = ["sprints", "releases", "deployments", "mergequeue", "pipelines", "pullrequests"];
+    private static readonly string[] _pages = ["sprints", "releases", "deployments", "mergequeue", "pipelines", "pullrequests", "wiki"];
 
     [Test]
     public async Task With_one_project_there_is_no_row_no_key_no_command_and_nothing_is_kept()
@@ -76,15 +79,17 @@ public class ProjectPagesTests
         var second = (SprintsViewModel)app.Shell.CurrentPage!;
         await Assert.That(ReferenceEquals(first, second)).IsFalse();
         await Assert.That(second.Backlog.Text ?? string.Empty).IsEqualTo(string.Empty);
-        await Assert.That(second.StartAction("view:sprints")).IsTrue();
         await app.SettleAsync();
+        second.MoveSelection(1);
+        var other = second.Backlog.Detail.Selected!.Id;
+        await Assert.That(other).IsNotEqualTo(row);
 
         await Assert.That(app.Page.ChooseProject(2)).IsTrue();
         await Assert.That(app.Shell.CurrentPage).IsSameReferenceAs(first);
-        await Assert.That((first.IsBacklogView, first.Backlog.Text, row > 0)).IsEqualTo((true, "invoice", true));
+        await Assert.That((first.IsBacklogView, first.Backlog.Text)).IsEqualTo((true, "invoice"));
         await app.OpenAsync("sprints", 2);
         await Assert.That(app.Shell.CurrentPage).IsSameReferenceAs(second);
-        await Assert.That(second.IsSprintsView).IsTrue();
+        await Assert.That((second.IsBacklogView, second.Backlog.Detail.Selected!.Id)).IsEqualTo((true, other));
     }
 
     [Test]
@@ -143,13 +148,35 @@ public class ProjectPagesTests
         again.Shell.Start("sprints");
         await Assert.That(again.Marked).IsEqualTo("Copy 2");
 
-        // The first is what shows without a choice: nothing is kept for it.
+        // The first is kept by its own id too: it is a choice.
         await Assert.That(again.Page.ChooseProject(2)).IsTrue();
-        await Assert.That(again.Test.Services.Settings.Current.ShownProject).IsNull();
+        await Assert.That(again.Test.Services.Settings.Current.ShownProject).IsEqualTo(again.Projects[0].ProjectId);
     }
 
     [Test]
-    public async Task A_project_chosen_on_My_work_shows_on_the_pages_and_the_other_way_My_work_stays()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Another_first_project_does_not_change_the_one_shown(bool isChosen)
+    {
+        using var app = new CopiedProjects();
+        app.Shell.Start("sprints");
+        await app.SettleAsync();
+        if (isChosen)
+        {
+            await Assert.That(app.Page.ChooseProject(2)).IsTrue();
+        }
+
+        var second = app.Projects[1];
+        await app.Test.Services.Connection.SaveAsync(second.Organization, null, second.Project, second.ProjectId, second.Team, second.TeamId, "Alex Example");
+
+        await Assert.That(app.Projects.Select(p => p.Project)).IsEquivalentTo(["Copy 2", "Sample Project"], CollectionOrdering.Matching);
+        app.Shell.NavigateTo("sprints");
+        await Assert.That(app.Marked).IsEqualTo("Sample Project");
+        await app.SettleAsync();
+    }
+
+    [Test]
+    public async Task My_work_and_the_pages_are_chosen_each_for_itself()
     {
         using var app = new CopiedProjects();
         app.Shell.Start();
@@ -157,40 +184,173 @@ public class ProjectPagesTests
         var home = (MyWorkViewModel)app.Shell.CurrentPage!;
         await Assert.That(home.Choose(3)).IsTrue();
         app.Shell.NavigateTo("sprints");
-        await Assert.That(app.Marked).IsEqualTo("Copy 2");
+        await Assert.That(app.Marked).IsEqualTo("Sample Project");
+        await Assert.That(app.Page.ChooseProject(3)).IsTrue();
 
         app.Shell.NavigateTo("home");
         await Assert.That(home.Choose(1)).IsTrue();
         app.Shell.NavigateTo("sprints");
         await Assert.That(app.Marked).IsEqualTo("Copy 2");
-        await Assert.That(app.Page.ChooseProject(2)).IsTrue();
         app.Shell.NavigateTo("home");
         await Assert.That(app.Marked).IsEqualTo("All");
+        await app.SettleAsync();
     }
 
     [Test]
-    public async Task A_page_the_project_has_no_use_for_is_left_out_there_and_choosing_it_says_why()
+    public async Task The_rail_stays_as_it_is_and_a_page_only_one_project_has_opens_for_that_one()
     {
         using var two = new TwoProjects();
         using var test = two.Services();
         var shell = Shell(test);
         shell.Start("releases");
         await Assert.That(Rail(shell)).Contains("releases");
+        var rail = Rail(shell).ToList();
+        var buttons = shell.RailTop.ToList();
 
         await Assert.That(((IPanePage)shell.CurrentPage!).ChooseProject(3)).IsTrue();
 
         await Assert.That(shell.CurrentPageKey).IsEqualTo("home");
-        await Assert.That(((MyWorkViewModel)shell.CurrentPage!).Choices.Single(c => c.IsSelected).Name).IsEqualTo("Billing Engine");
+        await Assert.That(((MyWorkViewModel)shell.CurrentPage!).Choices.Single(c => c.IsSelected).Name).IsEqualTo("All");
+        await Assert.That(test.Services.Shown.Connection!.Project).IsEqualTo("Billing Engine");
         await Assert.That(shell.Panes.Notice).IsEqualTo("Billing Engine has no Releases page: it needs a profile with a versioning section.");
-        await Assert.That(Rail(shell)).DoesNotContain("releases");
-        await Assert.That(Rail(shell)).DoesNotContain("deployments");
-        await Assert.That(Rail(shell)).DoesNotContain("mergequeue");
+        await Assert.That(Rail(shell)).IsEquivalentTo(rail, CollectionOrdering.Matching);
+        await Assert.That(shell.RailTop).IsEquivalentTo(buttons, CollectionOrdering.Matching).Because("the same buttons: nothing moves under the pointer");
+        await Assert.That(shell.BuildCommands().Any(c => c.Title == "Go to Releases")).IsTrue();
 
-        // Back in the first one the page is there again.
+        // A page the project shown has, opens for it; one it has not, for the first that has it, and the row says which.
         shell.NavigateTo("sprints");
-        await Assert.That(((IPanePage)shell.CurrentPage!).ChooseProject(2)).IsTrue();
-        await Assert.That(Rail(shell)).Contains("releases");
+        await Assert.That(CopiedProjects.MarkedIn(shell)).IsEqualTo("Billing Engine");
+        shell.NavigateTo("releases");
+        await Assert.That((shell.CurrentPageKey, CopiedProjects.MarkedIn(shell))).IsEqualTo(("releases", "Sample Project"));
+
+        // Settings and a refusal never change the project: the app did that, not the user.
+        await Assert.That(((IPanePage)shell.CurrentPage!).ChooseProject(3)).IsTrue();
+        test.Services.Settings.Update(s => s with { Pages = s.PageOptions.WithPage("pipelines", false) });
+        await Assert.That(test.Services.Shown.Connection!.Project).IsEqualTo("Billing Engine");
         await shell.WhenIdleAsync();
+    }
+
+    [Test]
+    public async Task A_start_page_the_project_shown_does_not_have_says_why_another_one_opens()
+    {
+        using var two = new TwoProjects();
+        using var test = two.Services();
+        test.Services.Settings.Update(s => s with { ShownProject = two.Second.ProjectId, Pages = s.PageOptions with { Start = "releases" } });
+        var shell = Shell(test);
+        shell.Start();
+
+        await Assert.That(shell.CurrentPageKey).IsEqualTo("home");
+        await Assert.That(shell.Panes.Notice).IsEqualTo("Billing Engine has no Releases page: it needs a profile with a versioning section.");
+        await Assert.That(test.Services.Shown.Connection!.Project).IsEqualTo("Billing Engine");
+        await shell.WhenIdleAsync();
+    }
+
+    [Test]
+    public async Task Views_saved_renamed_and_deleted_in_one_project_are_so_on_the_kept_page_of_the_other()
+    {
+        using var app = new CopiedProjects();
+        app.Shell.Start("pullrequests");
+        var first = (PullRequestsViewModel)app.Page;
+        await app.OpenAsync("pullrequests", 2);
+        var second = (PullRequestsViewModel)app.Page;
+        string Names(PullRequestsViewModel page) => string.Join(", ", page.Views.Options.Select(o => o.Name));
+
+        await Assert.That(app.Shell.StartAction("filter:text=retry")).IsTrue();
+        second.Views.Save("Retries");
+        second.Views.ConfirmDialog();
+        await app.OpenAsync("pullrequests", 1);
+        await Assert.That(Names(first)).IsEqualTo("Mine, All active, Retries");
+        await Assert.That(first.Views.Selected!.Name).IsEqualTo("Mine").Because("each project keeps the view it was left in");
+        await Assert.That(app.Shell.StartAction("view:Retries")).IsTrue();
+        await Assert.That(first.Panel.Filter).IsEqualTo(second.Panel.Filter);
+
+        first.Views.Rename();
+        first.Views.DialogName = "Again";
+        first.Views.ConfirmDialog();
+        await app.OpenAsync("pullrequests", 2);
+        await Assert.That(Names(second)).IsEqualTo("Mine, All active, Again");
+        await Assert.That(second.Views.Selected!.Name).IsEqualTo("Again");
+
+        // The first page's list was filtered further: that stays when its view goes.
+        await app.OpenAsync("pullrequests", 1);
+        await Assert.That(app.Shell.StartAction("filter:text=retry now")).IsTrue();
+        var filter = first.Panel.Filter;
+        await app.OpenAsync("pullrequests", 2);
+        second.Views.Delete();
+        second.Views.ConfirmDialog();
+        await app.OpenAsync("pullrequests", 1);
+        await Assert.That((Names(first), first.Views.Selected!.Name, first.Panel.Filter)).IsEqualTo(("Mine, All active", "Mine", filter));
+    }
+
+    [Test]
+    public async Task A_kept_page_follows_the_view_scope_and_days_chosen_in_the_other_project()
+    {
+        using var app = new CopiedProjects();
+        app.Shell.Start("pipelines");
+        await app.OpenAsync("sprints");
+        await app.OpenAsync("pipelines", 2);
+        foreach (var action in new[] { "scope:mine", "window:90", "view:pipelines" })
+        {
+            await Assert.That(app.Shell.StartAction(action)).IsTrue().Because(action);
+        }
+
+        await app.OpenAsync("sprints", 2);
+        await Assert.That(app.Shell.StartAction("scope:mine")).IsTrue();
+        await Assert.That(app.Shell.StartAction("view:backlog")).IsTrue();
+        var kept = app.Test.Services.Settings.Current;
+
+        await app.OpenAsync("pipelines");
+        var pipelines = (PipelinesViewModel)app.Page;
+        await Assert.That((pipelines.SelectedView.Name, pipelines.Panel.Scope.ToString(), pipelines.Panel.WindowDays)).IsEqualTo(("Pipelines", "Mine", 90));
+        await app.OpenAsync("sprints");
+        var sprints = (SprintsViewModel)app.Page;
+        await Assert.That((sprints.SelectedView.Name, sprints.Board.Scope.ToString())).IsEqualTo(("Backlog", "Mine"));
+        await Assert.That((app.Test.Services.Settings.Current.PipelineRuns, app.Test.Services.Settings.Current.Sprints)).IsEqualTo((kept.PipelineRuns, kept.Sprints));
+    }
+
+    [Test]
+    public async Task The_footer_names_the_keys_of_the_row_that_is_shown()
+    {
+        using var app = new CopiedProjects(4);
+        app.Shell.Start();
+        await Assert.That(app.Shell.Panes.ProjectKeys).IsEqualTo(new ProjectKeys(1, 5));
+        foreach (var page in _pages)
+        {
+            app.Shell.NavigateTo(page);
+            await Assert.That(app.Shell.Panes.ProjectKeys).IsEqualTo(new ProjectKeys(2, 5)).Because(page);
+        }
+
+        app.Shell.NavigateTo("settings");
+        await Assert.That(app.Shell.Panes.ProjectKeys).IsNull();
+        await app.SettleAsync();
+
+        using var one = new CopiedProjects(1);
+        one.Shell.Start("sprints");
+        await Assert.That(one.Shell.Panes.ProjectKeys).IsNull();
+        await one.SettleAsync();
+    }
+
+    [Test]
+    public async Task A_wiki_refused_in_one_project_is_read_in_the_other_alone()
+    {
+        using var app = new CopiedProjects();
+        app.Shell.Start("sprints");
+        await Assert.That(app.Page.ChooseProject(3)).IsTrue();
+        var first = app.Projects[0];
+        app.Test.Services.Settings.Update(s => AccessSettings.Keep(s, AccessSettings.Of(s, first.Key).WithRefused([AccessArea.Wiki], app.Test.Time.GetUtcNow())));
+        await app.SettleAsync();
+        var before = app.Sent.Count;
+
+        app.Shell.NavigateTo("wiki");
+        await app.SettleAsync();
+        await Assert.That((app.Shell.CurrentPageKey, app.Marked)).IsEqualTo(("wiki", "Copy 2"));
+        var read = app.Sent.Skip(before).Where(s => s.Uri.Contains("/_apis/wiki/", StringComparison.Ordinal)).Select(s => s.Project).Distinct();
+        await Assert.That(read).IsEquivalentTo([2]);
+
+        await Assert.That(app.Page.ChooseProject(2)).IsTrue();
+        await Assert.That(app.Shell.CurrentPageKey).IsEqualTo("home");
+        await Assert.That(app.Shell.Panes.Notice).StartsWith("Wiki is left out in Sample Project: Azure DevOps refused to show");
+        await app.SettleAsync();
     }
 
     [Test]
@@ -206,7 +366,7 @@ public class ProjectPagesTests
         await Assert.That(app.Page.ChooseProject(3)).IsTrue();
         await Assert.That(app.Shell.CurrentPageKey).IsEqualTo("home");
         await Assert.That(app.Shell.Panes.Notice).StartsWith("Sprints is left out in Copy 2: Azure DevOps refused to show");
-        await Assert.That(Rail(app.Shell)).DoesNotContain("sprints");
+        await Assert.That(Rail(app.Shell)).Contains("sprints");
     }
 
     [Test]

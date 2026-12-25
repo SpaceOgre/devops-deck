@@ -54,6 +54,9 @@ public sealed class WikiViewModel : ObservableObject, IPageLifecycle, IRefreshab
 
     public PaneFocus Panes { get; }
 
+    /// <summary>None while a page is written: that takes the whole page, the row too.</summary>
+    public ProjectSwitch? Projects => HasList ? Panes.Projects : null;
+
     public string? SubjectName => Board.Editing.Editor?.Title ?? Board.Selection.Selected?.SubjectName;
 
     public IPaneSubject? Subject => HasList ? Board.Selection.Selected : null;

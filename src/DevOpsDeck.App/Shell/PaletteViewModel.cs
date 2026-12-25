@@ -517,6 +517,8 @@ public sealed partial class PaletteViewModel : ObservableObject, IDisposable
 
     private async Task ReadAsync(PaletteItemResult result, CancellationToken cancellationToken)
     {
+        // Kept by what was typed: once it is found it may be another project's.
+        var asked = result.Ref!.Value;
         Action<PaletteItemResult> show;
         try
         {
@@ -540,7 +542,7 @@ public sealed partial class PaletteViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _read[result.Ref!.Value] = show;
+        _read[asked] = show;
         show(result);
     }
 

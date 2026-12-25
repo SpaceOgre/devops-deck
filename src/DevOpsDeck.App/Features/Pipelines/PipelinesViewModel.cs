@@ -283,6 +283,16 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     /// <inheritdoc />
     public bool SelectItem(ItemRef item) => IsRunsView && Panel.StartAction(ProjectPipelineRunPanel.SelectRunAction + item.Id);
 
+    /// <inheritdoc />
+    public void OnShowing()
+    {
+        // The Library may be left out in this project only: the view stays then.
+        var saved = _settings.Current.PipelineRunOptions;
+        SelectedView = ViewOptions.FirstOrDefault(o => o.View == saved.View) ?? SelectedView;
+        SelectedScope = ScopeOf(saved.Scope);
+        SelectedWindow = WindowOptions.FirstOrDefault(o => o.Days == saved.WindowDays) ?? SelectedWindow;
+    }
+
     public void OnShown()
     {
         _isShown = true;

@@ -16,7 +16,7 @@ internal sealed class OpenPages
     public IEnumerable<object> ViewModels => _open.Select(o => o.ViewModel);
 
     /// <summary>The view model of <paramref name="page"/>, for <paramref name="project"/> where the page is of one, or null when it was not shown yet.</summary>
-    public object? Find(PageDefinition page, ActiveConnection? project) => _open.Find(o => o.Page == page && o.Project == ProjectOf(page, project))?.ViewModel;
+    public object? Find(PageDefinition page, ActiveConnection? project) => _open.Find(o => o.Page == page && o.Owner == PageOwner.Of(page, project))?.ViewModel;
 
     /// <summary>The view model of <paramref name="page"/> for the context's project, made when there is none.</summary>
     public object Open(PageDefinition page, FeatureContext context)
@@ -27,7 +27,7 @@ internal sealed class OpenPages
         }
 
         var made = page.CreateViewModel(context);
-        _open.Add(new OpenPage(page, ProjectOf(page, context.Connection), made, ShapeOf(page, context.Services.Settings.Current)));
+        _open.Add(new OpenPage(page, PageOwner.Of(page, context.Connection), made, ShapeOf(page, context.Services.Settings.Current)));
         return made;
     }
 
@@ -41,13 +41,34 @@ internal sealed class OpenPages
 
     /// <summary>What of <paramref name="settings"/> the page's view model is built from (<see cref="PageDefinition.Shape"/>).</summary>
     public static string ShapeOf(PageDefinition page, AppSettings settings) => page.Shape?.Invoke(settings) ?? string.Empty;
+}
 
-    private static ProjectKey? ProjectOf(PageDefinition page, ActiveConnection? project) => page.IsOfOneProject ? project?.Key : null;
+/// <summary>What a page's view model was made for.</summary>
+internal abstract record PageOwner
+{
+    private PageOwner()
+    {
+    }
+
+    /// <summary>The page shows the whole app (My work, Settings).</summary>
+    public sealed record WholeApp : PageOwner;
+
+    /// <summary>The page shows one project at a time: this one.</summary>
+    /// <param name="Key">The project.</param>
+    public sealed record OneProject(ProjectKey Key) : PageOwner;
+
+    /// <summary>The page shows one project at a time, and there is no connection.</summary>
+    public sealed record NoProject : PageOwner;
+
+    public static PageOwner Of(PageDefinition page, ActiveConnection? project) =>
+        !page.IsOfOneProject ? new WholeApp()
+        : project is null ? new NoProject()
+        : new OneProject(project.Key);
 }
 
 /// <summary>A page view model that was made.</summary>
 /// <param name="Page">Its page.</param>
-/// <param name="Project">The project it is of, for a page that shows one at a time; else null.</param>
+/// <param name="Owner">What it was made for.</param>
 /// <param name="ViewModel">The view model.</param>
 /// <param name="Shape">What it was built from.</param>
-internal sealed record OpenPage(PageDefinition Page, ProjectKey? Project, object ViewModel, string Shape);
+internal sealed record OpenPage(PageDefinition Page, PageOwner Owner, object ViewModel, string Shape);

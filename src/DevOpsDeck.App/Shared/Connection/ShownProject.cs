@@ -4,7 +4,7 @@ namespace DevOpsDeck.App.Shared.Connection;
 
 /// <summary>
 /// The project the pages of one project show (Sprints, Releases): one for the window, chosen in the row of projects or its
-/// keys, and kept in the settings. It decides which page is made and shown, and nothing else: what is on a page, in a
+/// keys, and kept in the settings while there are several. It decides which page is made and shown, and nothing else: what is on a page, in a
 /// dialog or on its way has the connection it was made with, so another project shown meanwhile never changes where
 /// something is sent.
 /// </summary>
@@ -12,6 +12,9 @@ public sealed class ShownProject
 {
     private readonly ConnectionService _connections;
     private readonly SettingsStore _settings;
+
+    // The project shown last, which stays shown when the projects change.
+    private Guid? _last;
 
     public ShownProject(ConnectionService connections, SettingsStore settings)
     {
@@ -26,15 +29,21 @@ public sealed class ShownProject
             : _connections.Primary;
 
     /// <summary>
-    /// Forgets the choice once it says nothing any more: its project is the first now, or none of the app's. Else a project
-    /// added again would show by itself.
+    /// The projects are others than before. The one shown stays, by its own id, also when another is the first now. One that is
+    /// gone is forgotten: else it would show by itself when it is added again. With one project nothing is kept.
     /// </summary>
-    public void Forget()
+    public void Follow()
     {
-        if (_settings.Current.ShownProject is { } chosen && _connections.Projects.All(p => p.IsFirst || p.ProjectId != chosen))
+        var chosen = _settings.Current.ShownProject;
+        var projects = _connections.Projects;
+        bool IsHere(Guid? id) => projects.Any(p => p.ProjectId == id);
+        var kept = projects.Count < 2 ? null : IsHere(chosen) ? chosen : IsHere(_last) ? _last : null;
+        if (kept != chosen)
         {
-            _ = _settings.Update(s => s with { ShownProject = null });
+            _ = _settings.Update(s => s with { ShownProject = kept });
         }
+
+        _last = Connection?.ProjectId;
     }
 
     /// <summary>Shows <paramref name="project"/> from now on; false for one the app does not work with (any more).</summary>
@@ -46,8 +55,8 @@ public sealed class ShownProject
             return false;
         }
 
-        // The first is what shows without a choice, so with one project nothing is ever written.
-        Guid? chosen = now.IsFirst ? null : now.ProjectId;
+        _last = now.ProjectId;
+        Guid? chosen = _connections.Projects.Count > 1 ? now.ProjectId : null;
         if (_settings.Current.ShownProject != chosen)
         {
             _ = _settings.Update(s => s with { ShownProject = chosen });

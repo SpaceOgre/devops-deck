@@ -95,8 +95,11 @@ public static class SettingsFeature
             yield break;
         }
 
+        // The editor has the first project's profile: with several the commands say so.
+        var of = services.Connection.Projects.Count > 1 ? current.Project : null;
         yield return new PaletteCommand(ProfileCommandTitle, () => Open(navigator, $"{SettingsViewModel.TabActionPrefix}profile"))
         {
+            Detail = of,
             Keywords = "team profile environments deployments versioning merge queue json edit",
         };
         if (services.Connection.ProfileDocument is not null || current.Profile.HasDeployments || current.Profile.HasVersioning
@@ -105,10 +108,12 @@ public static class SettingsFeature
         {
             yield return new PaletteCommand(ExportCommandTitle, () => Open(navigator, "profile:export"))
             {
+                Detail = of,
                 Keywords = "team profile save file share",
             };
             yield return new PaletteCommand(DeploymentsCommandTitle, () => Open(navigator, "profile:edit:deployments"))
             {
+                Detail = of,
                 Keywords = "team profile deploy targets apps redeploy pipelines stages",
             };
         }

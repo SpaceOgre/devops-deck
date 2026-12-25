@@ -50,6 +50,7 @@ public sealed class AppServices
         {
             field = value;
             Actions.TrackWrite = value.TokenAccess.Track;
+            Actions.HasSeveralProjects = () => value.Projects.Count > 1;
             Actions.Pages.Find = page => LinkedProjects.Of(page);
         }
     }

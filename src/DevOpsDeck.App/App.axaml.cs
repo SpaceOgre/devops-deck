@@ -351,7 +351,7 @@ public partial class App : Application
         }
 
         var palette = string.Equals(arguments.View, AppArguments.PaletteView, StringComparison.Ordinal);
-        if (arguments.View is { } view && !palette && shell.Registry.ViewProblem(view, services.Shown.Connection) is { } problem)
+        if (arguments.View is { } view && !palette && shell.Registry.ViewProblem(view, services.Shown.Connection, services.Connection.Projects) is { } problem)
         {
             Console.Error.WriteLine(problem);
         }

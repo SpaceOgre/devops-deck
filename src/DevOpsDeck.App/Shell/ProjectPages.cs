@@ -28,6 +28,7 @@ internal sealed class ProjectPages
         var projects = Services.Connection.Projects;
         var shown = Services.Shown.Connection;
         _shell.Panes.Projects.Show([.. projects.Select(p => p.Project)], projects.TakeWhile(p => !ReferenceEquals(p, shown)).Count());
+        SayKeys();
     }
 
     /// <summary>The palette's command for each project, on a page with a row of them.</summary>
@@ -54,32 +55,76 @@ internal sealed class ProjectPages
             new($"Show {name}", () => page.ChooseProject(number)) { Shortcut = $"Alt+{number}", Keywords = "project switch", IconKey = "Icon.ChevronRight" };
     }
 
-    /// <summary>Shows <paramref name="project"/> on the page shown, which is of one project at a time.</summary>
-    /// <param name="project">One the app works with.</param>
-    /// <param name="withoutRing">No key chose it: the row shows no focus ring.</param>
-    public void Show(ActiveConnection project, bool withoutRing)
+    /// <summary>
+    /// Makes the project shown one that has the page <paramref name="key"/>: the rail has the pages of every project. False when none has it.
+    /// </summary>
+    public bool Bring(string key)
     {
-        if (_shell.CurrentPageKey is not { } key || _registry.FindPage(key) is not { IsOfOneProject: true } page || !Services.Shown.Show(project))
+        if (_registry.FindPage(key) is not { } page)
+        {
+            return false;
+        }
+
+        var project = _registry.ProjectWith(page, Services.Shown.Connection, Services.Connection.Projects);
+        if (project is not null && !ReferenceEquals(project, Services.Shown.Connection))
+        {
+            Services.Shown.Show(project);
+        }
+
+        return _registry.IsAvailable(page, project);
+    }
+
+    /// <summary>
+    /// Shows <paramref name="page"/> for <paramref name="project"/>. When the project has no such page, its start page, and the
+    /// footer says why: never the page of another project, which what is done next would be done to.
+    /// </summary>
+    /// <param name="page">A page of one project at a time.</param>
+    /// <param name="project">The project; nothing happens for one the app does not work with.</param>
+    /// <param name="takesFocus">The page takes the keyboard also from the side pane.</param>
+    public void Show(PageDefinition page, ActiveConnection project, bool takesFocus = false)
+    {
+        if (!Services.Shown.Show(project))
         {
             return;
         }
 
         if (_registry.IsAvailable(page, project))
         {
-            _shell.NavigateTo(key);
-            _shell.Panes.FocusRows(withoutRing);
+            _shell.ShowPage(page.Key, takesFocus);
             return;
         }
 
-        // The project has no such page: what it has starts with its start page, and the footer says why it is another.
-        var why = page.WhyNotFor(project, Services.Settings.Current);
-        _shell.NavigateTo(_registry.StartPage(project) ?? MainWindowViewModel.HomePage);
-        if (_shell.CurrentPageKey == MainWindowViewModel.HomePage)
+        _shell.ShowPage(_registry.StartPage(project) ?? MainWindowViewModel.HomePage, takesFocus);
+        if (Services.Connection.Projects.Count > 1)
         {
-            ShowOnHome(project);
+            _shell.Panes.Notice = page.WhyNotFor(project, Services.Settings.Current);
         }
+    }
 
-        _shell.Panes.Notice = why;
+    /// <summary>The page to start on: <paramref name="requested"/> when a project has it, else the start page of the one shown.</summary>
+    public string StartOn(string? requested) =>
+        requested is not null && Bring(requested) ? requested : _registry.StartPage(Services.Shown.Connection) ?? MainWindowViewModel.HomePage;
+
+    /// <summary>The app started on <paramref name="key"/>, which is not the page <paramref name="requested"/>: when "Start on" names a page the project shown does not have, the footer says why.</summary>
+    public void SayWhyNotStart(string? requested, string key)
+    {
+        var settings = Services.Settings.Current;
+        if (key != requested && Services.Connection.Projects.Count > 1 && Services.Shown.Connection is { } shown
+            && _registry.FindPage(settings.PageOptions.Start ?? MainWindowViewModel.HomePage) is { } chosen
+            && chosen.Key != key && !_registry.IsAvailable(chosen, shown))
+        {
+            _shell.Panes.Notice = chosen.WhyNotFor(shown, settings);
+        }
+    }
+
+    /// <summary>The footer names the keys of the row of the page shown.</summary>
+    public void SayKeys()
+    {
+        var count = Services.Connection.Projects.Count;
+        _shell.Panes.ProjectKeys = count < 2 || _shell.CurrentPage is not IPanePage page ? null
+            : page.Projects is not null ? new ProjectKeys(ProjectSwitch.FirstProject, count + 1)
+            : _shell.CurrentPageKey == MainWindowViewModel.HomePage ? new ProjectKeys(1, count + 1)
+            : null;
     }
 
     /// <summary>
@@ -158,7 +203,14 @@ internal sealed class ProjectPages
         }
         else if (number - ProjectSwitch.FirstProject < projects.Count)
         {
-            Show(projects[number - ProjectSwitch.FirstProject], withoutRing);
+            if (_shell.CurrentPageKey is { } key && _registry.FindPage(key) is { IsOfOneProject: true } page)
+            {
+                Show(page, projects[number - ProjectSwitch.FirstProject], takesFocus: true);
+                if (_shell.CurrentPageKey == page.Key)
+                {
+                    _shell.Panes.FocusRows(withoutRing);
+                }
+            }
         }
     }
 }

@@ -286,6 +286,14 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
 
     public void RequestFilterFocus() => FilterFocusRequested?.Invoke(this, EventArgs.Empty);
 
+    /// <inheritdoc />
+    public void OnShowing()
+    {
+        var saved = _settings.Current.SprintsOptions;
+        SelectedView = ViewOptions.FirstOrDefault(o => o.View == saved.View) ?? SelectedView;
+        Filters.SetScope(saved.Scope);
+    }
+
     public void OnShown()
     {
         _isShown = true;

@@ -226,7 +226,7 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
 
         if (name.StartsWith(GoActionPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            if (registry.FindPage(name[GoActionPrefix.Length..]) is not { } target || !registry.IsAvailable(target, shell.Services.Shown.Connection))
+            if (registry.FindPage(name[GoActionPrefix.Length..]) is not { } target || !registry.IsAvailableIn(target, shell.Services.Shown.Connection, shell.Services.Connection.Projects))
             {
                 return false;
             }

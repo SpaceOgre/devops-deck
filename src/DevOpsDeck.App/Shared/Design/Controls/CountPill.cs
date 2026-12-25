@@ -1,4 +1,7 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 
@@ -57,6 +60,28 @@ public class CountPill : Button
         if (change.Property == IsSelectedProperty)
         {
             PseudoClasses.Set(":selected", IsSelected);
+            ControlAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(SelectionItemPatternIdentifiers.IsSelectedProperty, !IsSelected, IsSelected);
         }
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new CountPillAutomationPeer(this);
+}
+
+/// <summary>A pill as a screen reader sees it: a radio button that says whether it is the one chosen.</summary>
+internal sealed class CountPillAutomationPeer(CountPill owner) : ButtonAutomationPeer(owner), ISelectionItemProvider
+{
+    public bool IsSelected => owner.IsSelected;
+
+    public ISelectionProvider? SelectionContainer => null;
+
+    public void Select() => Invoke();
+
+    public void AddToSelection() => Select();
+
+    // One of them is always chosen: it cannot be taken away.
+    public void RemoveFromSelection()
+    {
+    }
+
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.RadioButton;
 }

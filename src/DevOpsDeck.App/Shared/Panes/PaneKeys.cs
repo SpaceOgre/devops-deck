@@ -229,7 +229,9 @@ public static class PaneKeys
 
         if (ProjectFor(key, modifiers) is var project and not 0)
         {
-            return project <= map.ProjectChoices ? new KeyRoute(KeyRouteKind.ChooseProject, Delta: project) : KeyRoute.None;
+            return project > map.ProjectChoices ? KeyRoute.None
+                : map.BackTo is null ? new KeyRoute(KeyRouteKind.ChooseProject, Delta: project)
+                : new KeyRoute(KeyRouteKind.Refused, Notice: $"Alt+{project} chooses the page's project, and {map.Subject} has the main area: Esc there goes back to {map.BackTo}.");
         }
 
         var inSide = focused == Pane.Side;

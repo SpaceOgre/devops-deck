@@ -130,11 +130,11 @@ internal sealed class ShellCommands(
         return InGroup(new PaletteGroup(PaletteGroupKind.ThisPage, $"This page: {page.Title}", page.IconKey), commands, $"{page.Title}: ", "Backlog: ");
     }
 
-    // Every page that exists for the connection; just opened, the ones not shown, the last visited first.
+    // Every page the rail has; just opened, the ones not shown, the last visited first.
     private IEnumerable<PaletteCommand> GoToGroup()
     {
         var group = new PaletteGroup(PaletteGroupKind.GoTo, "Go to", KindIcons.Home) { AllTitle = "All pages…" };
-        var pages = registry.AvailablePages(shell.Services.Shown.Connection).ToList();
+        var pages = registry.AvailablePages(shell.Services.Shown.Connection, shell.Services.Connection.Projects).ToList();
         var commands = pages.Select((page, at) =>
         {
             var key = page.Key;

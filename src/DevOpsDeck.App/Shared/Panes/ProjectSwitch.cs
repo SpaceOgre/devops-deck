@@ -73,6 +73,14 @@ public sealed class ProjectSwitch
     }
 }
 
+/// <summary>The keys that choose in a page's row of projects, by their numbers: <c>Alt+2 to Alt+5</c>.</summary>
+public sealed record ProjectKeys(int From, int To)
+{
+    public string First => $"Alt+{From}";
+
+    public string Last => $"Alt+{To}";
+}
+
 /// <summary>One choice of a page's row of projects: all of them (on My work), or one.</summary>
 /// <param name="name">What it shows: <c>All</c> or the project.</param>
 /// <param name="number">Its number from 1, as its key.</param>

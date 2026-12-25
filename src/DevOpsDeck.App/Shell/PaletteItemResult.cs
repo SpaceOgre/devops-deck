@@ -21,8 +21,14 @@ public sealed partial class PaletteItemResult : ObservableObject
         Note = note;
     }
 
-    /// <summary>The item to open beside; null for a result that only opens the browser.</summary>
-    public ItemRef? Ref { get; private init; }
+    /// <summary>
+    /// The item to open beside, of the project it was found in once it is read; null for a result that only opens the browser.
+    /// </summary>
+    public ItemRef? Ref { get; private set; }
+
+    /// <summary>The project the item is in once it is read, while the app works with several; else null.</summary>
+    [ObservableProperty]
+    public partial string? Project { get; private set; }
 
     /// <summary>The kind that shows <see cref="Ref"/> (its peek, its part action); null for a browser result.</summary>
     public ItemKindDefinition? Kind { get; private init; }
@@ -89,7 +95,7 @@ public sealed partial class PaletteItemResult : ObservableObject
     public bool HasState => State is { Length: > 0 };
 
     /// <summary>The row's accessible name and tooltip.</summary>
-    public string ToolTip => string.Join(" · ", new[] { Label, Title, State ?? string.Empty, Note }.Where(t => t.Length > 0));
+    public string ToolTip => string.Join(" · ", new[] { Label, Title, Project ?? string.Empty, State ?? string.Empty, Note }.Where(t => t.Length > 0));
 
     /// <summary>An item of <paramref name="kind"/> to open beside; <paramref name="address"/> when it came from a pasted link.</summary>
     internal static PaletteItemResult ForItem(ItemKindDefinition kind, int id, string label, string iconKey, ItemAddress? address, Guid? project = null) =>
@@ -118,10 +124,13 @@ public sealed partial class PaletteItemResult : ObservableObject
     internal static PaletteItemResult ForBrowser(Uri uri, string label, string note, ItemAddress? address = null) =>
         new("Icon.External", label, note) { BrowserUri = uri, Address = address };
 
-    /// <summary>Shows what the item's read gave.</summary>
-    internal void Show(ItemPeek peek)
+    /// <summary>Shows what the item's read gave: from now on it is an item of the project it was found in.</summary>
+    internal void Show(PaletteFound found)
     {
-        ArgumentNullException.ThrowIfNull(peek);
+        ArgumentNullException.ThrowIfNull(found);
+        var peek = found.Peek;
+        Ref = Ref!.Value with { Project = found.Of.ItemProject };
+        Project = found.Project;
         IconKey = peek.IconKey;
         IconColour = peek.IconColour;
         Label = peek.Label;
@@ -142,6 +151,8 @@ public sealed partial class PaletteItemResult : ObservableObject
         IsLoading = false;
         IsUnavailable = true;
     }
+
+    partial void OnProjectChanged(string? value) => OnPropertyChanged(nameof(ToolTip));
 
     partial void OnStateChanged(string? value) => OnPropertyChanged(nameof(HasState));
 

@@ -470,6 +470,12 @@
                             <c:KeyHint Keys="Ctrl+Alt+B" />
                             <TextBlock Classes="small muted" Text="{Binding Hints.SideToggleText, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" />
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Projects}" IsVisible="{Binding Hints.ShowsProjectKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="{Binding Hints.ProjectKeys.First, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <TextBlock Classes="small muted" Text="to" VerticalAlignment="Center" />
+                            <c:KeyHint Keys="{Binding Hints.ProjectKeys.Last, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <TextBlock Classes="small muted" Text="project" VerticalAlignment="Center" />
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Palette}" c:PriorityRowPanel.DockRight="True">
                             <c:KeyHint Keys="Ctrl+K" />
                             <TextBlock Classes="small muted" Text="all actions" VerticalAlignment="Center" />

@@ -143,7 +143,7 @@ public sealed partial class PagesViewModel : ObservableObject
             RefusedText = HasRefusals
                 ? $"Azure DevOps refused to show {WordText.Join([.. refused.Select(p => WordText.Join([.. p.Areas.Select(a => a.Refused)]) + (projects.Count > 1 ? $" in {p.Project}" : string.Empty))])}. It is asked again at each start, so new access shows by itself."
                 : string.Empty;
-            var choices = _registry.OrderedPages().Where(p => p.IsListed && (projects.Count == 0 ? _registry.IsAvailable(p, null) : projects.Any(of => _registry.IsAvailable(p, of)))).Select(p => new StartChoice(p.Key, p.Title)).ToList();
+            var choices = _registry.OrderedPages().Where(p => p.IsListed && _registry.IsAvailableIn(p, _services.Shown.Connection, projects)).Select(p => new StartChoice(p.Key, p.Title)).ToList();
             if (!choices.SequenceEqual(StartChoices))
             {
                 StartChoices.Clear();

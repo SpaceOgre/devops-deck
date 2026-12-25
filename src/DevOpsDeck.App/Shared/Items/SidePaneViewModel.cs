@@ -201,7 +201,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     /// item in the main area, and the side pane's keys.
     /// </summary>
     public PaneKeyMap KeyMap() => Main.Active is { } main
-        ? new(main.Tab.Name, main.Keys, _kinds) { Side = Keys, SideHidden = Panes.IsSideHidden, BackTo = Main.BackText }
+        ? new(main.Tab.Name, main.Keys, _kinds) { Side = Keys, SideHidden = Panes.IsSideHidden, BackTo = Main.BackText, ProjectChoices = ProjectChoices }
         : new(_page()?.SubjectName, null, [])
         {
             Side = Keys,

@@ -50,7 +50,7 @@
                 <ListBox.DataTemplates>
                     <DataTemplate x:DataType="shell:PaletteItemResult">
                         <!-- Icon, id, then the title and the quiet note trimmed together, the state, and Shift+Enter. -->
-                        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.Row}"
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.Row}"
                               Background="Transparent"
                               ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}">
                             <c:ColourIcon Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
@@ -60,12 +60,15 @@
                                 <Run Text="{Binding Title}" />
                                 <Run Text="{Binding NoteAfterTitle}" Foreground="{DynamicResource Text.Muted}" FontSize="{StaticResource FontSize.Small}" />
                             </TextBlock>
-                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center"
+                            <TextBlock Grid.Column="3" Classes="small muted" Text="{Binding Project}" MaxWidth="{StaticResource Size.PaletteDetail}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                       IsVisible="{Binding Project, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center"
                                         IsVisible="{Binding HasState}">
                                 <c:StatusDot Status="{Binding Status}" VerticalAlignment="Center" />
                                 <TextBlock Classes="small muted" Text="{Binding State}" VerticalAlignment="Center" />
                             </StackPanel>
-                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center"
+                            <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center"
                                         IsVisible="{Binding ShowsBrowserHint}">
                                 <c:KeyHint Keys="Shift+Enter" VerticalAlignment="Center" />
                                 <TextBlock Classes="small muted" Text="browser" VerticalAlignment="Center" />

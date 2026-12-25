@@ -1,4 +1,4 @@
-using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Executors;
@@ -19,6 +19,7 @@ public class ProjectWritesTests
         ("sprints", "view:backlog|new-story|title:A new story|review"),
         ("sprints", "view:plan|select-work-item|plan-move|plan-review"),
         ("pipelines", "view:library|select-group:21|edit|set:Api.TimeoutSeconds=31|review"),
+        ("wiki", "edit-page:Sample-Project.wiki//%2FWelcome|write:Another text|save-wiki-page"),
         ("releases", "select-version:v2.9.0|tag-version"),
         ("home", "select-approval|approve-deployment"),
         ("deployments", "select-target:orders-api/Test|redeploy"),
@@ -77,6 +78,55 @@ public class ProjectWritesTests
             await app.Test.Services.Actions.LastRun.WaitAsync(TimeSpan.FromSeconds(20));
             await Assert.That(app.Writes.Count).IsGreaterThan(sent);
             await Assert.That(Elsewhere(app, of)).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task A_wiki_text_is_kept_for_its_own_project_though_the_other_has_the_same_page()
+    {
+        using var app = new CopiedProjects();
+        app.Shell.Start();
+        await app.OpenAsync("wiki", 2);
+        foreach (var action in new[] { "edit-page:Sample-Project.wiki//%2FWelcome", "write:Only of the second" })
+        {
+            await Wait.UntilAsync(() => app.Shell.StartAction(action), action, limit: TimeSpan.FromSeconds(15));
+            await app.SettleAsync();
+        }
+
+        // Written, the page takes the whole width: no row, and another project's page is as it was.
+        await Assert.That(app.Page.ProjectChoices).IsEqualTo(0);
+        await app.OpenAsync("wiki");
+        await Assert.That(app.Marked).IsEqualTo("Sample Project");
+        await Assert.That(((WikiViewModel)app.Page).Board.Editing.IsOpen).IsFalse();
+        await Assert.That(((WikiViewModel)app.Page).Board.NotSaved).IsEmpty();
+        var kept = app.Test.Services.WikiDrafts.For(app.Projects[1].CacheKey).All.Single();
+        await Assert.That(kept.Text).Contains("Only of the second");
+        await Assert.That(kept.Page.ProjectId).IsEqualTo(app.Projects[1].ProjectId);
+
+        await app.OpenAsync("wiki", 2);
+        await Assert.That(((WikiViewModel)app.Page).Board.Editing.IsOpen).IsTrue();
+    }
+
+    [Test]
+    public async Task A_write_that_names_no_project_is_refused_while_several_are_connected()
+    {
+        foreach (var (count, outcome) in new[] { (2, ActionOutcome.NotSent), (1, ActionOutcome.Sent) })
+        {
+            using var app = new CopiedProjects(count);
+            var pipeline = app.Test.Services.Actions;
+            var sent = 0;
+            var write = new WriteRequest("PATCH", new Uri("https://dev.azure.com/fabrikam-sample/_apis/wit/workitems/4101"), "[]");
+            var name = DirectActions.Names.First();
+            ActionRequest Direct() => ActionRequest.ForDirectWrite(name, "Done", write, "#4101", _ => { sent++; return Task.CompletedTask; }, Direct);
+
+            await Assert.That(await pipeline.RunAsync(Direct())).IsEqualTo(outcome);
+            await Assert.That(sent).IsEqualTo(count == 1 ? 1 : 0);
+            await Assert.That(pipeline.LastResult!.Message).IsEqualTo(count == 1 ? "Done" : WriteWithoutProject.Message);
+            await Assert.That(ActionRequest.ForWrite("Do?", "It is done.", write, "#4101", "Do", _ => Task.CompletedTask).IsWrite).IsTrue();
+            await Assert.That(ActionRequest.ForQuestion("Go on?", "Nothing is sent.", "#4101", "Go on").IsWrite).IsFalse();
+
+            // Its own project's goes.
+            await Assert.That(await pipeline.RunAsync(Direct().On(app.Projects[^1]))).IsEqualTo(ActionOutcome.Sent);
         }
     }
 

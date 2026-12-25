@@ -140,11 +140,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         services.Connection.Changed += OnConnectionChanged;
         services.Connection.ProjectsChanged += (_, removed) =>
         {
-            Services.Shown.Forget();
+            Services.Shown.Follow();
             if (removed is not null)
             {
                 RemovedProjects.Close(this, _recent);
-                Leave(page => page.Project == removed.Key);
+                Leave(page => page.Owner == new PageOwner.OneProject(removed.Key));
             }
 
             FollowProjects();
@@ -220,30 +220,41 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     {
         // The saved connection is loaded after the window's view model is built and raises no Changed, so the rail
         // built in the constructor would lack the pages only that connection has (Deployments).
+        Services.Shown.Follow();
         FollowProjects();
-        var key = requested is not null && _registry.FindPage(requested) is { } page && IsAvailable(page) ? requested : _registry.StartPage(Project) ?? HomePage;
+        var key = _projects.StartOn(requested);
         Show(key, byUser: false);
+        _projects.SayWhyNotStart(requested, key);
         Notifications.Start();
     }
 
     /// <summary>
     /// Shows the page registered as <paramref name="pageKey"/> because the user asked for it (the rail, the palette, a key,
-    /// a button, a notification's click); a page that does not exist for the connection
-    /// (<see cref="PageDefinition.IsAvailable"/>) or is turned off shows the start page instead. An unregistered key throws.
+    /// a button, a notification's click). One the project shown does not have shows for the first project that has it; one no
+    /// project has (<see cref="PageDefinition.IsAvailable"/>) or that is turned off shows the start page instead. An
+    /// unregistered key throws.
     /// </summary>
     [RelayCommand]
-    public void NavigateTo(string pageKey) => Show(pageKey, byUser: true);
+    public void NavigateTo(string pageKey)
+    {
+        _projects.Bring(pageKey);
+        Show(pageKey, byUser: true);
+    }
 
-    /// <summary>Shows a page as <see cref="NavigateTo(string)"/> does, for <paramref name="project"/> where it shows one at a time.</summary>
+    /// <inheritdoc />
     public void NavigateTo(string pageKey, ActiveConnection project)
     {
-        if (_registry.FindPage(pageKey) is { IsOfOneProject: true })
+        if (_registry.FindPage(pageKey) is { IsOfOneProject: true } page)
         {
-            Services.Shown.Show(project);
+            _projects.Show(page, project);
+            return;
         }
 
         NavigateTo(pageKey);
     }
+
+    /// <summary>Shows a page the project shown has; <paramref name="takesFocus"/>: it takes the keyboard from the side pane too.</summary>
+    internal void ShowPage(string pageKey, bool takesFocus) => Show(pageKey, byUser: true, takesFocus);
 
     /// <summary>Returns from Settings to the page it was opened from, if still available.</summary>
     [RelayCommand]
@@ -266,7 +277,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         Panes.Focus(pane == Pane.Side && !ShowsSidePane ? Pane.Detail : pane);
     }
 
-    private void Show(string pageKey, bool byUser)
+    private void Show(string pageKey, bool byUser, bool takesFocus = false)
     {
         var page = _registry.FindPage(pageKey)
             ?? throw new ArgumentException($"No page named '{pageKey}' is registered.", nameof(pageKey));
@@ -298,7 +309,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
                 Panes.Notice = null;
             }
 
-            PageShown?.Invoke(this, new PageShownEventArgs(byUser));
+            PageShown?.Invoke(this, new PageShownEventArgs(byUser, takesFocus));
             return;
         }
 
@@ -314,6 +325,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 
         (CurrentPage as IPageLifecycle)?.OnHidden();
         var viewModel = _open.Open(page, _context);
+        (viewModel as IPageLifecycle)?.OnShowing();
 
         // A page without a list (Settings) is all detail pane: the focus starts there. A page whose views differ in that
         // (the Sprints page's Plan) says so as it changes.
@@ -344,7 +356,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         }
 
         (viewModel as IPageLifecycle)?.OnShown();
-        PageShown?.Invoke(this, new PageShownEventArgs(byUser));
+        _projects.SayKeys();
+        PageShown?.Invoke(this, new PageShownEventArgs(byUser, takesFocus));
     }
 
     private object? _listWatched;
@@ -354,6 +367,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         if (e.PropertyName == nameof(IPanePage.HasList) && sender is IPanePage page)
         {
             Panes.HasList = page.HasList;
+            _projects.SayKeys();
 
             // Without a list the keys cannot stay on it: the page takes them.
             if (!page.HasList && Panes.IsListFocused)
@@ -700,7 +714,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         Services.CloseDialogs();
         var shown = CurrentPageKey;
         ResetConnectionPages();
-        Services.Shown.Forget();
+        Services.Shown.Follow();
         FollowProjects();
         if (CurrentPage is null)
         {
@@ -736,13 +750,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         }
     }
 
-    private ActiveConnection? ProjectOf(OpenPage open) => open.Project is { } key ? Services.Connection.Projects.FirstOrDefault(p => p.Key == key) : Project;
+    private ActiveConnection? ProjectOf(OpenPage open) => open.Owner is PageOwner.OneProject { Key: var key } ? Services.Connection.Projects.FirstOrDefault(p => p.Key == key) : Project;
 
-    // The row of projects and the rail, whose pages are the shown project's.
+    // The rail's pages: those any project has, so it stays as it is when another one is shown.
+    private IEnumerable<PageDefinition> RailPages() =>
+        _registry.AvailablePages(Project, Services.Connection.Projects).Where(p => p.Placement != RailPlacement.None);
+
+    // The row of projects and the rail.
     private void FollowProjects()
     {
         _projects.Update();
-        var now = _registry.AvailablePages(Project).Where(p => p.Placement != RailPlacement.None).Select(p => p.Key);
+        var now = RailPages().Select(p => p.Key);
         if (!RailTop.Concat(RailBottom).Select(r => r.Key).SequenceEqual(now, StringComparer.OrdinalIgnoreCase))
         {
             BuildRail();
@@ -754,7 +772,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     {
         RailTop.Clear();
         RailBottom.Clear();
-        foreach (var page in _registry.AvailablePages(Project).Where(p => p.Placement != RailPlacement.None))
+        foreach (var page in RailPages())
         {
             var item = new RailItemViewModel(page.Key, page.Title, page.IconKey, page.Shortcut, NavigateToCommand)
             {
@@ -771,8 +789,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 }
 
 /// <summary>What <see cref="MainWindowViewModel.PageShown"/> says: whether the user asked for the page.</summary>
-public sealed class PageShownEventArgs(bool byUser) : EventArgs
+public sealed class PageShownEventArgs(bool byUser, bool takesFocus = false) : EventArgs
 {
+    /// <summary>The page takes the keyboard also from the side pane: a project was chosen, which goes to the page's list.</summary>
+    public bool TakesFocus { get; } = takesFocus;
+
     /// <summary>The user asked for it (the rail, the palette, a key, a button, a notification's click), not the app.</summary>
     public bool ByUser { get; } = byUser;
 }

@@ -95,6 +95,13 @@ public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IR
     /// <summary>The list pane's saved width, shared with the other pages that have one.</summary>
     public ListPaneWidth ListPane { get; }
 
+    /// <inheritdoc />
+    public void OnShowing()
+    {
+        Views.FollowSettings();
+        Panel.Detail.UpdateTreeColumn();
+    }
+
     public void OnShown()
     {
         _isShown = true;

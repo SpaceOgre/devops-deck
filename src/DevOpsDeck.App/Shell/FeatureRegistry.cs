@@ -45,7 +45,7 @@ public sealed record PageDefinition(
     /// <summary>
     /// The page shows one project at a time, the one chosen in its row of projects (<see cref="ShownProject"/>): its view
     /// model is made with that project's connection (<see cref="FeatureContext.Connection"/>) and kept for each project, and
-    /// it is there only for the projects that have it. False (the default): the page is of the whole app (home, Settings).
+    /// it opens only for the projects that have it. False (the default): the page is of the whole app (home, Settings).
     /// </summary>
     public bool IsOfOneProject { get; init; }
 
@@ -259,6 +259,12 @@ public interface INavigator : IItemOpener
     void NavigateTo(string pageKey);
 
     /// <summary>
+    /// Shows it for <paramref name="project"/>. When that has no such page its start page shows instead, never the page of
+    /// another project.
+    /// </summary>
+    void NavigateTo(string pageKey, ActiveConnection project) => NavigateTo(pageKey);
+
+    /// <summary>
     /// A click on a summary notification of <paramref name="feed"/>'s kind: its page, or while that is turned off the
     /// best page that shows the data, or a notice that says what is off. The page shows its
     /// <paramref name="project"/>. False when the project is no longer one the app works with; the notice says so.
@@ -316,6 +322,14 @@ public sealed record FeatureContext(AppServices Services, INavigator Navigator)
 /// <summary>A page view model that wants to know when it is shown or hidden (to sync faster while visible).</summary>
 public interface IPageLifecycle
 {
+    /// <summary>
+    /// The page is about to be shown: one kept for its project takes over what was chosen meanwhile and is saved for all
+    /// projects (the view, the scope, the saved views).
+    /// </summary>
+    void OnShowing()
+    {
+    }
+
     void OnShown();
 
     void OnHidden();
@@ -496,6 +510,25 @@ public sealed class FeatureRegistry
         return page.AvailableFor(connection) && IsShownIn(page, Settings?.Invoke(), connection);
     }
 
+    /// <summary>
+    /// The project <paramref name="page"/> opens for: the one shown, or, when that has no such page, the first that has it. A
+    /// page of the whole app, and one no project has: the one shown.
+    /// </summary>
+    public ActiveConnection? ProjectWith(PageDefinition page, ActiveConnection? shown, IReadOnlyList<ActiveConnection> projects)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(projects);
+        return !page.IsOfOneProject || IsAvailable(page, shown) ? shown : projects.FirstOrDefault(p => IsAvailable(page, p)) ?? shown;
+    }
+
+    /// <summary>Whether <paramref name="page"/> is there for any of <paramref name="projects"/>.</summary>
+    public bool IsAvailableIn(PageDefinition page, ActiveConnection? shown, IReadOnlyList<ActiveConnection> projects) =>
+        IsAvailable(page, ProjectWith(page, shown, projects));
+
+    /// <summary>The pages the rail has: those any of <paramref name="projects"/> has, in the user's order, whichever is shown.</summary>
+    public IEnumerable<PageDefinition> AvailablePages(ActiveConnection? shown, IReadOnlyList<ActiveConnection> projects) =>
+        OrderedPages().Where(p => IsAvailableIn(p, shown, projects));
+
     /// <summary>Whether <paramref name="settings"/> show <paramref name="page"/> for <paramref name="connection"/>: on, and not left out there.</summary>
     public static bool IsShownIn(PageDefinition page, Shared.Settings.AppSettings? settings, ActiveConnection? connection)
     {
@@ -545,9 +578,10 @@ public sealed class FeatureRegistry
     /// Why <c>--view <paramref name="view"/></c> cannot open with <paramref name="connection"/>, or null when it can: an
     /// unknown page lists the pages that exist; a page this connection lacks says what it needs.
     /// </summary>
-    public string? ViewProblem(string view, ActiveConnection? connection)
+    public string? ViewProblem(string view, ActiveConnection? connection, IReadOnlyList<ActiveConnection>? projects = null)
     {
         ArgumentNullException.ThrowIfNull(view);
+        connection = FindPage(view) is { } asked && projects is not null ? ProjectWith(asked, connection, projects) : connection;
         var choices = AppArguments.ViewChoices(AvailablePages(connection).Select(p => p.Key));
         return FindPage(view) switch
         {
