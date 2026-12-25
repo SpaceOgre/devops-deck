@@ -130,8 +130,6 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
 
     public override string? ShownSubject => null;
 
-    protected override string ConfirmWord => "Save";
-
     public override string? Warning => _asksToClose ? $"Esc again closes and drops {WordText.Count(Edits.Count, "change")}: nothing typed here is kept."
         : _notice ?? (_unanswered.Count > 0 && !HasConflict ? "Azure DevOps did not answer the last save: it may have been saved, or may still arrive. Save reads the group first." : null);
 

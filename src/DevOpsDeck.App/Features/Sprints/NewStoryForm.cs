@@ -222,8 +222,6 @@ public sealed partial class NewStoryForm : ActionForm
 
     public override string DryRunText => "Check (dry run)";
 
-    protected override string ConfirmWord => "Create";
-
     protected override string PassedMessage => "Azure DevOps accepted it. Nothing is created yet.";
 
     protected override string RefusedMessage => "Azure DevOps refused the check; nothing was created.";

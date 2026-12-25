@@ -192,6 +192,7 @@ public sealed record ActionRequest(
     public static ActionRequest ForForm(string title, string consequence, ActionForm form, string confirmText)
     {
         ArgumentNullException.ThrowIfNull(form);
+        form.ButtonLabel = confirmText;
         return new ActionRequest(title, consequence, form.Details, confirmText, form.SendAsync) { Form = form, Subject = form.Subject, IsWrite = true };
     }
 

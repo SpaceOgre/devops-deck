@@ -198,7 +198,7 @@ public class DeployGuardTests
         _ = pipeline.RunAsync(action);
         await Assert.That(pipeline.PendingConfirmsOnEnter).IsFalse();
         await Assert.That(pipeline.TypedNameLabel).IsEqualTo("Type Prod to confirm");
-        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Type the environment's name, Prod, exactly to enable Confirm.");
+        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Type the environment's name, Prod, exactly to enable Retry the stage.");
         await Assert.That(pipeline.CanConfirm).IsFalse();
         pipeline.Confirm();
         await Assert.That(pipeline.IsConfirming).IsTrue();

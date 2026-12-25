@@ -339,8 +339,6 @@ public sealed partial class EditWorkItemForm : ActionForm
 
     public override string DryRunText => "Check (dry run)";
 
-    protected override string ConfirmWord => "Save";
-
     protected override string PassedMessage => "Azure DevOps accepted it. Nothing is saved yet.";
 
     protected override string RefusedMessage => "Azure DevOps refused the check; nothing was saved.";

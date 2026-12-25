@@ -24,7 +24,7 @@ Only `organizationUrl` is required. The app ignores properties it does not know,
 
 ## It never holds the token
 
-The profile is shared configuration, not a secret. Your personal access token stays in the system's secret store (Windows Credential Manager, or the macOS Keychain). It is never in the profile, and the editor refuses a profile whose text contains it. Your own settings (theme, window, the pull request options) are not in the profile either. Applying a profile sends nothing to Azure DevOps.
+The profile is shared configuration, not a secret. Your personal access token stays in the system's secret store (Windows Credential Manager, or the macOS Keychain). It is never in the profile, and the editor refuses a profile whose text contains it. Your own settings (theme, window, the pull request options) are not in the profile either. Applying a profile changes nothing in Azure DevOps.
 
 ## Importing it
 
@@ -37,7 +37,9 @@ When you connect for the first time, the first step has it too: **Use a profile 
 
 ## Editing it in Settings › Team profile
 
-[Settings › Team profile](place:settings-profile) shows the applied profile on cards. Each row says what is set, or "Not set" and what is missing without it. Point at a text that is cut to read all of it.
+[Settings › Team profile](place:settings-profile) shows the applied profile on cards. Each row says what is set, or "Not set" and what is missing without it. Point at a text that is cut to read all of it. With no profile yet, **Start an empty profile** begins one with your organisation, project and team; nothing changes until you apply it.
+
+With several projects, this page shows the first project's profile. Each project keeps its own, and importing a file made for another of them makes that one the first.
 
 - **Edit…** opens a form for Environments, Versioning, Merge queue, Pull request defaults and Deployments. It checks what you type and shows a problem under the field it belongs to. For the other sections it opens the file at that section.
 - **Edit as JSON** shows the whole file. It is the same draft as the forms: a change in either shows in the other.
@@ -48,7 +50,7 @@ While you edit, a bar at the top says what would change ("Deployments page appea
 ## What each section is for
 
 - **The profile's name** says which team's profile this is when a teammate imports it. The organisation, project and team are the connection's: Export writes them, and you change them in Settings › Connection.
-- **Release rhythm** (`release`): the phase of a sprint (development, test, releasing) on home, on the Sprints page (its Backlog and Plan too), on the Releases page and where you choose a sprint to move to, how many days it counts as releasing after it ends (3 when `releasingDays` is left out), and the freeze and expected production dates on the Releases page. Without this section a sprint has no phase: a running one shows the days left until its last day, and one that is over is no longer listed.
+- **Release rhythm** (`release`): the phase of a sprint (development, test, releasing) on home, on the Sprints page (its Backlog and Plan too), on the Releases page and where you choose a sprint to move to, how many days it counts as releasing after it ends (3 when `releasingDays` is left out), and the freeze and expected production dates on the Releases page. Without this section a sprint has no phase: a running one shows the days left until its last day, and one that is over is no longer listed on home or the Sprints page.
 - **Merge queue** (`mergeQueue`): the Merge queue page, and what your team's merge queue says of each pull request (see [The merge queue](help:merge-queue)).
 - **Pull request defaults** (`pullRequests`): the merge strategy Set auto-complete sends when neither the pull request nor a policy on its target branch decides it. Without this section Set auto-complete asks you how to merge, each time.
 - **Environments** (`environments`): their order and colours on the Deployments and Releases pages, the environment badges of work items (with a work item field), and the stricter check before anything goes to production.
