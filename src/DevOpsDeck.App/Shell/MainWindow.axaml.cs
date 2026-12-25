@@ -411,7 +411,10 @@ public partial class MainWindow : Window
         // A page without a list (Settings) is as a page without panes: its first control, unless the side pane has the focus.
         if (_shell?.CurrentPage is IPanePage page && (page.HasList || page.Panes.IsSideFocused))
         {
+            // The page is shown already: what the footer says of it (why it is another than the one asked for) stays.
+            var notice = page.Panes.Notice;
             page.Panes.Focus(page.Panes.Focused, withoutRing);
+            page.Panes.Notice = notice;
             return;
         }
 

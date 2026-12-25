@@ -293,6 +293,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         SidePane.Main.Leave(show: stays);
         if (stays)
         {
+            if (byUser)
+            {
+                Panes.Notice = null;
+            }
+
             PageShown?.Invoke(this, new PageShownEventArgs(byUser));
             return;
         }

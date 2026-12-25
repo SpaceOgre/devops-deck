@@ -272,6 +272,46 @@ public class ProjectPagesTests
         await Assert.That(app.Marked).IsEqualTo("Sample Project");
     }
 
+    [Test]
+    public async Task Pages_cost_a_project_nothing_until_it_is_shown_and_four_stay_far_under_the_limit()
+    {
+        var one = await PerMinuteAsync(1, visited: 1);
+        await Assert.That(await PerMinuteAsync(4, visited: 1)).IsEqualTo(one);
+
+        // 8 with one, and 5 for each other project whose pages were all opened: they are kept, read as seldom as any page left.
+        await Assert.That(await PerMinuteAsync(4, visited: 4)).IsLessThan(one * 4);
+    }
+
+    // On Sprints, over six minutes after as many, with every page opened in the first projects.
+    private static async Task<double> PerMinuteAsync(int count, int visited)
+    {
+        using var app = new CopiedProjects(count);
+        app.Shell.Start("sprints");
+        for (var project = 1; project <= visited; project++)
+        {
+            foreach (var page in _pages)
+            {
+                await app.OpenAsync(page, project);
+            }
+        }
+
+        await app.OpenAsync("sprints");
+        await PassAsync();
+        var before = app.Sent.Count;
+        await PassAsync();
+        return (app.Sent.Count - before) / 6.0;
+
+        async Task PassAsync()
+        {
+            for (var i = 0; i < 24; i++)
+            {
+                app.Test.Time.Advance(TimeSpan.FromSeconds(15));
+                await Task.Yield();
+                await app.Test.Sync.WhenSettledAsync();
+            }
+        }
+    }
+
     private static IEnumerable<string> Rail(MainWindowViewModel shell) => shell.RailTop.Select(r => r.Key);
 
     private static MainWindowViewModel Shell(TestServices test)

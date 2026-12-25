@@ -2,7 +2,7 @@
 
 How a connection is built so that it can hold more than one project of an organisation, and what every change must do to
 keep two projects apart. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. The app holds up to four: [My work](home-connect-settings.md#my-work-with-several-projects) and the notifications
-cover all of them, the other pages show the first one only. Another is added in [Settings › Connection](home-connect-settings.md#the-list-of-projects) or from the notice of a [link to one of its items](#a-link-to-a-project-that-is-not-chosen); `fixtures/two-projects` has two.
+cover all of them, the other pages [one at a time](#the-project-a-page-shows) (the Wiki page still the first). Another is added in [Settings › Connection](home-connect-settings.md#the-list-of-projects) or from the notice of a [link to one of its items](#a-link-to-a-project-that-is-not-chosen); `fixtures/two-projects` has two.
 
 ## The two objects
 
@@ -59,13 +59,40 @@ now, null once the app no longer works with it.
 ## Whose connection
 
 - **A row, a list, a pane or a tab** uses the connection it was made with (`Lists.Connection`, the one its constructor got).
-- **`ConnectionService.Primary`** is for the app itself and for what is about to be made: the start page, the rail, Settings,
-  a new page or tab. Code that has a row and asks `Primary` would act on another project once there are two.
+- **A page of one project at a time** is made with `FeatureContext.RequireConnection()`, the [project shown](#the-project-a-page-shows),
+  and keeps it for good: another project is another view model. Nothing that is sent asks which project is shown: it may
+  have changed since the dialog opened.
+- **`ConnectionService.Primary`** is for the app itself: Settings, and a number or search in the palette. Code that has a row
+  and asks `Primary`, or `ShownProject`, would act on another project once there are two.
 - **A dialog that asks for the connection as it is now** asks `ConnectionService.Now` with its own. It sends only while that
   has the transport (and for a deploy the profile) it was opened with, so a project added meanwhile stops nothing, and a
   new token or a removed project does (`SecondProjectTests`).
 - A project's profile and its id stay on one object and are not passed apart, so a deploy cannot offer another project's
   targets.
+
+## The project a page shows
+
+Every page but My work, Settings and the Wiki shows one project at a time (`PageDefinition.IsOfOneProject`):
+
+- **The row** is My work's (`ProjectRow`, a `CountPill` each), bound to `Panes.Projects` (`ProjectSwitch`, one per window),
+  without All, so Alt+2 is the first project on every page. Alt+1 changes nothing and the footer says which keys choose. The
+  palette has "Show Billing Engine" for each, and `--action only-project:1|2|3|4`, or an id, works on every page with the row. With
+  one project there is no row, key or command, and nothing is saved.
+- **Which one** is `AppServices.Shown` (`ShownProject`), saved as `shownProject`, null for the first. It is one for all these
+  pages. Choosing one project on My work sets it; choosing on another page does not narrow My work. A project removed is forgotten.
+- **The place in each project** is its page's view model: `OpenPages` keeps one per page and project while the app runs, with its
+  view, filters, selection and what is typed. After a restart only the project is remembered, beside the choices saved for all
+  (the view, the scope). A change of the project's connection drops its pages, as with one project.
+- **What a kept page costs**: it is read as seldom as any page left, about 5 requests a minute for a project whose pages were all
+  opened, and nothing for one not opened (`ProjectPagesTests`).
+- **A page the project has no use for** (no section in its profile, or refused by Azure DevOps there) is off the rail while that
+  project is shown. Choosing the project on such a page opens its start page, and the footer says why (`PageDefinition.WhyNotFor`).
+- **The side pane's tabs** stay: each has its own project.
+- **"Show in …", a notification's summary and a kept plan** open the page for their own project (`NavigateTo(page, project)`).
+- **A plan** (`PlanStore`) is one per project; what asks before it is lost names the project.
+
+`ProjectPagesTests` has the rules, `ProjectWritesTests` every kind of write sent while another project is shown, both over
+`CopiedProjects`: projects that share every number, so only the address tells a right write from a wrong one.
 
 ## Items, links and writes
 
@@ -85,8 +112,8 @@ now, null once the app no longer works with it.
   that project. A work item is written by its number alone, which is the organisation's: its address names no project.
 - **Notifications** are checked, remembered and forgotten per project (`NotificationService`). A toast carries its project, so
   one whose project is gone since opens nothing and the footer says why. An older version opens nothing for a newer toast.
-  With several projects its title ends with the project's name, and a click on a summary opens its own project:
-  of the first its page as before, of another, or when that page is My work, My work with that project alone. Work items are not checked in a project that shows only what needs me. What it costs is in the
+  With several projects its title ends with the project's name, and a click on a summary opens its page for its own project,
+  or My work with that project alone when that page is My work. Work items are not checked in a project that shows only what needs me. What it costs is in the
   "Hidden" column of [their load](#the-load-of-several-projects).
 - **The dialog of an action names its project** while the app works with several (`ActionRequest.ShownProject`, a line of its own
   under the subject), whatever the settings: a new write needs only its connection. A direct action has no dialog.
@@ -130,8 +157,8 @@ project's rules. The notice then says where it is and offers **Add this project*
   still sent when the project is removed meanwhile.
 - **What an action opens afterwards** (the run it started) names its project by `ActiveConnection.ProjectId`, never by
   `ItemProject`: another project may have become the first since. Opening accepts the first project's id too.
-- **Still for the first project only**: the pages but My work, and the rail; a number typed and the search in the palette;
-  the profile editor in Settings; and the choices kept per page.
+- **Still for the first project only**: the Wiki page, a number typed and the search in the palette, and the profile editor in
+  Settings. The choices saved per page (view, scope) are one for all projects.
 
 ## The load of several projects
 

@@ -76,6 +76,34 @@ public class ProjectRowWindowTests
     }
 
     [Test]
+    public async Task Why_a_page_is_left_out_in_a_project_stays_in_the_footer_once_the_start_page_has_the_focus()
+    {
+        var notice = await HeadlessApp.RunAsync(async () =>
+        {
+            using var two = new TwoProjects();
+            using var test = two.Services();
+            var (shell, window) = ShellWindow.Create(test);
+            shell.Start("deployments");
+            window.Show();
+            try
+            {
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                Keys.Press(window, Key.D3, RawInputModifiers.Alt);
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                return $"{shell.CurrentPageKey}: {shell.Panes.Notice}";
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        await Assert.That(notice).IsEqualTo("home: Billing Engine has no Deployments page: it needs a profile with a deployments section.");
+    }
+
+    [Test]
     public async Task With_one_project_no_page_shows_the_row_or_gives_it_room()
     {
         var found = await ShellWindow.RunAsync(async (window, shell, found) =>
