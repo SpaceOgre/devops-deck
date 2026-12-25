@@ -38,6 +38,7 @@ public sealed partial class PullRequestComments : ObservableObject
         _mentions = mentions;
         _settings.Changed += OnSettingsChanged;
         Drafts = new PullRequestDrafts(pane, lists, actions, mentions);
+        Editing = new PullRequestEditing(pane, lists, actions, mentions);
 
         // The second subject: the selected thread of the selected pull request. After a write the list refreshes, and
         // the refresh loads the threads again (ReloadOutdated), so the thread and the row's comment count agree.
@@ -55,11 +56,15 @@ public sealed partial class PullRequestComments : ObservableObject
     internal void Detach()
     {
         _settings.Changed -= OnSettingsChanged;
+        Editing.Detach();
         Drafts.Detach();
     }
 
     /// <summary>The comments written and not published: on this computer only, never counted as threads.</summary>
     public PullRequestDrafts Drafts { get; }
+
+    /// <summary>Edit of the person's own comments and of the description.</summary>
+    public PullRequestEditing Editing { get; }
 
     internal ThreadRow? RowOf(int? threadId) => threadId is { } id ? _threadRows.GetValueOrDefault(id) : null;
 
@@ -317,7 +322,11 @@ public sealed partial class PullRequestComments : ObservableObject
     public BoundAction ReactivateThreadAction { get; }
 
     /// <summary>What applies to the selected thread changed (its pull request was read again).</summary>
-    internal void RefreshActions() => _bound.Refresh();
+    internal void RefreshActions()
+    {
+        _bound.Refresh();
+        Editing.Refresh();
+    }
 
     /// <summary>Starts an action on the selected thread by name.</summary>
     internal bool StartOnThread(string name) => _bound.Start(name);
@@ -328,6 +337,11 @@ public sealed partial class PullRequestComments : ObservableObject
         if (Drafts.StartAction(name) is { } drafted)
         {
             return drafted;
+        }
+
+        if (Editing.StartAction(name) is { } edited)
+        {
+            return edited;
         }
 
         if (LikeTarget(name) is { } like)
@@ -549,6 +563,7 @@ public sealed partial class PullRequestComments : ObservableObject
 
         row.Threads = threads;
         row.ThreadsIteration = iteration;
+        Editing.Read(row);
         ShowThreads(row, newSelection: false);
         _pane.ShowMentions(row);
     }
@@ -598,7 +613,7 @@ public sealed partial class PullRequestComments : ObservableObject
         }
 
         var rendering = new CommentRendering(
-            _pane.DescriptionImages, _pane.OpenLinkCommand, _mentions, _pane.OpenMentionCommand, _pane.OpenMentionInBrowserCommand, ToggleLikeCommand, () => _lists.Connection.UserId);
+            _pane.DescriptionImages, _pane.OpenLinkCommand, _mentions, _pane.OpenMentionCommand, _pane.OpenMentionInBrowserCommand, ToggleLikeCommand, () => _lists.Connection.UserId, Editing.EditCommentCommand, Editing.CanEdit);
 
         // A row for every thread (the diff shows a file's threads whatever the Comments tab's filter); the tab shows the
         // filter's.

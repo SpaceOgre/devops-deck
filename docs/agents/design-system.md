@@ -163,8 +163,8 @@ Gallery/                the style gallery (--gallery) and the three-pane composi
   on the card itself); inside a `ListBoxItem` the click only selects the row (see [Person card](people-notifications.md#person-card)).
 - A comment's likes are `CommentBlock`'s own (`LikeCount`, `IsLikedByMe`, `LikesToolTip`, `LikeCommand`): a ghost
   button with `Icon.Like` and the count at the author line's right, hidden while a likable comment has none (shown on
-  hover or focus; while hidden it is not hit-testable, so a tap cannot press it unseen), marked with `Surface.Selected` and `Text.Primary` when the signed-in user liked it (pairs in
-  `TokenContrastTests`). A discussion without likes (work items) leaves `LikeCommand` unset and shows no thumb.
+  hover or focus; hidden, it is not hit-testable), marked with `Surface.Selected` and `Text.Primary` when the signed-in user liked it (pairs in
+  `TokenContrastTests`). A discussion without likes (work items) leaves `LikeCommand` unset and shows no thumb. `EditCommand` shows its pencil the same way.
 - A reviewer's flag is `Icon.Flag` (a pole and a pennant) in `Text.Secondary`, with its meaning in words as tooltip and
   automation name: at the right of a `ListRow` (`Trailing`) in the Reviewers section, and on a pull request or merge
   queue row as a `PriorityRowPanel` part that gives way first.

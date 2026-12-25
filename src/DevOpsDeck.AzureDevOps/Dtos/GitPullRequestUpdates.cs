@@ -43,6 +43,10 @@ public sealed record PullRequestDraftUpdate(bool IsDraft);
 /// <param name="Status">The status afterwards.</param>
 public sealed record PullRequestStatusUpdate(string Status);
 
+/// <summary>The body of <c>PATCH pullRequests/{id}</c> that changes only the description.</summary>
+/// <param name="Description">The whole new description, Markdown, at most 4,000 characters.</param>
+public sealed record PullRequestDescriptionUpdate(string Description);
+
 /// <summary>An identity sent by id only.</summary>
 /// <param name="Id">The identity id.</param>
 public sealed record IdentityId(Guid Id);

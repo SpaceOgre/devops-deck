@@ -126,9 +126,9 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
   (`ConfirmDialog.BodyPart`) and opens at its first line; the technical block, while it shows, scrolls on its own past
   `Size.DialogDetails.Max`, in every dialog. The title, what it is about and a warning stay at the top. `TallDialogTests` checks the title, the first line and the buttons inside
   the window for the Backlog move, Deploy to production and twelve requests, at 900 px and at `Size.Window.MinHeight`.
-- `RunAsync` shows it in the window's `ConfirmDialog` (`ActionOverlay`, focus on the confirm button unless `StartsOnCancel`, Esc cancels),
+- `RunAsync` shows it in the window's `ConfirmDialog` (`ActionOverlay`, focus on the confirm button, an edit's in its box, unless `StartsOnCancel`, Esc cancels),
   sends on Confirm, reports success or the `AdoApiException`'s safe message in a toast, and refreshes. Any other
-  exception is reported by its type only. It never throws and returns `Sent`, `Cancelled`, `Failed` or `Busy`.
+  exception is reported by its type only. It never throws.
 - The contract holds no Avalonia types: tests call `RunAsync`, then `Confirm()` or `Cancel()`; for an action started
   elsewhere, `WhenConfirmingAsync()` and `LastRun`.
 - An action that needs who is signed in asks `UserIdAsync(connection)` or `SignedInUserAsync(connection)`: null when

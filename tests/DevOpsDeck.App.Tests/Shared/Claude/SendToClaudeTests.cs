@@ -445,8 +445,12 @@ public class SendToClaudeTests
         using var app = new App();
         var detail = await app.PullRequestAsync();
         var row = detail.Selected!;
+
+        // The pane reads a cut description again at once: that answer is still on its way.
+        var held = new TaskCompletionSource();
+        app.Fixtures.Capture.Hold = _ => held.Task;
         row.Threads = null;
-        row.FullDescription = null;
+        row.ForgetWhole();
         row.Update(row.Snapshot! with { Description = new string('d', 400) }, DateTimeOffset.UnixEpoch);
         row.Threads = null;
 
@@ -455,6 +459,7 @@ public class SendToClaudeTests
 
         await Assert.That(dialog.Text).Contains("(the rest of the description is not loaded)");
         await Assert.That(dialog.Text).Contains("Unresolved comment threads:\n(the comment threads are not loaded)");
+        held.SetResult();
     }
 
     [Test]

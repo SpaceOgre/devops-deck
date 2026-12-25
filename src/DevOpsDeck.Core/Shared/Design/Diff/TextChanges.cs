@@ -98,7 +98,16 @@ public sealed record TextChanges(IReadOnlyList<ChangedLine> Lines)
         }
 
         Pair();
-        return string.Concat(now.Select((line, i) => i == now.Length - 1 ? line : line + (endings[i] ?? usual)));
+        var written = new System.Text.StringBuilder(text.Length);
+        for (var i = 0; i < now.Length - 1; i++)
+        {
+            // A lone carriage return and the line feed of an empty line after it would read as one ending: that line would be gone.
+            var ending = endings[i] ?? usual;
+            var joins = ending == "\r" && now[i + 1].Length == 0 && i + 1 < now.Length - 1 && (endings[i + 1] ?? usual) == "\n";
+            written.Append(now[i]).Append(joins ? "\n" : ending);
+        }
+
+        return written.Append(now[^1]).ToString();
 
         void Pair()
         {

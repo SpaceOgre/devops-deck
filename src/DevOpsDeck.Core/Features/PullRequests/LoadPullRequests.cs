@@ -37,6 +37,7 @@ public static class LoadPullRequests
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(row);
+        var read = ReadMarks.Take();
         var posted = PostedStatuses.For(connection);
         using var gathering = posted.Gather();
         var me = await connection.GetUserIdAsync(cancellationToken);
@@ -69,7 +70,7 @@ public static class LoadPullRequests
             };
         }
 
-        return new PullRequestDetails(snapshot with { CompletionReadById = true }, PullRequestRules.Threads(await threads));
+        return new PullRequestDetails(snapshot with { CompletionReadById = true }, PullRequestRules.Threads(await threads), read);
     }
 
     /// <summary>
@@ -86,6 +87,7 @@ public static class LoadPullRequests
     internal static async Task<PullRequestById> ReadByIdAsync(ActiveConnection connection, int pullRequestId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        var read = ReadMarks.Take();
         var posted = PostedStatuses.For(connection);
         using var gathering = posted.Gather();
         var me = await connection.GetUserIdAsync(cancellationToken);
@@ -107,7 +109,7 @@ public static class LoadPullRequests
             posted.Forget(pullRequestId);
         }
 
-        return new PullRequestById(pr, new(await threads, await statuses, await evaluations), me, connection.Profile.MergeQueue);
+        return new PullRequestById(pr, new(await threads, await statuses, await evaluations), me, connection.Profile.MergeQueue, read);
     }
 
     private static async Task<IReadOnlyList<WebApiTagDefinition>?> ReadLabelsAsync(
@@ -615,12 +617,14 @@ public static class LoadPullRequests
 /// <param name="Reads">Its threads, statuses and evaluations.</param>
 /// <param name="Me">The signed-in user.</param>
 /// <param name="Queue">The profile's merge queue.</param>
-internal sealed record PullRequestById(GitPullRequest PullRequest, LoadPullRequests.Reads Reads, Guid Me, MergeQueueSettings? Queue)
+/// <param name="Read">The number of the read, taken before it began (<see cref="ReadMarks.Take"/>).</param>
+internal sealed record PullRequestById(GitPullRequest PullRequest, LoadPullRequests.Reads Reads, Guid Me, MergeQueueSettings? Queue, long Read)
 {
     /// <summary>The pull request as its own tab shows it.</summary>
     public PullRequestDetails Details { get; } = new(
         LoadPullRequests.Map(PullRequest, PullRequestGroup.Other, Me, Reads, Queue) with { CompletionReadById = true },
-        PullRequestRules.Threads(Reads.Threads!));
+        PullRequestRules.Threads(Reads.Threads!),
+        Read);
 
     /// <summary>The group of my lists it belongs in; null when it is closed, or neither mine nor mine to review by name.</summary>
     public PullRequestGroup? Group => Details.Snapshot switch
@@ -655,4 +659,5 @@ internal sealed record PullRequestById(GitPullRequest PullRequest, LoadPullReque
 /// <summary>What <see cref="LoadPullRequests.DetailsAsync"/> reads for one selected row.</summary>
 /// <param name="Snapshot">The row with its checks, comments count and policies.</param>
 /// <param name="Threads">Its threads as the detail pane shows them.</param>
-public sealed record PullRequestDetails(PullRequestSnapshot Snapshot, IReadOnlyList<PullRequestThread> Threads);
+/// <param name="Read">The number of the read, taken before it began (<see cref="ReadMarks.Take"/>).</param>
+public sealed record PullRequestDetails(PullRequestSnapshot Snapshot, IReadOnlyList<PullRequestThread> Threads, long Read);

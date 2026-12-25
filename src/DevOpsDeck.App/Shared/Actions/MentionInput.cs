@@ -147,6 +147,7 @@ internal sealed class MentionInput
         if (_session is not null)
         {
             _session.Suggestions.PropertyChanged -= OnSuggestionsChanged;
+            _session.Draft.Marked -= Highlight;
         }
 
         _session = session;
@@ -156,6 +157,7 @@ internal sealed class MentionInput
         if (_session is not null)
         {
             _session.Suggestions.PropertyChanged += OnSuggestionsChanged;
+            _session.Draft.Marked += Highlight;
         }
 
         JoinCommentBox();

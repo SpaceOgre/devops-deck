@@ -343,6 +343,15 @@ public static class PullRequestActions
             PreviousWord, ExpandAll, CopyPath, OpenFileInBrowser, CloseDiff,
             ToggleFileTree, FocusFileTree, ExpandAllFiles, CollapseAllFiles];
 
+    /// <summary>
+    /// Edits a comment the signed-in person wrote (the pencil on it): <c>edit-comment:&lt;thread&gt;:&lt;comment&gt;</c>, or without them
+    /// the newest own one of the selected thread.
+    /// </summary>
+    public static ActionDescriptor EditComment { get; } = new("edit-comment", "Pull request: edit your comment…", "Edit", string.Empty) { ToolTipLabel = "Edit your comment", Icon = "Icon.Draft" };
+
+    /// <summary>Edits the description (the pencil beside it).</summary>
+    public static ActionDescriptor EditDescription { get; } = new("edit-description", "Pull request: edit the description…", "Edit", string.Empty) { ToolTipLabel = "Edit the description", Icon = "Icon.Draft" };
+
     /// <summary>The actions on the selected comment thread (a second subject, besides the pull request).</summary>
     public static IReadOnlyList<ActionDescriptor> ThreadActions { get; } = [Reply, ResolveThread, ReactivateThread];
 

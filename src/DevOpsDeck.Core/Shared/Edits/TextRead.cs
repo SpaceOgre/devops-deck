@@ -1,0 +1,98 @@
+using System.Net;
+using DevOpsDeck.App.Shared.Design.Diff;
+using DevOpsDeck.AzureDevOps;
+
+namespace DevOpsDeck.App.Shared.Edits;
+
+/// <summary>The whole text as Azure DevOps has it now, to the character.</summary>
+/// <param name="Text">The source text.</param>
+public sealed record TextFound(string Text);
+
+/// <summary>There is no such text any more.</summary>
+/// <param name="What">What it was, to begin a sentence with: <c>The comment</c>.</param>
+public sealed record TextGone(string What)
+{
+    public string Reason => $"{What} was deleted, or cannot be read any more.";
+}
+
+/// <summary>It is there and cannot be changed here.</summary>
+/// <param name="Reason">Why, a whole sentence.</param>
+public sealed record TextLocked(string Reason);
+
+/// <summary>Whether it is there and what it says is not known.</summary>
+/// <param name="Reason">Why, a whole sentence.</param>
+public sealed record TextNotRead(string Reason);
+
+/// <summary>What a read of one text for an edit gives. Always a request of its own: a list may hold a cut or older text.</summary>
+public union TextRead(TextFound, TextGone, TextLocked, TextNotRead);
+
+/// <summary>Only its beginning, as a list gives it.</summary>
+/// <param name="Text">The first characters.</param>
+public sealed record TextBeginning(string Text);
+
+/// <summary>The list has no such text.</summary>
+public sealed record TextNotListed;
+
+/// <summary>What a list that was read again says of a text: a hint to read it, never the text an edit goes by.</summary>
+public union ListedText(TextFound, TextBeginning, TextNotListed);
+
+/// <summary>The text is still the one the edit began with: it can be sent.</summary>
+/// <param name="There">It as it is there: its lines may end in another way than when the edit began.</param>
+public sealed record EditCanGo(string There);
+
+/// <summary>The text there says what the edit says already: nothing is left to send.</summary>
+public sealed record EditIsThere;
+
+/// <summary>Somebody changed the text since: nothing is sent.</summary>
+/// <param name="Theirs">What it says now.</param>
+public sealed record EditIsBehind(string Theirs);
+
+/// <summary>What a read right before the send says about an edit.</summary>
+public union EditCheck(EditCanGo, EditIsThere, EditIsBehind, TextGone, TextLocked, TextNotRead);
+
+/// <summary>
+/// The rule that nobody's text is overwritten: comments and descriptions have no version that Azure DevOps tests, so what is
+/// there is read right before the send and compared with what the edit began with.
+/// </summary>
+public static class EditRules
+{
+    /// <summary>The most characters a pull request's description can have.</summary>
+    public const int MaxDescription = 4000;
+
+    /// <summary>Why another person's comment, or one whose author is not known, is not edited.</summary>
+    public const string NotYours = "Only your own comments can be edited here.";
+
+    /// <summary>The way lines end is no difference: two texts that look the same are never shown as a change by somebody else.</summary>
+    /// <param name="now">The read.</param>
+    /// <param name="began">The text the edit began with, as it was read.</param>
+    /// <param name="mine">The text to send.</param>
+    public static EditCheck Compare(TextRead now, string began, string mine) => now switch
+    {
+        TextFound found when LineBreaks.AreSame(found.Text, began) => new EditCanGo(found.Text),
+        TextFound found when LineBreaks.AreSame(found.Text, mine) => new EditIsThere(),
+        TextFound found => new EditIsBehind(found.Text),
+        TextGone gone => gone,
+        TextLocked locked => locked,
+        TextNotRead unread => unread,
+    };
+
+    /// <summary>Runs one read; a failure is an answer like the others.</summary>
+    /// <param name="what">What is read, to begin a sentence with: <c>The comment</c>.</param>
+    /// <param name="read">Reads it.</param>
+    public static async Task<TextRead> ReadAsync(string what, Func<Task<TextRead>> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        try
+        {
+            return await read();
+        }
+        catch (AdoApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return new TextGone(what);
+        }
+        catch (AdoApiException ex)
+        {
+            return new TextNotRead(ex.Message);
+        }
+    }
+}

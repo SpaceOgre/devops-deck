@@ -24,6 +24,7 @@ public sealed class KeptPullRequest(PullRequestPanel panel, ActiveConnection con
             return () =>
             {
                 row.Update(listed, lists.Now);
+                row.ShowListed(listed, lists.ReviewingMarks.Applied);
                 row.RecordFetch(lists.ReviewingSource.LastUpdated);
                 return Reason(row);
             };
@@ -51,7 +52,7 @@ public sealed class KeptPullRequest(PullRequestPanel panel, ActiveConnection con
         {
             LetGoPullRequests.Read(connection, read.Snapshot);
             row.Update(read.Snapshot, now);
-            row.ApplyDetails(read.Snapshot, now);
+            row.ApplyDetails(read.Snapshot, now, read.Read);
             row.RecordFetch(now);
             detail.ReloadOutdated(read.Threads, useListedThreads: false);
             return Closed(row);

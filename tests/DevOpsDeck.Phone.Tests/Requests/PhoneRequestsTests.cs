@@ -31,12 +31,15 @@ public sealed class PhoneRequestsTests
         "CoreClient.ListTeamMembersAsync",
         "GitClient.FindCommitAsync",
         "GitClient.GetBranchAsync",
+        "GitClient.GetCommentAsync",
         "GitClient.GetCommonCommitAsync",
         "GitClient.GetIterationChangesSinceAsync",
         "GitClient.ListAbandonedPullRequestsAsync",
         "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
         "TestClient.GetCoverageModulesAsync",
+        "WorkItemsClient.CheckProjectAsync",
+        "WorkItemsClient.GetCommentAsync",
     ];
 
     /// <summary>Members of the client library, of whatever type, that send nothing.</summary>

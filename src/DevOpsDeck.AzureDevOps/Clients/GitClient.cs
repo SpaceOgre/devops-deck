@@ -514,7 +514,7 @@ public sealed partial class GitClient(AdoHttp http, Guid ownProjectId = default)
 
     /// <summary>The path of a comment's likes, where a like is added and removed.</summary>
     public static string LikesPath(string project, Guid repositoryId, int pullRequestId, int threadId, int commentId) =>
-        $"{CommentsPath(project, repositoryId, pullRequestId, threadId)}/{Id(commentId)}/likes";
+        $"{CommentPath(project, repositoryId, pullRequestId, threadId, commentId)}/likes";
 
     /// <summary>The path of a thread's comments, where a reply is posted.</summary>
     public static string CommentsPath(string project, Guid repositoryId, int pullRequestId, int threadId) =>

@@ -215,7 +215,7 @@ public class OtherRowDetailsTests
         var selected = new PullRequestRowViewModel(4819) { KeepDetailsOnRefresh = true };
         selected.Update(listed, now);
         await Assert.That(selected.NeedsDetails).IsTrue();
-        selected.ApplyDetails(detailed, now);
+        selected.ApplyDetails(detailed, now, 1);
         await Assert.That(selected.NeedsDetails).IsFalse();
 
         selected.Update(listed, now);
@@ -226,7 +226,7 @@ public class OtherRowDetailsTests
 
         var other = new PullRequestRowViewModel(4819);
         other.Update(listed, now);
-        other.ApplyDetails(detailed, now);
+        other.ApplyDetails(detailed, now, 1);
         other.Update(listed, now);
         await Assert.That(other.Snapshot!.DetailsLoaded).IsFalse();
         await Assert.That(other.DetailsOutdated).IsFalse();

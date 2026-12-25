@@ -70,7 +70,15 @@ public sealed class AppServices
     public required IUrlLauncher Launcher { get; init; }
 
     /// <summary>Puts text on the clipboard (copy id, copy link); fixture mode only prints it.</summary>
-    public required ITextClipboard Clipboard { get; init; }
+    public required ITextClipboard Clipboard
+    {
+        get;
+        init
+        {
+            field = value;
+            Actions.Editing.Copy = value.SetTextAsync;
+        }
+    }
 
     /// <summary>
     /// The client for images on hosts other than the organisation (<see cref="ImageHttp"/>): no credential, no
@@ -145,6 +153,7 @@ public sealed class AppServices
     public async Task WhenDialogsIdleAsync()
     {
         await DialogOpening;
+        await Actions.Editing.Reading;
         await Actions.WhenFormIdleAsync();
         await (Checkouts.Prompt.Current?.WhenIdleAsync() ?? Task.CompletedTask);
         await (Claude.Current?.Ready ?? Task.CompletedTask);
