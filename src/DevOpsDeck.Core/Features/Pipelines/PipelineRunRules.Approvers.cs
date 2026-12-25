@@ -54,7 +54,7 @@ public static partial class PipelineRunRules
         ApproverStatus.Skipped => "skipped",
         ApproverStatus.Canceled => "cancelled",
         ApproverStatus.TimedOut => "timed out",
-        _ => "a status the app does not know",
+        ApproverStatus.Unknown => "a status the app does not know",
     };
 
     /// <summary>An approver's dot: approved succeeded, rejected neutral (a decision), pending waiting.</summary>
@@ -62,7 +62,7 @@ public static partial class PipelineRunRules
     {
         ApproverStatus.Approved => StatusKind.Succeeded,
         ApproverStatus.Pending or ApproverStatus.NotYet => StatusKind.Waiting,
-        _ => StatusKind.Neutral,
+        ApproverStatus.Rejected or ApproverStatus.Skipped or ApproverStatus.Canceled or ApproverStatus.TimedOut or ApproverStatus.Unknown => StatusKind.Neutral,
     };
 
     /// <summary>

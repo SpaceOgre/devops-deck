@@ -19,7 +19,7 @@ public static class CancelPipelineRun
             RunState.Queued or RunState.Running or RunState.Postponed => ActionAvailability.Available,
             RunState.Cancelling => ActionAvailability.Unavailable("It is already being cancelled."),
             RunState.Completed => ActionAvailability.Unavailable("It has finished; only a run in progress or not started can be cancelled."),
-            _ => ActionAvailability.Unavailable("Its status is one the app does not know; open it in the browser to cancel it."),
+            RunState.Unknown => ActionAvailability.Unavailable("Its status is one the app does not know; open it in the browser to cancel it."),
         };
     }
 

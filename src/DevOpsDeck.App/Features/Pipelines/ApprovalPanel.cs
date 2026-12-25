@@ -341,7 +341,7 @@ public sealed partial class ApprovalPanel : ObservableObject, IDisposable
         { MyAnswer: ApproverStatus.Approved, Status: ApproverStatus.Rejected } => "Rejected",
         { MyAnswer: ApproverStatus.Approved } => "Approved by you",
         { Status: ApproverStatus.Approved or ApproverStatus.Rejected } => "Answered",
-        _ => null,
+        { Status: ApproverStatus.Unknown or ApproverStatus.Pending or ApproverStatus.NotYet } or null => null,
     };
 
     private void OnListsChanged(object? sender, PropertyChangedEventArgs e)
