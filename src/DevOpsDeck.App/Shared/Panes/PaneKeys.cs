@@ -461,8 +461,8 @@ public static class PaneKeys
             case KeyRouteKind.OpenLink:
                 if ((route.Name == BrowserName ? page.Links?.OpenCurrentInBrowser() : page.Links?.OpenCurrent()) != true)
                 {
-                    panes.Notice = page.Links is { Count: > 0 }
-                        ? "No link is under the cursor: j and k move it. O opens " + (page.SubjectName ?? "the item") + " in the browser."
+                    panes.Notice = page.Links is { Count: > 0 } rows
+                        ? $"No {rows.Noun} is under the cursor: j and k move it. O opens " + (page.SubjectName ?? "the item") + " in the browser."
                         : $"Nothing to open here. O opens {page.SubjectName ?? "the item"} in the browser.";
                 }
 

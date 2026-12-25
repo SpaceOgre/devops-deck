@@ -18,12 +18,6 @@ internal sealed class KeptStatements
     private readonly List<(int Line, int Index, int Length, string Name)> _mentions = [];
     private readonly Dictionary<string, string> _nodes = new(StringComparer.Ordinal);
 
-    /// <summary>The place of the next line.</summary>
-    public int Count => _lines.Count;
-
-    /// <summary>Writes something into a line that is there.</summary>
-    public void Insert(int line, int index, string text) => _lines[line] = _lines[line].Insert(index, text);
-
     /// <summary>Adds a line that names no part, or the header (the first).</summary>
     public void Add(string line) => _lines.Add(line);
 

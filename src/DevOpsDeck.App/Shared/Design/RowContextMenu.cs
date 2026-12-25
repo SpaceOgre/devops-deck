@@ -7,11 +7,21 @@ using DevOpsDeck.App.Shared.Actions;
 
 namespace DevOpsDeck.App.Shared.Design;
 
+/// <summary>A row that is copied by something else than an id: what the menu's Copy id is then.</summary>
+public interface ICopiedByName
+{
+    /// <summary>The menu's entry: <c>Copy name</c>.</summary>
+    string CopyHeader { get; }
+
+    /// <summary>The action it starts: the row's own, whatever Ctrl+C copies where the keyboard is.</summary>
+    string CopyAction { get; }
+}
+
 /// <summary>
 /// The right-click menu of a list row (and the menu key, or Shift+F10, on the focused row): Copy id, Copy link and Open in
 /// browser, for every kind of row a page lists. It selects the row first, as a click does, so the commands act on the
-/// row the menu was opened on through the page's own actions (<c>copy-id</c>, <c>copy-link</c>, <c>open</c>), with their
-/// checks and toasts; the menu closes when another row is selected under it. Attached by <see cref="ListKeyboard.Attach"/> to a page's view; it applies to every list whose
+/// row the menu was opened on through the page's own actions (<c>copy-id</c>, or <see cref="ICopiedByName"/>'s, <c>copy-link</c>,
+/// <c>open</c>), with their checks and toasts; the menu closes when another row is selected under it. Attached by <see cref="ListKeyboard.Attach"/> to a page's view; it applies to every list whose
 /// selection is shown with <see cref="ListSelection"/>.
 /// </summary>
 public static class RowContextMenu
@@ -47,7 +57,7 @@ public static class RowContextMenu
                 }
 
                 rows.SelectRow(item);
-                var menu = Create(name => rows.SelectedItem == item && startAction(name));
+                var menu = Create(name => rows.SelectedItem == item && startAction(name), item as ICopiedByName);
                 void OnSelectionChanged(object? list, EventArgs change)
                 {
                     if (rows.SelectedItem != item)
@@ -65,12 +75,17 @@ public static class RowContextMenu
     }
 
     /// <summary>The menu (also drawn by the gallery): each entry starts its action when clicked.</summary>
-    public static ContextMenu Create(Func<string, bool> startAction)
+    /// <param name="startAction">Starts an action by name.</param>
+    /// <param name="named">The row, when it is not copied by an id.</param>
+    public static ContextMenu Create(Func<string, bool> startAction, ICopiedByName? named = null)
     {
         ArgumentNullException.ThrowIfNull(startAction);
         var menu = new ContextMenu();
-        foreach (var (header, gesture, action) in Entries)
+        foreach (var listed in Entries)
         {
+            var (header, gesture, action) = named is not null && listed.Action == CopyActions.IdName
+                ? (named.CopyHeader, listed.Gesture, named.CopyAction)
+                : listed;
             var entry = new MenuItem { Header = header, InputGesture = gesture is null ? null : KeyGesture.Parse(gesture) };
             entry.Click += (_, _) => startAction(action);
             menu.Items.Add(entry);

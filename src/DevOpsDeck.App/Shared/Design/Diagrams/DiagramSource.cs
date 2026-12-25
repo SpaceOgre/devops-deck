@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace DevOpsDeck.App.Shared.Design.Diagrams;
 
@@ -27,10 +28,12 @@ internal sealed partial class DiagramSource
     ];
 
     private readonly List<string> _lacks = [];
+    private readonly DiagramSaid _said;
 
     private DiagramSource(string kind, DiagramSaid said)
     {
         Kind = kind;
+        _said = said;
         Facts = said.Facts;
         Places = said.Places;
     }
@@ -51,6 +54,9 @@ internal sealed partial class DiagramSource
 
     /// <summary>What is handed to the drawing library: without titles, comments, links and settings.</summary>
     public string Text { get; private set; } = string.Empty;
+
+    /// <summary>The drawing of a kind the app places itself, or null for one the library places from <see cref="Text"/>.</summary>
+    public XElement? Draw(DiagramColours colours) => _said.Draw(colours);
 
     /// <summary>The kind a text says it is, or null: also for one that is not drawn.</summary>
     public static string? KindOf(string text)

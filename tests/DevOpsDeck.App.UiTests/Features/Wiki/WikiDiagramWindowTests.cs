@@ -1,8 +1,10 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -293,6 +295,36 @@ public sealed class WikiDiagramWindowTests
             return found;
 
             double? At(int part) => view.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("markdown-h2") && t.Inlines?.Text == $"Part {part}")?.TranslatePoint(default, scroll)?.Y;
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    // Diagrams are placed off the UI thread, where no typeface can be asked: the widths reckoned there are those drawn here.
+    [Test]
+    public async Task Words_are_as_wide_as_they_are_reckoned_to_be()
+    {
+        var problems = await HeadlessApp.RunAsync(() =>
+        {
+            string[] said =
+            [
+                "Place the order", "Stock is checked", "GET /api/orders?id=1&page=2", "WAREHOUSE", "illicit little lift", "Order-API (v2.10)",
+                "2026-12-24 09:41", "the quick brown fox jumps over the lazy dog", "\"quoted\" 'words' {a: [1, 2]}", "Glömt lösenord på sidan",
+            ];
+            var canvas = new DiagramView().GetLogicalDescendants().OfType<DiagramCanvas>().First();
+            var found = new List<string>();
+            foreach (var (words, size, weight) in said.SelectMany(w => new[] { (w, 11d, 500), (w, 12d, 500), (w, 12d, 600), (w, 14d, 500), (w, 14d, 600) }))
+            {
+                var typeface = new Typeface(canvas.Font, FontStyle.Normal, (FontWeight)weight);
+                var drawn = new FormattedText(words, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, size, Brushes.Black).WidthIncludingTrailingWhitespace;
+                var reckoned = DiagramPlaces.WidthOf(words, size, weight >= 600);
+                if (drawn > (reckoned * 1.02) + 1 || drawn < (reckoned * 0.93) - 1)
+                {
+                    found.Add($"{words} at {size}, {weight}: {drawn:0.#}, reckoned {reckoned:0.#}");
+                }
+            }
+
+            return Task.FromResult(found);
         });
 
         await Assert.That(problems).IsEmpty();

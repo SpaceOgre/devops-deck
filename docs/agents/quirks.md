@@ -9,17 +9,17 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 documents updating `completionOptions` and applies `autoCompleteIgnoreConfigIds` only to nonblocking policies.
 The [Azure DevOps CLI](https://github.com/Azure/azure-devops-cli-extension/blob/master/azure-devops/azext_devops/dev/repos/pull_request.py)
 reads and resends the existing nested completion options when editing those preferences. The app follows that pattern.
-Fixture coverage verifies the request and guards. The service's treatment of omitted lists, whether it immediately
+The service's treatment of omitted lists, whether it immediately
 re-evaluates auto-complete on an options-only PATCH, and permission to edit another user's auto-complete choices
 remain unverified against Azure DevOps. No conditional revision is documented,
 so a concurrent edit after the last read can race the PATCH.
 
-What the client and slices rest on, by area, each once. A section elsewhere that depends on one points here.
+What the client and slices rest on, by area, each once.
 "Documented" means Microsoft Learn (REST 7.1 unless said) says so; "assumed" means nothing documents it; "[ext]" marks
 what a team's own pipelines or extensions may do, which Azure DevOps does not promise. The first group, and what is marked
 **Seen** further down, is confirmed against Azure DevOps; nothing else is.
 
-**Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed). [Wiki](wiki.md).
+**Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed). [Wiki](wiki.md). [Library](library.md#what-is-documented-and-assumed).
 
 **Confirmed**:
 

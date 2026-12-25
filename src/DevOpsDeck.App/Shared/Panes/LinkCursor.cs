@@ -25,6 +25,9 @@ public sealed partial class LinkCursor(Func<object, Task> open, Func<object, Tas
 
     public int Count => Items.Count;
 
+    /// <inheritdoc />
+    public string Noun { get; init; } = "link";
+
     /// <summary>There is at least one link (a view shows the links' section only then).</summary>
     public bool HasItems => Items.Count > 0;
 
@@ -39,15 +42,29 @@ public sealed partial class LinkCursor(Func<object, Task> open, Func<object, Tas
 
     /// <summary>
     /// Shows <paramref name="values"/> as the links. With <paramref name="keep"/> (a reload of the same selection) the
-    /// cursor stays on the link that <paramref name="sameLink"/> finds among them; else it goes back to none.
+    /// cursor stays on the link that <paramref name="sameLink"/> finds among them; else it goes back to none. A value that is
+    /// the very object shown before keeps its item, so <see cref="Current"/> changes only when the cursor goes to another link.
     /// </summary>
     public void Reset(IEnumerable<object> values, bool keep = false, Func<object, object, bool>? sameLink = null)
     {
         ArgumentNullException.ThrowIfNull(values);
-        var previous = keep ? Current?.Value : null;
-        Items = [.. values.Select(v => new CursorItem(v))];
-        Current = previous is null ? null : Items.FirstOrDefault(i => (sameLink ?? Equals)(i.Value, previous));
-        Current?.IsCursor = true;
+        var before = Current;
+        var previous = keep ? before?.Value : null;
+        var shown = new Dictionary<object, CursorItem>(ReferenceEqualityComparer.Instance);
+        foreach (var item in keep ? Items : [])
+        {
+            shown[item.Value] = item;
+        }
+
+        Items = [.. values.Select(v => shown.Remove(v, out var item) ? item : new CursorItem(v))];
+        var current = previous is null ? null : Items.FirstOrDefault(i => (sameLink ?? Equals)(i.Value, previous));
+        if (before != current)
+        {
+            before?.IsCursor = false;
+        }
+
+        Current = current;
+        current?.IsCursor = true;
     }
 
     public bool Move(int delta)
