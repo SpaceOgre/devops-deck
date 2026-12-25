@@ -1,0 +1,177 @@
+using DevOpsDeck.App.Shared.Drafts;
+using DevOpsDeck.App.Tests.Support;
+using Microsoft.Extensions.Time.Testing;
+
+namespace DevOpsDeck.App.Tests.Shared.Drafts;
+
+/// <summary>A wiki text on disk: there after a crash, never written over by a version or a window that does not know it.</summary>
+public sealed class WikiDraftStoreTests : IDisposable
+{
+    private const string Organisation = "https://dev.azure.com/sample/";
+    private static readonly WikiDraftKey _page = new(Guid.NewGuid(), Guid.NewGuid(), "main", "/On call/Rota");
+
+    private readonly TempFolder _folder = new();
+    private readonly MemoryLog _log = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    [Test]
+    public async Task What_was_typed_is_there_after_the_app_died()
+    {
+        var drafts = Open();
+        var draft = Draft("# Rota\nåäö") with { Version = "\"v1\"", Pictures = ["a.png"], Sent = "sent", At = DateTimeOffset.UnixEpoch };
+        await Assert.That(await drafts.KeepAsync(draft)).IsTrue();
+
+        await Assert.That(Open().All.Single()).IsEquivalentTo(draft);
+    }
+
+    [Test]
+    public async Task The_newest_of_many_keystrokes_is_the_one_on_disk()
+    {
+        var drafts = Open();
+        var last = Task.FromResult(true);
+        for (var i = 0; i <= 500; i++)
+        {
+            last = drafts.KeepAsync(Draft($"text {i}"));
+        }
+
+        await Assert.That(await last).IsTrue();
+        await Assert.That(Open().Find(_page)!.Text).IsEqualTo("text 500");
+    }
+
+    [Test]
+    public async Task A_text_removed_does_not_come_back_by_an_earlier_keystroke()
+    {
+        var drafts = Open();
+        var kept = drafts.KeepAsync(Draft("one"));
+        drafts.Remove(_page);
+        await kept;
+        await drafts.KeepAsync(Draft("other") with { Page = _page with { Path = "/other" } });
+
+        await Assert.That(Open().All.Single().Text).IsEqualTo("other");
+    }
+
+    [Test]
+    public async Task One_page_on_two_branches_has_two_texts()
+    {
+        var drafts = Open();
+        drafts.Save(Draft("main"));
+        drafts.Save(Draft("release") with { Page = _page with { Branch = "release/2.8" } });
+
+        await Assert.That(Open().Find(_page)!.Text).IsEqualTo("main");
+        await Assert.That(Open().Find(_page with { Branch = "release/2.8" })!.Text).IsEqualTo("release");
+    }
+
+    [Test]
+    public async Task A_page_is_written_in_one_window_and_the_next_one_gets_its_newest_text()
+    {
+        var (first, second) = (Open(), Open());
+        second.Save(Draft("old"));
+        var held = first.Open(_page);
+        await Assert.That(held).IsNotNull();
+        await Assert.That(second.Open(_page)).IsNull();
+
+        first.Save(Draft("new"));
+        held!.Dispose();
+        using var now = second.Open(_page);
+
+        await Assert.That(now).IsNotNull();
+        await Assert.That(second.Find(_page)!.Text).IsEqualTo("new");
+    }
+
+    [Test]
+    public async Task A_file_that_cannot_be_read_is_set_aside_and_said()
+    {
+        Open().Save(Draft("mine"));
+        await File.WriteAllTextAsync(File_(), "{ broken");
+
+        var drafts = Open();
+
+        await Assert.That(drafts.All).IsEmpty();
+        await Assert.That(drafts.Problem).Contains("could not be read");
+        await Assert.That(drafts.HasSetAside).IsTrue();
+        await Assert.That(await File.ReadAllTextAsync(Directory.GetFiles(_folder.Path, "*.unreadable-*", SearchOption.AllDirectories).Single())).IsEqualTo("{ broken");
+    }
+
+    [Test]
+    public async Task A_newer_versions_text_is_never_written_over()
+    {
+        Open().Save(Draft("mine"));
+        const string Newer = """{"version":99,"draft":{"something":"else"}}""";
+        await File.WriteAllTextAsync(File_(), Newer);
+
+        var drafts = Open();
+        await Assert.That(drafts.Problem).Contains("newer version");
+        await Assert.That(await drafts.KeepAsync(Draft("over it"))).IsFalse();
+        await Assert.That(() => drafts.Save(Draft("over it"))).Throws<DraftsNotSavedException>();
+
+        await Assert.That(await File.ReadAllTextAsync(File_())).IsEqualTo(Newer);
+        await Assert.That(drafts.Find(_page)!.Text).IsEqualTo("over it");
+    }
+
+    [Test]
+    public async Task A_file_that_cannot_be_written_is_told_and_the_text_is_still_held()
+    {
+        var drafts = Open();
+        drafts.Save(Draft("one"));
+        await using (new FileStream(File_(), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await Assert.That(await drafts.KeepAsync(Draft("two"))).IsFalse();
+            await Assert.That(drafts.Find(_page)!.Text).IsEqualTo("two");
+        }
+
+        await Assert.That(await drafts.KeepAsync(Draft("three"))).IsTrue();
+        await Assert.That(Open().Find(_page)!.Text).IsEqualTo("three");
+    }
+
+    [Test]
+    public async Task Its_pictures_are_kept_with_it_and_go_with_it()
+    {
+        var drafts = Open();
+        drafts.Save(Draft("text"));
+        drafts.SavePicture(_page, "a.png", new byte[] { 1, 2, 3 });
+
+        await Assert.That(Open().ReadPicture(_page, "a.png")!).IsEquivalentTo(new byte[] { 1, 2, 3 });
+        await Assert.That(drafts.ReadPicture(_page, "..\\..\\a.png")).IsNotNull();
+        await Assert.That(drafts.ReadPicture(_page, "b.png")).IsNull();
+
+        drafts.Remove(_page);
+
+        await Assert.That(Directory.GetFiles(_folder.Path, "*", SearchOption.AllDirectories)).IsEmpty();
+        await Assert.That(Open().ReadPicture(_page, "a.png")).IsNull();
+    }
+
+    [Test]
+    public async Task Disconnect_leaves_nothing_of_this_connection_and_everything_of_another()
+    {
+        var store = new WikiDraftStore(_folder.Path, new FakeTimeProvider(), _log);
+        var (mine, other) = (store.For(Organisation), store.For("https://dev.azure.com/other/"));
+        mine.Save(Draft("mine"));
+        mine.SavePicture(_page, "a.png", new byte[] { 1 });
+        other.Save(Draft("other"));
+
+        await Assert.That(mine.DeleteAll()).IsTrue();
+
+        await Assert.That(mine.All).IsEmpty();
+        await Assert.That(Open().All).IsEmpty();
+        await Assert.That(new WikiDraftStore(_folder.Path, new FakeTimeProvider(), _log).For("https://dev.azure.com/other/").All.Single().Text).IsEqualTo("other");
+    }
+
+    [Test]
+    public async Task Nothing_of_a_text_is_in_the_log()
+    {
+        Open().Save(Draft("secret words"));
+        await File.WriteAllTextAsync(File_(), "{ broken secret");
+        _ = Open().All;
+
+        await Assert.That(string.Join('\n', _log.Lines)).DoesNotContain("secret");
+        await Assert.That(string.Join('\n', _log.Lines)).DoesNotContain("Rota");
+        await Assert.That(_log.Lines).IsNotEmpty();
+    }
+
+    private ConnectionWikiDrafts Open() => new WikiDraftStore(_folder.Path, new FakeTimeProvider(), _log).For(Organisation);
+
+    private string File_() => Directory.GetFiles(_folder.Path, "*.json", SearchOption.AllDirectories).Single();
+
+    private static WikiDraft Draft(string text) => new() { Page = _page, Base = "before", Text = text };
+}

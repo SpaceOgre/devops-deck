@@ -399,6 +399,10 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
                     : await ReadAsync(scope, () => connection.Avatars.GetAvatarAsync(descriptor, cancellationToken)),
                 _ when scope == TokenScopes.TestManagement => await ReadAsync(scope, () => connection.Tests.ListRunsForBuildAsync(project, 1, 1, cancellationToken)),
                 _ when scope == TokenScopes.Wiki => await ReadAsync(scope, () => connection.Wikis.ListAsync(project, cancellationToken)),
+                _ when scope == TokenScopes.WikiEditing => new ScopeResult(
+                    scope,
+                    ScopeSeen.NotChecked,
+                    "No read tells it from Wiki (Read): only saving a page does."),
                 _ when scope == TokenScopes.TagMessages => new ScopeResult(
                     scope,
                     ScopeSeen.NotChecked,

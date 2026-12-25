@@ -54,3 +54,11 @@ public sealed record WikiPage(
     bool IsParentPage,
     string? Content,
     IReadOnlyList<WikiPage>? SubPages);
+
+/// <summary>The text a save sends (Pages - Create Or Update, <c>WikiPageCreateOrUpdateParameters</c>).</summary>
+public sealed record WikiPageText(string Content);
+
+/// <summary>An uploaded file (Attachments - Create, <c>WikiAttachment</c>).</summary>
+/// <param name="Name">Its name.</param>
+/// <param name="Path">Its path in the repository, which a page's text names: <c>/.attachments/import-page.png</c>.</param>
+public sealed record WikiAttachment(string? Name, string? Path);

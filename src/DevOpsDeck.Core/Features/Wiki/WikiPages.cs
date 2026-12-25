@@ -60,6 +60,20 @@ public sealed class WikiPages
     /// <summary>Forgets the pages below <paramref name="path"/>: that page is gone.</summary>
     public void DropLevel(WikiPlace place, string path) => _levels.Remove((place.Id, path));
 
+    /// <summary>The page at <paramref name="path"/> was saved, or was seen to be another now: its text, who wrote it and the list of all titles are read again.</summary>
+    public void Forget(WikiPlace place, string path)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        foreach (var key in _pages.Keys.Concat(_changes.Keys).Where(k => k.Place == place.Id && string.Equals(k.Path, path, StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            _pages.Remove(key);
+            _changes.Remove(key);
+        }
+
+        _all.Remove(place.Id);
+        _allReads.Remove(place.Id);
+    }
+
     /// <summary>The page as last read, however long ago, or null.</summary>
     public WikiPageRead? Page(WikiPlace place, string path) => _pages.GetValueOrDefault((place.Id, path))?.Value;
 

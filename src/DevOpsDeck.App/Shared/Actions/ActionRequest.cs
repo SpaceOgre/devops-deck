@@ -376,7 +376,8 @@ public sealed record ActionRequest(
             var contentType = request.ContentType is { } type ? $"Content-Type: {type}\n" : string.Empty;
             // A request documented without a body (Re-queue) says so, rather than ending at its address.
             var body = request.Body.Length == 0 ? "(no body)" : request.Body;
-            return $"{request.Method} {request.Uri.AbsoluteUri}\n{contentType}{body}";
+            var version = request.IfMatch is { } match ? $"If-Match: {match}\n" : string.Empty;
+            return $"{request.Method} {request.Uri.AbsoluteUri}\n{contentType}{version}{body}";
         });
         return string.Join("\n\n", shown);
     }
@@ -517,6 +518,9 @@ public sealed record ActionComment(
 /// <param name="ContentType">The content type when it is not <c>application/json</c>, else null.</param>
 public sealed record WriteRequest(string Method, Uri Uri, string Body, string? ContentType = null)
 {
+    /// <summary>The version it replaces (the <c>If-Match</c> header), or null.</summary>
+    public string? IfMatch { get; init; }
+
     /// <summary>
     /// A request with a JSON body, from what the client method that sends it is given: the same path, body and version, so
     /// what the dialog shows is what is sent.

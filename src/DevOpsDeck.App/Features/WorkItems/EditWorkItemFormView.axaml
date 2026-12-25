@@ -7,6 +7,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:diff="using:DevOpsDeck.App.Shared.Design.Diff"
              xmlns:img="using:DevOpsDeck.App.Shared.Images"
              xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
              xmlns:tags="using:DevOpsDeck.App.Shared.Tags"
@@ -36,7 +37,7 @@
                               HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl ItemsSource="{Binding ShownLines}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="wi:ChangedLine">
+                            <DataTemplate x:DataType="diff:ChangedLine">
                                 <Border Classes="line" Classes.added="{Binding IsAdded}" AutomationProperties.Name="{Binding AccessibleName}">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
                                         <TextBlock Classes="small mono" Text="{Binding Mark}" />
