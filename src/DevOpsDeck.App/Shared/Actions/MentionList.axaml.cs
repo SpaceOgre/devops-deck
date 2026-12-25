@@ -6,7 +6,7 @@ using DevOpsDeck.App.Shared.Mentions;
 
 namespace DevOpsDeck.App.Shared.Actions;
 
-/// <summary>The suggestion list's view: a press on a row chooses that person.</summary>
+/// <summary>The suggestion list's view: a press on a row chooses it, and one on the last row searches.</summary>
 public partial class MentionList : UserControl
 {
     public MentionList()
@@ -17,6 +17,9 @@ public partial class MentionList : UserControl
 
     /// <summary>A row was pressed; the list's selection is that row.</summary>
     public event EventHandler? Chosen;
+
+    /// <summary>The row that searches all work items was pressed.</summary>
+    public event EventHandler? SearchChosen;
 
     /// <summary>Scrolls the selected row into view.</summary>
     public void ShowSelected()
@@ -31,6 +34,13 @@ public partial class MentionList : UserControl
     {
         if (DataContext is not MentionSuggestions suggestions || e.Source is not Avalonia.Visual source)
         {
+            return;
+        }
+
+        if (ReferenceEquals(source, SearchRow) || SearchRow.IsVisualAncestorOf(source))
+        {
+            e.Handled = true;
+            SearchChosen?.Invoke(this, EventArgs.Empty);
             return;
         }
 

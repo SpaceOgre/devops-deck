@@ -90,7 +90,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         NewCommentAction = _bound.Add(
             WorkItemActions.NewComment,
             item => OwnProject(item, () => AddWorkItemComment.Check(item)),
-            item => AddWorkItemComment.Create(_lists.Connection, item, ReloadDiscussionOf(Selected!), _mentions.PeopleOnly));
+            item => AddWorkItemComment.Create(_lists.Connection, item, ReloadDiscussionOf(Selected!), _mentions.PeopleOnly, WorkItemSuggestions.For(Selected, _lists.Connection, Services, _actions.Log)));
         Links = new LinkCursor(OpenLinkAsync, OpenLinkInBrowserAsync);
         Links.PropertyChanged += OnLinksChanged;
         OpenLinkCommand = new AsyncRelayCommand<Uri?>(OpenTextLinkAsync);
@@ -1098,6 +1098,11 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
         items.AddRange(row?.PaneData?.Children?.Select(c => c.Item) ?? []);
         items.AddRange(row?.PaneData?.MentionedWorkItems ?? []);
+        if (row is not null)
+        {
+            SuggestedItems.Shown(connection, row);
+        }
+
         _mentions.Show(items, PeopleOf(row).ToList(connection));
     }
 

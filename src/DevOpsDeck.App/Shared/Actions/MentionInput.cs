@@ -13,8 +13,8 @@ namespace DevOpsDeck.App.Shared.Actions;
 
 /// <summary>
 /// Joins a message dialog's box to its mentions (<see cref="ActionPipeline.Mentions"/>): tells the model where each
-/// change happens, moves the list's keys before the box and the dialog see them, inserts the chosen person, places the
-/// list at the <c>@</c> and tints the chosen mentions. Without a session it does nothing.
+/// change happens, moves the list's keys before the box and the dialog see them, inserts what was chosen, places the
+/// list at its mark and tints the chosen mentions. Without a session it does nothing.
 /// </summary>
 internal sealed class MentionInput
 {
@@ -28,6 +28,9 @@ internal sealed class MentionInput
     private TextHighlights? _highlights;
     private bool _typed;
     private bool _inserting;
+
+    // The key that started a search, for as long as it is held down.
+    private Key? _spent;
     private Size _natural;
 
     public MentionInput(Control overlay, ConfirmDialog dialog, Canvas layer, MentionList list)
@@ -43,8 +46,10 @@ internal sealed class MentionInput
         overlay.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         // After the box had the key: what it did not change is no longer expected.
         overlay.AddHandler(InputElement.KeyDownEvent, (_, _) => _session?.Draft.Settle(keepPaste: true), RoutingStrategies.Bubble, handledEventsToo: true);
+        overlay.AddHandler(InputElement.KeyUpEvent, (_, _) => _spent = null, RoutingStrategies.Tunnel, handledEventsToo: true);
         dialog.TemplateApplied += (_, _) => Attach();
         list.Chosen += (_, _) => AcceptSelected();
+        list.SearchChosen += (_, _) => Search();
         overlay.LayoutUpdated += (_, _) => Place();
     }
 
@@ -113,6 +118,7 @@ internal sealed class MentionInput
         }
 
         _session = session;
+        _spent = null;
         _typed = false;
         _list.DataContext = session?.Suggestions;
         if (_session is not null)
@@ -128,7 +134,7 @@ internal sealed class MentionInput
 
     private void Show()
     {
-        var open = _session?.Suggestions.IsOpen == true;
+        var open = _session?.Suggestions.IsShown == true;
         _list.IsVisible = open;
         if (open)
         {
@@ -141,10 +147,10 @@ internal sealed class MentionInput
         }
     }
 
-    // Under the @, or above it, inside the window.
+    // Under the mark, or above it, inside the window.
     private void Place()
     {
-        if (_session?.Suggestions is not { IsOpen: true } suggestions || _box is null || Presenter() is not { } presenter)
+        if (_session?.Suggestions is not { IsShown: true } suggestions || _box is null || Presenter() is not { } presenter)
         {
             return;
         }
@@ -232,7 +238,7 @@ internal sealed class MentionInput
         }
     }
 
-    // The box or the list of people: what the person is typing in.
+    // The box or the list: what the person is typing in.
     private bool IsPartOfTyping(Visual visual) =>
         (_box is not null && (ReferenceEquals(visual, _box) || _box.IsVisualAncestorOf(visual)))
         || ReferenceEquals(visual, _list) || _list.IsVisualAncestorOf(visual);
@@ -255,21 +261,25 @@ internal sealed class MentionInput
         }
 
         var suggestions = _session.Suggestions;
-        if (e.KeyModifiers == KeyModifiers.None && suggestions.IsOpen)
+        if (e.KeyModifiers == KeyModifiers.None && suggestions.IsShown)
         {
             switch (e.Key)
             {
-                case Key.Up:
-                    suggestions.Move(-1);
+                case Key.Up or Key.Down when suggestions.Move(e.Key == Key.Up ? -1 : 1):
                     _list.ShowSelected();
                     e.Handled = true;
                     return;
-                case Key.Down:
-                    suggestions.Move(1);
-                    _list.ShowSelected();
+                case Key.Enter or Key.Tab when _spent == e.Key:
+                    // Still held down from the search: it does not choose from what was found, nor search again after a failure.
                     e.Handled = true;
                     return;
-                case Key.Enter or Key.Tab:
+                case Key.Enter or Key.Tab when suggestions.IsSearchSelected:
+                    Search();
+                    _spent = e.Key;
+                    e.Handled = true;
+                    return;
+                case Key.Enter when suggestions.TakesEnter:
+                case Key.Tab when suggestions.IsOpen:
                     AcceptSelected();
                     e.Handled = true;
                     return;
@@ -354,8 +364,20 @@ internal sealed class MentionInput
         _box.SelectedText = text;
     }
 
+    private void Search()
+    {
+        _box?.Focus();
+        _ = _session?.Suggestions.SearchAsync();
+    }
+
     private void AcceptSelected()
     {
+        // Nothing is selected for a number that is only begun: Tab, which is no part of the text, takes the first.
+        if (_session?.Suggestions is { IsOpen: true, SelectedIndex: < 0 } suggestions)
+        {
+            suggestions.Select(0);
+        }
+
         if (_session is null || _box is null || _session.Suggestions.Accept() is not { } choice)
         {
             return;
@@ -408,7 +430,17 @@ internal sealed class MentionInput
         Refresh();
     }
 
-    private void OnPickRequested(object? sender, EventArgs e) => AcceptSelected();
+    private void OnPickRequested(object? sender, EventArgs e)
+    {
+        if (_session?.Suggestions.IsSearchSelected == true)
+        {
+            Search();
+        }
+        else
+        {
+            AcceptSelected();
+        }
+    }
 
     private TextPresenter? Presenter() => _box?.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
 }
