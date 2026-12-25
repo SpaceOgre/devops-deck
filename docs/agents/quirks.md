@@ -735,7 +735,7 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
 - Team members (Teams - Get Team Members With Extended Properties, REST 7.1, read on Microsoft Learn 2026-12-22):
   `GET https://dev.azure.com/{organization}/_apis/projects/{projectId}/teams/{teamId}/members?$top=&$skip=`, `value[]`
   of `{isTeamAdmin, identity: IdentityRef}`; scopes listed `vso.profile` or `vso.project` (the app already asks for
-  Project and Team (Read)). Used for [mention suggestions](pull-request-threads.md#suggesting-people-while-typing). **Not yet
+  Project and Team (Read)). Used for [mention suggestions](pull-request-threads.md#suggesting-while-typing). **Not yet
   tried against Azure DevOps.** Assumed: `identity.id` is the storage id a mention takes; a team takes at most 500
   members in one page (no default or maximum of `$top` is documented, and the app reads one page); a group in a team has
   `isContainer` (deprecated) or a `vssgp.` or `aadgp.` descriptor; a service account is told by an `svc.` or `s2s.`

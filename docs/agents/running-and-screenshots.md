@@ -176,8 +176,9 @@ seldom touch the same line.
 - **Any page, dialog and pane**: `preview` in an open reply or comment dialog (Write/Preview, as Ctrl+Shift+P),
   [`add-image:<path>`](images.md#fixtures-and---action),
   `save-draft`, `publish-drafts`, `show-drafts` ([drafts](draft-comments.md#publishing)),
-  `mention-suggest` (in a pull request comment or reply: the list of people for the `@` at the end of the typed text,
-  so `reply,comment:Hi @ro,mention-suggest`) and `mention-pick[:<name>]` (inserts the selected person, or the one named),
+  `mention-suggest` (in a comment: the list for the mark at the end of the text,
+  so `reply,comment:Hi @ro,mention-suggest`), `mention-pick[:<name>]` (the selected row, or the one named, also `:#4101`)
+  and `mention-search` (its search; `#retry` finds some),
   `open-details` (opens every Markdown `<details>` section shown), `person-card[:<name>]` (opens a
   person's card as a click would: the first person mention shown, or the mention of that name, else the avatar of that
   name outside a list row; `person-card:avatar:<name>` an avatar only, `person-card:unknown` an unknown user's mention;

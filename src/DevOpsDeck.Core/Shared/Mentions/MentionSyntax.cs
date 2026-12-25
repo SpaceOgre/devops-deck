@@ -37,7 +37,8 @@ public static class MentionSyntax
     /// The mention being typed at <paramref name="caret"/>: the nearest <c>@</c> before it on the same line, at the
     /// start of the text or after white space or an opening bracket, outside code, with no space right after it. With
     /// <c>#</c> and <c>!</c> among <paramref name="marks"/> also those, by the same rules and with a letter or a digit
-    /// right after them: not <c>## </c>, <c>![</c> or the end of a sentence, which are read over.
+    /// right after them: not <c>## </c>, <c>![</c> or the end of a sentence, which are read over. None in the address of a
+    /// link that is being typed (<c>[text](#part</c>).
     /// </summary>
     public static MentionTrigger? Find(string text, int caret, string marks = "@")
     {
@@ -63,17 +64,24 @@ public static class MentionSyntax
             var trigger = new MentionTrigger(i, text[(i + 1)..caret], text[i]);
             if (trigger.Kind is null)
             {
-                return !isOpen || (trigger.Query.Length > 0 && char.IsWhiteSpace(trigger.Query[0])) || IsInCode(text, trigger, caret) ? null : trigger;
+                return !isOpen || (trigger.Query.Length > 0 && char.IsWhiteSpace(trigger.Query[0])) || IsInAddress(text, i) || IsInCode(text, trigger, caret) ? null : trigger;
             }
 
             // Not one of a number or a title: a sentence's end, a heading. What is before it may still be a name.
             if (isOpen && (trigger.Query.Length == 0 || char.IsLetterOrDigit(trigger.Query[0])))
             {
-                return IsInCode(text, trigger, caret) ? null : trigger;
+                return IsInAddress(text, i) || IsInCode(text, trigger, caret) ? null : trigger;
             }
         }
 
         return null;
+    }
+
+    // Whether it begins a link's address. The parser cannot say: without its closing bracket there is no link yet.
+    private static bool IsInAddress(string text, int at)
+    {
+        var before = text.AsSpan(0, at).TrimEnd(" \t<");
+        return before.EndsWith("](", StringComparison.Ordinal);
     }
 
     // Whether a mention put where the typed one stands would not show as one (code, a link's text, a comment), or a

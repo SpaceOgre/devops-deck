@@ -1335,12 +1335,13 @@
             <!-- Mention suggestions -->
             <Border Classes="card">
                 <StackPanel Spacing="{StaticResource Space.3}">
-                    <c:SectionHeader Title="MentionList and TextHighlights" Count="people suggested while @ is typed in a comment; a chosen one is tinted in the box" />
+                    <c:SectionHeader Title="MentionList and TextHighlights" Count="what is suggested while @, # or ! is typed in a comment; a chosen person is tinted in the box" />
                     <Panel Width="{StaticResource Size.Dialog}" HorizontalAlignment="Left">
                         <TextBox Name="MentionSampleBox" Text="{Binding MentionText, Mode=OneWay}" IsReadOnly="True" />
                         <c:TextHighlights Target="{Binding #MentionSampleBox}" Ranges="{Binding MentionRanges}" Fill="{DynamicResource Mention.Highlight}" />
                     </Panel>
                     <a:MentionList DataContext="{Binding MentionList}" HorizontalAlignment="Left" />
+                    <a:MentionList DataContext="{Binding ItemList}" HorizontalAlignment="Left" />
                 </StackPanel>
             </Border>
 

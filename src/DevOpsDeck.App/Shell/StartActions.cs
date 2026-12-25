@@ -61,6 +61,12 @@ internal sealed class StartActions(Window window, MainWindowViewModel shell, App
 
     private async Task RunAsync(string name)
     {
+        if (string.Equals(name, ShellActions.MentionSuggestActionName, StringComparison.OrdinalIgnoreCase))
+        {
+            // The dialog takes the focus once it is laid out, which would close the list opened before that.
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        }
+
         if (string.Equals(name, OpenDetailsAction, StringComparison.OrdinalIgnoreCase))
         {
             // A view action, not a page's: opens every <details> section shown, as clicks would.
