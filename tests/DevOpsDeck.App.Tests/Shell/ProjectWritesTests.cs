@@ -27,6 +27,9 @@ public class ProjectWritesTests
         ("pipelines", "scope:everyone|select-failed-run|rerun-failed"),
         ("pullrequests", "view:all|select-pull-request:4821|approve"),
         ("pullrequests", "view:all|select-pull-request:4821|new-comment|comment:Checked"),
+        ("pullrequests", "view:all|select-pull-request:4821|tab:comments|edit-comment:9:2|comment:Checked"),
+        ("pullrequests", "view:all|select-pull-request:4821|edit-description|comment:Another text"),
+        ("sprints", "scope:everyone|select-work-item:4101|edit-comment:205|comment:Checked"),
     ];
 
     [Test]
