@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.AzureDevOps;
 
@@ -92,6 +93,9 @@ public sealed class OrganisationSession
 
     /// <summary>The sign-in names learned from the answers read in this session, for a person's card (see <see cref="PersonSignInNames"/>).</summary>
     public PersonSignInNames SignInNames { get; } = new();
+
+    /// <summary>The mentions last cut or copied in this session.</summary>
+    public MentionClip MentionClip { get; } = new();
 
     /// <summary>The names of people read by id in this session, for person mentions (see <see cref="People.IdentityNames"/>).</summary>
     public IdentityNames IdentityNames { get; }

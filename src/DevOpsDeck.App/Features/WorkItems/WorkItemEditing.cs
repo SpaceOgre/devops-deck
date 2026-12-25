@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.App.Shared.Tags;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.AzureDevOps;
@@ -143,9 +144,9 @@ public sealed partial class WorkItemEditing(WorkItemDetailViewModel pane, IWorkI
             }
 
             return new EditWorkItemForm(
-                context, new TagEditor(actions, () => connection), pane.SeenTags, launcher.OpenAsync, kept)
+                context, new TagEditor(actions, () => connection), pane.SeenTags, launcher.OpenAsync, kept,
+                new TextWriting(WorkItemSuggestions.For(row, connection, services, actions.Log), (pane.Mentions as WorkItemMentions)?.PeopleOnly))
             {
-                Mentions = (pane.Mentions as WorkItemMentions)?.PeopleOnly,
                 Saved = saved => ShowSaved(row, saved),
                 Images = { Pick = actions.Imaging.Pick, GoesOn = () => ReferenceEquals(lists.Connection, connection) },
             };

@@ -12,7 +12,8 @@ using DevOpsDeck.App.Shared.Mentions;
 namespace DevOpsDeck.App.Shared.Actions;
 
 /// <summary>
-/// Joins a message dialog's box to its mentions (<see cref="ActionPipeline.Mentions"/>): tells the model where each
+/// Joins a message dialog's box to its mentions (<see cref="ActionPipeline.Mentions"/>), or, while it has the focus, a form's
+/// (<see cref="MentionBox"/>): tells the model where each
 /// change happens, moves the list's keys before the box and the dialog see them, inserts what was chosen, places the
 /// list at its mark and tints the chosen mentions. Without a session it does nothing.
 /// </summary>
@@ -46,8 +47,10 @@ internal sealed class MentionInput
         overlay.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         // After the box had the key: what it did not change is no longer expected.
         overlay.AddHandler(InputElement.KeyDownEvent, (_, _) => _session?.Draft.Settle(keepPaste: true), RoutingStrategies.Bubble, handledEventsToo: true);
+        overlay.AddHandler(InputElement.PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel, handledEventsToo: true);
+        overlay.AddHandler(InputElement.GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         overlay.AddHandler(InputElement.KeyUpEvent, (_, _) => _spent = null, RoutingStrategies.Tunnel, handledEventsToo: true);
-        dialog.TemplateApplied += (_, _) => Attach();
+        dialog.TemplateApplied += (_, _) => Attach(_dialog.CommentBox, _dialog.CommentHighlights);
         list.Chosen += (_, _) => AcceptSelected();
         list.SearchChosen += (_, _) => Search();
         overlay.LayoutUpdated += (_, _) => Place();
@@ -73,29 +76,54 @@ internal sealed class MentionInput
         SetSession(_pipeline?.Mentions);
     }
 
-    private void Attach()
+    // A form's box is joined while it has the focus; the message's is the one that is left.
+    private void OnGotFocus(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is TextBox box && !ReferenceEquals(box, _box) && MentionBox.GetMentions(box) is { } mentions)
+        {
+            SetSession(null);
+            Attach(box, null);
+            SetSession(mentions.Session);
+        }
+    }
+
+    private void Leave()
+    {
+        if (_box is not null && !ReferenceEquals(_box, _dialog.CommentBox))
+        {
+            SetSession(null);
+            Attach(_dialog.CommentBox, _dialog.CommentHighlights);
+            SetSession(_pipeline?.Mentions);
+        }
+    }
+
+    private void Attach(TextBox? box, TextHighlights? highlights)
     {
         if (_box is not null)
         {
             _box.PropertyChanged -= OnBoxChanged;
-            _box.CopyingToClipboard -= OnCopying;
-            _box.CuttingToClipboard -= OnCopying;
-            _box.PastingFromClipboard -= OnPasting;
             _box.LostFocus -= OnBoxLostFocus;
         }
 
-        _box = _dialog.CommentBox;
-        _highlights = _dialog.CommentHighlights;
+        _box = box;
+        _highlights = highlights;
         if (_box is not null)
         {
             _box.PropertyChanged += OnBoxChanged;
-            _box.CopyingToClipboard += OnCopying;
-            _box.CuttingToClipboard += OnCopying;
-            _box.PastingFromClipboard += OnPasting;
             _box.LostFocus += OnBoxLostFocus;
         }
 
+        JoinCommentBox();
         Highlight();
+    }
+
+    // A form's boxes are joined to the clipboard by themselves.
+    private void JoinCommentBox()
+    {
+        if (_box is not null && ReferenceEquals(_box, _dialog.CommentBox))
+        {
+            MentionBox.JoinClipboard(_box, _session);
+        }
     }
 
     private void OnPipelineChanged(object? sender, PropertyChangedEventArgs e)
@@ -103,6 +131,10 @@ internal sealed class MentionInput
         if (e.PropertyName == nameof(ActionPipeline.Mentions))
         {
             SetSession(_pipeline?.Mentions);
+        }
+        else if (e.PropertyName == nameof(ActionPipeline.PendingForm))
+        {
+            Leave();
         }
         else if (e.PropertyName == nameof(ActionPipeline.IsPreviewing) && _pipeline?.IsPreviewing == true)
         {
@@ -126,6 +158,7 @@ internal sealed class MentionInput
             _session.Suggestions.PropertyChanged += OnSuggestionsChanged;
         }
 
+        JoinCommentBox();
         Show();
         Highlight();
     }
@@ -229,12 +262,22 @@ internal sealed class MentionInput
         }
     }
 
+    // A form scrolls its boxes away under the dialog's title and buttons, and the list would stay over them.
+    private void OnWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (_box is not null && !ReferenceEquals(_box, _dialog.CommentBox) && e.Source is Visual source && !_list.IsVisualAncestorOf(source))
+        {
+            _session?.Suggestions.Close();
+        }
+    }
+
     private void OnBoxLostFocus(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(_overlay)?.FocusManager?.GetFocusedElement() is not Visual focused || !IsPartOfTyping(focused))
         {
             _typed = false;
             _session?.Suggestions.Close();
+            Leave();
         }
     }
 
@@ -247,7 +290,7 @@ internal sealed class MentionInput
     {
         if (_session is not null && ReferenceEquals(e.Source, _box) && _box is not null)
         {
-            var (start, end) = Selection(_box);
+            var (start, end) = MentionBox.Selection(_box);
             _session.Draft.Expect(start, end, TextEditKind.Insert);
         }
     }
@@ -290,7 +333,7 @@ internal sealed class MentionInput
             }
         }
 
-        var (start, end) = Selection(_box);
+        var (start, end) = MentionBox.Selection(_box);
         var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
         if (keys is not null && (Matches(keys.Undo, e) || Matches(keys.Redo, e)))
         {
@@ -329,32 +372,6 @@ internal sealed class MentionInput
     }
 
     private static bool Matches(List<KeyGesture> gestures, KeyEventArgs e) => gestures.Any(g => g.Matches(e));
-
-    private void OnCopying(object? sender, RoutedEventArgs e)
-    {
-        if (_session is null || _box is null)
-        {
-            return;
-        }
-
-        var (start, end) = Selection(_box);
-        _session.Draft.Copy(start, end);
-        _session.Draft.Expect(start, end, TextEditKind.Delete);
-    }
-
-    private void OnPasting(object? sender, RoutedEventArgs e)
-    {
-        if (_session is not null && _box is not null)
-        {
-            var (start, end) = Selection(_box);
-            _session.Draft.ExpectPaste(start, end);
-        }
-    }
-
-    private static (int Start, int End) Selection(TextBox box) =>
-        box.SelectionStart == box.SelectionEnd
-            ? (box.CaretIndex, box.CaretIndex)
-            : (Math.Min(box.SelectionStart, box.SelectionEnd), Math.Max(box.SelectionStart, box.SelectionEnd));
 
     // Through the box's own editing, so it can be undone.
     private void Replace(int start, int end, string text)
@@ -419,7 +436,12 @@ internal sealed class MentionInput
     {
         // An --action can ask before the dialog was ever laid out.
         TopLevel.GetTopLevel(_overlay)?.UpdateLayout();
-        if (_box is null)
+        if (_pipeline?.PendingForm?.Typing is { } typing)
+        {
+            _dialog.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(b => MentionBox.GetMentions(b)?.Session == typing && b.IsEffectivelyVisible)?.Focus();
+        }
+
+        if (_box is null || _session is null)
         {
             return;
         }

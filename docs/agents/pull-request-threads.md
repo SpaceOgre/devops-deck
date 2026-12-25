@@ -85,7 +85,7 @@ Before that, and when it cannot be read, the text stays as written.
 
 ## Suggesting while typing
 
-In a comment on a pull request (new, reply, on a line, a draft) or a work item, `@` suggests people, `#` work items and `!`
+In a comment on a pull request (new, reply, on a line, a draft) or a work item, and in a work item's [long texts](edit-work-item.md#mentions), `@` suggests people, `#` work items and `!`
 pull requests, in one list (the field's part: [Actions](actions.md#actions)).
 
 **People.** `PullRequestMentionSources.For` and `WorkItemMentionSources` give the groups, each an `IMentionSource`:

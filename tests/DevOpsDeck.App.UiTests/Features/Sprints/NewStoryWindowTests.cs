@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.UiTests.Support;
@@ -19,7 +20,54 @@ public class NewStoryWindowTests
 {
     private static readonly string[] _backlog = ["view:backlog", "select-work-item:4166", "focus:list"];
 
+    private static readonly string[] _texts = ["DescriptionBox", "AcceptanceBox"];
+
     private static readonly string[] _steps = ["description:One\\nTwo\\nThree", "review"];
+
+    [Test]
+    public async Task Both_long_texts_suggest_people_while_they_are_typed_in()
+    {
+        var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>
+        {
+            shell.NavigateTo("sprints");
+            await shell.WhenIdleAsync();
+            foreach (var action in _backlog.Append("new-story"))
+            {
+                shell.StartAction(action);
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+            }
+
+            var list = window.GetVisualDescendants().OfType<MentionList>().Single();
+            foreach (var name in _texts)
+            {
+                var box = window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == name);
+                box.Focus();
+                foreach (var c in "Ask @rob")
+                {
+                    window.KeyTextInput(c.ToString());
+                }
+
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                var opened = list.IsVisible;
+                await Press(window, shell, Key.Enter);
+                if (!opened || list.IsVisible || box.Text != "Ask @Robin Sample ")
+                {
+                    found.Add($"{name}: opened {opened}, open after Enter {list.IsVisible}, text {box.Text}");
+                }
+            }
+
+            var draft = ((NewStoryForm)shell.Services.Actions.PendingForm!).Draft;
+            const string Sent = "Ask @<5A3C1E00-0000-4000-8000-000000000002> ";
+            if (draft.Description != Sent || draft.AcceptanceCriteria != Sent)
+            {
+                found.Add($"sent: {draft.Description} / {draft.AcceptanceCriteria}");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
 
     [Test]
     public async Task C_opens_it_from_the_backlog_list_with_the_title_focused_and_nowhere_else()

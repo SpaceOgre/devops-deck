@@ -5,6 +5,8 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Mentions;
 
 namespace DevOpsDeck.App.Shared.Images;
 
@@ -35,7 +37,10 @@ public sealed class ImageInput : ITextImageBox
     {
         if (box.GetValue(_inputProperty) is not { } input)
         {
-            box.SetValue(_inputProperty, input = new ImageInput(box));
+            box.SetValue(_inputProperty, input = new ImageInput(box)
+            {
+                Changing = (start, end) => MentionBox.GetMentions(box)?.Session.Draft.Expect(start, end, TextEditKind.Insert),
+            });
         }
 
         input.Images = e.GetNewValue<TextImages?>();
