@@ -11,7 +11,7 @@ sends or what it keeps. See also [Actions](actions.md) (the review step) and [qu
   Without the item or its type's fields the form does not open; the others only narrow it, with the reason.
 - **Only what the person changed is sent.** `EditedChanges` holds the changed fields against the item as read, and
   `Operations` is the one place that turns them into a PATCH: `test /rev` first, then only those. A text whose line endings
-  alone differ is not changed (a text box writes its own), and in a changed one each line left alone keeps its own ending (`TextLines.WithEndingsOf`). Nothing else is
+  alone differ is not changed (a text box writes its own), and in a changed one each line left alone keeps its own ending (`TextChanges.WithEndingsOf`). Nothing else is
   normalised: a tab or a no-break space someone typed is a character.
 - **A long text can be typed in only when Azure DevOps marks it as Markdown, or it is empty** (`EditTextKind`). HTML, and text
   without a mark, is shown with Open in browser and never sent: Markdown is for good. A changed text goes with its format. HTML can be

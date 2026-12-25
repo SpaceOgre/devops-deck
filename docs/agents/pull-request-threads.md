@@ -90,7 +90,7 @@ a `DialogEdit`, over the request's `MessageEdit`). Nobody's text is overwritten 
   later brings another one. Every read, by id too, has a number taken before it began (`ReadMarks`); an older one never
   brings an old text back.
 - **Untouched parts go back to the character**: a mention shown as `@Name` as its `@<id>`, line endings by
-  `TextLines.WithEndingsOf`. An unchanged or empty text is not sent, nor a description over 4,000 characters.
+  `TextChanges.WithEndingsOf`. An unchanged or empty text is not sent, nor a description over 4,000 characters.
 - The dialog names only people new in the text, who "may be notified".
 
 | Text | Read | Write |

@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using DevOpsDeck.App.Features.Sprints;
-using DevOpsDeck.App.Shared.Edits;
+using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Tags;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
@@ -55,7 +55,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
     public EditedChanges Against(EditedItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var texts = Texts.Where(t => IsConverted(item, t.Key) || (!IsOnlyConverted(t.Key, t.Value) && !TextLines.AreSame(t.Value, item.TypedTextOf(t.Key))
+        var texts = Texts.Where(t => IsConverted(item, t.Key) || (!IsOnlyConverted(t.Key, t.Value) && !LineBreaks.AreSame(t.Value, item.TypedTextOf(t.Key))
             && !(IsBlank(t.Value) && IsBlank(item.TypedTextOf(t.Key))))).ToImmutableSortedDictionary();
         return this with
         {
@@ -90,7 +90,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
 
     /// <summary>Whether a text is a conversion's result with not a word typed in it.</summary>
     public bool IsOnlyConverted(string field, string text) =>
-        ConvertedFrom.TryGetValue(field, out var converted) && TextLines.AreSame(text, converted.Markdown);
+        ConvertedFrom.TryGetValue(field, out var converted) && LineBreaks.AreSame(text, converted.Markdown);
 
     /// <summary>Whether <paramref name="person"/> is who has <paramref name="item"/> now.</summary>
     public static bool IsAssignee(EditedItem item, StoryPerson person)
@@ -152,7 +152,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
                 continue;
             }
 
-            operations.Add(WorkItemsClient.FieldOperation(field, changes.IsConverted(item, field) ? TextLines.Unified(text) : TextLines.WithEndingsOf(text, item.TextOf(field))));
+            operations.Add(WorkItemsClient.FieldOperation(field, changes.IsConverted(item, field) ? LineBreaks.Normalize(text) : TextChanges.WithEndingsOf(text, item.TextOf(field))));
             operations.Add(WorkItemsClient.MarkdownOperation(field));
         }
 

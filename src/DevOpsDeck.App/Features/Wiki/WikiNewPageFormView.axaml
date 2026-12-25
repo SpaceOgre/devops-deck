@@ -1,0 +1,35 @@
+<!-- A new wiki page: its title, the page it goes under and what it starts with. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:wiki="using:DevOpsDeck.App.Features.Wiki"
+             x:Class="DevOpsDeck.App.Features.Wiki.WikiNewPageFormView"
+             x:DataType="wiki:WikiNewPageForm">
+    <StackPanel Spacing="{StaticResource Space.3}">
+        <StackPanel Spacing="{StaticResource Space.1}">
+            <TextBlock Classes="small secondary" Text="Title" />
+            <TextBox x:Name="TitleBox" Text="{Binding Title, Mode=TwoWay}" AutomationProperties.Name="Title" />
+        </StackPanel>
+        <StackPanel Spacing="{StaticResource Space.1}">
+            <TextBlock Classes="small secondary" Text="Under" />
+            <c:SearchPicker HorizontalAlignment="Stretch" ItemsSource="{Binding Parents.Matches}" SearchText="{Binding Parents.Query}" SelectedItem="{Binding Under}"
+                            AutomationProperties.Name="Under">
+                <c:SearchPicker.ItemTemplate>
+                    <DataTemplate x:DataType="wiki:WikiParent">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    </DataTemplate>
+                </c:SearchPicker.ItemTemplate>
+            </c:SearchPicker>
+        </StackPanel>
+        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasStarts}">
+            <TextBlock Classes="small secondary" Text="Start from" />
+            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Starts}" SelectedItem="{Binding Start}" AutomationProperties.Name="Start from">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="wiki:WikiStart">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

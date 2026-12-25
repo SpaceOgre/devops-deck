@@ -26,6 +26,11 @@ public static class WikiFeature
             ListsKinds = [WikiLink.ItemKind],
         });
         shell.AddView<WikiViewModel>(() => new WikiView());
+        shell.AddView<WikiEditor>(() => new WikiEditorView());
+        shell.AddView<WikiSaveForm>(() => new WikiChangesFormView());
+        shell.AddView<WikiChangesForm>(() => new WikiChangesFormView());
+        shell.AddView<WikiCompareForm>(() => new WikiCompareFormView());
+        shell.AddView<WikiNewPageForm>(() => new WikiNewPageFormView());
 
         // A page beside the selection, or in the main area: from a link in any text, a pasted address or the search.
         shell.AddView<WikiPageViewModel>(() => new WikiPageView());
@@ -47,7 +52,9 @@ public static class WikiFeature
             : null;
 
     internal static IEnumerable<PaletteCommand> SubjectCommands(FeatureContext context, object content) =>
-        content is WikiPageViewModel { Shown: { } shown } page
+        content is WikiEditor editor
+            ? WikiActions.Editing.Select(a => new PaletteCommand(a.Title, () => editor.StartAction(a.Name)) { Detail = editor.Title, Shortcut = a.Shortcut }.For(a, canRun: true))
+            : content is WikiPageViewModel { Shown: { } shown } page
             ? WikiActions.All.Select(a => new PaletteCommand(a.Title, () => page.StartAction(a.Name)) { Detail = shown.Page.Title, Shortcut = a.Shortcut }.For(a, page.CanStart(a.Name)))
             : [];
 
@@ -56,6 +63,16 @@ public static class WikiFeature
         if (context.Navigator.CurrentPage is not WikiViewModel page)
         {
             yield break;
+        }
+
+        if (!page.HasList)
+        {
+            yield break;
+        }
+
+        if (page.Board.NewPageCommand.CanExecute(null))
+        {
+            yield return new PaletteCommand(WikiActions.NewPage.Title, () => page.StartAction(WikiActions.NewPage.Name)) { Detail = "wiki", IconKey = WikiActions.NewPage.Icon };
         }
 
         yield return new PaletteCommand("Wiki: find a page by its title", page.RequestFindFocus) { Shortcut = "/", Detail = "find", IconKey = "Icon.Search" };

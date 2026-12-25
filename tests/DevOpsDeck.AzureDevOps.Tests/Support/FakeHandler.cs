@@ -47,7 +47,10 @@ internal sealed class FakeHandler : HttpMessageHandler
             request.Headers.Authorization?.Parameter,
             request.Content?.Headers.ContentType?.MediaType,
             body,
-            request.Version));
+            request.Version)
+        {
+            IfMatch = request.Headers.TryGetValues("If-Match", out var versions) ? string.Join(", ", versions) : null,
+        });
 
         if (_responses.Count == 0)
         {
@@ -67,4 +70,8 @@ internal sealed record RecordedRequest(
     string? AuthParameter,
     string? ContentType,
     string? Body,
-    Version Version);
+    Version Version)
+{
+    /// <summary>The <c>If-Match</c> header as sent, or null.</summary>
+    public string? IfMatch { get; init; }
+}

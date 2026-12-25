@@ -14,10 +14,13 @@ namespace DevOpsDeck.App.Shell;
 /// <param name="services">The app's services.</param>
 public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerable<object>> pages, AppServices services) : ObservableObject
 {
+    // With the wiki texts that the disk did not take: only a close loses those.
+    private UnsentDrafts Unsent() => UnsentDrafts.Of([.. services.Drafts, services.WikiDrafts.Unwritten]);
+
     // A plan or edits not sent: a plan is shown, and they are dropped only if the user says so. A close never sends them.
     private bool AskAboutUnsentDraft(Action exit)
     {
-        var drafts = UnsentDrafts.Of(services.Drafts);
+        var drafts = Unsent();
         if (!drafts.Any)
         {
             return false;
@@ -61,8 +64,9 @@ public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerabl
     public bool AskBeforeExit(Action exit)
     {
         ArgumentNullException.ThrowIfNull(exit);
+        services.WikiDrafts.Unwritten.TryAgain();
         var holder = pages().OfType<IHoldsDraft>().FirstOrDefault(p => p.UnappliedChanges is not null);
-        var drafts = UnsentDrafts.Of(services.Drafts);
+        var drafts = Unsent();
         // The wait for a send was given up and said: this close quits, whatever is still busy with it.
         if (_givenUp && services.Actions.IsBusy)
         {
@@ -198,7 +202,7 @@ public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerabl
                 // Given up: the next close goes through. Should it be accepted or refused after all, a close asks again.
                 _givenUp = true;
                 what = holders.Select(h => h.InFlight).FirstOrDefault(i => i is not null) ?? what;
-                var drafts = UnsentDrafts.Of(services.Drafts);
+                var drafts = Unsent();
                 var lost = drafts.Any ? $" What was not sent of your {drafts.Noun} is lost then." : string.Empty;
                 ExitNotice = $"It is not known whether {what} was sent. Close again to quit anyway.{lost}";
                 _ = ForgetGivenUpAsync(sending);

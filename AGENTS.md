@@ -35,7 +35,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [merge-queue.md](docs/agents/merge-queue.md) | The Merge queue page: when it exists, groups, the row, the read, its priority actions, notifications, its form | `Features/MergeQueue/`, `MergeQueueForm`, `Shared/Settings/MergeQueuePageSettings.cs`, `LoadPullRequests.MergeQueueAsync`, the label calls in `GitClient`, `fixtures/default/pullrequests/statuses-48*.json` and `label-*.json` |
 | [work-items-sprints.md](docs/agents/work-items-sprints.md) | Sprint phase rules, the Sprints page (team items, scope, filters), work items (rows, the pane, its tabs, comments, actions, states and colours), environments of a work item | `Features/Sprints/`, `Features/WorkItems/`, `fixtures/default/workitems/`, `iterations.json`, `tools/fixtures/make_workitem_*.py` |
 | [images.md](docs/agents/images.md) | Adding an image to a text | `Shared/Images/`; **anything that uploads a file** |
-| [wiki.md](docs/agents/wiki.md) | The Wiki page, a wiki page beside | `Features/Wiki/`, `WikiClient`, `WikiLink`, `make_wiki.py` |
+| [wiki.md](docs/agents/wiki.md) | The Wiki page, editing | `Features/Wiki/`, `WikiClient`, `WikiLink`, `make_wiki.py`; **an Avalonia upgrade** |
 | [edit-work-item.md](docs/agents/edit-work-item.md) | Edit: what is read, sent, kept | `EditWorkItem*`, `WorkItemEdit*` |
 | [backlog-levels.md](docs/agents/backlog-levels.md) | The Backlog view's levels above the requirement level: requests, creating, rearranging | `BacklogLevels`, `TeamBacklog.Levels`, `LoadBacklog.RunLevelAsync`, `OrderQueue`; anything that decides by a work item type's name |
 | [pipelines.md](docs/agents/pipelines.md) | My runs on home, hiding a run, the run pane, stages, rerun and cancel, the Pipelines page, Run new | `Features/Pipelines/`, `fixtures/default/pipelines/`, `tools/fixtures/make_pipeline_windows.py`, `make_pipeline_list.py`, `make_run_new.py` |
@@ -177,7 +177,8 @@ tools/
                                 make_run_new.py: the Run new dialog's answers;
                                 make_tests_coverage.py: test results and coverage;
                                 make_code.py: the repositories' folders, files and branches, and a code search;
-                                make_wiki.py: the wikis and their pages; make_library.py: the variable groups;
+                                make_wiki.py: the wikis, their pages and what a save meets;
+                                make_library.py: the variable groups;
                                 make_tags.py: what creating a tag reads and is answered;
                                 make_logs.py: the job logs; make_pipeline_windows.py: the Pipelines page's pipelines
                                 and its 30- and 90-day answers

@@ -30,6 +30,8 @@ public sealed record ImageWords(string WhenUploaded, string NotDone, string Also
     public static ImageWords Comment { get; } = new("uploaded when you send", "Not sent", "the comment was not sent either");
 
     public static ImageWords Edit { get; } = new("uploaded when you save", "Not saved", "your changes were not saved either");
+
+    public static ImageWords WikiPage { get; } = new("uploaded when you save", "Not saved", "the page was not saved either");
 }
 
 /// <summary>Why something with images did not go through, in a box beside the text that stays.</summary>
@@ -363,6 +365,22 @@ public sealed partial class TextImages : ObservableObject
         TextChanged();
     }
 
+    /// <summary>The images of a text kept on this computer, read again; one that no longer reads is left out, and its line is said (<see cref="Missing"/>).</summary>
+    public async Task RestoreAsync(IReadOnlyList<(string Name, byte[] Content)> images)
+    {
+        ArgumentNullException.ThrowIfNull(images);
+        var prepared = await Task.Run(() => images.Select(i => PrepareImage.Run(i.Name, i.Content, [])).ToList());
+        foreach (var (image, (name, _)) in prepared.Zip(images))
+        {
+            if (image is TextImage own && own.Name == name)
+            {
+                Rows.Add(new TextImageRow(own, _target.NewFileName(name), _words.WhenUploaded));
+            }
+        }
+
+        TextChanged();
+    }
+
     // ---- Sending ----
 
     /// <summary><paramref name="text"/> with the address of each image that is in Azure DevOps; the others keep their names.</summary>
@@ -370,7 +388,7 @@ public sealed partial class TextImages : ObservableObject
 
     /// <summary>The same with as many characters as each address will have in place of one not known yet: how long the text gets.</summary>
     public string WithRoom(string text) => ImagePlaces.Replace(
-        text, Rows.ToDictionary(r => r.Name, r => r.Address?.AbsoluteUri ?? new string('x', _target.AddressLength(r.FileName)), StringComparer.Ordinal));
+        text, Rows.ToDictionary(r => r.Name, r => r.Address ?? new string('x', _target.AddressLength(r.FileName)), StringComparer.Ordinal));
 
     /// <summary>
     /// <paramref name="text"/> without the lines of its images that are not in Azure DevOps, for a place that cannot hold
@@ -395,11 +413,11 @@ public sealed partial class TextImages : ObservableObject
 
     /// <summary>The same as it is shown before the uploads: an address not known yet is said in words.</summary>
     public string AsShown(string text) => ImagePlaces.Replace(
-        text, Rows.ToDictionary(r => r.Name, r => r.Address?.AbsoluteUri ?? $"(the address {r.Name} gets when it is uploaded)", StringComparer.Ordinal));
+        text, Rows.ToDictionary(r => r.Name, r => r.Address ?? $"(the address {r.Name} gets when it is uploaded)", StringComparer.Ordinal));
 
     /// <summary>The addresses known, by name.</summary>
     public IReadOnlyDictionary<string, string> Addresses() =>
-        Rows.Where(r => r.Address is not null).ToDictionary(r => r.Name, r => r.Address!.AbsoluteUri, StringComparer.Ordinal);
+        Rows.Where(r => r.Address is not null).ToDictionary(r => r.Name, r => r.Address!, StringComparer.Ordinal);
 
     /// <summary>
     /// Uploads the images <paramref name="text"/> shows, one after the other, each once: what is there already is not sent
@@ -425,7 +443,7 @@ public sealed partial class TextImages : ObservableObject
                 throw Fail(row, rows, Unusable(row), null);
             }
 
-            Uri? address;
+            string? address;
             try
             {
                 address = await _target.UploadAsync(row.FileName, row.Image.Content, cancellationToken);
@@ -491,7 +509,7 @@ public sealed partial class TextImages : ObservableObject
     }
 
     private string Unusable(TextImageRow row) =>
-        $"Azure DevOps took {row.Name} and answered without an address the text can show it by, so {_words.AlsoNot}. Remove it from the text to go on.";
+        $"Azure DevOps took {row.Name}, but the text cannot show it from there, so {_words.AlsoNot}. Remove it from the text to go on.";
 
     private static string What(TextImageRow row, List<TextImageRow> rows) => rows.Count == 1 ? "The image" : row.Name;
 

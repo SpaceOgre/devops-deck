@@ -75,7 +75,7 @@ public partial class WaysToProductionTests
         await Assert.That(writes.Where(w => w.File is "BuildClient" or "PipelinesClient" or "ApprovalsClient").Select(w => $"{w.File}.{w.Call}")).IsEquivalentTo(
             ["ApprovalsClient.PatchOnceAsync", "BuildClient.PatchAsync", "BuildClient.PatchOnceAsync", "PipelinesClient.PostOnceAsync", "PipelinesClient.PostAsync"]);
         await Assert.That(writes.Select(w => w.File).Distinct().Order(StringComparer.Ordinal)).IsEquivalentTo(
-            ["ApprovalsClient", "BuildClient", "GitClient", "GitClient.Attachments", "GitClient.Edits", "GitClient.Tags", "GitClient.Versions", "PipelinesClient", "SearchClient", "VariableGroupsClient", "WorkClient", "WorkItemsClient"]);
+            ["ApprovalsClient", "BuildClient", "GitClient", "GitClient.Attachments", "GitClient.Edits", "GitClient.Tags", "GitClient.Versions", "PipelinesClient", "SearchClient", "VariableGroupsClient", "WikiClient", "WorkClient", "WorkItemsClient"]);
 
         // And no write is sent past the clients.
         var app = Path.Combine(RepositoryRoot(), "src", "DevOpsDeck.App");

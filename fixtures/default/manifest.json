@@ -10,6 +10,8 @@
   // and "days left" look the same whatever day the fixtures are used: on 14 December 2026 Sprint 22 is releasing,
   // Sprint 23 in test and Sprint 24 in development.
   "now": "2026-12-14T09:30:00Z",
+  // Somebody else's save in the wiki, which arrives right before the first save of that page (make_wiki.py).
+  "wikiChanges": [{ "path": "/Orders/Order states", "file": "wiki/meanwhile.json" }],
   "connection": {
     "organizationUrl": "https://dev.azure.com/fabrikam-sample",
     "project": "Sample Project",
@@ -360,6 +362,7 @@
     { "path": "Sample Project/_apis/wiki/wikis/5a3c1e00-0000-4000-8000-000000000703/pages", "query": "path=/&recursionLevel=full&versionDescriptor.version=main", "file": "wiki/notes/main/all.json" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000701/items", "query": "path=/.attachments/order-search.png", "file": "pullrequests/attachments/retry-pipeline.png" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "query": "path=/handbook/pictures/order-search.png", "file": "pullrequests/attachments/retry-pipeline.png" },
+    { "method": "PUT", "path": "Sample Project/_apis/wiki/wikis/5a3c1e00-0000-4000-8000-000000000702/pages", "query": "versionDescriptor.version=release/2.8", "file": "wiki/refused.json", "status": 403 },
     // make_wiki.py writes to here.
     // make_library.py writes from here (the Library's variable groups; more in its docstring).
     { "path": "Sample Project/_apis/distributedtask/variablegroups", "query": "$top=1", "file": "library/first.json" },

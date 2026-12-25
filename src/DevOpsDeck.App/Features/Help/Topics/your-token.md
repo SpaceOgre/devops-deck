@@ -16,6 +16,7 @@ Optional, and what you miss without it:
 - **Graph**: read. Without it you see initials instead of pictures.
 - **Test Management**: read. Without it there are no test results or coverage.
 - **Wiki**: read. Without it there is no Wiki page, and the search finds no wiki pages.
+- **Wiki for editing**: Wiki: read and write, in place of read. Without it the wiki can be read, not edited.
 - **Variable Groups**: read. Without it the Pipelines page has no Library tab.
 - **Variable Groups for editing**: Variable Groups: read, create & manage, in place of read. Without it the Library can be read and not changed. It lets the token change every group you may change.
 - **Code for tag messages**: Code: read, write & manage, in place of read and write. Only a message on a new tag needs it, and it also lets the token create and manage repositories. Without it a new tag has no message.

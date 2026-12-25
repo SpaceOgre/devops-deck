@@ -126,6 +126,8 @@ namespace DevOpsDeck.AzureDevOps.Json;
 [JsonSerializable(typeof(WikiSearchResponse))]
 [JsonSerializable(typeof(AdoList<WikiInfo>))]
 [JsonSerializable(typeof(WikiPage))]
+[JsonSerializable(typeof(WikiPageText))]
+[JsonSerializable(typeof(WikiAttachment))]
 [JsonSerializable(typeof(AdoList<VariableGroup>))]
 [JsonSerializable(typeof(UploadedAttachment))]
 public sealed partial class AdoJsonContext : JsonSerializerContext;

@@ -188,7 +188,7 @@ handed to the page's selection. A kind may also refuse one of its own keys in th
 request kind's Q re-queues the check under the detail pane's cursor, so in the list it is refused with "Q re-queues the
 check under the detail pane's cursor: Enter or l goes there, then j/k to the check." on every page that uses the kind
 (Pull requests, Merge queue, home). Every key the router uses clears the notice; keys it does not use (letters no kind
-maps) go on to the window as before. The table (`PaneKeysTests` checks each, and that no key falls through to another
+maps) go on to the window. The table (`PaneKeysTests` checks each, and that no key falls through to another
 kind in any pane, with and without a side pane; `SideTabKeysTests` sends the tab keys through a headless window):
 
 | Keys | List focused | Detail pane focused | Side pane focused |
@@ -211,7 +211,7 @@ kind in any pane, with and without a side pane; `SideTabKeysTests` sends the tab
 | Alt+Up / Alt+Down, Alt+Home / Alt+End | on the Sprints page's Backlog view: the selected story one place up or down, or to the top or bottom of its group (see [Rearranging the backlog](work-items-sprints.md#rearranging-the-backlog); `IPanePage.MoveRow`); a page without an order leaves them alone. In the Plan view they change the draft only | the same (the selection moves; the focus stays) | left to the focused control |
 | O | the selection in the browser (with a file's diff open: that file) | the same | the tab's item in the browser (the same) |
 | Ctrl+C, Ctrl+Shift+C | selected text (also in a diff: the lines without numbers or marks), else the selection's id / link | the same | selected text, else the tab's id / link |
-| 1–4, A, S, W, X, U, G, Shift+G, C, Shift+C, P, D, N, R, E, Shift+E, V, Shift+J / Shift+K, F7 / Shift+F7, F8 / Shift+F8, B, F, Shift+V, Shift+W, Ctrl+Shift+Down / Ctrl+Shift+Up, Z, [Shift+O](local-checkouts.md#where-it-shows) (pull request), Shift+T (pull request and work item: [add a tag](pull-requests.md#tags)), T, M, N, S, 1–2, [Shift+E](edit-work-item.md) (work item), C (the Sprints page's Backlog view: [New user story](work-items-sprints.md#new-user-story)), R, Shift+X, F (run), A, X (approval) | the selection's kind | the same | the tab's kind |
+| 1–4, A, S, W, X, U, G, Shift+G, C, Shift+C, P, D, N, R, E, Shift+E, V, Shift+J / Shift+K, F7 / Shift+F7, F8 / Shift+F8, B, F, Shift+V, Shift+W, Ctrl+Shift+Down / Ctrl+Shift+Up, Z, [Shift+O](local-checkouts.md#where-it-shows) (pull request), Shift+T (pull request and work item: [add a tag](pull-requests.md#tags)), T, M, N, S, 1–2, [Shift+E](edit-work-item.md) (work item), C (the Sprints page's Backlog view: [New user story](work-items-sprints.md#new-user-story)), R, Shift+X, F (run), A, X (approval), E, N ([wiki](wiki.md#the-page)) | the selection's kind | the same | the tab's kind |
 | Delete (My work, a failed or rejected run) | [hide the run](pipelines.md#hiding-a-run-on-my-work) | the same | a tab's run is not offered it |
 | a key of another kind only | refused, with a notice | refused, with a notice | refused, with a notice |
 | `/`, Ctrl+F (Pull requests, Merge queue, and the other pages with a filter box) | the filter box | the filter box (with the keyboard focus in the file tree: the tree's filter box; in the detail pane or a diff with a diff shown, Ctrl+F the diff's find box; while it loads, failed or shows none, the filter box) | the filter box (in the file tree: its filter box; in a diff shown: its find box) |

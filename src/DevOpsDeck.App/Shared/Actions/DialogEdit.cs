@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Images;
@@ -375,7 +376,7 @@ public sealed partial class DialogEdit : ObservableObject
 
     // What is kept when the dialog ends with this text in the box: it when there is anything of the person's in it, else what it took the place of.
     private Kept? ToKeep(MessageEdit edit, DraftText typed, string sent) => _origin is not { } origin ? null
-        : !string.IsNullOrWhiteSpace(sent) && edit.IsChanged(sent) && !TextLines.AreSame(sent, origin.From)
+        : !string.IsNullOrWhiteSpace(sent) && edit.IsChanged(sent) && !LineBreaks.AreSame(sent, origin.From)
             ? new(typed, sent, origin.From, [.. _pipeline.Imaging.Images?.Rows ?? []], origin.Before)
             : origin.Else;
 
@@ -392,7 +393,7 @@ public sealed partial class DialogEdit : ObservableObject
             _origin = _pipeline.Comment == swap.Mine ? swap.MineFrom : _pipeline.Comment == swap.Theirs ? swap.TheirsFrom : _origin;
         }
 
-        edit.BoxChanged(isTheirsInBox: TextLines.AreSame(_origin!.From, edit.Began));
+        edit.BoxChanged(isTheirsInBox: LineBreaks.AreSame(_origin!.From, edit.Began));
     }
 
     // ---- Somebody else's change ----
@@ -410,7 +411,7 @@ public sealed partial class DialogEdit : ObservableObject
 
         var isKnown = listed switch
         {
-            TextFound found => TextLines.AreSame(found.Text, edit.Began),
+            TextFound found => LineBreaks.AreSame(found.Text, edit.Began),
             TextBeginning beginning => edit.Began.StartsWith(beginning.Text, StringComparison.Ordinal),
             TextNotListed => false,
         };
@@ -442,7 +443,7 @@ public sealed partial class DialogEdit : ObservableObject
         _edit!.TakeTheirs(isInBox: true);
 
         // With one kind of line ending, as the box writes them; those there are put back when it is sent.
-        mentions.Replace(TextLines.Unified(conflict.Theirs), shown =>
+        mentions.Replace(LineBreaks.Normalize(conflict.Theirs), shown =>
         {
             if (_pipeline.Imaging.Images?.Box is { } box)
             {

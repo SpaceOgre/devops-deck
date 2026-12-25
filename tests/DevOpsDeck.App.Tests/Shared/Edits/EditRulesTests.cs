@@ -1,4 +1,5 @@
 using System.Net;
+using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.AzureDevOps;
 
@@ -45,7 +46,7 @@ public class EditRulesTests
     [Arguments("a\rb\n\nc", "a\n\nc", "a\n\nc")]
     public async Task Lines_nobody_touched_end_as_they_did(string before, string typed, string sent)
     {
-        await Assert.That(TextLines.WithEndingsOf(typed, before)).IsEqualTo(sent);
+        await Assert.That(TextChanges.WithEndingsOf(typed, before)).IsEqualTo(sent);
     }
 
     private static string Name(EditCheck check) => check switch

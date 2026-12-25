@@ -60,6 +60,23 @@ public sealed class WikiPages
     /// <summary>Forgets the pages below <paramref name="path"/>: that page is gone.</summary>
     public void DropLevel(WikiPlace place, string path) => _levels.Remove((place.Id, path));
 
+    /// <summary>Raised when a page is another than was read, so whoever shows it reads it again.</summary>
+    public event EventHandler<WikiPageChanged>? PageChanged;
+
+    /// <summary>
+    /// The page at <paramref name="path"/> was saved, or was seen to be another now: its text, who wrote it and the lists it may
+    /// be in are read again. A read that is on its way does not count.
+    /// </summary>
+    public void Forget(WikiPlace place, string path)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        var isRefused = IsCodeRefused;
+        Outdate(place);
+        IsCodeRefused = isRefused;
+        _pages.Remove((place.Id, path));
+        PageChanged?.Invoke(this, new WikiPageChanged(place, path));
+    }
+
     /// <summary>The page as last read, however long ago, or null.</summary>
     public WikiPageRead? Page(WikiPlace place, string path) => _pages.GetValueOrDefault((place.Id, path))?.Value;
 
@@ -175,6 +192,43 @@ public sealed class WikiPages
         }
 
         return read;
+    }
+
+    /// <summary>
+    /// The page at <paramref name="path"/>, whatever case it is written in, once every level down to it is read; null when there is
+    /// none. The levels read some minutes ago are used unless <paramref name="again"/>, and the answer says whether one was.
+    /// </summary>
+    public async Task<(WikiPageRef? Found, bool UsedKept)> WalkAsync(WikiPlace place, string path, bool again, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        var at = WikiClient.Root;
+        var usedKept = false;
+        WikiPageRef? found = null;
+        foreach (var step in WikiTree.Above(path).Append(path))
+        {
+            var title = step[(step.LastIndexOf('/') + 1)..];
+            var level = again ? null : FreshLevel(place, at);
+            usedKept |= level is not null;
+            try
+            {
+                level ??= await ReadLevelAsync(place, at, cancellationToken);
+            }
+            catch (AdoApiException ex) when (ex.Kind == AdoErrorKind.NotFound && at != WikiClient.Root)
+            {
+                DropLevel(place, at);
+                return (null, usedKept);
+            }
+
+            found = level.FirstOrDefault(p => p.Title == title) ?? level.FirstOrDefault(p => string.Equals(p.Title, title, StringComparison.OrdinalIgnoreCase));
+            if (found is null)
+            {
+                return (null, usedKept);
+            }
+
+            at = found.Path;
+        }
+
+        return (found, usedKept);
     }
 
     /// <summary>The path of the page with the number <paramref name="pageId"/>, or null when Azure DevOps names none: one request.</summary>

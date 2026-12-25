@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.AzureDevOps;
@@ -119,10 +120,10 @@ public sealed partial class MessageEdit : ObservableObject
     internal Func<bool> GoesOn { get; set; } = () => true;
 
     /// <summary><paramref name="text"/> as it is sent: the lines nobody touched end as they did.</summary>
-    public string AsSent(string text) => TextLines.WithEndingsOf(text, Began);
+    public string AsSent(string text) => TextChanges.WithEndingsOf(text, Began);
 
     /// <summary>Whether <paramref name="text"/> says something else than the text there.</summary>
-    public bool IsChanged(string text) => !TextLines.AreSame(text, Began);
+    public bool IsChanged(string text) => !LineBreaks.AreSame(text, Began);
 
     /// <summary>Why <paramref name="text"/> cannot be saved now, a whole sentence; null when it can.</summary>
     /// <param name="text">The text, as long as it will be with the addresses of its images.</param>
@@ -175,7 +176,7 @@ public sealed partial class MessageEdit : ObservableObject
     {
         Knows(from);
         var more = hasMore ? " What you typed before that is kept too, until this is saved." : string.Empty;
-        if (TextLines.AreSame(from, Began))
+        if (LineBreaks.AreSame(from, Began))
         {
             State = new EditNotice("Your text from before is back", $"It was not saved then.{more}", IsFailure: false);
             return;
@@ -266,7 +267,7 @@ public sealed partial class MessageEdit : ObservableObject
             if (await _send(sent, cancellationToken) is { } answered)
             {
                 // White space at the ends is no other text.
-                _isAnother = !TextLines.AreSame(answered.Trim(), sent.Trim());
+                _isAnother = !LineBreaks.AreSame(answered.Trim(), sent.Trim());
                 return answered;
             }
         }

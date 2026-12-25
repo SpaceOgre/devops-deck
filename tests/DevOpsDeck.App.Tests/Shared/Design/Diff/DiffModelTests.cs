@@ -1,5 +1,6 @@
 using System.Text;
 using DevOpsDeck.App.Shared.Design.Diff;
+using DevOpsDeck.App.Tests.Support;
 
 namespace DevOpsDeck.App.Tests.Shared.Design.Diff;
 
@@ -61,6 +62,20 @@ public class DiffModelTests
         var spans = MyersDiff.Compute(a, b, TimeSpan.Zero);
         await Assert.That(spans.Where(s => s.Kind != DiffSpanKind.Inserted).Sum(s => s.Length)).IsEqualTo(3000);
         await Assert.That(spans.Where(s => s.Kind != DiffSpanKind.Deleted).Sum(s => s.Length)).IsEqualTo(3000);
+    }
+
+    // One search over two texts without a line in common, with a short time and with all it wants: a load on the machine
+    // only leaves less work in the short time.
+    [Test]
+    public async Task The_time_budget_ends_a_search_that_has_begun()
+    {
+        const int Lines = 12_000;
+        int[] a = [.. Enumerable.Range(0, Lines)];
+        int[] b = [.. Enumerable.Range(Lines, Lines)];
+
+        var (_, time) = Growth.Ratios(size => MyersDiff.Compute(a, b, size == 1 ? TimeSpan.FromMilliseconds(5) : TimeSpan.FromHours(1)), small: 1, rounds: 1);
+
+        await Assert.That(time).IsGreaterThan(Growth.Factor);
     }
 
     [Test]

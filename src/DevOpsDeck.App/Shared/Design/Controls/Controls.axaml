@@ -2255,6 +2255,75 @@
             <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Max}" />
         </Style>
     </ControlTheme>
+    <!-- The text box of a long text (a wiki page): Fluent's TextBox without its frame's extras, with two changes that keep typing
+         fast in hundreds of lines.
+         1. Selected text keeps its own colour on Diff.Selection, so choosing text or moving the caret shapes nothing again.
+         2. LongTextPresenter in the template. To take it out, write TextPresenter there: 1 stands without it. -->
+    <ControlTheme x:Key="LongTextBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <DataValidationErrors>
+                    <Panel>
+                        <Border x:Name="PART_BorderElement"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                MinWidth="{TemplateBinding MinWidth}"
+                                MinHeight="{TemplateBinding MinHeight}" />
+                        <Border Margin="{TemplateBinding BorderThickness}">
+                            <ScrollViewer x:Name="PART_ScrollViewer"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                                          IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
+                                          AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
+                                          BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}">
+                                <Panel>
+                                    <TextBlock x:Name="PART_Placeholder"
+                                               Foreground="{TemplateBinding PlaceholderForeground}"
+                                               Opacity="{DynamicResource TextControlPlaceholderOpacity}"
+                                               Text="{TemplateBinding PlaceholderText}"
+                                               TextAlignment="{TemplateBinding TextAlignment}"
+                                               TextWrapping="{TemplateBinding TextWrapping}"
+                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                        <TextBlock.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding ElementName="PART_TextPresenter" Path="PreeditText" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                                <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="Text" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                            </MultiBinding>
+                                        </TextBlock.IsVisible>
+                                    </TextBlock>
+                                    <c:LongTextPresenter x:Name="PART_TextPresenter"
+                                                         Text="{TemplateBinding Text, Mode=TwoWay}"
+                                                         CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                                                         CaretIndex="{TemplateBinding CaretIndex}"
+                                                         SelectionStart="{TemplateBinding SelectionStart}"
+                                                         SelectionEnd="{TemplateBinding SelectionEnd}"
+                                                         TextAlignment="{TemplateBinding TextAlignment}"
+                                                         TextWrapping="{TemplateBinding TextWrapping}"
+                                                         LineHeight="{TemplateBinding LineHeight}"
+                                                         LetterSpacing="{TemplateBinding LetterSpacing}"
+                                                         SelectionBrush="{TemplateBinding SelectionBrush}"
+                                                         SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                                         CaretBrush="{TemplateBinding CaretBrush}"
+                                                         HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                </Panel>
+                                <ScrollViewer.Styles>
+                                    <Style Selector="ScrollContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Cursor" Value="IBeam" />
+                                    </Style>
+                                </ScrollViewer.Styles>
+                            </ScrollViewer>
+                        </Border>
+                    </Panel>
+                </DataValidationErrors>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
     <!-- The CodeBox's text: Fluent's TextBox without its own frame, background or focus underline (the CodeBox draws
          the frame). -->
     <ControlTheme x:Key="CodeBoxText" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">

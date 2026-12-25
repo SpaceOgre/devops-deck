@@ -41,6 +41,10 @@ public sealed partial class WikiRowViewModel : FetchedRow, IPaneSubject
     [NotifyPropertyChangedFor(nameof(CanToggle))]
     public partial string? Where { get; private set; }
 
+    /// <summary>Whether there is a text for it on this computer that was not saved.</summary>
+    [ObservableProperty]
+    public partial bool IsUnsaved { get; internal set; }
+
     /// <summary>Reads the pages below it, when it is opened.</summary>
     public SelectionLoad Below { get; } = new();
 
@@ -75,6 +79,8 @@ public sealed partial class WikiRowViewModel : FetchedRow, IPaneSubject
     internal void Show(WikiTreeRow row) => (Page, Depth, IsOpen, Where) = (row.Page, row.Depth, row.IsOpen, null);
 
     /// <summary>As one of the pages found.</summary>
-    internal void ShowFound(WikiPageRef page) =>
-        (Page, Depth, IsOpen, Where) = (page, 0, false, string.Join(" / ", page.Above));
+    /// <param name="page">The page.</param>
+    /// <param name="where">Where it is; null: the pages above it.</param>
+    internal void ShowFound(WikiPageRef page, string? where = null) =>
+        (Page, Depth, IsOpen, Where) = (page, 0, false, where ?? string.Join(" / ", page.Above));
 }

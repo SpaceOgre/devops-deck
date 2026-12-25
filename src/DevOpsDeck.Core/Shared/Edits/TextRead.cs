@@ -1,4 +1,5 @@
 using System.Net;
+using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shared.Edits;
@@ -67,8 +68,8 @@ public static class EditRules
     /// <param name="mine">The text to send.</param>
     public static EditCheck Compare(TextRead now, string began, string mine) => now switch
     {
-        TextFound found when TextLines.AreSame(found.Text, began) => new EditCanGo(found.Text),
-        TextFound found when TextLines.AreSame(found.Text, mine) => new EditIsThere(),
+        TextFound found when LineBreaks.AreSame(found.Text, began) => new EditCanGo(found.Text),
+        TextFound found when LineBreaks.AreSame(found.Text, mine) => new EditIsThere(),
         TextFound found => new EditIsBehind(found.Text),
         TextGone gone => gone,
         TextLocked locked => locked,

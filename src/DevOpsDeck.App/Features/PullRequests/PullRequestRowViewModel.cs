@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
@@ -76,7 +77,7 @@ public sealed partial class PullRequestRowViewModel(int id, Guid? project = null
 
         _listed = pr.Description;
         if (FullDescription is { } full
-            && !(pr.MayBeTruncated ? TextLines.Unified(full).StartsWith(TextLines.Unified(pr.Description), StringComparison.Ordinal) : TextLines.AreSame(full, pr.Description)))
+            && !(pr.MayBeTruncated ? LineBreaks.Normalize(full).StartsWith(LineBreaks.Normalize(pr.Description), StringComparison.Ordinal) : LineBreaks.AreSame(full, pr.Description)))
         {
             FullDescription = null;
         }

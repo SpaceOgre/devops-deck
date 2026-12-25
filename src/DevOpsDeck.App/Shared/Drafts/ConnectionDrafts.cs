@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using DevOpsDeck.App.Shared.Logging;
 
@@ -452,18 +451,7 @@ public sealed class ConnectionDrafts
         {
             // A newer version's drafts may not fit today's shape: its number alone decides, and it is left alone.
             stream.Position = 0;
-            try
-            {
-                using var json = JsonDocument.Parse(stream);
-                return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("version", out var version)
-                    && version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out var number)
-                        ? new DraftsFile(number, null)
-                        : null;
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
+            return DraftFiles.VersionOf(stream) is { } version ? new DraftsFile(version, null) : null;
         }
     }
 
@@ -477,15 +465,7 @@ public sealed class ConnectionDrafts
 
     private void PutAside()
     {
-        var at = _time.GetUtcNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        var stem = Path.Combine(Path.GetDirectoryName(_path!)!, $"{Path.GetFileNameWithoutExtension(_path)}.unreadable-{at}");
-        var aside = stem + ".json";
-        for (var more = 2; File.Exists(aside); more++)
-        {
-            aside = $"{stem}-{more.ToString(CultureInfo.InvariantCulture)}.json";
-        }
-
-        File.Move(_path!, aside);
+        var aside = DraftFiles.PutAside(_path!, _time.GetUtcNow());
         _stamp = null;
         SetAside = $"The file with your drafts could not be read. It is kept as {aside}; new drafts go in a new file.";
         _log.Warning("drafts", "The drafts file could not be read and was set aside.");
@@ -511,15 +491,7 @@ public sealed class ConnectionDrafts
 
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var temporary = _path + ".tmp";
-            using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
-            {
-                JsonSerializer.Serialize(stream, new DraftsFile(DraftsFile.CurrentVersion, drafts), DraftsJsonContext.Default.DraftsFile);
-                stream.Flush(flushToDisk: true);
-            }
-
-            File.Move(temporary, _path, overwrite: true);
+            DraftFiles.Write(_path, stream => JsonSerializer.Serialize(stream, new DraftsFile(DraftsFile.CurrentVersion, drafts), DraftsJsonContext.Default.DraftsFile));
             _unwritten.Clear();
             _stamp = Stamp();
         }

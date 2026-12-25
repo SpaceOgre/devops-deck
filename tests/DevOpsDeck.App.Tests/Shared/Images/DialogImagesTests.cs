@@ -510,11 +510,11 @@ public class DialogImagesTests
     [Test]
     public async Task Only_a_confirmed_send_reaches_an_upload()
     {
-        // The clients' upload is called by the target alone, the target's by the list, the list's by the two sends.
+        // The clients' upload is called by the target alone, the target's by the list, the list's by the three sends.
         var app = AppFiles();
         await Assert.That(Callers(app, ".UploadAttachmentAsync(")).IsEquivalentTo(["ImageTarget.cs"]);
         await Assert.That(Callers(app, "_target.UploadAsync(")).IsEquivalentTo(["TextImages.cs"]);
-        await Assert.That(Callers(app, ".UploadAsync(")).IsEquivalentTo(["TextImages.cs", "DialogImages.cs", "EditImages.cs", "EditWorkItemForm.cs"]);
+        await Assert.That(Callers(app, ".UploadAsync(")).IsEquivalentTo(["TextImages.cs", "DialogImages.cs", "EditImages.cs", "EditWorkItemForm.cs", "WikiEditing.cs"]);
     }
 
     private static List<string> AppFiles() => [.. Directory.EnumerateFiles(Path.Combine(AppSources.Root(), "src", "DevOpsDeck.App"), "*.cs", SearchOption.AllDirectories)
