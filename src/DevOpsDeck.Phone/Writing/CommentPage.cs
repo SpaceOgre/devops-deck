@@ -16,7 +16,7 @@ namespace DevOpsDeck.Phone.Writing;
 /// <para>A chosen person stands in the text as <c>@Name</c> and is sent as <c>@&lt;GUID&gt;</c>. Whom a name means is kept with
 /// the text, and holds only while the name stands there untouched: else it is a name and nothing more, never another person.</para>
 /// </summary>
-public sealed class CommentPage
+public sealed partial class CommentPage
 {
     /// <summary>The most rows the list shows: the next letter finds the others.</summary>
     internal const int MostRows = 30;
@@ -33,6 +33,7 @@ public sealed class CommentPage
 
     // Being changed by the page itself, which says so once when all of it is done.
     private bool _isChanging;
+    private bool _isClosed;
 
     internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, MentionLookup suggested, HeldItems held, Action<CommentPage, SendResult> ended)
     {
@@ -40,6 +41,7 @@ public sealed class CommentPage
         _held = held;
         _mentions = new MentionSession(suggested with { Items = held, MostRows = MostRows });
         Mentions = new ChosenMentions(_mentions.Draft, IsOnPullRequest ? _pullRequest!.Mentions : _workItem!.Mentions, held);
+        Pictures = new CommentPictures(Images);
         TakeKept();
         Suggestions.PropertyChanged += (_, _) => RaiseChanged();
         _texts.Loaded += OnLoaded;
@@ -88,7 +90,7 @@ public sealed class CommentPage
     /// <summary>The text as it stands in the box.</summary>
     public string Text => _mentions.Draft.Text;
 
-    /// <summary>The text as it is sent, which is what the preview shows: a chosen person by their id.</summary>
+    /// <summary>The text as it is sent, which is what the preview shows: a chosen person by their id. An image has its name until it has an address.</summary>
     public string Sent => _mentions.Draft.Encode();
 
     /// <summary>Where chosen people stand in <see cref="Text"/>, those that are sent as such.</summary>
@@ -139,7 +141,7 @@ public sealed class CommentPage
         : _workItem!.OtherProject is { } project ? WorkItemRules.OtherProjectReason(project)
         : _workItem.Read.Value is null ? _workItem.Read.Trouble?.Text ?? "Reading the work item" : null;
 
-    public bool CanSend => !IsSending && Waits is null && !string.IsNullOrWhiteSpace(Text);
+    public bool CanSend => !IsSending && Waits is null && Images.Problem is null && !string.IsNullOrWhiteSpace(Text);
 
     /// <summary>The next change of the text is an undo or a redo, until <see cref="EndUndo"/>.</summary>
     public void BeginUndo() => _mentions.Draft.ExpectUndoRedo();
@@ -156,15 +158,21 @@ public sealed class CommentPage
             return;
         }
 
+        Images.Refusal = null;
         Change(() =>
         {
+            Caret = Math.Clamp(caret ?? text.Length, 0, text.Length);
             _mentions.Draft.Update(text, caret);
             Suggestions.Update(caret ?? text.Length, typed: true);
         });
     }
 
     /// <summary>The caret is here now, and the text is the same.</summary>
-    public void MoveTo(int caret) => Suggestions.Update(caret, typed: false);
+    public void MoveTo(int caret)
+    {
+        Caret = Math.Clamp(caret, 0, Text.Length);
+        Suggestions.Update(caret, typed: false);
+    }
 
     /// <summary>The person chose a row: it is in the text now. Null when the list has it no more.</summary>
     /// <returns>Where the caret goes.</returns>
@@ -177,22 +185,35 @@ public sealed class CommentPage
         }
 
         var caret = 0;
-        Change(() => caret = _mentions.Put(choice).Caret);
+        Change(() => Caret = caret = _mentions.Put(choice).Caret);
         return caret;
     }
 
-    private void Change(Action change)
+    private void Change(Action change, AddedImage? added = null)
     {
         _isChanging = true;
         change();
+        FollowImages();
         _isChanging = false;
-        _texts.Keep(_item, Now(_texts.Find(_item)?.MayHaveBeenSent == true));
+        _texts.Keep(_item, Now(_texts.Find(_item)?.MayHaveBeenSent == true), added);
         NotSent = null;
         RaiseChanged();
     }
 
     // Both of one moment, and stored as one.
-    private KeptText Now(bool mayHaveBeenSent) => new(Text, mayHaveBeenSent) { People = [.. _mentions.Draft.Ranges.Select(r => new KeptPerson(r.Start, r.Id, r.Name))] };
+    private KeptText Now(bool mayHaveBeenSent) => new(Text, mayHaveBeenSent)
+    {
+        People = [.. _mentions.Draft.Ranges.Select(r => new KeptPerson(r.Start, r.Id, r.Name))],
+        Images = Images.Kept,
+    };
+
+    private void FollowImages()
+    {
+        if (TakesImages)
+        {
+            Images.Follow(Text);
+        }
+    }
 
     private void TakeKept()
     {
@@ -200,6 +221,9 @@ public sealed class CommentPage
         if (kept is null ? Text.Length > 0 : !kept.Equals(Now(kept.MayHaveBeenSent)))
         {
             _mentions.Draft.Restore(kept?.Text ?? string.Empty, (kept?.People ?? []).Select(p => new MentionRange(p.At, p.Name.Length + 1, p.Id, p.Name)));
+            Images.Take(kept?.Images ?? []);
+            FollowImages();
+            Caret = Text.Length;
             Suggestions.Close();
         }
     }
@@ -233,8 +257,17 @@ public sealed class CommentPage
         RaiseChanged();
     }
 
-    /// <summary>Reads the item when it is not there or old.</summary>
-    public Task OpenAsync() => Task.WhenAll(_texts.LoadAsync(), IsOnPullRequest ? _pullRequest!.OpenAsync() : _workItem!.OpenAsync());
+    /// <summary>Reads the item when it is not there or old, and the images that are kept.</summary>
+    public Task OpenAsync() => Task.WhenAll(ReadKeptAsync(), IsOnPullRequest ? _pullRequest!.OpenAsync() : _workItem!.OpenAsync());
+
+    private async Task ReadKeptAsync()
+    {
+        await _texts.LoadAsync();
+        if (await Images.ReadAsync(_texts))
+        {
+            RaiseChanged();
+        }
+    }
 
     /// <summary>Reads the comments again: whether it is there is for the person to see.</summary>
     public Task ReadCommentsAsync() => IsOnPullRequest ? _pullRequest!.ReadCommentsAsync() : _workItem!.ReadCommentsAsync();
@@ -248,7 +281,6 @@ public sealed class CommentPage
         }
 
         Suggestions.Close();
-        var text = Sent;
         var wasUnsure = _texts.Find(_item)?.MayHaveBeenSent == true;
 
         // Now, while it is known: the pull request may be read again meanwhile.
@@ -256,15 +288,10 @@ public sealed class CommentPage
         (IsSending, NotSent) = (true, null);
         RaiseChanged();
 
-        // First on the phone: when Android stops the app before the answer, the next start says that it may have been sent.
-        // When that cannot be written, nothing is sent: that start would offer it as one that was not.
-        _texts.Keep(_item, Now(mayHaveBeenSent: true));
         SendResult result;
         try
         {
-            result = await Task.Run(_texts.Flush)
-                ? await SendOnceAsync(repository, text) ?? new SendResult(SendOutcome.NotSent, "Another comment, or a change, is on its way. Try again when it is sent.")
-                : new SendResult(SendOutcome.NotSent, _texts.IsUnreadable ? CannotRead : "The phone could not store the comment, and it does that before it sends one. Try again.");
+            result = await UploadImagesAsync(wasUnsure) ?? await SendStoredAsync(repository);
         }
 #pragma warning disable CA1031 // The send step tells whatever happens once it has begun: what comes here left before that.
         catch (Exception)
@@ -308,9 +335,22 @@ public sealed class CommentPage
         }
     }
 
+    // First on the phone: when Android stops the app before the answer, the next start says that it may have been sent.
+    // When that cannot be written, nothing is sent: that start would offer it as one that was not.
+    private async Task<SendResult> SendStoredAsync(Guid? repository)
+    {
+        var text = Images.WithAddresses(Sent);
+        _texts.Keep(_item, Now(mayHaveBeenSent: true));
+        return await Task.Run(_texts.Flush) ? await SendOnceAsync(repository, text) ?? new SendResult(SendOutcome.NotSent, IsBusyWords) : NotStored();
+    }
+
+    private SendResult NotStored() =>
+        new(SendOutcome.NotSent, _texts.IsUnreadable ? CannotRead : "The phone could not store the comment, and it does that before it sends one. Try again.");
+
     /// <summary>It is on no screen any more.</summary>
     internal void Close()
     {
+        _isClosed = true;
         _texts.Loaded -= OnLoaded;
         Suggestions.Close();
         _held.Close();
@@ -318,6 +358,7 @@ public sealed class CommentPage
         _pullRequest?.Changed -= RaiseChanged;
     }
 
+    private const string IsBusyWords = "Another comment, or a change, is on its way. Try again when it is sent.";
     private const string CannotRead =
         "The phone stores a comment before it sends it, and cannot read the ones it stored before. Try again. If that never helps, remove them: what you began on other items and did not send is lost, this text stays.";
 

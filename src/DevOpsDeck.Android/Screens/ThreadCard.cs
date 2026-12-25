@@ -9,6 +9,7 @@ using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.PullRequests;
+using DevOpsDeck.Phone.Writing;
 using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
@@ -81,13 +82,14 @@ internal static class ThreadCard
     /// <param name="session">The connection.</param>
     /// <param name="mentions">The people and items it can name.</param>
     /// <param name="text">The Markdown.</param>
-    /// <param name="withPictures">Reads the organisation's pictures; else each shows its place only, and nothing is asked for.</param>
-    internal static MarkdownView Markdown(Shell shell, PhoneSession session, IMarkdownMentions mentions, string text, bool withPictures = true)
+    /// <param name="pictures">Of a comment that is being written: its own, from the phone. Any other shows its place only, and nothing is asked for.</param>
+    internal static MarkdownView Markdown(Shell shell, PhoneSession session, IMarkdownMentions mentions, string text, CommentPictures? pictures = null)
     {
         var open = new Run<MarkdownMention>(mention => shell.Navigation.Push(ScreenOf(mention)));
         var view = new MarkdownView
         {
-            Images = withPictures ? session.Images : null,
+            Images = pictures is null ? session.Images : pictures,
+            Addresses = pictures,
             Mentions = mentions,
             LinkCommand = new Run<Uri>(shell.OpenLink),
             Own = new MentionLines(mentions, open),

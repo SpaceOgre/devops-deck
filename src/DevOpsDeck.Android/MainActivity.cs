@@ -35,6 +35,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     private static ThemeChoice? _told;
 
     private const int ProfileAnswer = 1;
+    private const int ImageAnswer = 2;
 
     private BackCallback? _back;
     private Cover? _cover;
@@ -267,21 +268,45 @@ public sealed class MainActivity : AvaloniaMainActivity
         }
     }
 
+    /// <summary>Android's own picker of photos, for a comment: the app gets the one image that is chosen, sees no other, and needs no permission.</summary>
+    internal void ChooseImage(Phone.CommentScreen screen)
+    {
+        var choose = new Intent(Android.Provider.MediaStore.ActionPickImages);
+        choose.SetType("image/*");
+        Host.App.BeginImage(screen);
+        try
+        {
+            StartActivityForResult(choose, ImageAnswer);
+        }
+        catch (ActivityNotFoundException)
+        {
+            Host.App.ChooseImage(null, null);
+        }
+    }
+
     protected override async void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
-        if (requestCode != ProfileAnswer || resultCode != Result.Ok || data?.Data is not { } file || ContentResolver is not { } files)
+        if (requestCode is not (ProfileAnswer or ImageAnswer) || resultCode != Result.Ok || data?.Data is not { } file || ContentResolver is not { } files)
         {
             return;
         }
 
         // Another app may have to fetch the file first.
-        var (name, content) = await Task.Run(() => Read(files, file));
-        Host.App.ChooseProfile(name, content);
+        var most = requestCode == ImageAnswer ? App.Shared.Images.PrepareImage.MaxBytes : Phone.Team.TeamProfile.MaxBytes;
+        var (name, content) = await Task.Run(() => Read(files, file, most + 1));
+        if (requestCode == ImageAnswer)
+        {
+            Host.App.ChooseImage(name, content);
+        }
+        else
+        {
+            Host.App.ChooseProfile(name, content);
+        }
     }
 
     // What another app gives can fail in any way it likes, and be of any length.
-    private static (string? Name, byte[]? Content) Read(ContentResolver files, Android.Net.Uri file)
+    private static (string? Name, byte[]? Content) Read(ContentResolver files, Android.Net.Uri file, int most)
     {
         try
         {
@@ -300,7 +325,7 @@ public sealed class MainActivity : AvaloniaMainActivity
                 return (name, null);
             }
 
-            var content = new byte[Phone.Team.TeamProfile.MaxBytes + 1];
+            var content = new byte[most];
             var length = stream.ReadAtLeast(content, content.Length, throwOnEndOfStream: false);
             return (name, content[..length]);
         }

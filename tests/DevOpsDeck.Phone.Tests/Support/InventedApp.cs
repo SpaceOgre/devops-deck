@@ -2,6 +2,7 @@ using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Fixtures;
 using DevOpsDeck.Phone.Storage;
+using DevOpsDeck.Phone.Writing;
 
 namespace DevOpsDeck.Phone.Tests.Support;
 
@@ -54,6 +55,9 @@ internal sealed class InventedApp : IDisposable
     /// <summary>The phone has a screen lock to ask for.</summary>
     public bool HasScreenLock { get; set; } = true;
 
+    /// <summary>What the phone does with a photo that is too large, or lies.</summary>
+    public MakeSmaller MakeSmaller { get; set; } = static (_, _) => null;
+
     private (PhoneConnection, string)? First { get; }
 
     /// <summary>The phone's own clock goes on, awake.</summary>
@@ -87,5 +91,5 @@ internal sealed class InventedApp : IDisposable
         File.Delete(TokenFile);
     }
 
-    private PhoneApp Start() => new(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment, Keys = Keys, HasScreenLock = () => HasScreenLock });
+    private PhoneApp Start() => new(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment, Keys = Keys, HasScreenLock = () => HasScreenLock, MakeSmaller = (clean, most) => MakeSmaller(clean, most) });
 }

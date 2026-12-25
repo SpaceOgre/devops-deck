@@ -52,6 +52,7 @@ public sealed partial class PhoneApp
         Session?.Dispose();
         Session = null;
         Links.Forget();
+        ForgetImage();
 
         // Android may stop the app before anybody has seen it.
         Settings = new PhoneSettings { LeftUnheard = answer == NotHeard };

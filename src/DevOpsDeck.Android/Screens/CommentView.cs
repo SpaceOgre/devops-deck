@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
@@ -102,8 +103,10 @@ internal sealed class CommentView : ScreenView
         // Kept texts may be read after the screen is there, and a sent one is gone.
         if (_text.Gives(_box.Text ?? string.Empty, _page.Text))
         {
+            // The box tells the page where its caret is, also on the way there.
+            var caret = _page.Caret;
             _box.Text = _page.Text;
-            _box.CaretIndex = _page.Text.Length;
+            (_box.CaretIndex, _box.SelectionStart, _box.SelectionEnd) = (caret, caret, caret);
         }
 
         _box.IsReadOnly = _page.IsSending;
@@ -122,7 +125,7 @@ internal sealed class CommentView : ScreenView
         // The box stays where it is under a preview, with its cursor and where it was scrolled to.
         _field.IsVisible = !isPreview;
         parts.Add(_field);
-        var people = _page.People.Select(p => (p.Start, p.Length)).ToList();
+        List<(int Start, int Length)> people = [.. _page.People.Select(p => (p.Start, p.Length)).Concat(_page.Images.Ranges).Order()];
         if (!people.SequenceEqual(_people.Ranges))
         {
             _people.Ranges = people;
@@ -141,7 +144,11 @@ internal sealed class CommentView : ScreenView
         _suggestions.Clear();
         if (isPreview)
         {
-            parts.Add(Part("preview", [_page.Sent], Preview));
+            parts.Add(Part("preview", [_page.Sent, string.Join(' ', _page.Images.All.Where(i => i.Content is not null).Select(i => i.Kept.Id))], Preview));
+        }
+        else if (_page.TakesImages)
+        {
+            AddImages(parts);
         }
 
         // With one before it that may have been sent there is one box, which says both.
@@ -192,6 +199,54 @@ internal sealed class CommentView : ScreenView
         Shorten();
     }
 
+    private void AddImages(List<Control> parts)
+    {
+        var images = _page.Images;
+        foreach (var image in images.All)
+        {
+            parts.Add(Part($"image {image.Kept.Id}", [image, _page.IsSending], () => new ImageRow(image, _page.IsSending ? null : () => RemoveImage(image))));
+        }
+
+        if (images.Refusal is { } refusal)
+        {
+            parts.Add(Part("refusal", [refusal], () => Box("The image was not added", refusal, "Failed")));
+        }
+
+        if (images.Missing is { } missing)
+        {
+            parts.Add(Part("missing", [missing], () => Ui.Small(missing, "Text.Secondary")));
+        }
+
+        // Before it is tapped: the button is off, and the row that is why may be out of sight.
+        if (!images.IsAdding && images.Problem is { } problem)
+        {
+            parts.Add(Part("problem", [problem], () => Ui.Small(problem, "Text.Secondary")));
+        }
+
+        var isOn = !_page.IsSending && !images.IsAdding && images.All.Count < PrepareImage.MaxImages;
+        parts.Add(Part("add image", [isOn, images.IsAdding], () =>
+        {
+            var add = Ui.Secondary(images.IsAdding ? "Making the image ready" : "Add image", AddImage, isOn ? "Text.Primary" : "Text.Muted", "Icon.FileImage");
+            add.IsEnabled = isOn;
+            add.HorizontalAlignment = HorizontalAlignment.Stretch;
+            return add;
+        }));
+    }
+
+    private void AddImage()
+    {
+        // The image goes where the cursor is, after the last word that was typed.
+        TakeText();
+        HideKeyboard();
+        MainActivity.Current?.ChooseImage(_page.Screen);
+    }
+
+    private void RemoveImage(CommentImage image)
+    {
+        TakeText();
+        _page.RemoveImage(image);
+    }
+
     // On a short screen the open list and the line that is written have all of it. Hidden and not left out: the box keeps the keyboard.
     private void Shorten()
     {
@@ -237,12 +292,12 @@ internal sealed class CommentView : ScreenView
         }
     }
 
-    // Nothing is asked of Azure DevOps for it: pictures are places, and only the people and items that are known have a name.
+    // Nothing is asked of Azure DevOps for it: a picture is from the phone or a place, and only the people and items that are known have a name.
     private Border Preview()
     {
         var card = ThreadCard.Card(string.IsNullOrWhiteSpace(_page.Text)
             ? Ui.Text("Nothing is written yet.", colour: "Text.Muted")
-            : ThreadCard.Markdown(_shell, _session, _page.Mentions, _page.Sent, withPictures: false));
+            : ThreadCard.Markdown(_shell, _session, _page.Mentions, _page.Sent, _page.Pictures));
         card.Margin = default;
         card.MinHeight = Sizes.Writing;
         return card;
