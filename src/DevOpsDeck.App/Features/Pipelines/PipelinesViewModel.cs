@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.Pipelines.Library;
 using DevOpsDeck.App.Shared.Access;
@@ -40,7 +41,8 @@ public sealed record PipelinesViewOption(PipelinesPageView View, string Name)
 /// (<see cref="PipelineListPanel"/>), one row per pipeline by folder with its latest run, and the selected pipeline's pane;
 /// or Library (<see cref="LibraryPanel"/>), the project's variable groups, left out when Azure DevOps refuses them.
 /// Each view has its own selection; the keys, the footer and the palette follow the view shown, and only the shown view's
-/// list is read.
+/// list is read. With "All" chosen in its row of projects each view shows every project's (<see cref="OfAll"/>), each row in
+/// its own project's panel.
 /// </summary>
 public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IPipelineRunPage, IPanePage, IItemListPage, IDisposable
 {
@@ -59,7 +61,11 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
 
     // Whether a view chosen is the one to open next time: not while the page is made, and not one shown because the other went.
     private bool _isSaving;
-    private readonly ProjectKey _project;
+    private readonly Func<AppSettings, bool> _hasLibrary;
+    private readonly ProjectPanels<ProjectPipelineRunPanel> _runs;
+    private ProjectPipelineRunPanel? _watchedRuns;
+    private PipelineListPanel? _watchedPipelines;
+    private LibraryPanel? _watchedLibrary;
     private bool _isShown;
     private string? _notice;
 
@@ -67,30 +73,47 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     /// <param name="services">The app's services.</param>
     /// <param name="panes">The window's pane focus (<c>FeatureContext.Panes</c>); a new one when left out (tests).</param>
     public PipelinesViewModel(ActiveConnection connection, AppServices services, PaneFocus? panes = null)
+        : this(
+            services,
+            panes ??= new PaneFocus(),
+            new(RunsOf(connection, services, panes)),
+            new(new PipelineListPanel(connection, services, panes.Opener)),
+            new(new LibraryPanel(connection, services, panes)),
+            settings => !PipelinesFeature.IsLibraryLeftOut(settings, connection.Key))
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(connection);
+    }
+
+    private PipelinesViewModel(
+        AppServices services,
+        PaneFocus panes,
+        ProjectPanels<ProjectPipelineRunPanel> runs,
+        ProjectPanels<PipelineListPanel> pipelines,
+        ProjectPanels<LibraryPanel> groups,
+        Func<AppSettings, bool> hasLibraryIn)
+    {
         _settings = services.Settings;
-        _project = connection.Key;
-        Panes = panes ?? new PaneFocus();
-        Panel = new ProjectPipelineRunPanel(connection, services, _settings.Current.PipelineRunOptions.Scope, Panes.Opener);
-        Panel.Detail.Selection.SelectionChanged += OnSelectionChanged;
-        Panel.Detail.IsPaneFocused = () => Panes.IsDetailFocused;
-        Panel.PropertyChanged += OnPanelChanged;
-        Filters = new PipelineRunFilterBar(Panel);
+        _hasLibrary = hasLibraryIn;
+        Panes = panes;
+        _runs = runs;
+        AllRuns = runs.IsOfAll ? new PipelineRunProjects(runs, services.Time) : null;
+        Runs = AllRuns is { } all ? all : runs.Showing;
+        Runs.PropertyChanged += OnRunsChanged;
+        Filters = new PipelineRunFilterBar(Runs);
         ListPane = new ListPaneWidth(services.Settings);
-        SelectedScope = ScopeOf(Panel.Scope);
-        SelectedWindow = WindowOptions.First(o => o.Days == Panel.WindowDays);
-        PipelineList = new PipelineListPanel(connection, services, Panes.Opener);
-        Library = new LibraryPanel(connection, services, Panes);
-        Library.Detail.Selection.SelectionChanged += OnSelectionChanged;
-        Library.Detail.Selection.SelectedRowChanged += OnSelectedGroupChanged;
-        var hasLibrary = !PipelinesFeature.IsLibraryLeftOut(_settings.Current, _project);
+        SelectedScope = ScopeOf(Runs.Scope);
+        SelectedWindow = WindowOptions.First(o => o.Days == Runs.WindowDays);
+        Catalog = new ProjectEntries<PipelineListPanel>(pipelines, "Pipelines", services.Time);
+        VariableGroups = new ProjectEntries<LibraryPanel>(groups, "Variable groups", services.Time);
+        var hasLibrary = _hasLibrary(_settings.Current);
         (ViewOptions, Views) = ViewsOf(hasLibrary);
         _settings.Changed += OnSettingsChanged;
-        PipelineList.Detail.Selection.SelectionChanged += OnSelectionChanged;
-        PipelineList.Detail.Selection.SelectedRowChanged += OnSelectedPipelineChanged;
-        Panel.Detail.PropertyChanged += OnRunDetailChanged;
+        runs.SelectionChanged += OnSelectionChanged;
+        pipelines.SelectionChanged += OnSelectionChanged;
+        groups.SelectionChanged += OnSelectionChanged;
+        runs.PropertyChanged += OnShowingChanged;
+        pipelines.PropertyChanged += OnShowingChanged;
+        groups.PropertyChanged += OnShowingChanged;
+        WatchShowing();
 
         // A saved value the app does not offer (a hand-edited or newer file, the Library while it is left out) opens the Runs
         // view. It stays saved, so the Library is shown again when it is back.
@@ -100,17 +123,62 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         _notice = saved == PipelinesPageView.Library && !hasLibrary ? LibraryLeftOutNotice : null;
     }
 
+    /// <summary>The page over all projects.</summary>
+    public static PipelinesViewModel OfAll(AppServices services, PaneFocus panes)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(panes);
+        var (connections, settings) = (services.Connection, services.Settings);
+        bool IsLeftOut(ActiveConnection project) => PipelinesFeature.IsLeftOut(settings.Current, project.Key);
+        return new(
+            services,
+            panes,
+            new(connections, settings, IsLeftOut, project =>
+            {
+                var panel = RunsOf(project, services, panes);
+                panel.Detail.Selection.AutoSelect = false;
+                return panel;
+            }),
+            new(connections, settings, IsLeftOut, project =>
+            {
+                var panel = new PipelineListPanel(project, services, panes.Opener) { NamesProject = true };
+                panel.Detail.Selection.AutoSelect = false;
+                return panel;
+            }),
+            new(connections, settings, project => PipelinesFeature.IsLibraryLeftOut(settings.Current, project.Key), project =>
+            {
+                var panel = new LibraryPanel(project, services, panes) { NamesProject = true };
+                panel.Detail.Selection.AutoSelect = false;
+                return panel;
+            }),
+            now => connections.Projects.Any(p => !PipelinesFeature.IsLibraryLeftOut(now, p.Key)));
+    }
+
+    private static ProjectPipelineRunPanel RunsOf(ActiveConnection connection, AppServices services, PaneFocus panes)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        var panel = new ProjectPipelineRunPanel(connection, services, services.Settings.Current.PipelineRunOptions.Scope, panes.Opener);
+        panel.Detail.IsPaneFocused = () => panes.IsDetailFocused;
+        return panel;
+    }
+
     /// <summary>The views as the toolbar's tabs and Ctrl+1 to Ctrl+3 choose them.</summary>
     public PageViews Views { get; private set => SetProperty(ref field, value); }
 
-    /// <summary>The Pipelines view's list and pane.</summary>
-    public PipelineListPanel PipelineList { get; }
+    /// <summary>The Pipelines view's list, of the page's project or of all.</summary>
+    public ProjectEntries<PipelineListPanel> Catalog { get; }
+
+    /// <summary>The Library view's list, of the page's project or of all.</summary>
+    public ProjectEntries<LibraryPanel> VariableGroups { get; }
+
+    /// <summary>The project's pipelines; over all projects those of the selected one, whose pane the page shows.</summary>
+    public PipelineListPanel PipelineList => Catalog.Panels.Showing;
 
     /// <summary>What the footer says when the Library was shown last and is left out now.</summary>
     public const string LibraryLeftOutNotice = "The Library is left out: Azure DevOps refused to show the variable groups. Settings › Pages says more.";
 
-    /// <summary>The Library view's list and pane.</summary>
-    public LibraryPanel Library { get; }
+    /// <summary>The project's variable groups; over all projects those of the selected one, whose pane the page shows.</summary>
+    public LibraryPanel Library => VariableGroups.Panels.Showing;
 
     /// <summary>The page's views: Runs, Pipelines, and Library unless it is left out. The tab goes and comes in place.</summary>
     public IReadOnlyList<PipelinesViewOption> ViewOptions { get; private set => SetProperty(ref field, value); }
@@ -162,7 +230,23 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     /// <summary>Whether the Library is shown.</summary>
     public bool IsLibraryView => SelectedView.View == PipelinesPageView.Library;
 
-    public ProjectPipelineRunPanel Panel { get; }
+    /// <summary>What the Runs view's switchers and filters work on.</summary>
+    public IPipelineRunList Runs { get; }
+
+    /// <summary>All projects' runs while the page shows them together, else null.</summary>
+    public PipelineRunProjects? AllRuns { get; }
+
+    /// <summary>The runs while the page shows one project's, else null.</summary>
+    public ProjectPipelineRunPanel? OneProjectRuns => AllRuns is null ? Panel : null;
+
+    /// <summary>The project's runs; over all projects those of the selected run, whose detail pane the page shows.</summary>
+    public ProjectPipelineRunPanel Panel => _runs.Showing;
+
+    /// <summary>The projects' runs, one for each project shown.</summary>
+    public IReadOnlyList<ProjectPipelineRunPanel> Panels => _runs.All;
+
+    /// <summary>Whether the page shows all projects.</summary>
+    public bool IsOfAll => AllRuns is not null;
 
     public PipelineRunFilterBar Filters { get; }
 
@@ -184,7 +268,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
                 return;
             }
 
-            Panel.Scope = value.Scope;
+            Runs.Scope = value.Scope;
             if (_settings.Current.PipelineRunOptions.Scope != value.Scope)
             {
                 _settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions with { Scope = value.Scope } });
@@ -207,7 +291,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
                 return;
             }
 
-            Panel.SetWindow(value.Days);
+            Runs.SetWindow(value.Days);
         }
     }
 
@@ -271,17 +355,20 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
 #pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public object? MoveSelection(int delta) => SelectedView.View switch
     {
-        PipelinesPageView.Pipelines => PipelineList.MoveSelection(delta),
-        PipelinesPageView.Library => Library.MoveSelection(delta),
-        PipelinesPageView.Runs => Panel.MoveSelection(delta),
+        PipelinesPageView.Pipelines => Catalog.Move(delta),
+        PipelinesPageView.Library => VariableGroups.Move(delta),
+        PipelinesPageView.Runs => AllRuns is { } all ? all.Groups.Move(delta) : Panel.MoveSelection(delta),
     };
 #pragma warning restore CS8524
 
     /// <inheritdoc />
-    public bool Lists(ItemRef item) => IsRunsView && Panel.VisibleRows().Any(r => ((IPaneSubject)r).Ref == item);
+    public bool Lists(ItemRef item) => IsRunsView && With(item) is not null;
 
     /// <inheritdoc />
-    public bool SelectItem(ItemRef item) => IsRunsView && Panel.StartAction(ProjectPipelineRunPanel.SelectRunAction + item.Id);
+    public bool SelectItem(ItemRef item) => IsRunsView && (With(item) ?? Panel).StartAction(ProjectPipelineRunPanel.SelectRunAction + item.Id);
+
+    // The item says which project it is of.
+    private ProjectPipelineRunPanel? With(ItemRef item) => _runs.All.FirstOrDefault(p => p.VisibleRows().Any(r => ((IPaneSubject)r).Ref == item));
 
     /// <inheritdoc />
     public void OnShowing()
@@ -313,24 +400,24 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     {
         if (IsPipelinesView)
         {
-            PipelineList.Refresh();
+            Catalog.Panels.Refresh();
         }
         else if (IsLibraryView)
         {
-            Library.Refresh();
+            VariableGroups.Panels.Refresh();
         }
         else
         {
-            Panel.Refresh();
+            _runs.Refresh();
         }
     }
 
 #pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public Task WhenLoadedAsync() => SelectedView.View switch
     {
-        PipelinesPageView.Pipelines => PipelineList.WhenLoadedAsync(),
-        PipelinesPageView.Library => Library.WhenLoadedAsync(),
-        PipelinesPageView.Runs => Panel.WhenLoadedAsync(),
+        PipelinesPageView.Pipelines => Catalog.Panels.WhenLoadedAsync(),
+        PipelinesPageView.Library => VariableGroups.Panels.WhenLoadedAsync(),
+        PipelinesPageView.Runs => _runs.WhenLoadedAsync(),
     };
 #pragma warning restore CS8524
 
@@ -364,17 +451,21 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
                 return true;
             }
 
-            return IsLibraryView ? Library.StartAction(name) : PipelineList.StartAction(name);
+            return IsLibraryView
+                ? name.StartsWith(LibraryPanel.SelectAction, StringComparison.OrdinalIgnoreCase) ? VariableGroups.Panels.All.Any(p => p.StartAction(name)) : Library.StartAction(name)
+                : name.StartsWith(PipelineListPanel.SelectAction, StringComparison.OrdinalIgnoreCase) ? Catalog.Panels.All.Any(p => p.StartAction(name))
+                : name.StartsWith(ProjectPipelineRunPanel.RunPipelineAction, StringComparison.OrdinalIgnoreCase) ? RunNew(name, Catalog.Panels.All, (p, id) => p.Knows(id), p => p.StartAction(name))
+                : PipelineList.StartAction(name);
         }
 
         if (name.StartsWith(FilterActionPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            if (!PipelineRunFilterRules.TryApply(name[FilterActionPrefix.Length..], Panel.Filter, out var filter))
+            if (!PipelineRunFilterRules.TryApply(name[FilterActionPrefix.Length..], Runs.Filter, out var filter))
             {
                 return false;
             }
 
-            Panel.Filter = filter;
+            Runs.Filter = filter;
             return true;
         }
 
@@ -386,9 +477,58 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
             case ShowFiltersAction:
                 Filters.IsExpanded = true;
                 return true;
+        }
+
+        return AllRuns is { } all ? StartOverAll(all, name) : Panel.StartAction(name);
+    }
+
+    // What the Runs view does as a whole is done in every project, a row is chosen in the first that has it, and anything
+    // else is done to the selected run, in its own.
+    private bool StartOverAll(PipelineRunProjects all, string name)
+    {
+        if (ProjectPipelineRunPanel.Switch(all, name) is { } isSwitched)
+        {
+            return isSwitched;
+        }
+
+        if (ProjectPipelineRunPanel.IsSelectAction(name))
+        {
+            return _runs.All.Any(p => p.StartAction(name));
+        }
+
+        if (name.StartsWith(ProjectPipelineRunPanel.RunPipelineAction, StringComparison.OrdinalIgnoreCase))
+        {
+            return RunNew(name, _runs.All, (p, id) => p.Knows(id), p => p.StartAction(name));
+        }
+
+        switch (name.ToLowerInvariant())
+        {
+            case ProjectPipelineRunPanel.ShowAllPipelinesAction when all.HasHidden:
+                all.ShowAllPipelines();
+                return true;
+            case ProjectPipelineRunPanel.PickPipelinesAction:
+                all.IsPickerOpen = true;
+                return true;
+            case ProjectPipelineRunPanel.ShowMoreAction:
+                return _runs.All.Any(p => p.StartAction(name));
             default:
                 return Panel.StartAction(name);
         }
+    }
+
+    // Run new begins without a row: in the one project that has such a pipeline. In more than one, or none, it is not started
+    // and the footer says why, never in the first.
+    private bool RunNew<TPanel>(string name, IReadOnlyList<TPanel> panels, Func<TPanel, string, bool> knows, Func<TPanel, bool> start)
+    {
+        var id = name[ProjectPipelineRunPanel.RunPipelineAction.Length..];
+        List<TPanel> with = [.. panels.Count == 1 ? panels : panels.Where(p => knows(p, id))];
+        if (with is [var one])
+        {
+            return start(one);
+        }
+
+        Panes.Notice = with.Count == 0 ? "None of your projects lists that pipeline." : "Several of your projects have that pipeline: choose the project first, Alt with its number.";
+        return false;
     }
 
     // The filter box of the Pipelines view or the Library.
@@ -396,11 +536,11 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     {
         if (IsLibraryView)
         {
-            Library.Filter = text;
+            VariableGroups.Filter = text;
         }
         else
         {
-            PipelineList.Filter = text;
+            Catalog.Filter = text;
         }
     }
 
@@ -412,30 +552,58 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     public void Dispose()
     {
         _settings.Changed -= OnSettingsChanged;
-        PipelineList.Detail.Selection.SelectionChanged -= OnSelectionChanged;
-        PipelineList.Detail.Selection.SelectedRowChanged -= OnSelectedPipelineChanged;
-        Panel.Detail.PropertyChanged -= OnRunDetailChanged;
-        PipelineList.Dispose();
-        Library.Detail.Selection.SelectionChanged -= OnSelectionChanged;
-        Library.Detail.Selection.SelectedRowChanged -= OnSelectedGroupChanged;
-        Library.Dispose();
-        Panel.Detail.Selection.SelectionChanged -= OnSelectionChanged;
-        Panel.PropertyChanged -= OnPanelChanged;
+        foreach (var panels in new INotifyPropertyChanged[] { _runs, Catalog.Panels, VariableGroups.Panels })
+        {
+            panels.PropertyChanged -= OnShowingChanged;
+        }
+
+        _runs.SelectionChanged -= OnSelectionChanged;
+        Catalog.Panels.SelectionChanged -= OnSelectionChanged;
+        VariableGroups.Panels.SelectionChanged -= OnSelectionChanged;
+        Unwatch();
+        Catalog.Dispose();
+        VariableGroups.Dispose();
+        Runs.PropertyChanged -= OnRunsChanged;
         Filters.Dispose();
-        Panel.Dispose();
+        AllRuns?.Dispose();
+        _runs.Dispose();
+    }
+
+    // Another project's row was selected: its panel is the page's from now on.
+    private void OnShowingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        WatchShowing();
+        OnPropertyChanged(ReferenceEquals(sender, _runs) ? nameof(Panel) : ReferenceEquals(sender, Catalog.Panels) ? nameof(PipelineList) : nameof(Library));
+        OnPropertyChanged(nameof(DetailEscHint));
+    }
+
+    private void WatchShowing()
+    {
+        Unwatch();
+        (_watchedRuns, _watchedPipelines, _watchedLibrary) = (Panel, PipelineList, Library);
+        _watchedRuns.Detail.PropertyChanged += OnRunDetailChanged;
+        _watchedPipelines.Detail.Selection.SelectedRowChanged += OnSelectedPipelineChanged;
+        _watchedLibrary.Detail.Selection.SelectedRowChanged += OnSelectedGroupChanged;
+    }
+
+    private void Unwatch()
+    {
+        _watchedRuns?.Detail.PropertyChanged -= OnRunDetailChanged;
+        _watchedPipelines?.Detail.Selection.SelectedRowChanged -= OnSelectedPipelineChanged;
+        _watchedLibrary?.Detail.Selection.SelectedRowChanged -= OnSelectedGroupChanged;
     }
 
     // The scope changed by an action or the palette: the switcher follows (and saves it).
-    private void OnPanelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnRunsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ProjectPipelineRunPanel.Scope) && SelectedScope.Scope != Panel.Scope)
+        if (e.PropertyName == nameof(IPipelineRunList.Scope) && SelectedScope.Scope != Runs.Scope)
         {
-            SelectedScope = ScopeOf(Panel.Scope);
+            SelectedScope = ScopeOf(Runs.Scope);
         }
 
-        if (e.PropertyName == nameof(ProjectPipelineRunPanel.WindowDays) && SelectedWindow.Days != Panel.WindowDays)
+        if (e.PropertyName == nameof(IPipelineRunList.WindowDays) && SelectedWindow.Days != Runs.WindowDays)
         {
-            SelectedWindow = WindowOptions.First(o => o.Days == Panel.WindowDays);
+            SelectedWindow = WindowOptions.First(o => o.Days == Runs.WindowDays);
         }
     }
 
@@ -443,7 +611,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     private PipelineRunScopeOption ScopeOf(PipelineRunScope scope) => ScopeOptions.FirstOrDefault(o => o.Scope == scope) ?? ScopeOptions[0];
 
     // The selected pipeline renamed (or otherwise changed) by a refresh: the footer's subject follows.
-    private void OnSelectedPipelineChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnSelectedPipelineChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PipelineRowViewModel.SubjectName) or nameof(PipelineRowViewModel.Name) && IsPipelinesView)
         {
@@ -451,7 +619,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         }
     }
 
-    private void OnSelectedGroupChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnSelectedGroupChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(LibraryRowViewModel.Name) && IsLibraryView)
         {
@@ -459,7 +627,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         }
     }
 
-    private void OnRunDetailChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnRunDetailChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(PipelineRunDetailViewModel.EscHint))
         {
@@ -482,7 +650,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     // gone on to a run, whose log and selection stay.
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
-        var hasLibrary = !PipelinesFeature.IsLibraryLeftOut(settings, _project);
+        var hasLibrary = _hasLibrary(settings);
         if (hasLibrary == ViewOptions.Any(o => o.View == PipelinesPageView.Library))
         {
             return;
@@ -532,14 +700,14 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     // Only the shown view's list is read (and polled).
     private void ShowView()
     {
-        if (PipelineList is null)
+        if (Catalog is null)
         {
             return;
         }
 
-        Panel.IsPageVisible = _isShown && IsRunsView;
-        PipelineList.IsPageVisible = _isShown && IsPipelinesView;
-        Library.IsPageVisible = _isShown && IsLibraryView;
+        _runs.IsPageVisible = _isShown && IsRunsView;
+        Catalog.Panels.IsPageVisible = _isShown && IsPipelinesView;
+        VariableGroups.Panels.IsPageVisible = _isShown && IsLibraryView;
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)

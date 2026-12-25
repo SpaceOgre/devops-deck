@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Shell;
@@ -17,6 +18,9 @@ namespace DevOpsDeck.App.Features.Pipelines;
 public sealed partial class PipelineFolderGroup(string folder) : ObservableObject
 {
     public string Folder { get; } = folder;
+
+    /// <summary>The project it is of, on a page of several; else null.</summary>
+    public string? Project { get; init; }
 
     /// <summary>Whether a folder is above it (the groups sit <c>Inset.ListGroupGap</c> apart).</summary>
     [ObservableProperty]
@@ -30,16 +34,13 @@ public sealed partial class PipelineFolderGroup(string folder) : ObservableObjec
     public partial int Count { get; set; }
 }
 
-/// <summary>A message shown after the pipeline rows.</summary>
-public sealed record PipelineListNotice(string Text);
-
 /// <summary>
 /// The Pipelines page's Pipelines view: one row per pipeline, grouped by folder (root first), each with its latest run,
 /// read with one Definitions - List per refresh (<see cref="PipelineSummaryLists"/>, leased only while the view is shown).
 /// The filter box filters by name or folder; the pipelines hidden on the page (the Runs view's picker) stay hidden. The
 /// detail pane (<see cref="PipelineDetailViewModel"/>) shows the selected pipeline's recent runs and Run new.
 /// </summary>
-public sealed partial class PipelineListPanel : ObservableObject, IDisposable
+public sealed partial class PipelineListPanel : ObservableObject, IEntriesPanel
 {
     /// <summary><c>--action select-pipeline:43</c>: selects that pipeline.</summary>
     public const string SelectAction = "select-pipeline:";
@@ -79,7 +80,33 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
     /// <summary>Opens a recent run beside; null: in the browser.</summary>
     public IItemOpener? Opener { get; }
 
+    /// <inheritdoc />
+    public event EventHandler? RowsChanged;
+
+    /// <summary>Whether it is one of several projects': its headings and notices then name its project.</summary>
+    public bool NamesProject { get; init; }
+
     public PipelineDetailViewModel Detail { get; }
+
+    /// <inheritdoc />
+    public IRowSelection Selection => Detail.Selection;
+
+    /// <inheritdoc />
+    public bool IsBeside
+    {
+        get;
+        set
+        {
+            field = value;
+            _lease?.IsBeside = value;
+        }
+    }
+
+    /// <inheritdoc />
+    public DateTimeOffset? ReadAt => Lists?.Source.LastUpdated;
+
+    /// <inheritdoc />
+    public bool IsReading => Lists?.IsRefreshing == true;
 
     /// <summary>The folders shown, root first, each with its pipelines by name.</summary>
     public ObservableCollection<PipelineFolderGroup> Groups { get; } = [];
@@ -98,6 +125,8 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
     public string Status => _lease?.Value.Status ?? string.Empty;
 
     public string? Error => _lease?.Value.Error;
+
+    string? IEntriesPanel.Problem => Error;
 
     /// <summary>The latest read of the list failed.</summary>
     internal bool LastReadFailed => Lists?.Source.LastError is not null;
@@ -130,10 +159,10 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
     public static TimeSpan FilterQuiet { get; } = TimeSpan.FromMilliseconds(400);
 
     /// <summary>
-    /// Whether the selection is being changed by the filter (the first match chosen as the box is typed in), so its
-    /// pipeline's runs wait until <see cref="FilterQuietAt"/>; false for a row the user picks.
+    /// Whether a selection made now is the filter's (the first match chosen as the box is typed in), so its pipeline's runs
+    /// wait until <see cref="FilterQuietAt"/>; false for a row the user picks.
     /// </summary>
-    internal bool SelectingByFilter { get; private set; }
+    internal bool SelectingByFilter => !Detail.Selection.IsPicked && Now < FilterQuietAt;
 
     /// <summary>When the filter box will have been still for <see cref="FilterQuiet"/>.</summary>
     internal DateTimeOffset FilterQuietAt => _filterTypedAt + FilterQuiet;
@@ -153,6 +182,7 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
             if (value && _lease is null)
             {
                 _lease = PipelineSummaryLists.Acquire(Connection, _sync);
+                _lease.IsBeside = IsBeside;
                 _lease.IsPageVisible = true;
                 _lease.Value.ValueChanged += OnValueChanged;
                 _lease.Value.PropertyChanged += OnListsChanged;
@@ -240,6 +270,9 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
         return _visible.Where(r => !deploy.Contains(r.Id));
     }
 
+    /// <summary>Whether a pipeline shown has the id <paramref name="text"/>.</summary>
+    public bool Knows(string text) => RowOf(text) is not null;
+
     private PipelineRowViewModel? RowOf(string id) =>
         int.TryParse(id.AsSpan().Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
             ? _visible.FirstOrDefault(r => r.Id == number)
@@ -260,15 +293,7 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
     partial void OnFilterChanged(string value)
     {
         _filterTypedAt = Now;
-        SelectingByFilter = true;
-        try
-        {
-            Apply();
-        }
-        finally
-        {
-            SelectingByFilter = false;
-        }
+        Apply();
     }
 
     // The run lists whose runs the counts use: a change there recounts (their lists that come later are watched from the
@@ -378,12 +403,12 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
             folders,
             g => PipelineListRules.FolderKey(g.Folder),
             f => f.Key,
-            f => Fill(new PipelineFolderGroup(f.Folder), f.Pipelines, held),
+            f => Fill(new PipelineFolderGroup(f.Folder) { Project = ProjectName }, f.Pipelines, held),
             (group, f) => Fill(group, f.Pipelines, held));
         _visible = [.. Groups.SelectMany(g => g.Rows)];
         for (var i = 0; i < Groups.Count; i++)
         {
-            Groups[i].HasGapAbove = i > 0;
+            Groups[i].HasGapAbove = i > 0 || IsBeside;
         }
 
         // A row is kept per pipeline listed (hidden or filtered out ones too, to come back as they were); no longer
@@ -403,7 +428,10 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
             : null;
         UpdateEntries();
         Detail.Selection.Keep();
+        RowsChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private string? ProjectName => NamesProject ? Connection.Project : null;
 
     private void UpdateEntries()
     {
@@ -418,7 +446,7 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
         {
             if (message is not null)
             {
-                entries.Add(new PipelineListNotice(message));
+                entries.Add(new EntriesNotice(message, ProjectName));
             }
         }
 

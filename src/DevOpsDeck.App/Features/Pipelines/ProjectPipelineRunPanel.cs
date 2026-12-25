@@ -8,6 +8,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Shell;
@@ -23,7 +24,7 @@ namespace DevOpsDeck.App.Features.Pipelines;
 /// (<see cref="IsPageVisible"/>). The detail pane is the slice's own <see cref="PipelineRunDetailViewModel"/>, with the
 /// same actions and rules as on home.
 /// </summary>
-public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelineDetailHost, IDisposable
+public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelineDetailHost, IPipelineRunList, IProjectPanel
 {
     /// <summary><c>--action</c> prefix: <c>select-run:9117</c> selects that run (and waits for its stages).</summary>
     public const string SelectRunAction = "select-run:";
@@ -115,6 +116,25 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
 
     public PipelineRunDetailViewModel Detail { get; }
 
+    /// <inheritdoc />
+    public IRowSelection Selection => Detail.Selection;
+
+    /// <summary>Whether nothing is known of the list yet: never read or stored, and no failure says why. Beside another project it may wait for its turn.</summary>
+    public bool IsUnread => Lists?.Source.LastUpdated is null && Error is null;
+
+    public bool IsReading => Lists?.IsRefreshing == true;
+
+    /// <inheritdoc />
+    public bool IsBeside
+    {
+        get;
+        set
+        {
+            field = value;
+            _lease?.IsBeside = value;
+        }
+    }
+
     /// <summary>The list, while the page is shown; null otherwise.</summary>
     public ProjectPipelineRunLists? Lists => _lease?.Value;
 
@@ -152,7 +172,10 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     public bool HasHidden => Hidden.Count > 0;
 
     /// <summary>The chip while pipelines are hidden: <c>3 pipelines hidden</c>; null when none.</summary>
-    public string? HiddenText => Hidden.Count switch
+    public string? HiddenText => HiddenTextOf(Hidden.Count);
+
+    /// <summary>The chip of <paramref name="count"/> hidden pipelines; null when none.</summary>
+    public static string? HiddenTextOf(int count) => count switch
     {
         0 => null,
         1 => "1 pipeline hidden",
@@ -166,9 +189,12 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     public Shared.Design.Controls.CheckListItems Picker { get; } = new();
 
     /// <summary>What the picker's button says: <c>All pipelines</c>, <c>12 of 15 pipelines</c>.</summary>
-    public string PickerText => Hidden.Count == 0
-        ? "All pipelines"
-        : $"{Math.Max(0, Picker.Count - Picker.All.Count(i => !i.IsChecked)).ToString(CultureInfo.InvariantCulture)} of {Picker.Count.ToString(CultureInfo.InvariantCulture)} pipelines";
+    public string PickerText => PickerTextOf(Picker, HasHidden);
+
+    /// <summary>What the button of <paramref name="picker"/> says.</summary>
+    public static string PickerTextOf(Shared.Design.Controls.CheckListItems picker, bool hasHidden) => hasHidden
+        ? $"{picker?.CheckedCount.ToString(CultureInfo.InvariantCulture)} of {picker?.Count.ToString(CultureInfo.InvariantCulture)} pipelines"
+        : "All pipelines";
 
     /// <summary>Completes once the pipelines the last opening of the picker read are listed (for tests and screenshots).</summary>
     public Task PickerRead { get; private set; } = Task.CompletedTask;
@@ -186,6 +212,9 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     /// <summary>The "Show more" row the keyboard is on (j/k stopped there), else null.</summary>
     [ObservableProperty]
     public partial ShowMoreRow? MoreStop { get; private set; }
+
+    /// <summary>The keyboard comes to <paramref name="more"/>, or leaves the row it was on.</summary>
+    internal void StopAt(ShowMoreRow? more) => MoreStop = more;
 
     /// <summary>Every run of the scope that matches, not completed (the header's count).</summary>
     public int RunningTotal { get; private set; }
@@ -236,6 +265,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
             if (value && _lease is null)
             {
                 _lease = ProjectPipelineRunLists.Acquire(Connection, _sync, Query);
+                _lease.IsBeside = IsBeside;
                 _lease.IsPageVisible = true;
                 _lease.Value.ValueChanged += OnValueChanged;
                 _lease.Value.PropertyChanged += OnListsChanged;
@@ -410,25 +440,9 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
             return Select(VisibleRows().FirstOrDefault(r => r.Id == id));
         }
 
-        if (name.StartsWith(ScopeAction, StringComparison.OrdinalIgnoreCase))
+        if (Switch(this, name) is { } isSwitched)
         {
-            switch (name[ScopeAction.Length..].Trim().ToUpperInvariant())
-            {
-                case "MINE":
-                    Scope = PipelineRunScope.Mine;
-                    return true;
-                case "EVERYONE" or "ALL":
-                    Scope = PipelineRunScope.Everyone;
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        if (name.StartsWith(WindowAction, StringComparison.OrdinalIgnoreCase))
-        {
-            return int.TryParse(name.AsSpan(WindowAction.Length).Trim().TrimEnd('d'), NumberStyles.None, CultureInfo.InvariantCulture, out var days)
-                && SetWindow(days);
+            return isSwitched;
         }
 
         if (name.StartsWith(RunPipelineAction, StringComparison.OrdinalIgnoreCase))
@@ -587,6 +601,42 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
         await Definitions.GetAsync(_all.Select(r => r.Snapshot).OfType<PipelineRunSnapshot>().Select(r => r.PipelineId), CancellationToken.None);
         UpdatePicker();
     }
+
+    /// <summary>
+    /// Starts <see cref="ScopeAction"/> or <see cref="WindowAction"/> on <paramref name="list"/>, one project's runs or all
+    /// projects': whether its value is one the page offers; null: <paramref name="name"/> is neither.
+    /// </summary>
+    public static bool? Switch(IPipelineRunList list, string name)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(name);
+        if (name.StartsWith(WindowAction, StringComparison.OrdinalIgnoreCase))
+        {
+            return int.TryParse(name.AsSpan(WindowAction.Length).Trim().TrimEnd('d'), NumberStyles.None, CultureInfo.InvariantCulture, out var days)
+                && list.SetWindow(days);
+        }
+
+        if (!name.StartsWith(ScopeAction, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        PipelineRunScope? scope = name[ScopeAction.Length..].Trim().ToUpperInvariant() switch
+        {
+            "MINE" => PipelineRunScope.Mine,
+            "EVERYONE" or "ALL" => PipelineRunScope.Everyone,
+            _ => null,
+        };
+        list.Scope = scope ?? list.Scope;
+        return scope is not null;
+    }
+
+    /// <summary>Whether <paramref name="name"/> selects a row, rather than doing something with the selected one.</summary>
+    public static bool IsSelectAction(string name) => name is not null
+        && (name.StartsWith(SelectRunAction, StringComparison.OrdinalIgnoreCase) || string.Equals(name, SelectFailedAction, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether the page knows a pipeline by <paramref name="text"/>, its id or its name.</summary>
+    public bool Knows(string text) => PipelineIdOf(text) is { } id && KnownPipelines().Any(p => p.Id == id);
 
     private void SelectShown(PipelineRunRowViewModel row) =>
         ((Shared.Lists.IRowSelection)Detail.Selection).SelectAt(VisibleRows().ToList().IndexOf(row));

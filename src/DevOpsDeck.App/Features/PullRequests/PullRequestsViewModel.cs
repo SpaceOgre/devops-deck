@@ -208,7 +208,7 @@ public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IR
         }
     }
 
-    public Task RefreshAndWaitAsync() => Panel.RefreshAndWaitAsync();
+    public Task RefreshAndWaitAsync() => Task.WhenAll(_panels.All.Select(p => p.RefreshAndWaitAsync()));
 
     /// <summary>Raised when the filter box should take the keyboard (the palette's "filter by title or id").</summary>
     public event EventHandler? FilterFocusRequested;
