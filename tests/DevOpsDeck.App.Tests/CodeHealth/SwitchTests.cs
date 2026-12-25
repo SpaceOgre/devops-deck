@@ -11,23 +11,11 @@ public sealed class SwitchTests
     // Enums that hold what Azure DevOps sends are left out: a value the app does not know belongs in the arm for the rest.
     private const string ServerValues = "src/DevOpsDeck.AzureDevOps/Dtos/";
 
-    // The switches that had an arm for the rest when the rule was written, per file. The list only shrinks.
+    // The switches that had an arm for the rest when the rule was written, per file. The list only shrinks. Outside
+    // MainActivity.cs, each one left says beside it why it keeps that arm.
     private static readonly Dictionary<string, int> _withRest = new(StringComparer.Ordinal)
     {
-        ["src/DevOpsDeck.Android/Controls/CodeList.cs"] = 2,
         ["src/DevOpsDeck.Android/MainActivity.cs"] = 2,
-        ["src/DevOpsDeck.Android/Screens/CodeView.cs"] = 1,
-        ["src/DevOpsDeck.Android/Screens/ConnectView.cs"] = 3,
-        ["src/DevOpsDeck.Android/Screens/FolderView.cs"] = 2,
-        ["src/DevOpsDeck.Android/Screens/ListWords.cs"] = 1,
-        ["src/DevOpsDeck.Android/Screens/MyListView.cs"] = 5,
-        ["src/DevOpsDeck.Android/Screens/PipelinesView.cs"] = 1,
-        ["src/DevOpsDeck.Android/Screens/PullRequestView.cs"] = 3,
-        ["src/DevOpsDeck.Android/Screens/RunView.cs"] = 1,
-        ["src/DevOpsDeck.Android/Screens/SprintsView.cs"] = 2,
-        ["src/DevOpsDeck.Android/Screens/WikiViews.cs"] = 1,
-        ["src/DevOpsDeck.Android/Screens/WorkItemView.cs"] = 1,
-        ["src/DevOpsDeck.Android/Shell.cs"] = 2,
         ["src/DevOpsDeck.App/Features/PullRequests/DraftRow.cs"] = 2,
         ["src/DevOpsDeck.App/Features/PullRequests/DraftRules.cs"] = 1,
         ["src/DevOpsDeck.App/Features/PullRequests/PullRequestFilterRules.cs"] = 2,
@@ -38,21 +26,11 @@ public sealed class SwitchTests
         ["src/DevOpsDeck.Core/Shared/Design/Diff/DiffText.cs"] = 1,
         ["src/DevOpsDeck.Core/Shared/People/TeamMembers.cs"] = 1,
         ["src/DevOpsDeck.Phone/Code/CodePlace.cs"] = 1,
-        ["src/DevOpsDeck.Phone/Connection/PhoneSession.cs"] = 3,
-        ["src/DevOpsDeck.Phone/Connection/TokenCheckPage.cs"] = 1,
-        ["src/DevOpsDeck.Phone/Connection/TokenReport.cs"] = 3,
+        ["src/DevOpsDeck.Phone/Connection/TokenReport.cs"] = 1,
         ["src/DevOpsDeck.Phone/Links/LinkScreens.cs"] = 1,
-        ["src/DevOpsDeck.Phone/Lists/MyWork.cs"] = 2,
-        ["src/DevOpsDeck.Phone/Lists/PhoneLists.cs"] = 1,
-        ["src/DevOpsDeck.Phone/Load.cs"] = 1,
-        ["src/DevOpsDeck.Phone/Navigation.cs"] = 2,
-        ["src/DevOpsDeck.Phone/PhoneApp.cs"] = 3,
-        ["src/DevOpsDeck.Phone/Pipelines/ApprovalPage.cs"] = 2,
-        ["src/DevOpsDeck.Phone/PullRequests/FileRows.cs"] = 1,
-        ["src/DevOpsDeck.Phone/Trouble.cs"] = 1,
-        ["src/DevOpsDeck.Phone/WorkItems/WorkItemPage.cs"] = 2,
-        ["src/DevOpsDeck.Phone/Writing/CommentPage.cs"] = 1,
-        ["src/DevOpsDeck.Phone/Writing/SendStep.cs"] = 3,
+        ["src/DevOpsDeck.Phone/Navigation.cs"] = 1,
+        ["src/DevOpsDeck.Phone/Pipelines/ApprovalPage.cs"] = 1,
+        ["src/DevOpsDeck.Phone/Writing/SendStep.cs"] = 1,
     };
 
     [Test]

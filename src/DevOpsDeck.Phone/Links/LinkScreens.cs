@@ -50,6 +50,7 @@ public static class LinkScreens
         { Kind: ItemAddressKind.PipelineRun, Number: { } id } => new RunScreen(id),
         { Code: { } code } => (Screen?)VersionOf(code, versioning) ?? For(code),
         { Wiki: { } wiki } => WikiLinkScreen.Of(wiki),
+        // What has no screen here opens in the browser, whatever its kind.
         _ => null,
     };
 

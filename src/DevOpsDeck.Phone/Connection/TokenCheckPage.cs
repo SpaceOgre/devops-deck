@@ -305,7 +305,7 @@ public sealed class TokenCheckPage
         TroubleKind.AskedToWait => new("The token was not checked", trouble.Text, IsRefusal: false),
         TroubleKind.CannotBeRead => new("The token was not checked",
             $"Azure DevOps cannot show the organisation {organisation}: it is gone, or this account may not see it.", IsRefusal: false),
-        _ => new("The token was not checked", $"{trouble.Text} It stays on the phone.", IsRefusal: false),
+        TroubleKind.TokenRefused or TroubleKind.MissingScope or TroubleKind.Other => new("The token was not checked", $"{trouble.Text} It stays on the phone.", IsRefusal: false),
     };
 
     internal static IEnumerable<string> WriteLines => _writes.Select(w => w.Line);

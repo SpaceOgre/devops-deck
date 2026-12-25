@@ -81,7 +81,7 @@ internal sealed class FolderView : ScreenView
             {
                 TroubleKind.NoNetwork when content.Value is null => "Pull down to try again.",
                 TroubleKind.CannotBeRead => "The button above has the other branches.",
-                _ => null,
+                TroubleKind.NoNetwork or TroubleKind.TokenRefused or TroubleKind.MissingScope or TroubleKind.AskedToWait or TroubleKind.Other => null,
             })));
         }
 
@@ -144,18 +144,20 @@ internal sealed class FolderView : ScreenView
     private Control Row(FolderEntry entry)
     {
         var name = Ui.Text(entry.Name);
-        switch (entry.Kind)
+        return entry.Kind switch
         {
-            case FolderEntryKind.Folder:
-                return Ui.ListRow(Ui.Icon("Icon.Folder", colour: "FileKind.Config"), name, null, $"Folder {entry.Name}",
-                    () => _shell.Navigation.Push(new CodeFolderScreen(_page.Repository, _page.Branch, entry.Path)));
-            case FolderEntryKind.Submodule:
-                return Ui.ListRow(Ui.Icon("Icon.Folder", colour: "Text.Muted"), name, Ui.Small("A submodule: it is in another repository"), entry.Name, null);
-            default:
-                var type = FileType.Of(entry.Name);
-                return Ui.ListRow(Ui.Icon(type.Icon, colour: type.Token), name, null, entry.Name,
-                    () => _shell.Navigation.Push(new CodeFileScreen(_page.Repository, _page.Branch, entry.Path)));
-        }
+            FolderEntryKind.Folder => Ui.ListRow(Ui.Icon("Icon.Folder", colour: "FileKind.Config"), name, null, $"Folder {entry.Name}",
+                () => _shell.Navigation.Push(new CodeFolderScreen(_page.Repository, _page.Branch, entry.Path))),
+            FolderEntryKind.Submodule => Ui.ListRow(Ui.Icon("Icon.Folder", colour: "Text.Muted"), name, Ui.Small("A submodule: it is in another repository"), entry.Name, null),
+            FolderEntryKind.File => FileRow(entry, name),
+        };
+    }
+
+    private Control FileRow(FolderEntry entry, Control name)
+    {
+        var type = FileType.Of(entry.Name);
+        return Ui.ListRow(Ui.Icon(type.Icon, colour: type.Token), name, null, entry.Name,
+            () => _shell.Navigation.Push(new CodeFileScreen(_page.Repository, _page.Branch, entry.Path)));
     }
 
     private IEnumerable<Control> Readme()

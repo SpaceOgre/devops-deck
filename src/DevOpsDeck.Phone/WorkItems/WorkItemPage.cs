@@ -410,13 +410,14 @@ public sealed class WorkItemPage
             LinkedPullRequestState.Draft => ("Draft", StatusKind.Neutral),
             LinkedPullRequestState.Completed => ("Completed", StatusKind.Succeeded),
             LinkedPullRequestState.Abandoned => ("Abandoned", StatusKind.Neutral),
-            _ => ((string?)null, StatusKind.Neutral),
+            LinkedPullRequestState.Reading or LinkedPullRequestState.OtherProject or LinkedPullRequestState.NotRead or LinkedPullRequestState.ReadFailed => ((string?)null, StatusKind.Neutral),
         };
         var title = pr.PullRequest?.Title is { Length: > 0 } read ? read : pr.State switch
         {
             LinkedPullRequestState.OtherProject => "In another project: opens in the browser",
             LinkedPullRequestState.ReadFailed => "Could not be read",
-            _ => "Pull request",
+            LinkedPullRequestState.Reading or LinkedPullRequestState.Active or LinkedPullRequestState.Draft or LinkedPullRequestState.Completed
+                or LinkedPullRequestState.Abandoned or LinkedPullRequestState.NotRead => "Pull request",
         };
         var browser = pr.State == LinkedPullRequestState.OtherProject
             ? new Uri($"{_connection.Organization.BaseUri.AbsoluteUri}{pr.Artifact.ProjectId:D}/_git/{pr.Artifact.RepositoryId:D}/pullrequest/{pr.Id}")

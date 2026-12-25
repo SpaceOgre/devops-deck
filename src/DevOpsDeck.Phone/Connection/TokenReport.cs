@@ -96,7 +96,7 @@ internal sealed class TokenCheck : IDisposable
                 AdoErrorKind.NotFound => new Trouble(TroubleKind.CannotBeRead,
                     $"Azure DevOps has no organisation called {_organisation.Name}, or this account may not see it. Go back and check the address."),
                 AdoErrorKind.Network => new Trouble(TroubleKind.NoNetwork, "No network. The token could not be checked, and it is not kept."),
-                _ => Trouble.Of(ex, new ReadSubject("your account", string.Empty), time),
+                AdoErrorKind.RateLimited or AdoErrorKind.Server or AdoErrorKind.OtherProject or AdoErrorKind.Unexpected => Trouble.Of(ex, new ReadSubject("your account", string.Empty), time),
             });
         }
 
@@ -193,7 +193,7 @@ internal sealed class TokenCheck : IDisposable
 
     private static TokenPart Optional(string name, AdoApiException? refusal, string instead, string scope) => refusal switch
     {
-        // No picture of this person is an answer too.
+        // No picture of this person is an answer too. Any other refusal is a missing scope or not known, whatever its kind.
         null or { Kind: AdoErrorKind.NotFound } => new TokenPart(name, PartState.Works),
         _ when IsMissing(refusal) => new TokenPart(name, PartState.Without, $"Not in this token: {instead}. {scope} adds them."),
         _ => new TokenPart(name, PartState.Unknown, NotKnown(refusal)),
@@ -203,7 +203,8 @@ internal sealed class TokenCheck : IDisposable
     {
         AdoErrorKind.Network => "Not known: the network went away.",
         AdoErrorKind.RateLimited => "Not known: Azure DevOps asks the app to wait.",
-        _ => "Not known: Azure DevOps did not answer as expected.",
+        AdoErrorKind.SignInRequired or AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden or AdoErrorKind.NotFound or AdoErrorKind.Server
+            or AdoErrorKind.OtherProject or AdoErrorKind.Unexpected => "Not known: Azure DevOps did not answer as expected.",
     };
 }
 

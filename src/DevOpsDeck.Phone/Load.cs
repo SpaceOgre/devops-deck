@@ -51,15 +51,14 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
     /// Whether it is read when its screen is shown, which every tap on a tab and every return to the app does: not while it
     /// is fresh and not <see cref="IsOutdated"/>, and after a failure only when another try can help. Pulling down always reads.
     /// </summary>
-    public bool IsDue => Trouble switch
-    {
-        null => IsOutdated || ReadAt is not { } read || time.GetUtcNow() - read >= FreshFor,
-        { } trouble when trouble.StopsReading(time) => false,
-
-        // The same answer for as long as nobody changes the token or the access: not at every tap.
-        { Kind: TroubleKind.MissingScope or TroubleKind.CannotBeRead } => time.GetUtcNow() - _failedAt >= FreshFor,
-        _ => true,
-    };
+    public bool IsDue => Trouble is null
+        ? IsOutdated || ReadAt is not { } read || time.GetUtcNow() - read >= FreshFor
+        : !Trouble.StopsReading(time) && Trouble.Kind switch
+        {
+            // The same answer for as long as nobody changes the token or the access: not at every tap.
+            TroubleKind.MissingScope or TroubleKind.CannotBeRead => time.GetUtcNow() - _failedAt >= FreshFor,
+            TroubleKind.NoNetwork or TroubleKind.TokenRefused or TroubleKind.AskedToWait or TroubleKind.Other => true,
+        };
 
     /// <summary>
     /// <see cref="IsDue"/> for what is stored: it is read again however new it is. A list of My work says some things of a read of

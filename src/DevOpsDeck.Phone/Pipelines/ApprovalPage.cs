@@ -97,6 +97,7 @@ public sealed class ApprovalPage
 
         // Whoever answers it, a run that came after it is worth to know.
         { Status: ApproverStatus.Pending, Answer: null, MyAnswer: null } other => ApprovalWords.Newer(other),
+        // Nothing read, another status or one already answered: no warning.
         _ => [],
     };
 
@@ -292,7 +293,7 @@ public sealed class ApprovalPage
             null => true,
             { Details: ApprovalReadState.Read } => false,
             { TargetsNotRead: true } => AreTargetsDue(),
-            _ => true,
+            { Details: ApprovalReadState.Reading or ApprovalReadState.Failed } => true,
         };
     }
 

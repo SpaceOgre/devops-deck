@@ -353,7 +353,6 @@ public sealed class Navigation
         Place.PullRequests => "Pull requests",
         Place.Pipelines => "Pipelines",
         Place.Code => "Code",
-        _ => throw new ArgumentOutOfRangeException(nameof(place)),
     };
 
     public void Go(Place place)
@@ -395,6 +394,7 @@ public sealed class Navigation
             // An address does not say whether its path is a file's: the folder's screen finds out.
             (CodeFileScreen shown, CodeFolderScreen next) => (shown.Repository, shown.Branch, shown.Path) == (next.Repository, next.Branch, next.Path),
             (WikiPageScreen shown, WikiPageScreen next) => shown.IsPageOf(next) && next.Anchor is null,
+            // Any other pair of screens is the same only when equal, whatever their tab.
             _ => Top == screen,
         };
         if (!isThere)
