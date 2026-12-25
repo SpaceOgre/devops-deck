@@ -28,7 +28,11 @@ public sealed record DiagramWords(string Text, DiagramPoint At, double Anchor, d
 /// <param name="Kind">What it is, for people: "Flowchart".</param>
 /// <param name="Title">Its title, when the text gives one the drawing itself does not show.</param>
 /// <param name="Lacks">What it lacks without showing it, in a sentence.</param>
-public sealed record DiagramPicture(string Kind, string? Title, string? Lacks, double Width, double Height, IReadOnlyList<DiagramShape> Shapes);
+public sealed record DiagramPicture(string Kind, string? Title, string? Lacks, double Width, double Height, IReadOnlyList<DiagramShape> Shapes)
+{
+    /// <summary>Where it begins: the middle of its first part, or its corner when it is read from there.</summary>
+    public DiagramPoint Start { get; init; }
+}
 
 /// <summary>The app's colours a diagram is drawn in; one set for each theme.</summary>
 public sealed record DiagramColours(DiagramColour Background, DiagramColour Text, DiagramColour Muted, DiagramColour Line, DiagramColour Accent);

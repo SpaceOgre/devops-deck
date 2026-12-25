@@ -387,7 +387,7 @@ need no button (pull down).
 - **The repositories opened last** (at most 5, in the same place): id, name and the branch they were left on. No path, folder, file or README.
 - **Of the wiki** whether there is one, and [which was chosen](android-wiki.md#what-is-stored).
 - **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's, folder's or wiki page's path
-  and its branch, never search text.
+  and its branch, never search text or a diagram.
   It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.
 - **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not
   known yet (`CodeLinkScreen`, `WikiLinkScreen`), is in memory only.

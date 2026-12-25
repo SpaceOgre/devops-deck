@@ -26,7 +26,8 @@ internal static class DiagramDrawing
         MaxRecursionDepth = 16,
     };
 
-    private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(2);
+    // A phone is several times slower: what the desktop draws, it draws too.
+    private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(OperatingSystem.IsAndroid() ? 5 : 2);
 
     // One at a time, so a page full of diagrams takes one processor at most.
     private static readonly SemaphoreSlim _turn = new(1);
@@ -138,7 +139,7 @@ internal static class DiagramDrawing
             : shapes.Count == 0 || !source.Facts.AreIn(DiagramFacts.Of(drawing)) ? new(null, "The app would leave out a part of it.")
             : !DiagramLegible.IsAll(shapes) || DiagramPlaces.Of(shapes) is not { } places ? new(null, "The app would draw parts of it on each other.")
             : !source.Places.AreIn(places) ? new(null, Misplaced)
-            : new(new DiagramPicture(source.Kind, source.Title, source.Lacks, width, height, [.. shapes.Select(s => s.Shape)]), null);
+            : new(new DiagramPicture(source.Kind, source.Title, source.Lacks, width, height, [.. shapes.Select(s => s.Shape)]) { Start = DiagramPlaces.StartOf(shapes) }, null);
     }
 
     /// <summary>What the drawing library makes of a text that was read, with its sizes put right, or what the app does itself.</summary>

@@ -85,6 +85,21 @@ internal sealed class DiagramPlaces
         return width * size * (isBold ? 1.05 : 1);
     }
 
+    /// <summary>The middle of the first part: it may stand anywhere along the edge it begins at. A drawing without parts begins at its corner.</summary>
+    public static DiagramPoint StartOf(IReadOnlyList<PlacedShape> shapes)
+    {
+        var first = shapes.Select(PartOf).FirstOrDefault(p => p is not null);
+        if (first is null)
+        {
+            return default;
+        }
+
+        var all = shapes.Where(s => PartOf(s) == first).Select(s => BoundsOf(s.Shape)).ToList();
+        return new((all.Min(b => b.Left) + all.Max(b => b.Right)) / 2, (all.Min(b => b.Top) + all.Max(b => b.Bottom)) / 2);
+
+        static XElement? PartOf(PlacedShape shape) => shape.From.AncestorsAndSelf().FirstOrDefault(e => _parts.Any(p => Is(e, p)));
+    }
+
     /// <summary>The space a shape takes.</summary>
     public static (double Left, double Top, double Right, double Bottom) BoundsOf(DiagramShape shape)
     {
