@@ -48,7 +48,8 @@
                                             AgeToolTip="{Binding PublishedAt}" IsReply="{Binding IsReply}"
                                             LikeCount="{Binding LikeCount}" IsLikedByMe="{Binding IsLikedByMe}"
                                             LikesToolTip="{Binding LikesToolTip}" LikeCommand="{Binding ToggleLike}"
-                                            LikeCommandParameter="{Binding}">
+                                            LikeCommandParameter="{Binding}"
+                                            EditCommand="{Binding Edit}" EditCommandParameter="{Binding}" EditToolTip="Edit your comment">
                                 <c:MarkdownView Markdown="{Binding Content}" Images="{Binding Images}" LinkCommand="{Binding OpenLink}"
                                                 Mentions="{Binding Mentions}" MentionCommand="{Binding OpenMention}"
                                                 MentionBrowserCommand="{Binding OpenMentionInBrowser}" />
@@ -445,7 +446,12 @@
                     <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.6}">
                         <!-- What it is about, rendered as Markdown (images through DescriptionImages, links through OpenLinkCommand);
                              a long one is folded, so the checks can be seen without scrolling. -->
-                        <Panel AutomationProperties.Name="Description">
+                        <Grid AutomationProperties.Name="Description" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                            <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Top" Command="{Binding Comments.Editing.DescriptionAction.Command}"
+                                    IsVisible="{Binding Comments.Editing.DescriptionAction.CanRun}"
+                                    ToolTip.Tip="Edit the description" AutomationProperties.Name="Edit the description">
+                                <c:GlyphIcon Data="{StaticResource Icon.Draft}" />
+                            </Button>
                             <c:FoldedContent CutHeight="{StaticResource Size.Folded}" Spacing="{StaticResource Space.1}" IsOpen="{Binding Top.IsDescriptionOpen}"
                                              IsVisible="{Binding Selected.HasDescription, FallbackValue=False}">
                                 <c:MarkdownView Markdown="{Binding Selected.Description}"
@@ -456,8 +462,8 @@
                                                 MentionBrowserCommand="{Binding OpenMentionInBrowserCommand}" />
                             </c:FoldedContent>
                             <TextBlock Classes="small muted" Text="No description."
-                                       IsVisible="{Binding !Selected.HasDescription, FallbackValue=True}" />
-                        </Panel>
+                                       VerticalAlignment="Center" IsVisible="{Binding !Selected.HasDescription, FallbackValue=True}" />
+                        </Grid>
 
                         <!-- Beside each other where both have room, else the checks first. -->
                         <c:SectionPair>

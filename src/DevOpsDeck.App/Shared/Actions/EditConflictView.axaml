@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:a="using:DevOpsDeck.App.Shared.Actions"
+             x:Class="DevOpsDeck.App.Shared.Actions.EditConflictView"
+             x:DataType="a:DialogEdit">
+    <!-- The text there was changed while it was edited here: both texts are in view, and the person decides which one goes on. -->
+    <StackPanel Spacing="{StaticResource Space.2}">
+        <c:AttentionBox Status="Waiting" Title="The text was changed meanwhile" Detail="{Binding Conflict.Detail, FallbackValue={x:Null}}" />
+        <TextBlock Classes="small title" Text="What it says there now" />
+        <Border Background="{DynamicResource Surface.App}"
+                BorderBrush="{DynamicResource Border.Subtle}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Medium}"
+                Padding="{StaticResource Inset.3}">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" MaxHeight="{StaticResource Size.DialogDetails.Max}">
+                <SelectableTextBlock Name="Theirs" Text="{Binding TheirText}" TextWrapping="Wrap" AutomationProperties.Name="What it says there now" />
+            </ScrollViewer>
+        </Border>
+        <WrapPanel Name="Choices" ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+            <Button Name="UseTheirs" Content="Use theirs" Command="{Binding UseTheirsCommand}"
+                    ToolTip.Tip="Puts their text in the box in place of yours; Ctrl+Z brings yours back. Nothing is saved." />
+            <Button Name="ReplaceTheirs" Content="Replace theirs with mine" Command="{Binding ReplaceTheirsCommand}"
+                    ToolTip.Tip="Keeps your text in the box, without anything of theirs. Nothing is saved until you press Save, which then takes their text away." />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

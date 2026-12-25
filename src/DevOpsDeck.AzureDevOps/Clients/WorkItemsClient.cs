@@ -210,7 +210,49 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
             cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The query of a new comment: <c>format=markdown</c> (required by Add Work Item Comment 7.2-preview.4).</summary>
+    /// <summary>The path of one comment, where it is read and changed.</summary>
+    public static string CommentPath(string project, int id, int commentId) =>
+        $"{CommentsPath(project, id)}/{commentId.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>One comment as it is now, with its text and format (Comments - Get Comment).</summary>
+    public Task<WorkItemComment> GetCommentAsync(string project, int id, int commentId, CancellationToken cancellationToken = default) =>
+        _http.GetAsync(
+            CommentPath(project, id, commentId),
+            AdoJsonContext.Default.WorkItemComment,
+            apiVersion: CommentsApiVersion,
+            cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Changes a comment's text (Comments - Update Work Item Comment: <c>PATCH …/comments/{commentId}?format=markdown</c>, body
+    /// <see cref="CommentBody"/>). The format is the one sent, so only for a comment that is Markdown already. Takes no
+    /// version, so the caller reads the comment last, right before this one request: its project is checked before that read
+    /// (<see cref="CheckProjectAsync"/>). Never sent twice, not even after a 429. Gives the comment as Azure DevOps has it then.
+    /// </summary>
+    public Task<WorkItemComment> UpdateCommentAsync(string project, CheckedWorkItem item, int commentId, string text, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        return _http.PatchOverReadAsync(
+            CommentPath(project, item.Id, commentId),
+            CommentBody(text),
+            AdoJsonContext.Default.WorkItemCommentCreate,
+            AdoJsonContext.Default.WorkItemComment,
+            AddCommentQuery,
+            CommentsApiVersion,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// The check that work item <paramref name="id"/> is in the connected project, for a write that has a read of its own between the check
+    /// and the send. Throws as the writes do, with <see cref="AdoApiException.NothingWasSent"/>.
+    /// </summary>
+    public async Task<CheckedWorkItem> CheckProjectAsync(int id, CancellationToken cancellationToken = default)
+    {
+        await EnsureOwnProjectAsync(id, cancellationToken).ConfigureAwait(false);
+        return new CheckedWorkItem(id);
+    }
+
+    /// <summary>The query of a new or changed comment: <c>format=markdown</c> (required by Add Work Item Comment 7.2-preview.4).</summary>
     public static AdoQuery AddCommentQuery => new() { { "format", "markdown" } };
 
     /// <summary>The body of a new comment: <c>{ "text": "…" }</c>.</summary>
@@ -518,4 +560,12 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
         ArgumentNullException.ThrowIfNull(value);
         return new StringBuilder("'").Append(value.Replace("'", "''", StringComparison.Ordinal)).Append('\'').ToString();
     }
+}
+
+/// <summary>A work item that was found to be in the connected project (<see cref="WorkItemsClient.CheckProjectAsync"/>): only that check makes one.</summary>
+public sealed class CheckedWorkItem
+{
+    internal CheckedWorkItem(int id) => Id = id;
+
+    public int Id { get; }
 }

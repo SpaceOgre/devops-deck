@@ -132,6 +132,17 @@ public static class WorkItemsFeature
             yield return new PaletteCommand(action.Title, () => detail.StartAction(action.Name)) { Detail = name, Shortcut = action.Shortcut }.For(action, detail.CanStart(action.Name));
         }
 
+        foreach (var comment in detail.Comments.Where(c => c.Edit?.CanExecute(c) == true))
+        {
+            var action = WorkItemCommentEditing.ActionPrefix + comment.Id.ToString(CultureInfo.InvariantCulture);
+            yield return new PaletteCommand($"Work item: edit your comment from {comment.AgeToolTip}…", () => detail.StartAction(action))
+            {
+                Detail = name,
+                IconKey = WorkItemActions.Edit.Icon,
+                Keywords = "change text",
+            };
+        }
+
         // Its sections, as keys 1 and 2 show them.
         foreach (var tab in WorkItemTabs.All)
         {

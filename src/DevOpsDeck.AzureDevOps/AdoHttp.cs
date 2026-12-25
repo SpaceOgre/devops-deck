@@ -440,6 +440,35 @@ public sealed class AdoHttp
     }
 
     /// <summary>
+    /// A PATCH that is sent once and never again, whatever the answer: it replaces what was read right before (a comment's text),
+    /// and after the wait of a 429 that read is old. Nor does it go to where a redirect points.
+    /// </summary>
+    public async Task<TResult> PatchOverReadAsync<TBody, TResult>(
+        string path,
+        TBody body,
+        JsonTypeInfo<TBody> bodyType,
+        JsonTypeInfo<TResult> resultType,
+        AdoQuery? query = null,
+        string? apiVersion = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(resultType);
+        var response = await SendAsync(
+            HttpMethod.Patch,
+            path,
+            query,
+            apiVersion,
+            JsonBody(body, bodyType, JsonMediaType),
+            (message, requestPath, ct) => ReadAsync(message, resultType, requestPath, ct),
+            JsonMediaType,
+            cancellationToken,
+            retryUnavailable: false,
+            followRedirects: false,
+            retryThrottled: false).ConfigureAwait(false);
+        return response.Value!;
+    }
+
+    /// <summary>
     /// POSTs a file's bytes (<c>application/octet-stream</c>), as <see cref="PostOnceAsync"/>: never sent again after a 503,
     /// nor to where a redirect points, which can be another host.
     /// </summary>

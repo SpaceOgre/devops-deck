@@ -104,6 +104,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             Panes,
             () => CurrentPage as IPanePage,
             [.. registry.ItemKinds.Select(k => k.Keys).OfType<KeyKind>()]);
+        services.Actions.Editing.Watch(() => (CurrentPage, SidePane.ActiveTab, SidePane.Main.Tab), () => Palette.IsOpen || services.IsDialogOpen);
         SidePane.TabClosed += (_, tab) => _recent.Closed(tab);
         SidePane.Main.PageTitle = () => CurrentPageKey is { } key ? registry.FindPage(key)?.Title : null;
         SidePane.Main.ListPageOf = new ItemListPages(this, registry, _open.Find).Find;

@@ -20,6 +20,11 @@ namespace DevOpsDeck.App.Shared.Design.Controls;
 /// <c>:liked</c>: the <c>Surface.Selected</c> fill under <c>Text.Primary</c>, not colour alone), and
 /// <see cref="LikesToolTip"/> names who liked it. Without a command (work item comments) there is no thumb.
 /// </para>
+/// <para>
+/// Edit: with an <see cref="EditCommand"/> (pseudo-class <c>:editable</c>) a pencil shows before the thumb, hidden in the same way until the comment is
+/// hovered or holds the focus. With <see cref="IsEditOff"/> (<c>:edit-off</c>) it looks off and <see cref="EditToolTip"/> says why; it still
+/// takes the focus and a press, which the command answers with the reason, so the keyboard and a screen reader get it too.
+/// </para>
 /// </summary>
 public class CommentBlock : ContentControl
 {
@@ -52,6 +57,56 @@ public class CommentBlock : ContentControl
 
     public static readonly StyledProperty<object?> LikeCommandParameterProperty =
         AvaloniaProperty.Register<CommentBlock, object?>(nameof(LikeCommandParameter));
+
+    public static readonly StyledProperty<ICommand?> EditCommandProperty =
+        AvaloniaProperty.Register<CommentBlock, ICommand?>(nameof(EditCommand));
+
+    public static readonly StyledProperty<object?> EditCommandParameterProperty =
+        AvaloniaProperty.Register<CommentBlock, object?>(nameof(EditCommandParameter));
+
+    public static readonly StyledProperty<string?> EditToolTipProperty =
+        AvaloniaProperty.Register<CommentBlock, string?>(nameof(EditToolTip));
+
+    public static readonly StyledProperty<bool> IsEditOffProperty =
+        AvaloniaProperty.Register<CommentBlock, bool>(nameof(IsEditOff));
+
+    public static readonly StyledProperty<string?> EditNameProperty =
+        AvaloniaProperty.Register<CommentBlock, string?>(nameof(EditName));
+
+    /// <summary>It cannot be edited here.</summary>
+    public bool IsEditOff
+    {
+        get => GetValue(IsEditOffProperty);
+        set => SetValue(IsEditOffProperty, value);
+    }
+
+    /// <summary>The pencil's name for a screen reader: what it is, and why it is off.</summary>
+    public string? EditName
+    {
+        get => GetValue(EditNameProperty);
+        private set => SetValue(EditNameProperty, value);
+    }
+
+    /// <summary>Edits it (a click on the pencil); null: no pencil.</summary>
+    public ICommand? EditCommand
+    {
+        get => GetValue(EditCommandProperty);
+        set => SetValue(EditCommandProperty, value);
+    }
+
+    /// <summary>The command's parameter (the comment's row).</summary>
+    public object? EditCommandParameter
+    {
+        get => GetValue(EditCommandParameterProperty);
+        set => SetValue(EditCommandParameterProperty, value);
+    }
+
+    /// <summary>The pencil's tooltip: what it does, or why it is off.</summary>
+    public string? EditToolTip
+    {
+        get => GetValue(EditToolTipProperty);
+        set => SetValue(EditToolTipProperty, value);
+    }
 
     /// <summary>How many people liked it.</summary>
     public int LikeCount
@@ -141,6 +196,15 @@ public class CommentBlock : ContentControl
         else if (change.Property == LikeCommandProperty)
         {
             PseudoClasses.Set(":likable", change.GetNewValue<ICommand?>() is not null);
+        }
+        else if (change.Property == EditCommandProperty)
+        {
+            PseudoClasses.Set(":editable", change.GetNewValue<ICommand?>() is not null);
+        }
+        else if (change.Property == IsEditOffProperty || change.Property == EditToolTipProperty)
+        {
+            PseudoClasses.Set(":edit-off", IsEditOff);
+            EditName = IsEditOff ? $"Edit your comment: {EditToolTip}" : EditToolTip;
         }
     }
 }

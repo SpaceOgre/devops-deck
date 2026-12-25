@@ -90,6 +90,7 @@
     "DetailPiecesLayoutTests",
     "DiffFindKeysTests",
     "DraftsWindowTests",
+    "EditTextWindowTests",
     "EmojiTests",
     "FileIconTests",
     "FocusReturnTests",

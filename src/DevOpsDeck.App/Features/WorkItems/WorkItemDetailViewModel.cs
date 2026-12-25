@@ -76,6 +76,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             item => OwnProject(item, () => MoveWorkItemToSprint.Check(item, Backlog, MoveTargets)),
             item => Task.FromResult<ActionRequest?>(OpenMovePicker(item)));
         Editing = new WorkItemEditing(this, lists, actions, launcher);
+        CommentEditing = new WorkItemCommentEditing(this, lists, actions, _mentions);
         EditAction = _bound.Add(WorkItemActions.Edit, item => OwnProject(item, Editing.Check), _ => Editing.RunAsync(Selected!));
         _rows = rows;
         TagEditing = new TagEditor(actions, () => _lists.Connection);
@@ -242,6 +243,9 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     /// <summary>N: a new comment (shows the Discussion tab, then the dialog).</summary>
     public BoundAction NewCommentAction { get; }
 
+    /// <summary>Edit of the person's own comments.</summary>
+    public WorkItemCommentEditing CommentEditing { get; }
+
     /// <summary>
     /// A link in a text clicked (<see cref="Shared.Design.Controls.MarkdownView"/> passes its <see cref="Uri"/>): a work item or
     /// pull request page of the connected organisation and project opens beside, any other http(s) address in the browser.
@@ -394,6 +398,11 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         {
             SendToClaude();
             return Services?.Claude?.IsOpen == true;
+        }
+
+        if (CommentEditing.StartAction(name) is { } edited)
+        {
+            return edited;
         }
 
         if (TagEditing.StartAction(name, query => HasSelection && TagEditing.Open(query)) is { } tagged)
@@ -997,13 +1006,14 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         Discussion.Start(ct => LoadWorkItemDiscussion.RunAsync(connection, id, ct, project), discussion =>
         {
             data.Discussion = discussion;
+            CommentEditing.Read(id, discussion);
             ShowPaneData(row, keepCursor: true);
             StartMentions(row, data);
         }, "Could not load the discussion");
     }
 
     /// <summary>After a comment was sent: the discussion of <paramref name="row"/> is read again (the list refreshes too).</summary>
-    private Action ReloadDiscussionOf(WorkItemRowViewModel row) => () =>
+    internal Action ReloadDiscussionOf(WorkItemRowViewModel row) => () =>
     {
         _lists.RefreshNow();
         if (row.PaneData is { } data && ReferenceEquals(row, Selected))
@@ -1080,7 +1090,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     // What the texts can mention now: the parent, the children, what the running lists hold, the work items read by id;
     // and the people the item carries, the signed-in user and the people read by id.
-    private void ShowMentions(WorkItemRowViewModel? row)
+    internal void ShowMentions(WorkItemRowViewModel? row)
     {
         if (!ReferenceEquals(row, Selected))
         {
@@ -1139,24 +1149,12 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     private void ShowDiscussion(WorkItemRowViewModel? row, WorkItemDiscussion? discussion)
     {
-        var now = Services?.Time.GetUtcNow() ?? DateTimeOffset.UtcNow;
-        KeyedListDiffer.ApplyRows(
-            Comments,
-            discussion?.Comments ?? [],
-            c => c.Id,
-            c => c.Id,
-            id => new WorkItemCommentRow(id),
-            (r, c) => r.Update(c, now));
+        CommentEditing.ShowRows(discussion?.Comments ?? [], Services?.Time.GetUtcNow() ?? DateTimeOffset.UtcNow);
         var culture = System.Globalization.CultureInfo.InvariantCulture;
         DiscussionCount = discussion is { Total: > 0 } ? discussion.Total.ToString(culture) : string.Empty;
         DiscussionCountDescription = discussion is null
             ? null
-            : discussion.Total switch
-            {
-                0 => "No comments",
-                1 => "1 comment",
-                var n => $"{n.ToString(culture)} comments",
-            };
+            : discussion.Total switch { 0 => "No comments", 1 => "1 comment", var n => $"{n.ToString(culture)} comments" };
         HasNoComments = discussion is { Comments.Count: 0 } && row is not null;
         MoreComments = discussion is { NotShown: > 0 } more
             ? $"{more.NotShown.ToString(culture)} older {(more.NotShown == 1 ? "comment" : "comments")}: open the work item in the browser to read {(more.NotShown == 1 ? "it" : "them")}."

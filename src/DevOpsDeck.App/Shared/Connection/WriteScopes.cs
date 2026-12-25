@@ -58,11 +58,12 @@ public static class WriteScopes
         yield return ("create-git-tag-message", new(TokenScopes.TagMessages, "you created a tag with a message", Reads401AsRefused: true));
         yield return ("Re-queue a check", new(code, "you re-queued a check"));
         yield return ("Make a check optional", new(code, "you made a check optional"));
+        yield return ("edit-description", new(code, "you edited a pull request's description"));
         yield return ("make-priority", new(code, "you changed a merge queue priority"));
         yield return ("remove-priority", new(code, "you changed a merge queue priority"));
 
         // Comments, their likes and a thread's status: "Pull request threads (read & write)" allows these too.
-        foreach (var comment in new[] { "new-comment", "comment-on-line", "reply", "publish-drafts", "like-comment", "remove-like", "resolve-thread", "reactivate-thread" })
+        foreach (var comment in new[] { "new-comment", "comment-on-line", "reply", "edit-comment", "publish-drafts", "like-comment", "remove-like", "resolve-thread", "reactivate-thread" })
         {
             yield return (comment, new(code, "you commented", ProvesOnSuccess: false));
         }
@@ -93,6 +94,7 @@ public static class WriteScopes
         yield return ("assign-to-me", new(work, "you assigned a work item"));
         yield return ("restore-assignee", new(work, "you assigned a work item"));
         yield return ("work-item-comment", new(work, "you commented on a work item"));
+        yield return ("edit-work-item-comment", new(work, "you edited a comment on a work item"));
         yield return ("create-story", new(work, "you created a work item"));
         yield return ("edit-work-item", new(work, "you edited a work item"));
         yield return ("move-to-sprint", new(work, "you moved a work item"));

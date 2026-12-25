@@ -82,6 +82,7 @@ public partial class MainWindow : Window
         KeyRepeat.Attach(this);
         // F5, wherever the focus is (a text box too, whose text stays); a held F5 refreshes once, its repeats ignored. On
         // the way back up, handled or not, so KeyRepeat has seen this key-down whatever order the window's handlers run in.
+        AddHandler(TextInputEvent, (_, _) => _shell?.Services.Actions.Editing.TypedInWindow(), RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(KeyDownEvent, OnRefreshKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
 
         AddHandler(GotFocusEvent, (_, e) => _railFocus = RailKey(e.Source as Visual), RoutingStrategies.Bubble, handledEventsToo: true);

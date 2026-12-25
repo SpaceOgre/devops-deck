@@ -515,6 +515,9 @@ public sealed record ActionComment(
     /// <summary>Lets the dialog keep the message on this computer ("Save as draft"); null: it can only be sent.</summary>
     public MessageDraft? Draft { get; init; }
 
+    /// <summary>The text in Azure DevOps the message changes, which the dialog begins with (<see cref="MessageEdit.Request"/>); null: a new one.</summary>
+    public MessageEdit? Edit { get; init; }
+
     /// <summary>Whether <paramref name="text"/> can be sent: anything, unless <see cref="IsRequired"/>.</summary>
     public bool Accepts(string? text) => !IsRequired || !string.IsNullOrWhiteSpace(text);
 }

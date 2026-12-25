@@ -200,23 +200,23 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
 
     protected override async Task<Read> ReadAsync(CancellationToken cancellationToken)
     {
-        return Newest(Held()) is var (row, at)
-            ? new Read(row, null, at)
+        return Newest(Held()) is var (held, at)
+            ? new Read(held.Row, null, at, held.Read)
             : await ReadByIdAsync(cancellationToken);
     }
 
     protected override DateTimeOffset? ShownListReadAt => Held().Where(h => h.Shown).Max(h => h.At);
 
     // The rows of the running lists that hold it, each with its own list's time.
-    private List<(PullRequestSnapshot Row, DateTimeOffset? At, bool Shown)> Held()
+    private List<((PullRequestSnapshot Row, long Read) Row, DateTimeOffset? At, bool Shown)> Held()
     {
-        var held = new List<(PullRequestSnapshot, DateTimeOffset?, bool)>();
+        var held = new List<((PullRequestSnapshot, long), DateTimeOffset?, bool)>();
         foreach (var list in RunningPullRequests.Of(Connection).Where(list => !list.IsAbandoned))
         {
             // Not one whose details the list kept from an earlier read: the tab then reads its own.
             if (list.Find(Id) is { DetailsReadAt: null } snapshot && MayTakeFrom(list.Source, list.Source.LastUpdated))
             {
-                held.Add((snapshot, list.Source.LastUpdated, list.Source.IsInFront));
+                held.Add(((snapshot, list.Marks.Applied), list.Source.LastUpdated, list.Source.IsInFront));
             }
         }
 
@@ -246,7 +246,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
         var details = written is null
             ? await LoadPullRequests.ByIdAsync(Connection, Id, cancellationToken)
             : (await written.WaitAsync(cancellationToken)).Details;
-        return new Read(details.Snapshot, details.Threads, Now);
+        return new Read(details.Snapshot, details.Threads, Now, details.Read);
     }
 
     protected override void Apply(Read data)
@@ -263,8 +263,12 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
             if (data.Threads is not null)
             {
                 // Read by id with its details: the pane loads neither again.
-                row.ApplyDetails(data.Snapshot, now);
+                row.ApplyDetails(data.Snapshot, now, data.Number);
                 row.Threads = data.Threads;
+            }
+            else
+            {
+                row.ShowListed(data.Snapshot, data.Number);
             }
 
             _row = row;
@@ -282,7 +286,11 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
             row.RecordFetch(data.FetchedAt);
             if (data.Threads is not null)
             {
-                row.ApplyDetails(data.Snapshot, now);
+                row.ApplyDetails(data.Snapshot, now, data.Number);
+            }
+            else
+            {
+                row.ShowListed(data.Snapshot, data.Number);
             }
 
             if (_polling)
@@ -325,5 +333,6 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     /// <param name="Snapshot">The pull request.</param>
     /// <param name="Threads">Its threads as the pane shows them; null when it came from a list.</param>
     /// <param name="FetchedAt">When the source fetched this item.</param>
-    public sealed record Read(PullRequestSnapshot Snapshot, IReadOnlyList<PullRequestThread>? Threads, DateTimeOffset? FetchedAt = null);
+    /// <param name="Number">Which read it is, by id or of that list (<see cref="Shared.Sync.ReadMarks"/>).</param>
+    public sealed record Read(PullRequestSnapshot Snapshot, IReadOnlyList<PullRequestThread>? Threads, DateTimeOffset? FetchedAt = null, long Number = 0);
 }

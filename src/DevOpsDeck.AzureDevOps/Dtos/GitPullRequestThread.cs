@@ -130,6 +130,10 @@ public sealed record CommentPosition(int Line, int Offset);
 /// <param name="CommentType">1: text.</param>
 public sealed record CommentCreate(int ParentCommentId, string Content, int CommentType);
 
+/// <summary>The body of <c>PATCH …/threads/{threadId}/comments/{commentId}</c>: only the text changes.</summary>
+/// <param name="Content">The whole new text, Markdown.</param>
+public sealed record CommentUpdate(string Content);
+
 /// <summary>
 /// The body of <c>POST …/threads</c>: a new thread with one comment and a status (1: active), on the pull request itself
 /// (no contexts) or on lines of a file (<see cref="ThreadContext"/> and <see cref="PullRequestThreadContext"/>).

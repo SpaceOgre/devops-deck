@@ -3,6 +3,7 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Tags;
 using DevOpsDeck.App.Shell;
@@ -219,6 +220,27 @@ public static class PullRequestsFeature
                     ? new PaletteCommand($"Pull request: remove your like from {comment.Author}'s {which}", () => detail.Comments.StartLike(threadId, commentId, like: false)) { Detail = "comment", IconKey = PullRequestActions.RemoveLike.Icon }
                     : new PaletteCommand($"Pull request: like {comment.Author}'s {which}", () => detail.Comments.StartLike(threadId, commentId, like: true)) { Detail = "comment", IconKey = PullRequestActions.Like.Icon };
             }
+        }
+
+        // Edit, one entry per own comment of the selected thread, and the description's.
+        if (detail.Comments.SelectedThread?.Thread is { } own)
+        {
+            foreach (var comment in own.Comments.Where(detail.Comments.Editing.CanEdit))
+            {
+                var name = $"{PullRequestActions.EditComment.Name}:{own.Id.ToString(CultureInfo.InvariantCulture)}:{comment.Id.ToString(CultureInfo.InvariantCulture)}";
+                yield return new PaletteCommand($"Pull request: edit your {(comment.Id == own.Comments[0].Id ? "comment" : "reply")} in {own.Name}…", () => detail.StartAction(name))
+                {
+                    Detail = TimeText.Age(comment.PublishedAt, DateTimeOffset.UtcNow),
+                    IconKey = PullRequestActions.EditComment.Icon,
+                    Keywords = "change text",
+                };
+            }
+        }
+
+        if (detail.Comments.Editing.DescriptionAction.CanRun)
+        {
+            var edit = PullRequestActions.EditDescription;
+            yield return new PaletteCommand(edit.Title, () => detail.StartAction(edit.Name)) { Detail = "selected", IconKey = edit.Icon, Keywords = "change text" };
         }
 
         if (detail.ShowsCommentKeys)

@@ -1,0 +1,14 @@
+{
+  "id": 2,
+  "parentCommentId": 1,
+  "commentType": "text",
+  "author": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "displayName": "Alex Example",
+    "uniqueName": "alex.example@example.test"
+  },
+  "content": "The load test runs after !4817 is in, since both touch the export host. Numbers go on #4199 when they are ready.\n\nRelease notes: <code>fabrikam-load-runner</code> 2.4.0 → 3.0.0: no releases in this range; see [Releases](https://example.com/fabrikam-load-runner/releases).",
+  "publishedDate": "2026-12-14T08:40:00Z",
+  "isDeleted": false
+}

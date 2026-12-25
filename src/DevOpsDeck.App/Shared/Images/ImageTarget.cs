@@ -10,14 +10,16 @@ public sealed class ImageTarget
     private readonly bool _isNameInAddress;
     private readonly Func<string, string, WriteRequest> _request;
     private readonly Func<string, ReadOnlyMemory<byte>, CancellationToken, Task<string?>> _upload;
+    private readonly Func<string, int> _addressLength;
 
     private ImageTarget(
-        string place, bool isNameInAddress, Func<string, string, WriteRequest> request, Func<string, ReadOnlyMemory<byte>, CancellationToken, Task<string?>> upload)
+        string place, bool isNameInAddress, Func<string, string, WriteRequest> request, Func<string, ReadOnlyMemory<byte>, CancellationToken, Task<string?>> upload, Func<string, int> addressLength)
     {
         Place = place;
         _isNameInAddress = isNameInAddress;
         _request = request;
         _upload = upload;
+        _addressLength = addressLength;
     }
 
     /// <summary>What they are uploaded for, in words: <c>User Story 4101</c>.</summary>
@@ -33,7 +35,8 @@ public sealed class ImageTarget
             (file, size) => new WriteRequest(
                 "POST", connection.Http.BuildUri(WorkItemsClient.AttachmentsPath(connection.Project), WorkItemsClient.AttachmentQuery(file)), Bytes(file, size), "application/octet-stream"),
             async (file, content, ct) =>
-                AttachmentAddress.OfWorkItem(connection.Organization, (await connection.WorkItems.UploadAttachmentAsync(connection.Project, id, file, content, ct)).Url, file)?.AbsoluteUri);
+                AttachmentAddress.OfWorkItem(connection.Organization, (await connection.WorkItems.UploadAttachmentAsync(connection.Project, id, file, content, ct)).Url, file)?.AbsoluteUri,
+            file => LengthOf(connection.Http.BuildUri($"{WorkItemsClient.AttachmentsPath(LongestOf(connection.Project))}/{Guid.Empty:D}")) + "?fileName=".Length + Uri.EscapeDataString(file).Length);
     }
 
     /// <summary>For a comment of a pull request: on it, on a line, or a reply.</summary>
@@ -47,7 +50,8 @@ public sealed class ImageTarget
                 "POST", connection.Http.BuildUri(GitClient.AttachmentPath(connection.Project, repositoryId, id, file)), Bytes(file, size), "application/octet-stream"),
             async (file, content, ct) =>
                 AttachmentAddress.OfPullRequest(
-                    connection.Organization, (await connection.Git.UploadAttachmentAsync(connection.Project, repositoryId, id, file, content, ct)).Url, repositoryId, id, file)?.AbsoluteUri);
+                    connection.Organization, (await connection.Git.UploadAttachmentAsync(connection.Project, repositoryId, id, file, content, ct)).Url, repositoryId, id, file)?.AbsoluteUri,
+            file => LengthOf(connection.Http.BuildUri(GitClient.AttachmentPath(LongestOf(connection.Project), repositoryId, id, file))));
     }
 
     /// <summary>For a page of a wiki: a file of its repository, on the branch the page is saved to.</summary>
@@ -69,7 +73,8 @@ public sealed class ImageTarget
                 AttachmentAddress.OfWiki((await connection.Wikis.UploadAttachmentAsync(connection.Project, wikiId, branch, file, content, ct)).Path, mappedPath, file) is { } path
                 && await IsWholeAsync(connection, repositoryId, mappedPath, branch, path, content, ct)
                     ? path
-                    : null);
+                    : null,
+            file => mappedPath.TrimEnd('/').Length + "/.attachments/".Length + file.Length);
     }
 
     // How the service wants the bytes is not documented, so what it kept is read once: a page never shows a picture that is none.
@@ -107,6 +112,17 @@ public sealed class ImageTarget
 
     /// <summary>Uploads it once; null when the answer holds no address the text may name.</summary>
     public Task<string?> UploadAsync(string fileName, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) => _upload(fileName, content, cancellationToken);
+
+    /// <summary>
+    /// How many characters the address of <paramref name="fileName"/> will have, for a text with a limit: known before the upload,
+    /// as the text is checked before anything is sent.
+    /// </summary>
+    public int AddressLength(string fileName) => _addressLength(fileName);
+
+    // An answer's address has the project by its name or by its id.
+    private static string LongestOf(string project) => Uri.EscapeDataString(project).Length >= 36 ? project : Guid.Empty.ToString("D");
+
+    private static int LengthOf(Uri address) => address.GetLeftPart(UriPartial.Path).Length;
 
     private static string Bytes(string file, string size) => $"(the image {file}, {size})";
 }

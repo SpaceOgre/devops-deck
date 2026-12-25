@@ -32,15 +32,19 @@ public sealed partial class AbandonedPullRequestLists : ConnectionList<PullReque
     }
 
     protected override Task<PullRequestList> LoadAsync(CancellationToken cancellationToken) =>
-        LoadPullRequests.AbandonedAsync(Connection, WholeProject, Now, _defaults, cancellationToken);
+        Marks.Wrap(ct => LoadPullRequests.AbandonedAsync(Connection, WholeProject, Now, _defaults, ct))(cancellationToken);
+
+    /// <summary>Which read the rows show.</summary>
+    internal ReadMarks Marks { get; } = new();
 
     protected override void Apply(PullRequestList value)
     {
         ArgumentNullException.ThrowIfNull(value);
+        Marks.OnApplied();
         // The 30-day cut again here, not only when read: a cached list shown after days away holds older ones.
         var now = Now;
         var from = now - LoadPullRequests.AbandonedWindow;
-        PullRequestRows.Apply(Rows, [.. value.Items.Where(pr => pr.ClosedAt is not { } closed || closed >= from)], now, Source.LastUpdated, Connection.ItemProject, keepOutdated: true);
+        PullRequestRows.Apply(Rows, [.. value.Items.Where(pr => pr.ClosedAt is not { } closed || closed >= from)], now, Source.LastUpdated, Connection.ItemProject, Marks.Applied, keepOutdated: true);
         MayHaveMore = value.MayHaveMore;
         IsApplied = true;
         RowsChanged?.Invoke(this, EventArgs.Empty);

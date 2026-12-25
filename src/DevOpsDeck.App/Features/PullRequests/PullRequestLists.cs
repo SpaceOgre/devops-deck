@@ -40,7 +40,7 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
             new SyncSourceOptions(LoadPullRequests.CreatedByMeKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.PullRequests },
             connection.CacheKey,
             PullRequestsJsonContext.Default.PullRequestList,
-            ct => LoadPullRequests.CreatedByMeAsync(connection, defaults, notificationOnly: false, ct, _details),
+            CreatedMarks.Wrap(ct => LoadPullRequests.CreatedByMeAsync(connection, defaults, notificationOnly: false, ct, _details)),
             () => connection.Http.LastRateLimit,
             ct => LoadPullRequests.CreatedByMeAsync(connection, null, notificationOnly: true, ct),
             connection.Pace);
@@ -48,23 +48,25 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
             new SyncSourceOptions(LoadPullRequests.ReviewingKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.PullRequests },
             connection.CacheKey,
             PullRequestsJsonContext.Default.PullRequestList,
-            ct => LoadPullRequests.ReviewingAsync(connection, defaults, ct),
+            ReviewingMarks.Wrap(ct => LoadPullRequests.ReviewingAsync(connection, defaults, ct)),
             () => connection.Http.LastRateLimit,
             ct => LoadPullRequests.ReviewingAsync(connection, null, notificationOnly: true, ct),
             connection.Pace);
         CreatedSource.ValueChanged += (_, list) =>
         {
+            CreatedMarks.OnApplied();
             var items = _createdWritten.Over(list.Items);
-            PullRequestRows.Apply(CreatedByMe, items, _time.GetUtcNow(), CreatedSource.LastUpdated, connection.ItemProject, keepOutdated: true);
+            PullRequestRows.Apply(CreatedByMe, items, _time.GetUtcNow(), CreatedSource.LastUpdated, connection.ItemProject, CreatedMarks.Applied, keepOutdated: true);
             PullRequestSightings.Report(connection, items, CreatedSource.LastUpdated);
             LetGoPullRequests.Read(connection, nameof(CreatedSource), items);
             RowsChanged?.Invoke(this, EventArgs.Empty);
         };
         ReviewingSource.ValueChanged += (_, list) =>
         {
+            ReviewingMarks.OnApplied();
             var items = _reviewingWritten.Over(list.Items);
-            PullRequestRows.Apply(NeedsMyReview, [.. items.Where(p => p.Group == PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, connection.ItemProject, keepOutdated: true);
-            PullRequestRows.Apply(Other, [.. items.Where(p => p.Group != PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, connection.ItemProject, keepOutdated: true);
+            PullRequestRows.Apply(NeedsMyReview, [.. items.Where(p => p.Group == PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, connection.ItemProject, ReviewingMarks.Applied, keepOutdated: true);
+            PullRequestRows.Apply(Other, [.. items.Where(p => p.Group != PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, connection.ItemProject, ReviewingMarks.Applied, keepOutdated: true);
             PullRequestSightings.Report(connection, items, ReviewingSource.LastUpdated);
             LetGoPullRequests.Read(connection, nameof(ReviewingSource), items);
             RowsChanged?.Invoke(this, EventArgs.Empty);
@@ -85,6 +87,11 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
     public SyncSource<PullRequestList> CreatedSource { get; }
 
     public SyncSource<PullRequestList> ReviewingSource { get; }
+
+    /// <summary>Which read each list shows.</summary>
+    internal ReadMarks CreatedMarks { get; } = new();
+
+    internal ReadMarks ReviewingMarks { get; } = new();
 
     public IReadOnlyList<ISyncSource> Sources { get; }
 
@@ -157,7 +164,7 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
             // A list not read yet has no rows to stand among: its first read brings the pull request.
             if (source.LastUpdated is not null && (row?.Group == own || rows.Any(r => r.Id == id)))
             {
-                PullRequestRows.Put(rows, id, row?.Group == own ? row : null, Now, Connection.ItemProject);
+                PullRequestRows.Put(rows, id, row?.Group == own ? row : null, Now, Connection.ItemProject, read.Read);
                 changes = true;
             }
         }

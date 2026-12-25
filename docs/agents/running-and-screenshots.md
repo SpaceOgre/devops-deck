@@ -133,11 +133,11 @@ seldom touch the same line.
 
 - **A pull request (any pane that shows one)**: `approve`, `approve-suggestions`, `wait`, `reject`, `reset`,
   `autocomplete` (asking: `merge-strategy:squash|noFastForward|rebase|rebaseMerge`), `cancel-autocomplete`, `select-draft,publish`, `mark-draft`, `tab:overview|comments|files|commits` (or
-  `tab:1` to `tab:4`), `new-comment`, `reply`, `resolve-thread`, `reactivate-thread`, `expand-thread`, `reactivate` (an abandoned one),
+  `tab:1` to `tab:4`), `new-comment`, `reply`, `edit-comment[:<thread>:<comment>]`, `edit-description`, `resolve-thread`, `reactivate-thread`, `expand-thread`, `reactivate` (an abandoned one),
   `tags[:<text>]` (the tag picker, text typed), `add-tag:<tag>`, `remove-tag:<tag>`, `create-tag:<tag>`
   (its dialog).
 - **A work item**: `select-work-item,next-state`, `state:<name>`, `assign-to-me`, `tab:overview|discussion` (or `tab:1`,
-  `tab:2`), `new-comment` (the comment dialog) and `move-to-sprint` (the picker) or
+  `tab:2`), `new-comment` (the comment dialog), `edit-comment:<id>` and `move-to-sprint` (the picker) or
   `move-to-sprint:<sprint name|backlog>` (that move: at once with no open child, else its dialog); the four tag names
   of a pull request, the same; `edit` ([its names](edit-work-item.md#fixtures-and---action)).
 - **Sprints**: `view:sprints|backlog|plan` (the page's view, saved; the Plan view's names are listed under

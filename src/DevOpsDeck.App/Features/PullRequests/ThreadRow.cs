@@ -201,6 +201,10 @@ public sealed partial class EarlierRepliesRow(ICommand expand) : ThreadItem
 /// <param name="Mentions">What the mentions name.</param>
 /// <param name="OpenMention">Opens a clicked mention (beside).</param>
 /// <param name="OpenMentionInBrowser">Opens a Ctrl+clicked mention in the browser.</param>
+/// <param name="ToggleLike">Likes a comment, or removes the like.</param>
+/// <param name="Me">Who is signed in.</param>
+/// <param name="Edit">Edits a comment (its row).</param>
+/// <param name="CanEdit">Whether a comment can be edited.</param>
 public sealed record CommentRendering(
     IMarkdownImages? Images,
     ICommand OpenLink,
@@ -208,7 +212,9 @@ public sealed record CommentRendering(
     ICommand? OpenMention = null,
     ICommand? OpenMentionInBrowser = null,
     ICommand? ToggleLike = null,
-    Func<Guid?>? Me = null);
+    Func<Guid?>? Me = null,
+    ICommand? Edit = null,
+    Func<ThreadComment, bool>? CanEdit = null);
 
 /// <summary>One comment as the thread shows it: author, age and the text (Markdown). Updated in place.</summary>
 public sealed partial class ThreadCommentRow : ThreadItem
@@ -218,6 +224,7 @@ public sealed partial class ThreadCommentRow : ThreadItem
         ThreadId = threadId;
         ToggleLike = rendering?.ToggleLike;
         _me = rendering?.Me;
+        (_edit, _canEdit) = (rendering?.Edit, rendering?.CanEdit);
         ArgumentNullException.ThrowIfNull(comment);
         Images = rendering?.Images;
         OpenLink = rendering?.OpenLink;
@@ -236,6 +243,8 @@ public sealed partial class ThreadCommentRow : ThreadItem
     public override int Key => Id;
 
     private readonly Func<Guid?>? _me;
+    private readonly ICommand? _edit;
+    private readonly Func<ThreadComment, bool>? _canEdit;
 
     /// <summary>The comment as last shown: what Like and Remove like act on.</summary>
     public ThreadComment? Comment { get; private set; }
@@ -245,6 +254,10 @@ public sealed partial class ThreadCommentRow : ThreadItem
     /// where comments cannot be liked.
     /// </summary>
     public ICommand? ToggleLike { get; }
+
+    /// <summary>Edits it (the parameter is this row); null when it is not the signed-in person's, or nothing can be sent.</summary>
+    [ObservableProperty]
+    public partial ICommand? Edit { get; private set; }
 
     /// <summary>How many people liked it; 0 shows no thumb (until the comment is hovered or focused).</summary>
     [ObservableProperty]
@@ -305,6 +318,7 @@ public sealed partial class ThreadCommentRow : ThreadItem
         PublishedAt = comment.PublishedAt?.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture);
         Content = comment.Content;
         Comment = comment;
+        Edit = _canEdit?.Invoke(comment) == true ? _edit : null;
         var me = _me?.Invoke();
         LikeCount = comment.Likes.Count;
         IsLikedByMe = PullRequestRules.IsLikedBy(comment.Likes, me);

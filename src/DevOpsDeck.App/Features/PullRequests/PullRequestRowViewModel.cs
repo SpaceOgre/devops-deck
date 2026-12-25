@@ -2,10 +2,13 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Design.Diff;
+using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.People;
+using DevOpsDeck.App.Shared.Sync;
 
 namespace DevOpsDeck.App.Features.PullRequests;
 
@@ -27,7 +30,58 @@ public sealed partial class PullRequestRowViewModel(int id, Guid? project = null
     /// <summary>The full description, once loaded for the detail pane (the list's is cut at 400 characters).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Description))]
-    public partial string? FullDescription { get; set; }
+    public partial string? FullDescription { get; private set; }
+
+    // The numbers (ReadMarks) of the read or save the whole one is from and of the last list read shown, and what the last list
+    // read after the whole one said.
+    private long _fullSince;
+    private long _listedAt;
+    private string? _listed;
+
+    /// <summary>The whole description, read by id with the number <paramref name="read"/>; one from before what is shown changes nothing.</summary>
+    internal void ShowWhole(string description, long read)
+    {
+        if (read >= _fullSince)
+        {
+            (FullDescription, _fullSince) = (description, read);
+        }
+    }
+
+    /// <summary>
+    /// The description was saved here, from whichever row: it is shown until a list read that began later brings another one. A row that
+    /// was listed since the save may know better: it only lets go of an older whole one.
+    /// </summary>
+    internal void Hear(SavedDescription saved)
+    {
+        if (saved.At > _fullSince)
+        {
+            FullDescription = saved.At > _listedAt ? saved.Text : null;
+            (_fullSince, _listed) = (saved.At, null);
+        }
+    }
+
+    /// <summary>Forgets the whole description: it is read again when it is needed.</summary>
+    internal void ForgetWhole() => FullDescription = null;
+
+    /// <summary>
+    /// A list brought <paramref name="pr"/> with its read <paramref name="read"/> (<see cref="ReadMarks.Applied"/>). A description somebody
+    /// changed since takes the place of the whole one kept here; an older read, or the same words again, does not.
+    /// </summary>
+    internal void ShowListed(PullRequestSnapshot pr, long read)
+    {
+        _listedAt = Math.Max(_listedAt, read);
+        if (read <= _fullSince || pr.Description == _listed)
+        {
+            return;
+        }
+
+        _listed = pr.Description;
+        if (FullDescription is { } full
+            && !(pr.MayBeTruncated ? LineBreaks.Normalize(full).StartsWith(LineBreaks.Normalize(pr.Description), StringComparison.Ordinal) : LineBreaks.AreSame(full, pr.Description)))
+        {
+            FullDescription = null;
+        }
+    }
 
     [ObservableProperty]
     public partial string Title { get; private set; } = string.Empty;
@@ -381,14 +435,17 @@ public sealed partial class PullRequestRowViewModel(int id, Guid? project = null
         }
     }
 
-    /// <summary>Shows the details loaded for this row alone (when it was selected); kept until the list's next refresh.</summary>
-    public void ApplyDetails(PullRequestSnapshot detailed, DateTimeOffset now)
+    /// <summary>
+    /// Shows the details loaded for this row alone (when it was selected), by the read <paramref name="read"/>; kept until the list's
+    /// next refresh.
+    /// </summary>
+    internal void ApplyDetails(PullRequestSnapshot detailed, DateTimeOffset now, long read)
     {
         ArgumentNullException.ThrowIfNull(detailed);
         _detailsOnDemand = detailed.DetailsLoaded;
         DetailsOutdated = false;
         Show(detailed, now);
-        FullDescription = detailed.Description;
+        ShowWhole(detailed.Description, read);
     }
 
     Shared.Items.ItemRef IPaneSubject.Ref => PullRequestItemTab.RefOf(Id, project);

@@ -19,6 +19,7 @@ public class WorkItemProjectCheckTests
         {
             c => c.UpdateAsync(7, WorkItemsClient.StatePatch(1, "Closed")),
             c => c.AddCommentAsync("Sample Project", 7, "Hello"),
+            async c => await c.UpdateCommentAsync("Sample Project", await c.CheckProjectAsync(7), 3, "Hello"),
         })
         {
             var ado = new TestAdo();

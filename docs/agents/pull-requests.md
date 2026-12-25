@@ -259,6 +259,7 @@ built by one method so that the dialog shows what is sent:
 | Auto-complete | `PATCH …/pullRequests/{id}` | always names a merge strategy; the empty GUID cancels |
 | Publish, draft, reactivate | `GitClient.DraftBody`, `GitClient.ReactivateBody` | |
 | Thread, line comment, reply, status, like | `GitClient.NewThreadBody`, `GitClient.LineThreadBody`, `GitClient.ReplyBody`, `GitClient.ThreadStatusBody`, `GitClient.LikesPath` | |
+| [Description](pull-request-threads.md#editing-a-text) | `PATCH …/pullRequests/{id}` with only `description` | read and compared first |
 | Flag | `PATCH …/reviewers/{me}` with only `isFlagged` | adding me first: `PUT` with `vote` 0 |
 | Label | `POST` or `DELETE …/labels` | tags, and the queue's priority |
 | Re-queue | `GitClient.RequeuePolicyEvaluation` | no body |

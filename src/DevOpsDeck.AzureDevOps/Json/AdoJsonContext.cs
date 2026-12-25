@@ -72,6 +72,8 @@ namespace DevOpsDeck.AzureDevOps.Json;
 [JsonSerializable(typeof(GitPullRequestIterationChanges))]
 [JsonSerializable(typeof(GitPullRequestComment))]
 [JsonSerializable(typeof(CommentCreate))]
+[JsonSerializable(typeof(CommentUpdate))]
+[JsonSerializable(typeof(PullRequestDescriptionUpdate))]
 [JsonSerializable(typeof(ThreadCreate))]
 [JsonSerializable(typeof(ThreadStatusUpdate))]
 [JsonSerializable(typeof(DateTimeOffset?))]
