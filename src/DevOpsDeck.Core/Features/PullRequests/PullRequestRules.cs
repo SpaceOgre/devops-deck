@@ -28,7 +28,7 @@ public static class PullRequestRules
         {
             PullRequestState.Completed => ActionAvailability.Unavailable($"!{pr.Id} is completed; nothing more can be sent to it."),
             PullRequestState.Abandoned => ActionAvailability.Unavailable(AbandonedReason),
-            _ => null,
+            PullRequestState.Active => null,
         };
     }
 
@@ -626,7 +626,7 @@ public static class PullRequestRules
         ThreadStatus.WontFix => "Won't fix",
         ThreadStatus.Closed => "Closed",
         ThreadStatus.ByDesign => "By design",
-        _ => "No status",
+        ThreadStatus.Unknown => "No status",
     };
 
     /// <summary>A thread status's dot: active running, pending waiting, resolved succeeded, the others neutral.</summary>
@@ -635,7 +635,7 @@ public static class PullRequestRules
         ThreadStatus.Active => StatusKind.Running,
         ThreadStatus.Pending => StatusKind.Waiting,
         ThreadStatus.Fixed => StatusKind.Succeeded,
-        _ => StatusKind.Neutral,
+        ThreadStatus.WontFix or ThreadStatus.Closed or ThreadStatus.ByDesign or ThreadStatus.Unknown => StatusKind.Neutral,
     };
 
     private static bool IsShown(GitPullRequestComment comment) => !comment.IsDeleted && comment.CommentType != CommentType.System;
@@ -702,7 +702,7 @@ public static class PullRequestRules
         CheckState.Failed => StatusKind.Failed,
         CheckState.Running => StatusKind.Running,
         CheckState.Waiting => StatusKind.Waiting,
-        _ => StatusKind.Neutral,
+        CheckState.None => StatusKind.Neutral,
     };
 
     /// <summary>A vote in words.</summary>
@@ -732,7 +732,7 @@ public static class PullRequestRules
     {
         PullRequestState.Completed => "Completed",
         PullRequestState.Abandoned => "Abandoned",
-        _ => isDraft ? "Draft" : "Active",
+        PullRequestState.Active => isDraft ? "Draft" : "Active",
     };
 
     private static CheckState FromPolicy(PolicyEvaluationStatus status) => status switch
@@ -740,6 +740,7 @@ public static class PullRequestRules
         PolicyEvaluationStatus.Approved => CheckState.Succeeded,
         PolicyEvaluationStatus.Rejected or PolicyEvaluationStatus.Broken => CheckState.Failed,
         PolicyEvaluationStatus.Running => CheckState.Running,
+        // Azure DevOps's enum: queued, and anything newer, is still waited for.
         _ => CheckState.Waiting,
     };
 
@@ -748,6 +749,7 @@ public static class PullRequestRules
         GitStatusState.Succeeded or GitStatusState.PartiallySucceeded => CheckState.Succeeded,
         GitStatusState.Failed or GitStatusState.Error => CheckState.Failed,
         GitStatusState.Pending => CheckState.Running,
+        // Azure DevOps's enum: a status that says nothing is no check.
         _ => null,
     };
 
