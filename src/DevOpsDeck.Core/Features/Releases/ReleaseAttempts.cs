@@ -188,7 +188,7 @@ public static class ReleaseAttempts
         DeployStageState.Running => DeployAttemptState.Running,
         DeployStageState.Queued => DeployAttemptState.Queued,
         DeployStageState.Waiting => DeployAttemptState.Waiting,
-        _ => null,
+        DeployStageState.NotRun => null,
     };
 
     /// <summary>Whether the page needs the deploy targets (it leases <see cref="DeploymentLists"/> only then).</summary>

@@ -124,9 +124,9 @@ public static class DeploymentActionRules
             RollbackPolicy.RefusedSharedStage => ActionAvailability.Unavailable(
                 $"{key} shares {(DeploymentPresenter.IsImplicitStage(target.Target.Stage) ? "the pipeline's jobs" : $"its stage {target.Target.Stage}")} with {string.Join(", ", target.SharesStageWith.Select(DeploymentPresenter.KeyText))}: "
                 + "a rollback would take them back too, and the profile does not allow it (rollback: true on the target would)."),
-            _ when RollbackRuns(target).Count == 0 => ActionAvailability.Unavailable(
+            RollbackPolicy.Allowed when RollbackRuns(target).Count == 0 => ActionAvailability.Unavailable(
                 $"No earlier successful deployment of {key} to go back to in the runs read."),
-            _ => ActionAvailability.Available,
+            RollbackPolicy.Allowed => ActionAvailability.Available,
         };
     }
 

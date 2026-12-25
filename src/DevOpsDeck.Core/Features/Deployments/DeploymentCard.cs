@@ -84,7 +84,7 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
             {
                 DeployStageState.Running => 0,
                 DeployStageState.Waiting => For(d) == ApprovalWaitsFor.Me ? 1 : 2,
-                _ => 3,
+                DeployStageState.Queued or DeployStageState.Succeeded or DeployStageState.Failed or DeployStageState.Canceled or DeployStageState.NotRun => 3,
             })
             .FirstOrDefault();
         var over = lead is null ? null : target.Superseded.FirstOrDefault(s => !s.ByInFlight && s.Deployment.RunId == lead.RunId);
@@ -116,7 +116,7 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
             .Where(d => !ReferenceEquals(d, lead))
             .GroupBy(d => (d.State, d.MayGoTo, Whose: For(d), IsGone: gone.Contains(d)))
             .OrderBy(g => g.Key.State == DeployStageState.Running ? 0 : g.Key.State == DeployStageState.Waiting ? 1 : 2)
-            .ThenBy(g => g.Key.Whose switch { ApprovalWaitsFor.Me => 0, ApprovalWaitsFor.Others => 1, _ => 2 })
+            .ThenBy(g => g.Key.Whose switch { ApprovalWaitsFor.Me => 0, ApprovalWaitsFor.Others => 1, ApprovalWaitsFor.NotKnown => 2 })
             .ThenBy(g => g.Key.IsGone)
             .ToLookup(g => g.Key.State == DeployStageState.Waiting && g.Key.Whose == ApprovalWaitsFor.Me, g => MoreText(g.First(), g.Count(), g.Key.Whose, g.Key.IsGone));
         if (more[true].Any())

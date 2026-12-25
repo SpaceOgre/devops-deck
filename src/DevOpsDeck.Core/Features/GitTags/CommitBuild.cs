@@ -80,7 +80,7 @@ public sealed record CommitBuild(CommitBuildState State, string? Pipeline = null
         CommitBuildState.Cancelled => "build cancelled",
         CommitBuildState.Running => "build running",
         CommitBuildState.None => "no build of this branch",
-        _ => "build not read",
+        CommitBuildState.NotRead => "build not read",
     };
 
     /// <summary>In a sentence of its own: <c>Build failed 10:12 (orders-api CI)</c>.</summary>
@@ -145,7 +145,7 @@ public sealed record CommitBuild(CommitBuildState State, string? Pipeline = null
         RunResult.PartiallySucceeded => CommitBuildState.PartlyPassed,
         RunResult.Failed => CommitBuildState.Failed,
         RunResult.Canceled => CommitBuildState.Cancelled,
-        _ => CommitBuildState.NotRead,
+        RunResult.None or RunResult.Unknown => CommitBuildState.NotRead,
     };
 
     // Today by its time alone, another day with its date.
