@@ -202,10 +202,19 @@ public sealed partial class PullRequestPanel : ObservableObject, IPullRequestLis
     [ObservableProperty]
     public partial bool IsOtherExpanded { get; set; }
 
-    /// <summary>"Nothing waits for your review." shows: the group is empty and no filter hides its rows.</summary>
-    public bool IsNeedsMyReviewEmpty => NeedsMyReview.Count == 0 && !IsFiltered;
+    /// <summary>The count beside "Needs my review"; null while nothing was read, as 0 would say that there is none.</summary>
+    public string? NeedsMyReviewCount => CountOf(NeedsMyReview);
 
-    public bool IsCreatedByMeEmpty => CreatedByMe.Count == 0 && !IsFiltered;
+    /// <summary>The count beside "Created by me", as <see cref="NeedsMyReviewCount"/>.</summary>
+    public string? CreatedByMeCount => CountOf(CreatedByMe);
+
+    private string? CountOf(RowGroup<PullRequestRowViewModel> rows) =>
+        rows.Listed == 0 && ShownAt is null ? null : rows.Listed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>"Nothing waits for your review." shows: the group is empty and no filter hides its rows.</summary>
+    public bool IsNeedsMyReviewEmpty => NeedsMyReview.Count == 0 && !IsFiltered && (ShownAt is not null || Error is null);
+
+    public bool IsCreatedByMeEmpty => CreatedByMe.Count == 0 && !IsFiltered && (ShownAt is not null || Error is null);
 
     public string? Error => IsAllActive ? AllLists?.Error : Lists.Error;
 
@@ -571,6 +580,8 @@ public sealed partial class PullRequestPanel : ObservableObject, IPullRequestLis
         selection.Fill(AllActive, allActive);
         selection.Fill(Abandoned, abandonedRows);
 
+        OnPropertyChanged(nameof(NeedsMyReviewCount));
+        OnPropertyChanged(nameof(CreatedByMeCount));
         OnPropertyChanged(nameof(IsNeedsMyReviewEmpty));
         OnPropertyChanged(nameof(IsCreatedByMeEmpty));
         OnPropertyChanged(nameof(NoMatchText));
@@ -620,6 +631,8 @@ public sealed partial class PullRequestPanel : ObservableObject, IPullRequestLis
 
     private void OnKeptLeft(object? sender, EventArgs e)
     {
+        OnPropertyChanged(nameof(NeedsMyReviewCount));
+        OnPropertyChanged(nameof(CreatedByMeCount));
         OnPropertyChanged(nameof(IsNeedsMyReviewEmpty));
         OnPropertyChanged(nameof(IsCreatedByMeEmpty));
         OnPropertyChanged(nameof(NoMatchText));
@@ -761,6 +774,10 @@ public sealed partial class PullRequestPanel : ObservableObject, IPullRequestLis
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(NeedsMyReviewCount));
+        OnPropertyChanged(nameof(CreatedByMeCount));
+        OnPropertyChanged(nameof(IsNeedsMyReviewEmpty));
+        OnPropertyChanged(nameof(IsCreatedByMeEmpty));
         Detail.Top.RefreshRead();
     }
 }

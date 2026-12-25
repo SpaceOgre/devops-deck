@@ -111,12 +111,23 @@ public sealed class ProjectPanels<TPanel> : ObservableObject, IDisposable
     /// <summary>The panel of <paramref name="project"/>, or null.</summary>
     public TPanel? Of(ActiveConnection? project) => All.FirstOrDefault(p => ReferenceEquals(p.Connection, project));
 
+    /// <summary>What the pane of <c>next</c> takes over from the one shown before it: what the person chose for the pane, not for one row.</summary>
+    public Action<TPanel, TPanel>? TakeOver { get; init; }
+
+    /// <summary>Whether the person is in the detail pane: what it shows is theirs then, also when it was chosen for them.</summary>
+    public Func<bool>? IsInPane { get; set; }
+
     /// <summary>
-    /// On a page of all projects: <paramref name="first"/> gets the page's automatic choice until the user picks a row (one
-    /// project's panel chooses by itself).
+    /// On a page of all projects: <paramref name="first"/> gets the page's automatic choice until the user picks a row or goes
+    /// into the detail pane (one project's panel chooses by itself).
     /// </summary>
     public void KeepSelection(IRowSelection? first)
     {
+        if (IsOfAll && Selection is { HasSelection: true, IsPicked: false } && IsInPane?.Invoke() == true)
+        {
+            Selection.Claim();
+        }
+
         if (IsOfAll && !Selection.IsPicked)
         {
             first?.SelectFirst();
@@ -205,6 +216,11 @@ public sealed class ProjectPanels<TPanel> : ObservableObject, IDisposable
         var showing = All.FirstOrDefault(p => p.Selection.HasSelection) ?? (_showing is { } last && All.Contains(last) ? last : All[0]);
         if (!ReferenceEquals(showing, _showing))
         {
+            if (_showing is { } before)
+            {
+                TakeOver?.Invoke(before, showing);
+            }
+
             _showing = showing;
             OnPropertyChanged(nameof(Showing));
         }

@@ -4,6 +4,7 @@ using DevOpsDeck.App.Features.Pipelines.Library;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -68,6 +69,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     private LibraryPanel? _watchedLibrary;
     private bool _isShown;
     private string? _notice;
+    private Task _findingPipeline = Task.CompletedTask;
 
     /// <param name="connection">The connection whose runs it shows.</param>
     /// <param name="services">The app's services.</param>
@@ -114,6 +116,8 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         pipelines.PropertyChanged += OnShowingChanged;
         groups.PropertyChanged += OnShowingChanged;
         WatchShowing();
+        bool IsInPane() => _isShown && Panes.IsDetailFocused;
+        (runs.IsInPane, pipelines.IsInPane, groups.IsInPane) = (IsInPane, IsInPane, IsInPane);
 
         // A saved value the app does not offer (a hand-edited or newer file, the Library while it is left out) opens the Runs
         // view. It stays saved, so the Library is shown again when it is back.
@@ -138,7 +142,10 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
                 var panel = RunsOf(project, services, panes);
                 panel.Detail.Selection.AutoSelect = false;
                 return panel;
-            }),
+            })
+            {
+                TakeOver = (before, next) => next.Detail.JobLog.TakeOver(before.Detail.JobLog),
+            },
             new(connections, settings, IsLeftOut, project =>
             {
                 var panel = new PipelineListPanel(project, services, panes.Opener) { NamesProject = true };
@@ -370,6 +377,10 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         SelectedView = ViewOptions.FirstOrDefault(o => o.View == saved.View) ?? SelectedView;
         SelectedScope = ScopeOf(saved.Scope);
         SelectedWindow = WindowOptions.FirstOrDefault(o => o.Days == saved.WindowDays) ?? SelectedWindow;
+        foreach (var panel in _runs.All)
+        {
+            panel.Detail.JobLog.UpdateColumn();
+        }
     }
 
     public void OnShown()
@@ -404,12 +415,16 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         }
     }
 
-    public Task WhenLoadedAsync() => SelectedView.View switch
+    public async Task WhenLoadedAsync()
     {
-        PipelinesPageView.Pipelines => Catalog.Panels.WhenLoadedAsync(),
-        PipelinesPageView.Library => VariableGroups.Panels.WhenLoadedAsync(),
-        PipelinesPageView.Runs => _runs.WhenLoadedAsync(),
-    };
+        await _findingPipeline;
+        await (SelectedView.View switch
+        {
+            PipelinesPageView.Pipelines => Catalog.Panels.WhenLoadedAsync(),
+            PipelinesPageView.Library => VariableGroups.Panels.WhenLoadedAsync(),
+            PipelinesPageView.Runs => _runs.WhenLoadedAsync(),
+        });
+    }
 
     public bool StartAction(string name)
     {
@@ -444,7 +459,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
             return IsLibraryView
                 ? name.StartsWith(LibraryPanel.SelectAction, StringComparison.OrdinalIgnoreCase) ? VariableGroups.Panels.All.Any(p => p.StartAction(name)) : Library.StartAction(name)
                 : name.StartsWith(PipelineListPanel.SelectAction, StringComparison.OrdinalIgnoreCase) ? Catalog.Panels.All.Any(p => p.StartAction(name))
-                : name.StartsWith(ProjectPipelineRunPanel.RunPipelineAction, StringComparison.OrdinalIgnoreCase) ? RunNew(name, Catalog.Panels.All, (p, id) => p.Knows(id), p => p.StartAction(name))
+                : name.StartsWith(ProjectPipelineRunPanel.RunPipelineAction, StringComparison.OrdinalIgnoreCase) ? RunNew(name, Catalog.Panels, p => p.ReadPipelinesAsync(), (p, id) => p.Knows(id), p => p.StartAction(name))
                 : PipelineList.StartAction(name);
         }
 
@@ -488,7 +503,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
 
         if (name.StartsWith(ProjectPipelineRunPanel.RunPipelineAction, StringComparison.OrdinalIgnoreCase))
         {
-            return RunNew(name, _runs.All, (p, id) => p.Knows(id), p => p.StartAction(name));
+            return RunNew(name, _runs, p => p.ReadPipelinesAsync(), (p, id) => p.Knows(id), p => p.StartAction(name));
         }
 
         switch (name.ToLowerInvariant())
@@ -506,19 +521,38 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         }
     }
 
-    // Run new begins without a row: in the one project that has such a pipeline. In more than one, or none, it is not started
-    // and the footer says why, never in the first.
-    private bool RunNew<TPanel>(string name, IReadOnlyList<TPanel> panels, Func<TPanel, string, bool> knows, Func<TPanel, bool> start)
+    // Run new begins without a row: in the one project that has such a pipeline, once the pipelines of all are known. In more
+    // than one, or none, it is not started and the footer says why, never in the first or in the one that answered first.
+    private bool RunNew<TPanel>(string name, ProjectPanels<TPanel> panels, Func<TPanel, Task<bool>> read, Func<TPanel, string, bool> knows, Func<TPanel, bool> start)
+        where TPanel : class, IProjectPanel
     {
-        var id = name[ProjectPipelineRunPanel.RunPipelineAction.Length..];
-        List<TPanel> with = [.. panels.Count == 1 ? panels : panels.Where(p => knows(p, id))];
-        if (with is [var one])
+        if (panels.All is [var only])
         {
-            return start(one);
+            return start(only);
         }
 
-        Panes.Notice = with.Count == 0 ? "None of your projects lists that pipeline." : "Several of your projects have that pipeline: choose the project first, Alt with its number.";
-        return false;
+        _findingPipeline = FindAsync(panels.All, name[ProjectPipelineRunPanel.RunPipelineAction.Length..]);
+        return true;
+
+        async Task FindAsync(IReadOnlyList<TPanel> all, string id)
+        {
+            var isRead = await Task.WhenAll(all.Select(read));
+            if (!_isShown || !ReferenceEquals(all, panels.All))
+            {
+                return;
+            }
+
+            List<TPanel> with = [.. all.Where(p => knows(p, id))];
+            List<string> unknown = [.. all.Where((_, i) => !isRead[i]).Select(p => p.Connection.Project)];
+            var notice = (with, unknown) switch
+            {
+                (_, [_, ..]) => $"The pipelines of {WordText.Join(unknown)} are not known, so nothing was started: choose the project first, Alt with its number.",
+                ([], _) => "None of your projects lists that pipeline.",
+                ([var one], _) => start(one) ? null : "That pipeline is not shown in its project, so nothing was started.",
+                _ => "Several of your projects have that pipeline: choose the project first, Alt with its number.",
+            };
+            Panes.Notice = notice ?? Panes.Notice;
+        }
     }
 
     // The filter box of the Pipelines view or the Library.

@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Sync;
+using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shared.Lists;
 
@@ -206,7 +207,8 @@ public class ProjectGroups
     public static ProjectGroup? Say(ProjectGroup group, IEnumerable<ProjectNote> notes)
     {
         ArgumentNullException.ThrowIfNull(group);
-        List<ProjectNote> said = [.. notes];
+        var isTokenTold = false;
+        List<ProjectNote> said = [.. TokenOnce(notes, ref isTokenTold)];
         SetNotes(group, said);
         return said.Count == 0 ? null : group;
     }
@@ -220,6 +222,27 @@ public class ProjectGroups
         : unread != true ? []
         : reading == true ? [new ProjectNote(project, $"{what}: reading…")]
         : [new ProjectNote(project, $"{what}: not read yet, waiting for their turn")];
+
+    /// <summary><paramref name="notes"/> with a token that is not accepted told once and of no project: all of them have the one token.</summary>
+    public static IReadOnlyList<ProjectNote> TokenOnce(IEnumerable<ProjectNote> notes, ref bool isTold)
+    {
+        ArgumentNullException.ThrowIfNull(notes);
+        List<ProjectNote> once = [];
+        foreach (var note in notes)
+        {
+            if (!note.IsError || !note.Text.StartsWith(AdoApiException.TokenNotAccepted, StringComparison.Ordinal))
+            {
+                once.Add(note);
+            }
+            else if (!isTold)
+            {
+                isTold = true;
+                once.Add(note with { Project = null });
+            }
+        }
+
+        return once;
+    }
 
     /// <summary>What it says of a project whose list Azure DevOps refuses; <paramref name="what"/> as <c>the pull requests</c>.</summary>
     public static ProjectNote Refused(string project, string what) => new(project, $"Azure DevOps refused to show {what}. Settings › Pages says more.");

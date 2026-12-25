@@ -44,13 +44,16 @@ public sealed class ProjectEntries<TPanel> : ObservableObject, IDisposable
     private readonly TimeProvider _time;
     private bool _isSetting;
 
+    // The page's own: a project that comes, also as the first, gets it.
+    private string _filter;
+
     /// <param name="panels">The page's panels, disposed with this.</param>
     /// <param name="what">What the list is of, as a sentence begins (<c>Pipelines</c>).</param>
     /// <param name="time">The app's clock.</param>
     public ProjectEntries(ProjectPanels<TPanel> panels, string what, TimeProvider time)
     {
         _panels = panels ?? throw new ArgumentNullException(nameof(panels));
-        (_what, _time, _entries) = (what, time, new(_joined));
+        (_what, _time, _entries, _filter) = (what, time, new(_joined), panels.All[0].Filter);
         RefreshCommand = new RelayCommand(_panels.Refresh);
         _panels.RowsChanged += OnRowsChanged;
         _panels.StateChanged += OnStateChanged;
@@ -72,15 +75,16 @@ public sealed class ProjectEntries<TPanel> : ObservableObject, IDisposable
     /// <summary>The filter box, the same for every project.</summary>
     public string Filter
     {
-        get => One.Filter;
+        get => _filter;
         set
         {
+            _filter = value ?? string.Empty;
             _isSetting = true;
             try
             {
                 foreach (var panel in _panels.All)
                 {
-                    panel.Filter = value ?? string.Empty;
+                    panel.Filter = _filter;
                 }
             }
             finally
@@ -121,10 +125,10 @@ public sealed class ProjectEntries<TPanel> : ObservableObject, IDisposable
             return;
         }
 
-        if (_panels.All.Any(p => p.Filter != Filter))
+        if (_panels.All.Any(p => p.Filter != _filter))
         {
             // A project just added.
-            Filter = One.Filter;
+            Filter = _filter;
             return;
         }
 
@@ -138,12 +142,11 @@ public sealed class ProjectEntries<TPanel> : ObservableObject, IDisposable
         switch (e.PropertyName)
         {
             case nameof(IEntriesPanel.Filter) when !_isSetting:
-                if (_panels.IsOfAll && sender is TPanel panel)
+                if (sender is TPanel panel)
                 {
                     Filter = panel.Filter;
                 }
 
-                OnPropertyChanged(nameof(Filter));
                 break;
             case nameof(IEntriesPanel.Status):
                 if (_panels.IsOfAll)
@@ -160,11 +163,12 @@ public sealed class ProjectEntries<TPanel> : ObservableObject, IDisposable
     private void Join()
     {
         List<object> entries = [];
+        var isTokenTold = false;
         foreach (var panel in _panels.All)
         {
             entries.AddRange(panel.Entries);
-            entries.AddRange(ProjectGroups.State(_what, panel.Connection.Project, panel.Problem, panel.ReadAt is null, panel.IsReading)
-                .Select(n => new EntriesNotice(n.Text, n.Project, n.IsError)));
+            var state = ProjectGroups.State(_what, panel.Connection.Project, panel.Problem, panel.ReadAt is null, panel.IsReading);
+            entries.AddRange(ProjectGroups.TokenOnce(state, ref isTokenTold).Select(n => new EntriesNotice(n.Text, n.Project, n.IsError)));
         }
 
         entries.AddRange(_panels.LeftOut.Select(p => ProjectGroups.Refused(p, $"the {_what.ToLowerInvariant()}")).Select(n => new EntriesNotice(n.Text, n.Project)));

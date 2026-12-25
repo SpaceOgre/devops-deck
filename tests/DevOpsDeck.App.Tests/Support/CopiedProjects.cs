@@ -63,6 +63,13 @@ internal sealed class CopiedProjects : IDisposable
         set => _transport.Hold = value;
     }
 
+    /// <summary>See <see cref="ProjectCopies.Status"/>.</summary>
+    public Func<int, string, System.Net.HttpStatusCode?>? Status
+    {
+        get => _transport.Status;
+        set => _transport.Status = value;
+    }
+
     /// <summary>Project <paramref name="number"/> (from 2) as the settings keep it.</summary>
     public SavedProject Saved(int number)
     {

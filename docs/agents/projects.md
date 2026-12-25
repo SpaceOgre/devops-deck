@@ -112,22 +112,28 @@ Pull requests and Pipelines have **All** as the first choice of the row (Alt+1, 
   project moves nothing of another's, and every action of a row starts in its own project's panel, with its connection.
 - **One of everything for all**: the scope, the filter with its saved views, the days and "Other" are set in every panel
   (`PullRequestProjects`, `PipelineRunProjects`); the choices of a filter come from all rows. Which pipelines are hidden
-  stays each project's own, and the picker names the project of each.
+  stays each project's own, and the picker names the project of each. The page holds the filter's text, so a project that comes back gets it.
+- **A project has two panels then**, its own page's and the one here, so a panel never keeps a copy of what is saved: it follows the
+  settings, and a change is made to what is saved (`ProjectPipelineRunPanel.SetHidden`), else one page undoes the other's.
 - **The groups** are My work's (`ProjectGroups`, `ProjectGroupsView`): one heading per kind with one count, the rows project by
   project, each with its `ProjectChip`. A "Show more" row is one project's. The Pipelines view and the Library are the
   projects' lists one after the other (`ProjectEntries`), whose headings name the project.
 - **One selection** over all (`JoinedSelection`), j/k through every row. The detail pane is that of the project whose row is
-  selected (`ProjectPanels.Showing`).
+  selected (`ProjectPanels.Showing`). What a person chose for the whole pane goes along to the next project's (`ProjectPanels.TakeOver`:
+  viewed files and resolved threads hidden, a log's times and steps); the tab is [each pull request's own](pull-requests.md#the-pane).
+  The automatic choice goes to the first row as projects answer, until the person picks a row or goes into the pane.
 - **A project that fails, is refused or waits** says so in a line with its name, and the others show. None waits for another.
+  A token that is not accepted is every project's, so it is said once and names none (`ProjectGroups.TokenOnce`). A list that was never read has no count.
 - **What is remembered**: that a page shows All is kept for that page alone (`AppSettings.PagesOfAll`), and the project the other pages show
   stays. Choosing a project there ends it and is a choice for them too. A page stays on All when something is opened there for one
   project ("Show in …"), as All has that row. With one project left it is forgotten.
 - **What begins without a row** names its project: "Run pipeline in Billing Engine: …" in the palette, one for each. `run-pipeline:`
-  with a number that several projects have starts nothing, and the footer says to choose the project first.
+  waits until the pipelines of every project are read; with a number that several have, or while one's cannot be read, it starts
+  nothing, and the footer says to choose the project first.
 - **Another page that gets All** gives `CreateForAll`, panels that are `IProjectPanel` (or `IEntriesPanel`), and does what a page
   [beside others](#the-load-of-several-projects) has to.
 
-`AllProjectsTests` has the rules, `AllProjectsWindowTests` the widths and keys, `AllProjectsLoadTests` the requests, and
+`AllProjectsTests` has the rules, `AllProjectsStateTests` what two panels of a project share, `AllProjectsWindowTests` the widths and keys, `AllProjectsLoadTests` the requests, and
 `OneProjectRequestsTests` that one project alone asks for as much as before there was All.
 
 ## Searching every project

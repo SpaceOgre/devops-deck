@@ -27,7 +27,11 @@ public sealed partial class PipelineRunProjects : ObservableObject, IPipelineRun
     {
         _panels = panels ?? throw new ArgumentNullException(nameof(panels));
         _time = time;
+
+        // Both before either goes to the panels, which save the days they are given.
+        _isSetting = true;
         (Scope, WindowDays) = (panels.Showing.Scope, panels.Showing.WindowDays);
+        _isSetting = false;
         _panels.RowsChanged += OnRowsChanged;
         _panels.StateChanged += OnStateChanged;
         _panels.SelectionChanged += OnSelectionChanged;
@@ -124,7 +128,7 @@ public sealed partial class PipelineRunProjects : ObservableObject, IPipelineRun
     // The same on every project's panel, and only then the rows: a row chosen from one that is not filtered yet would go again.
     private void SetAll()
     {
-        if (_isSetting || _panels is null)
+        if (_isSetting)
         {
             return;
         }
@@ -220,13 +224,13 @@ public sealed partial class PipelineRunProjects : ObservableObject, IPipelineRun
     // Each project's unticked pipelines are its hidden ones.
     private void OnPickerChanged(object? sender, EventArgs e)
     {
-        var unticked = Picker.All.Where(i => !i.IsChecked).Select(i => ((ProjectKey Project, int Id))i.Key).ToList();
+        var ticks = Picker.All.Select(i => (Key: ((ProjectKey Project, int Id))i.Key, i.IsChecked)).ToList();
         foreach (var panel in _panels.All)
         {
-            IReadOnlyList<int> hidden = [.. unticked.Where(u => u.Project == panel.Connection.Key).Select(u => u.Id).Order()];
-            if (!hidden.SequenceEqual(panel.Hidden))
+            List<(int Id, bool IsShown)> own = [.. ticks.Where(t => t.Key.Project == panel.Connection.Key).Select(t => (t.Key.Id, t.IsChecked))];
+            if (own.Any(t => t.IsShown == panel.Hidden.Contains(t.Id)))
             {
-                panel.Hidden = hidden;
+                panel.SetHidden(hidden => ProjectPipelineRunPanel.Unticked(hidden, own));
             }
         }
     }

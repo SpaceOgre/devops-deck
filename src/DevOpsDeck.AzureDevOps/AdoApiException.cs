@@ -42,6 +42,10 @@ public enum AdoErrorKind
 /// </summary>
 public sealed class AdoApiException : Exception
 {
+    /// <summary>How the message of a token that is not accepted begins; what Azure DevOps says may follow.</summary>
+    public const string TokenNotAccepted =
+        "Azure DevOps did not accept your credentials (HTTP 401). The personal access token may be wrong, expired or revoked.";
+
     /// <summary>Creates the exception.</summary>
     public AdoApiException(
         AdoErrorKind kind,

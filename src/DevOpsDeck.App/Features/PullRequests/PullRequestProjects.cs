@@ -191,7 +191,8 @@ public sealed partial class PullRequestProjects : ObservableObject, IPullRequest
 
     private ProjectGroup Rows(ProjectGroup group, string title, Func<PullRequestPanel, RowGroup<PullRequestRowViewModel>> rows, string? empty)
     {
-        var unread = _panels.All.Any(p => p.IsUnread);
+        // Also one that failed before it was ever read: 0 would say that there is none.
+        var unread = _panels.All.Any(p => p.ShownAt is null);
         return ProjectGroups.Fill(
             group,
             title,

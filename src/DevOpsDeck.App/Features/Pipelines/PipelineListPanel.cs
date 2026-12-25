@@ -270,8 +270,16 @@ public sealed partial class PipelineListPanel : ObservableObject, IEntriesPanel
         return _visible.Where(r => !deploy.Contains(r.Id));
     }
 
-    /// <summary>Whether a pipeline shown has the id <paramref name="text"/>.</summary>
-    public bool Knows(string text) => RowOf(text) is not null;
+    /// <summary>Whether the project has a pipeline with the id <paramref name="text"/>, also one that the filter hides.</summary>
+    public bool Knows(string text) =>
+        int.TryParse(text.AsSpan().Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && Lists?.Value?.Pipelines.Any(p => p.Id == id) == true;
+
+    /// <summary>Whether the project's pipelines are known, once a read on its way has ended.</summary>
+    public async Task<bool> ReadPipelinesAsync()
+    {
+        await WhenLoadedAsync();
+        return Lists?.Value is not null;
+    }
 
     private PipelineRowViewModel? RowOf(string id) =>
         int.TryParse(id.AsSpan().Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var number)

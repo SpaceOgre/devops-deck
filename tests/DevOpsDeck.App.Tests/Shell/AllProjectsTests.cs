@@ -184,7 +184,8 @@ public class AllProjectsTests
         }
 
         var pipelines = ((PipelinesViewModel)app.Page).Panels[1].RunnablePipelines();
-        await Assert.That(app.Shell.StartAction($"run-pipeline:{pipelines[0].Id}")).IsFalse();
+        await Assert.That(app.Shell.StartAction($"run-pipeline:{pipelines[0].Id}")).IsTrue();
+        await app.SettleAsync();
         await Assert.That(app.Shell.Panes.Notice).IsEqualTo("Several of your projects have that pipeline: choose the project first, Alt with its number.");
 
         commands.First(c => c.Title.StartsWith("Run pipeline in Copy 2: ", StringComparison.Ordinal)).Run();

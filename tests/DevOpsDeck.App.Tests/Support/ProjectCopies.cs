@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using DevOpsDeck.App.Shared.Connection;
 
@@ -30,6 +31,9 @@ internal sealed class ProjectCopies(HttpMessageHandler inner, ActiveConnection r
 
     /// <summary>What a request of a project waits for before it is answered; null: nothing.</summary>
     public Func<int, string, Task?>? Hold { get; set; }
+
+    /// <summary>What a request of a project is answered with, without a body; null: as usual.</summary>
+    public Func<int, string, HttpStatusCode?>? Status { get; set; }
 
     /// <summary>
     /// The project that answers a request that names none: Azure DevOps reads and changes a work item by its number alone,
@@ -71,6 +75,11 @@ internal sealed class ProjectCopies(HttpMessageHandler inner, ActiveConnection r
             if (Hold?.Invoke(project, uri) is { } released)
             {
                 await released.WaitAsync(cancellationToken);
+            }
+
+            if (Status?.Invoke(project, uri) is { } status)
+            {
+                return new HttpResponseMessage(status) { RequestMessage = request, Content = new StringContent(string.Empty) };
             }
 
             if (project == 1)

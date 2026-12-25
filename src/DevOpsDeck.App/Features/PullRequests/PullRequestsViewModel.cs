@@ -56,6 +56,7 @@ public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IR
         _panels = panels;
         _panels.SelectionChanged += OnSelectionChanged;
         _panels.PropertyChanged += OnPanelsChanged;
+        _panels.IsInPane = () => _isShown && Panes.IsDetailFocused;
         All = panels.IsOfAll ? new PullRequestProjects(panels, services.Time) : null;
         List = All is { } all ? all : panels.Showing;
         Filters = new PullRequestFilterBar(List);
@@ -72,7 +73,10 @@ public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IR
             services.Connection,
             services.Settings,
             project => PullRequestsFeature.IsLeftOut(services.Settings.Current, project.Key),
-            project => new PullRequestPanel(project, services, showOther: true, panes.Opener) { AutoSelect = false }));
+            project => new PullRequestPanel(project, services, showOther: true, panes.Opener) { AutoSelect = false })
+        {
+            TakeOver = (before, next) => PaneChoices.TakeOver(before.Detail, next.Detail),
+        });
     }
 
     /// <summary>All projects' pull requests while the page shows them together, else null.</summary>

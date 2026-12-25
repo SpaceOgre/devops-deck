@@ -49,7 +49,7 @@ public sealed class HomeGroups : ProjectGroups
     private static IEnumerable<ProjectGroup> PullRequests(Func<string, ProjectGroup> known, IReadOnlyList<HomeProject> projects)
     {
         var with = projects.Where(p => p.PullRequests is not null).ToList();
-        var unread = with.Any(p => p.PullRequests!.IsUnread);
+        var unread = with.Any(p => p.PullRequests!.ShownAt is null);
         var failed = with.Any(p => p.PullRequests!.Error is not null);
         yield return Fill(
             known("review"),
