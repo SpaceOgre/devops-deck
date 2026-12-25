@@ -5,9 +5,9 @@ Built with .NET 11 and Avalonia 12 (Fluent theme, no Electron or web views), Win
 
 ## How to read these guides
 
-This file is the root guide: read it fully. Before writing code, also read every guide the table below names for your
+This file is the root guide: read it fully. Before writing code, read every guide the table below names for your
 change (a change that touches two areas reads both). [quirks.md](docs/agents/quirks.md) says what is and is not verified
-against Azure DevOps: read it when in doubt.
+against Azure DevOps: read it if unsure.
 
 | Guide | What it covers | Read it when you touch… |
 |---|---|---|
