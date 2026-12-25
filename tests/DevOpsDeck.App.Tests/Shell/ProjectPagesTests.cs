@@ -273,6 +273,32 @@ public class ProjectPagesTests
     }
 
     [Test]
+    public async Task Show_in_opens_the_page_of_the_items_project_though_the_shown_one_has_the_same_number()
+    {
+        using var app = new CopiedProjects();
+        app.Shell.Start();
+        foreach (var number in new[] { 2, 1 })
+        {
+            await app.OpenAsync("pullrequests", number);
+            await Assert.That(app.Shell.StartAction("view:all")).IsTrue();
+            await app.SettleAsync();
+        }
+
+        var item = app.Projects[1].Item("pullrequest", "4821");
+        _ = app.Shell.OpenBeside(item);
+        await app.SettleAsync();
+        app.Shell.SidePane.Main.Move(app.Shell.SidePane.Tabs[0]);
+        await Assert.That(app.Marked).IsEqualTo("Sample Project");
+        await Assert.That(app.Shell.SidePane.Main.ShowInText).IsEqualTo("Show in Pull requests");
+
+        app.Shell.SidePane.Main.ShowInList();
+
+        await Assert.That((app.Shell.CurrentPageKey, app.Marked)).IsEqualTo(("pullrequests", "Copy 2"));
+        await Assert.That(app.Page.Subject!.Ref).IsEqualTo(item);
+        await app.SettleAsync();
+    }
+
+    [Test]
     public async Task Pages_cost_a_project_nothing_until_it_is_shown_and_four_stay_far_under_the_limit()
     {
         var one = await PerMinuteAsync(1, visited: 1);
