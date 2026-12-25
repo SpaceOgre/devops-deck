@@ -67,7 +67,6 @@ public sealed class TokenCheckPage
     /// <summary>The result is from a check before this one, which could not tell anything.</summary>
     public bool IsLastCheck => _failed is { IsRefusal: false } && Kept is not null;
 
-#pragma warning disable CS8524 // A number without a name is none.
     /// <summary>The heading over the result; null when there is none to show.</summary>
     public string? Title => Kept is not { } kept || IsRefused ? null
         : IsLastCheck ? "The last check"
@@ -77,7 +76,6 @@ public sealed class TokenCheckPage
             Verdict.NotAllKnown => "Not all of it is known",
             Verdict.Works => "This token works",
         };
-#pragma warning restore CS8524
 
     private enum Verdict
     {
@@ -126,7 +124,6 @@ public sealed class TokenCheckPage
     /// <summary>Something is not in the token, needed or not, that can be ticked on the same one.</summary>
     public bool CanExtend => !IsChecking && Title is not null && !IsLastCheck && Kept!.Parts.Any(p => p.State is PartState.Missing or PartState.Without);
 
-#pragma warning disable CS8524 // A number without a name is none.
     /// <summary>The line of the row in Settings.</summary>
     public string Row => Kept is not { } kept ? "Not checked yet"
         : kept.IsRefused ? $"Not accepted. Checked {Trouble.Clock(kept.At, _app.Environment.Time)}"
@@ -136,7 +133,6 @@ public sealed class TokenCheckPage
             Verdict.NotAllKnown => "not all of it is known",
             Verdict.Works => "all it needs works",
         };
-#pragma warning restore CS8524
 
     private static CheckBanner Refusal => new(
         "Azure DevOps does not accept this token", "It has expired, or it was revoked. What is on the phone is still there to read.", IsRefusal: true);
@@ -311,14 +307,12 @@ public sealed class TokenCheckPage
     /// <summary>A write went through, or was refused. Any other end says nothing about the token.</summary>
     internal void Note(PhoneWrite write, SendOutcome outcome)
     {
-#pragma warning disable CS8524 // A number without a name is none.
         bool? worked = outcome switch
         {
             SendOutcome.Sent => true,
             SendOutcome.Refused => false,
             SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.TokenRefused or SendOutcome.MayHaveBeenSent => null,
         };
-#pragma warning restore CS8524
         if (worked is { } took)
         {
             var kept = new KeptWrite(write.Request.For, _app.Environment.Time.GetUtcNow(), took);

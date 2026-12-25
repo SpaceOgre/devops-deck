@@ -118,13 +118,11 @@ public sealed partial class CommentPage
         MentionItemRow { Item.Kind: var kind } => WordText.Count(rows.Count, NameOf(kind)),
     };
 
-#pragma warning disable CS8524 // A new kind is to be named here; a number without a name is none.
     private static string NameOf(MentionKind kind) => kind switch
     {
         MentionKind.WorkItem => "work item",
         MentionKind.PullRequest => "pull request",
     };
-#pragma warning restore CS8524
 
     /// <summary>It is on its way.</summary>
     public bool IsSending { get; private set; }
