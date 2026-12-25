@@ -22,6 +22,11 @@
     <None Include="..\..\profiles\example.profile.json" Link="profiles\example.profile.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The SDK's own compiler, which NullArmTests reads the sources with: the one that knows this C#, and no package. -->
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(RoslynTargetsPath)\bincore\Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(RoslynTargetsPath)\bincore\Microsoft.CodeAnalysis.CSharp.dll" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\DevOpsDeck.App\DevOpsDeck.App.csproj" />
     <!-- An app of its own: UpdateInstallTests starts it, as one exe. -->
     <ProjectReference Include="..\DevOpsDeck.SwapApp\DevOpsDeck.SwapApp.csproj" ReferenceOutputAssembly="false" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
