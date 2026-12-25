@@ -280,7 +280,7 @@ public static class PullRequestPresenter
         {
             PullRequestState.Completed => new("Completed", BadgeTone.Succeeded),
             PullRequestState.Abandoned => AbandonedBadge(pr),
-            _ => pr.IsDraft ? new("Draft", BadgeTone.Draft) : null,
+            PullRequestState.Active => pr.IsDraft ? new("Draft", BadgeTone.Draft) : null,
         };
     }
 
@@ -428,7 +428,7 @@ public static class PullRequestPresenter
         {
             ReviewState.Approved => new("Approved", BadgeTone.Succeeded),
             ReviewState.ChangesRequested => new("Changes requested", BadgeTone.Waiting),
-            _ => new("Waiting for reviews", BadgeTone.Neutral, ToolTip: WaitingForText(pr)),
+            ReviewState.Waiting => new("Waiting for reviews", BadgeTone.Neutral, ToolTip: WaitingForText(pr)),
         });
         if (pr.HasConflicts)
         {
@@ -456,7 +456,7 @@ public static class PullRequestPresenter
             CheckState.Waiting when onlyOptional && optionalFailed.Count > 0 => new(OptionalFailedText(optionalFailed.Count), BadgeTone.Waiting, ToolTip: tip),
             CheckState.Waiting => new("Checks waiting" + note, BadgeTone.Waiting, ToolTip: tip),
             CheckState.Succeeded => new("Checks passed" + note, optionalFailed.Count > 0 ? BadgeTone.Waiting : BadgeTone.Succeeded, ToolTip: tip),
-            _ => new(pr.DetailsLoaded ? "No checks" : "Checks not loaded", BadgeTone.Neutral),
+            CheckState.None => new(pr.DetailsLoaded ? "No checks" : "Checks not loaded", BadgeTone.Neutral),
         };
     }
 
@@ -466,7 +466,7 @@ public static class PullRequestPresenter
         CheckState.Failed => "failed",
         CheckState.Running => "running",
         CheckState.Waiting => "waiting",
-        _ => string.Empty,
+        CheckState.None => string.Empty,
     };
 
     /// <summary>A vote's colour and icon.</summary>
