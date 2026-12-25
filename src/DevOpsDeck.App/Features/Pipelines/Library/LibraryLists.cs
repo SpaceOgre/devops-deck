@@ -36,7 +36,41 @@ public sealed class LibraryLists : ConnectionList<LibraryGroupList>
         return _shared.Acquire(connection, () => new LibraryLists(connection, sync));
     }
 
-    protected override Task<LibraryGroupList> LoadAsync(CancellationToken cancellationToken) => LoadLibrary.RunAsync(Connection, cancellationToken);
+    // Which groups the person may change, asked beside the first list and on F5, and the groups that answer was about.
+    private (IReadOnlySet<int> Known, IReadOnlySet<int> Manageable)? _rights;
+
+    protected override async Task<LibraryGroupList> LoadAsync(CancellationToken cancellationToken)
+    {
+        var asking = _rights is null ? LoadLibrary.ManageableAsync(Connection, cancellationToken) : null;
+        LibraryGroupList list;
+        try
+        {
+            list = await LoadLibrary.RunAsync(Connection, cancellationToken);
+        }
+        finally
+        {
+            if (asking is not null)
+            {
+                await ((Task)asking).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            }
+        }
+
+        // Nothing at all may be the token's answer as well as the person's: then it is not known.
+        // A project with more groups than are read has an answer that is cut too: what is not in it is then not known.
+        if (asking is { IsCompletedSuccessfully: true, Result: { } ids } && ids.Count <= LoadLibrary.MaxGroups)
+        {
+            _rights = (ids.Count == 0 ? new HashSet<int>() : list.Groups.Select(g => g.Id).ToHashSet(), ids.ToHashSet());
+        }
+
+        // A group that came later is not in that answer: not known, so Edit is there and a refusal says why.
+        return _rights is not { } rights ? list : list with
+        {
+            Groups = [.. list.Groups.Select(g => rights.Known.Contains(g.Id) ? g with { MayManage = rights.Manageable.Contains(g.Id) } : g)],
+        };
+    }
+
+    /// <inheritdoc />
+    protected override void OutdateKept() => _rights = null;
 
     protected override void Apply(LibraryGroupList value)
     {

@@ -178,13 +178,37 @@ public class FixtureModeTests
     {
         using var fixtures = Load();
 
-        // The first one always answers, so a second is never served.
+        // The first one always answers, so a second is never served; one with "after" has its turn later.
         var twice = fixtures.Manifest.Responses!
-            .GroupBy(r => $"{r.Method ?? "GET"} {r.Host}/{r.Path}?{r.Query} {string.Join(" + ", r.Body ?? [])}", StringComparer.OrdinalIgnoreCase)
+            .GroupBy(r => $"{r.Method ?? "GET"} {r.Host}/{r.Path}?{r.Query} {string.Join(" + ", r.Body ?? [])} {r.After}", StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Count() > 1)
             .Select(g => $"{g.Key}: {string.Join(", ", g.Select(r => r.File))}");
 
         await Assert.That(twice).IsEmpty();
+    }
+
+    [Test]
+    public async Task An_answer_can_come_after_another_and_be_what_was_sent()
+    {
+        using var folder = new TempFolder();
+        await File.WriteAllTextAsync(folder.File("first.json"), "first");
+        await File.WriteAllTextAsync(folder.File("then.json"), "then");
+        var organization = new Uri("https://dev.azure.com/o/");
+        using var handler = new FixtureHandler(folder.Path, organization,
+        [
+            new FixtureResponse(null, "P/_apis/item", "first.json", null),
+            new FixtureResponse(null, "P/_apis/item", "then.json", null, After: 1),
+            new FixtureResponse("PUT", "P/_apis/item", "first.json", null, Echo: true),
+        ]);
+        using var http = new HttpClient(handler);
+        var item = new Uri(organization, "P/_apis/item");
+
+        await Assert.That(await http.GetStringAsync(item)).IsEqualTo("first");
+        await Assert.That(await http.GetStringAsync(item)).IsEqualTo("then");
+        await Assert.That(await http.GetStringAsync(item)).IsEqualTo("then");
+        using var sent = new StringContent("{ \"sent\": 1 }");
+        using var answer = await http.PutAsync(item, sent);
+        await Assert.That(await answer.Content.ReadAsStringAsync()).IsEqualTo("{ \"sent\": 1 }");
     }
 
     [Test]

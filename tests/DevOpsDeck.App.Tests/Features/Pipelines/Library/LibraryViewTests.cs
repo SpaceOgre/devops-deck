@@ -46,7 +46,7 @@ public class LibraryViewTests
         await shell.WhenIdleAsync();
     }
 
-    private static int Reads(DefaultFixtures fixtures) => fixtures.Capture.Sent.Count(r => r.Uri.Contains(Path, StringComparison.Ordinal));
+    private static int Reads(DefaultFixtures fixtures) => fixtures.Capture.Sent.Count(r => r.Uri.Contains(Path, StringComparison.Ordinal) && !r.Uri.Contains("actionFilter", StringComparison.Ordinal));
 
     private static string[] Names(PipelinesViewModel page) => [.. page.Library.VisibleRows.Select(r => r.Name)];
 
@@ -68,7 +68,7 @@ public class LibraryViewTests
         await SettleAsync(shell, test);
         await Assert.That(Reads(fixtures)).IsEqualTo(1);
         await Assert.That(page.Library.VisibleRows.Select(r => $"{r.Name}: {r.MetaText}")).IsEquivalentTo(
-            ["billing-secrets: Key Vault · 6", "orders-api Production: 11 · 2d", "orders-api Test: 6 · 1h", "shared: other projects too · 4", "web Test: 7 · 3w"], CollectionOrdering.Matching);
+            ["billing-secrets: Key Vault · 6", "orders-api Production: 11 · 2d", "orders-api Staging: 6 · 18h", "orders-api Test: 6 · 1h", "shared: other projects too · 4", "web Test: 7 · 3w"], CollectionOrdering.Matching);
         await Assert.That(page.SubjectName).IsEqualTo("billing-secrets");
         await Assert.That(page.Subject).IsNull();
 
@@ -101,7 +101,7 @@ public class LibraryViewTests
         var detail = page.Library.Detail;
 
         shell.StartAction("filter:text=newcheckout");
-        await Assert.That(Names(page)).IsEquivalentTo(["orders-api Production", "orders-api Test", "web Test"], CollectionOrdering.Matching);
+        await Assert.That(Names(page)).IsEquivalentTo(["orders-api Production", "orders-api Staging", "orders-api Test", "web Test"], CollectionOrdering.Matching);
         await Assert.That(detail.Links.Items.Select(i => (LibraryVariableRow)i.Value).Where(v => v.IsFound).Select(v => v.Variable.Name)).IsEquivalentTo(["Feature.NewCheckout"]);
         await Assert.That(((LibraryVariableRow)detail.Links.Current!.Value).Variable.Name).IsEqualTo("Feature.NewCheckout");
 
@@ -200,7 +200,7 @@ public class LibraryViewTests
         shell.StartAction("select-group:18");
         page.Library.Detail.StartAction("select-variable:Api.BaseUrl");
         List<string> said = [];
-        foreach (var action in LibraryActions.All)
+        foreach (var action in LibraryActions.All.Where(a => a != LibraryActions.Edit))
         {
             await Assert.That(page.StartAction(action.Name)).IsTrue();
             await SettleAsync(shell, test);
@@ -212,7 +212,7 @@ public class LibraryViewTests
         shell.Refresh();
         await SettleAsync(shell, test);
         await Assert.That(page.Library.Error).IsNotNull();
-        await Assert.That(page.Library.VisibleRows.Count).IsEqualTo(5);
+        await Assert.That(page.Library.VisibleRows.Count).IsEqualTo(6);
         said.Add(page.Library.Error!);
         said.Add(test.ReadLog());
         foreach (var file in Directory.EnumerateFiles(test.DataDirectory, "*", SearchOption.AllDirectories))
@@ -266,7 +266,7 @@ public class LibraryViewTests
         await Assert.That(shell.CurrentPage).IsSameReferenceAs(page);
         await Assert.That(page.Views.Tabs.Count).IsEqualTo(3);
         await Assert.That(page.IsLibraryView).IsTrue();
-        await Assert.That(page.Library.VisibleRows.Count).IsEqualTo(5);
+        await Assert.That(page.Library.VisibleRows.Count).IsEqualTo(6);
     }
 
     [Test]
@@ -416,9 +416,9 @@ public class LibraryViewTests
         Change(fixtures, groups => groups.Remove(Of(groups, 18)));
         shell.Refresh();
         await SettleAsync(shell, test);
-        await Assert.That(Names(page)).IsEquivalentTo(["billing-secrets", "orders-api Production", "orders-api Test", "shared", "web Test"], CollectionOrdering.Matching);
+        await Assert.That(Names(page)).IsEquivalentTo(["billing-secrets", "orders-api Production", "orders-api Staging", "orders-api Test", "shared", "web Test"], CollectionOrdering.Matching);
         var kept = page.Library.VisibleRows.Single(r => r.Id == 18);
-        await Assert.That((kept.KeptReason, page.SubjectName, Cursor(page), Heading())).IsEqualTo(("No longer in this list", "orders-api Test", "Log.Level", "4"));
+        await Assert.That((kept.KeptReason, page.SubjectName, Cursor(page), Heading())).IsEqualTo(("No longer in this list", "orders-api Test", "Log.Level", "5"));
         await Assert.That(shell.BuildCommands().Select(c => c.Title)).DoesNotContain("Variable group: orders-api Test");
 
         // Read again it stays; back in the list it is an ordinary row again.
@@ -428,7 +428,7 @@ public class LibraryViewTests
         fixtures.Capture.MapBody = null;
         shell.Refresh();
         await SettleAsync(shell, test);
-        await Assert.That((kept.IsKept, page.SubjectName, Cursor(page), Heading())).IsEqualTo((false, "orders-api Test", "Log.Level", "5"));
+        await Assert.That((kept.IsKept, page.SubjectName, Cursor(page), Heading())).IsEqualTo((false, "orders-api Test", "Log.Level", "6"));
 
         // The filter finds it no more: kept too, until another group is chosen.
         shell.StartAction("filter:text=information");
@@ -438,13 +438,13 @@ public class LibraryViewTests
         await SettleAsync(shell, test);
         await Assert.That((kept.IsKept, page.SubjectName)).IsEqualTo((true, "orders-api Test"));
         page.Library.Filter = string.Empty;
-        await Assert.That((kept.IsKept, page.SubjectName, page.Library.VisibleRows.Count)).IsEqualTo((false, "orders-api Test", 5));
+        await Assert.That((kept.IsKept, page.SubjectName, page.Library.VisibleRows.Count)).IsEqualTo((false, "orders-api Test", 6));
 
         Change(fixtures, groups => groups.Remove(Of(groups, 18)));
         shell.Refresh();
         await SettleAsync(shell, test);
         page.MoveSelection(1);
-        await Assert.That((page.SubjectName, page.Library.VisibleRows.Count, page.Library.Entries.OfType<LibraryRowViewModel>().Count())).IsEqualTo(("shared", 4, 4));
+        await Assert.That((page.SubjectName, page.Library.VisibleRows.Count, page.Library.Entries.OfType<LibraryRowViewModel>().Count())).IsEqualTo(("shared", 5, 5));
     }
 
     [Test]

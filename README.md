@@ -61,6 +61,7 @@ or the macOS Keychain, and is sent only to Azure DevOps. The app has no server o
 | Graph (Read), optional | profile pictures |
 | Wiki (Read), optional | the wiki, and its pages in the search |
 | Variable Groups (Read), optional | the variable groups of the Library |
+| Variable Groups (Read, create & manage), optional | only for changing a variable group. It lets the token change every group you may change |
 | Code (Read, write & manage), optional | only for a message on a new tag. It also lets the token create and manage repositories; without it a new tag has no message |
 
 Settings › Connection shows what your token can do.

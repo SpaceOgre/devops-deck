@@ -1,6 +1,54 @@
 {
-  "count": 5,
+  "count": 6,
   "value": [
+    {
+      "id": 21,
+      "type": "Vsts",
+      "name": "orders-api Staging",
+      "description": "Settings for the orders API in staging",
+      "isShared": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "createdOn": "2026-03-02T09:00:00Z",
+      "modifiedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "modifiedOn": "2026-12-13T14:20:00Z",
+      "variables": {
+        "Api.BaseUrl": {
+          "value": "https://orders.staging.example.com"
+        },
+        "Api.TimeoutSeconds": {
+          "value": "30"
+        },
+        "Database.Name": {
+          "value": "orders-staging"
+        },
+        "Feature.NewCheckout": {
+          "value": "true"
+        },
+        "Log.Level": {
+          "value": "Information"
+        },
+        "Startup.Banner": {
+          "value": "Orders API\n  staging "
+        }
+      },
+      "variableGroupProjectReferences": [
+        {
+          "projectReference": {
+            "id": "5a3c1e00-0000-4000-8000-000000000101",
+            "name": "Sample Project"
+          },
+          "name": "orders-api Staging"
+        }
+      ]
+    },
     {
       "id": 18,
       "type": "Vsts",

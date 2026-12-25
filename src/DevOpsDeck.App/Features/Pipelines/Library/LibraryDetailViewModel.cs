@@ -24,7 +24,7 @@ internal enum VariablesChange
 
 /// <summary>
 /// The selected variable group: who changed it, and its variables as a table with a cursor (j/k, or a click), whose value
-/// Enter and Ctrl+C copy. It reads nothing of its own: the list came with everything.
+/// Enter and Ctrl+C copy. It reads nothing of its own: the list came with everything, and only Edit reads the group again.
 /// </summary>
 public sealed partial class LibraryDetailViewModel : ObservableObject, IDisposable
 {
@@ -50,6 +50,8 @@ public sealed partial class LibraryDetailViewModel : ObservableObject, IDisposab
         Links.PropertyChanged += OnCursorChanged;
         var (clipboard, launcher, connection) = (services.Clipboard, services.Launcher, panel.Connection);
         _bound = new BoundActions<LibraryGroup>(services.Actions, () => Selected?.Group, Selection.Claim, () => connection);
+        Editing = new GroupEditing(panel, services);
+        EditAction = _bound.Add(LibraryActions.Edit, EditVariableGroup.Check, Editing.RunAsync);
         CopyValueAction = _bound.Add(LibraryActions.CopyValue, _ => LibraryActions.CheckValue(Variable), _ => LibraryActions.CopyValueOf(Variable!, CopyMarkedAsync(clipboard)));
         CopyVariableNameAction = _bound.Add(LibraryActions.CopyVariableName, _ => LibraryActions.CheckVariable(Variable), _ => LibraryActions.CopyNameOf(Variable!, clipboard));
         CopyLinesAction = _bound.Add(LibraryActions.CopyLines, LibraryActions.CheckLines, group => LibraryActions.CopyLinesOf(group, clipboard));
@@ -70,6 +72,14 @@ public sealed partial class LibraryDetailViewModel : ObservableObject, IDisposab
     /// <summary>The same, for the table: only what changed is taken out or put in.</summary>
     [ObservableProperty]
     public partial ObservableCollection<CursorItem> Variables { get; private set; } = [];
+
+    public BoundAction EditAction { get; }
+
+    /// <summary>Why the group cannot be edited here; null when it can, or that is not known.</summary>
+    public string? EditReason => EditAction.UnavailableReason;
+
+    /// <summary>Opens the Edit dialog.</summary>
+    public GroupEditing Editing { get; }
 
     public BoundAction CopyValueAction { get; }
 
@@ -204,6 +214,7 @@ public sealed partial class LibraryDetailViewModel : ObservableObject, IDisposab
 
     public void Dispose()
     {
+        Editing.Stop();
         Links.PropertyChanged -= OnCursorChanged;
         Selection.SelectionChanged -= OnSelectionChanged;
         Selection.SelectedRowChanged -= OnSelectedRowChanged;
@@ -214,6 +225,7 @@ public sealed partial class LibraryDetailViewModel : ObservableObject, IDisposab
     {
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(HasSelection));
+        Editing.Stop();
         ShowVariables(VariablesChange.Group);
         Shown();
     }
@@ -251,6 +263,7 @@ public sealed partial class LibraryDetailViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(ChangedText));
         OnPropertyChanged(nameof(NoteText));
         OnPropertyChanged(nameof(CopyEntries));
+        OnPropertyChanged(nameof(EditReason));
         RefreshRead();
         _bound.Refresh();
     }

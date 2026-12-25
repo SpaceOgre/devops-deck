@@ -106,6 +106,12 @@ public abstract partial class ActionForm : ObservableObject
     /// <summary>Esc: whether the form used it itself (it closed a list of its own), so the dialog stays open.</summary>
     public virtual bool TakesEscape() => false;
 
+    /// <summary>The dialog's title while the choices show, for a form that shows something else in their place; null keeps the action's.</summary>
+    public virtual string? ChoicesTitle => null;
+
+    /// <summary>The dialog's consequence line while the choices show, or null to keep the action's.</summary>
+    public virtual string? ChoicesConsequence => null;
+
     /// <summary>The long text whose suggestions are open, else the one an <c>--action</c> wrote last or would write in; null: none takes mentions.</summary>
     public virtual MentionSession? Typing => null;
 
@@ -242,8 +248,9 @@ public abstract partial class ActionForm : ObservableObject
     /// </summary>
     protected bool AsksAgain { get; set; }
 
-    /// <summary>Asks with <paramref name="ask"/>, and again for as long as the send says so (<see cref="AsksAgain"/>).</summary>
-    internal async Task<ActionOutcome> AskedAsync(Func<Task<ActionOutcome>> ask)
+    /// <summary>Asks with <paramref name="ask"/>, and again for as long as the send says so (<see cref="AsksAgain"/>) and <paramref name="goesOn"/>
+    /// does: never for a connection that was replaced while it was sent.</summary>
+    internal async Task<ActionOutcome> AskedAsync(Func<Task<ActionOutcome>> ask, Func<bool> goesOn)
     {
         try
         {
@@ -253,7 +260,7 @@ public abstract partial class ActionForm : ObservableObject
                 AsksAgain = false;
                 outcome = await ask();
             }
-            while (AsksAgain);
+            while (AsksAgain && goesOn());
 
             return outcome;
         }
