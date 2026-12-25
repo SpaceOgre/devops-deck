@@ -90,7 +90,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         NewCommentAction = _bound.Add(
             WorkItemActions.NewComment,
             item => OwnProject(item, () => AddWorkItemComment.Check(item)),
-            item => AddWorkItemComment.Create(_lists.Connection, item, ReloadDiscussionOf(Selected!), _mentions.PeopleOnly, MentionLookup()));
+            item => AddWorkItemComment.Create(_lists.Connection, item, ReloadDiscussionOf(Selected!), _mentions.PeopleOnly, WorkItemSuggestions.For(Selected, _lists.Connection, Services, _actions.Log)));
         Links = new LinkCursor(OpenLinkAsync, OpenLinkInBrowserAsync);
         Links.PropertyChanged += OnLinksChanged;
         OpenLinkCommand = new AsyncRelayCommand<Uri?>(OpenTextLinkAsync);

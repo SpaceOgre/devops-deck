@@ -129,20 +129,9 @@ public sealed partial class ActionPipeline : ObservableObject
     /// <summary>Chooses the selected suggestion, or the one named (a person's name, <c>#4101</c>, <c>!4821</c>); false while the list is closed or has none such.</summary>
     public bool PickMention(string? name)
     {
-        if (Mentions?.Suggestions is not { IsOpen: true } suggestions)
+        if (Mentions?.Suggestions is not { IsOpen: true } suggestions || (name is not null && !suggestions.Select(name)))
         {
             return false;
-        }
-
-        if (name is not null)
-        {
-            var index = suggestions.Rows.ToList().FindIndex(r => string.Equals(r.Written.TrimStart('@'), name, StringComparison.OrdinalIgnoreCase));
-            if (index < 0)
-            {
-                return false;
-            }
-
-            suggestions.Select(index);
         }
 
         MentionPickRequested?.Invoke(this, EventArgs.Empty);

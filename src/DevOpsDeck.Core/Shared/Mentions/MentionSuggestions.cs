@@ -203,6 +203,19 @@ public sealed partial class MentionSuggestions : ObservableObject
         OnPropertyChanged(nameof(SelectedIndex));
     }
 
+    /// <summary>Selects the row of a person's name, <c>#4101</c> or <c>!4821</c>; false when there is none.</summary>
+    public bool Select(string name)
+    {
+        var index = Rows.ToList().FindIndex(r => string.Equals(r.Written.TrimStart('@'), name, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            return false;
+        }
+
+        Select(index);
+        return true;
+    }
+
     /// <summary>What the chosen row puts in the text, and in place of what; closes the list. Null while it is closed.</summary>
     public MentionChoice? Accept()
     {
