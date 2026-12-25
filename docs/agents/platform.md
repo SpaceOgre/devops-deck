@@ -353,7 +353,7 @@ GitRefs.cs              refs/heads/ and refs/tags/, and a ref's short name: the 
   `vssps.dev.azure.com`, profile pictures through `AdoHttp.GetGraphAvatarAsync`, to exactly the address `AdoOrganization.IsGraphAvatar`
   accepts (see [Avatars](people-notifications.md#avatars)), and the names of people mentioned by id through `AdoHttp.GetIdentitiesAsync`, to exactly the
   address `AdoOrganization.IsIdentitiesRead` accepts (below); and on Microsoft's search host `almsearch.dev.azure.com`,
-  the search of the connected project through `AdoHttp.PostSearchAsync`, to exactly the three addresses
+  the search of a connected project through `AdoHttp.PostSearchAsync`, to exactly the three addresses
   `AdoOrganization.IsSearch` accepts (below). A further exception needs a decision in review; never widen
   `Owns`, `IsGraphAvatar`, `IsIdentitiesRead` or `IsSearch` in passing.
 - **The second exception: names of mentioned people** (so that a person mentioned in a

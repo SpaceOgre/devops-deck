@@ -103,9 +103,9 @@ them together, or one:
 - **`HomeProject`** is one project's part: the four panels on its own connection, without the blocks Azure DevOps refuses
   there, and without work items when it shows only what needs me. Every one but the project in front (the one chosen, else the first)
   is read less often (`Lease.IsBeside`, [their load](projects.md#the-load-of-several-projects)).
-- **`HomeGroups`** puts the panels' rows under one heading per kind, project by project in the order of the row above. It holds no
+- **`HomeGroups`** (a `ProjectGroups`, as [the other pages over all projects](projects.md#a-page-over-all-projects) have) puts the panels' rows under one heading per kind, project by project in the order of the row above. It holds no
   rows or selections of its own, so a refresh of one project moves nothing of another's. A sprint is a group per project.
-  Under the rows a `HomeNote` says what a list has to say: it failed, or waits to be read. A group never looks empty while one waits.
+  Under the rows a `ProjectNote` says what a list has to say: it failed, or waits to be read. A group never looks empty while one waits.
 - **A row says its project** with a `ProjectChip`, only with several: first on line 2 of a pull request and a work item;
   approvals and runs have two lines then (`ApprovalProjectRow`, `PipelineRunProjectRow`). It gives way before the title does.
 - **The row of projects** (`ProjectRow` with a `HomeProjectChoice` each; [the other pages](projects.md#the-project-a-page-shows) have it too): All, then each project, with how much needs me there
