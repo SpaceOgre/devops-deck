@@ -121,7 +121,8 @@ internal sealed class FileView : ScreenView
         GapRow gap => Wide(Ui.Flat(Ui.Small($"Show {gap.Count} unchanged lines", "Text.Accent"), () => _page.OpenGap(gap.Key))),
         ThreadRow thread => ThreadCard.Build(_shell, _session, _page.PullRequest, thread.Thread, thread.Where, null),
         NoteRow note => Ui.Padded(Ui.Small(note.Text), 6, 6),
-        _ => new Control(),
+        // A line of code is drawn by the list itself (CodeList).
+        CodeRow => new Control(),
     };
 
     private static Control Wide(Control control)

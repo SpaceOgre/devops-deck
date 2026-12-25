@@ -11,11 +11,10 @@ public sealed class SwitchTests
     // Enums that hold what Azure DevOps sends are left out: a value the app does not know belongs in the arm for the rest.
     private const string ServerValues = "src/DevOpsDeck.AzureDevOps/Dtos/";
 
-    // The switches that had an arm for the rest when the rule was written, per file. The list only shrinks. Outside
-    // MainActivity.cs, each one left says beside it why it keeps that arm.
+    // The switches that had an arm for the rest when the rule was written, per file. The list only shrinks. Each
+    // one left says beside it why it keeps that arm.
     private static readonly Dictionary<string, int> _withRest = new(StringComparer.Ordinal)
     {
-        ["src/DevOpsDeck.Android/MainActivity.cs"] = 2,
         ["src/DevOpsDeck.App/Features/PullRequests/DraftRow.cs"] = 2,
         ["src/DevOpsDeck.App/Features/PullRequests/DraftRules.cs"] = 1,
         ["src/DevOpsDeck.App/Features/PullRequests/PullRequestFilterRules.cs"] = 2,

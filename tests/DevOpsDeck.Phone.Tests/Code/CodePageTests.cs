@@ -48,7 +48,7 @@ public sealed class CodePageTests
             ["data", "docs", "external", "src", ".editorconfig", "CONTRIBUTING.md", "Dockerfile", "orders-api.slnx", "README.md"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(_watched.Asked.Count).IsEqualTo(2);
         await Assert.That(_watched.Asked[0]).IsEqualTo($"{Git}/{_orders}/items");
-        await Assert.That(root.Readme.Value!.Markdown).StartsWith("# orders-api");
+        await Assert.That(((ReadmeShown)root.Readme.Value!).Markdown).StartsWith("# orders-api");
         await Assert.That(root.Address!.AbsoluteUri).IsEqualTo("https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api?path=%2F&version=GBmain");
 
         // Read again: what is in it, and not the same README once more.

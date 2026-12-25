@@ -123,7 +123,6 @@ public sealed class ApprovalPage
     internal string? WhyNotRead => Shown is not { } approval || _isReading || Read.IsReading ? "It is being read."
         : Read.Trouble is { } trouble ? $"It could not be read again. {trouble.Text} Pull down to try again."
         : Read.IsDue ? "It was read a while ago. It is read again before you can answer."
-#pragma warning disable CS8524 // A new state of a read is to be named here; a number without a name is none.
         : approval.Details switch
         {
             ApprovalReadState.Read => null,
@@ -133,7 +132,6 @@ public sealed class ApprovalPage
                 $"What runs now where it deploys could not be read, so the app does not know what this would replace. {(Deployments?.Runs.Trouble is { Kind: TroubleKind.AskedToWait } wait ? wait.Text : "Pull down to try again.")}",
             ApprovalReadState.Failed => "Its run and stage could not be read in full. Pull down to try again.",
         };
-#pragma warning restore CS8524
 
     internal ActiveConnection Connection => _team?.Connection ?? _others;
 

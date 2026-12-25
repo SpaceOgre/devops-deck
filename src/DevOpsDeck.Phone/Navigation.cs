@@ -70,7 +70,7 @@ public enum CommentOn
 [JsonDerivedType(typeof(CommentScreen), "comment")]
 [JsonDerivedType(typeof(WriteRefusedSheet), "writeRefused")]
 [JsonDerivedType(typeof(ApprovalScreen), "approval")]
-public abstract record Screen
+public closed record Screen
 {
     /// <summary>It comes up from the bottom over the screen under it, which stays in sight.</summary>
     [JsonIgnore]
@@ -521,6 +521,14 @@ public sealed class Navigation
     }
 }
 
-[JsonSourceGenerationOptions(RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
+[JsonSourceGenerationOptions(RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true, Converters =
+    [
+        typeof(Storage.StoredNumber<Place>),
+        typeof(Storage.StoredNumber<PullRequestTab>),
+        typeof(Storage.StoredNumber<WorkItemTab>),
+        typeof(Storage.StoredNumber<Lists.MyList>),
+        typeof(Storage.StoredNumber<Lists.WorkFilter>),
+        typeof(Storage.StoredNumber<CommentOn>),
+    ])]
 [JsonSerializable(typeof(List<Screen>))]
 internal sealed partial class NavigationJsonContext : JsonSerializerContext;

@@ -161,7 +161,11 @@ public sealed record WorkItemRow(int Id, string Type, string Title, string State
     }
 }
 
-[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+[JsonSourceGenerationOptions(UseStringEnumConverter = true, Converters =
+    [
+        typeof(Storage.StoredName<StatusKind>),
+        typeof(Storage.StoredName<PullRequestStop>),
+    ])]
 [JsonSerializable(typeof(IReadOnlyList<PullRequestRow>))]
 [JsonSerializable(typeof(IReadOnlyList<WorkItemRow>))]
 internal sealed partial class RowsJsonContext : JsonSerializerContext;

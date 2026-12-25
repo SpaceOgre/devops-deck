@@ -14,7 +14,7 @@ public interface IDeployTargetSource
 
     /// <summary>
     /// What <paramref name="run"/> deploys when its failed stages run again, and what is there now. Never throws for a
-    /// failed read: <see cref="RunDeploys.Problem"/> then says why nothing could be compared.
+    /// failed read: <see cref="RunDeploys.NotRead"/> then says why nothing could be compared.
     /// </summary>
     /// <param name="readNow">Reads the targets now, however lately they were read: at Confirm on production.</param>
     Task<RunDeploys> DeploysOfAsync(ActiveConnection connection, PipelineRunSnapshot run, bool readNow, CancellationToken cancellationToken);
@@ -46,8 +46,15 @@ public interface ITagDeploys : IDisposable
         IReadOnlyList<Build> started, bool isAll, string tag, string commit, bool readNow, CancellationToken cancellationToken);
 }
 
-/// <summary>What a rerun of a run deploys.</summary>
-/// <param name="Targets">Each deploy target its failed stages, or the stages after them, deploy; empty when none is known.</param>
-/// <param name="Problem">Why the targets could not be read (a safe message), or null when they were.</param>
-/// <param name="Unmatched">The failed stages that deploy none of <paramref name="Targets"/>, by name: what they replace is not known.</param>
-public sealed record RunDeploys(IReadOnlyList<RunDeploy> Targets, string? Problem = null, IReadOnlyList<string>? Unmatched = null);
+/// <summary>What a rerun of a run deploys, or that this could not be read.</summary>
+public closed record RunDeploys
+{
+    /// <summary>The targets were read.</summary>
+    /// <param name="Targets">Each deploy target its failed stages, or the stages after them, deploy; empty when none is known.</param>
+    /// <param name="Unmatched">The failed stages that deploy none of <paramref name="Targets"/>, by name: what they replace is not known.</param>
+    public sealed record Read(IReadOnlyList<RunDeploy> Targets, IReadOnlyList<string>? Unmatched = null) : RunDeploys;
+
+    /// <summary>The targets could not be read, so nothing is known of what the rerun replaces.</summary>
+    /// <param name="Problem">Why (a safe message).</param>
+    public sealed record NotRead(string Problem) : RunDeploys;
+}

@@ -49,6 +49,9 @@ public sealed record SprintItems(WorkItemList List, IReadOnlyList<string>? Story
     };
 }
 
-[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+[JsonSourceGenerationOptions(UseStringEnumConverter = true, Converters =
+    [
+        typeof(Storage.StoredName<WorkItemStateCategory>),
+    ])]
 [JsonSerializable(typeof(SprintItems))]
 internal sealed partial class SprintsJsonContext : JsonSerializerContext;

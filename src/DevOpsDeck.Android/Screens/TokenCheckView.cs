@@ -137,7 +137,6 @@ internal sealed class TokenCheckView : ScreenView
 
     private static Control Read(CheckLine line)
     {
-#pragma warning disable CS8524 // A number without a name is none.
         var (icon, state) = line.State switch
         {
             PartState.Works => (Ui.StatusIcon(StatusKind.Succeeded), "works"),
@@ -145,20 +144,17 @@ internal sealed class TokenCheckView : ScreenView
             PartState.Without => (Ui.Icon("Icon.Neutral", colour: "Text.Muted"), "not in this token"),
             PartState.Unknown => (Ui.Icon("Icon.Neutral", colour: "Text.Muted"), "not known"),
         };
-#pragma warning restore CS8524
         return Row(icon, line.Name, state, line.Detail, line.State == PartState.Missing ? "Status.Failed.Foreground" : "Text.Muted");
     }
 
     private static Control Written(WriteLine line)
     {
-#pragma warning disable CS8524 // A number without a name is none.
         var icon = line.State switch
         {
             WriteState.Worked => Ui.StatusIcon(StatusKind.Succeeded),
             WriteState.Refused => Ui.StatusIcon(StatusKind.Failed),
             WriteState.NotTried => Ui.Icon("Icon.Neutral", colour: "Text.Muted"),
         };
-#pragma warning restore CS8524
         return Row(icon, line.Name, line.Under, line.Under, "Text.Muted");
     }
 

@@ -641,7 +641,8 @@ public sealed class KeptTexts
         {
             foreach (var (item, text) in stored.Select(s => (s.For, s.Text)))
             {
-                if (!IsOwn(item))
+                // A text on a kind of thing this build does not know (StoredEnums) goes as another person's does.
+                if (!IsOwn(item) || !Enum.IsDefined(item.On))
                 {
                     // Written again without it.
                     _version++;

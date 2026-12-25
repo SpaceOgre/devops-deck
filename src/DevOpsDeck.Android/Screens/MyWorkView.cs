@@ -101,7 +101,6 @@ internal sealed class MyWorkView : ScreenView
         NeedMine mine => Mine(mine),
         NeedReview review => Review(review.Pull),
         NeedMore more => More(more.Words, new MyListScreen(more.List)),
-        _ => throw new InvalidOperationException("A line without a row."),
     };
 
     private Control Mine(NeedMine need)

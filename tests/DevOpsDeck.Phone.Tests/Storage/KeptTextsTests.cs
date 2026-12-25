@@ -46,6 +46,20 @@ public sealed class KeptTextsTests : IDisposable
     }
 
     [Test]
+    public async Task One_on_a_kind_of_thing_it_does_not_know_is_as_not_kept_and_the_others_are_read()
+    {
+        var one = $$$"""{"For":{"Organisation":"{{{_item.Organisation}}}","User":"{{{_me}}}","ProjectId":"{{{Guid.Empty}}}","On":99,"Id":4101},"Text":{"Text":"gone"}}""";
+        var other = one.Replace("\"On\":99", "\"On\":0", StringComparison.Ordinal).Replace("gone", Secret, StringComparison.Ordinal);
+        new EncryptedFile(File, _keys, "devopsdeck-comments").Write("comments that are not sent", System.Text.Encoding.UTF8.GetBytes($"[{one},{other}]"));
+
+        var texts = Open();
+        await texts.LoadAsync();
+
+        await Assert.That(texts.Find(_item)!.Text).IsEqualTo(Secret);
+        await Assert.That(texts.Find(_item with { On = (CommentOn)99 })).IsNull();
+    }
+
+    [Test]
     public async Task It_is_written_by_itself_a_moment_after_the_first_change()
     {
         var written = new TaskCompletionSource();

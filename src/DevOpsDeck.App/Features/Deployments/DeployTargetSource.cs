@@ -24,7 +24,7 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
         var profile = connection.Profile;
         if (profile.Targets.Count == 0)
         {
-            return new RunDeploys([]);
+            return new RunDeploys.Read([]);
         }
 
         using var lease = DeploymentLists.Acquire(connection, sync);
@@ -33,7 +33,7 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
         {
             if (await lists.ReadLatelyAsync(readNow, cancellationToken) is { } problem)
             {
-                return new RunDeploys([], problem);
+                return new RunDeploys.NotRead(problem);
             }
 
             var list = lists.Value!;
@@ -48,13 +48,13 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
                 list = list with { Sources = [.. list.Sources ?? [], new SourceRunSnapshot(build.Id, build.DefinitionId, build.SourceBranch, build.Commit)] };
             }
 
-            return new RunDeploys(
+            return new RunDeploys.Read(
                 DeployGuards.RerunDeploys(deployRun, run.Stages ?? [], lists.Targets, list, profile),
                 Unmatched: DeployGuards.UnmatchedStages(deployRun, run.Stages ?? [], profile));
         }
         catch (AdoApiException ex)
         {
-            return new RunDeploys([], ex.Message);
+            return new RunDeploys.NotRead(ex.Message);
         }
     }
 

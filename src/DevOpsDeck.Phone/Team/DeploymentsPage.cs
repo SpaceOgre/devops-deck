@@ -225,7 +225,12 @@ public sealed class DeploymentsPage
     }
 }
 
-[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+[JsonSourceGenerationOptions(UseStringEnumConverter = true, Converters =
+    [
+        typeof(Storage.StoredName<RunState>),
+        typeof(Storage.StoredName<DeployStageState>),
+        typeof(Storage.StoredName<DeployStop>),
+    ])]
 [JsonSerializable(typeof(DeploymentList))]
 [JsonSerializable(typeof(ReleaseData))]
 internal sealed partial class TeamJsonContext : JsonSerializerContext;

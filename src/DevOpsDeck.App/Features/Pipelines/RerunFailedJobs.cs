@@ -66,22 +66,23 @@ public static class RerunFailedJobs
         Func<CancellationToken, Task<RunDeploys>>? readAgain = null)
     {
         // What was compared when the dialog opened; with nothing compared, the dialog said so and took the stage's name.
-        Func<CancellationToken, Task>? check = deploys is { Problem: null, Targets.Count: > 0 } && readAgain is not null
-            ? async ct => RequireSame(deploys, await readAgain(ct))
+        Func<CancellationToken, Task>? check = deploys is RunDeploys.Read { Targets.Count: > 0 } shown && readAgain is not null
+            ? async ct => RequireSame(shown, await readAgain(ct))
             : null;
         var request = CreateRequest(connection, run, refresh, check);
-        return Deploys(connection, run) ? Guard(request, run, deploys ?? new RunDeploys([], "The deploy targets were not read.")) : request;
+        return Deploys(connection, run) ? Guard(request, run, deploys ?? new RunDeploys.NotRead("The deploy targets were not read.")) : request;
     }
 
     // What runs now is what the dialog said: else nothing is sent.
-    private static void RequireSame(RunDeploys shown, RunDeploys now)
+    private static void RequireSame(RunDeploys.Read shown, RunDeploys now)
     {
-        if (now.Problem is { } problem)
+        var read = now switch
         {
-            throw new ActionNotSentException($"Nothing was sent: what runs now where this run deploys could not be read again: {problem}");
-        }
+            RunDeploys.Read r => r,
+            RunDeploys.NotRead n => throw new ActionNotSentException($"Nothing was sent: what runs now where this run deploys could not be read again: {n.Problem}"),
+        };
 
-        var changed = now.Targets
+        var changed = read.Targets
             .Where(t => shown.Targets.FirstOrDefault(s => s.Target == t.Target) is not { } before || before.Now != t.Now || before.Age != t.Age)
             .Select(t => $"{t.Target} runs {t.Now} now")
             .ToList();
@@ -94,23 +95,27 @@ public static class RerunFailedJobs
 
     // The deploy rules (DeployToTarget): what each target runs now and gets; on production Enter never confirms, and an
     // older version, or one that cannot be compared, takes the environment's name.
-    private static ActionRequest Guard(ActionRequest request, PipelineRunSnapshot run, RunDeploys deploys)
+    private static ActionRequest Guard(ActionRequest request, PipelineRunSnapshot run, RunDeploys deploys) => deploys switch
     {
-        if (deploys.Problem is not null || deploys.Targets.Count == 0)
-        {
-            var why = deploys.Problem is { } problem
-                ? $"What runs now where this run deploys could not be read, so it could not be compared: {problem} It may put an older version back."
-                : "None of the profile's deploy targets matches the stages that run again, so what they replace is not known. It may put an older version back.";
-            return request with
-            {
-                Warning = why,
-                IsDestructive = true,
-                ConfirmsOnEnter = false,
-                RequiredName = run.HasOnlyImplicitStage ? run.Pipeline : run.FailedStages[0].Name,
-                RequiredNameOf = run.HasOnlyImplicitStage ? "pipeline" : "stage",
-            };
-        }
+        RunDeploys.NotRead n => NotCompared(request, run,
+            $"What runs now where this run deploys could not be read, so it could not be compared: {n.Problem} It may put an older version back."),
+        RunDeploys.Read { Targets.Count: 0 } => NotCompared(request, run,
+            "None of the profile's deploy targets matches the stages that run again, so what they replace is not known. It may put an older version back."),
+        RunDeploys.Read read => Compared(request, read),
+    };
 
+    // Nothing to compare with: said, never confirmed by Enter, and the stage's (or pipeline's) name is typed.
+    private static ActionRequest NotCompared(ActionRequest request, PipelineRunSnapshot run, string why) => request with
+    {
+        Warning = why,
+        IsDestructive = true,
+        ConfirmsOnEnter = false,
+        RequiredName = run.HasOnlyImplicitStage ? run.Pipeline : run.FailedStages[0].Name,
+        RequiredNameOf = run.HasOnlyImplicitStage ? "pipeline" : "stage",
+    };
+
+    private static ActionRequest Compared(ActionRequest request, RunDeploys.Read deploys)
+    {
         var lines = deploys.Targets.Select(t =>
             $"{t.Target}{(t.IsProduction ? " (production)" : string.Empty)}: {t.Now} → {t.Deploys}{(t.After is { } stage ? $", if {stage} runs after it" : string.Empty)}");
         var warnings = deploys.Targets

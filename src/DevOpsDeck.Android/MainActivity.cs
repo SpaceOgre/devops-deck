@@ -409,7 +409,7 @@ public sealed class MainActivity : AvaloniaMainActivity
             {
                 ThemeChoice.Light => UiNightMode.No,
                 ThemeChoice.Dark => UiNightMode.Yes,
-                _ => UiNightMode.Auto,
+                ThemeChoice.AsThePhone => UiNightMode.Auto,
             }));
         }
     }
@@ -423,7 +423,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         {
             ThemeChoice.Light => false,
             ThemeChoice.Dark => true,
-            _ => (phone.UiMode & UiMode.NightMask) == UiMode.NightYes,
+            ThemeChoice.AsThePhone => (phone.UiMode & UiMode.NightMask) == UiMode.NightYes,
         };
         var theme = night ? ThemeVariant.Dark : ThemeVariant.Light;
         if (Avalonia.Application.Current is { } app)

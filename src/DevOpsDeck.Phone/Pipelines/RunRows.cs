@@ -51,7 +51,10 @@ public sealed record ApprovalRow(Guid Id, int? RunId, string Title, string? Stag
     }
 }
 
-[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+[JsonSourceGenerationOptions(UseStringEnumConverter = true, Converters =
+    [
+        typeof(Storage.StoredName<StatusKind>),
+    ])]
 [JsonSerializable(typeof(IReadOnlyList<RunRow>))]
 [JsonSerializable(typeof(IReadOnlyList<ApprovalRow>))]
 internal sealed partial class RunRowsJsonContext : JsonSerializerContext;

@@ -166,9 +166,11 @@ internal sealed class FolderView : ScreenView
         if (readme.Value is { } value)
         {
             yield return Part("readme name", [value.Name], () => Ui.Section(value.Name));
-            yield return Part("readme", [value, _page.ReadmeText], () => _page.ReadmeText is { } text
-                ? Ui.Padded(ThreadCard.Markdown(_shell, _session, NoMentions.Instance, text), Sizes.IconGap, Sizes.Edge)
-                : Line(value.Reason ?? string.Empty));
+            yield return Part("readme", [value, _page.ReadmeText], () => value switch
+            {
+                ReadmeShown => Ui.Padded(ThreadCard.Markdown(_shell, _session, NoMentions.Instance, _page.ReadmeText!), Sizes.IconGap, Sizes.Edge),
+                ReadmeNotShown refused => Line(refused.Reason),
+            });
         }
         else if (readme.IsReading)
         {
