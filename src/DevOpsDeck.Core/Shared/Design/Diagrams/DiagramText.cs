@@ -27,8 +27,8 @@ internal static partial class DiagramText
         return Raw().IsMatch(plain) ? throw new DiagramNotDrawnException("The app would leave out a part of it.") : Drawn(plain);
     }
 
-    /// <summary>The words as they are shown, a line for each "&lt;br&gt;".</summary>
-    public static IEnumerable<string> Lines(string words) => Break().Split(words).Select(l => string.Join(' ', Shown(Tag().Replace(l, string.Empty)).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+    /// <summary>The words as they are shown, a line for each "&lt;br&gt;". A space that keeps two words together stays.</summary>
+    public static IEnumerable<string> Lines(string words) => Break().Split(words).Select(l => string.Join(' ', Shown(Tag().Replace(l, string.Empty)).Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)));
 
     /// <summary>Shown words in the form the drawing library writes them: <see cref="Shown"/> gives them back.</summary>
     public static string Written(string shown) => shown.Replace("&", "&amp;", StringComparison.Ordinal).Replace("#", "&#35;", StringComparison.Ordinal);

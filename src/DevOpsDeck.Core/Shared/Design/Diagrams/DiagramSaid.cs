@@ -26,7 +26,7 @@ internal abstract class DiagramSaid
     public abstract bool Takes(Match statement);
 
     /// <summary>The header: a pie chart may have its title there. Later ones take its place.</summary>
-    public void TakeTitle(Match line) => _title = line.Groups["title"] is { Success: true } title ? DiagramText.Said(title.Value) : _title;
+    public virtual void TakeHeader(Match line) => _title = line.Groups["title"] is { Success: true } title ? DiagramText.Said(title.Value) : _title;
 
     /// <summary>The words of a note over several lines, once they have ended.</summary>
     public void TakeNote(string words)
@@ -42,7 +42,7 @@ internal abstract class DiagramSaid
     public virtual void Keep(KeptStatements kept, string line, Match statement, bool isOutermost) => kept.Add(line, statement, isOutermost);
 
     /// <summary>The drawing of a kind the app places itself, in the form the library writes, or null for one the library places.</summary>
-    public virtual XElement? Draw(DiagramColours colours) => null;
+    public virtual XElement? Draw(DiagramColours colours, CancellationToken cancellationToken) => null;
 
     /// <summary>Adds what is known only when all is read.</summary>
     public virtual void End()

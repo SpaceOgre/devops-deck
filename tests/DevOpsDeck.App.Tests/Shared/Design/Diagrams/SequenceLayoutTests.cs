@@ -195,7 +195,7 @@ public sealed class SequenceLayoutTests
     [Arguments("e\u0301e\u0301e\u0301e\u0301", 16, "e\u0301|e\u0301|e\u0301|e\u0301")]
     public async Task Words_break_where_a_line_is_full(string words, double most, string lines)
     {
-        await Assert.That(string.Join('|', SequenceWords.Of(words, most, 12, isBold: false).Lines)).IsEqualTo(lines);
+        await Assert.That(string.Join('|', BrokenWords.Of(words, most, 12, isBold: false).Lines)).IsEqualTo(lines);
     }
 
     // The work grows with the text, and the text has a limit: the largest of each kind is drawn, or refused before it is placed.

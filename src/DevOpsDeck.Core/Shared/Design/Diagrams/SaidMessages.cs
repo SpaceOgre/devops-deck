@@ -157,7 +157,7 @@ internal sealed partial class SaidMessages : DiagramSaid
         }
     }
 
-    public override XElement Draw(DiagramColours colours) =>
+    public override XElement Draw(DiagramColours colours, CancellationToken cancellationToken) =>
         SequenceLayout.Draw(new([.. _actors.Select(a => new SequenceActor(a.Id, a.Words, a.IsPerson, a.IsCreated))], _boxes, _steps), colours);
 
     // The words as they are written, without Mermaid's sign for how to break them: the app breaks them where they need it.
