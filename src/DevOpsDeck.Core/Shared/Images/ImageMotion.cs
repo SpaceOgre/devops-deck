@@ -6,7 +6,6 @@ namespace DevOpsDeck.App.Shared.Images;
 public static class ImageMotion
 {
     /// <summary>Whether what <see cref="ImageMetadata.Remove"/> gave has more than one picture to show.</summary>
-#pragma warning disable CS8524 // No unnamed value: ImageFormats.Detect is the only source.
     public static bool Moves(ReadOnlySpan<byte> clean, ImageFormat format) => format switch
     {
         ImageFormat.Png => HasChunk(clean, "acTL"u8, first: 8, isLengthBefore: true),
@@ -14,7 +13,6 @@ public static class ImageMotion
         ImageFormat.Gif => GifPictures(clean) > 1,
         ImageFormat.WebP => HasChunk(clean, "ANMF"u8, first: 12, isLengthBefore: false),
     };
-#pragma warning restore CS8524
 
     private static int GifPictures(ReadOnlySpan<byte> clean)
     {

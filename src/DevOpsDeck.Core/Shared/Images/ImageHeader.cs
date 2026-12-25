@@ -16,7 +16,6 @@ public readonly record struct ImageHeader(int Width, int Height, int Orientation
     {
         try
         {
-#pragma warning disable CS8524 // No unnamed value: ImageFormats.Detect is the only source.
             var header = format switch
             {
                 ImageFormat.Png => Png(clean),
@@ -24,7 +23,6 @@ public readonly record struct ImageHeader(int Width, int Height, int Orientation
                 ImageFormat.Gif => Gif(clean),
                 ImageFormat.WebP => WebP(clean),
             };
-#pragma warning restore CS8524
             return header is { Width: > 0, Height: > 0 } ? header : null;
         }
         catch (Exception ex) when (ex is ArgumentOutOfRangeException or OverflowException)

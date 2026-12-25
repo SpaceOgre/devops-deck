@@ -20,7 +20,6 @@ public static class ImageMetadata
     {
         try
         {
-#pragma warning disable CS8524 // No unnamed value: ImageFormats.Detect is the only source.
             return format switch
             {
                 ImageFormat.Png => Png(content),
@@ -28,7 +27,6 @@ public static class ImageMetadata
                 ImageFormat.Gif => Gif(content),
                 ImageFormat.WebP => WebP(content),
             };
-#pragma warning restore CS8524
         }
         catch (Exception ex) when (ex is ArgumentOutOfRangeException or OverflowException)
         {

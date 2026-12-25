@@ -27,7 +27,6 @@ internal static class WikiPlaceStates
         : lists?.IsRefused == true ? WikiPlaceState.Refused
         : WikiPlaceState.Unread;
 
-#pragma warning disable CS8524 // A number that is none of the names.
     /// <summary>What is said over the text; null while its wiki is shown.</summary>
     public static WikiEditorNote? Note(this WikiPlaceState state) => state switch
     {
@@ -38,5 +37,4 @@ internal static class WikiPlaceStates
             $"Azure DevOps refused them: the token needs {TokenScopes.Wiki.Label}, or you may not see them. Your text is still here, and can be saved once they are shown again."),
         WikiPlaceState.Unread => new("The wikis are not read", "Your text is still here, and can be saved once they are. F5 on the Wiki page asks again."),
     };
-#pragma warning restore CS8524
 }

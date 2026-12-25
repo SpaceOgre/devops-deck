@@ -17,18 +17,26 @@ public sealed record BranchCommits(string Tip, IReadOnlyList<TagCommit> Commits,
 /// <param name="Tag">The tag they are of, or null when none of those looked at has a run.</param>
 /// <param name="Runs">The newest run of each pipeline that the push, or another pipeline, started.</param>
 /// <param name="SawDeploy">Whether it started a pipeline that the profile deploys tags with, or any where the profile has none: only then is it known what is deployed.</param>
-/// <param name="Problem">Why the runs could not be read (a safe message), or null.</param>
-public sealed record TagStarts(string? Tag, IReadOnlyList<Build> Runs, bool SawDeploy, string? Problem = null)
+public closed record TagStarts(string? Tag, IReadOnlyList<Build> Runs, bool SawDeploy)
 {
     /// <summary>Whether every pipeline that the profile deploys tags with builds another repository: this one's tags are not theirs.</summary>
     public bool DeploysElsewhere { get; init; }
 
     /// <summary>Whether the runs say all that a tag deploys; not known is never taken for nothing.</summary>
     public bool IsAll => SawDeploy || DeploysElsewhere;
+
+    /// <summary>The runs were read.</summary>
+    public sealed record Looked(string? Tag, IReadOnlyList<Build> Runs, bool SawDeploy) : TagStarts(Tag, Runs, SawDeploy);
+
+    /// <summary>The runs of <paramref name="Tag"/> could not be read: <paramref name="Why"/> is a safe message.</summary>
+    public sealed record Unread(string? Tag, string Why) : TagStarts(Tag, [], false);
 }
 
+/// <summary>Why a commit looked up cannot be tagged on the branch.</summary>
+public sealed record CommitRefused(string Why);
+
 /// <summary>A commit looked up by its id: the commit, or why it cannot be tagged on the branch.</summary>
-public sealed record FoundCommit(TagCommit? Commit, string? Problem);
+public union FoundCommit(TagCommit, CommitRefused);
 
 /// <summary>What creating a tag reads of one repository. It writes nothing.</summary>
 /// <param name="connection">The connection of the repository's project.</param>
@@ -89,9 +97,12 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
     public async Task<FoundCommit> FindAsync(string id, string branch, string tip, CancellationToken cancellationToken)
     {
         var commit = TagCommit.Of(await Connection.Git.FindCommitAsync(Connection.Project, Repository, id, cancellationToken));
-        return commit is null ? new(null, $"No commit {TagCommit.Shorten(id)} was found, or more than one starts so: paste the whole id.")
-            : await IsOnAsync(commit.Id, tip, cancellationToken) ? new(commit, null)
-            : new(null, $"{commit.ShortId} is not on {branch}.");
+        if (commit is null)
+        {
+            return new CommitRefused($"No commit {TagCommit.Shorten(id)} was found, or more than one starts so: paste the whole id.");
+        }
+
+        return await IsOnAsync(commit.Id, tip, cancellationToken) ? commit : new CommitRefused($"{commit.ShortId} is not on {branch}.");
     }
 
     /// <summary>Whether the branch whose newest commit is <paramref name="tip"/> holds the commit.</summary>
@@ -192,7 +203,7 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
             var (runs, problem) = await RunsAsync(GitRefs.TagsPrefix + tag, cancellationToken);
             if (runs is null)
             {
-                return new(tag, [], false, problem);
+                return new TagStarts.Unread(tag, problem!);
             }
 
             var started = runs
@@ -202,13 +213,13 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
             // One started by hand says nothing of what a tag starts: its build may not be done yet.
             if (started.Any(r => _tagPipelines.Contains(r.Definition!.Id)) || (started.Count > 0 && _tagPipelines.Count == 0))
             {
-                return new(tag, started, true);
+                return new TagStarts.Looked(tag, started, true);
             }
 
-            first ??= started.Count > 0 ? new(tag, started, false) : null;
+            first ??= started.Count > 0 ? new TagStarts.Looked(tag, started, false) : null;
         }
 
-        return first ?? new(null, [], false);
+        return first ?? new TagStarts.Looked(null, [], false);
     }
 
     private async Task<(IReadOnlyList<Build>? Runs, string? Problem)> RunsAsync(string refName, CancellationToken cancellationToken)

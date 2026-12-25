@@ -5,6 +5,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- A switch that names every member of an enum needs no arm for a number without a name. A member left out stays an
+         error (CS8509): see docs/agents/code-health.md, rule 11. -->
+    <NoWarn>$(NoWarn);CS8524</NoWarn>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <Deterministic>true</Deterministic>

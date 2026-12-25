@@ -506,7 +506,7 @@ public class SendToClaudeTests
         var detail = await app.WorkItemAsync(4130);
         var pullRequest = (await app.Fixtures.Connection.Git.GetPullRequestAsync(app.Fixtures.Connection.Project, 4821)) with { SourceRefName = "refs/heads/fix/refs/heads/typo" };
         var link = new GitArtifact(GitArtifactKind.PullRequest, app.Fixtures.Connection.ProjectId, pullRequest.Repository!.Id, null, 4821);
-        detail.Selected!.PaneData!.SetPullRequests([new LinkedPullRequest(link, LinkedPullRequestState.Active, pullRequest)], DateTimeOffset.UnixEpoch);
+        detail.Selected!.PaneData!.SetPullRequests([new LinkedPullRequest.Read(link, pullRequest)], DateTimeOffset.UnixEpoch);
 
         await Assert.That(detail.StartAction("send-to-claude")).IsTrue();
         var dialog = await app.DialogAsync();

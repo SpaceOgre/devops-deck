@@ -262,8 +262,8 @@ public class WorkItemEnvironmentsTeamRuleTests
         var elsewhere = new GitArtifact(GitArtifactKind.PullRequest, _project, other, null, 4802);
         IReadOnlyList<LinkedPullRequest> read =
         [
-            new(own, LinkedPullRequestState.Completed, Read(4801, "release/2.7", 1, "orders-api")),
-            new(elsewhere, LinkedPullRequestState.Completed, Read(4802, "main", 2, "billing-web")),
+            new LinkedPullRequest.Read(own, Read(4801, "release/2.7", 1, "orders-api")),
+            new LinkedPullRequest.Read(elsewhere, Read(4802, "main", 2, "billing-web")),
         ];
 
         var before = LoadWorkItemEnvironments.Changes([own, elsewhere], read, _project, null);
