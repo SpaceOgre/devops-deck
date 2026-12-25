@@ -252,12 +252,16 @@ public class TokenContrastTests
     }
 
     // A chosen mention's tint, and that of a line changed in a wiki page, is drawn over the message box (TextHighlights), so it colours the text and its background
-    // alike. The box is Surface.App in dark and Surface.Panel in light (TextControlBackground).
+    // alike. Text selected in the wiki's box sits on Diff.Selection. The box is Surface.App in dark and Surface.Panel in light (TextControlBackground).
     [Test]
     [Arguments("Mention.Highlight", "Dark", "Surface.App")]
     [Arguments("Mention.Highlight", "Light", "Surface.Panel")]
     [Arguments("Diff.Added.Tint", "Dark", "Surface.App")]
     [Arguments("Diff.Added.Tint", "Light", "Surface.Panel")]
+    [Arguments("Mention.Highlight", "Dark", "Diff.Selection")]
+    [Arguments("Mention.Highlight", "Light", "Diff.Selection")]
+    [Arguments("Diff.Added.Tint", "Dark", "Diff.Selection")]
+    [Arguments("Diff.Added.Tint", "Light", "Diff.Selection")]
     public async Task A_tinted_part_of_a_text_box_stays_readable(string token, string theme, string box)
     {
         var colours = Colours(theme);

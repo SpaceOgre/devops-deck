@@ -64,7 +64,7 @@
                         </ScrollViewer>
                     </Border>
                     <Panel>
-                        <TextBox x:Name="EntryBox" Classes="mono entry" Text="{Binding Text, Mode=TwoWay}" NewLine="&#10;" ClearSelectionOnLostFocus="False"
+                        <TextBox x:Name="EntryBox" Classes="mono entry" Theme="{StaticResource LongTextBox}" Text="{Binding Text, Mode=TwoWay}" NewLine="&#10;" ClearSelectionOnLostFocus="False"
                                  img:ImageInput.Images="{Binding Images}" PlaceholderText="Write in Markdown" AutomationProperties.Name="The page's text" />
                         <c:TextHighlights Target="{Binding #EntryBox}" Ranges="{Binding ChangedRanges}" Fill="{DynamicResource Diff.Added.Tint}" />
                         <c:TextHighlights Target="{Binding #EntryBox}" Ranges="{Binding Images.Ranges}" Fill="{DynamicResource Mention.Highlight}" />
@@ -95,6 +95,8 @@
             <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
         </Style>
         <Style Selector="TextBox.entry">
+            <Setter Property="SelectionForegroundBrush" Value="{x:Null}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource Diff.Selection}" />
             <Setter Property="AcceptsReturn" Value="True" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
