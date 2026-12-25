@@ -52,6 +52,41 @@ unresolved one when they load.
   palette's entry names the thread, so it acts from any tab (`PullRequestComments.StartNamedThreadAction`).
 - Won't fix, Closed and By design are not offered: they count as resolved too, and the browser has them.
 
+## Editing a text
+
+Your own comments (threads, replies, comments on lines, a work item's discussion) and a pull request's description are
+changed in the message dialog (`PullRequestEditing`, `WorkItemCommentEditing`; the dialog's part is `ActionPipeline.Editing`,
+a `DialogEdit`, over the request's `MessageEdit`). Nobody's text is overwritten or cut:
+
+- **Whose**: a comment by the signed-in person's id (`EditPullRequestComment.IsMine`), never by a name; none while that id
+  is not known, and no system or deleted one. The description of any active pull request. A closed one offers neither. A
+  work item's comment that is not marked as Markdown has a pencil that is off, with the reason. The pencil waits for the
+  pointer or the focus, as an unliked comment's thumb does.
+- **The whole text is read by its own request before the dialog opens**, never taken from a list (which cuts a
+  description at 400 characters), and **read again right before the send**. `EditRules.Compare` sends only over exactly the
+  text the edit began with. Another text: nothing is sent, no image is uploaded, and the dialog comes back with both. "Use
+  theirs" and "Put mine on the new version" only change what the edit goes on from; Save is its own press and compares again.
+- **Sent once.** Without a clear answer the text is read: it is there (saved), it is as before, somebody else's is there, or
+  it is not known. The app never sends it again by itself.
+- **What was typed is never lost**: every failure opens the same dialog with it. Closed then, it is kept in memory, by
+  text, until the app closes, and the next Edit begins with it.
+- A list read again while the box is open changes nothing in it. When it shows another text (or none), the text's own read
+  says what is so (`DialogEdit.Listed`).
+- **Untouched parts go back to the character**: a mention shown as `@Name` as its `@<id>`, line endings by
+  `TextLines.WithEndingsOf`. An unchanged or empty text is not sent, nor a description over 4,000 characters.
+- The dialog names only people new in the text, who "may be notified".
+
+| Text | Read | Write |
+|---|---|---|
+| A comment | `GET …/pullRequests/{id}/threads/{thread}/comments/{comment}` (7.1) | `PATCH` the same, `{"content": …}` |
+| The description | `GET {project}/_apis/git/pullrequests/{id}` (7.1) | `PATCH …/repositories/{repository}/pullRequests/{id}`, `{"description": …}` |
+| A work item's comment | `GET {project}/_apis/wit/workItems/{id}/comments/{comment}` (7.2-preview.4) | `PATCH` the same with `format=markdown`, `{"text": …}`, after the project check |
+
+**Not verified on a real organisation.** Documented are the requests, their scopes and the limit of 4,000. Not documented:
+who may change whose text (the app offers only your own comments; a refusal is shown, and the text stays), whether an edit
+notifies the people it mentions, and any version to send along. So a change made in the moment between the last read and the
+write is overwritten, and nothing the app can do tells.
+
 ## Likes
 
 `usersLiked` comes with the threads. `CommentBlock` shows the thumb and count, on the Comments tab and in the diff
@@ -130,5 +165,8 @@ pull requests, in one list (the field's part: [Actions](actions.md#actions)).
 - **Suggesting**: `PullRequestMentionSources`, `WorkItemMentionSources`, `SuggestedItems`, `SuggestedPullRequests`, `ShownItems`, `MentionSources`, `Shared/Mentions/` (Core), `MentionInput` and `MentionList` in
   `Shared/Actions/`, the four message actions (`WithMentions`), `CoreClient.ListTeamMembersAsync`,
   `PullRequestMentionsTests`, `CommentSuggestionsTests` and the `Mention*Tests`.
+- **Editing**: `PullRequestTexts`, `WorkItemCommentText` and `Shared/Edits/` (Core), `MessageEdit`, `DialogEdit`, `EditConflictView`,
+  the three `Edit…` actions, `PullRequestEditingTests`, `WorkItemCommentEditingTests`, `EditTextWindowTests`; an own comment
+  of !4821 or 4101 in the fixtures also has a file of its own, which says the same.
 - Fixtures: !4821's `threads-4821.json` has a thread of every status, a deleted and a system one, likes, every kind of
   mention and a build service's coverage comment; !4833 the long thread.

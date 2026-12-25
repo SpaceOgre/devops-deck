@@ -115,6 +115,7 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   - Assumed: an expired build's run is not worth opening from the pull request (it ran on an older source), so an
     expired check shows no link and says to queue it again.
 - **Draft comments**: [not documented](draft-comments.md#not-verified).
+- **Editing a text**: a moment between [the last read and the write](pull-request-threads.md#editing-a-text) stays unguarded.
 - **Likes on a comment** (see [Likes](pull-request-threads.md#likes)). **Not verified on a real
   organisation**: neither call has been sent to one.
   - Documented ([Pull Request Comment Likes](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-comment-likes?view=azure-devops-rest-7.1),
@@ -122,7 +123,7 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     `.../pullRequests/{pullRequestId}/threads/{threadId}/comments/{commentId}/likes?api-version=7.1`, no request body,
     200 on success; scope `vso.code_write` (Code, read and write) or `vso.threads_full`. Threads List gives every
     comment `usersLiked` (`IdentityRef[]`).
-  - Assumed: liking your own comment is allowed (the docs say nothing about it; the app offers it and leaves the answer to Azure DevOps); what
+  - Assumed: liking your own comment is allowed (not documented; Azure DevOps answers); what
     Azure DevOps answers to a second like or to removing a like not given (the app reads 409 as "already done": it
     says so and offers no Undo; any other refusal is a failure in its own words); that `usersLiked` is left out, or null, for a comment nobody liked.
 - **Abandoned pull requests** (the "Abandoned" tick, see [Abandoned](pull-requests.md#abandoned-pull-requests)).

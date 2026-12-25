@@ -145,6 +145,7 @@ public sealed class AppServices
     public async Task WhenDialogsIdleAsync()
     {
         await DialogOpening;
+        await Actions.Editing.Reading;
         await Actions.WhenFormIdleAsync();
         await (Checkouts.Prompt.Current?.WhenIdleAsync() ?? Task.CompletedTask);
         await (Claude.Current?.Ready ?? Task.CompletedTask);

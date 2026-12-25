@@ -134,12 +134,21 @@ public partial class ActionOverlay : UserControl
             // (Deploy, Redeploy, Roll back) starts on its first choice instead, never on Confirm.
             var hasForm = _pipeline.PendingForm is not null;
             var onCancel = _pipeline.Pending?.StartsOnCancel == true;
+            var isEdit = _pipeline.Editing.IsOpen;
             Dispatcher.UIThread.Post(
                 () =>
                 {
                     if (onCancel)
                     {
                         Dialog.FocusCancel();
+                        return;
+                    }
+
+                    // An edit starts in its text, after the last word: there is nothing to save yet.
+                    if (isEdit && Dialog.CommentBox is { } box)
+                    {
+                        box.Focus(NavigationMethod.Tab);
+                        box.CaretIndex = box.Text?.Length ?? 0;
                         return;
                     }
 

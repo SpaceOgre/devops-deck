@@ -658,6 +658,7 @@ public sealed partial class ActionPipeline : ObservableObject
         OnPropertyChanged(nameof(PendingRequiredName));
         OnPropertyChanged(nameof(TypedNameLabel));
         OnPropertyChanged(nameof(PendingReadyText));
+        OnPropertyChanged(nameof(PendingMentionsText));
         OnPropertyChanged(nameof(PendingTitle));
         OnPropertyChanged(nameof(PendingConsequence));
         OnPropertyChanged(nameof(PendingConfirmText));

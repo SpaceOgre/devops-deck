@@ -1149,28 +1149,12 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     private void ShowDiscussion(WorkItemRowViewModel? row, WorkItemDiscussion? discussion)
     {
-        var now = Services?.Time.GetUtcNow() ?? DateTimeOffset.UtcNow;
-        KeyedListDiffer.ApplyRows(
-            Comments,
-            discussion?.Comments ?? [],
-            c => c.Id,
-            c => c.Id,
-            id => new WorkItemCommentRow(id),
-            (r, c) =>
-            {
-                r.Update(c, now);
-                CommentEditing.Show(r, c);
-            });
+        CommentEditing.ShowRows(discussion?.Comments ?? [], Services?.Time.GetUtcNow() ?? DateTimeOffset.UtcNow);
         var culture = System.Globalization.CultureInfo.InvariantCulture;
         DiscussionCount = discussion is { Total: > 0 } ? discussion.Total.ToString(culture) : string.Empty;
         DiscussionCountDescription = discussion is null
             ? null
-            : discussion.Total switch
-            {
-                0 => "No comments",
-                1 => "1 comment",
-                var n => $"{n.ToString(culture)} comments",
-            };
+            : discussion.Total switch { 0 => "No comments", 1 => "1 comment", var n => $"{n.ToString(culture)} comments" };
         HasNoComments = discussion is { Comments.Count: 0 } && row is not null;
         MoreComments = discussion is { NotShown: > 0 } more
             ? $"{more.NotShown.ToString(culture)} older {(more.NotShown == 1 ? "comment" : "comments")}: open the work item in the browser to read {(more.NotShown == 1 ? "it" : "them")}."

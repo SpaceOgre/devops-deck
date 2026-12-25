@@ -34,9 +34,14 @@ public sealed partial class DialogEdit : ObservableObject
             {
                 Changed();
             }
-            else if (e.PropertyName == nameof(ActionPipeline.Pending) && _pipeline.Pending is null && _edit is not null)
+            else if (e.PropertyName == nameof(ActionPipeline.Pending) && _edit is not null)
             {
-                _typed = (_pipeline.Drafting.Typed(), _pipeline.SentComment); // its people are forgotten next
+                if (_pipeline.Pending is null)
+                {
+                    _typed = (_pipeline.Drafting.Typed(), _pipeline.SentComment); // its people are forgotten next
+                }
+
+                OnEditChanged(null, e); // the text was there before the dialog was open
             }
         };
     }

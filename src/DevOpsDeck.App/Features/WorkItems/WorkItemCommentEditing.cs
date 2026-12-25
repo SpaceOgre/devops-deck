@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Sync;
 
 namespace DevOpsDeck.App.Features.WorkItems;
 
@@ -14,12 +15,19 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
     public bool Offers(WorkItemCommentSnapshot comment) =>
         pane.HasSelection && pane.OtherProjectNote is null && EditWorkItemComment.IsMine(comment, lists.Connection.UserId);
 
-    /// <summary>Gives a comment's row its pencil, or takes it away.</summary>
-    internal void Show(WorkItemCommentRow row, WorkItemCommentSnapshot comment)
-    {
-        var check = EditWorkItemComment.Check(comment);
-        row.ShowEdit(Offers(comment) ? EditCommand : null, check.CanRun ? "Edit your comment" : check.Reason);
-    }
+    /// <summary>The pane's rows for <paramref name="comments"/>, each with its pencil or without one.</summary>
+    internal void ShowRows(IReadOnlyList<WorkItemCommentSnapshot> comments, DateTimeOffset now) => KeyedListDiffer.ApplyRows(
+        pane.Comments,
+        comments,
+        c => c.Id,
+        c => c.Id,
+        id => new WorkItemCommentRow(id),
+        (row, comment) =>
+        {
+            row.Update(comment, now);
+            var check = EditWorkItemComment.Check(comment);
+            row.ShowEdit(Offers(comment) ? EditCommand : null, check.CanRun ? "Edit your comment" : check.Reason);
+        });
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private void Edit(WorkItemCommentRow? row)

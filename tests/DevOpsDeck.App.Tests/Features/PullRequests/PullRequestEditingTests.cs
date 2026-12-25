@@ -68,6 +68,9 @@ public class PullRequestEditingTests
     {
         await using var open = await Pane.OpenAsync();
         var whole = Pane.ValueOf("pr-4821.json", "description");
+        string? foot = "", mentions = "";
+        open.Actions.Editing.PropertyChanged += (_, _) => foot = open.Actions.Editing.FootNote;
+        open.Actions.PropertyChanged += (_, e) => mentions = e.PropertyName == nameof(ActionPipeline.PendingMentionsText) ? open.Actions.PendingMentionsText : mentions;
         await Assert.That(open.Panel.Detail.StartAction("edit-description")).IsTrue();
         await open.Actions.WhenConfirmingAsync();
 
@@ -75,6 +78,10 @@ public class PullRequestEditingTests
         await Assert.That(open.Actions.SentComment).IsEqualTo(whole);
         await Assert.That(open.Actions.Comment).Contains("Design reviewed with @Noor Sample;");
         await Assert.That(open.Actions.Editing.FootNote).IsEqualTo($"{whole.Length} of 4,000 characters");
+
+        // As the dialog hears of them, not only when asked: the text is there before the dialog is.
+        await Assert.That(foot).IsEqualTo(open.Actions.Editing.FootNote);
+        await Assert.That(mentions).IsNull();
 
         var shown = open.Actions.Comment;
         open.Actions.Comment = shown + new string('x', 4001 - whole.Length);
@@ -355,6 +362,26 @@ public class PullRequestEditingTests
 
         await Assert.That(open.Actions.IsConfirming).IsFalse();
         await Assert.That(open.Actions.Pages.Doing).IsNull();
+    }
+
+    [Test]
+    public async Task The_fixtures_single_comments_say_what_their_lists_say()
+    {
+        static JsonNode Read(string file) => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "default", file)))!;
+
+        var threads = Read("pullrequests/threads-4821.json")["value"]!.AsArray();
+        var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "fixtures", "default", "pullrequests", "comments"), "4821-*.json");
+        await Assert.That(files.Length).IsEqualTo(6);
+        foreach (var file in files)
+        {
+            var (thread, comment) = Path.GetFileNameWithoutExtension(file).Split('-') is [_, var t, var c] ? (t, c) : default;
+            var listed = threads.Single(x => x!["id"]!.ToString() == thread)!["comments"]!.AsArray().Single(x => x!["id"]!.ToString() == comment);
+            await Assert.That(JsonNode.DeepEquals(JsonNode.Parse(await File.ReadAllTextAsync(file)), listed)).IsTrue().Because(file);
+        }
+
+        var one = Read("workitems/comments/4101-205.json");
+        var all = Read("workitems/comments/4101.json")["comments"]!.AsArray();
+        await Assert.That(all.Any(x => JsonNode.DeepEquals(x, one))).IsTrue();
     }
 
     // !4821's pane, and what its comment 9/2 says now, as the server has it.
