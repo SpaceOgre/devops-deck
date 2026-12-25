@@ -5,7 +5,7 @@ public static class SelectionBar
 {
     /// <summary>
     /// The bar's top: under the selection and its handles, above it when there is no room, and at the bottom of what is in sight
-    /// when the selection fills it.
+    /// when the selection fills it. Where that is on the last handle, it is in the middle.
     /// </summary>
     /// <param name="start">The top of the selection's first line.</param>
     /// <param name="end">The bottom of its last line.</param>
@@ -23,7 +23,13 @@ public static class SelectionBar
         }
 
         var above = start - gap - bar;
-        return start <= bottom && above >= top + gap ? above : Math.Max(top, bottom - gap - bar);
+        if (start <= bottom && above >= top + gap)
+        {
+            return above;
+        }
+
+        var low = bottom - gap - bar;
+        return Math.Max(top, end <= bottom && end + handle > low ? (top + bottom - bar) / 2 : low);
     }
 
     /// <summary>The bar's left side: its middle under <paramref name="middle"/>, as far as the screen lets it.</summary>
