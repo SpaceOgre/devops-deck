@@ -28,8 +28,7 @@ here writes: every request is a `GET`, or the search's `POST` that reads ([What 
   browser and never opens the page once more. Any other link opens as everywhere ([Links](android.md#links)).
 - **Wider than the phone** (`WideBlock`): a table has columns wide enough for their words, code its lines whole, and a
   finger moves them sideways in themselves. The page itself never moves sideways.
-- **A diagram** is its text in a card with "Open in browser". The part that draws them on the desktop
-  ([Diagrams](diagrams.md)) is not in the phone app. A formula, a video and a query are the boxes `WikiText` makes.
+- **A diagram** is drawn as on the desktop, and a tap opens it large ([On the phone](diagrams.md#on-the-phone)). A formula, a video and a query are the boxes `WikiText` makes.
 - **Pictures** come by the phone's rule, from the organisation's own host only. A token without Code (Read) gets one line that says so.
 
 ## Links from other apps
@@ -56,5 +55,5 @@ A 401 or being asked to wait stops every read of the wiki, as for [the code](and
 ## What is stored
 
 Whether the project has a wiki and which one was chosen, with its branch (`KeptWiki`). In Android's saved state the open page's wiki,
-branch, path and heading, as for a file. **Never a page's text, a title read from the tree, a picture or a search text**: they are in memory
+branch, path and heading, as for a file. **Never a page's text, a diagram, a title read from the tree, a picture or a search text**: they are in memory
 and go when the app does. Nothing of them is in a log.

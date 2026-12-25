@@ -32,6 +32,7 @@ internal sealed class DiagramZoom
     /// <summary>Takes a picture and a room of these sizes.</summary>
     public void Take(double pictureWidth, double pictureHeight, double roomWidth, double roomHeight)
     {
+        var before = _room;
         _picture = (Math.Max(1, pictureWidth), Math.Max(1, pictureHeight));
         _room = (Math.Max(1, roomWidth), Math.Max(1, roomHeight));
         if (IsFitted)
@@ -40,7 +41,8 @@ internal sealed class DiagramZoom
         }
         else
         {
-            Place(X, Y);
+            // What was in the middle stays there.
+            Place(X + ((_room.Width - before.Width) / 2), Y + ((_room.Height - before.Height) / 2));
         }
     }
 
@@ -50,6 +52,14 @@ internal sealed class DiagramZoom
         IsFitted = true;
         Scale = Fitted;
         Place(0, 0);
+    }
+
+    /// <summary>Shows a point of the picture in the middle of the room, or as near to it as the picture's edges let it, at a scale.</summary>
+    public void Show(double x, double y, double scale)
+    {
+        IsFitted = false;
+        Scale = Math.Clamp(scale, Math.Min(1, Fitted), Largest);
+        Place((_room.Width / 2) - (x * Scale), (_room.Height / 2) - (y * Scale));
     }
 
     /// <summary>Makes the picture <paramref name="factor"/> times as large; what is at the point stays there.</summary>

@@ -8,7 +8,7 @@ using MarkView.Avalonia.Rendering;
 
 namespace DevOpsDeck.App.Shared.Design.Controls;
 
-/// <summary>The part that draws Mermaid diagrams, which the phone app does not have.</summary>
+/// <summary>The part that draws Mermaid diagrams. The phone app has a <see cref="DiagramView"/> of its own.</summary>
 public partial class MarkdownView
 {
     public static readonly StyledProperty<string?> WebAddressProperty = AvaloniaProperty.Register<MarkdownView, string?>(nameof(WebAddress));

@@ -28,6 +28,7 @@ public sealed partial class AndroidProjectTests
     [
         "$(Design)/Markdown/*.cs",
         "$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs;$(Design)/Controls/TextHighlights.cs",
+        "$(Design)/Diagrams/DiagramCanvas.cs;$(Design)/Diagrams/DiagramPainter.cs;$(Design)/Diagrams/MarkdownView.Diagrams.cs",
     ];
 
     [Test]

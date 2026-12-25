@@ -222,6 +222,14 @@ public sealed record WikiLinkScreen(string Wiki, string? Path, int? PageId, stri
     internal static WikiLinkScreen Of(WikiLink link) => new(link.Wiki, link.Path == "/" ? null : link.Path, link.PageId, link.Branch, link.Anchor);
 }
 
+/// <summary>
+/// A diagram of a text, opened large. Never saved: it is what was read, or what somebody is writing. After a restart the screen
+/// it is on is shown.
+/// </summary>
+/// <param name="Written">The diagram's text.</param>
+/// <param name="Address">The page it is on in the browser, or null.</param>
+public sealed record DiagramScreen(string Written, Uri? Address) : Screen;
+
 /// <summary>The choice of another wiki.</summary>
 public sealed record WikiSheet : Screen
 {
@@ -444,8 +452,8 @@ public sealed class Navigation
         return true;
     }
 
-    /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun.</summary>
-    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet))], NavigationJsonContext.Default.ListScreen);
+    /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun, nor a diagram, which is its text.</summary>
+    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or DiagramScreen))], NavigationJsonContext.Default.ListScreen);
 
     /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
     public void Restore(string? saved)
