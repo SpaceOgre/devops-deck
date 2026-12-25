@@ -389,6 +389,8 @@ need no button (pull down).
 - **The team profile, the deployments and the versions**: [what of them](android-team.md#scopes-and-storage).
 - **The repositories opened last** (at most 5, in the same place): id, name and the branch they were left on. No path, folder, file or README.
 - **Of the wiki** whether there is one, and [which was chosen](android-wiki.md#what-is-stored).
+- **An enum read back** that this build does not know counts as not stored. A new stored enum needs a converter
+  (`StoredEnums`, `StoredEnumTests`).
 - **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's, folder's or wiki page's path
   and its branch, never search text or a diagram.
   It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.

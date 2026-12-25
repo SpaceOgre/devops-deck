@@ -25,9 +25,19 @@ public sealed record FolderContent(IReadOnlyList<FolderEntry> Entries, string? F
 /// <summary>A folder's README.</summary>
 /// <param name="Name">The file's name.</param>
 /// <param name="ObjectId">Which version of it.</param>
-/// <param name="Markdown">Its text, or null: then <paramref name="Reason"/> says why.</param>
-/// <param name="Reason">Why it is not shown.</param>
-public sealed record Readme(string Name, string ObjectId, string? Markdown, string? Reason);
+public closed record Readme(string Name, string ObjectId);
+
+/// <summary>A README with its text.</summary>
+/// <param name="Name">The file's name.</param>
+/// <param name="ObjectId">Which version of it.</param>
+/// <param name="Markdown">Its text.</param>
+public sealed record ReadmeShown(string Name, string ObjectId, string Markdown) : Readme(Name, ObjectId);
+
+/// <summary>A README that is there and is not shown.</summary>
+/// <param name="Name">The file's name.</param>
+/// <param name="ObjectId">Which version of it.</param>
+/// <param name="Reason">Why not.</param>
+public sealed record ReadmeNotShown(string Name, string ObjectId, string Reason) : Readme(Name, ObjectId);
 
 /// <summary>
 /// One folder of a repository on one branch: one request for what is in it, one level, and one for its README. Nothing of
@@ -85,7 +95,7 @@ public sealed class FolderPage
     {
         get
         {
-            if (Readme.Value is not { Markdown: { } markdown } readme)
+            if (Readme.Value is not ReadmeShown { Markdown: var markdown } readme)
             {
                 return null;
             }
@@ -161,11 +171,11 @@ public sealed class FolderPage
         var bytes = await _connection.Git.GetBlobAsync(_connection.Project, Repository, id, MaxReadmeBytes, cancellationToken);
         if (bytes is null)
         {
-            return new(name, id, null, $"It is larger than {LoadFileDiff.Size(MaxReadmeBytes)}, so it is not shown here. Open the file to read it.");
+            return new ReadmeNotShown(name, id, $"It is larger than {LoadFileDiff.Size(MaxReadmeBytes)}, so it is not shown here. Open the file to read it.");
         }
 
         var text = DiffText.Read(bytes);
-        return text.IsBinary ? new(name, id, null, "It is not a text.") : new(name, id, string.Join('\n', text.Lines), null);
+        return text.IsBinary ? new ReadmeNotShown(name, id, "It is not a text.") : new ReadmeShown(name, id, string.Join('\n', text.Lines));
     }
 
     private static FolderContent Of(IReadOnlyList<GitItem> items, string path)

@@ -377,13 +377,11 @@ internal sealed class Shell : Grid
         view.Show(screen);
     }
 
-#pragma warning disable CS8524 // A new tab is to be drawn here; a number without a name is none.
     private ScreenView CodeOf(Phone.Connection.PhoneSession session) => session.CodePlace.Tab switch
     {
         Phone.Code.CodeTab.Code => new CodeView(this, session),
         Phone.Code.CodeTab.Wiki => new WikiView(this, session),
     };
-#pragma warning restore CS8524
 
     private ScreenView Create(Phone.Connection.PhoneSession session, Screen screen) => screen switch
     {
@@ -424,7 +422,6 @@ internal sealed class Shell : Grid
         SettingsScreen => new SettingsView(this, _app, session),
         TokenCheckScreen => new TokenCheckView(this, _app),
         FileScreen changed => new FileView(this, session, changed),
-        _ => throw new InvalidOperationException("A screen without a view."),
     };
 
     private ScreenView PlaceOf(Phone.Connection.PhoneSession session, Place place) => place switch

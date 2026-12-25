@@ -73,7 +73,6 @@ internal static class PreparePhoto
             return new ImageRefusal($"{called} is larger than {MaxFileBytes / Megabyte} MB, the most the app can read.");
         }
 
-#pragma warning disable CS8524 // No unnamed value: HeifOf is the only source.
         var prepared = ImageFormats.Detect(file.Span) is { } format ? OfFormat(called, file, format, makeSmaller)
             : HeifOf(file.Span) switch
             {
@@ -86,7 +85,6 @@ internal static class PreparePhoto
                     TextImage => throw new InvalidOperationException("It has no format."),
                 },
             };
-#pragma warning restore CS8524
         return prepared switch
         {
             PhotoReady ready => ready with { Image = ready.Image with { Name = PrepareImage.NameFor(fileName, ready.Image.Format, taken) } },

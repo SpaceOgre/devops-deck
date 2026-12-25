@@ -490,7 +490,7 @@ public class DeployConfirmTests
         var pipeline = test.Services.Actions;
         var run = (await LoadPipelineRuns.RunAsync(fixtures.Connection, null, fixtures.Time, CancellationToken.None)).Runs.Single(r => r.Id == 9125);
         RunDeploy To(string environment) => new($"web · {environment}", environment, true, "v2 (run 2)", "v1", RunDeployAge.Older);
-        var rerun = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys([To("Prod"), To("Demo")]));
+        var rerun = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys.Read([To("Prod"), To("Demo")]));
         await Assert.That((rerun.RequiredName, rerun.RequiredNameOf)).IsEqualTo(("Prod and Demo", "environments"));
 
         using var page = new DeploymentsViewModel(fixtures.Connection, test.Services);

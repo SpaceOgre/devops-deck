@@ -94,7 +94,6 @@ internal static class ApprovalWords
         ? [new(run.IsByVersion ? "There is a newer version." : "There is a later run.", words, run.Id)]
         : [];
 
-#pragma warning disable CS8524 // A new status is to be named here; a number without a name is none.
     /// <summary>How it stands. How it ended comes before what I answered: one I approved may have been rejected by another.</summary>
     internal static string State(ApprovalSnapshot? approval) => approval is null ? "Approval" : approval.Status switch
     {
@@ -116,7 +115,6 @@ internal static class ApprovalWords
         ApproverStatus.Pending or ApproverStatus.NotYet => approval.MyAnswer == ApproverStatus.Rejected ? StatusKind.Failed : StatusKind.Waiting,
         ApproverStatus.TimedOut or ApproverStatus.Canceled or ApproverStatus.Skipped or ApproverStatus.Unknown => StatusKind.Neutral,
     };
-#pragma warning restore CS8524
 
     /// <summary>What each target runs and gets, in sentences: <c>Prod runs v2.7.1 now. v2.8.0 comes.</c></summary>
     internal static IReadOnlyList<string> Replaces(ApprovalSnapshot approval) =>
@@ -153,17 +151,14 @@ internal static class ApprovalWords
     private static ApprovalFact Comes(ApprovalSnapshot approval, ApprovalTarget target, ApprovalVersion comes)
     {
         var text = target.PartsNote is { } parts ? $"{comes.Label}, {parts}" : comes.Label;
-#pragma warning disable CS8524 // As below.
         return approval.Status switch
         {
             ApproverStatus.Approved => new("Comes", text, "Approved", StatusKind.Running),
             ApproverStatus.Pending or ApproverStatus.NotYet => WithChange(target.Change, text),
             ApproverStatus.Rejected or ApproverStatus.Canceled or ApproverStatus.TimedOut or ApproverStatus.Skipped or ApproverStatus.Unknown => new("Does not come", text),
         };
-#pragma warning restore CS8524
     }
 
-#pragma warning disable CS8524 // A new kind of change is to be named here; a number without a name is none.
     private static ApprovalFact WithChange(ApprovalChange change, string text) => change switch
     {
         ApprovalChange.Newer => new("Comes", text, "Newer", StatusKind.Succeeded),
@@ -171,7 +166,6 @@ internal static class ApprovalWords
         ApprovalChange.Older => new("Comes", text, "Older", StatusKind.Waiting),
         ApprovalChange.Unknown => new("Comes", text, "Not compared", StatusKind.Waiting),
     };
-#pragma warning restore CS8524
 
     private static string NotCompared(ApprovalTarget target) =>
         $"{target.Comes?.Label ?? "What comes"} could not be compared with what {target.App} on {target.Environment} runs now, {target.Now?.Label ?? "not known"}: it may be older.";

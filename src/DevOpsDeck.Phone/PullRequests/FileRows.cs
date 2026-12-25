@@ -7,7 +7,7 @@ using DevOpsDeck.App.Shared.Design.Markdown;
 namespace DevOpsDeck.Phone.PullRequests;
 
 /// <summary>A row of one file's changes on a phone: one column.</summary>
-public abstract record FileRow;
+public closed record FileRow;
 
 public enum LineChange
 {

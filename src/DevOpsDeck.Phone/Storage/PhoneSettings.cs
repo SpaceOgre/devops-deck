@@ -99,6 +99,10 @@ public sealed class SettingsFile(string file)
     }
 }
 
-[JsonSourceGenerationOptions(RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true, UseStringEnumConverter = true)]
+[JsonSourceGenerationOptions(RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true, UseStringEnumConverter = true, Converters =
+    [
+        typeof(StoredTheme),
+        typeof(StoredPartState),
+    ])]
 [JsonSerializable(typeof(PhoneSettings))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext;

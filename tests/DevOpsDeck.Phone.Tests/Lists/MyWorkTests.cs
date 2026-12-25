@@ -42,7 +42,6 @@ public sealed class MyWorkTests
         NeedMine m => $"mine {m.Pull.Id}: {m.Reason}",
         NeedReview r => $"review {r.Pull.Id}",
         NeedMore m => m.Words,
-        _ => "?",
     };
 
     [Test]

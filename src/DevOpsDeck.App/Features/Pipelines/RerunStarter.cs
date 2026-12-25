@@ -54,7 +54,7 @@ public sealed partial class RerunStarter(Func<ActiveConnection> connection, Acti
                 return null;
             }
 
-            return RerunFailedJobs.Create(active, run, refresh, deploys, ct => source.DeploysOfAsync(active, run, readNow: deploys.Targets.Any(t => t.IsProduction), ct));
+            return RerunFailedJobs.Create(active, run, refresh, deploys, ct => source.DeploysOfAsync(active, run, readNow: deploys is RunDeploys.Read { Targets: var targets } && targets.Any(t => t.IsProduction), ct));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {

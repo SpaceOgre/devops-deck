@@ -185,7 +185,7 @@ public class DeployGuardTests
     {
         using var fixtures = new DefaultFixtures();
         var run = await RunAsync(fixtures, 9125);
-        var action = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys(
+        var action = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys.Read(
             [new RunDeploy("web · Prod", "Prod", true, "v2.8.0 (run 9128)", "v2.7.1", RunDeployAge.Older, "v2.8.1 waiting for approval (run 9131)")]));
 
         await Assert.That(action.Consequence).EndsWith("\n\nweb · Prod (production): v2.8.0 (run 9128) → v2.7.1");
@@ -219,7 +219,7 @@ public class DeployGuardTests
         var run = await RunAsync(fixtures, 9125);
         var environment = production ? "Prod" : "Test";
 
-        var action = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys([new RunDeploy($"web · {environment}", environment, production, "v1 (run 1)", "v2", age)]));
+        var action = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys.Read([new RunDeploy($"web · {environment}", environment, production, "v1 (run 1)", "v2", age)]));
 
         await Assert.That(action.ConfirmsOnEnter).IsEqualTo(enter);
         await Assert.That(action.RequiredName).IsEqualTo(name);
@@ -232,9 +232,9 @@ public class DeployGuardTests
         using var fixtures = new DefaultFixtures();
         var run = await RunAsync(fixtures, 9125);
 
-        var notRead = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys([], "No answer."));
+        var notRead = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys.NotRead("No answer."));
         await Assert.That(notRead.Warning).IsEqualTo("What runs now where this run deploys could not be read, so it could not be compared: No answer. It may put an older version back.");
-        var noTarget = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys([]));
+        var noTarget = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys.Read([]));
         await Assert.That(noTarget.Warning!).StartsWith("None of the profile's deploy targets matches the stages that run again");
 
         // Asked for without having read anything, the dialog has the same guard.
@@ -266,11 +266,11 @@ public class DeployGuardTests
         var failed = await RunAsync(fixtures, 9125);
         RunDeploy To(string environment, bool production, RunDeployAge age) => new($"web · {environment}", environment, production, "v1 (run 1)", "v2", age);
 
-        var action = RerunFailedJobs.Create(fixtures.Connection, failed, null, new RunDeploys([To("Test", false, RunDeployAge.NotOlder)], Unmatched: ["Deploy to EU"]));
+        var action = RerunFailedJobs.Create(fixtures.Connection, failed, null, new RunDeploys.Read([To("Test", false, RunDeployAge.NotOlder)], Unmatched: ["Deploy to EU"]));
         await Assert.That(action.Warning).IsEqualTo("Deploy to EU fits none of the profile's deploy targets, so what it replaces is not known. It may put an older version back.");
         await Assert.That((action.RequiredName, action.RequiredNameOf, action.ConfirmsOnEnter)).IsEqualTo(((string?)null, "environment", true));
 
-        var both = RerunFailedJobs.Create(fixtures.Connection, failed, null, new RunDeploys([To("Prod", true, RunDeployAge.Older)], Unmatched: ["Deploy to EU"]));
+        var both = RerunFailedJobs.Create(fixtures.Connection, failed, null, new RunDeploys.Read([To("Prod", true, RunDeployAge.Older)], Unmatched: ["Deploy to EU"]));
         await Assert.That((both.RequiredName, both.RequiredNameOf)).IsEqualTo(("Prod", "environment"));
         await Assert.That(both.Warning!).Contains("Deploy to EU fits none");
     }
@@ -774,7 +774,7 @@ public class DeployGuardTests
         const string line = "The profile does not allow this branch for Test.";
         using var fixtures = new DefaultFixtures();
         var run = await RunAsync(fixtures, 9125);
-        var rerun = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys(
+        var rerun = RerunFailedJobs.Create(fixtures.Connection, run, null, new RunDeploys.Read(
             [
                 new RunDeploy("web · Test", "Test", false, "main (run 9128)", "main", RunDeployAge.NotOlder, NotAllowed: line),
                 new RunDeploy("docs · Test", "Test", false, "main (run 9128)", "main", RunDeployAge.NotOlder, NotAllowed: line),

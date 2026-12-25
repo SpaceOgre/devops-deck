@@ -65,20 +65,17 @@ internal sealed class AnswerSheets
         {
             // It waited for this. What became of it is said where it connects again.
             var answer = question.Approves ? "approval" : "rejection";
-#pragma warning disable CS8524 // As below.
             _app.EndDisconnect(result.Outcome switch
             {
                 SendOutcome.Sent => question.Approves ? "Your approval was sent: a deployment may start." : "Your rejection was sent.",
                 SendOutcome.MayHaveBeenSent => PhoneApp.NotHeard,
                 SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused => $"Your {answer} was not sent.",
             });
-#pragma warning restore CS8524
             return;
         }
 
         var isOnTop = _app.Navigation.Top is ApprovalScreen { Id: var id } && id == question.Page.Id;
         var stage = question.Approval.StageOf;
-#pragma warning disable CS8524 // A new way to end is to be named here; a number without a name is none.
         var words = result.Outcome switch
         {
             SendOutcome.Sent => question.Approves ? $"Approved {stage}." : $"Rejected {stage}.",
@@ -88,7 +85,6 @@ internal sealed class AnswerSheets
             SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.TokenRefused =>
                 isOnTop ? null : $"{stage} was not answered. {result.Text}",
         };
-#pragma warning restore CS8524
         if (words is not null)
         {
             _app.Say(words, result.Outcome == SendOutcome.MayHaveBeenSent ? () => session.Answers.Said(question.Page.Id) : null);

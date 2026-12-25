@@ -127,7 +127,6 @@ internal sealed class SuggestionList : Border
         };
     }
 
-#pragma warning disable CS8524 // A new kind is to be drawn here; a number without a name is none.
     private Control OfItem(MarkdownMention item, TextBlock title, string? detail, MentionRow row) => item.Kind switch
     {
         MentionKind.PullRequest => Of(Ui.Icon(item.IconKey), item.Written, title, detail, null, $"Pull request {item.Id}, {item.Title}, {row.Detail}", row),
@@ -135,7 +134,6 @@ internal sealed class SuggestionList : Border
             Ui.Icon(item.IconKey, brush: item.IconColour is { } colour ? new SolidColorBrush(Color.FromRgb(colour.R, colour.G, colour.B)) : null),
             Ui.Count(item.Id), title, item.State, item.State is { } state ? Ui.Badge(state, item.StateStatus, wrap: false) : null, $"Work item {item.Id}, {item.Title}, {item.State}", row),
     };
-#pragma warning restore CS8524
 
     // The end stands beside the title, or under it when a large text makes it as wide as the title.
     private Control Of(Control icon, string? number, TextBlock title, string? end, Control? badge, string name, MentionRow row)

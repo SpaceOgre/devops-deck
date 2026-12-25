@@ -38,7 +38,7 @@ public readonly record struct Known<T>(IReadOnlyList<T>? Rows, bool IsNow = fals
 public sealed record MyNumber(MyList List, string Name, int? Count, bool OrMore = false);
 
 /// <summary>A line of "Needs you".</summary>
-public abstract record NeedLine;
+public closed record NeedLine;
 
 public sealed record NeedApproval(ApprovalRow Approval) : NeedLine;
 
