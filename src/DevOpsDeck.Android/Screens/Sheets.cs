@@ -30,7 +30,8 @@ internal abstract class SheetView : ScreenView
         });
         Children.Add(beside);
 
-        var words = Ui.Text(title, TextSize.Large, bold: true);
+        var words = Ui.Text(NumberText.KeepTogether(title), TextSize.Large, bold: true);
+        AutomationProperties.SetName(words, title);
         AutomationProperties.SetHeadingLevel(words, 1);
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(Sizes.Edge, Sizes.Gap, Sizes.SmallGap, 0) };
         top.Children.Add(words);

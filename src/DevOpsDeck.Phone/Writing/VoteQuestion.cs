@@ -23,7 +23,8 @@ public sealed class VoteQuestion
         Words = $"Your approval{(vote == PullRequestVote.ApproveWithSuggestions ? " with suggestions" : null)} {VoteRules.EffectOfApproval(PullRequest, read.Count)}";
         Note = VoteRules.Note(PullRequest, read.Count);
         Merges = by is null ? null
-            : read.IsLast ? new VoteNote("This can merge it at once", $"{by} set auto-complete, and yours is the last approval it waits for.")
+            : read.IsLast ? new VoteNote("This can merge it at once", $"{by} set auto-complete, and by the policies of {PullRequest.TargetBranch} yours is the last approval it waits for.")
+            : read.CountsNowhere ? new VoteNote("Auto-complete is on", $"{by} set it. It merges when what it waits for is there, and your approval does not count toward that.")
             : new VoteNote("Auto-complete is on, so this can merge it", $"{by} set it.");
     }
 

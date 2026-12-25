@@ -64,11 +64,12 @@ internal sealed class VoteSheets
         {
             _app.Navigation.Push(new VoteStoppedSheet(stop));
         }
-        else if (_app.Session == session)
+        else if (_app.Session is not null)
         {
             _app.Say($"Your vote on !{stop.Id} was not sent. {stop.Text}");
         }
 
+        _app.VoteEnded(PhoneApp.VoteNotSent);
         _app.RaiseChanged();
     }
 
@@ -76,15 +77,23 @@ internal sealed class VoteSheets
     private void Ended(PhoneSession session, VoteQuestion question, SendResult result)
     {
         var id = question.PullRequest.Id;
-        if (_app.Session != session)
+        if (_app.Session is not { } current)
         {
-            // Another token or project was chosen meanwhile, which ended the request. A disconnect says it by itself.
-            if (_app.Session is not null && result.Outcome == SendOutcome.MayHaveBeenSent)
-            {
-                _app.Say($"Your vote on !{id} may have been sent: the app did not hear from Azure DevOps.");
-            }
-
+            // Disconnected, which said it by itself.
             return;
+        }
+
+        if (current != session)
+        {
+            // Another token or project was chosen meanwhile, and that session may have taken it for one without an answer.
+            if (result.Outcome == SendOutcome.MayHaveBeenSent)
+            {
+                current.Votes.TakeLate(session.Votes, id, question.Vote);
+            }
+            else
+            {
+                current.Votes.Heard(id);
+            }
         }
 
         var isOnTop = IsOnTop(session, id);
@@ -99,8 +108,19 @@ internal sealed class VoteSheets
         };
         if (words is not null)
         {
-            _app.Say(words);
+            _app.Say(words, result.Outcome != SendOutcome.MayHaveBeenSent ? null : () =>
+            {
+                session.Votes.Said(id);
+                _app.Session?.Votes.Said(id);
+            });
         }
+
+        _app.VoteEnded(result.Outcome switch
+        {
+            SendOutcome.Sent => VoteRules.Done(id, question.Vote),
+            SendOutcome.MayHaveBeenSent => PhoneApp.VoteNotHeard,
+            SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused => PhoneApp.VoteNotSent,
+        });
 
         if (isOnTop && result.Outcome == SendOutcome.Refused)
         {

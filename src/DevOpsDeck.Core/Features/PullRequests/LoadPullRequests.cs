@@ -132,7 +132,7 @@ public static class LoadPullRequests
         return row with
         {
             MergePolicy = MergeStrategyRules.FindPolicy(evaluations),
-            VotePolicies = ApprovalCountRules.Policies(evaluations, await connection.GetUserIdAsync(cancellationToken)),
+            VotePolicies = ApprovalCountRules.Policies(evaluations, await connection.GetUserIdAsync(cancellationToken), ApprovalCountRules.PeopleOf(row)),
         };
     }
 
@@ -520,7 +520,7 @@ public static class LoadPullRequests
             review.WaitingFor)
         {
             ClosedAt = pr.ClosedDate,
-            VotePolicies = evaluations is null ? null : ApprovalCountRules.Policies(evaluations, me),
+            VotePolicies = evaluations is null ? null : ApprovalCountRules.Policies(evaluations, me, reviewers.Where(r => !r.IsContainer).Select(r => r.Id)),
             SourceCommit = pr.LastMergeSourceCommit?.CommitId,
             MergeCommit = pr.Status == PullRequestStatus.Completed ? pr.LastMergeCommit?.CommitId : null,
             IsFromFork = pr.ForkSource is not null,

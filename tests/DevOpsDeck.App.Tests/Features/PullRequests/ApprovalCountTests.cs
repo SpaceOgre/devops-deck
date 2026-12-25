@@ -51,6 +51,49 @@ public sealed class ApprovalCountTests
         await Assert.That(ApprovalCountRules.Of([_counts, included with { CreatorCounts = false }], createdByMe: false, _unread)).IsEqualTo(new ApprovalCount.Counts(2));
     }
 
+    /// <summary>A policy that adds others has nothing to do with me: said only when it is certain that no group with me in it is meant.</summary>
+    [Test]
+    public async Task Added_reviewers_that_are_others_say_nothing()
+    {
+        var (tove, team) = (Guid.NewGuid(), Guid.NewGuid());
+        await Assert.That(OfAdded([tove], [tove.ToString()])).IsEqualTo((false, new ApprovalCount.Counts(2)));
+        await Assert.That(OfAdded([_me], [tove.ToString()])).IsEqualTo((true, No(VotePolicyKind.Included, WhyNotCounted.Creator, OtherPolicy.CountsIt)));
+
+        // A group among its reviewers, or one that is not there: I may be in it.
+        await Assert.That(OfAdded([tove, team], [tove.ToString()])).IsEqualTo((null, new ApprovalCount.NotKnown()));
+        await Assert.That(OfAdded([tove], [])).IsEqualTo((null, new ApprovalCount.NotKnown()));
+        await Assert.That(VoteRules.Note(Snapshot.Sample(mine: true), new ApprovalCount.NotKnown())).IsNull();
+
+        // The desktop's text beside the buttons rests on the same.
+        var pr = Snapshot.Sample(mine: true);
+        await Assert.That(PullRequestPresenter.OwnNote(pr with { VotePolicies = Added([tove], [tove.ToString()]) })).IsNull();
+        await Assert.That(PullRequestPresenter.OwnNote(pr with { VotePolicies = Added([_me], []) })).IsEqualTo("your own vote does not count for the added reviewers");
+    }
+
+    /// <summary>That my approval moves nothing is said only when every policy refuses it and nothing else of mine can hold it.</summary>
+    [Test]
+    public async Task It_counts_nowhere_only_when_that_is_certain()
+    {
+        var pr = Snapshot.Sample(mine: true) with { MyVote = 0, Reviewers = [] };
+        var refuses = Minimum(creatorCounts: false);
+        ReviewerSnapshot team = new("Sample team", 0, true, true, false, Guid.NewGuid().ToString());
+        await Assert.That(Nowhere(pr, refuses)).IsTrue();
+        await Assert.That(Nowhere(pr with { Reviewers = [team with { IsRequired = false }] }, refuses)).IsTrue();
+        await Assert.That(Nowhere(pr with { CreatedByMe = false }, new Pushes.Read(true, true), Minimum(creatorCounts: true, blocksLast: true))).IsTrue();
+        (string Why, bool Is)[] open =
+        [
+            ("it counts", Nowhere(pr, Minimum(creatorCounts: true))),
+            ("one of two counts it", Nowhere(pr, refuses, Minimum(creatorCounts: true))),
+            ("not said", Nowhere(pr, Minimum(creatorCounts: null))),
+            ("optional, and waited for", Nowhere(pr, refuses, Minimum(creatorCounts: true) is var one ? one with { Configuration = one.Configuration! with { IsBlocking = false } } : refuses)),
+            ("my vote holds it", Nowhere(pr with { MyVote = -5 }, refuses)),
+            ("I am required", Nowhere(pr with { Reviewers = [team with { IsGroup = false, IsMe = true }] }, refuses)),
+            ("a required group", Nowhere(pr with { Reviewers = [team] }, refuses)),
+            ("who pushed is not read", Nowhere(pr with { CreatedByMe = false }, Minimum(creatorCounts: true, blocksLast: true))),
+        ];
+        await Assert.That(open.Where(o => o.Is).Select(o => o.Why)).IsEmpty();
+    }
+
     /// <summary>Also on somebody else's pull request: whoever pushed last is asked about there too.</summary>
     [Test]
     [Arguments(true)]
@@ -95,17 +138,18 @@ public sealed class ApprovalCountTests
     public async Task Only_policies_that_hold_the_pull_request_are_asked()
     {
         var one = Dto.MinimumReviewers(false);
-        await Assert.That(ApprovalCountRules.Policies([one], _me)).IsEquivalentTo([new VotePolicy(VotePolicyKind.Minimum, null, false, null, null, false)]);
+        await Assert.That(ApprovalCountRules.Policies([one], _me, [])).IsEquivalentTo([new VotePolicy(VotePolicyKind.Minimum, null, false, null, null, false)]);
         await Assert.That(ApprovalCountRules.Policies(
         [
             Dto.MinimumReviewers(false, enabled: false),
             Dto.MinimumReviewers(false, status: PolicyEvaluationStatus.NotApplicable),
             one with { Configuration = one.Configuration! with { IsBlocking = false } },
             Dto.Policy(PolicyTypes.Build, PolicyEvaluationStatus.Approved),
-        ], _me)).IsEmpty();
+            one with { Configuration = one.Configuration! with { IsDeleted = true } },
+        ], _me, [])).IsEmpty();
 
         // It does not say whether it blocks: then it may be the one that says no.
-        await Assert.That(ApprovalCountRules.Policies([one with { Configuration = one.Configuration! with { IsBlocking = null } }], _me).Single().CreatorCounts).IsNull();
+        await Assert.That(ApprovalCountRules.Policies([one with { Configuration = one.Configuration! with { IsBlocking = null } }], _me, []).Single().CreatorCounts).IsNull();
         await Assert.That(ApprovalCountRules.AsksWhoPushed([_counts], true)).IsFalse();
         await Assert.That(ApprovalCountRules.AsksWhoPushed([_counts with { EveryPush = null }], true)).IsTrue();
         await Assert.That(ApprovalCountRules.AsksWhoPushed([_counts with { Kind = VotePolicyKind.Included, BlocksLastPusher = null }], true)).IsFalse();
@@ -178,4 +222,29 @@ public sealed class ApprovalCountTests
     }
 
     private static GitPullRequestIteration Iteration(int id, Guid? author) => new(id, null) { Author = author is { } a ? new IdentityRef(a.ToString(), null, null, null, null) : null };
+
+    private static bool Nowhere(PullRequestSnapshot pr, params PolicyEvaluationRecord[] all) => Nowhere(pr, _unread, all);
+
+    private static bool Nowhere(PullRequestSnapshot pr, Pushes pushes, params PolicyEvaluationRecord[] all) => ApprovalCountRules.CountsNowhere(pr, all, _me, pushes);
+
+    private static PolicyEvaluationRecord Minimum(bool? creatorCounts, bool blocksLast = false) =>
+        WithSettings(PolicyTypes.MinimumReviewers, $$"""{"minimumApproverCount":2,{{(creatorCounts is { } counts ? $"\"creatorVoteCounts\":{(counts ? "true" : "false")}," : null)}}"blockLastPusherVote":{{(blocksLast ? "true" : "false")}},"requireVoteOnEachIteration":false}""");
+
+    private static IReadOnlyList<VotePolicy> Added(Guid[] ids, string[] people) => ApprovalCountRules.Policies(
+        [
+            Minimum(creatorCounts: true),
+            WithSettings(PolicyTypes.RequiredReviewers, $$"""{"creatorVoteCounts":false,"requiredReviewerIds":[{{string.Join(',', ids.Select(id => $"\"{id}\""))}}]}"""),
+        ], _me, people);
+
+    private static (bool? AsksMe, ApprovalCount Count) OfAdded(Guid[] ids, string[] people)
+    {
+        var policies = Added(ids, people);
+        return (policies.Single(p => p.Kind == VotePolicyKind.Included).AsksMe, ApprovalCountRules.Of(policies, createdByMe: true, _unread));
+    }
+
+    private static PolicyEvaluationRecord WithSettings(Guid type, string settings)
+    {
+        var one = Dto.Policy(type, PolicyEvaluationStatus.Queued);
+        return one with { Configuration = one.Configuration! with { IsBlocking = true, Settings = System.Text.Json.JsonSerializer.Deserialize<PolicySettings>(settings, System.Text.Json.JsonSerializerOptions.Web) } };
+    }
 }

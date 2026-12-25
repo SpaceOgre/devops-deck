@@ -119,7 +119,7 @@ public sealed class VoteTests
 
     /// <summary>With auto-complete set, an approval can merge it: that is said, and Android asks who it is.</summary>
     [Test]
-    [Arguments(true, "This can merge it at once", "Noor Sample has set auto-complete, and yours is the last approval it waits for.")]
+    [Arguments(true, "This can merge it at once", "Noor Sample has set auto-complete, and by the policies of main yours is the last approval it waits for.")]
     [Arguments(false, "Auto-complete is on, so this can merge it", "Noor Sample has set it.")]
     public async Task An_approval_that_can_merge_asks_who_it_is(bool isLast, string title, string text)
     {
@@ -179,7 +179,10 @@ public sealed class VoteTests
         await Assert.That((question.Title, question.Words, question.Note?.Title)).IsEqualTo(("Approve your own !4821?", words, note));
 
         // I set auto-complete on it myself.
-        await Assert.That((question.AsksWho, question.Merges!.Text)).IsEqualTo((true, "You have set it."));
+        await Assert.That((question.AsksWho, question.Merges!.Title, question.Merges.Text)).IsEqualTo(
+            pretend is Pretend.Nothing or Pretend.IPushedLast
+                ? (true, "Auto-complete is on", "You have set it. It merges when what it waits for is there, and your approval does not count toward that.")
+                : (true, "Auto-complete is on, so this can merge it", "You have set it."));
 
         // The pull request and its policies; who pushed only where a policy asks it.
         await Assert.That(wire.Read.Count).IsEqualTo(pretend == Pretend.IPushedLast ? 3 : 2).Because(string.Join('\n', wire.Read));
@@ -206,7 +209,7 @@ public sealed class VoteTests
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).IsEmpty();
         var stop = ((VoteStoppedSheet)phone.App.Navigation.Top).Stop;
-        await Assert.That((stop.Id, stop.Title, stop.HasNewChanges)).IsEqualTo((Theirs, "Not approved yet", hasNewChanges));
+        await Assert.That((stop.Id, stop.Title, stop.HasNewChanges)).IsEqualTo((Theirs, hasNewChanges ? "Not approved yet" : "Your vote was not sent", hasNewChanges));
         await Assert.That((Votes(phone).IsBusy, Votes(phone).Asking)).IsEqualTo((false, null));
 
         // What is shown is still what was shown, until the person reads it again: the same tap stops before it asks.
@@ -477,7 +480,7 @@ public sealed class VoteTests
         until.SetResult();
         await sending;
         await Assert.That(wire.Written.Count).IsEqualTo(isOut ? 1 : 0);
-        await Assert.That(phone.App.Connecting!.Reason?.Contains(PhoneApp.VoteNotHeard, StringComparison.Ordinal) == true).IsEqualTo(isOut);
+        await Assert.That(phone.App.Connecting!.Reason).EndsWith(isOut ? PhoneApp.VoteNotHeard : PhoneApp.VoteNotSent);
     }
 
     /// <summary>A question that is closed is not asked any more, and one yes is one vote.</summary>

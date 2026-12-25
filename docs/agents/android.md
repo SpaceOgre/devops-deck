@@ -395,7 +395,7 @@ need no button (pull down).
 - **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not
   known yet (`CodeLinkScreen`, `WikiLinkScreen`), is in memory only.
 - **The comments you began and did not send**, with their images, encrypted ([Kept texts](android-writing.md#kept-texts)). Never where the lists are off.
-- **A change of a state without an answer** (the item's number and the state), encrypted, until it is known. Never where the lists are off.
+- **A change of a state, an answer to an approval or a vote without an answer** (its number or id, and the state, answer or vote), encrypted, until it is known. Never where the lists are off.
 - **Nothing else**: descriptions, read comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,
   work item, folder, file or run closes; search text goes with the search.
 - Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.

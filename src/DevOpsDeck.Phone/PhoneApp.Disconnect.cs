@@ -10,6 +10,11 @@ public sealed partial class PhoneApp
 
     internal const string VoteNotHeard = "The app did not hear whether your last vote arrived. Look at the pull request in the browser.";
 
+    internal const string VoteNotSent = "Your last vote was not sent.";
+
+    // What became of a vote that ended while it waited for the answer to an approval.
+    private string? _voteWords;
+
     // How many times it began to wait: the limit of one that was called off does not end the next.
     private int _waits;
 
@@ -32,6 +37,7 @@ public sealed partial class PhoneApp
         }
 
         // A vote that has not gone out does not go any more either.
+        _voteWords = null;
         Session?.Votes.Leave();
         if (Session?.Answers is { IsAnySending: true } answers)
         {
@@ -52,7 +58,12 @@ public sealed partial class PhoneApp
     {
         IsDisconnecting = false;
         var key = KeyOf(Settings.Connection?.Organisation);
-        var vote = Session?.Votes.IsAnyOut == true ? VoteNotHeard : null;
+        var vote = Session?.Votes switch
+        {
+            { IsAnyOut: true } => VoteNotHeard,
+            { IsAnySending: true } => VoteNotSent,
+            _ => _voteWords,
+        };
         var isTokenGone = Try(() => Environment.Secrets.Delete(key));
         Session?.Dispose();
         Session = null;
@@ -72,6 +83,9 @@ public sealed partial class PhoneApp
         (IsLocked, _isStarted) = (false, true);
         Begin(ConnectFlow.New(this, Joined(Joined(LeftWords(isTokenGone, isRestGone), answer), vote)));
     }
+
+    /// <summary>A vote has ended while it waited: the screen that connects again says how.</summary>
+    internal void VoteEnded(string words) => _voteWords = IsDisconnecting ? words : null;
 
     private static string? Joined(string? first, string? second) => first is null ? second : second is null ? first : $"{first} {second}";
 

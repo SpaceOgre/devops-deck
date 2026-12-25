@@ -214,7 +214,7 @@ public static class PullRequestRules
 
     // The enabled, applicable minimum-reviewer and automatically-included-reviewer evaluations.
     internal static IEnumerable<PolicyEvaluationRecord> ReviewerEvaluations(IReadOnlyList<PolicyEvaluationRecord>? evaluations) =>
-        (evaluations ?? []).Where(e => e.Configuration is { IsEnabled: true, Type: { } type }
+        (evaluations ?? []).Where(e => e.Configuration is { IsInForce: true, Type: { } type }
             && (type.Id == PolicyTypes.MinimumReviewers || type.Id == PolicyTypes.RequiredReviewers)
             && e.Status != PolicyEvaluationStatus.NotApplicable);
 
@@ -243,7 +243,7 @@ public static class PullRequestRules
             .ToDictionary(g => g.Key, g => g.MaxBy(s => s.Id)!, StringComparer.OrdinalIgnoreCase);
         foreach (var evaluation in evaluations)
         {
-            if (evaluation.Configuration is not { IsEnabled: true } configuration
+            if (evaluation.Configuration is not { IsInForce: true } configuration
                 || evaluation.Status == PolicyEvaluationStatus.NotApplicable)
             {
                 continue;

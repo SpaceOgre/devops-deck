@@ -159,11 +159,15 @@ When a vote can be given, what it does and whether it counts are the desktop's r
   **What stays open**: Azure DevOps takes no version with a vote, so a push between that read and the vote is not seen, and the vote then stands on code that nobody was shown. The app does not claim otherwise.
 - **Who it is**: an approval while auto-complete is on can merge the pull request, whoever set it. Then Android's own question comes first, as for [an answer](#an-answer-to-an-approval): without a screen lock there is no such
   approval in the app. "Yours is the last approval it waits for" is said only when that is certain (`ApprovalCountRules.IsLastApproval`): no conflict, and no other policy that auto-complete waits for is
-  open. Else it says that it can merge it, as it does for taking back a vote of mine that may hold it (`VoteQuestion.CanMerge`). Other votes do not ask who it is.
+  open. When it is certain that mine counts for nothing that it waits for
+  (`ApprovalCountRules.CountsNowhere`), it says only that auto-complete is on. Else it says that it can merge it, as it does for taking back a vote of mine that may hold it (`VoteQuestion.CanMerge`). Other votes do not ask who it is.
 - **The permission** (`VotePermission`) is for this vote, on this pull request, at this commit: used once, gone after 60 seconds and when the app is left or locked.
 - **Sent means that the answer has it**: my id, and the vote that was sent.
-- One vote at a time, and nothing is stored: after a restart the pull request itself says what my vote is. A page that is left while its vote is out is kept until it has ended. Disconnect ends a vote
-  that has not gone out, and says so of one that has.
+- **Stored before it is sent** (`UnsureChanges`): the pull request and the vote, as [a state](#the-state-of-a-work-item) is. So one without an answer is still known as that with a new token, in the next session and after a
+  restart, until the pull request is read. A new token ends the wait for an answer that is out.
+- One vote at a time. A page that is left while its vote is out is kept until it has ended. One that was confirmed and does not go any more (another token or project, Disconnect) is said to be not sent; Disconnect
+  says of one that is out that nobody heard of it.
+- **How it ended cannot be changed by who hears of it**: what listens to `SendStep.Ended` writes to the phone, which can be full, and may fail. That holds for every write.
 
 | Answer | Said | Then |
 |---|---|---|

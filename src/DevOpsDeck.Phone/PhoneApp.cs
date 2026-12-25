@@ -655,7 +655,7 @@ public sealed partial class PhoneApp : IDisposable
         if (_words is not var (text, said))
         {
             // Not in place of a line that offers Undo: it waits.
-            return Session?.States is { Undo: null } states ? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() : null;
+            return Session?.States is { Undo: null } states ? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() ?? Session.Votes.TakeUnsaid() : null;
         }
 
         _words = null;

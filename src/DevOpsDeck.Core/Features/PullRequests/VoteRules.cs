@@ -99,12 +99,13 @@ public static class VoteRules
         ArgumentNullException.ThrowIfNull(pr);
         return vote switch
         {
+            // Whether it keeps the pull request from completing is the policies' to say, if there are any.
             PullRequestVote.WaitForAuthor => pr.CreatedByMe
-                ? "Your vote \"waiting for author\" is sent to Azure DevOps; it holds the pull request until you change it."
-                : $"Your vote \"waiting for author\" is sent to Azure DevOps; it holds the pull request until {pr.Author} acts or you change it.",
+                ? "Your vote \"waiting for author\" is sent to Azure DevOps and shows that you still have something to do on it."
+                : $"Your vote \"waiting for author\" is sent to Azure DevOps and asks {pr.Author} to act.",
             PullRequestVote.Reject => pr.CreatedByMe
-                ? "Your rejection is sent to Azure DevOps; it blocks the pull request until you change your vote."
-                : $"Your rejection is sent to Azure DevOps; it blocks the pull request until you change your vote, and {pr.Author} is notified.",
+                ? "Your rejection is sent to Azure DevOps and says that you do not want it merged as it is."
+                : $"Your rejection is sent to Azure DevOps and says that you do not want it merged as it is. {pr.Author} is notified.",
             PullRequestVote.Reset => "Your vote is removed from the pull request in Azure DevOps; you stay a reviewer.",
             PullRequestVote.Approve or PullRequestVote.ApproveWithSuggestions => throw new ArgumentOutOfRangeException(nameof(vote)),
         };
@@ -128,9 +129,9 @@ public static class VoteRules
             ApprovalCount.MayNeedAnother => new(
                 $"It may not be enough on {branch}", $"The policy of {branch} needs an approval of every push by somebody else, and you pushed to this pull request."),
             ApprovalCount.NotRead => new(
-                "Not known whether it counts", $"The policies of {branch} could not be read just now. Your approval is recorded all the same."),
+                "Not known whether it counts", $"The policies of {branch} could not be read just now. Your approval will show on the pull request all the same."),
             ApprovalCount.PushesNotRead => new(
-                "Not known whether it counts", $"The policy of {branch} asks who pushed, and that could not be read just now. Your approval is recorded all the same."),
+                "Not known whether it counts", $"It could not be read who pushed, which can matter on {branch}. Your approval will show on the pull request all the same."),
             ApprovalCount.Counts or ApprovalCount.NoPolicy or ApprovalCount.NotKnown => null,
         };
     }

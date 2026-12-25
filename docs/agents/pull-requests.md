@@ -297,8 +297,9 @@ built by one method so that the dialog shows what is sent:
 One rule for both apps, in Core (`ApprovalCountRules`, `ApprovalCount`, the words in `VoteRules`). It is read from the policy evaluations of
 **this** pull request, always read right before the question of an approval (a row's own can be as old as its list, or from the last start), and from nothing else: not another pull request, the profile or a default.
 
-- Only policies that are enabled, blocking and apply to it say anything: the minimum number of reviewers, and the reviewers that are added automatically.
-  Each has its own "Allow requestors to approve their own changes", so they can disagree, and both are told; that the second counts mine only when I am named in it.
+- Only policies that are enabled, not deleted, blocking and apply to it say anything: the minimum number of reviewers, and the reviewers that are added automatically.
+  Each has its own "Allow requestors to approve their own changes", so they can disagree, and both are told. The second says something of mine only when I am named in it. One that names only persons among the pull request's reviewers, and not me, says nothing;
+  with a group, or an id that is not among them, it is not known.
 - **"Counts toward the 2 approvals that main needs"** is said on my own pull request only when every setting that could say no was read, and none does. A setting that the answer
   leaves out is **not known, never "off"** ([quirks.md](quirks.md)): then the text says that the approval shows on the pull request, and no more.
 - Said when it is certain: it does not count because I made the pull request, or because I pushed last (`blockLastPusherVote`, also on somebody else's); it may not be enough where every push

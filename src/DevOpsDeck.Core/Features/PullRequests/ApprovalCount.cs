@@ -17,7 +17,7 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// <param name="IsMet">Its evaluation says that it has what it needs.</param>
 public sealed record VotePolicy(VotePolicyKind Kind, int? Needed, bool? CreatorCounts, bool? BlocksLastPusher, bool? EveryPush, bool IsMet)
 {
-    /// <summary>I am one of the reviewers it adds; null when that is not known, as with a group. Not said of the minimum.</summary>
+    /// <summary>I am one of the reviewers it adds; null when that is not known, as with a group that may have me in it. Not said of the minimum.</summary>
     public bool? AsksMe { get; init; }
 }
 
@@ -118,24 +118,63 @@ public static class ApprovalCountRules
     }
 
     /// <summary>The policies of a pull request that need approvals.</summary>
-    public static IReadOnlyList<VotePolicy> Policies(IReadOnlyList<PolicyEvaluationRecord> evaluations, Guid me)
+    /// <param name="evaluations">Its policy evaluations.</param>
+    /// <param name="me">Who I am.</param>
+    /// <param name="people">The ids of its reviewers that are a person, not a group.</param>
+    public static IReadOnlyList<VotePolicy> Policies(IReadOnlyList<PolicyEvaluationRecord> evaluations, Guid me, IEnumerable<string?> people)
     {
         ArgumentNullException.ThrowIfNull(evaluations);
-        return
-        [
-            .. PullRequestRules.ReviewerEvaluations(evaluations)
-                .Where(e => e.Configuration!.IsBlocking != false)
-                .Select(e => (Is: e, Of: e.Configuration!.Settings))
-                .Select(e => new VotePolicy(
-                    e.Is.Configuration!.Type!.Id == PolicyTypes.MinimumReviewers ? VotePolicyKind.Minimum : VotePolicyKind.Included,
-                    e.Of?.MinimumApproverCount is > 0 and var needed ? needed : null,
-                    // One that does not say whether it blocks may be one that says no.
-                    e.Is.Configuration.IsBlocking is null ? null : e.Of?.CreatorVoteCounts, e.Of?.BlockLastPusherVote, e.Of?.RequireVoteOnEachIteration,
-                    e.Is.Status == PolicyEvaluationStatus.Approved)
+        ArgumentNullException.ThrowIfNull(people);
+        var persons = people.ToList();
+        return [.. PullRequestRules.ReviewerEvaluations(evaluations).Where(e => e.Configuration!.IsBlocking != false).Select(e => PolicyOf(e, me, persons))];
+    }
+
+    /// <summary>The ids of the reviewers of <paramref name="pr"/> that are a person, not a group.</summary>
+    public static IEnumerable<string?> PeopleOf(PullRequestSnapshot pr)
+    {
+        ArgumentNullException.ThrowIfNull(pr);
+        return pr.Reviewers.Where(r => !r.IsGroup).Select(r => r.Id);
+    }
+
+    /// <summary>
+    /// Whether it is certain that my approval moves nothing that <paramref name="pr"/> waits for: every policy that asks for approvals,
+    /// also an optional one that auto-complete waits for, refuses it or does not mean me, no vote of mine against it is taken back with
+    /// it, and I am no required reviewer, nor may be one in a group.
+    /// </summary>
+    public static bool CountsNowhere(PullRequestSnapshot pr, IReadOnlyList<PolicyEvaluationRecord> evaluations, Guid me, Pushes pushes)
+    {
+        ArgumentNullException.ThrowIfNull(pr);
+        ArgumentNullException.ThrowIfNull(evaluations);
+        ArgumentNullException.ThrowIfNull(pushes);
+        var persons = PeopleOf(pr).ToList();
+        return (pr.MyVote ?? PullRequestRules.NoVote) >= PullRequestRules.NoVote
+            && !pr.Reviewers.Any(r => r.IsRequired && (r.IsMe || r.IsGroup))
+            && PullRequestRules.ReviewerEvaluations(evaluations)
+                .Where(e => e.Configuration!.IsBlocking != false || pr.Completion?.AutoCompleteIgnoreConfigIds?.Contains(e.Configuration.Id) != true)
+                .Select(e => PolicyOf(e, me, persons))
+                .All(p => p.Kind switch
                 {
-                    AsksMe = e.Of?.RequiredReviewerIds?.Any(id => PersonKey.IsSame(id, me)) == true ? true : null,
-                }),
-        ];
+                    VotePolicyKind.Minimum => MinimumSays(p, pr.CreatedByMe, pushes) is Says.NotCreator or Says.NotLastPusher,
+                    VotePolicyKind.Included => p.AsksMe == false || CreatorSays(p, pr.CreatedByMe) == Says.NotCreator,
+                });
+    }
+
+    private static VotePolicy PolicyOf(PolicyEvaluationRecord evaluation, Guid me, List<string?> people)
+    {
+        var configuration = evaluation.Configuration!;
+        var settings = configuration.Settings;
+        return new VotePolicy(
+            configuration.Type!.Id == PolicyTypes.MinimumReviewers ? VotePolicyKind.Minimum : VotePolicyKind.Included,
+            settings?.MinimumApproverCount is > 0 and var needed ? needed : null,
+            // One that does not say whether it blocks may be one that says no.
+            configuration.IsBlocking is null ? null : settings?.CreatorVoteCounts, settings?.BlockLastPusherVote, settings?.RequireVoteOnEachIteration,
+            evaluation.Status == PolicyEvaluationStatus.Approved)
+        {
+            AsksMe = settings?.RequiredReviewerIds is not { Count: > 0 } asked ? null
+                : asked.Any(id => PersonKey.IsSame(id, me)) ? true
+                : asked.All(id => Guid.TryParse(id, out var one) && people.Exists(p => PersonKey.IsSame(p, one))) ? false
+                : null,
+        };
     }
 
     /// <summary>
@@ -148,7 +187,7 @@ public static class ApprovalCountRules
         ArgumentNullException.ThrowIfNull(evaluations);
         return !pr.HasConflicts && evaluations.All(e => e switch
         {
-            { Status: PolicyEvaluationStatus.Approved or PolicyEvaluationStatus.NotApplicable } or { Configuration.IsEnabled: false } => true,
+            { Status: PolicyEvaluationStatus.Approved or PolicyEvaluationStatus.NotApplicable } or { Configuration.IsInForce: false } => true,
             { Configuration: { IsBlocking: true, Type.Id: var type } } when type == PolicyTypes.MinimumReviewers => true,
             { Configuration: { IsBlocking: false, Id: var id } } => pr.Completion?.AutoCompleteIgnoreConfigIds?.Contains(id) == true,
             _ => false,
@@ -175,10 +214,10 @@ public static class ApprovalCountRules
             return new ApprovalCount.NotRead();
         }
 
-        var minimum = Worst(policies.Where(p => p.Kind == VotePolicyKind.Minimum).Select(p => Worst([CreatorSays(p, createdByMe), LastPusherSays(p, pushes), EveryPushSays(p, pushes)])));
+        var minimum = Worst(policies.Where(p => p.Kind == VotePolicyKind.Minimum).Select(p => MinimumSays(p, createdByMe, pushes)));
 
-        // Its one setting about whose approval counts is about the creator's.
-        var included = createdByMe ? Worst(policies.Where(p => p.Kind == VotePolicyKind.Included).Select(p => CreatorSays(p, createdByMe) is var says && says == Says.Yes && p.AsksMe != true ? Says.Nothing : says)) : Says.Nothing;
+        // Its one setting about whose approval counts is about the creator's, and only when it asks the creator.
+        var included = createdByMe ? Worst(policies.Where(p => p.Kind == VotePolicyKind.Included).Select(IncludedSays)) : Says.Nothing;
         if (included == Says.NotCreator && minimum is not (Says.NotCreator or Says.NotLastPusher))
         {
             return new ApprovalCount.DoesNotCount(VotePolicyKind.Included, WhyNotCounted.Creator, OtherOf(minimum));
@@ -221,6 +260,18 @@ public static class ApprovalCountRules
     // Without both ids it may be.
     private static bool IsAuthor(PullRequestSnapshot pr, ReviewerSnapshot reviewer) =>
         !Guid.TryParse(pr.AuthorId, out var author) || !Guid.TryParse(reviewer.Id, out var id) || author == id;
+
+    private static Says MinimumSays(VotePolicy policy, bool createdByMe, Pushes pushes) =>
+        Worst([CreatorSays(policy, createdByMe), LastPusherSays(policy, pushes), EveryPushSays(policy, pushes)]);
+
+    // Of my own pull request. That I am not meant is certain, or it is not known.
+    private static Says IncludedSays(VotePolicy policy) => (policy.AsksMe, policy.CreatorCounts) switch
+    {
+        (false, _) or (null, true) => Says.Nothing,
+        (true, true) => Says.Yes,
+        (true, false) => Says.NotCreator,
+        (_, null) or (null, false) => Says.LeftOut,
+    };
 
     private static Says CreatorSays(VotePolicy policy, bool createdByMe) => !createdByMe ? Says.Yes : policy.CreatorCounts switch
     {
@@ -265,7 +316,8 @@ public static class ApprovalCountRules
 /// <param name="PullRequest">The pull request, with its policies when they could be read.</param>
 /// <param name="Count">Whether an approval counts.</param>
 /// <param name="IsLast">It is certain that mine is the last approval it waits for, and that nothing else holds it.</param>
-public sealed record VoteRead(PullRequestSnapshot PullRequest, ApprovalCount Count, bool IsLast = false);
+/// <param name="CountsNowhere">It is certain that an approval of mine moves nothing that it waits for.</param>
+public sealed record VoteRead(PullRequestSnapshot PullRequest, ApprovalCount Count, bool IsLast = false, bool CountsNowhere = false);
 
 /// <summary>Reads what <see cref="ApprovalCount"/> rests on.</summary>
 public static class LoadApprovalCount
@@ -283,37 +335,35 @@ public static class LoadApprovalCount
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(pr);
-        var onlyApprovals = false;
+        IReadOnlyList<PolicyEvaluationRecord>? evaluations = null;
+        var me = Guid.Empty;
         try
         {
-            var evaluations = await connection.Git.ListPolicyEvaluationsAsync(connection.Project, connection.ProjectId, pr.Id, cancellationToken);
-            pr = pr with { VotePolicies = ApprovalCountRules.Policies(evaluations, await connection.GetUserIdAsync(cancellationToken)) };
-            onlyApprovals = ApprovalCountRules.OnlyWaitsForApprovals(pr, evaluations);
+            me = await connection.GetUserIdAsync(cancellationToken);
+            evaluations = await connection.Git.ListPolicyEvaluationsAsync(connection.Project, connection.ProjectId, pr.Id, cancellationToken);
         }
         catch (AdoApiException)
         {
-            pr = pr with { VotePolicies = null };
+            // Said by the count.
         }
 
-        var count = await OfAsync(connection, pr, cancellationToken);
-        return new VoteRead(pr, count, ApprovalCountRules.IsLastApproval(pr, count, onlyApprovals));
+        pr = pr with { VotePolicies = evaluations is null ? null : ApprovalCountRules.Policies(evaluations, me, ApprovalCountRules.PeopleOf(pr)) };
+        var pushes = await PushesAsync(connection, pr, me, cancellationToken);
+        var count = ApprovalCountRules.Of(pr.VotePolicies, pr.CreatedByMe, pushes);
+        return evaluations is null ? new VoteRead(pr, count) : new VoteRead(
+            pr, count,
+            ApprovalCountRules.IsLastApproval(pr, count, ApprovalCountRules.OnlyWaitsForApprovals(pr, evaluations)),
+            ApprovalCountRules.CountsNowhere(pr, evaluations, me, pushes));
     }
 
-    /// <summary>
-    /// Whether my approval of <paramref name="pr"/> counts, by the policies it was read with. Who pushed is asked for only when one of
-    /// them asks it: one request, else none.
-    /// </summary>
-    public static async Task<ApprovalCount> OfAsync(ActiveConnection connection, PullRequestSnapshot pr, CancellationToken cancellationToken)
+    // Who pushed is asked for only when a policy asks it: one request, else none.
+    private static async Task<Pushes> PushesAsync(ActiveConnection connection, PullRequestSnapshot pr, Guid me, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(connection);
-        ArgumentNullException.ThrowIfNull(pr);
-        Pushes pushes = new Pushes.NotRead();
         if (ApprovalCountRules.AsksWhoPushed(pr.VotePolicies, pr.CreatedByMe))
         {
             try
             {
-                pushes = Pushes.Of(
-                    await connection.Git.ListIterationsAsync(connection.Project, pr.RepositoryId, pr.Id, cancellationToken), await connection.GetUserIdAsync(cancellationToken));
+                return Pushes.Of(await connection.Git.ListIterationsAsync(connection.Project, pr.RepositoryId, pr.Id, cancellationToken), me);
             }
             catch (AdoApiException)
             {
@@ -321,6 +371,6 @@ public static class LoadApprovalCount
             }
         }
 
-        return ApprovalCountRules.Of(pr.VotePolicies, pr.CreatedByMe, pushes);
+        return new Pushes.NotRead();
     }
 }

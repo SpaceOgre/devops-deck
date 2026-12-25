@@ -59,7 +59,7 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
 - Paging: projects page with the `x-ms-continuationtoken` header; teams with `$top`/`$skip` and no token. Where
   Definitions - List and Refs - List return the next page's token is not documented (they name a `continuationToken`
   parameter): assumed to be the same header. Builds - List documents the parameter and no header; the app never follows
-  it there and stops at `$top`.
+  it there.
 - The web addresses the app builds (a pull request's `{project}/_git/{repository}/pullrequest/{id}`, a commit's
   `…/commit/{sha}`, a file in a pull request `{pull request}?_a=files&path=<path>`, its commits `?_a=commits`, a run's
   `_build/results?buildId={id}` and a step's log `&view=logs&j=…&t=…`, a tag's `?version=GT{tag}`) are the web's own
@@ -258,8 +258,9 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   How an optional one counts beside a required one is **not verified**.
   Microsoft Learn does not print the type id `fa4e907d-c16b-4a4c-9dfa-4916e5d171ab`.
 - [Whether my approval counts](pull-requests.md#whether-my-approval-counts): the settings' names are those of Microsoft's public Terraform
-  provider (its two reviewer policies, read 2026-12-25); Learn prints no JSON. **Not known**: what a setting left out of an answer
-  means. Assumed: an iteration's `author` pushed it. A vote takes no version.
+  provider (read 2026-12-25); Learn prints no JSON. **Not known**: what a setting left out of an answer
+  means, nor who may approve: Azure DevOps does not count others, so "the last approval" is by the policies only.
+  Assumed: an iteration's `author` pushed it. A vote takes no version.
 - Reviewer policies and blocking (the review state, see [Review state](pull-requests.md#review-state)):
   - Documented (Microsoft Learn, branch policies, "Automatically include reviewers"): the automatically included
     reviewers policy is **Optional** ("add reviewers automatically, but not require their approval to complete the

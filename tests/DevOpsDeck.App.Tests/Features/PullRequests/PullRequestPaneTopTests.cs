@@ -102,7 +102,7 @@ public class PullRequestPaneTopTests
 
         await Assert.That(PullRequestPresenter.OwnNote(queued)).IsEqualTo("2nd in the merge queue");
         await Assert.That(PullRequestPresenter.OwnNote(mine with { VotePolicies = own })).IsEqualTo("your own vote does not count here");
-        await Assert.That(PullRequestPresenter.OwnNote(mine with { VotePolicies = [own[0] with { CreatorCounts = true }, own[0] with { Kind = VotePolicyKind.Included }] }))
+        await Assert.That(PullRequestPresenter.OwnNote(mine with { VotePolicies = [own[0] with { CreatorCounts = true }, own[0] with { Kind = VotePolicyKind.Included, AsksMe = true }] }))
             .IsEqualTo("your own vote does not count for the added reviewers");
         await Assert.That(PullRequestPresenter.OwnNote(mine with { VotePolicies = [own[0] with { CreatorCounts = null }] })).IsNull();
         await Assert.That(PullRequestPresenter.OwnNote(mine)).IsNull();

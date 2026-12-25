@@ -328,7 +328,15 @@ internal sealed class SendStep
         // A no to the read before the write says nothing about what the token may write.
         if (!isUnsent && PhoneWrites.Find(_http.Organization, _project, method, to, body) is { } line)
         {
-            Ended?.Invoke(line, result.Outcome);
+            try
+            {
+                Ended?.Invoke(line, result.Outcome);
+            }
+#pragma warning disable CA1031 // Whoever listens writes to the phone's storage, which can be full: how the write ended is known, and stays that.
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+            }
         }
 
         return result;

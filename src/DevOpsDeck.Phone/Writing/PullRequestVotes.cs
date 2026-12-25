@@ -3,6 +3,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.Phone.PullRequests;
+using DevOpsDeck.Phone.Storage;
 
 namespace DevOpsDeck.Phone.Writing;
 
@@ -19,12 +20,14 @@ public sealed class PullRequestVotes
         "This phone has no screen lock, and the app asks who you are before an approval that can merge. Set one in Android's settings, or approve in the browser.";
 
     private readonly SendStep _send;
+    private readonly UnsureChanges _unsure;
+    private readonly Func<int, ChangeFor> _keyOf;
     private readonly ActiveConnection _connection;
     private readonly TimeProvider _time;
     private readonly Action _outdate;
 
     // The pull requests whose vote may have arrived, since which moment, and why the last vote on one did not happen.
-    private readonly Dictionary<int, (PullRequestVote Vote, int Since)> _mayBe = [];
+    private readonly Dictionary<int, Unheard> _mayBe = [];
     private readonly Dictionary<int, string> _problems = [];
 
     // The one that is read for its question, and from the tap that confirms until the end the question itself.
@@ -36,11 +39,13 @@ public sealed class PullRequestVotes
     private int _left;
 
     /// <param name="send">What sends.</param>
+    /// <param name="unsure">Where it is stored that one may have been sent.</param>
+    /// <param name="keyOf">Which pull request that is of.</param>
     /// <param name="connection">What reads.</param>
     /// <param name="time">The clock.</param>
     /// <param name="outdate">Tells the lists that a vote was given, or may have been.</param>
-    internal PullRequestVotes(SendStep send, ActiveConnection connection, TimeProvider time, Action outdate) =>
-        (_send, _connection, _time, _outdate) = (send, connection, time, outdate);
+    internal PullRequestVotes(SendStep send, UnsureChanges unsure, Func<int, ChangeFor> keyOf, ActiveConnection connection, TimeProvider time, Action outdate) =>
+        (_send, _unsure, _keyOf, _connection, _time, _outdate) = (send, unsure, keyOf, connection, time, outdate);
 
     public event Action? Changed;
 
@@ -70,6 +75,9 @@ public sealed class PullRequestVotes
 
     /// <summary>One on this pull request is being read for, or on its way.</summary>
     internal bool IsOnItsWay(int id) => _preparing == id || _confirmed?.PullRequest.Id == id;
+
+    /// <summary>One was confirmed and has not ended yet.</summary>
+    internal bool IsAnySending => _confirmed is not null && Asking is null;
 
     /// <summary>One has gone out and nothing was heard of it yet: it may be there.</summary>
     internal bool IsAnyOut => _permission is { WasUsed: true };
@@ -227,6 +235,8 @@ public sealed class PullRequestVotes
         }
 
         _mayBe.Remove(pr.Id);
+        _unsure.Note(_keyOf(pr.Id), null);
+        _ = Task.Run(_unsure.Flush);
         if ((pr.MyVote ?? PullRequestRules.NoVote) == (int)sent.Vote)
         {
             _problems.Remove(pr.Id);
@@ -238,6 +248,70 @@ public sealed class PullRequestVotes
         }
 
         Changed?.Invoke();
+    }
+
+    /// <summary>Takes what is noted of votes without a word, by the session before this one or before the app was stopped.</summary>
+    internal void Take(IReadOnlyList<(ChangeFor Item, UnsureState Vote)> stored)
+    {
+        foreach (var (item, state) in stored)
+        {
+            if (Enum.TryParse<PullRequestVote>(state.State, out var vote) && Enum.IsDefined(vote))
+            {
+                _mayBe[item.Id] = new Unheard(vote, state.IsSaid, Moment, IsOthers: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A vote of the session before this one has ended without a word. What was read here until now can be from before it, also
+    /// when that said that it is known.
+    /// </summary>
+    internal void TakeLate(PullRequestVotes before, int id, PullRequestVote vote)
+    {
+        // Not for another person or project.
+        if (before._keyOf(id) == _keyOf(id))
+        {
+            _mayBe[id] = new Unheard(vote, false, ++Moment, IsOthers: true);
+            _unsure.Note(_keyOf(id), vote.ToString());
+            _ = Task.Run(_unsure.Flush);
+            _outdate();
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>A vote of the session before this one, which was taken for one without a word, has ended and is known.</summary>
+    internal void Heard(int id)
+    {
+        if (_mayBe.TryGetValue(id, out var sent) && sent.IsOthers)
+        {
+            _mayBe.Remove(id);
+            _outdate();
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>What the person was not told yet of votes without a word, once; or null.</summary>
+    internal string? TakeUnsaid()
+    {
+        var unsaid = _mayBe.Where(v => !v.Value.IsSaid).Select(v => v.Key).Order().ToList();
+        unsaid.ForEach(Said);
+        return unsaid switch
+        {
+            [] => null,
+            [var id] => $"The app did not hear whether your last vote on !{id} arrived. Open it to see your vote.",
+            _ => $"The app did not hear whether your votes on {string.Join(", ", unsaid.Select(id => $"!{id}"))} arrived. Open them to see your votes.",
+        };
+    }
+
+    /// <summary>The person was told that it is not known what became of the vote.</summary>
+    internal void Said(int id)
+    {
+        if (_mayBe.TryGetValue(id, out var sent))
+        {
+            _mayBe[id] = sent with { IsSaid = true };
+            _unsure.Said(_keyOf(id));
+            _ = Task.Run(_unsure.Flush);
+        }
     }
 
     private void Ask(VoteQuestion question)
@@ -281,10 +355,11 @@ public sealed class PullRequestVotes
         {
             (result, stop) = await SendAsync(question, permission);
         }
-#pragma warning disable CA1031 // The send step tells whatever happens once it has begun: what comes here left before that.
+#pragma warning disable CA1031 // The send step tells whatever happens once it has begun. Should it not, the vote may be there.
         catch (Exception)
 #pragma warning restore CA1031
         {
+            result = permission.WasUsed ? new SendResult(SendOutcome.MayHaveBeenSent) : result;
         }
         finally
         {
@@ -302,11 +377,15 @@ public sealed class PullRequestVotes
 
         if (result.Outcome == SendOutcome.MayHaveBeenSent)
         {
-            _mayBe[id] = (question.Vote, ++Moment);
+            _mayBe[id] = new Unheard(question.Vote, false, ++Moment, IsOthers: false);
         }
-        else if (result.Outcome != SendOutcome.Sent)
+        else
         {
-            _problems[id] = result.Text;
+            _unsure.Note(_keyOf(id), null);
+            if (result.Outcome != SendOutcome.Sent)
+            {
+                _problems[id] = result.Text;
+            }
         }
 
         var isOther = result.Outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile;
@@ -319,6 +398,9 @@ public sealed class PullRequestVotes
         var reading = isOther ? question.Page.ReadCommentsAsync() : Task.CompletedTask;
         Changed?.Invoke();
         Ended?.Invoke(question, result);
+
+        // Not a moment later: an app that is stopped now would say at its next start that this may have been sent.
+        await Task.Run(_unsure.Flush);
         await reading;
         if (result.Outcome == SendOutcome.ChangedMeanwhile && !IsBusy)
         {
@@ -349,8 +431,21 @@ public sealed class PullRequestVotes
 
         if (now.AutoCompleteSetBy is { } by && question.Merges is null && VoteQuestion.CanMerge(now, question.Vote))
         {
-            stop = Stop(question.PullRequest.Id, question.Vote, $"{by} has set auto-complete meanwhile, so your vote can merge it now.");
+            stop = Stop(question.PullRequest.Id, $"{by} has set auto-complete meanwhile, so your vote can merge it now.");
             return (new SendResult(SendOutcome.ChangedMeanwhile, stop.Text), stop);
+        }
+
+        if (permission.IsOver)
+        {
+            // Left, or disconnected: nothing is stored of one that does not go.
+            return (new SendResult(SendOutcome.NotSent, VotePermission.GoneWords), null);
+        }
+
+        // First on the phone: when Android stops the app before the answer, the next start says that it may have been sent.
+        _unsure.Note(_keyOf(now.Id), question.Vote.ToString());
+        if (!await Task.Run(_unsure.Flush))
+        {
+            return (new SendResult(SendOutcome.NotSent, "Nothing was sent: the phone could not store that it may be, and it does that before it sends a vote. Try again."), null);
         }
 
         return await _send.VoteAsync(permission, now.RepositoryId, now.Id, question.Vote, question.Commit, me) switch
@@ -365,21 +460,29 @@ public sealed class PullRequestVotes
     {
         if (PullRequestRules.Closed(now) is { Reason: { } closed })
         {
-            return Stop(now.Id, vote, closed);
+            return Stop(now.Id, closed);
         }
 
         var before = shown.MyVote ?? PullRequestRules.NoVote;
         var mine = now.MyVote ?? PullRequestRules.NoVote;
-        return now.IsDraft ? Stop(now.Id, vote, $"It is a draft now. {VoteRules.Check(now, vote).Reason}")
-            : now.SourceCommit is null ? Stop(now.Id, vote, "Azure DevOps does not say which commit it is at now, so the app does not know what your vote would be for.")
-            : !string.Equals(now.SourceCommit, commit, StringComparison.OrdinalIgnoreCase) ? new VoteStop(now.Id, TitleOf(vote),
+        return now.IsDraft ? Stop(now.Id, $"It is a draft now. {VoteRules.Check(now, vote).Reason}")
+            : now.SourceCommit is null ? Stop(now.Id, "Azure DevOps does not say which commit it is at now, so the app does not know what your vote would be for.")
+            : !string.Equals(now.SourceCommit, commit, StringComparison.OrdinalIgnoreCase) ? new VoteStop(now.Id, VoteRules.Approves(vote) && mine <= PullRequestRules.NoVote ? "Not approved yet" : NotSentTitle,
                 $"New changes were pushed after you opened this. Your {(VoteRules.Approves(vote) ? "approval" : "vote")} would count for them too.", HasNewChanges: true)
-            : mine != before ? Stop(now.Id, vote, mine == PullRequestRules.NoVote ? "Your vote was reset meanwhile." : $"Your vote is another one now: {PullRequestRules.DescribeVote(mine).ToLowerInvariant()}.")
-            : !string.Equals(now.TargetBranch, shown.TargetBranch, StringComparison.Ordinal) ? Stop(now.Id, vote, $"It goes into {now.TargetBranch} now, not into {shown.TargetBranch}.")
+            : mine != before ? Stop(now.Id, mine == PullRequestRules.NoVote ? "Your vote was reset meanwhile." : $"Your vote is another one now: {PullRequestRules.DescribeVote(mine).ToLowerInvariant()}.")
+            : !string.Equals(now.TargetBranch, shown.TargetBranch, StringComparison.Ordinal) ? Stop(now.Id, $"It goes into {now.TargetBranch} now, not into {shown.TargetBranch}.")
             : null;
     }
 
-    private static VoteStop Stop(int id, PullRequestVote vote, string text) => new(id, TitleOf(vote), text, HasNewChanges: false);
+    private static VoteStop Stop(int id, string text) => new(id, NotSentTitle, text, HasNewChanges: false);
 
-    private static string TitleOf(PullRequestVote vote) => VoteRules.Approves(vote) ? "Not approved yet" : "Your vote was not sent";
+    // True for each reason: also when I approved it in the browser, or it is completed.
+    private const string NotSentTitle = "Your vote was not sent";
+
+    /// <summary>A vote that may have arrived.</summary>
+    /// <param name="Vote">What was sent.</param>
+    /// <param name="IsSaid">The person was told.</param>
+    /// <param name="Since">The moment from which on a read says what became of it.</param>
+    /// <param name="IsOthers">The session before this one sent it, or the app before Android stopped it.</param>
+    private readonly record struct Unheard(PullRequestVote Vote, bool IsSaid, int Since, bool IsOthers);
 }

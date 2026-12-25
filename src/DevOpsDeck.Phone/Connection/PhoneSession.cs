@@ -78,7 +78,8 @@ public sealed class PhoneSession : IDisposable
         Images = new OrganisationImages(http);
         Pictures = new PersonPictures(_connection);
         States = new StateChanges(_send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id), Outdate, ReadItemAgainAsync);
-        Votes = new PullRequestVotes(_send, _connection, time, Lists.OutdatePullRequests);
+        Votes = new PullRequestVotes(
+            _send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id, IsPullRequest: true), _connection, time, Lists.OutdatePullRequests);
         OwnComments = new OwnComments(_connection, texts, KeptFor);
         Answers = new ApprovalAnswers(
             _send, unsure, texts, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, id),
@@ -220,6 +221,7 @@ public sealed class PhoneSession : IDisposable
         await _unsure.LoadAsync();
         States.Take(_unsure.Of(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Answers.Take(_unsure.ApprovalsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
+        Votes.Take(_unsure.VotesOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
     }
 
     private Task ReadItemAgainAsync(int id) => _workItems.TryGetValue(id, out var page) ? page.ReadItemAgainAsync() : Task.CompletedTask;
