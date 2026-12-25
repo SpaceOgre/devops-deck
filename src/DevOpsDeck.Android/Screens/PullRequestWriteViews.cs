@@ -93,7 +93,17 @@ internal static class PullRequestButtons
         if (mine != PullRequestRules.NoVote)
         {
             // What I said stays in sight; another vote is one tap away.
-            var given = Ui.Secondary($"Your vote: {PullRequestRules.DescribeVote(mine).ToLowerInvariant()}", Choose, icon: "Icon.ChevronDown");
+            var name = $"Your vote: {PullRequestRules.DescribeVote(mine).ToLowerInvariant()}";
+            var given = Ui.Secondary(name, Choose);
+
+            // The vote's icon, the words, and the chevron that says there is a choice behind them.
+            var words = Ui.Text(name, colour: "Text.Primary");
+            words.VerticalAlignment = VerticalAlignment.Center;
+            var parts = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = Sizes.IconGap };
+            parts.Children.Add(VoteSign.Of(mine));
+            parts.Children.Add(words.At(column: 1));
+            parts.Children.Add(Ui.Icon("Icon.ChevronDown", colour: "Text.Accent").At(column: 2));
+            given.Content = parts;
             given.IsEnabled = isAnyOn;
             given.HorizontalAlignment = HorizontalAlignment.Stretch;
             return given;

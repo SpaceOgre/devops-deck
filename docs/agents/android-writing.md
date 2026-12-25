@@ -151,6 +151,7 @@ true only for the session of now), whatever the screens show. It is a switch bec
 
 When a vote can be given, what it does and whether it counts are the desktop's rules in Core (`VoteRules`, `ApprovalCount`; [Votes and policies](pull-requests.md#whether-my-approval-counts)). What is the phone's own (`PullRequestVotes`):
 
+- **Each vote has one icon and colour** (`VoteSign`), in the sheet and on the button: approving with suggestions differs from approving by shape, not only by the words. A screen reader gets the words alone.
 - **Every vote is asked about first** (`VoteQuestion`, `VoteAskSheet`), and only what is asked can be confirmed. Closing the sheet withdraws it. Before the question of an approval the pull request
   and its policies are read, and who pushed when a policy asks that: 2 or 3 requests. Another vote is asked about at once. After the yes: the pull request, the vote, then the 4 reads of the page.
 - **What was shown is what is voted on.** The pull request is read again after the yes. Another commit, a draft, closed, another vote of mine, another target branch, or auto-complete that the question did not
