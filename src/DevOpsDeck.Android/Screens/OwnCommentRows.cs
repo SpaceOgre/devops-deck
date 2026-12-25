@@ -24,6 +24,9 @@ internal static class OwnCommentRows
         }
     }
 
+    /// <summary>The heading of a long text of a work item, with the way to change it at its end.</summary>
+    internal static Control Heading(Shell shell, string title, CommentOwner owner) => Ui.Section(title, way: owner is OwnEdit edit ? Way(shell, edit) : null);
+
     /// <summary>The comment's text, and under an own one that only the browser can change, why.</summary>
     internal static Control WithReason(Control text, Shell shell, CommentOwner owner, Uri? address)
     {
@@ -43,7 +46,7 @@ internal static class OwnCommentRows
         return Ui.Column(Sizes.Gap, text, under);
     }
 
-    /// <summary>Over the field for a new comment: a change that was begun of a comment that is not in the list.</summary>
+    /// <summary>Over the field for a new comment: a change that was begun of a comment that is not in the list, or of a text that is not shown.</summary>
     internal static Control? NotInSight(Shell shell, IReadOnlyList<OwnEdit> edits)
     {
         if (edits is not [var first, ..])
@@ -53,7 +56,7 @@ internal static class OwnCommentRows
 
         // One at a time: the next is there when this one was saved or removed.
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = Sizes.IconGap, MaxWidth = Sizes.Reading };
-        var words = Ui.Small(OwnComments.NotInSightText(edits.Count), "Text.Secondary");
+        var words = Ui.Small(OwnComments.NotInSightText(edits), "Text.Secondary");
         words.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
         grid.Children.Add(words);
         grid.Children.Add(Ui.Flat(Ui.Small(first.Text, "Text.Accent", bold: true), () => shell.Navigation.Push(first.Screen), first.Name).At(column: 1));

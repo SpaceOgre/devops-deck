@@ -18,6 +18,9 @@ internal sealed class Wire
     /// <summary>Changes what a read is answered with: its address and the invented answer.</summary>
     internal Func<string, string, string>? Rewrite { get; set; }
 
+    /// <summary>Changes a work item as every read of it with its texts gives it.</summary>
+    internal Action<System.Text.Json.Nodes.JsonObject>? Item { get; set; }
+
     internal Task Until { get; set; } = Task.CompletedTask;
 
     /// <summary>The pull request is completed from now on.</summary>
@@ -105,6 +108,17 @@ internal sealed class Wire
             if (wire.Rewrite is { } rewrite && request.Method == HttpMethod.Get && response.Content.Headers.ContentType?.MediaType == "application/json")
             {
                 response.Content = new StringContent(rewrite(path, await response.Content.ReadAsStringAsync(cancellationToken)), Encoding.UTF8, "application/json");
+            }
+
+            if (wire.Item is { } change && path.EndsWith("/workitemsbatch?api-version=7.2-preview.1", StringComparison.Ordinal))
+            {
+                var items = System.Text.Json.Nodes.JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken))!;
+                foreach (var item in items["value"]!.AsArray())
+                {
+                    change(item!.AsObject());
+                }
+
+                response.Content = new StringContent(items.ToJsonString(), Encoding.UTF8, "application/json");
             }
 
             if (wire.Project is { } project && response.Content.Headers.ContentType?.MediaType == "application/json")

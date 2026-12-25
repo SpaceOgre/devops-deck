@@ -11,14 +11,14 @@ namespace DevOpsDeck.Phone.Writing;
 /// <summary>Somebody else wrote it.</summary>
 public sealed record NotOwn;
 
-/// <summary>An own comment that is not changed here, and there is nothing to say about it.</summary>
+/// <summary>An own comment, or a text of a work item, that is not changed here, and there is nothing to say about it.</summary>
 public sealed record OwnOnly;
 
-/// <summary>An own comment that only the browser can change.</summary>
+/// <summary>One that only the browser can change.</summary>
 /// <param name="Reason">Why, a whole sentence.</param>
 public sealed record OwnInBrowser(string Reason);
 
-/// <summary>An own comment that can be changed, or whose change was begun.</summary>
+/// <summary>One that can be changed, or whose change was begun.</summary>
 /// <param name="Screen">Where.</param>
 /// <param name="IsBegun">A text is kept that was not saved.</param>
 public sealed record OwnEdit(CommentScreen Screen, bool IsBegun)
@@ -26,15 +26,17 @@ public sealed record OwnEdit(CommentScreen Screen, bool IsBegun)
     public string Text => IsBegun ? "Go on editing" : "Edit";
 
     /// <summary>What a screen reader says.</summary>
-    public string Name => IsBegun ? "Go on editing your comment, it is not saved" : "Edit your comment";
+    public string Name => $"{Text} {What}{(IsBegun ? ", it is not saved" : string.Empty)}";
+
+    private string What => Screen.Field is { } text ? $"the {WorkItemLongText.TitleOf(text)?.ToLowerInvariant() ?? "text"}" : "your comment";
 }
 
-/// <summary>What the signed-in person can do with a comment.</summary>
+/// <summary>What the signed-in person can do with a comment, or a long text of a work item.</summary>
 public union CommentOwner(NotOwn, OwnOnly, OwnInBrowser, OwnEdit);
 
 /// <summary>
 /// The signed-in person's comments, by their id and never by a name, and the way to change them. A change that was begun stays in
-/// reach, also where nothing can be saved any more.
+/// reach, also where nothing can be saved any more. The same for the long texts of a work item, which are nobody's own.
 /// </summary>
 public sealed class OwnComments
 {
@@ -58,6 +60,21 @@ public sealed class OwnComments
             : new OwnEdit(screen, IsBegun: false);
     }
 
+    /// <summary>
+    /// A long text of a work item. Only one that has words and that Azure DevOps marks as Markdown is changed here: the form of another
+    /// would change for good.
+    /// </summary>
+    public CommentOwner Of(WorkItemPage page, string field, WorkItemText text)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(text);
+        var screen = new CommentScreen(CommentOn.WorkItem, page.Id, Field: field);
+        return IsBegun(screen) ? new OwnEdit(screen, IsBegun: true)
+            : page.Read.Value is null || page.OtherProject is not null || text.IsEmpty ? new OwnOnly()
+            : text is { Format: WorkItemTextFormat.Markdown, IsGuessed: false } ? new OwnEdit(screen, IsBegun: false)
+            : new OwnInBrowser(WorkItemLongText.NotMarkdown);
+    }
+
     /// <summary>A comment on a pull request. Only one on the pull request itself is changed here, as only those are written here.</summary>
     public CommentOwner Of(PullRequestPage page, PullRequestThread thread, ThreadComment comment)
     {
@@ -77,9 +94,19 @@ public sealed class OwnComments
     public IReadOnlyList<OwnEdit> NotInSight(CommentScreen item, IEnumerable<OwnComment> shown) =>
         [.. _texts.EditsOn(_keptFor(item)).Except(shown).Select(e => new OwnEdit(item with { Edit = e }, IsBegun: true))];
 
-    /// <summary>The line for <see cref="NotInSight"/>.</summary>
-    public static string NotInSightText(int count) =>
-        $"You began to change {(count == 1 ? "a comment that is" : $"{WordText.Count(count, "comment")} that are")} not shown here.";
+    /// <summary>The changes that were begun of long texts of a work item that <paramref name="shown"/> does not have.</summary>
+    /// <param name="item">The work item, as for a new comment on it.</param>
+    /// <param name="shown">The fields in sight.</param>
+    public IReadOnlyList<OwnEdit> TextsNotInSight(CommentScreen item, IEnumerable<string> shown) =>
+        [.. _texts.FieldsOn(_keptFor(item)).Except(shown).Select(f => new OwnEdit(item with { Field = f }, IsBegun: true))];
+
+    /// <summary>The line for <see cref="NotInSight"/> and <see cref="TextsNotInSight"/>.</summary>
+    public static string NotInSightText(IReadOnlyList<OwnEdit> edits)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        var one = edits.All(e => e.Screen.Field is null) ? "comment" : "text";
+        return $"You began to change {(edits.Count == 1 ? $"a {one} that is" : $"{WordText.Count(edits.Count, one)} that are")} not shown here.";
+    }
 
     private bool IsBegun(CommentScreen screen) => _texts.Find(_keptFor(screen)) is not null;
 }

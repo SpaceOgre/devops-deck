@@ -6,7 +6,7 @@ using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>Changing an own comment: what the screen says besides, and what the person decides when it has another text by now.</summary>
+/// <summary>Changing an own comment, or a long text of a work item: what the screen says besides, and what the person decides when it has another text by now.</summary>
 internal sealed partial class CommentView
 {
     // Whether to remove the person's text is asked, in place of the button.
@@ -15,7 +15,7 @@ internal sealed partial class CommentView
     // What stands under the button that saves: the box is as high as without it.
     private readonly List<Control> _beneath = [];
 
-    /// <summary>The comment can be typed in, or a new one is written.</summary>
+    /// <summary>The text can be typed in, or a new one is written.</summary>
     private bool CanType => _page.Edit is not { CanType: false };
 
     // Write and Preview are for a text that can go somewhere.
@@ -30,7 +30,7 @@ internal sealed partial class CommentView
     };
 
     private string TitleWords => _page.Edit is null ? _page.Title ?? string.Empty
-        : _page.Title is { } title ? $"On {_page.Name}, {title}" : $"On {_page.Name}";
+        : $"{(_page.Screen.Field is null ? "On " : string.Empty)}{_page.Name}{(_page.Title is { } title ? $", {title}" : string.Empty)}";
 
     // Once there is a text to change; not over a question about it.
     private async Task OpenEditAsync()
@@ -45,14 +45,14 @@ internal sealed partial class CommentView
     // Between Write and Preview and the box, or null.
     private Control? Says(EditStage stage) => stage switch
     {
-        EditBeingRead => Part("edit", [nameof(EditBeingRead)], () => Line("Reading the comment")),
-        EditNotRead { Problem: var problem } => Part("edit", [problem], () => Box("The comment could not be read", problem.Text, "Waiting",
+        EditBeingRead => Part("edit", [nameof(EditBeingRead)], () => Line($"Reading {_page.Edit!.Words.It}")),
+        EditNotRead { Problem: var problem } => Part("edit", [problem], () => Box($"{_page.Edit!.Words.What} could not be read", problem.Text, "Waiting",
             problem.Kind is TroubleKind.TokenRefused or TroubleKind.MissingScope
                 ? Ui.Secondary("Paste a new token", Host.App.PasteNewToken)
                 : Ui.Secondary("Try again", () => _ = _page.ReadEditAsync()))),
         EditOpen { Note: { } note } => Part("edit", [note], () => Box(note.Title, note.Text, "Waiting")),
         EditOpen => null,
-        EditOvertaken overtaken => Part("edit", [overtaken], () => Box("It was changed meanwhile", overtaken.Text, "Waiting")),
+        EditOvertaken overtaken => Part("edit", [overtaken], () => Box(overtaken.Title, overtaken.Text, "Waiting")),
         EditChosen chosen => Part("edit", [chosen], () => Box(chosen.Note.Title, chosen.Note.Text, "Waiting")),
         EditOver { Reason: var reason } => Part("edit", [reason], () => Box("It cannot be changed", reason, "Waiting")),
     };
@@ -60,7 +60,7 @@ internal sealed partial class CommentView
     // The text there now, whole, and the two ways on. Both lead back to the box: saving is a tap of its own.
     private IReadOnlyList<Control> Theirs(string theirs) =>
     [
-        Part("theirs title", [], () => Ui.Text("What the comment says now", bold: true)),
+        Part("theirs title", [], () => Ui.Text($"What {_page.Edit!.Words.It} says now", bold: true)),
         Part("theirs", [theirs], () =>
         {
             var card = ThreadCard.Card(string.IsNullOrWhiteSpace(theirs)
@@ -90,6 +90,11 @@ internal sealed partial class CommentView
         switch (edit.Stage)
         {
             case EditOvertaken:
+                if (_page.Screen.Field is not null)
+                {
+                    parts.Add(Part("whose", [], () => Ui.Small(edit.Words.Note)));
+                }
+
                 parts.Add(Part("look at theirs", [], () => Ui.Primary("Look at the new text", () => LookAtTheirs(looks: true))));
                 break;
             case EditOver when _page.Text.Length > 0:
@@ -120,7 +125,7 @@ internal sealed partial class CommentView
             return;
         }
 
-        parts.Add(Part("ask to remove", [], () => Ui.Text("Remove what you typed? The comment stays as it is in Azure DevOps.")));
+        parts.Add(Part("ask to remove", [], () => Ui.Text($"Remove what you typed? {edit.Words.What} stays as it is in Azure DevOps.")));
         parts.Add(Part("do remove", [], () => Ui.Primary("Remove my text", Remove, isDanger: true)));
         parts.Add(Part("keep", [], () => Whole(Ui.Secondary("Keep it", () => AskToRemove(asks: false)))));
     }

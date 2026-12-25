@@ -1,6 +1,6 @@
 namespace DevOpsDeck.Phone.Writing;
 
-/// <summary>Changing an own comment instead of writing a new one: what of it is on this screen. The rest is <see cref="CommentEdit"/>'s.</summary>
+/// <summary>Changing an own comment, or a long text of a work item, instead of writing a new comment: what of it is on this screen. The rest is <see cref="CommentEdit"/>'s.</summary>
 public sealed partial class CommentPage
 {
     // Its screen was closed while it was on its way.
@@ -12,7 +12,7 @@ public sealed partial class CommentPage
     // The change by somebody else that is looked at.
     private EditOvertaken? _looksAt;
 
-    /// <summary>The change of a comment; null for a new one.</summary>
+    /// <summary>The change of a text that is there; null for a new comment.</summary>
     public CommentEdit? Edit { get; }
 
     /// <summary>The text there now is on the screen, in place of the box: until the person goes back or decides, or it is another one.</summary>

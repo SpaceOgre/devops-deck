@@ -141,6 +141,8 @@ part through `MentionBox.Mentions`, and the dialog's one list goes to the box wi
   that they could not be read. Who shares a name with anyone in the text before or after has the sign-in name too. Their change shows names the same way.
 - A new story suggests the team and the items the app holds; it has no people of its own.
 
+The phone changes [one long text at a time](android-writing.md#changing-a-long-text-of-a-work-item); which texts can be typed in is shared (`WorkItemLongText.KindOf`).
+
 What must change together: `EditWorkItem*.cs`, `Edited*.cs`, `EditReview*.cs`, `OtherChange`, `TextChanges`, `WorkItemEditing`,
 `WorkItemEditStore`, `WorkItemsClient.EditAsync` / `ValidateEditAsync`, and `EditWorkItemTests`, `EditedChangesTests`, `HtmlConversion*`, `HtmlContents`, `HtmlTree`, `MarkdownBlocks` and `HtmlConversionTests`,
 `EditWorkItemWindowTests`.
