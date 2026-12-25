@@ -12,6 +12,7 @@ using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Pipelines;
 using DevOpsDeck.Phone.Writing;
 using DevOpsDeck.PhoneUi.Controls;
 
