@@ -68,6 +68,22 @@ public sealed class WikiEditorWindowTests
                 await PressAsync(Key.F5);
                 Check(Box().Text == "/jne" + before && page.Board.Editing.IsOpen, "F5 leaves the text");
 
+                // Tab: list lines that are selected; anywhere else it leaves the box.
+                Box().CaretIndex = 0;
+                window.KeyTextInput("- a\n- b\n");
+                var list = Box().Text!;
+                (Box().SelectionStart, Box().SelectionEnd) = (0, 7);
+                await PressAsync(Key.Tab);
+                Check(Box().Text!.StartsWith("  - a\n  - b\n", StringComparison.Ordinal) && Box().IsFocused, $"Tab moves the list in: {Box().Text![..12]}");
+                await PressAsync(Key.Tab, RawInputModifiers.Shift);
+                Check(Box().Text == list && Box().IsFocused, $"Shift+Tab moves it out: {Box().Text![..12]}");
+                Box().CaretIndex = 3;
+                Box().ClearSelection();
+                await PressAsync(Key.Tab);
+                Check(Box().Text == list && !Box().IsFocused, "Tab with nothing selected leaves the box");
+                Box().Text = "/jne" + before;
+                Box().Focus();
+
                 await PressAsync(Key.S, RawInputModifiers.Control);
                 Check(shell.Services.Actions.Pending?.Title == "Save the page", "Ctrl+S asks");
                 await PressAsync(Key.Escape);
@@ -92,7 +108,50 @@ public sealed class WikiEditorWindowTests
             startPage: "wiki");
 
         await Assert.That(problems).IsEmpty();
-        await Assert.That(checks).IsEqualTo(14);
+        await Assert.That(checks).IsEqualTo(17);
+    }
+
+    // The texts without a row have a list of their own above the tree, and the two are walked as one.
+    [Test]
+    public async Task The_texts_without_a_row_stand_above_the_tree_with_one_selection_for_both()
+    {
+        var checks = 0;
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, test, found) =>
+            {
+                var page = (WikiViewModel)shell.CurrentPage!;
+                await SettleAsync(window, page);
+                var place = page.Board.Place!;
+                var drafts = test.Services.WikiDrafts.For(page.Board.Connection.CacheKey);
+                drafts.Save(new() { Page = WikiEditing.KeyOf(page.Board.Connection, place, "/Gone/A page that somebody renamed"), Base = "one", Text = "two" });
+                await SettleAsync(window, page);
+                ListBox List(string name) => window.GetVisualDescendants().OfType<ListBox>().Single(l => Avalonia.Automation.AutomationProperties.GetName(l) == name);
+                void Check(bool holds, string what)
+                {
+                    checks++;
+                    if (!holds)
+                    {
+                        found.Add($"{what}: {List("Not saved").SelectedItem} and {List("Pages").SelectedItem}, selected {page.SubjectName}");
+                    }
+                }
+
+                var (own, tree) = (List("Not saved"), List("Pages"));
+                Check(own.IsEffectivelyVisible && own.ItemCount == 1 && Boxes.Of(own, window).Bottom <= Boxes.Of(tree, window).Top, "the group stands above the tree");
+                page.Board.Selection.SelectRow(page.Board.NotSaved[0]);
+                shell.Panes.FocusRows();
+                await SettleAsync(window, page);
+                Check(own.SelectedIndex == 0 && tree.SelectedIndex < 0, "its row is selected alone");
+                Keys.Press(window, Key.J, RawInputModifiers.None);
+                await SettleAsync(window, page);
+                Check(own.SelectedIndex < 0 && tree.SelectedIndex == 0, "j goes on into the tree");
+                drafts.Remove(drafts.All.Single().Page);
+                await SettleAsync(window, page);
+                Check(!own.IsEffectivelyVisible && tree.SelectedIndex == 0, "without a text there is no group");
+            },
+            startPage: "wiki");
+
+        await Assert.That(problems).IsEmpty();
+        await Assert.That(checks).IsEqualTo(4);
     }
 
     // Through the link that is drawn, in a page that is there and in one that is not saved yet.

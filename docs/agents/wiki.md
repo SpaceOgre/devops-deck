@@ -96,7 +96,9 @@ The page is written over the whole Wiki page (`WikiEditor`, `WikiEditorView`; th
 left, how it will look to the right by the page's own `WikiText` and `MarkdownView`, one of the two below
 `Size.WikiEditor.BothFrom` (Ctrl+Shift+P changes sides). `WikiEditing` opens, saves and settles; the editor sends nothing. A page
 beside opens on the Wiki page to be written in. A click on a link to a heading scrolls how it will look, any other opens in the browser. The buttons (`MarkdownEdits`) change the box as typing does, so Ctrl+Z takes them
-back. The lines changed are tinted (`WikiEditor.RangesOf`). Suggestions for `@`, `#` and `!` are not there yet.
+back. The lines changed are tinted (`WikiEditor.RangesOf`). Suggestions for `@`, `#` and `!` are not there yet, nor is finding in the text: Ctrl+F does nothing here.
+Tab and Shift+Tab move the list lines that are selected one level in and out (`MarkdownEdits.Indent`). Without a selection, or with another
+line in it, Tab leaves the box as everywhere, so the keyboard is never caught.
 
 ### Nobody's work is overwritten
 
@@ -134,8 +136,20 @@ done. It stays through a crash, a closed window, F5, Clear stored lists and the 
 and Disconnect (it says how many) delete it. One that cannot be read is set aside, one of a newer version left alone, and a disk that
 refuses is said over the text. A page is written in by one window at a time. When the
 file is opened again and the last write had failed, the later of the two texts counts, and one only in memory is written again.
-A kept text that cannot be read is said in the editor, with where its file is (`ProblemOf`). "Not saved" shows on its row, and a new page has a row
-before it is saved.
+A kept text that cannot be read is said in the editor (`ProblemOf`) and over the tree (`Problem`), with where its file is. "Not saved" shows on its row, and a new page has a row
+before it is saved, below another new one too.
+
+**Every text can be reached.** One of this wiki without a row in the tree now stands in the list "Not saved" above it
+(`WikiKeptText.Without`): its level is closed, its page was renamed or deleted, or the page above it was discarded. So does one whose
+branch or wiki the project no longer shows: nothing is read or saved there, and Save asks where to put it (`WikiEditing.PlaceFor`).
+Each opens with Edit, also after a refused save and when the wikis cannot be read, and offers Discard and "Put it on another page…",
+which its page also has in More.
+
+**Typing never waits for the disk**: what is in memory has a lock of its own (`_gate`), and only the writer's thread, opening and saving
+take `_disk`. Pictures are read back after the editor opens. What is typed meanwhile is kept with all their names, and one that cannot
+be read stays the text's: it is tried again the next time, and the text is not moved without it.
+
+**Compare both** says that "Keep theirs" deletes my lines without Undo, and offers "Copy my text".
 
 `Close` ends the editor before its box goes away: a box taken away may still say that its text is empty. A closed
 editor writes no draft and sends nothing more: its page may be open in another by then. The page is free once its last text is on
@@ -181,7 +195,7 @@ one, and an upload can be read back. The first save of "/Orders/Order states" fi
 and the handbook's branch release/2.8 refuses one as a branch policy may.
 
 `--view wiki` with `open-page:<path>`, `wiki:<name>`, `find:<text>`, `toggle-page`, `copy-link`, `copy-path`, `open`,
-`edit-wiki-page`, `new-wiki-subpage`, `new-wiki-page`, `discard-wiki-text` (each opens the editor or its dialog), and while a page is
+`edit-wiki-page`, `new-wiki-subpage`, `new-wiki-page`, `put-wiki-text-elsewhere`, `discard-wiki-text` (each opens the editor or its dialog), and while a page is
 written `write:<text>` (added at its end, `\n` for a line break), `save-wiki-page`, `see-wiki-changes`, `close-wiki-editor`;
 `rearrange-wiki-page` opens the browser. `edit-page:<item id>` and `new-below:<item id>` are what a page beside starts.
 
