@@ -180,7 +180,7 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
   `ITableForm` is wider); the second shows `ReviewTitle`,
   `ReviewConsequence`, what the form draws while `IsReviewing`, the check, the requests, **Back** (`Back()`, nothing
   typed is lost; it has the focus, so Enter never sends) and `ConfirmWord`. In the first step Enter in a one-line field
-  and Ctrl+Enter review; in the second Ctrl+Enter does nothing unless the confirm button has the focus. Esc and Cancel close the dialog in both (the slice keeps what was typed), unless a list is open or `TakesEscape`.
+  and Ctrl+Enter review; in the second Ctrl+Enter does nothing unless the confirm button has the focus. Esc and Cancel close it in both (the slice keeps what was typed), unless a list is open or `TakesEscape`.
 
 - **An unsent draft** (`Shared/Actions/IUnsentDraft`, listed in `AppServices.Drafts`): changes a view collects and sends
   later with one confirmed action (the Sprints page's [Plan view](work-items-sprints.md#plan-view),
