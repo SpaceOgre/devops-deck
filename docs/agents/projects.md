@@ -74,7 +74,8 @@ now, null once the app no longer works with it.
 
 Every page but My work, Settings and the Wiki shows one project at a time (`PageDefinition.IsOfOneProject`):
 
-- **The row** is My work's (`ProjectRow`, a `CountPill` each), bound to `Panes.Projects` (`ProjectSwitch`, one per window),
+- **A new one** sets that, takes `RequireConnection()`, gives its `Projects` and has a `ProjectRow` under its toolbar.
+- **The row** is My work's (`ProjectRow`, a `CountPill` each), bound to the window's one `ProjectSwitch`,
   without All, so Alt+2 is the first project on every page. Alt+1 changes nothing and the footer says which keys choose. The
   palette has "Show Billing Engine" for each, and `--action only-project:1|2|3|4`, or an id, works on every page with the row. With
   one project there is no row, key or command, and nothing is saved.
