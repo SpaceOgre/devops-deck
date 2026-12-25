@@ -107,7 +107,7 @@ public static class MergeStrategyRules
     {
         ArgumentNullException.ThrowIfNull(evaluations);
         var policies = evaluations
-            .Where(e => e.Configuration is { IsEnabled: true, Type.Id: var type } && type == PolicyTypes.MergeStrategy
+            .Where(e => e.Configuration is { IsInForce: true, Type.Id: var type } && type == PolicyTypes.MergeStrategy
                 && e.Status != PolicyEvaluationStatus.NotApplicable)
             .Select(e => (IsRequired: e.Configuration!.IsBlocking != false, Allowed: PolicyOf(e.Configuration.Settings)))
             .ToList();

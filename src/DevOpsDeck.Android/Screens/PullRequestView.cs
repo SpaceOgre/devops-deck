@@ -36,6 +36,7 @@ internal sealed class PullRequestView : ScreenView
         Children.Add(whole.At(row: 1));
         Children.Add(_footer.At(row: 2));
         _page.Changed += Draw;
+        _session.Votes.Changed += Draw;
     }
 
     internal override bool IsOf(Screen screen) => screen is PullRequestScreen { Id: var id } && id == _page.Id;
@@ -52,7 +53,11 @@ internal sealed class PullRequestView : ScreenView
         _ = _page.OpenAsync();
     }
 
-    internal override void Closed() => _page.Changed -= Draw;
+    internal override void Closed()
+    {
+        _page.Changed -= Draw;
+        _session.Votes.Changed -= Draw;
+    }
 
     private void Draw()
     {
@@ -111,6 +116,11 @@ internal sealed class PullRequestView : ScreenView
         if (_session.CommentEntry(comment, isOnComments) is { } entry)
         {
             foot.Add(Part("comment", [entry], () => CommentField.Build(_shell, comment, entry)));
+        }
+
+        if (VoteButtons.Of(_session, _page) is { } vote)
+        {
+            foot.Add(Part("vote", vote, () => VoteButtons.Build(_shell, _session, _page)));
         }
 
         _footer.Child = Stacked(foot);

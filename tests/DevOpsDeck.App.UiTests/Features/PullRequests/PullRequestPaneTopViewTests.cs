@@ -43,7 +43,7 @@ public class PullRequestPaneTopViewTests
             (string Name, PullRequestSnapshot Pr)[] states =
             [
                 ("mine, on", pr),
-                ("mine", pr with { AutoCompleteSetBy = null, CreatorVoteCounts = false }),
+                ("mine", pr with { AutoCompleteSetBy = null, VotePolicies = [new VotePolicy(VotePolicyKind.Minimum, 1, CreatorCounts: false, BlocksLastPusher: false, EveryPush: false, IsMet: false)] }),
                 ("draft", pr with { IsDraft = true, AutoCompleteSetBy = null }),
                 ("to review", theirs with { Author = "Alexandra Maximiliana Example-Sample of the Platform and Tooling Team" }),
                 ("voted", theirs with { MyVote = 5, AutoCompleteSetBy = "Noor Sample" }),

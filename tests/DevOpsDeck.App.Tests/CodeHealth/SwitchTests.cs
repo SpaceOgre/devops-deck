@@ -32,7 +32,6 @@ public sealed class SwitchTests
         ["src/DevOpsDeck.App/Features/PullRequests/DraftRules.cs"] = 1,
         ["src/DevOpsDeck.App/Features/PullRequests/PullRequestDetailViewModel.cs"] = 3,
         ["src/DevOpsDeck.App/Features/PullRequests/PullRequestFilterRules.cs"] = 2,
-        ["src/DevOpsDeck.App/Features/PullRequests/VotePullRequest.cs"] = 1,
         ["src/DevOpsDeck.App/Features/WorkItems/MarkdownBlocks.cs"] = 2,
         ["src/DevOpsDeck.App/Shared/Drafts/ConnectionDrafts.cs"] = 1,
         ["src/DevOpsDeck.App/Shell/PaletteItems.cs"] = 1,

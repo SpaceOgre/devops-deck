@@ -201,6 +201,25 @@ public sealed partial class ApprovalAnswerTests
         await Assert.That((phone.App.IsDisconnecting, phone.App.Session, phone.App.Connecting!.Reason)).IsEqualTo((false, null, "Your approval was not sent."));
     }
 
+    /// <summary>While it waits for the answer, no vote goes out any more.</summary>
+    [Test]
+    public async Task Disconnecting_gives_no_permit_for_a_vote_while_it_waits()
+    {
+        var until = new TaskCompletionSource();
+        var wire = new Wire { Until = until.Task };
+        using var phone = await OpenAsync(wire, Orders);
+        phone.App.Set(s => s with { VoteAndMerge = true });
+        var send = phone.App.Session!.Send;
+        _ = Ask(phone, Orders);
+        var sending = ConfirmAsync(phone);
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        await Assert.That(send.MayVote()).IsTrue();
+        phone.App.Disconnect();
+        await Assert.That((phone.App.IsDisconnecting, send.MayVote())).IsEqualTo((true, false));
+        until.SetResult();
+        await sending;
+    }
+
     /// <summary>An answer that stops in its middle ends never: the wait does, and says that nobody heard, also at the next starts until it is connected again.</summary>
     [Test]
     public async Task Disconnecting_does_not_wait_for_ever()

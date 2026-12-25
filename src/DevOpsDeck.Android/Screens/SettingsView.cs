@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Links;
@@ -63,6 +64,8 @@ internal sealed class SettingsView : ScreenView
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
             Part("writing", [], () => Ui.Setting(
                 "To comment, change a status or text, or approve", $"optional: {WriteScopes.WorkItems}, for comments on pull requests {WriteScopes.Threads}, and to approve or reject deployments {WriteScopes.Approvals} on the token. {WriteScopes.NotSeen}", null, "To comment, change a status or text, or approve", null)),
+            Part("do heading", [], () => Ui.Section("What you can do from here")),
+            Part("vote", [settings.VoteAndMerge], () => Voting(settings.VoteAndMerge)),
             Part("profile heading", [], () => Ui.Section("Team profile")),
             Part("profile", [_app.Profile, _app.ProfileRefusal], Profile),
             Part("app heading", [], () => Ui.Section("This app")),
@@ -92,6 +95,16 @@ internal sealed class SettingsView : ScreenView
             Ui.Text("Change", colour: "Text.Accent"),
             "Change the project and team",
             _app.ChooseProject);
+    }
+
+    private StackPanel Voting(bool isOn)
+    {
+        var block = new StackPanel();
+        block.Children.Add(Ui.Switch(WriteScopes.VoteAndMerge, WriteScopes.VoteAndMergeUnder, isOn, () => _app.Set(s => s with { VoteAndMerge = !s.VoteAndMerge })));
+        block.Children.Add(isOn
+            ? RunRows.Box($"Needs {WriteScopes.Votes} on the token", [Ui.Small(WriteScopes.VotesWarning, "Text.Secondary")], StatusKind.Waiting)
+            : Line("Off, nothing of this shows, and the token does not need it."));
+        return block;
     }
 
     // A file exported on the computer, read once: Android's own list of files opens, and nothing is sent.

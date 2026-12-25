@@ -134,5 +134,5 @@ public class MergeQueueRulesTests
         new(
             id, PullRequestGroup.AllActive, $"Pull request {id}", Guid.Parse("5a3c1e00-0000-4000-8000-000000000501"), repository, null,
             "Noor Sample", false, "feature/x", target, _now.AddDays(-1), false, null, [], ReviewState.Waiting, [], CheckState.None,
-            null, "Noor Sample", false, queue, string.Empty, null, false, null, null, [], null, null, null, null, null, null, PullRequestState.Active);
+            null, "Noor Sample", false, queue, string.Empty, null, false, null, [], null, null, null, null, null, null, PullRequestState.Active);
 }
