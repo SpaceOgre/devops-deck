@@ -70,7 +70,8 @@ public static class ProfileSections
     {
         ProfileSection.Environments or ProfileSection.Deployments => HelpTopics.DeployTargetsId,
         ProfileSection.MergeQueue => HelpTopics.MergeQueueId,
-        _ => HelpTopics.TeamProfileId,
+        ProfileSection.General or ProfileSection.Release or ProfileSection.PullRequests or ProfileSection.Versioning
+            or ProfileSection.Repositories or ProfileSection.Pipelines or ProfileSection.Other => HelpTopics.TeamProfileId,
     };
 
     /// <summary>The "?"'s tooltip (<c>Help: Deploy targets and deploying</c>).</summary>
@@ -88,7 +89,7 @@ public static class ProfileSections
         ProfileSection.Versioning => "versioning",
         ProfileSection.Repositories => "repositories",
         ProfileSection.Pipelines => "pipelines",
-        _ => string.Empty,
+        ProfileSection.General or ProfileSection.Other => string.Empty,
     };
 
     /// <summary>The section's name in <c>--action profile:edit:&lt;name&gt;</c> (<c>merge-queue</c>).</summary>
@@ -96,7 +97,8 @@ public static class ProfileSections
     {
         ProfileSection.MergeQueue => "merge-queue",
         ProfileSection.PullRequests => "pull-requests",
-        _ => section.ToString().ToLowerInvariant(),
+        ProfileSection.General or ProfileSection.Environments or ProfileSection.Release or ProfileSection.Deployments
+            or ProfileSection.Versioning or ProfileSection.Repositories or ProfileSection.Pipelines or ProfileSection.Other => section.ToString().ToLowerInvariant(),
     };
 
     /// <summary>The section named <paramref name="name"/> (as <see cref="Name"/> writes it, or its file property), or null.</summary>

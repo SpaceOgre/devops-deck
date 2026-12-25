@@ -77,6 +77,6 @@ public static class ClaudeTemplates
         ClaudeKind.Comment => Comment,
         ClaudeKind.FailedJob => FailedJob,
         ClaudeKind.Story => Story,
-        _ => Selection,
+        ClaudeKind.Selection => Selection,
     });
 }

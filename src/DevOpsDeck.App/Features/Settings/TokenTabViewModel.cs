@@ -343,7 +343,7 @@ public sealed partial class TokenScopeRow : ObservableObject
             ScopeSeen.Refused => ("Refused", null, TokenResultTone.Bad),
             ScopeSeen.CouldNotCheck => (CouldNotCheck, read.Why, TokenResultTone.Neutral),
             ScopeSeen.NotChecked => ("Not checked", read.Why, TokenResultTone.Neutral),
-            _ => (Scope == TokenScopes.PipelineResources ? "Not checked" : NotTried, null, TokenResultTone.Neutral),
+            null => (Scope == TokenScopes.PipelineResources ? "Not checked" : NotTried, null, TokenResultTone.Neutral),
         };
         Word = read?.Seen switch
         {
@@ -351,7 +351,7 @@ public sealed partial class TokenScopeRow : ObservableObject
             ScopeSeen.NotCertain => "not certain",
             ScopeSeen.Refused => "refused",
             ScopeSeen.CouldNotCheck => "could not check",
-            _ => NotCheckedWord,
+            ScopeSeen.NotChecked or null => NotCheckedWord,
         };
         (Result, Detail, Tone) = (result, string.Join('\n', new[] { why, workedText, refusedText }.Where(t => !string.IsNullOrEmpty(t))), tone);
     }

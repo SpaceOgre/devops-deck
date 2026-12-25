@@ -32,7 +32,7 @@ public readonly record struct ActionSlot(double Full, double NoKeys, double Comp
         ActionForm.Full => Full,
         ActionForm.NoKeys => NoKeys,
         ActionForm.Compact => Compact,
-        _ => Icon,
+        ActionForm.Icon => Icon,
     };
 }
 

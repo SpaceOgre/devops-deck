@@ -18,6 +18,6 @@ public static class ChangeTheme
     {
         ThemePreference.Dark => "Dark",
         ThemePreference.Light => "Light",
-        _ => "Follow system",
+        ThemePreference.System => "Follow system",
     };
 }

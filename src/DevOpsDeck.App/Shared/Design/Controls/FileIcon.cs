@@ -53,6 +53,6 @@ public class FileIcon : GlyphIcon
         FileKind.Text => ":text",
         FileKind.Image => ":image",
         FileKind.Code => ":code",
-        _ => ":other",
+        FileKind.Other => ":other",
     };
 }
