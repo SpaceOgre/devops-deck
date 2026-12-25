@@ -96,8 +96,8 @@ public sealed class WikiReadPage
     /// <summary>The lines of "On this page"; none with fewer than two headings.</summary>
     public IReadOnlyList<WikiOutlineLine> Outline => Content.Value is { } shown ? WikiHeadings.Outline(shown.Document.Headings) : [];
 
-    /// <summary>The pages directly below it.</summary>
-    public IReadOnlyList<WikiPageRef> Below => Content.Value?.Read.SubPages ?? [];
+    /// <summary>The pages directly below it; none when its text has the list of them.</summary>
+    public IReadOnlyList<WikiPageRef> Below => Content.Value is { Document.ListsSubPages: false, Read: var read } ? read.SubPages : [];
 
     /// <summary>What its text mentions.</summary>
     public WorkItemMentions Mentions { get; } = new();

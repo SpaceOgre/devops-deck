@@ -211,6 +211,18 @@ public sealed class WikiTests
     }
 
     [Test]
+    public async Task The_pages_below_come_once()
+    {
+        using var phone = _watched.Open();
+        var billing = await OpenAsync(phone, new(_own, "wikiMain", "/Billing"));
+        await Assert.That(billing.Below.Select(b => b.Title)).IsEquivalentTo(["Reminders", "How invoice numbers are made"], CollectionOrdering.Matching);
+        await Assert.That(billing.ScreenOf(billing.Below[0])).IsEqualTo(new WikiPageScreen(_own, "wikiMain", "/Billing/Reminders"));
+
+        // Its text lists them.
+        await Assert.That((await OpenAsync(phone, new(_own, "wikiMain", "/How we work"))).Below).IsEmpty();
+    }
+
+    [Test]
     public async Task Without_network_a_page_read_before_stays_and_says_from_when_it_is()
     {
         var fails = false;

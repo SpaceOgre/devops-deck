@@ -18,8 +18,8 @@ here writes: every request is a `GET`, or the search's `POST` that reads ([What 
 
 - **`WikiTreePage`**: a tap on a title opens the page, the sign at its right the level below it. "Find a page" matches titles, as
   the desktop's does, and reads them all once. Another wiki is chosen behind the title, when there are several.
-- **`WikiReadPage`**: its title, who changed it, "On this page" (closed at first), the text, and the pages below it. Offline a page
-  read before stays, with the time it was read.
+- **`WikiReadPage`**: its title, who changed it, "On this page" (closed at first), the text, and the pages below it unless the
+  text lists them. Offline a page read before stays, with the time it was read.
 - **Links** in a text (`WikiReadPage.Follow`): a heading of the page moves to it, a page of the project's wikis opens on top, so
   back goes the way the person came. The page's own address, which stands under what the app does not draw, goes to the
   browser and never opens the page once more. Any other link opens as everywhere ([Links](android.md#links)).

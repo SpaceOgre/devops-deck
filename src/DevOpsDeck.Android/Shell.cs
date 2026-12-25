@@ -22,7 +22,7 @@ internal sealed class Shell : Grid
         [Place.Sprints] = "Icon.Sprint",
         [Place.PullRequests] = "Icon.PullRequest",
         [Place.Pipelines] = "Icon.Phone.Pipelines",
-        [Place.Code] = "Icon.Phone.Book",
+        [Place.Code] = "Icon.FileCode",
     };
 
     private readonly Phone.PhoneApp _app;
@@ -437,7 +437,7 @@ internal sealed class Shell : Grid
             // Like Android's own bars, these words stop growing before they are cut.
             var label = Ui.Text(name, TextSize.InBar, colour, bold: here, wrap: false);
             label.HorizontalAlignment = HorizontalAlignment.Center;
-            var picture = Ui.Icon(_icons[place], Sizes.BarIcon, colour);
+            var picture = Ui.Icon(place == Place.Code && session.CodePlace.Tabs.Contains(Phone.Code.CodeTab.Wiki) ? "Icon.Phone.Book" : _icons[place], Sizes.BarIcon, colour);
             picture.HorizontalAlignment = HorizontalAlignment.Center;
             var button = Ui.Flat(Ui.Column(Sizes.SmallGap, picture, label), () => Navigation.Go(place), here ? $"{name}, shown" : name);
             button.HorizontalAlignment = HorizontalAlignment.Stretch;

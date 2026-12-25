@@ -27,7 +27,7 @@ internal sealed class CodeView : ScreenView
         _shell = shell;
         _session = session;
         _page = session.Code;
-        _filter = Ui.Padded(Ui.Filter("Filter repositories", _page.Filter, _page.Show), 0, 0);
+        _filter = Ui.Padded(Ui.Filter("Filter repositories", _page.Filter, _page.Show), Sizes.IconGap, 0);
         var header = Ui.Column(0, PlaceHeader.Around(shell, PlaceHeader.Words(_title, _line)), _tabs, _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);

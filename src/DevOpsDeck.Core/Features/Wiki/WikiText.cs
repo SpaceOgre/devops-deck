@@ -10,7 +10,8 @@ namespace DevOpsDeck.App.Features.Wiki;
 /// <summary>A page's text ready for the Markdown view.</summary>
 /// <param name="Markdown">What the view renders.</param>
 /// <param name="Headings">Its headings, in order.</param>
-public sealed record WikiDocument(string Markdown, IReadOnlyList<WikiHeading> Headings);
+/// <param name="ListsSubPages">The pages below it are listed in its text.</param>
+public sealed record WikiDocument(string Markdown, IReadOnlyList<WikiHeading> Headings, bool ListsSubPages = false);
 
 /// <summary>
 /// Turns what only a wiki page has into the Markdown every text of the app is shown as: the page's contents
@@ -146,7 +147,7 @@ public static partial class WikiText
             text = string.Join('\n', split);
         }
 
-        return new WikiDocument(text, headings);
+        return new WikiDocument(text, headings, hasSubPages);
     }
 
     /// <summary><paramref name="text"/> as Markdown that shows it as it is.</summary>
