@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using DevOpsDeck.App.Features.PullRequests;
@@ -119,8 +118,7 @@ internal sealed class PullRequestView : ScreenView
 
     private Control Facts(PullRequestSnapshot? pr)
     {
-        var title = Ui.Text(_page.Title ?? $"Pull request !{_page.Id}", TextSize.Heading, bold: true);
-        AutomationProperties.SetHeadingLevel(title, 1);
+        var title = Ui.Title(_page.Title ?? $"Pull request !{_page.Id}");
         var facts = Ui.Column(Sizes.Gap, title);
         if (pr is not null)
         {

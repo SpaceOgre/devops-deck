@@ -235,8 +235,7 @@ internal sealed class ApprovalView : ScreenView
 
     private Control Title(ApprovalSnapshot? approval)
     {
-        var title = Ui.Text(_page.Title, TextSize.Heading, bold: true);
-        AutomationProperties.SetHeadingLevel(title, 1);
+        var title = Ui.Title(_page.Title);
         if (approval?.Run is not { } run)
         {
             return Ui.Padded(title, Sizes.SmallGap);
