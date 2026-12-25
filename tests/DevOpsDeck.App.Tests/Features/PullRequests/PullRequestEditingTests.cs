@@ -37,7 +37,7 @@ public class PullRequestEditingTests
         await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("Only your own comments can be edited here.");
 
         await using var unknown = await Pane.OpenAsync(knowsUserId: false);
-        await Assert.That(EditPullRequestComment.IsMine(own[0], null)).IsFalse();
+        await Assert.That(PullRequestTexts.IsMine(own[0], null)).IsFalse();
     }
 
     [Test]

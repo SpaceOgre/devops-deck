@@ -51,6 +51,9 @@ public enum Pretend
     /// <summary>A write arrives, and the connection breaks before its answer.</summary>
     BreaksWhileSending,
 
+    /// <summary>Somebody changes a comment between its opening and the save, once for each.</summary>
+    CommentOvertaken,
+
     /// <summary>Nothing ran, and nothing waits.</summary>
     NoRuns,
     AskedToWait,
@@ -204,6 +207,9 @@ public sealed class InventedAzureDevOps : IDisposable
                 case Pretend.BreaksWhileSending when IsWrite(request):
                     (await AnswerAsync(request, cancellationToken)).Dispose();
                     throw new HttpRequestException(HttpRequestError.ResponseEnded, "The connection broke, pretended.");
+                case Pretend.CommentOvertaken:
+                    await invented.Comments.OvertakeAsync(request, again => AnswerAsync(again, cancellationToken), cancellationToken);
+                    break;
                 case Pretend.NoRuns when IsBuild(request.RequestUri):
                     return Json(request, NoValues);
                 case Pretend.AskedToWait:
@@ -229,6 +235,10 @@ public sealed class InventedAzureDevOps : IDisposable
                 ? image
                 : InventedComments.IsNew(request)
                 ? await invented.Comments.TakeAsync(request, cancellationToken)
+                : InventedComments.IsChange(request)
+                ? await invented.Comments.ChangeAsync(request, cancellationToken)
+                : invented.Comments.Find(request) is { } comment
+                ? comment
                 : InventedStates.IsChange(request)
                 ? await invented.States.TakeAsync(request, cancellationToken)
                 : InventedApprovals.IsAnswer(request)
@@ -247,7 +257,7 @@ public sealed class InventedAzureDevOps : IDisposable
             return answer;
         }
 
-        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedImages.IsNew(request) || InventedStates.IsChange(request) || InventedApprovals.IsAnswer(request);
+        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedStates.IsChange(request) || InventedApprovals.IsAnswer(request);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 

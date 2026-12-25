@@ -178,7 +178,13 @@ public class GitTagFormTests
     {
         using var open = await Opened.EmptyAsync();
         await open.FillAsync("repository:orders-api");
+
+        // The lists read by themselves when they start, and the dialog asks beside that: counted once both have ended.
+        open.Form.Name = "v2.9.0-rc1";
+        await open.SettleAsync();
+        await open.Test.Sync.WhenSettledAsync();
         var before = ListReads(open);
+        await Assert.That(before).IsGreaterThan(0);
         foreach (var isPausing in new[] { true, false })
         {
             foreach (var length in Enumerable.Range(1, 10))
@@ -192,7 +198,7 @@ public class GitTagFormTests
         }
 
         await open.SettleAsync();
-        await Assert.That((open.Form.DeployLines.Count > 0, ListReads(open) - before)).IsEqualTo((true, 1));
+        await Assert.That((open.Form.DeployLines.Count > 0, ListReads(open) - before)).IsEqualTo((true, 0));
 
         // The dialog lets them go: the next one reads them again.
         open.Actions.Cancel();

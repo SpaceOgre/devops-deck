@@ -52,7 +52,7 @@ public union EditState(EditWriting, EditNotice, EditConflict, EditDecided, EditC
 public sealed partial class MessageEdit : ObservableObject
 {
     /// <summary>In the foot of a comment's edit.</summary>
-    public const string CommentNote = "Azure DevOps shows that it was edited.";
+    public const string CommentNote = EditRules.CommentNote;
 
     private const string NotSaved = "Not saved";
     private const string Empty = "An empty text is not sent.";
@@ -122,8 +122,8 @@ public sealed partial class MessageEdit : ObservableObject
     /// <summary><paramref name="text"/> as it is sent: the lines nobody touched end as they did.</summary>
     public string AsSent(string text) => TextChanges.WithEndingsOf(text, Began);
 
-    /// <summary>Whether <paramref name="text"/> says something else than the text there.</summary>
-    public bool IsChanged(string text) => !LineBreaks.AreSame(text, Began);
+    /// <summary>Whether <paramref name="text"/> says something else than the text there. White space at its end is nothing.</summary>
+    public bool IsChanged(string text) => !EditRules.SaysTheSame(text, Began);
 
     /// <summary>Why <paramref name="text"/> cannot be saved now, a whole sentence; null when it can.</summary>
     /// <param name="text">The text, as long as it will be with the addresses of its images.</param>
@@ -266,8 +266,7 @@ public sealed partial class MessageEdit : ObservableObject
         {
             if (await _send(sent, cancellationToken) is { } answered)
             {
-                // White space at the ends is no other text.
-                _isAnother = !LineBreaks.AreSame(answered.Trim(), sent.Trim());
+                _isAnother = EditRules.IsAnother(answered, sent);
                 return answered;
             }
         }

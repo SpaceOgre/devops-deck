@@ -28,21 +28,31 @@ public sealed partial class CommentPage
     private readonly KeptFor _item;
     private readonly SendStep _send;
     private readonly Action<CommentPage, SendResult> _ended;
-    private readonly MentionSession _mentions;
+    private readonly TextMentions _writing;
     private readonly HeldItems _held;
 
     // Being changed by the page itself, which says so once when all of it is done.
     private bool _isChanging;
     private bool _isClosed;
 
-    internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, MentionLookup suggested, HeldItems held, Action<CommentPage, SendResult> ended)
+    internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, MentionLookup suggested, HeldItems held, IMarkdownImages pictures, Action<CommentPage, SendResult> ended, OwnCommentText? own = null)
     {
         (_screen, _workItem, _pullRequest, _texts, _item, _send, _ended) = (screen, workItem, pullRequest, texts, item, send, ended);
         _held = held;
-        _mentions = new MentionSession(suggested with { Items = held, MostRows = MostRows });
-        Mentions = new ChosenMentions(_mentions.Draft, IsOnPullRequest ? _pullRequest!.Mentions : _workItem!.Mentions, held);
-        Pictures = new CommentPictures(Images);
-        TakeKept();
+        var known = IsOnPullRequest ? (IMarkdownMentions)_pullRequest!.Mentions : _workItem!.Mentions;
+        _writing = new TextMentions(new TextWriting(suggested with { Items = held, MostRows = MostRows }, known));
+        Mentions = new ChosenMentions(_mentions.Draft, known, held);
+        Pictures = new CommentPictures(Images, pictures);
+        if (own is null)
+        {
+            TakeKept();
+        }
+        else
+        {
+            Edit = new CommentEdit(own, _writing, Images, texts, item);
+            BoxChanged(string.Empty);
+        }
+
         Suggestions.PropertyChanged += (_, _) => RaiseChanged();
         _texts.Loaded += OnLoaded;
         _workItem?.Changed += RaiseChanged;
@@ -50,6 +60,8 @@ public sealed partial class CommentPage
     }
 
     public event Action? Changed;
+
+    private MentionSession _mentions => _writing.Session;
 
     public CommentScreen Screen => _screen;
 
@@ -61,7 +73,7 @@ public sealed partial class CommentPage
     public string? Title => IsOnPullRequest ? _pullRequest!.Title : _workItem!.Shown?.Title;
 
     /// <summary>Who hears of it, and what it does besides.</summary>
-    public string Notified => IsOnPullRequest
+    public string Notified => Edit is not null ? Edit.Consequence : IsOnPullRequest
         ? $"{WordText.Join(["The author", "the reviewers", .. Mentioned])} are notified. It counts as unresolved until someone resolves it."
         : $"{WordText.Join(["People who follow the work item", .. Mentioned])} are notified.";
 
@@ -106,13 +118,11 @@ public sealed partial class CommentPage
         MentionItemRow { Item.Kind: var kind } => WordText.Count(rows.Count, NameOf(kind)),
     };
 
-#pragma warning disable CS8524 // A new kind is to be named here; a number without a name is none.
     private static string NameOf(MentionKind kind) => kind switch
     {
         MentionKind.WorkItem => "work item",
         MentionKind.PullRequest => "pull request",
     };
-#pragma warning restore CS8524
 
     /// <summary>It is on its way.</summary>
     public bool IsSending { get; private set; }
@@ -121,11 +131,11 @@ public sealed partial class CommentPage
     public SendResult? NotSent { get; private set; }
 
     /// <summary>
-    /// It was sent before and nobody knows whether it arrived: what to say of it, or null. It has <see cref="NotSent"/> in it when
+    /// It was sent before and nobody knows whether it arrived: what to say of it, or null, as for a change, which is read again. It has <see cref="NotSent"/> in it when
     /// a later try did not go out. The words are true for every reason, which is not kept with the text.
     /// </summary>
     public string? MayHaveBeenSent =>
-        IsSending || _texts.Find(_item) is not { MayHaveBeenSent: true } ? null
+        Edit is not null || IsSending || _texts.Find(_item) is not { MayHaveBeenSent: true } ? null
         : NotSent is { } problem ? $"This try was not sent. {problem.Text} The one before may have been: look in the discussion before you send it again."
         : "The app did not hear whether Azure DevOps has it. Look in the discussion before you send it again.";
 
@@ -141,7 +151,7 @@ public sealed partial class CommentPage
         : _workItem!.OtherProject is { } project ? WorkItemRules.OtherProjectReason(project)
         : _workItem.Read.Value is null ? _workItem.Read.Trouble?.Text ?? "Reading the work item" : null;
 
-    public bool CanSend => !IsSending && Waits is null && Images.Problem is null && !string.IsNullOrWhiteSpace(Text);
+    public bool CanSend => !IsSending && Waits is null && Images.Problem is null && (Edit?.CanSave ?? !string.IsNullOrWhiteSpace(Text));
 
     /// <summary>The next change of the text is an undo or a redo, until <see cref="EndUndo"/>.</summary>
     public void BeginUndo() => _mentions.Draft.ExpectUndoRedo();
@@ -153,7 +163,7 @@ public sealed partial class CommentPage
     public void Write(string text, int? caret = null)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (IsSending || text == Text)
+        if (IsSending || text == Text || Edit is { CanType: false })
         {
             return;
         }
@@ -179,7 +189,7 @@ public sealed partial class CommentPage
     public int? Choose(MentionRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (IsSending || Suggestions.Accept(row) is not { } choice)
+        if (IsSending || Edit is { CanType: false } || Suggestions.Accept(row) is not { } choice)
         {
             return null;
         }
@@ -197,9 +207,21 @@ public sealed partial class CommentPage
         _isChanging = false;
 
         // Of a text that is emptied nothing is left that may have been sent, though its images stay.
-        _texts.Keep(_item, Now(Text.Length > 0 && _texts.Find(_item)?.MayHaveBeenSent == true));
+        KeepNow(Text.Length > 0 && _texts.Find(_item)?.MayHaveBeenSent == true);
         NotSent = null;
         RaiseChanged();
+    }
+
+    private void KeepNow(bool mayHaveBeenSent)
+    {
+        if (Edit is null)
+        {
+            _texts.Keep(_item, Now(mayHaveBeenSent));
+        }
+        else
+        {
+            Edit.Keep();
+        }
     }
 
     // Both of one moment, and stored as one.
@@ -232,11 +254,21 @@ public sealed partial class CommentPage
 
     private void OnLoaded()
     {
-        TakeKept();
+        if (Edit is null)
+        {
+            TakeKept();
+        }
+        else if (!IsSending)
+        {
+            var before = Text;
+            Edit.TakeLate();
+            BoxChanged(before);
+        }
+
         RaiseChanged();
     }
 
-    /// <summary>The person saw the comment in the discussion: the text is not needed any more. Sends nothing.</summary>
+    /// <summary>The person saw the comment in the discussion, or gives up their change of it: the text is not needed any more. Sends nothing.</summary>
     public void Remove()
     {
         if (IsSending)
@@ -245,7 +277,25 @@ public sealed partial class CommentPage
         }
 
         _texts.Keep(_item, null);
-        TakeKept();
+        if (Edit is null)
+        {
+            TakeKept();
+        }
+        else
+        {
+            // One that is being made ready is for the text that goes.
+            CancelImages();
+            var before = Text;
+            Edit.TakeKept();
+            if (Edit.CanType)
+            {
+                // The next opening reads the comment: an empty box is not its text.
+                Edit.Forget();
+            }
+
+            BoxChanged(before);
+        }
+
         NotSent = null;
         RaiseChanged();
         _ = Task.Run(_texts.Flush);
@@ -260,7 +310,11 @@ public sealed partial class CommentPage
     }
 
     /// <summary>Reads the item when it is not there or old, and the images that are kept.</summary>
-    public Task OpenAsync() => Task.WhenAll(ReadKeptAsync(), IsOnPullRequest ? _pullRequest!.OpenAsync() : _workItem!.OpenAsync());
+    public Task OpenAsync()
+    {
+        var item = IsOnPullRequest ? _pullRequest!.OpenAsync() : _workItem!.OpenAsync();
+        return Task.WhenAll(item, Edit is null ? ReadKeptAsync() : OpenEditAsync(Edit, item));
+    }
 
     private async Task ReadKeptAsync()
     {
@@ -293,7 +347,9 @@ public sealed partial class CommentPage
         SendResult result;
         try
         {
-            result = await UploadImagesAsync(wasUnsure) ?? await SendStoredAsync(repository);
+            result = Edit is null
+                ? await UploadImagesAsync(wasUnsure) ?? await SendStoredAsync(repository)
+                : await Edit.SaveAsync(() => UploadImagesAsync(wasUnsure), NotStored);
         }
 #pragma warning disable CA1031 // The send step tells whatever happens once it has begun: what comes here left before that.
         catch (Exception)
@@ -308,11 +364,19 @@ public sealed partial class CommentPage
 
         switch (result.Outcome)
         {
+            case SendOutcome.Sent when Edit is not null:
+                BoxChanged(string.Empty);
+                break;
             case SendOutcome.Sent:
                 _texts.Keep(_item, null);
                 TakeKept();
                 break;
             case SendOutcome.MayHaveBeenSent:
+                break;
+            case SendOutcome.ChangedMeanwhile when Edit is not null:
+                break; // its stage says it
+            case var _ when Edit is not null:
+                NotSent = result;
                 break;
             default:
                 // Gone meanwhile: the phone was disconnected, and nothing is kept again. An earlier try may still be there.
@@ -328,6 +392,9 @@ public sealed partial class CommentPage
         RaiseChanged();
         _ended(this, result);
 
+        // Before anything is waited for: from now on an opening is a new one, which nothing here may end.
+        var reopening = EndLeaveAsync();
+
         // Not a moment later: an app that is stopped now would say at its next start that this may have been sent.
         await Task.Run(_texts.Flush);
         if (result.Outcome == SendOutcome.Sent)
@@ -335,6 +402,8 @@ public sealed partial class CommentPage
             // It is in the list when Azure DevOps says so.
             await ReadCommentsAsync();
         }
+
+        await reopening;
     }
 
     // First on the phone: when Android stops the app before the answer, the next start says that it may have been sent.
@@ -361,7 +430,7 @@ public sealed partial class CommentPage
         _pullRequest?.Changed -= RaiseChanged;
     }
 
-    private const string IsBusyWords = "Another comment, or a change, is on its way. Try again when it is sent.";
+    internal const string IsBusyWords = "Another comment, or a change, is on its way. Try again when it is sent.";
     private const string CannotRead =
         "The phone stores a comment before it sends it, and cannot read the ones it stored before. Try again. If that never helps, remove them: what you began on other items and did not send is lost, this text stays.";
 

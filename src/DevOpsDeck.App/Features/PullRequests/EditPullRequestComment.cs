@@ -1,10 +1,8 @@
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
-using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Mentions;
-using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Json;
 
@@ -16,18 +14,10 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// </summary>
 public static class EditPullRequestComment
 {
-    /// <summary>Whether <paramref name="comment"/> is offered for an edit at all: written by <paramref name="me"/>, by id, never by name.</summary>
-    public static bool IsMine(ThreadComment comment, Guid? me)
-    {
-        ArgumentNullException.ThrowIfNull(comment);
-        return me is { } id && PersonKey.IsSame(comment.AuthorId, id);
-    }
-
     public static ActionAvailability Check(CommentSubject subject, Guid? me)
     {
         ArgumentNullException.ThrowIfNull(subject);
-        return PullRequestRules.Closed(subject.PullRequest)
-            ?? (IsMine(subject.Comment, me) ? ActionAvailability.Available : ActionAvailability.Unavailable(EditRules.NotYours));
+        return PullRequestTexts.Check(subject.PullRequest, subject.Comment, me);
     }
 
     /// <summary>Which text it is: of which organisation, project, person, pull request, thread and comment.</summary>

@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.People;
@@ -8,6 +9,20 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// <summary>Reads one text of a pull request for an edit of it: whole, now, and only when it can be changed.</summary>
 public static class PullRequestTexts
 {
+    /// <summary>Whether <paramref name="comment"/> is offered for an edit at all: written by <paramref name="me"/>, by id, never by name.</summary>
+    public static bool IsMine(ThreadComment comment, Guid? me)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        return me is { } id && PersonKey.IsSame(comment.AuthorId, id);
+    }
+
+    /// <summary>Whether <paramref name="me"/> can edit <paramref name="comment"/>, as far as was read last.</summary>
+    public static ActionAvailability Check(PullRequestSnapshot pr, ThreadComment comment, Guid? me)
+    {
+        ArgumentNullException.ThrowIfNull(pr);
+        return PullRequestRules.Closed(pr) ?? (IsMine(comment, me) ? ActionAvailability.Available : ActionAvailability.Unavailable(EditRules.NotYours));
+    }
+
     /// <summary>The signed-in person's own comment <paramref name="comment"/>. One request.</summary>
     /// <param name="connection">The connection, which knows who is signed in.</param>
     /// <param name="pr">The pull request.</param>

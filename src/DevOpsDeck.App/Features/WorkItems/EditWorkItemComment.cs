@@ -3,7 +3,6 @@ using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Mentions;
-using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Json;
 
@@ -18,22 +17,6 @@ public static class EditWorkItemComment
 {
     /// <summary>The name it is logged under and its scope is known by: a pull request's edit has the shorter one.</summary>
     public const string Name = "edit-work-item-comment";
-
-    /// <summary>Whether it was written by <paramref name="me"/>: by id, never by name.</summary>
-    public static bool IsMine(WorkItemCommentSnapshot comment, Guid? me)
-    {
-        ArgumentNullException.ThrowIfNull(comment);
-        return me is { } id && PersonKey.IsSame(comment.Author.Id, id);
-    }
-
-    /// <summary>Whether an own comment can be edited: only when Azure DevOps said that it is Markdown.</summary>
-    public static ActionAvailability Check(WorkItemCommentSnapshot comment)
-    {
-        ArgumentNullException.ThrowIfNull(comment);
-        return comment.Text is { Format: WorkItemTextFormat.Markdown, IsGuessed: false }
-            ? ActionAvailability.Available
-            : ActionAvailability.Unavailable(WorkItemCommentText.NotMarkdown);
-    }
 
     /// <summary>Which text it is: of which organisation, project, person, work item and comment.</summary>
     public static string KeyOf(ActiveConnection connection, int workItem, int comment)
