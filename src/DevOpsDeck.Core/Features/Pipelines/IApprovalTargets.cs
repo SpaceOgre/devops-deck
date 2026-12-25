@@ -86,6 +86,9 @@ public sealed record ApprovalTarget(string App, string Environment)
 
     /// <summary>Whether the app is built from the repository the profile's version tags are on, so <see cref="IApprovalContents"/> can say what is new.</summary>
     public bool HasContents { get; init; }
+
+    /// <summary>That the profile does not allow what comes there, in a sentence that <see cref="ApprovalGuard.Warning"/> has too; null when it does, or when nobody asked.</summary>
+    public string? NotAllowed { get; init; }
 }
 
 /// <summary>What a target runs, or gets.</summary>

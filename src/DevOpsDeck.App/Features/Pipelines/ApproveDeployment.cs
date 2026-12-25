@@ -44,55 +44,16 @@ public static class ApproveDeployment
         };
     }
 
-    /// <summary>
-    /// The name to type: the production environment approving takes back to an older version, or may (it cannot be compared),
-    /// or the stage when no target waits for it; or null. It is what
-    /// the deploy targets say, and without their verdict a newer run that deployed (or is deploying) to a resource the profile marks as production.
-    /// </summary>
+    /// <summary>The name to type (<see cref="ApprovalAnswerRules.TakesBack"/>), or null.</summary>
     public static string? TakesBack(ActiveConnection connection, ApprovalSnapshot approval)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        ArgumentNullException.ThrowIfNull(approval);
-        return approval.Guard?.Name
-            ?? (approval.Newer is { Warning: null, Progress: NewerRunProgress.Deployed or NewerRunProgress.Running }
-                && connection.Profile.IsProduction(approval.Resource) ? approval.Resource : null);
+        return ApprovalAnswerRules.TakesBack(connection.Profile, approval);
     }
 
-    /// <summary>
-    /// For an approval that waits for others: how my answer counts is Azure DevOps' decision (not documented), so only that
-    /// it is mine and what completing it starts is said.
-    /// </summary>
-    public static string ForOthersConsequence(ApprovalSnapshot approval)
-    {
-        ArgumentNullException.ThrowIfNull(approval);
-        var where = approval.Resource is { } resource ? $" on {resource}" : string.Empty;
-        var starts = approval.GatesRunsJobs ? "the run's jobs start" : $"{approval.StageText} starts";
-        return $"{AnswerApproval.OwnName} If it completes the approval of {approval.StageOf}, {starts}{where}, unless another check still waits.";
-    }
+    /// <summary>What it does for an approval that waits for others (<see cref="ApprovalAnswerRules.ApproveForOthers"/>).</summary>
+    public static string ForOthersConsequence(ApprovalSnapshot approval) => ApprovalAnswerRules.ApproveForOthers(approval);
 
-    /// <summary>
-    /// What approving does: the stage starts (on the resource) when mine completes the approval, else it is recorded and
-    /// the stage waits for the others.
-    /// </summary>
-    public static string Consequence(ApprovalSnapshot approval)
-    {
-        ArgumentNullException.ThrowIfNull(approval);
-        var where = approval.Resource is { } resource ? $" on {resource}" : string.Empty;
-        var required = approval.MinRequiredApprovers <= 0 ? approval.Approvers.Count : approval.MinRequiredApprovers;
-        var approved = approval.Approvers.Count(a => a.Status == ApproverStatus.Approved);
-        var left = required - approved - 1;
-        var waiting = left == 1 ? "approver approves" : "approvers approve";
-        if (approval.IsAtImplicitStage)
-        {
-            // The approval gates the run's jobs themselves (the stage is never shown): its one job, or all of them.
-            var starts = approval.GatesRunsJobs ? "the run's jobs start" : $"{approval.StageText} starts";
-            return left <= 0
-                ? $"Your approval completes it: {starts}{where}, unless another check still waits."
-                : $"Your approval is recorded; {starts}{where} once {left} more {waiting}.";
-        }
-
-        return left <= 0
-            ? $"Your approval completes it: {approval.StageText} starts{where} and its jobs run, unless another check on the stage still waits."
-            : $"Your approval is recorded; {approval.StageText} starts{where} once {left} more {waiting}.";
-    }
+    /// <summary>What it does (<see cref="ApprovalAnswerRules.Approve"/>).</summary>
+    public static string Consequence(ApprovalSnapshot approval) => ApprovalAnswerRules.Approve(approval);
 }

@@ -26,13 +26,13 @@ package.
 - Anything with an Avalonia type, every view and every view model.
 - **Every write**: `ActionRequest`, `ActionPipeline` and the action files. Core cannot see them, so it cannot build one.
   Never move `ActionRequest` to Core. The clients in `DevOpsDeck.AzureDevOps` do have write methods; what
-  keeps the phone app from all but three of them is in [Writing on the phone](android-writing.md#what-leaves-the-phone).
+  keeps the phone app from all but four of them is in [Writing on the phone](android-writing.md#what-leaves-the-phone).
 - The shell, the panes, settings, notifications, local checkouts and Send to Claude.
 - Code for one operating system: `WindowsCredentialStore`, `MacKeychainStore` and `SecretStores` (which picks one),
   `PowerStatus`, the notifications' interop.
 - The page the phone app does not have: Merge queue. Of the others, what only the desktop does: Run new, rerun, cancel,
-  answering an approval, the filters, the list of pipelines and the coverage tree; Deploy, Redeploy and Roll back with their
-  rules (`DeploymentActionRules`, `DeployGuards`, `DeployBranches`); the profile editor.
+  the filters, the list of pipelines and the coverage tree; Deploy, Redeploy and Roll back with their
+  rules (`DeploymentActionRules`, `DeployBranches`); the profile editor.
 
 ## Rules
 
@@ -71,6 +71,6 @@ What the phone app's next steps may need, and the cut to make then. None of thes
 | `PipelineRunLists`, `ProjectPipelineRunLists`, `ApprovalLists`, `ApprovalRounds` | They poll, hold rows and share reads with the deploy targets | None: a list of the phone's own over the loaders. `LoadPipelineRuns` takes the pull requests a caller already holds as `held`. |
 | `DeploymentLists`, `ReleaseLists`, `ReleaseBoard` | They poll, follow what the desktop sent and answered, and the board holds rows | None: a list of the phone's own over `LoadDeployments` and `LoadVersionTags`. A target's state is `DeploymentOverlay.TargetsOf`, on both; the groups are `ReleaseGroups`, over `ReleaseDates` and `SprintVersions`. |
 | `ReleaseRowViewModel`, `ReleaseDetailViewModel` | Rows and the pane: they name its links and its actions | A cell's words are `EnvironmentLine`, a row's `ReleaseWords`. The box is `ReleaseAttention`, and the lines about a version's contents are `VersionContentsWords`, both in Core. |
-| `ApprovalContentsSource`, `DeploymentApprovalTargets` | They lease the two lists, and the first reads the settings | None until the phone answers approvals. |
+| `ApprovalContentsSource`, `DeploymentApprovalTargets`, `AnswerApproval` | The first two lease the two lists, and the first reads the settings; the last builds the request | None. What they decide is in Core: `ApprovalAnswerRules` (when, what it does, what is typed), `ApprovalTargetRules` over `DeployGuards` (the targets' verdict, and whether it still holds), `AnsweredApprovals`, and `LoadApprovalContents` (what is new). |
 | `StageRow`, `JobRow`, `RunAttention` | Rows of the run pane: they name its item links, its box and its actions | A stage's words are `PipelineRunRules`, `ApproverRow` and `RunFailure`, in Core. If the phone needs the box, split `RunAttention`'s causes from its links (`PaneAttention` is in Core). |
 | The design system: tokens, themes, icons, `MarkdownView` | Avalonia, with 13 `avares://DevOpsDeck/` addresses and tests that read its files by path. The phone app links the files it needs (`Tokens.axaml`, `Icons.axaml`, `Markdown/`, `MarkdownView`, `MarkdownDetails`, `LinkButton`; the list is in `DevOpsDeck.Android.csproj`) and has stand-ins for `MentionChip` and `PersonMention` | A project of its own, `DevOpsDeck.Design`, with the assembly name in every one of those addresses, the tests' paths and `InternalsVisibleTo` changed with it. First cut `MentionChip` and `PersonMention` loose from the person card and the panes. `ListKeyboard`, `ListSelection` and the pane controls stay: they need the panes. |

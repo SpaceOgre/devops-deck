@@ -34,15 +34,17 @@ public sealed record DeploymentsRead(DeploymentList List, PendingApprovals? Appr
 public sealed class DeploymentsPage
 {
     private readonly ActiveConnection _connection;
+    private readonly AnsweredApprovals _answered;
     private readonly ISnapshotStore _store;
     private readonly TimeProvider _time;
     private readonly ReadTurn _turn;
     private PendingApprovals? _pending;
     private bool _isStopped;
 
-    internal DeploymentsPage(ActiveConnection connection, ISnapshotStore store, TimeProvider time)
+    internal DeploymentsPage(ActiveConnection connection, AnsweredApprovals answered, ISnapshotStore store, TimeProvider time)
     {
         _connection = connection;
+        _answered = answered;
         _store = store;
         _time = time;
         Runs = new(ReadSubject.Deployments, time);
@@ -81,7 +83,7 @@ public sealed class DeploymentsPage
     }
 
     /// <summary>
-    /// Reads the targets when they are due. While one waits, the approvals alone are asked at every return: the answer is
+    /// Reads the targets when they are due. While one waits, the approvals alone are asked at every return: the answer may be
     /// given in the browser.
     /// </summary>
     public Task OpenAsync() => _turn.Start(pulled: false);
@@ -101,12 +103,16 @@ public sealed class DeploymentsPage
     /// <summary>Whose approval <paramref name="approval"/> is, by the last read.</summary>
     internal ApprovalWaitsFor WhoseIs(Guid approval) =>
         _pending is not { } pending ? ApprovalWaitsFor.NotKnown
+        : _answered.IsAnswered(approval) ? ApprovalWaitsFor.Others
         : pending.Mine.ContainsKey(approval) ? ApprovalWaitsFor.Me
         : pending.All.Contains(approval) ? ApprovalWaitsFor.Others
         : ApprovalWaitsFor.NotKnown;
 
     /// <summary>Since when an approval of mine waits; null when that is not known.</summary>
     internal DateTimeOffset? WaitsSince(Guid approval) => _pending?.Mine.GetValueOrDefault(approval);
+
+    /// <summary>An approval was answered here, or may have been: the targets are read again when they are shown next.</summary>
+    internal void Outdate() => Runs.Outdate(null);
 
     internal void Stop()
     {
@@ -127,11 +133,11 @@ public sealed class DeploymentsPage
 
     private void Work()
     {
-        // Everything that shows a target takes it from here. The phone sends and answers nothing, so nothing is added to the
-        // list; what an unfinished run only might do is taken out of it.
+        // Everything that shows a target takes it from here. The phone starts nothing, so only what it answered is added to
+        // the list; what an unfinished run only might do is taken out of it.
         var list = Runs.Value?.List;
         var isRead = list?.IsCurrent != false;
-        Targets = list is null ? [] : DeploymentOverlay.TargetsOf(list, _connection.Profile, StartedRuns.For(_connection), _ => null);
+        Targets = list is null ? [] : DeploymentOverlay.TargetsOf(list, _connection.Profile, StartedRuns.For(_connection), _answered.Answer);
         var profile = _connection.Profile;
         var order = DeploymentCard.Columns(profile);
         var now = _time.GetUtcNow();

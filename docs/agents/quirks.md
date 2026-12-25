@@ -826,13 +826,14 @@ on `refs/pull/{id}/merge`, with the reason pull request, the pull request's numb
 `triggerInfo` (`pr.number`) and the queue's tag on the run; and the evaluation stayed on an old passed run while
 the queue ran the pipeline again. Assumed: that a policy evaluation's `context` holds `buildDefinitionId` (else the
 policy's `settings.buildDefinitionId`), and that a higher build id is a newer run. The line itself has not been tried there.
-**Token scopes** (Settings › Connection; read 2026-12-22, nothing tried with a narrowed token):
+**Token scopes** (Settings › Connection; read 2026-12-22, none tried narrowed):
 - A personal access token cannot list its own scopes (the PAT lifecycle API takes only Microsoft Entra tokens), so the
   tab reports what requests did.
 - Which scope an endpoint needs is its Learn page's "Security" section. That other scopes include a smaller one
   (`vso.code`, `vso.build`, `vso.work`, `vso.test` → `vso.profile`) is Learn's OAuth scope table; that it holds for the
   checkboxes of a PAT is assumed.
 - Approvals - Update lists both `vso.build_execute` and `vso.pipelineresources_use`, so a success proves neither.
+  The phone asks for the second alone; that it is enough is assumed.
 - `{organisation}/_usersSettings/tokens` as the address of the tokens page is assumed.
 - Microsoft is retiring tokens made for all organisations; its pages give two different dates, so the app gives none.
 **Creating a tag**: a message without its scope gets 403 or 401 (not known). [Documented and assumed](tags.md#documented-and-assumed).

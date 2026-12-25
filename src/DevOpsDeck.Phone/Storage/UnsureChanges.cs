@@ -4,16 +4,17 @@ using System.Text.Json.Serialization;
 
 namespace DevOpsDeck.Phone.Storage;
 
-/// <summary>Which work item's state was changed, and by whom: another person or organisation never sees it.</summary>
+/// <summary>Which work item's state was changed, or which approval was answered, and by whom: another person or organisation never sees it.</summary>
 /// <param name="Organisation">The organisation's address.</param>
 /// <param name="User">Who the token belongs to; null when it is not known.</param>
 /// <param name="ProjectId">The connected project.</param>
-/// <param name="Id">The work item's number.</param>
-public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id);
+/// <param name="Id">The work item's number; 0 for an approval.</param>
+/// <param name="Approval">The approval's id; null for a work item.</param>
+public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id, Guid? Approval = null);
 
 /// <summary>
-/// The changes of a state that were sent and whose answer is not known: noted before one is sent, and taken away when it is
-/// answered, or when the work item was read again. In memory, and in one small file that is encrypted as the token is
+/// The changes of a state and the answers to approvals that were sent and whose answer is not known: noted before one is sent, and taken away when it is
+/// answered, or when the work item or the approval was read again. In memory, and in one small file that is encrypted as the token is
 /// (<see cref="EncryptedFile"/>). Off, nothing is on the phone's storage. Nothing here is ever sent again.
 /// </summary>
 public sealed class UnsureChanges
@@ -46,11 +47,18 @@ public sealed class UnsureChanges
     public bool IsOn { get; private set; }
 
     /// <summary>The changes of this person in this project: the work item, the state it may have now, and whether the person was told.</summary>
-    internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId)
+    internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId) =>
+        Of(organisation, user, projectId, areApprovals: false);
+
+    /// <summary>The answers of this person in this project: the approval, what it may be answered with, and whether the person was told.</summary>
+    internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> ApprovalsOf(string organisation, Guid? user, Guid projectId) =>
+        Of(organisation, user, projectId, areApprovals: true);
+
+    private IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId, bool areApprovals)
     {
         lock (_gate)
         {
-            return [.. _states.Where(s => IsOf(s.Key, organisation, user) && s.Key.ProjectId == projectId).Select(s => (s.Key, s.Value)).OrderBy(s => s.Key.Id)];
+            return [.. _states.Where(s => IsOf(s.Key, organisation, user) && s.Key.ProjectId == projectId && s.Key.Approval is not null == areApprovals).Select(s => (s.Key, s.Value)).OrderBy(s => s.Key.Id)];
         }
     }
 
@@ -245,8 +253,8 @@ public sealed class UnsureChanges
     }
 }
 
-/// <summary>The state an item may have now.</summary>
-/// <param name="State">The state's name.</param>
+/// <summary>The state an item may have now, or the answer an approval may have.</summary>
+/// <param name="State">The state's name, or the answer in a word.</param>
 /// <param name="IsSaid">The person was told that it is not known: once is enough, and the item's own page goes on saying it.</param>
 internal sealed record UnsureState(string State, bool IsSaid = false);
 

@@ -51,6 +51,9 @@ internal sealed class InventedApp : IDisposable
     /// <summary>What the phone says for the lock: null when it does not say.</summary>
     public PhoneMoment? Moment { get; set; } = new(TimeSpan.FromHours(5), TimeSpan.FromHours(2), TimeSpan.FromHours(4), IsClosed: false);
 
+    /// <summary>The phone has a screen lock to ask for.</summary>
+    public bool HasScreenLock { get; set; } = true;
+
     private (PhoneConnection, string)? First { get; }
 
     /// <summary>The phone's own clock goes on, awake.</summary>
@@ -84,5 +87,5 @@ internal sealed class InventedApp : IDisposable
         File.Delete(TokenFile);
     }
 
-    private PhoneApp Start() => new(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment, Keys = Keys });
+    private PhoneApp Start() => new(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment, Keys = Keys, HasScreenLock = () => HasScreenLock });
 }

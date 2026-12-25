@@ -134,7 +134,7 @@ internal sealed class RunView : ScreenView
         return Ui.Padded(facts, Sizes.SmallGap);
     }
 
-    // Read only: the answer is given where Azure DevOps shows everything it needs.
+    // One of mine is answered on its own page; one for others where Azure DevOps shows everything it needs.
     private Control Waiting(IReadOnlyList<StageWait> waits, bool isUnread)
     {
         var first = waits[0];
@@ -155,11 +155,25 @@ internal sealed class RunView : ScreenView
             lines.Add(Ui.Small("Whether it waits for you could not be read.", "Text.Secondary"));
         }
 
-        var open = Ui.Secondary(!first.IsMine ? "Open in browser" : "Open in browser to approve", () => _shell.OpenInBrowser(_page.Address), icon: "Icon.External");
-        open.HorizontalAlignment = HorizontalAlignment.Left;
-        open.Margin = new Thickness(0, Sizes.SmallGap, 0, 0);
-        lines.Add(open);
+        var mine = waits.Where(w => w.Approval is not null).ToList();
+        foreach (var wait in mine)
+        {
+            lines.Add(Open(Ui.Secondary(mine.Count > 1 ? $"Answer for {wait.Stage.Name}" : "Look at it and answer", () => _shell.Navigation.Push(new ApprovalScreen(wait.Approval!.Value)))));
+        }
+
+        if (mine.Count == 0)
+        {
+            lines.Add(Open(Ui.Secondary("Open in browser", () => _shell.OpenInBrowser(_page.Address), icon: "Icon.External")));
+        }
+
         return RunRows.Box(RunWords.Waits(first), lines, StatusKind.Waiting);
+    }
+
+    private static Button Open(Button button)
+    {
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.Margin = new Thickness(0, Sizes.SmallGap, 0, 0);
+        return button;
     }
 
     private IEnumerable<Control> Stage(StageSnapshot stage, bool isNamed)

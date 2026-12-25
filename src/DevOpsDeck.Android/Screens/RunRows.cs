@@ -8,7 +8,7 @@ using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>The rows of runs and approvals, the same in every list. A tap opens the run here.</summary>
+/// <summary>The rows of runs and approvals, the same in every list. A tap opens the run or the approval here.</summary>
 internal static class RunRows
 {
     internal static Control Run(Shell shell, PhoneSession session, RunRow run)
@@ -33,7 +33,7 @@ internal static class RunRows
         Control? second = approval.Since is { } since ? new AgeText(since, session.Time, age => before + (age == "now" ? "just now" : $"{age} ago"), "Text.Secondary")
             : who.Length > 0 ? Ui.Small(who, "Text.Secondary") : null;
         return Ui.ListRow(Ui.StatusIcon(StatusKind.Waiting), Ui.Text(approval.Title, bold: true), second,
-            $"Waits for your approval: {approval.Title}{(who.Length > 0 ? $", {who}" : null)}", approval.RunId is { } run ? () => shell.Navigation.Push(new RunScreen(run)) : null);
+            $"Waits for your approval: {approval.Title}{(who.Length > 0 ? $", {who}" : null)}", () => shell.Navigation.Push(new ApprovalScreen(approval.Id)));
     }
 
     /// <summary>A box with a coloured edge: what one looks at first on a run's page.</summary>

@@ -26,6 +26,9 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
 
     /// <summary>What the phone says now, for the lock; null when it does not say, and then the app asks.</summary>
     public Func<PhoneMoment?> Moment { get; init; } = static () => null;
+
+    /// <summary>Whether the phone has a screen lock to ask for: without one no approval is answered in the app.</summary>
+    public Func<bool> HasScreenLock { get; init; } = static () => false;
 }
 
 /// <summary>What is on screen.</summary>
@@ -41,7 +44,7 @@ public enum PhoneFront
 /// screen is the first of these that is there (<see cref="Front"/>): the lock (<see cref="IsLocked"/>), connecting
 /// (<see cref="Connecting"/>), the screens of <see cref="Navigation"/>.
 /// </summary>
-public sealed class PhoneApp : IDisposable
+public sealed partial class PhoneApp : IDisposable
 {
     private readonly SettingsFile _file;
     private readonly ProfileFile _profileFile;
@@ -53,8 +56,8 @@ public sealed class PhoneApp : IDisposable
     private bool _isStarted;
     private string? _goOnWith;
 
-    // About a comment or a change that has ended, until a screen shows it; and the work item that it says may have been changed.
-    private (string Text, int? Unsure)? _words;
+    // About a comment or a change that has ended, until a screen shows it; and what to do once it is taken.
+    private (string Text, Action? Said)? _words;
 
     // Asking for a token because the stored one could not be read just then: it is tried again.
     private ConnectFlow? _waitsForToken;
@@ -62,6 +65,7 @@ public sealed class PhoneApp : IDisposable
     // Not on screen, and what the phone said when it left; null when that alone is enough to ask.
     private bool _isAway;
     private PhoneMoment? _left;
+    private readonly AnswerSheets _answers;
 
     public PhoneApp(PhoneEnvironment environment)
     {
@@ -77,6 +81,7 @@ public sealed class PhoneApp : IDisposable
         IsLocked = Settings.AskFingerprint;
         Links = new PhoneLinks(this);
         Navigation.Changed += WithdrawQuestion;
+        _answers = new AnswerSheets(this);
     }
 
     /// <summary>Raised when another of the lock, connecting and the screens is there, or connecting or a setting changed.</summary>
@@ -176,6 +181,13 @@ public sealed class PhoneApp : IDisposable
             Follow();
         }
 
+        if (Settings is { Connection: not null, LeftUnheard: true })
+        {
+            // Android stopped the app while it waited to remove everything.
+            EndDisconnect(NotHeard);
+            return;
+        }
+
         if (Settings.Connection is not { } saved)
         {
             if (_state == SettingsState.None && Environment.Invented is { } invented)
@@ -187,7 +199,7 @@ public sealed class PhoneApp : IDisposable
                 var flow = ConnectFlow.New(this, _state switch
                 {
                     // It says that there is no connection: what is left of one has no other way to be removed.
-                    SettingsState.Read => LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile()),
+                    SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile()), Settings.LeftUnheard ? NotHeard : null),
                     SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
                         + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
                     _ => null,
@@ -245,6 +257,7 @@ public sealed class PhoneApp : IDisposable
     /// </summary>
     public void Left()
     {
+        Session?.Answers.Leave();
         var now = Environment.Moment();
         if (!_isAway)
         {
@@ -292,6 +305,7 @@ public sealed class PhoneApp : IDisposable
         if (IsLocked)
         {
             Session?.States.DropUndo();
+            Session?.Answers.Leave();
         }
     }
 
@@ -332,6 +346,7 @@ public sealed class PhoneApp : IDisposable
     {
         if (Settings.Connection is { } saved)
         {
+            StayConnected();
             Begin(ConnectFlow.NewToken(this, saved));
         }
     }
@@ -341,6 +356,7 @@ public sealed class PhoneApp : IDisposable
     {
         if (Settings.Connection is { } saved)
         {
+            StayConnected();
             var (token, problem, mayPass) = Token(saved);
             if (token is null)
             {
@@ -396,36 +412,12 @@ public sealed class PhoneApp : IDisposable
         RaiseChanged();
     }
 
-    /// <summary>
-    /// Removes the token, the lists, the comments that are not sent, the team profile and the settings from the phone. The token itself still works in Azure DevOps: only
-    /// the person can revoke it there. The token goes first, and what cannot be removed keeps nothing else from going: the
-    /// screen says so.
-    /// </summary>
-    public void Disconnect()
-    {
-        var key = KeyOf(Settings.Connection?.Organisation);
-        var isTokenGone = Try(() => Environment.Secrets.Delete(key));
-        Session?.Dispose();
-        Session = null;
-        Links.Forget();
-        Settings = new PhoneSettings();
-        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile();
-        Lists.Turn(Settings.RememberLists);
-        _ = Try(() => Texts.Turn(Settings.RememberLists));
-        _ = Try(() => Unsure.Turn(Settings.RememberLists));
-        _words = null;
-        Navigation.Go(Place.MyWork);
-
-        // Also from the lock, on a phone without a screen lock any more: there is nothing left to lock.
-        (IsLocked, _isStarted) = (false, true);
-        Begin(ConnectFlow.New(this, LeftWords(isTokenGone, isRestGone)));
-    }
-
     /// <summary>Nothing of the app may be in a screenshot: as chosen in Settings, and while a token is typed or pasted.</summary>
     public bool BlocksScreenshots => Settings.HideContent || Connecting is { Step: ConnectStep.Token };
 
     public void Dispose()
     {
+        IsDisconnecting = false;
         Connecting?.Dispose();
         Session?.Dispose();
     }
@@ -433,6 +425,7 @@ public sealed class PhoneApp : IDisposable
     /// <summary>Keeps a checked token and what it is for, and opens the app with them.</summary>
     internal async Task SaveAsync(PhoneConnection connection, string token)
     {
+        StayConnected();
         var before = Settings.Connection;
         var wasUnknown = _state == SettingsState.Unreadable;
         if (_state == SettingsState.None)
@@ -456,7 +449,7 @@ public sealed class PhoneApp : IDisposable
         Texts.KeepOnlyOf(connection.Organisation, connection.UserId);
         Unsure.KeepOnlyOf(connection.Organisation, connection.UserId);
 
-        var settings = Settings with { Connection = connection };
+        var settings = Settings with { Connection = connection, LeftUnheard = false };
         Write(settings);
         Settings = settings;
         Follow();
@@ -531,6 +524,7 @@ public sealed class PhoneApp : IDisposable
         session.States.Asks += move => Ask(session, move);
         session.States.Changed += () => CloseQuestion(session);
         session.States.Ended += (move, result, now) => Ended(session, move, result, now);
+        _answers.Follow(session);
         session.Use(Profile?.Used, Profile?.Added ?? default);
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
@@ -579,19 +573,25 @@ public sealed class PhoneApp : IDisposable
             return null;
         }
 
-        if (_words is not var (text, unsure))
+        if (_words is not var (text, said))
         {
             // Not in place of a line that offers Undo: it waits.
-            return Session?.States is { Undo: null } states ? states.TakeUnsaid() : null;
+            return Session?.States is { Undo: null } states ? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() : null;
         }
 
         _words = null;
-        if (unsure is { } id)
-        {
-            Session?.States.Said(id);
-        }
-
+        said?.Invoke();
         return text;
+    }
+
+    /// <summary>One line for the next <see cref="TakeWords"/>, in place of the one that waits.</summary>
+    /// <param name="words">The line.</param>
+    /// <param name="said">Called when it is taken: the person is told then, and not before.</param>
+    internal void Say(string words, Action? said = null)
+    {
+        // The next result takes the place of the one that could be undone.
+        Session?.States.DropUndo();
+        _words = (words, said);
     }
 
     // The person may have gone on meanwhile. The screen under theirs is never changed: only words come.
@@ -681,7 +681,7 @@ public sealed class PhoneApp : IDisposable
             SendOutcome.Refused => $"Azure DevOps refused to change {move.Id}: the token may only read, or you may not change it.",
             _ => $"{move.Id} is not changed to {move.Target.Name}. {result.Text}",
         };
-        _words = words is null ? null : (words, result.Outcome == SendOutcome.MayHaveBeenSent ? move.Id : null);
+        _words = words is null ? null : (words, result.Outcome == SendOutcome.MayHaveBeenSent ? () => session.States.Said(move.Id) : null);
         if (isOnTop && result.Outcome == SendOutcome.Refused)
         {
             Navigation.Push(new WriteRefusedSheet());

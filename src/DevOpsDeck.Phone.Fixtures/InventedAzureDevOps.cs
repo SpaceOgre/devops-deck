@@ -73,6 +73,7 @@ public sealed class InventedAzureDevOps : IDisposable
 
     private readonly FixtureHandler _handler;
     private readonly string _items;
+    private readonly string _waiting;
     private string? _lastToken;
     private string? _refused;
 
@@ -83,7 +84,9 @@ public sealed class InventedAzureDevOps : IDisposable
         Time = manifest.Now is { } now ? new FixtureClock(now, TimeProvider.System) : TimeProvider.System;
         Comments = new InventedComments(Time);
         _items = Path.Combine(folder, "workitems", "batch.json");
+        _waiting = Path.Combine(folder, "pipelines", "approvals-pending.json");
         States = new InventedStates(FindAsync);
+        Approvals = new InventedApprovals(FindApprovalAsync, Time);
     }
 
     public PhoneConnection Connection { get; }
@@ -93,6 +96,8 @@ public sealed class InventedAzureDevOps : IDisposable
     private InventedComments Comments { get; }
 
     private InventedStates States { get; }
+
+    private InventedApprovals Approvals { get; }
 
     /// <summary>Answers every request from the folder, or as <see cref="Pretends"/> says; nothing reaches a network.</summary>
     public HttpMessageHandler Network => new PretendingHandler(this, _handler);
@@ -141,6 +146,14 @@ public sealed class InventedAzureDevOps : IDisposable
         await using var file = File.OpenRead(_items);
         var all = await JsonNode.ParseAsync(file, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip }, cancellationToken: cancellationToken);
         return all!["value"]!.AsArray().OfType<JsonObject>().FirstOrDefault(i => (int)i["id"]! == id)?.DeepClone().AsObject();
+    }
+
+    // An approval as the fixtures have it: among those that wait.
+    private async Task<JsonObject?> FindApprovalAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var file = File.OpenRead(_waiting);
+        var all = await JsonNode.ParseAsync(file, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip }, cancellationToken: cancellationToken);
+        return all!["value"]!.AsArray().OfType<JsonObject>().FirstOrDefault(a => Guid.Parse((string)a["id"]!) == id)?.DeepClone().AsObject();
     }
 
     private static FixtureManifest? Read(string folder)
@@ -212,10 +225,12 @@ public sealed class InventedAzureDevOps : IDisposable
                 ? await invented.Comments.TakeAsync(request, cancellationToken)
                 : InventedStates.IsChange(request)
                 ? await invented.States.TakeAsync(request, cancellationToken)
-                : await invented.States.WithChangedAsync(
-                    request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken);
+                : InventedApprovals.IsAnswer(request)
+                ? await invented.Approvals.TakeAsync(request, cancellationToken)
+                : await invented.Approvals.WithAnswersAsync(request, await invented.States.WithChangedAsync(
+                    request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken), cancellationToken);
 
-        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedStates.IsChange(request);
+        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedStates.IsChange(request) || InventedApprovals.IsAnswer(request);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 
