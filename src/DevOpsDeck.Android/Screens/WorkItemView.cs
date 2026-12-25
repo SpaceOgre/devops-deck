@@ -78,7 +78,7 @@ internal sealed class WorkItemView : ScreenView
             {
                 TroubleKind.NoNetwork when _page.Read.Value is null => "This work item can be read when there is one: pull down to try again.",
                 TroubleKind.NoNetwork => $"This is from {Trouble.Clock(_page.Read.ReadAt!.Value, _session.Time)}.",
-                _ => null,
+                TroubleKind.TokenRefused or TroubleKind.MissingScope or TroubleKind.CannotBeRead or TroubleKind.AskedToWait or TroubleKind.Other => null,
             })));
         }
         else if (_page.Read.IsSlow || _page.Family.IsSlow || _page.Discussion.IsSlow)

@@ -28,7 +28,7 @@ internal sealed class MyListView : ScreenView
             MyList.Mine => "My pull requests",
             MyList.WorkItems => "My work items",
             MyList.FailedRuns => "My failed runs",
-            _ => "Waiting for my approval",
+            MyList.Approvals => "Waiting for my approval",
         };
         var header = Ui.Column(0, ItemHeader.Build(shell, title, title, session.MyListAddress(_list)), _says);
         header.MaxWidth = Sizes.Reading;
@@ -72,7 +72,7 @@ internal sealed class MyListView : ScreenView
             MyList.Mine => (lists.Created.ReadAt, lists.Created.IsReading),
             MyList.WorkItems => (lists.WorkItems.ReadAt, lists.WorkItems.IsReading),
             MyList.FailedRuns => (runs.Failed.ReadAt, runs.Failed.IsReading),
-            _ => (runs.Approvals.ReadAt, runs.Approvals.IsReading),
+            MyList.Approvals => (runs.Approvals.ReadAt, runs.Approvals.IsReading),
         };
         var at = readAt is { } read ? Trouble.Clock(read, _session.Time) : null;
         var trouble = isReading && at is null ? null : lists.TroubleOf(Place.MyWork);
@@ -91,7 +91,7 @@ internal sealed class MyListView : ScreenView
             MyList.FailedRuns => Runs(Rows(runs.Failed.Value is null || runs.Failed.Trouble?.Kind == TroubleKind.MissingScope ? null : runs.ShownFailed,
                 runs.Failed.IsReading, runs.Failed.Trouble, "None of your runs failed.", r => Part($"run {r.Id}", [r], () => RunRows.Run(_shell, _session, r))), runs.FailedFrom, null,
                 MyWork.OnlySoMany(_list, runs.ShownFailed.Count)),
-            _ => Runs(Rows(runs.Approvals.Value is null || runs.Approvals.Trouble?.Kind == TroubleKind.MissingScope ? null : runs.ShownApprovals,
+            MyList.Approvals => Runs(Rows(runs.Approvals.Value is null || runs.Approvals.Trouble?.Kind == TroubleKind.MissingScope ? null : runs.ShownApprovals,
                 runs.Approvals.IsReading, runs.Approvals.Trouble, "Nothing waits for your approval.", a => Part($"approval {a.Id}", [a], () => RunRows.Approval(_shell, _session, a))), runs.ApprovalsFrom, runs.ApprovalsCut,
                 MyWork.OnlySoMany(_list, runs.ShownApprovals.Count)),
         });
@@ -123,13 +123,13 @@ internal sealed class MyListView : ScreenView
         {
             WorkFilter.Working => all?.Where(w => w.IsStarted == true).ToList(),
             WorkFilter.NotStarted => all?.Where(w => w.IsStarted == false).ToList(),
-            _ => all,
+            WorkFilter.All => all,
         };
         var rows = Rows(chosen, load.IsReading, load.Trouble, _filter switch
         {
             WorkFilter.Working => known ? "You are not working on anything." : "Pull down to read which you work on.",
             WorkFilter.NotStarted => known ? "Everything here is started." : "Pull down to read which are not started.",
-            _ => "You have no open work items in the current sprints.",
+            WorkFilter.All => "You have no open work items in the current sprints.",
         }, w => Part($"item {w.Id}", [w], () => ItemRows.WorkItem(_shell, w)));
         if (all is null)
         {

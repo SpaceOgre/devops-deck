@@ -422,7 +422,7 @@ public sealed class PhoneSession : IDisposable
     {
         MyList.WorkItems => new Uri($"{_connection.ProjectUrl}_workitems/assignedtome/"),
         MyList.FailedRuns => new Uri($"{_connection.ProjectUrl}_build"),
-        _ => null,
+        MyList.ToReview or MyList.Mine or MyList.Approvals => null,
     };
 
     /// <summary>A run's page in the browser.</summary>
@@ -587,7 +587,11 @@ public sealed class PhoneSession : IDisposable
         var items = screens.Select(s => s switch
         {
             WorkItemScreen item => item.Id,
-            CommentScreen { On: CommentOn.WorkItem } comment => comment.Id,
+            CommentScreen comment => comment.On switch
+            {
+                CommentOn.WorkItem => comment.Id,
+                CommentOn.PullRequest or CommentOn.Approving or CommentOn.Rejecting => 0,
+            },
             _ => 0,
         }).ToHashSet();
         foreach (var (id, page) in _workItems.Where(p => !items.Contains(p.Key)).ToList())
@@ -601,7 +605,11 @@ public sealed class PhoneSession : IDisposable
         {
             PullRequestScreen pr => pr.Id,
             FileScreen file => file.PullRequestId,
-            CommentScreen { On: CommentOn.PullRequest } comment => comment.Id,
+            CommentScreen comment => comment.On switch
+            {
+                CommentOn.PullRequest => comment.Id,
+                CommentOn.WorkItem or CommentOn.Approving or CommentOn.Rejecting => 0,
+            },
             _ => 0,
         }).ToHashSet();
         foreach (var (id, page) in _pullRequests.Where(p => !open.Contains(p.Key) && !PullRequestWrites.Any(w => w.IsOnItsWay(p.Key))).ToList())

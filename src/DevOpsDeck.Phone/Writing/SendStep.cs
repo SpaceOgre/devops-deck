@@ -176,11 +176,11 @@ internal sealed class SendStep
     }
 
     // The address counts only with a success; without one of this file nothing can show the image.
-    private static ImageAnswered Uploaded(SendResult? result, Uri? address) => result switch
+    private static ImageAnswered Uploaded(SendResult? result, Uri? address) => result is null ? new SendIsBusy() : result.Outcome switch
     {
-        null => new SendIsBusy(),
-        { Outcome: SendOutcome.Sent } => address is not null ? new ImageSent(address) : new ImageSentUnusable(),
-        _ => new ImageNotSent(result),
+        SendOutcome.Sent => address is not null ? new ImageSent(address) : new ImageSentUnusable(),
+        SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused
+            or SendOutcome.MayHaveBeenSent => new ImageNotSent(result),
     };
 
     /// <summary>A comment on a pull request itself, as a new thread; null when another write is on its way.</summary>
@@ -298,7 +298,7 @@ internal sealed class SendStep
 
         var body = ApprovalsClient.UpdateBody(id, status, comment);
         Approval? updated = null;
-        var result = await SendAsync(
+        SendResult? result = await SendAsync(
             "PATCH",
             _http.BuildUri(ApprovalsClient.ApprovalsPath(_project)),
             Json(body, AdoJsonContext.Default.IReadOnlyListApprovalUpdateParameters),
@@ -307,12 +307,12 @@ internal sealed class SendStep
             AnswerResultOf,
             // A yes that does not show this answer in this approval says nothing.
             yes => yes.Outcome == SendOutcome.Sent && (updated is null || !Has(updated, status, me)) ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
-        return result switch
+        return result is null ? new SendIsBusy() : result.Outcome switch
         {
-            null => new SendIsBusy(),
-            { Outcome: SendOutcome.MayHaveBeenSent } => new ApprovalSent(result),
-            { Outcome: SendOutcome.Refused } => new ApprovalSent(result with { Text = $"{WriteScopes.ApprovalRefused} You can answer it in the browser." }),
-            _ => new ApprovalSent(result, updated),
+            SendOutcome.MayHaveBeenSent => new ApprovalSent(result),
+            SendOutcome.Refused => new ApprovalSent(result with { Text = $"{WriteScopes.ApprovalRefused} You can answer it in the browser." }),
+            SendOutcome.Sent or SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.TokenRefused
+                => new ApprovalSent(result, updated),
         };
     }
 
@@ -563,6 +563,7 @@ internal sealed class SendStep
 
         // The read before it failed: the write itself was never offered.
         { NothingWasSent: true } => new(SendOutcome.NotSent, "Azure DevOps could not say which project it is in, and the app asks that first. Try again."),
+        // What the lines above do not know, of whatever kind, was not taken: a write that may have arrived is said first.
         _ => new(SendOutcome.NotSent, "Azure DevOps did not take it."),
     };
 

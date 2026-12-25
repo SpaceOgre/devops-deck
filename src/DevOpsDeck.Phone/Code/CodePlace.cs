@@ -44,6 +44,7 @@ public sealed class CodePlace
     {
         [CodeTab.Wiki] => "Wiki",
         [CodeTab.Code] => "Code",
+        // A list, not one value: both tabs, as there is never none.
         _ => "Code, wiki",
     };
 

@@ -92,7 +92,7 @@ public sealed class PhoneLists
             TroubleKind.TokenRefused => 0,
             TroubleKind.NoNetwork => 1,
             TroubleKind.AskedToWait => 2,
-            _ => 3,
+            TroubleKind.MissingScope or TroubleKind.CannotBeRead or TroubleKind.Other => 3,
         })
         .FirstOrDefault();
 

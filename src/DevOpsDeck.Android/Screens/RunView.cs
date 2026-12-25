@@ -59,7 +59,7 @@ internal sealed class RunView : ScreenView
             {
                 TroubleKind.NoNetwork when at is not null => $"This is from {at}.",
                 TroubleKind.NoNetwork => "Pull down to try again.",
-                _ => null,
+                TroubleKind.TokenRefused or TroubleKind.MissingScope or TroubleKind.CannotBeRead or TroubleKind.AskedToWait or TroubleKind.Other => null,
             })));
         }
         else if (_page.Run.IsSlow || _page.Stages.IsSlow || _page.Tests.IsSlow)

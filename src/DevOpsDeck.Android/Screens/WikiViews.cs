@@ -134,7 +134,7 @@ internal sealed class WikiView : ScreenView
             TroubleKind.NoNetwork when at is not null => $"These pages are from {at}.",
             TroubleKind.NoNetwork => "Pull down to try again.",
             TroubleKind.MissingScope => "Code can still be read.",
-            _ => null,
+            TroubleKind.TokenRefused or TroubleKind.CannotBeRead or TroubleKind.AskedToWait or TroubleKind.Other => null,
         }))));
 
         List<Control> parts = _page.Place is null ? [] : [_find];
