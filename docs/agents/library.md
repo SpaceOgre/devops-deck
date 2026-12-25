@@ -63,7 +63,8 @@ tests no revision. So:
 - **Nobody may make up a project reference.** A project left out of what is sent loses the group. So the group is edited only when
   the answer names this project, every other one the list named (`GroupProjects`), and two at least when it says `isShared`. An
   answer without any, as Microsoft's sample of this read is, is a form the app does not know.
-- **Who gets it** is said from the group just read, never from the list; a change of the projects is among theirs in a conflict.
+- **Who gets it** is said from the group just read, never from the list, and the review of a shared group says not to save when a
+  project that uses it is not named; a change of the projects is among theirs in a conflict.
 - **Names are found by their exact spelling** (`VariableGroupsClient.Exact`): a name changed in case alone is a change.
 - **It is read again right before the PUT.** Any difference (`IsSameAs`: everything but how people are described) stops it, and
   the dialog shows theirs. "Put mine on top of theirs" lays the changes, not the values the person merely saw, on the new state
@@ -74,9 +75,15 @@ tests no revision. So:
   A notice names the kind of difference, never a variable.
 - **No answer**: the group is read. There: saved. As it was: "not there yet", as it may still arrive. Neither: the change is shown,
   and said to be perhaps one's own. Not read: "may have been saved". The form remembers what was sent (`_unanswered`), without
-  secrets' values, until a read shows it: the next Save then says that it is saved, or lays what was changed since on it, and never
-  calls it somebody else's. Nothing is sent again until the person saves again, which reads first.
+  secrets' values, until a read shows it, and never calls it somebody else's. The next Save then says that it is saved, or shows what
+  is wanted different **from what was sent** (`UnansweredSave.Onward`): an undo is an edit back with the old value, a new name goes on
+  from the one sent, and what no edit can do is named. When somebody else changed the group too, what was undone is asked as any other
+  clash (`UnansweredSave.WithUndone`). Whether a secret that is there has the person's value cannot be read, and the app says so. Nothing is sent again until the person saves again, which reads first.
 - **A variable they removed and "Mine" puts back** is all it was, with the change on it (`VariableEdit.Add.From`).
+- **A variable that both renamed** stays one: the same name is no change, another is asked. So is one I remove that is there under
+  another name with the same value (`RenamedTo`; two such are not guessed between).
+- **When nothing more can be saved here** (saved but not as sent, or only in the browser now) the dialog stays and lists the changes,
+  to copy (`LeftRows`).
 - **Another connection meanwhile**: the dialog does not come back for the old one (`ActionForm.AskedAsync`, for every form).
 - **No Undo**, as the old values are gone: the review says so and can be copied, without secrets. The copy is the only record of
   the old values, so it has them exactly (`GroupDifference.ToCopy`), not with the marks the dialog shows.
@@ -135,6 +142,8 @@ change), `use-theirs` and `use-mine` (the first one not chosen). None of them sa
   the save, `PUT _apis/distributedtask/variablegroups/{id}`, its scope `vso.variablegroups_manage`, its fields, and `actionFilter`.
 - **Not known: whether the read of one group names its projects.** The field is documented, the sample has none. If it does not,
   Edit never opens but in the browser, and another read is needed.
+- **Assumed: that Azure DevOps names every project of a shared group**, also one the person may not see. If it leaves one out, a save
+  takes the group from that project; the app sees it only when the list named it or fewer than two are named.
 - Assumed: that it takes the group as it was read, with fields it does not list; that `modifiedOn` changes with every save; that a run reads a group when
   it starts; that names are unique ignoring case; and what a secret sent as `null` becomes (above).
 - Not found in Microsoft's text: that pipelines read names without regard to case. So a name changed in case alone has the same

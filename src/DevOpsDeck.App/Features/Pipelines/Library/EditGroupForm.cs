@@ -53,7 +53,14 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
     private bool _wasUnanswered;
 
     // What was sent without an answer and was not seen there yet: each may have arrived, or still arrive. No secret's value is in it.
-    private readonly List<System.Text.Json.Nodes.JsonObject> _unanswered = [];
+    private readonly List<Unanswered> _unanswered = [];
+    private bool _isSaved;
+
+    private sealed record Unanswered(System.Text.Json.Nodes.JsonObject Meant, GroupEdits Edits)
+    {
+        public override string ToString() => "Unanswered save";
+    }
+
     private string? _blocked;
     private string? _notice;
     private bool _filling;
@@ -102,7 +109,7 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
 
     public override string ReviewText => HasConflict ? "Put mine on top of theirs" : "Review…";
 
-    public override string? ChoicesTitle => HasConflict ? "Somebody else changed it" : null;
+    public override string? ChoicesTitle => HasConflict ? "Somebody else changed it" : _isSaved ? "Saved, but look at it" : null;
 
     public override string? ChoicesConsequence => _theirs is { } theirs
         ? (_wasUnanswered ? "Azure DevOps did not answer, and the group has changed since: your changes may be among these. " : string.Empty)
@@ -112,8 +119,10 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
     public override string ReviewTitle => $"Change {_group.Name}?";
 
     public override string ReviewConsequence =>
-        (Edits.Variables.Count == 0 ? $"Only its name or description changes{(_group.IsShared ? ", and only in this project" : string.Empty)}."
+        (Edits.Count == 0 ? "You want the group as it was before the save that was not answered. Save reads it first, and sends nothing if it is so."
+            : Edits.Variables.Count == 0 ? $"Only its name or description changes{(_group.IsShared ? $", and only in this project. It is also used in {_group.OthersText}" : string.Empty)}."
             : $"Everyone who uses this group gets the new values{(_group.IsShared ? $", also in {_group.OthersText}" : string.Empty)}. A run that has started may not get them.")
+        + (_group.IsShared ? " If another project uses it that is not named here, do not save." : string.Empty)
         + " Azure DevOps keeps no old values, so this cannot be undone."
         + (!GroupState.AreSecretsKept && Rows.Any(r => r.IsSecret && !r.IsRemoved) ? " With a secret in it, the group can then be changed only in the browser." : string.Empty);
 
@@ -141,7 +150,7 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
             }
 
             return string.IsNullOrWhiteSpace(NameText) ? "Give the group a name."
-                : Rows.Select(r => r.Error).OfType<string>().FirstOrDefault() ?? (Edits.Count == 0 ? "Nothing is changed yet." : null);
+                : Rows.Select(r => r.Error).OfType<string>().FirstOrDefault() ?? (Edits.Count == 0 && _unanswered.Count == 0 ? "Nothing is changed yet." : null);
         }
     }
 
@@ -157,17 +166,19 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
             return;
         }
 
+        var isNothingLeft = false;
         if (_theirs is { } theirs)
         {
             var mine = Clashes.Where(c => c.TakesMine).Select(c => c.Clash.Key).ToHashSet(StringComparer.Ordinal);
-            var (edits, _) = GroupEditRules.Rebase(Edits, _group, theirs, mine.Contains);
+            var (edits, _) = GroupEditRules.Rebase(Wishes, _group, theirs, mine.Contains, Sent);
+            isNothingLeft = edits.Count == 0;
             (_theirs, _wasUnanswered, _notice) = (null, false, edits.Count == 0 ? "The group already has everything you changed, or theirs was chosen: nothing is left to save." : null);
             _group = theirs;
             Show(theirs, edits);
         }
 
         _asksToClose = false;
-        if (Problem is null)
+        if (Problem is null && !isNothingLeft)
         {
             _notice = null;
             ReviewRows = GroupEditRules.Review(_group, Edits);
@@ -201,7 +212,7 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
     /// <summary>Copies the review: Azure DevOps keeps no old values. No secret is in it.</summary>
     [RelayCommand]
     private async Task CopyReviewAsync() =>
-        CopyText = await _clipboard.SetTextAsync(string.Join("\n\n", ReviewRows.Select(r => r.ToCopy))) ? "Copied" : "The clipboard did not take it";
+        CopyText = await _clipboard.SetTextAsync(string.Join("\n\n", (IsShowingLeft ? LeftRows : ReviewRows).Select(r => r.ToCopy))) ? "Copied" : "The clipboard did not take it";
 
     // ---- Somebody else's change ----
 
@@ -217,31 +228,56 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
     public string? OtherChangeText => HasConflict && TheirChanges.Count == 0 ? "The variables are the same: something else of the group was changed, or it was saved again." : null;
 
     /// <summary><c>2 changes, still here</c>.</summary>
-    public string MineText => $"{WordText.Count(Edits.Count, "change")}, still here";
+    public string MineText => $"{WordText.Count(Wishes.Count, "change")}, still here";
 
     private void ShowTheirs(GroupRead now, bool wasUnanswered)
     {
-        switch (now)
+        _ = now switch
         {
-            case GroupRead.Editable { Group: var theirs }:
-                _theirs = theirs;
-                _wasUnanswered = wasUnanswered;
-                _notice = null;
-                TheirChanges = GroupEditRules.Between(_group, theirs, Edits);
-                Clashes = [.. GroupEditRules.Rebase(Edits, _group, theirs, _ => true).Clashes.Select(c => new GroupClashRow(c, Refresh))];
-                break;
-            case GroupRead.BrowserOnly { Why: var why }:
-                (_blocked, _notice) = ("It can only be changed in the browser now.", $"{(wasUnanswered ? "Azure DevOps did not answer, so your changes may have been saved." : "Nothing was saved.")} The group is not as it was. {why}");
-                break;
-            case GroupRead.Gone:
-                (_blocked, _notice) = ("The group is not there any more.", "Nothing more can be saved: the group was deleted, or you may not read it any more.");
-                break;
-            default:
-                throw new System.Diagnostics.UnreachableException("A read that the dialog does not show.");
-        }
-
+            GroupRead.Editable { Group: var theirs } => Conflict(theirs),
+            GroupRead.BrowserOnly { Why: var why } => Stop(
+                "It can only be changed in the browser now.", $"{(wasUnanswered ? "Azure DevOps did not answer, so your changes may have been saved." : "Nothing was saved.")} The group is not as it was. {why}"),
+            GroupRead.Gone => Stop("The group is not there any more.", "Nothing more can be saved: the group was deleted, or you may not read it any more."),
+        };
         Back();
         Refresh();
+
+        bool Conflict(GroupState theirs)
+        {
+            _theirs = theirs;
+            _wasUnanswered = wasUnanswered;
+            _notice = null;
+            TheirChanges = GroupEditRules.Between(_group, theirs, Edits);
+            Clashes = [.. GroupEditRules.Rebase(Wishes, _group, theirs, _ => true, Sent).Clashes.Select(c => new GroupClashRow(c, Refresh))];
+            return true;
+        }
+
+        bool Stop(string blocked, string notice)
+        {
+            End(blocked, notice, wasUnanswered ? "Your changes, which may be saved" : "Your changes, not saved", GroupEditRules.Review(_group, Edits));
+            return true;
+        }
+    }
+
+    // What was sent without an answer, and the edits with what was undone since: that may be there, so an undo is an edit back.
+    private IReadOnlyList<GroupEdits> Sent => [.. _unanswered.Select(u => u.Edits)];
+
+    private GroupEdits Wishes => UnansweredSave.WithUndone(Edits, _group, Sent);
+
+    // ---- Nothing more can be saved here ----
+
+    /// <summary>The changes that stay to be read and copied when nothing more can be saved here, and what they are.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<GroupDifference> LeftRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string LeftTitle { get; private set; } = string.Empty;
+
+    public bool IsShowingLeft => IsChoosing && _blocked is not null && LeftRows.Count > 0;
+
+    private void End(string blocked, string notice, string title, IReadOnlyList<GroupDifference> rows)
+    {
+        (_blocked, _notice, LeftTitle, LeftRows, CopyText) = (blocked, notice, title, rows, "Copy this list");
     }
 
     private string TimeOf(GroupState group)
@@ -290,64 +326,104 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
         }
 
         var meant = EditVariableGroup.Meant(_connection, latest, Edits);
+        var sent = new Unanswered(meant, Edits.WithoutSecrets(latest));
         var saved = await EditVariableGroup.SaveAsync(_connection, latest, Edits, ForgetSent, cancellationToken);
-        switch (saved)
+        Exception? failure = saved switch
         {
-            case GroupSaved.Done done:
-                SuccessMessage = done.Words;
-                return;
-            case GroupSaved.Unlike unlike:
-                throw new ActionFailedException(unlike.Words) { ReadAgain = true };
-            case GroupSaved.Refused refused:
-                Again(refused.Words + before);
-                throw new ActionFailedException("Azure DevOps refused to save the variable group.", refused.Error);
-            case GroupSaved.NotThere notThere:
-                _unanswered.Add(meant);
-                Again(notThere.Words);
-                throw new ActionFailedException(notThere.Words, notThere.Error) { ReadAgain = true };
-            case GroupSaved.NotKnown notKnown:
-                _unanswered.Add(meant);
-                Again(notKnown.Words);
-                throw new ActionFailedException(notKnown.Words, notKnown.Error) { ReadAgain = true };
-            case GroupSaved.Changed changed:
-                _unanswered.Add(meant);
-                AsksAgain = true;
-                ShowTheirs(changed.Now, wasUnanswered: true);
-                throw new ActionFailedException("Azure DevOps did not answer, and the variable group has changed.", changed.Error) { ReadAgain = true };
-            default:
-                throw new System.Diagnostics.UnreachableException("An end of a save that is not told.");
+            GroupSaved.Done done => Done(done),
+            GroupSaved.Unlike unlike => Unlike(unlike),
+            GroupSaved.Refused refused => Refused(refused),
+            GroupSaved.NotThere notThere => NoAnswer(notThere.Words, notThere.Error),
+            GroupSaved.NotKnown notKnown => NoAnswer(notKnown.Words, notKnown.Error),
+            GroupSaved.Changed changed => Changed(changed),
+        };
+        if (failure is not null)
+        {
+            throw failure;
+        }
+
+        Exception? Done(GroupSaved.Done done)
+        {
+            SuccessMessage = done.Words;
+            return null;
+        }
+
+        // The dialog stays, for its list: it is the only record of the old values.
+        Exception Unlike(GroupSaved.Unlike unlike)
+        {
+            AsksAgain = true;
+            _isSaved = true;
+            End("It is saved: nothing more is sent from here.", unlike.Words, "What you sent", ReviewRows);
+            Back();
+            Refresh();
+            return new ActionFailedException(unlike.Words) { ReadAgain = true };
+        }
+
+        Exception Refused(GroupSaved.Refused refused)
+        {
+            Again(refused.Words + before);
+            return new ActionFailedException("Azure DevOps refused to save the variable group.", refused.Error);
+        }
+
+        Exception NoAnswer(string words, AdoApiException error)
+        {
+            _unanswered.Add(sent);
+            Again(words);
+            return new ActionFailedException(words, error) { ReadAgain = true };
+        }
+
+        Exception Changed(GroupSaved.Changed changed)
+        {
+            _unanswered.Add(sent);
+            AsksAgain = true;
+            ShowTheirs(changed.Now, wasUnanswered: true);
+            return new ActionFailedException("Azure DevOps did not answer, and the variable group has changed.", changed.Error) { ReadAgain = true };
         }
     }
 
     // A save without an answer is there after all: it is this person's own, not somebody else's change. True when that is all they
-    // want by now; else what they changed since is shown on top of it, and nothing more is sent before they look at it.
+    // want by now; else what they want different from what was sent is shown as changes of it, what they undid too, and nothing more
+    // is sent before they look at it.
     private bool HasArrived(System.Text.Json.Nodes.JsonObject raw, GroupRead now)
     {
         if (EditVariableGroup.IsThere(EditVariableGroup.Meant(_connection, _group, Edits), raw))
         {
+            if (Edits.Count == 0)
+            {
+                Again("The group is as you want it, so nothing was sent. The save that Azure DevOps did not answer may still arrive.");
+                throw new ActionNotSentException("Nothing was sent: the variable group is as you want it.");
+            }
+
             SuccessMessage = "Saved the variable group. Azure DevOps did not answer the first time, but your changes are there; nothing was sent again."
-                + (Rows.Any(r => r.IsSecret && !r.IsRemoved && r.Edit is not null) ? " A secret has the value typed then." : string.Empty);
+                + EditVariableGroup.UnseenSecretText(Edits);
             return true;
         }
 
-        if (!_unanswered.Any(m => EditVariableGroup.IsThere(m, raw)))
+        if (_unanswered.Find(u => EditVariableGroup.IsThere(u.Meant, raw)) is not { } arrived)
         {
             return false;
         }
 
-        _unanswered.Clear();
+        // What is there is this person's own, so its secrets are too: they stop the edit here, not the telling of what is left.
+        var there = now as GroupRead.Editable ?? GroupState.Read(raw, _group.Id, areSecretsKept: true, _group.Projects) as GroupRead.Editable;
+        var (edits, lost) = there is null ? (Edits, []) : UnansweredSave.Onward(_group, Edits, arrived.Edits, there.Group, _connection.ProjectId);
+        var lostText = lost.Count == 0 ? string.Empty : $" This cannot be carried over, and stays as it is there: {WordText.Join(lost)}.";
+        _unanswered.Remove(arrived);
         AsksAgain = true;
         const string Arrived = "The save that Azure DevOps did not answer had arrived.";
         if (now is GroupRead.Editable { Group: var latest })
         {
-            var (edits, _) = GroupEditRules.Rebase(Edits, _group, latest, _ => true);
             _group = latest;
             Show(latest, edits);
-            _notice = $"{Arrived} This is the group with it, and what you changed since is not saved yet: look through it, and save again.";
+            _notice = $"{Arrived} This is the group with it. What you want different by now is listed as changes, also what you undid, and is not saved yet: look through it, and save again.{lostText}";
         }
         else
         {
-            (_blocked, _notice) = ("It can only be changed in the browser now.", $"{Arrived} What you changed since is not saved.{(now is GroupRead.BrowserOnly { Why: var why } ? " " + why : string.Empty)}");
+            End(
+                "It can only be changed in the browser now.",
+                $"{Arrived} What you changed since is not saved.{lostText}{(now is GroupRead.BrowserOnly { Why: var why } ? " " + why : string.Empty)}",
+                "Still to change, in the browser",
+                GroupEditRules.Review(there?.Group ?? _group, edits));
         }
 
         Back();
@@ -389,6 +465,7 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
         _filling = true;
         Rows = [];
         ReviewRows = [];
+        LeftRows = [];
         TheirChanges = [];
         Clashes = [];
         _theirs = null;
@@ -490,6 +567,7 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
         OnPropertyChanged(nameof(HasConflict));
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(IsShowingTheirs));
+        OnPropertyChanged(nameof(IsShowingLeft));
         OnPropertyChanged(nameof(HasClashes));
         OnPropertyChanged(nameof(OtherChangeText));
         OnPropertyChanged(nameof(MineText));
@@ -503,6 +581,7 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
         {
             OnPropertyChanged(nameof(IsEditing));
             OnPropertyChanged(nameof(IsShowingTheirs));
+            OnPropertyChanged(nameof(IsShowingLeft));
         }
     }
 

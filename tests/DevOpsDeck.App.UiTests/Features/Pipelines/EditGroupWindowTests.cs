@@ -293,6 +293,7 @@ public sealed class EditGroupWindowTests
     [Test]
     public async Task Every_step_is_whole_in_the_narrowest_window()
     {
+        var isUnlike = false;
         var checks = 0;
         var problems = await ShellWindow.RunAsync(
             async (window, shell, test, found) =>
@@ -334,7 +335,29 @@ public sealed class EditGroupWindowTests
                 {
                     found.Add("the third step is not somebody else's change");
                 }
+
+                // Saved, but not as it was sent: the dialog stays with the list.
+                test.Services.Actions.Cancel();
+                await test.Services.Actions.LastRun;
+                shell.StartAction("select-group:21");
+                shell.StartAction("edit");
+                await test.Services.DialogOpening;
+                await Layouts.UntilAsync(window, () => test.Services.Actions.PendingForm is EditGroupForm);
+                form = Form(test);
+                form.Fill($"set:Log.Level={new string('w', 200)} x");
+                form.Fill("review");
+                isUnlike = true;
+                test.Services.Actions.Confirm();
+                await Layouts.UntilAsync(window, () => test.Services.Actions.PendingForm is EditGroupForm { IsShowingLeft: true });
+                await LookAsync("what was sent");
+                var words = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+                if (!words.Contains("What you sent") || !words.Contains("Information") || !words.Contains("Log.Level"))
+                {
+                    found.Add("the list of what was sent is not shown");
+                }
             },
+            before: fixtures => fixtures.Capture.MapBody = (uri, text) =>
+                isUnlike && uri.Contains("/variablegroups/21?", StringComparison.Ordinal) && uri.Contains("/fabrikam-sample/_apis", StringComparison.Ordinal) ? """{"id":21}""" : text,
             startPage: PipelinesFeature.PageKey,
             width: 900);
 

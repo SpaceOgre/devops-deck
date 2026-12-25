@@ -113,6 +113,141 @@ public class GroupEditRulesTests
         }
     }
 
+    // What a person can want of the variables b, a and none, for every pair of them: sent, and wanted by now.
+    private static readonly GroupEdits[] _wants =
+    [
+        Edits(),
+        Edits(new VariableEdit.Change("b", null, "x", false)),
+        Edits(new VariableEdit.Change("b", "Y", null, false)),
+        Edits(new VariableEdit.Change("b", "Z", "x", false)),
+        Edits(new VariableEdit.Change("b", "a", null, false), new VariableEdit.Change("a", "b", null, false)),
+        Edits(new VariableEdit.Remove("b")),
+        Edits(new VariableEdit.Remove("a"), new VariableEdit.Change("b", "a", null, false)),
+        Edits(new VariableEdit.Remove("b"), new VariableEdit.Add("B", "2", false)),
+        Edits(new VariableEdit.Add("Y", "new", false)),
+        Edits(new VariableEdit.Add("Z", "2", false), new VariableEdit.Change("none", null, "set", false)),
+        new GroupEdits("other", "said", [new VariableEdit.Remove("none")]),
+        new GroupEdits("third", null, []),
+    ];
+
+    [Test]
+    public async Task After_a_save_that_arrived_unseen_the_group_becomes_what_is_wanted_by_now_whatever_was_sent()
+    {
+        var began = State();
+        foreach (var sent in _wants)
+        {
+            foreach (var wish in _wants)
+            {
+                var there = State(sent.On(began, _here).ToJsonString());
+                var (edits, lost) = UnansweredSave.Onward(began, wish, sent, there, _here);
+
+                await Assert.That(lost).IsEmpty();
+                await Assert.That(GroupEditRules.NotAsSent(wish.On(began, _here), edits.On(there, _here))).IsEmpty();
+                await Assert.That(edits.Count == 0).IsEqualTo(GroupEditRules.NotAsSent(wish.On(began, _here), there.Copy()).Count == 0);
+            }
+        }
+    }
+
+    [Test]
+    public async Task What_was_undone_after_an_arrived_save_is_in_the_review_and_a_name_goes_on_from_the_one_sent()
+    {
+        static string Said(GroupEdits sent, GroupEdits wish)
+        {
+            var there = State(sent.On(State(), _here).ToJsonString());
+            return string.Join('|', GroupEditRules.Review(there, UnansweredSave.Onward(State(), wish, sent, there, _here).Edits).Select(r => r.InWords));
+        }
+
+        await Assert.That(Said(_wants[1], Edits())).IsEqualTo("Changed: b: x → 2");
+        await Assert.That(Said(_wants[2], _wants[3])).IsEqualTo("Renamed: Y: Y → Z|Changed: Z: 2 → x");
+        await Assert.That(Said(_wants[2], Edits())).IsEqualTo("Renamed: Y: Y → b");
+        await Assert.That(Said(_wants[5], Edits())).IsEqualTo("New: b: 2");
+        await Assert.That(Said(_wants[8], Edits())).IsEqualTo("Removed: Y, was new");
+    }
+
+    [Test]
+    public async Task What_cannot_be_carried_over_an_arrived_save_is_named()
+    {
+        var sent = Edits(new VariableEdit.Change("b", null, null, true));
+        var there = State(change: g => g["variables"]!["b"] = new JsonObject { ["value"] = null, ["isSecret"] = true, ["isReadOnly"] = true, ["later"] = "x" });
+        var (edits, lost) = UnansweredSave.Onward(State(), Edits(), sent, there, _here);
+        await Assert.That(edits.Count).IsEqualTo(0);
+        await Assert.That(lost.Single()).IsEqualTo("b is a secret now, and cannot be made plain again here");
+
+        // A late save of mine took away what somebody else had changed: the projects are nothing an edit can put back.
+        var began = State(change: g => g["variableGroupProjectReferences"]!.AsArray().RemoveAt(1));
+        await Assert.That(UnansweredSave.Onward(began, Edits(), Edits(), State(), _here).Lost).IsEquivalentTo(["the projects that use it"]);
+
+        // A secret that was sent is not asked for again; one that is kept is not touched.
+        var secret = Edits(new VariableEdit.Add("key", "***", true));
+        var with = State(change: g => g["variables"]!["key"] = new JsonObject { ["value"] = null, ["isSecret"] = true });
+        await Assert.That(UnansweredSave.Onward(State(), Edits(new VariableEdit.Add("key", string.Empty, true, IsValueGone: true)), secret, with, _here).Edits.Count).IsEqualTo(0);
+    }
+
+    private static void Rename(JsonObject group, string from, string to)
+    {
+        var variables = group["variables"]!.AsObject();
+        var variable = variables[from]!.DeepClone();
+        variables.Remove(from);
+        variables[to] = variable;
+    }
+
+    [Test]
+    public async Task A_name_both_gave_leaves_one_variable_and_another_name_is_asked()
+    {
+        var now = State(change: g => Rename(g, "b", "Y"));
+        await Assert.That(GroupEditRules.Rebase(_wants[2], State(), now, _ => throw new InvalidOperationException("Nothing to ask.")).Edits.Count).IsEqualTo(0);
+        await Assert.That(GroupEditRules.Rebase(Edits(new VariableEdit.Change("b", "Y", "x", false)), State(), now, _ => throw new InvalidOperationException("Nothing to ask.")).Edits.Variables.Single())
+            .IsEqualTo(new VariableEdit.Change("Y", null, "x", false));
+
+        var (mine, clashes) = GroupEditRules.Rebase(_wants[3], State(), now, _ => true);
+        await Assert.That(clashes.Single().Theirs).IsEqualTo("removed, and Y is there in its place");
+        await Assert.That(mine.Variables.Single()).IsEqualTo(new VariableEdit.Change("Y", "Z", "x", false));
+        await Assert.That(GroupEditRules.Rebase(_wants[3], State(), now, _ => false).Edits.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task A_variable_I_remove_and_somebody_renames_is_asked()
+    {
+        var now = State(change: g => Rename(g, "b", "Y"));
+        var (mine, clashes) = GroupEditRules.Rebase(_wants[5], State(), now, _ => true);
+        await Assert.That($"{clashes.Single().Theirs} / {clashes[0].Mine}").IsEqualTo("removed, and Y is there in its place / removed");
+        await Assert.That(mine.Variables.Single()).IsEqualTo(new VariableEdit.Remove("Y"));
+        await Assert.That(GroupEditRules.Rebase(_wants[5], State(), now, _ => false).Edits.Count).IsEqualTo(0);
+
+        // Another value is another variable; and it is gone without one.
+        await Assert.That(GroupEditRules.Rebase(_wants[5], State(), State(change: g => { Rename(g, "b", "Y"); Set(g, "Y", "9"); }), _ => true).Clashes).IsEmpty();
+        await Assert.That(GroupEditRules.Rebase(_wants[5], State(), State(change: g => g["variables"]!.AsObject().Remove("b")), _ => true).Clashes).IsEmpty();
+    }
+
+    [Test]
+    public async Task What_was_undone_is_asked_when_the_save_arrived_and_somebody_changed_the_group_after_it()
+    {
+        static string Values(JsonObject group) => $"{group["name"]} {group["description"]} "
+            + string.Join('|', group["variables"]!.AsObject().OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value!["value"]}"));
+
+        foreach (var sent in _wants)
+        {
+            var theirs = State(sent.On(State(), _here).ToJsonString(), g => g["variables"]!["theirs"] = new JsonObject { ["value"] = "t" });
+            foreach (var wish in _wants.Where((_, i) => i is 0 or 1 or 3 or 5 or 11))
+            {
+                var began = State();
+                var mine = GroupEditRules.Rebase(UnansweredSave.WithUndone(wish, began, [sent]), began, theirs, _ => true, sent).Edits.On(theirs, _here);
+                mine["variables"]!.AsObject().Remove("theirs");
+                await Assert.That(Values(mine)).IsEqualTo(Values(wish.On(began, _here))).Because($"sent {Array.IndexOf(_wants, sent)}, wanted {Array.IndexOf(_wants, wish)}");
+
+                // When it did not arrive there is nothing to undo, and nothing to ask.
+                await Assert.That(GroupEditRules.Rebase(UnansweredSave.WithUndone(Edits(), began, [sent]), began, began, _ => throw new InvalidOperationException("Nothing to ask."), sent).Edits.Count).IsEqualTo(0);
+            }
+        }
+    }
+
+    [Test]
+    public async Task The_note_of_a_hidden_value_says_no_number()
+    {
+        await Assert.That(GroupEditRules.WhitespaceNote("  a\nb ", isHidden: true)).IsEqualTo("It has spaces at the start, spaces at the end and line breaks.");
+        await Assert.That(GroupEditRules.WhitespaceNote("   ", isHidden: true)).IsEqualTo("It has only spaces.");
+    }
+
     [Test]
     public async Task A_name_that_is_taken_again_gets_its_new_value_and_not_nothing()
     {

@@ -154,13 +154,22 @@ public static class EditVariableGroup
 
         if (wrong is { Count: 0 })
         {
-            return new GroupSaved.Done("Saved the variable group. Azure DevOps did not answer, but your changes are there.");
+            return new GroupSaved.Done("Saved the variable group. Azure DevOps did not answer, but your changes are there." + UnseenSecretText(edits));
         }
 
         var now = GroupState.Read(there, group.Id, GroupState.AreSecretsKept, group.Projects);
         return now is GroupRead.Editable { Group: var read } && read.IsSameAs(group)
             ? new GroupSaved.NotThere("Azure DevOps did not answer, and your changes are not there yet. They may still arrive. Nothing is sent again by itself: Save reads the group first.", unanswered)
             : new GroupSaved.Changed(now, unanswered);
+    }
+
+    /// <summary>What cannot be told of a save that was only seen by reading the group: whose a secret's value is.</summary>
+    public static string UnseenSecretText(GroupEdits edits)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        return edits.Variables.Any(e => e is VariableEdit.Add { IsSecret: true } or VariableEdit.Change { MakesSecret: true } or VariableEdit.Change { IsValueGone: true })
+            ? " A secret of that name is there; whether it has your value cannot be read."
+            : string.Empty;
     }
 
     // An answer in another form than a group's is no proof that it was saved as it was sent.

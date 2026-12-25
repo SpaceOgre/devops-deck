@@ -128,7 +128,7 @@ public sealed partial class EditGroupRow : ObservableObject
                 notes.Add("Once saved it cannot be seen, nor made plain again here.");
             }
 
-            if (GroupEditRules.WhitespaceNote(Value) is { } unseen)
+            if (GroupEditRules.WhitespaceNote(Value, IsSecret) is { } unseen)
             {
                 notes.Add(unseen);
             }

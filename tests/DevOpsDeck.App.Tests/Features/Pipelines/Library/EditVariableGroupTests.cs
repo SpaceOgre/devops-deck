@@ -257,6 +257,33 @@ public class EditVariableGroupTests
     }
 
     [Test]
+    public async Task A_secret_that_is_there_after_a_lost_answer_is_not_said_to_have_my_value()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync("add-secret:Api.Key");
+        edit.Form.Rows.Single(r => r.Name == "Api.Key").Value = "  invented ";
+        await Assert.That(edit.Form.Rows.Single(r => r.Name == "Api.Key").Note!).EndsWith("It has spaces at the start and spaces at the end.");
+        edit.Fill("review");
+        var saved = false;
+        edit.Fixtures.Capture.NoAnswer = (method, _) => method == "PUT" && (saved = true);
+        edit.Fixtures.Capture.MapBody = (uri, text) =>
+        {
+            if (!saved || !IsOne(uri, 21))
+            {
+                return text;
+            }
+
+            var group = JsonNode.Parse(text)!;
+            group["variables"]!["Api.Key"] = new JsonObject { ["value"] = null, ["isSecret"] = true };
+            return group.ToJsonString();
+        };
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.LastResult!.Message).EndsWith("your changes are there. A secret of that name is there; whether it has your value cannot be read.");
+    }
+
+    [Test]
     public async Task A_lost_answer_that_cannot_be_looked_up_may_have_been_saved()
     {
         using var edit = await OpenAsync(21);
@@ -316,7 +343,7 @@ public class EditVariableGroupTests
 
         await Assert.That(edit.Puts.Length).IsEqualTo(1);
         await Assert.That(edit.Actions.Pending).IsNull();
-        await Assert.That(edit.Actions.LastResult!.Message).EndsWith("A secret has the value typed then.");
+        await Assert.That(edit.Actions.LastResult!.Message).EndsWith("A secret of that name is there; whether it has your value cannot be read.");
     }
 
     [Test]
@@ -334,6 +361,66 @@ public class EditVariableGroupTests
         await Assert.That(edit.Actions.PendingWarning).StartsWith("The save that Azure DevOps did not answer had arrived.");
         edit.Fill("review");
         await Assert.That(string.Join('|', edit.Form.ReviewRows.Select(r => r.InWords).Order(StringComparer.Ordinal))).IsEqualTo("Changed: Api.TimeoutSeconds: 30 → 60|Changed: Log.Level: Debug → Trace");
+    }
+
+    [Test]
+    [Arguments("set:Log.Level=Debug", "undo:Log.Level;set:Api.TimeoutSeconds=60", "Changed: Api.TimeoutSeconds: 30 → 60|Changed: Log.Level: Debug → Information")]
+    [Arguments("remove:Log.Level", "undo:Log.Level;set:Api.TimeoutSeconds=60", "Changed: Api.TimeoutSeconds: 30 → 60|New: Log.Level: Information")]
+    [Arguments("add:Extra=1", "remove:Extra;set:Api.TimeoutSeconds=60", "Changed: Api.TimeoutSeconds: 30 → 60|Removed: Extra, was 1")]
+    [Arguments("rename:Log.Level=Level.Y", "rename:Level.Y=Level.Z", "Renamed: Level.Y: Level.Y → Level.Z")]
+    [Arguments("set:Log.Level=Debug", "undo:Log.Level", "Changed: Log.Level: Debug → Information")]
+    [Arguments("group-name:other", "group-name:orders-api Staging", "Renamed: Name of the group: other → orders-api Staging")]
+    public async Task What_was_undone_after_a_save_that_arrived_unseen_is_an_edit_back(string sent, string then, string review)
+    {
+        using var edit = await LostAsync(arrives: true, sent);
+        edit.Fill(["back", .. then.Split(';'), "review"]);
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.PendingWarning).Contains("also what you undid").And.DoesNotContain("cannot be carried over");
+        edit.Fill("review");
+        await Assert.That(string.Join('|', edit.Form.ReviewRows.Select(r => r.InWords).Order(StringComparer.Ordinal))).IsEqualTo(review);
+    }
+
+    [Test]
+    public async Task What_was_undone_after_a_save_that_did_not_arrive_sends_nothing()
+    {
+        using var edit = await LostAsync(arrives: false, "set:Log.Level=Debug");
+        edit.Fill("back", "undo:Log.Level", "review");
+        await Assert.That(edit.Form.ReviewConsequence).StartsWith("You want the group as it was");
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Actions.PendingWarning).Contains("nothing was sent").And.Contains("may still arrive");
+    }
+
+    [Test]
+    public async Task What_was_undone_is_asked_when_somebody_changed_the_group_after_the_save_that_arrived()
+    {
+        using var edit = await LostAsync(arrives: true, "set:Log.Level=Debug");
+        var arrived = edit.Fixtures.Capture.MapBody!;
+        edit.Fixtures.Capture.MapBody = (uri, text) => arrived(uri, text).Replace("\"true\"", "\"false\"", StringComparison.Ordinal);
+        edit.Fill("back", "undo:Log.Level", "set:Api.TimeoutSeconds=60", "review");
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Form.Clashes.Select(c => $"{c.Clash.Title}: {c.Clash.Theirs} / {c.Clash.Mine}")).IsEquivalentTo(["Log.Level: Debug / Information"]);
+        edit.Fill("use-mine");
+        edit.Actions.Confirm();
+        await Assert.That(string.Join('|', edit.Form.ReviewRows.Select(r => r.InWords).Order(StringComparer.Ordinal))).IsEqualTo("Changed: Api.TimeoutSeconds: 30 → 60|Changed: Log.Level: Debug → Information");
+    }
+
+    [Test]
+    public async Task What_is_left_after_a_save_with_a_secret_that_arrived_unseen_is_listed_for_the_browser()
+    {
+        using var edit = await LostAsync(arrives: true, "set:Log.Level=Debug", "add-secret:Api.Key");
+        edit.Form.Rows.Single(r => r.Name == "Api.Key").Value = "invented-again";
+        edit.Fill("undo:Log.Level", "review");
+        await edit.SaveAsync();
+
+        await Assert.That(edit.Puts.Length).IsEqualTo(1);
+        await Assert.That(edit.Form.LeftTitle).IsEqualTo("Still to change, in the browser");
+        await Assert.That(string.Join('|', edit.Form.LeftRows.Select(r => r.InWords))).IsEqualTo("Changed: Log.Level: Debug → Information|Changed: Api.Key: a secret → a new value, not shown");
+        await Assert.That(edit.Form.IsShowingLeft).IsTrue();
     }
 
     [Test]
@@ -390,7 +477,7 @@ public class EditVariableGroupTests
     {
         using var edit = await OpenAsync(21);
         await edit.EditAsync("set:Log.Level=Debug", "review");
-        await Assert.That(edit.Form.ReviewConsequence).DoesNotContain("also in");
+        await Assert.That(edit.Form.ReviewConsequence).DoesNotContain("also in").And.DoesNotContain("another project");
         edit.Fixtures.Capture.MapBody = (uri, text) =>
         {
             if (!IsOne(uri, 21))
@@ -407,7 +494,7 @@ public class EditVariableGroupTests
         await Assert.That(edit.Form.TheirChanges.Select(d => d.InWords)).Contains("New: Project that uses it: Web Shop");
         edit.Actions.Confirm();
         await Assert.That(edit.Form.IsReviewing).IsTrue();
-        await Assert.That(edit.Form.ReviewConsequence).Contains("also in Web Shop");
+        await Assert.That(edit.Form.ReviewConsequence).Contains("also in Web Shop").And.Contains("If another project uses it that is not named here, do not save.");
     }
 
     [Test]
@@ -415,7 +502,8 @@ public class EditVariableGroupTests
     {
         using var edit = await OpenAsync(4);
         await edit.EditAsync("group-name:common", "review");
-        await Assert.That(edit.Form.ReviewConsequence).StartsWith("Only its name or description changes, and only in this project.").And.DoesNotContain("Web Shop");
+        await Assert.That(edit.Form.ReviewConsequence).StartsWith("Only its name or description changes, and only in this project. It is also used in Web Shop.")
+            .And.Contains("If another project uses it that is not named here, do not save.");
         await Assert.That(edit.Form.ReviewRows.Single().Note!).EndsWith("Only in this project: it stays as it is in Web Shop.");
     }
 
@@ -450,8 +538,14 @@ public class EditVariableGroupTests
         await edit.SaveAsync();
 
         await Assert.That(edit.Puts.Length).IsEqualTo(1);
-        await Assert.That(edit.Actions.Pending).IsNull();
-        await Assert.That(edit.Actions.LastResult!.Message).StartsWith("The variable group was saved, but not everything is as it was sent: a value.");
+        await Assert.That(edit.Said.Single()).Contains("The variable group was saved, but not everything is as it was sent: a value.");
+
+        // The dialog stays, with the old values to copy, and sends nothing more.
+        await Assert.That(edit.Actions.PendingTitle).IsEqualTo("Saved, but look at it");
+        await Assert.That(edit.Actions.PendingWarning).StartsWith("The variable group was saved, but not everything is as it was sent");
+        await Assert.That((edit.Form.IsShowingLeft, edit.Form.IsEditing, edit.Form.IsReviewing, edit.Actions.ConfirmCommand.CanExecute(null))).IsEqualTo((true, false, false, false));
+        await edit.Form.CopyReviewCommand.ExecuteAsync(null);
+        await Assert.That(edit.Test.Clipboard.Copied.Single()).IsEqualTo("Changed: Log.Level\nwas: Information\nnow: Debug");
     }
 
     [Test]
@@ -477,6 +571,7 @@ public class EditVariableGroupTests
         await edit.SaveAsync();
         await Assert.That(edit.Puts).IsEmpty();
         await Assert.That(edit.Actions.PendingWarning).Contains("Nothing was saved.").And.Contains("It has secrets.");
+        await Assert.That($"{edit.Form.LeftTitle}: {string.Join('|', edit.Form.LeftRows.Select(r => r.InWords))}").IsEqualTo("Your changes, not saved: Changed: Log.Level: Information → Debug");
         await Assert.That(edit.Actions.ConfirmCommand.CanExecute(null)).IsFalse();
     }
 

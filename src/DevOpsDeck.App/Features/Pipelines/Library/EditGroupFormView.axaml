@@ -22,6 +22,17 @@
                 <TextBlock Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
             </StackPanel>
         </DataTemplate>
+        <!-- One change with its kind before it. -->
+        <DataTemplate x:Key="ChangeTemplate" x:DataType="lib:GroupDifference">
+            <Grid ColumnSpacing="{StaticResource Space.6}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Kind" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Classes="small state" Text="{Binding Kind}" />
+                <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource DifferenceTemplate}" />
+            </Grid>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Panel>
@@ -142,24 +153,12 @@
 
         <!-- 3. The review. -->
         <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsReviewing}" Grid.IsSharedSizeScope="True">
-            <ItemsControl x:Name="ReviewList" ItemsSource="{Binding ReviewRows}" AutomationProperties.Name="Changes">
+            <ItemsControl x:Name="ReviewList" ItemsSource="{Binding ReviewRows}" ItemTemplate="{StaticResource ChangeTemplate}" AutomationProperties.Name="Changes">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <StackPanel Spacing="{StaticResource Space.3}" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="lib:GroupDifference">
-                        <Grid ColumnSpacing="{StaticResource Space.6}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Kind" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Classes="small state" Text="{Binding Kind}" />
-                            <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource DifferenceTemplate}" />
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Grid ColumnSpacing="{StaticResource Space.6}">
                 <Grid.ColumnDefinitions>
@@ -171,6 +170,19 @@
             </Grid>
             <TextBlock Classes="small muted" Text="{Binding MarksText}" TextWrapping="Wrap"
                        IsVisible="{Binding MarksText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button HorizontalAlignment="Left" Content="{Binding CopyText}" Command="{Binding CopyReviewCommand}" />
+        </StackPanel>
+
+        <!-- 4. Nothing more can be saved here: the changes stay to be read and copied. -->
+        <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsShowingLeft}" Grid.IsSharedSizeScope="True">
+            <TextBlock Classes="small secondary" Text="{Binding LeftTitle}" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{Binding LeftRows}" ItemTemplate="{StaticResource ChangeTemplate}" AutomationProperties.Name="{Binding LeftTitle}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="{StaticResource Space.3}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
             <Button HorizontalAlignment="Left" Content="{Binding CopyText}" Command="{Binding CopyReviewCommand}" />
         </StackPanel>
     </Panel>
