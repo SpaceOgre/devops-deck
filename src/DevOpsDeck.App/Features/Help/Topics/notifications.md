@@ -1,4 +1,4 @@
-DevOpsDeck can show a notification when something needs you. It is off until you turn on **Notify me** in [Settings › Notifications](place:settings-notifications).
+On Windows, DevOpsDeck can show a notification when something needs you; on a Mac nothing is shown yet. It is off until you turn on **Notify me** in [Settings › Notifications](place:settings-notifications).
 
 ## When they arrive
 
@@ -15,6 +15,8 @@ The first check after you turn a kind on only notes what is there, so you are no
 - **My pipeline run fails**: When a run requested for me fails, as home's Failed group shows it: not cancelled, partly succeeded, rejected by an approver, or already fixed by a later run. A retried run that fails again notifies again.
 - **A deploy waits for my approval**: When a deploy approval starts waiting for me (home's Waiting for my approval).
 - **A work item is assigned to me**: When a work item in a sprint that home shows (one that is running, or still releasing by the release rhythm in the team profile) is newly assigned to me by someone else.
+
+A failed run that you hid on My work, or one of a pull request that is closed, is not told.
 
 When one check finds more than three of a kind, you get one notification for all of them.
 
