@@ -37,6 +37,11 @@ public sealed record PullRequestCompletionUpdate(GitPullRequestCompletionOptions
 /// <param name="IsDraft">Whether the pull request is a draft afterwards.</param>
 public sealed record PullRequestDraftUpdate(bool IsDraft);
 
+/// <summary>What the answer to it says of that: a <see cref="GitPullRequest"/> cannot tell "no draft" from "not said".</summary>
+/// <param name="PullRequestId">The pull request.</param>
+/// <param name="IsDraft">Whether it is a draft now; null when the answer does not say it.</param>
+public sealed record PullRequestDraftAnswer(int PullRequestId, bool? IsDraft);
+
 /// <summary>
 /// The body of <c>PATCH pullRequests/{id}</c> that changes only the status (<c>"active"</c> reactivates an abandoned one).
 /// </summary>

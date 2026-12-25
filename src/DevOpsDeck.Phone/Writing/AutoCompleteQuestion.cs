@@ -86,6 +86,12 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
     /// <inheritdoc/>
     public override string PromptTitle => $"Set auto-complete on !{PullRequest.Id}";
 
+    /// <summary>Whose it is first: a long title is cut there.</summary>
+    public override string PromptText => OpenedBy is { } by ? $"{by}: {base.PromptText}" : base.PromptText;
+
+    /// <summary>Whose pull request it is; null for my own.</summary>
+    public string? OpenedBy => PullRequest.CreatedByMe ? null : $"Opened by {PullRequest.Author}";
+
     /// <inheritdoc/>
     public override bool IsReady => Change == AutoCompleteChange.Cancel || Strategy is not null;
 
@@ -191,6 +197,14 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
         AutoCompleteDoubt.Declined => "A required reviewer declined to review it, and it is not certain that this holds the merge.",
         AutoCompleteDoubt.NotVoted => "A required reviewer has not voted, and it is not certain that Azure DevOps waits for the vote.",
     };
+
+    /// <summary>What is said when <see cref="HasOtherOptions"/>.</summary>
+    internal const string OtherOptions = "How it is merged, or what happens after that, was changed meanwhile.";
+
+    /// <summary>How it completes is not as it was shown. Also when it now says just what the app would have: the person may have chosen otherwise.</summary>
+    internal static bool HasOtherOptions(PullRequestSnapshot shown, PullRequestSnapshot now) =>
+        now.Completion is null != shown.Completion is null
+        || TextOf(AutoCompleteRules.OptionsOf(now, AutoCompleteDefaults.Default)) != TextOf(AutoCompleteRules.OptionsOf(shown, AutoCompleteDefaults.Default));
 
     /// <summary>The options as they go over the wire: two that read the same are the same.</summary>
     internal static string TextOf(GitPullRequestCompletionOptions options) => JsonSerializer.Serialize(options, AdoJsonContext.Default.GitPullRequestCompletionOptions);

@@ -72,6 +72,7 @@ public sealed partial class PhoneApp : IDisposable
     private readonly AnswerSheets _answers;
     private readonly PullRequestSheets<VoteQuestion, PullRequestVote> _votes;
     private readonly PullRequestSheets<AutoCompleteQuestion, AutoCompleteChange> _autoComplete;
+    private readonly PullRequestSheets<PublishQuestion, DraftChange> _publishing;
 
     public PhoneApp(PhoneEnvironment environment)
     {
@@ -92,6 +93,7 @@ public sealed partial class PhoneApp : IDisposable
         _answers = new AnswerSheets(this);
         _votes = new(this, s => s.Votes, q => new VoteAskSheet(q), s => (s as VoteAskSheet)?.Question);
         _autoComplete = new(this, s => s.AutoComplete, q => new AutoCompleteAskSheet(q), s => (s as AutoCompleteAskSheet)?.Question);
+        _publishing = new(this, s => s.Publishing, q => new PublishAskSheet(q), s => (s as PublishAskSheet)?.Question);
     }
 
     /// <summary>Raised when another of the lock, connecting and the screens is there, or connecting or a setting changed.</summary>
@@ -608,6 +610,7 @@ public sealed partial class PhoneApp : IDisposable
         _answers.Follow(session);
         _votes.Follow(session);
         _autoComplete.Follow(session);
+        _publishing.Follow(session);
         session.Use(Profile?.Used, Profile?.Added ?? default);
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();

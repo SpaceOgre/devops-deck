@@ -77,7 +77,7 @@ public sealed partial class AndroidProjectTests
     [Test]
     public async Task Only_the_writing_screens_buttons_send()
     {
-        var senders = Sources().SelectMany(s => s.Text.Split('\n').Where(l => Regex.IsMatch(l, @"\b(SendAsync|TapAsync|ConfirmAsync)\b")).Select(l => (Name: Path.GetFileName(s.Name), Line: l.Trim())));
+        var senders = Sources().SelectMany(s => s.Text.Split('\n').Where(l => Regex.IsMatch(l, @"\b(SendAsync|TapAsync|ConfirmAsync|Publishing\.Tap)\b")).Select(l => (Name: Path.GetFileName(s.Name), Line: l.Trim())));
         await Assert.That(senders).IsEquivalentTo(
         [
             ("ApprovalViews.cs", "Ui.Primary(_question.Verb, () => _ = _answers.ConfirmAsync(_question, AskAsync), _question.IsReady && !_answers.IsBusy, isDanger: !_question.Approves), cancel);"),
@@ -85,8 +85,9 @@ public sealed partial class AndroidProjectTests
             ("Shell.cs", "_ = states.TapAsync(undo);"),
             ("StateSheets.cs", "_ = _states.TapAsync(move);"),
             ("StateSheets.cs", "var confirm = Ui.Primary(move.Confirm, () => _ = states.ConfirmAsync(move));"),
-            ("PullRequestWriteViews.cs", "AutoCompleteChange.Set => Ui.Primary(\"Set auto-complete\", () => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Set), canChange),"),
-            ("PullRequestWriteViews.cs", "AutoCompleteChange.Cancel => Ui.Secondary(\"Cancel auto-complete\", () => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Cancel)),"),
+            ("PullRequestWriteViews.cs", "void Set() => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Set);"),
+            ("PullRequestWriteViews.cs", "void Cancel() => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Cancel);"),
+            ("PullRequestWriteViews.cs", "FootButton.Publish publish => Ui.Primary(\"Publish\", () => session.Publishing.Tap(page), publish.IsOn),"),
             ("PullRequestWriteViews.cs", "void Approve() => _ = session.Votes.TapAsync(page, PullRequestVote.Approve);"),
             ("VoteViews.cs", "_ = _voting.TapAsync(_page, vote);"),
             ("PullRequestWriteViews.cs", "Ui.Primary(Question.Confirm, () => _ = _write.ConfirmAsync(Question, AskAsync), !_write.IsBusy && Question.IsReady,"),

@@ -47,8 +47,9 @@ public sealed class TokenCheckPage
         ("one long text of a work item that is Markdown already", "Edit the long texts of a work item", "item"),
         ("the answer to one approval that waits for the person", "Approve or reject deployments", "deployment"),
         (PhoneWrites.VoteFor, "Vote on pull requests", "pull request"),
-        (PhoneWrites.SetAutoCompleteFor, "Set auto-complete on your pull requests", "pull request"),
+        (PhoneWrites.SetAutoCompleteFor, "Set auto-complete on pull requests", "pull request"),
         (PhoneWrites.CancelAutoCompleteFor, "Cancel auto-complete", "pull request"),
+        (PhoneWrites.PublishFor, "Publish your drafts", "pull request"),
         (PhoneWrites.DescriptionFor, "Edit the description of a pull request", "pull request"),
         (PhoneWrites.PullRequestImageFor, "Add images to comments and descriptions of pull requests", "pull request"),
     ];

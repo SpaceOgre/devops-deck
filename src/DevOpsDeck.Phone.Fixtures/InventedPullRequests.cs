@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 namespace DevOpsDeck.Phone.Fixtures;
 
 /// <summary>
-/// The votes that were given in the invented organisation, the auto-complete that was set or cancelled, and the descriptions: each is answered as Azure DevOps
+/// The votes that were given in the invented organisation, the auto-complete that was set or cancelled, the drafts that were published, and the descriptions: each is answered as Azure DevOps
 /// answers one, and is there when the pull request is read again. It also says of every pull request which commit it is at, and plays what they can meet
 /// (<see cref="Pretend"/>). In memory, and gone with the app.
 /// </summary>
@@ -19,6 +19,7 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
     private const string MinimumReviewers = "fa4e907d-c16b-4a4c-9dfa-4906e5d171dd";
     private const int Theirs = 4830;
     private const int Own = 4821;
+    private const int OwnDraft = 4802;
 
     // The last push of !4821 in the folder, which its files are of.
     private const string OwnCommit = "5000000000000000000000000000000000004821";
@@ -32,6 +33,8 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
 
     // What auto-complete was set with; null is cancelled.
     private readonly Dictionary<int, JsonObject?> _autoCompletes = [];
+
+    private readonly HashSet<int> _published = [];
 
     // What was saved, or what somebody else made of it.
     private readonly Dictionary<int, string> _descriptions = [];
@@ -54,7 +57,7 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
         return Json(request, reviewer);
     }
 
-    /// <summary>Auto-complete is set or cancelled on a pull request, or its description is changed.</summary>
+    /// <summary>Auto-complete is set or cancelled on a pull request, it is published, or its description is changed.</summary>
     internal static bool IsChange(HttpRequestMessage request) => request.Method == HttpMethod.Patch && request.RequestUri!.Segments is [.., "pullRequests/", _];
 
     internal async Task<HttpResponseMessage> ChangeAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -71,6 +74,10 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
             if (body["description"] is { } description)
             {
                 _descriptions[id] = (string)description!;
+            }
+            else if (body["isDraft"] is not null)
+            {
+                _published.Add(id);
             }
             else
             {
@@ -168,6 +175,11 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
             pr["description"] = description;
         }
 
+        if (_published.Contains(id))
+        {
+            pr["isDraft"] = false;
+        }
+
         FollowAutoComplete(pr, id);
         if (!_votes.TryGetValue(id, out var vote))
         {
@@ -219,6 +231,10 @@ internal sealed class InventedPullRequests(Func<int, CancellationToken, Task<Jso
         else if (isNotSet)
         {
             pr.Remove("autoCompleteSetBy");
+        }
+        else if (id == OwnDraft && pretends() == Pretend.DraftHasAutoComplete)
+        {
+            pr["autoCompleteSetBy"] = Person(Me, "Alex Example");
         }
     }
 

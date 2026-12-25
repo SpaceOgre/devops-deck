@@ -723,7 +723,7 @@ public sealed partial class GitClient(AdoHttp http, Guid ownProjectId = default)
     /// Publishes a draft (<paramref name="isDraft"/> false) or marks a pull request as a draft (true):
     /// <c>PATCH …/pullRequests/{id}</c> with <c>{ "isDraft": … }</c>.
     /// </summary>
-    public Task<GitPullRequest> SetDraftAsync(
+    public Task<PullRequestDraftAnswer> SetDraftAsync(
         string project,
         Guid repositoryId,
         int pullRequestId,
@@ -733,7 +733,7 @@ public sealed partial class GitClient(AdoHttp http, Guid ownProjectId = default)
             PullRequestPath(project, repositoryId, pullRequestId),
             DraftBody(isDraft),
             AdoJsonContext.Default.PullRequestDraftUpdate,
-            AdoJsonContext.Default.GitPullRequest,
+            AdoJsonContext.Default.PullRequestDraftAnswer,
             cancellationToken: cancellationToken);
 
     /// <summary>The body that publishes a draft (false) or marks a pull request as a draft (true).</summary>

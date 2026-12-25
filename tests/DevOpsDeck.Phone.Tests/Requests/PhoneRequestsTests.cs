@@ -65,6 +65,7 @@ public sealed class PhoneRequestsTests
         "GitClient.CommentPath",
         "GitClient.CommentUpdateBody",
         "GitClient.DescriptionBody",
+        "GitClient.DraftBody",
         "GitClient.IsObjectId",
         "GitClient.PullRequestPath",
         "GitClient.NewThreadBody",
@@ -112,9 +113,9 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A fourteenth write is a decision, not a line somebody adds.</summary>
+    /// <summary>A fifteenth write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_thirteen_writes() =>
+    public async Task There_are_exactly_fourteen_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
@@ -128,6 +129,7 @@ public sealed class PhoneRequestsTests
             "GitClient.SetVoteAsync PUT {name}/_apis/git/repositories/{id}/pullRequests/{n}/reviewers/{id}?api-version=7.1 application/json",
             "GitClient.SetAutoCompleteAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
             "GitClient.CancelAutoCompleteAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
+            "GitClient.SetDraftAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
             "GitClient.UpdateDescriptionAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
             "GitClient.UploadAttachmentAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/attachments/{name}?api-version=7.1 application/octet-stream",
         ]);
@@ -237,6 +239,18 @@ public sealed class PhoneRequestsTests
         await Assert.That(CallersIn(phone, ["AutoCompletePermission.TryUse"]).Distinct()).IsEquivalentTo([("SendStep", "AutoCompletePermission.TryUse")]);
         await Assert.That(CallersIn(phone, ["PullRequestAutoComplete.TapAsync", "PullRequestAutoComplete.Choose"])).IsEmpty();
         await Assert.That(CallersIn(phone, ["AutoCompleteAskSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["AutoCompleteAskSheet", "PhoneApp"])).IsEmpty();
+    }
+
+    /// <summary>And for a draft.</summary>
+    [Test]
+    public async Task Nothing_publishes_by_itself()
+    {
+        var phone = typeof(PhoneRequests).Assembly.Location;
+        await Assert.That(CallersIn(phone, ["SendStep.PublishAsync"])).IsEquivalentTo([("PullRequestPublish", "SendStep.PublishAsync")]);
+        await Assert.That(CallersIn(phone, ["PublishPermission..ctor"])).IsEquivalentTo([("PullRequestPublish", "PublishPermission..ctor")]);
+        await Assert.That(CallersIn(phone, ["PublishPermission.TryUse"]).Except([("PublishPermission", "PublishPermission.TryUse")])).IsEquivalentTo([("SendStep", "PublishPermission.TryUse")]);
+        await Assert.That(CallersIn(phone, ["PullRequestPublish.Tap"])).IsEmpty();
+        await Assert.That(CallersIn(phone, ["PublishAskSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["PublishAskSheet", "PhoneApp"])).IsEmpty();
     }
 
     [Test]

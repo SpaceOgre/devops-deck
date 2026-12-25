@@ -171,7 +171,13 @@ public sealed record AutoCompleteAskSheet(Writing.AutoCompleteQuestion Question)
     public override bool IsSheet => true;
 }
 
-/// <summary>A vote or a change of auto-complete that was not sent, as the pull request is not as it was shown. Never saved.</summary>
+/// <summary>The question before a draft is published, as <see cref="VoteAskSheet"/> is for a vote. Never saved.</summary>
+public sealed record PublishAskSheet(Writing.PublishQuestion Question) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>A vote, a change of auto-complete or a publishing that was not sent, as the pull request is not as it was shown. Never saved.</summary>
 public sealed record StoppedWriteSheet(Writing.StoppedWrite Stop) : Screen
 {
     public override bool IsSheet => true;
@@ -492,7 +498,7 @@ public sealed class Navigation
     }
 
     /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun, nor a diagram, which is its text.</summary>
-    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or StoppedWriteSheet or DiagramScreen))], NavigationJsonContext.Default.ListScreen);
+    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or StoppedWriteSheet or DiagramScreen))], NavigationJsonContext.Default.ListScreen);
 
     /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
     public void Restore(string? saved)

@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace DevOpsDeck.Phone.Storage;
 
-/// <summary>Which work item's state was changed, which approval was answered, or which pull request was voted on or had its auto-complete changed, and by whom: another person or organisation never sees it.</summary>
+/// <summary>Which work item's state was changed, which approval was answered, or which pull request was voted on, published or had its auto-complete changed, and by whom: another person or organisation never sees it.</summary>
 /// <param name="Organisation">The organisation's address.</param>
 /// <param name="User">Who the token belongs to; null when it is not known.</param>
 /// <param name="ProjectId">The connected project.</param>
@@ -12,10 +12,11 @@ namespace DevOpsDeck.Phone.Storage;
 /// <param name="Approval">The approval's id; null for anything else.</param>
 /// <param name="IsPullRequest">It is a pull request: the two number apart from each other.</param>
 /// <param name="IsAutoComplete">Not a vote on it, but its auto-complete: one does not stand in for the other.</param>
-public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id, Guid? Approval = null, bool IsPullRequest = false, bool IsAutoComplete = false);
+/// <param name="IsPublish">Neither of the two, but that the draft was published. A file from before this has none.</param>
+public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id, Guid? Approval = null, bool IsPullRequest = false, bool IsAutoComplete = false, bool IsPublish = false);
 
 /// <summary>
-/// The changes of a state, the answers to approvals, the votes and the changes of auto-complete that were sent and whose answer is not known: noted before one is sent, and taken away when it is
+/// The changes of a state, the answers to approvals, the votes, the changes of auto-complete and the published drafts that were sent and whose answer is not known: noted before one is sent, and taken away when it is
 /// answered, or when the work item, the approval or the pull request was read again. In memory, and in one small file that is encrypted as the token is
 /// (<see cref="EncryptedFile"/>). Off, nothing is on the phone's storage. Nothing here is ever sent again.
 /// </summary>
@@ -58,11 +59,15 @@ public sealed class UnsureChanges
 
     /// <summary>The votes of this person in this project: the pull request, the vote, and whether the person was told.</summary>
     internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> VotesOf(string organisation, Guid? user, Guid projectId) =>
-        Of(organisation, user, projectId, static c => c is { IsPullRequest: true, IsAutoComplete: false });
+        Of(organisation, user, projectId, static c => c is { IsPullRequest: true, IsAutoComplete: false, IsPublish: false });
 
     /// <summary>The changes of auto-complete of this person in this project: the pull request, what it was, and whether the person was told.</summary>
     internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> AutoCompletesOf(string organisation, Guid? user, Guid projectId) =>
         Of(organisation, user, projectId, static c => c is { IsPullRequest: true, IsAutoComplete: true });
+
+    /// <summary>The drafts this person published in this project: the pull request, that it was published, and whether the person was told.</summary>
+    internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> PublishedOf(string organisation, Guid? user, Guid projectId) =>
+        Of(organisation, user, projectId, static c => c is { IsPullRequest: true, IsPublish: true });
 
     private IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId, Func<ChangeFor, bool> isOne)
     {
@@ -263,7 +268,7 @@ public sealed class UnsureChanges
     }
 }
 
-/// <summary>The state an item may have now, the answer an approval may have, or my vote.</summary>
+/// <summary>The state an item may have now, the answer an approval may have, my vote, or what else was done to a pull request.</summary>
 /// <param name="State">The state's name, or the answer or the vote in a word.</param>
 /// <param name="IsSaid">The person was told that it is not known: once is enough, and the item's own page goes on saying it.</param>
 internal sealed record UnsureState(string State, bool IsSaid = false);

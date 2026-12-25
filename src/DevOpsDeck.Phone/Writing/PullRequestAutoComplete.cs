@@ -11,7 +11,7 @@ using DevOpsDeck.Phone.Storage;
 namespace DevOpsDeck.Phone.Writing;
 
 /// <summary>
-/// Setting auto-complete on a pull request of my own, and cancelling it on any. Setting it merges the pull request sooner or later, so
+/// Setting and cancelling auto-complete on a pull request, whoever made it. Setting it merges the pull request sooner or later, so
 /// Android always asks who it is first; cancelling merges nothing.
 /// </summary>
 public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuestion, AutoCompleteChange>
@@ -175,17 +175,16 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
         AutoCompleteChange.Cancel => Send.CancelAutoCompleteAsync((AutoCompletePermission)permission, now.RepositoryId, now.Id),
     };
 
-    // The desktop's rule, and two of the phone's own: only my own pull request, and never one that is told to pass over its policies, which
-    // the app would neither send nor know to be gone.
+    // The desktop's rule, and one of the phone's own: never one that is told to pass over its policies, which the app would neither send nor
+    // know to be gone.
     private static string? WhyNotSet(PullRequestSnapshot pr) =>
         AutoCompleteRules.CheckSet(pr) is { CanRun: false, Reason: var reason } ? reason ?? "It cannot be set now."
-        : !pr.CreatedByMe ? "The app sets auto-complete on your own pull requests only."
         : pr.Completion is { HasPolicyBypass: true } ? "It is told to merge without what its policies ask for. The app does not do that: set auto-complete in the browser."
         : null;
 
     // What is new since it was shown that setting it must not go past, or null.
-    private static StoppedWrite? WhyNot(PullRequestSnapshot shown, string commit, PullRequestSnapshot now) =>
-        now.State == PullRequestState.Active && !now.IsDraft && now.AutoCompleteSetBy is { } by ? NotSet(now, IsSameSetter(now, shown.AuthorId) ? "You have set it meanwhile." : $"{by} has set it meanwhile.")
+    private StoppedWrite? WhyNot(PullRequestSnapshot shown, string commit, PullRequestSnapshot now) =>
+        now.State == PullRequestState.Active && !now.IsDraft && now.AutoCompleteSetBy is { } by ? NotSet(now, IsMine(now) ? "You have set it meanwhile." : $"{by} has set it meanwhile.")
         : WhyNotSet(now) is { } no ? NotSet(now, no)
         : now.SourceCommit is null ? NotSet(now, "Azure DevOps does not say which commit it is at now, so the app does not know what would be merged.")
         : !string.Equals(now.SourceCommit, commit, StringComparison.OrdinalIgnoreCase)
@@ -200,9 +199,7 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
         var strategy = question.Options.MergeStrategy!.Value;
         return !MergeStrategyRules.Allowed(now.MergePolicy).Contains(strategy) ? NotSet(now, $"{now.TargetBranch} does not allow this way to merge any more: {MergeStrategyRules.Describe(strategy)}.")
             : now.MergePolicy != shown.MergePolicy ? NotSet(now, $"{now.TargetBranch} allows other ways to merge now.")
-            // Also when it now says just what the app would have: the person may have chosen otherwise.
-            : now.Completion is null != shown.Completion is null || AutoCompleteQuestion.TextOf(AutoCompleteRules.OptionsOf(now, AutoCompleteDefaults.Default)) != AutoCompleteQuestion.TextOf(AutoCompleteRules.OptionsOf(shown, AutoCompleteDefaults.Default))
-                ? NotSet(now, "How it is merged, or what happens after that, was changed meanwhile.")
+            : AutoCompleteQuestion.HasOtherOptions(shown, now) ? NotSet(now, AutoCompleteQuestion.OtherOptions)
             : read.Wait is AutoCompleteWait.AtOnce && question.Wait is not AutoCompleteWait.AtOnce ? NotSet(now, "Nothing holds it any more, so this would merge it at once.")
             : read.Wait is AutoCompleteWait.NotKnown && question.Wait is AutoCompleteWait.Open ? NotSet(now, "It is not certain any more that something holds it, so this could merge it at once.")
             : null;
@@ -228,7 +225,4 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
     };
 
     private bool IsMine(PullRequestSnapshot pr) => Connection.UserId is { } me && pr.AutoCompleteSetBy is not null && PersonKey.IsSame(pr.AutoCompleteSetById, me);
-
-    // Only my own pull request comes here, so its author is me.
-    private static bool IsSameSetter(PullRequestSnapshot pr, string? author) => Guid.TryParse(author, out var me) && PersonKey.IsSame(pr.AutoCompleteSetById, me);
 }

@@ -1,5 +1,4 @@
 using DevOpsDeck.App.Features.PullRequests;
-using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.Phone.PullRequests;
 
 namespace DevOpsDeck.Phone.Writing;
@@ -10,8 +9,7 @@ public sealed class VoteQuestion : PullRequestQuestion<PullRequestVote>
     internal VoteQuestion(PullRequestPage page, string commit, VoteRead read, PullRequestVote vote, Guid? me)
         : base(page, commit, read.PullRequest, vote)
     {
-        var by = PullRequest.AutoCompleteSetBy is not { } name ? null
-            : me is { } id && PersonKey.IsSame(PullRequest.AutoCompleteSetById, id) ? "You have" : $"{name} has";
+        var by = AutoCompleteBy(PullRequest, me);
         if (!VoteRules.Approves(vote))
         {
             Words = VoteRules.EffectOfOther(PullRequest, vote);

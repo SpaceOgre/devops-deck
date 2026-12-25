@@ -29,6 +29,7 @@ public sealed class RequestGuardTests
     private const string PullRequest = Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821?api-version=7.1";
     private const string SetIt = """{"autoCompleteSetBy":{"id":"5a3c1e00-0000-4000-8000-000000000001"},"completionOptions":{"mergeStrategy":"squash","deleteSourceBranch":true}}""";
     private const string CancelIt = """{"autoCompleteSetBy":{"id":"00000000-0000-0000-0000-000000000000"}}""";
+    private const string Publish = """{"isDraft":false}""";
     private const string Describe = """{"description":"Hello"}""";
     private const string Approvals = Base + "Sample%20Project/_apis/pipelines/approvals?api-version=7.1";
     private const string Answer = """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved"}]""";
@@ -157,6 +158,8 @@ public sealed class RequestGuardTests
         await Assert.That(async () => await connection.Git.SetVoteAsync("Sample Project", repository, 4821, Guid.NewGuid(), 10)).Throws<RequestRefusedException>();
         await Assert.That(async () => await connection.Git.SetAutoCompleteAsync("Sample Project", repository, 4821, Guid.NewGuid(), new(PullRequestMergeStrategy.Squash, true, false))).Throws<RequestRefusedException>();
         await Assert.That(async () => await connection.Git.CancelAutoCompleteAsync("Sample Project", repository, 4821)).Throws<RequestRefusedException>();
+        await Assert.That(async () => await connection.Git.SetDraftAsync("Sample Project", repository, 4821, isDraft: false)).Throws<RequestRefusedException>();
+        await Assert.That(async () => await connection.Git.SetDraftAsync("Sample Project", repository, 4821, isDraft: true)).Throws<RequestRefusedException>();
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 
@@ -169,6 +172,7 @@ public sealed class RequestGuardTests
     [Arguments("PATCH", PullRequest, SetIt)]
     [Arguments("PATCH", PullRequest, CancelIt)]
     [Arguments("PATCH", PullRequest, Describe)]
+    [Arguments("PATCH", PullRequest, Publish)]
     [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"rejected","comment":"Not today"}]""")]
     public async Task A_write_that_was_allowed_goes_once(string method, string address, string body)
     {
@@ -230,6 +234,13 @@ public sealed class RequestGuardTests
     [Arguments(Describe, PullRequest, CancelIt)]
     [Arguments(CancelIt, PullRequest, Describe)]
     [Arguments(Describe, PullRequest, """{"description":"Hello "}""")]
+    [Arguments(Publish, PullRequest, """{"isDraft":true}""")]
+    [Arguments(Publish, PullRequest, SetIt)]
+    [Arguments(SetIt, PullRequest, Publish)]
+    [Arguments(CancelIt, PullRequest, Publish)]
+    [Arguments(Describe, PullRequest, Publish)]
+    [Arguments(Publish, Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4822?api-version=7.1", Publish)]
+    [Arguments(Publish, Base + "Another%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821?api-version=7.1", Publish)]
     [Arguments(Describe, Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4822?api-version=7.1", Describe)]
     [Arguments(SetIt, PullRequest, """{"autoCompleteSetBy":{"id":"5a3c1e00-0000-4000-8000-000000000001"},"completionOptions":{"mergeStrategy":"rebase"}}""")]
     [Arguments(SetIt, PullRequest, """{"status":"completed"}""")]
@@ -243,6 +254,22 @@ public sealed class RequestGuardTests
         using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
         using var one = permit.Allow("PATCH", new Uri(PullRequest), Encoding.UTF8.GetBytes(allowed));
         await Assert.That(async () => await SendAsync(client, "PATCH", address, body)).Throws<RequestRefusedException>();
+        await Assert.That(network.Sent).IsEqualTo(0);
+    }
+
+    /// <summary>What no permit can allow on a pull request's own address: a draft made of it, or anything beside the end of one.</summary>
+    [Test]
+    [Arguments("""{"isDraft":true}""")]
+    [Arguments("""{"isDraft":false,"status":"completed"}""")]
+    [Arguments("""{"isDraft":false,"description":"Hello"}""")]
+    [Arguments("""{"isDraft":false,"autoCompleteSetBy":{"id":"00000000-0000-0000-0000-000000000000"}}""")]
+    public async Task A_permit_does_not_make_a_body_right(string body)
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using var allowed = permit.Allow("PATCH", new Uri(PullRequest), Encoding.UTF8.GetBytes(body));
+        await Assert.That(async () => await SendAsync(client, "PATCH", PullRequest, body)).Throws<RequestRefusedException>();
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 

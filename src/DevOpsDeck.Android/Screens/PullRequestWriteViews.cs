@@ -11,78 +11,59 @@ using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>The buttons under a pull request: my vote on it, and its auto-complete.</summary>
+/// <summary>What stands under a pull request (<see cref="PullRequestFoot"/>): publishing it, my vote on it, its auto-complete, and why there is less.</summary>
 internal static class PullRequestButtons
 {
-    /// <summary>What <see cref="Build"/> draws from; null for no buttons: the switch is off, or there is nothing to do with it.</summary>
-    internal static object?[]? Of(PhoneSession session, PullRequestPage page)
+    internal static Control Build(Shell shell, PhoneSession session, PullRequestPage page, PullRequestFoot foot)
     {
-        if (!session.Votes.IsOn || page.Details.Value is not { Snapshot: { State: PullRequestState.Active } pr })
+        var rows = Ui.Column(Sizes.Gap);
+        if (foot.Above is { } above)
         {
-            return null;
+            rows.Children.Add(Said(above));
         }
 
-        // Set is for my own only; cancelling is for whatever has it, a draft too.
-        AutoCompleteChange? change = pr.AutoCompleteSetBy is not null ? AutoCompleteChange.Cancel : pr is { CreatedByMe: true, IsDraft: false } ? AutoCompleteChange.Set : null;
-        if (pr.IsDraft && change is null)
+        if (foot.Buttons.Count > 0)
         {
-            return null;
+            var buttons = new ButtonPair();
+            buttons.Children.AddRange(foot.Buttons.Select(b => ButtonOf(shell, session, page, b)));
+            rows.Children.Add(buttons);
         }
 
-        var approve = session.Votes.Check(page, PullRequestVote.Approve);
-        var isAnyOn = Enum.GetValues<PullRequestVote>().Any(v => session.Votes.Check(page, v).CanRun);
-        var auto = change is { } of ? session.AutoComplete.Check(page, of) : null;
-        List<string> words = [.. new[] { session.Votes.WordsOf(page.Id), session.AutoComplete.WordsOf(page.Id) }.OfType<string>()];
-        if (words.Count == 0 && !page.IsReadingComments)
+        if (foot.Under is { } under)
         {
-            words = [.. new[] { isAnyOn || pr.IsDraft ? null : approve.Reason, auto is { CanRun: false } no ? no.Reason : null }.OfType<string>().Distinct(StringComparer.Ordinal)];
+            rows.Children.Add(Said(under));
         }
 
-        return [approve.CanRun, isAnyOn, words.Count == 0 ? null : string.Join("\n", words), pr.MyVote ?? PullRequestRules.NoVote, change, auto?.CanRun ?? false, pr.IsDraft];
+        return Ui.Padded(rows, Sizes.Gap);
     }
 
-    internal static Control Build(Shell shell, PhoneSession session, PullRequestPage page)
+    private static TextBlock Said(string words)
     {
-        var from = Of(session, page)!;
-        var (canApprove, isAnyOn, words, mine) = ((bool)from[0]!, (bool)from[1]!, (string?)from[2], (int)from[3]!);
-        var (change, canChange, isDraft) = ((AutoCompleteChange?)from[4], (bool)from[5]!, (bool)from[6]!);
-        var auto = change switch
+        var said = Ui.Small(words, "Text.Secondary");
+        AutomationProperties.SetLiveSetting(said, AutomationLiveSetting.Polite);
+        return said;
+    }
+
+    private static Control ButtonOf(Shell shell, PhoneSession session, PullRequestPage page, FootButton button)
+    {
+        void Set() => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Set);
+        void Cancel() => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Cancel);
+
+        return button switch
         {
-            AutoCompleteChange.Set => Ui.Primary("Set auto-complete", () => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Set), canChange),
-            AutoCompleteChange.Cancel => Ui.Secondary("Cancel auto-complete", () => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Cancel)),
-            null => null,
+            FootButton.Publish publish => Ui.Primary("Publish", () => session.Publishing.Tap(page), publish.IsOn),
+            FootButton.SetAutoComplete { IsFilled: true } set => Ui.Primary("Set auto-complete", Set, set.IsOn),
+            FootButton.SetAutoComplete set => Wide(Ui.Secondary("Set auto-complete", Set), set.IsOn),
+            FootButton.CancelAutoComplete cancel => Wide(Ui.Secondary("Cancel auto-complete", Cancel), cancel.IsOn),
+            FootButton.Vote vote => Vote(shell, session, page, vote.CanApprove, vote.CanVote, vote.Mine, isFirst: vote.IsFilled),
         };
-        var buttons = new ButtonPair();
-        if (auto is not null)
-        {
-            auto.IsEnabled = canChange;
-            auto.HorizontalAlignment = HorizontalAlignment.Stretch;
-        }
+    }
 
-        if (change == AutoCompleteChange.Set)
-        {
-            buttons.Children.Add(auto!);
-        }
-
-        if (!isDraft)
-        {
-            buttons.Children.Add(Vote(shell, session, page, canApprove, isAnyOn, mine, isFirst: change != AutoCompleteChange.Set));
-        }
-
-        if (change == AutoCompleteChange.Cancel)
-        {
-            buttons.Children.Add(auto!);
-        }
-
-        var foot = Ui.Column(Sizes.Gap, buttons);
-        if (words is not null)
-        {
-            var said = Ui.Small(words, "Text.Secondary");
-            AutomationProperties.SetLiveSetting(said, AutomationLiveSetting.Polite);
-            foot.Children.Insert(0, said);
-        }
-
-        return Ui.Padded(foot, Sizes.Gap);
+    private static Button Wide(Button button, bool isOn)
+    {
+        button.IsEnabled = isOn;
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        return button;
     }
 
     private static Control Vote(Shell shell, PhoneSession session, PullRequestPage page, bool canApprove, bool isAnyOn, int mine, bool isFirst)
@@ -147,8 +128,18 @@ internal abstract class PullRequestAskView<TQuestion, TChange> : SheetView
 
     internal override void Closed() => _write.Changed -= Draw;
 
-    protected void AddWords(string words) =>
-        Rows.Children.Add(Ui.Padded(Ui.Column(Sizes.IconGap, Ui.Text(Question.Subject, bold: true), Ui.Text(words)), Sizes.Gap));
+    /// <param name="words">What it does.</param>
+    /// <param name="by">Whose pull request it is, right under its title; null to leave it out.</param>
+    protected void AddWords(string words, string? by = null)
+    {
+        var subject = Ui.Column(Sizes.SmallGap, Ui.Text(Question.Subject, bold: true));
+        if (by is not null)
+        {
+            subject.Children.Add(Ui.Small(by, "Text.Secondary"));
+        }
+
+        Rows.Children.Add(Ui.Padded(Ui.Column(Sizes.IconGap, subject, Ui.Text(words)), Sizes.Gap));
+    }
 
     protected void AddNote(VoteNote? note)
     {
@@ -191,7 +182,7 @@ internal sealed class AutoCompleteAskView : PullRequestAskView<AutoCompleteQuest
         : base(shell, autoComplete, question)
     {
         _autoComplete = autoComplete;
-        AddWords(question.Words);
+        AddWords(question.Words, question.OpenedBy);
         AddNote(question.Merges);
         Rows.Children.Add(_ways);
         foreach (var fact in question.Facts)
@@ -246,6 +237,20 @@ internal sealed class AutoCompleteAskView : PullRequestAskView<AutoCompleteQuest
 
         base.Draw();
     }
+}
+
+/// <summary>The question before a draft is published.</summary>
+internal sealed class PublishAskView : PullRequestAskView<PublishQuestion, DraftChange>
+{
+    internal PublishAskView(Shell shell, PullRequestPublish publishing, PublishQuestion question)
+        : base(shell, publishing, question)
+    {
+        AddWords(question.Words);
+        AddNote(question.Merges);
+        Draw();
+    }
+
+    internal override bool IsOf(Screen screen) => screen is PublishAskSheet { Question: var question } && question == Question;
 }
 
 /// <summary>Why a write was not sent: the pull request is not as it was shown.</summary>

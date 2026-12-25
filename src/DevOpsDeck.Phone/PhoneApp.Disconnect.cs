@@ -12,7 +12,7 @@ public sealed partial class PhoneApp
 
     internal const string VoteNotSent = "Your last vote was not sent.";
 
-    // What became of a vote, or a change of auto-complete, that ended while it waited for the answer to an approval.
+    // What became of a vote, or another write to a pull request, that ended while it waited for the answer to an approval.
     private string? _writeWords;
 
     // How many times it began to wait: the limit of one that was called off does not end the next.
@@ -36,7 +36,7 @@ public sealed partial class PhoneApp
             return;
         }
 
-        // A vote or a change of auto-complete that has not gone out does not go any more either.
+        // A vote or another write to a pull request that has not gone out does not go any more either.
         _writeWords = null;
         LeavePullRequestWrites();
         if (Session?.Answers is { IsAnySending: true } answers)
@@ -79,7 +79,7 @@ public sealed partial class PhoneApp
         Begin(ConnectFlow.New(this, Joined(Joined(LeftWords(isTokenGone, isRestGone), answer), write)));
     }
 
-    /// <summary>A vote or a change of auto-complete has ended while it waited: the screen that connects again says how.</summary>
+    /// <summary>A vote or another write to a pull request has ended while it waited: the screen that connects again says how.</summary>
     internal void PullRequestWriteEnded(string words) => _writeWords = IsDisconnecting ? words : null;
 
     // One of them that has not gone out does not go any more.
