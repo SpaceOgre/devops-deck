@@ -121,8 +121,9 @@ public sealed class CommentEdit
     /// <summary>Reads the comment, when that is not done.</summary>
     /// <param name="readNames">Reads who the item's texts name, for a comment that names somebody not known yet.</param>
     /// <param name="isOpen">Whether the screen still waits for it; asked after the read.</param>
+    /// <param name="opened">Runs in the same step that puts the text into the box: a screen drawn later must not find one without the other.</param>
     /// <returns>Whether the box may have another text.</returns>
-    internal async Task<bool> OpenAsync(Func<Task> readNames, Func<bool> isOpen)
+    internal async Task<bool> OpenAsync(Func<Task> readNames, Func<bool> isOpen, Action opened)
     {
         if (_isReading || Stage is not (EditBeingRead or EditNotRead))
         {
@@ -160,6 +161,7 @@ public sealed class CommentEdit
                     break;
             }
 
+            opened();
             return true;
         }
         finally

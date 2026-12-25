@@ -58,7 +58,7 @@ Your own comments (threads, replies, comments on lines, a work item's discussion
 changed in the message dialog (`PullRequestEditing`, `WorkItemCommentEditing`; the dialog's part is `ActionPipeline.Editing`,
 a `DialogEdit`, over the request's `MessageEdit`). Nobody's text is overwritten or cut:
 
-- **Whose**: a comment by the signed-in person's id (`EditPullRequestComment.IsMine`), never by a name; none while that id
+- **Whose**: a comment by the signed-in person's id (`PullRequestTexts.IsMine`), never by a name; none while that id
   is not known, and only `commentType` `text`, not deleted. The description of any active pull request. A closed one offers
   neither, and before a comment is sent the pull request is read too: closed meanwhile, nothing is sent (our choice;
   whether Azure DevOps would take it is not documented). A work item's comment that is not marked as Markdown has a pencil

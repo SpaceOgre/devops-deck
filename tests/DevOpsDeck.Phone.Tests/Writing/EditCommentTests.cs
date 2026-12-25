@@ -350,6 +350,20 @@ public sealed class EditCommentTests
         await Assert.That(page.Edit.Stage).IsEqualTo(new EditOpen());
     }
 
+    /// <summary>The caret is at the end as soon as the text is there: a screen that is drawn in between would keep it at the start.</summary>
+    [Test]
+    [MethodDataSource(nameof(Both))]
+    public async Task The_caret_comes_with_the_text(CommentScreen screen)
+    {
+        using var phone = await OpenAsync(new Wire(), screen);
+        var page = phone.App.Session!.Comment(screen);
+        List<(int Caret, int Length)> drawn = [];
+        page.Changed += () => drawn.Add((page.Caret, page.Text.Length));
+        await page.OpenAsync();
+        await Assert.That(drawn.Where(d => d.Length > 0)).IsNotEmpty();
+        await Assert.That(drawn.Where(d => d.Caret != d.Length)).IsEmpty();
+    }
+
     // ---- What an answer means ----
 
     [Test]

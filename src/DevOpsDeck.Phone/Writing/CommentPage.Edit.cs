@@ -79,11 +79,10 @@ public sealed partial class CommentPage
         }
 
         var before = Text;
-        var opening = edit.OpenAsync(() => item, () => !_isClosed);
+        var opening = edit.OpenAsync(() => item, () => !_isClosed, () => BoxChanged(before));
         RaiseChanged();
         if (await opening)
         {
-            BoxChanged(before);
             RaiseChanged();
             await ReadKeptAsync();
         }

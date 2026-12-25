@@ -103,7 +103,7 @@ public sealed partial class AndroidProjectTests
     {
         var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == "CommentView.cs").Text, @"\s+", " ");
         var (told, again) = (text.IndexOf("If you send it again: {_page.Notified}", StringComparison.Ordinal), text.IndexOf("Ui.Secondary(\"Send again\", Send,", StringComparison.Ordinal));
-        var (line, send) = (text.IndexOf("Markdown works. {_page.Notified}", StringComparison.Ordinal), text.IndexOf("\"Comment\", Send,", StringComparison.Ordinal));
+        var (line, send) = (text.IndexOf("Markdown works. {_page.Notified}", StringComparison.Ordinal), text.IndexOf("Ui.Primary(SendWords, Send,", StringComparison.Ordinal));
         await Assert.That(told).IsGreaterThan(0).And.IsLessThan(again);
         await Assert.That(line).IsGreaterThan(again).And.IsLessThan(send);
     }
@@ -121,7 +121,7 @@ public sealed partial class AndroidProjectTests
         foreach (var (name, handler, begins, buttons) in new[]
         {
             ("Shell.cs", "Undo", "private void Undo() { var undo = _undo;", new[] { "Ui.Flat(Ui.Text(\"Undo\", colour: \"Text.Accent\", bold: true), Undo, \"Undo\")" }),
-            ("CommentView.cs", "Send", "private void Send() { HideKeyboard();", ["Ui.Secondary(\"Send again\", Send,", "Ui.Primary(_page.IsSending ? \"Sending\" : \"Comment\", Send,"]),
+            ("CommentView.cs", "Send", "private void Send() { HideKeyboard();", ["Ui.Secondary(\"Send again\", Send,", "Ui.Primary(SendWords, Send,"]),
         })
         {
             var text = Of(name);

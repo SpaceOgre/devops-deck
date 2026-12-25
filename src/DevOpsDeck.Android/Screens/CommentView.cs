@@ -22,7 +22,7 @@ using DevOpsDeck.PhoneUi.Controls;
 namespace DevOpsDeck.PhoneUi.Screens;
 
 /// <summary>Writing a comment, and how it will look. The cross and Android's back close it and keep the text.</summary>
-internal sealed class CommentView : ScreenView
+internal sealed partial class CommentView : ScreenView
 {
     private readonly Shell _shell;
     private readonly PhoneSession _session;
@@ -87,6 +87,12 @@ internal sealed class CommentView : ScreenView
         if (!_wasOpened)
         {
             _wasOpened = true;
+            if (_page.Edit is not null)
+            {
+                _ = OpenEditAsync();
+                return;
+            }
+
             if (_page is { MayHaveBeenSent: null, IsSending: false })
             {
                 Dispatcher.UIThread.Post(() => _box.Focus(), DispatcherPriority.Background);
@@ -112,21 +118,38 @@ internal sealed class CommentView : ScreenView
             ShowCaret();
         }
 
-        _box.IsReadOnly = _page.IsSending;
+        _box.IsReadOnly = _page.IsSending || !CanType;
+        _looksAtTheirs &= _page.Edit?.Stage is EditOvertaken;
         var unsure = _page.MayHaveBeenSent;
-        List<Control> parts = [Part("title", [_page.Title], () => Ui.Text(_page.Title ?? string.Empty, colour: "Text.Secondary"))];
+        List<Control> parts = [Part("title", [TitleWords], () => Ui.Text(TitleWords, colour: "Text.Secondary"))];
 
         // As long as it is not known whether it is there, that is what the screen is about.
-        var isPreview = _isPreview && unsure is null;
-        parts.Add(Part("modes", [_isPreview, unsure is null], () =>
+        var isPreview = _isPreview && HasModes;
+        parts.Add(Part("modes", [_isPreview, HasModes], () =>
         {
             // Hidden and not left out: the box must not change its place while someone types in it.
             var modes = Ui.Segments(["Write", "Preview"], _isPreview ? 1 : 0, i => Show(isPreview: i == 1));
             return _modes = modes;
         }));
 
+        if (_page.Edit is { Stage: var stage })
+        {
+            if (_looksAtTheirs && stage is EditOvertaken { Theirs: var theirs })
+            {
+                parts.AddRange(Theirs(theirs));
+                Fill(_body, parts);
+                Shorten();
+                return;
+            }
+
+            if (Says(stage) is { } said)
+            {
+                parts.Add(said);
+            }
+        }
+
         // The box stays where it is under a preview, with its cursor and where it was scrolled to.
-        _field.IsVisible = !isPreview;
+        _field.IsVisible = !isPreview && (CanType || _page.Text.Length > 0);
         parts.Add(_field);
         List<(int Start, int Length)> people = [.. _page.People.Select(p => (p.Start, p.Length)).Concat(_page.Images.Ranges).Order()];
         if (!people.SequenceEqual(_people.Ranges))
@@ -149,7 +172,7 @@ internal sealed class CommentView : ScreenView
         {
             parts.Add(Part("preview", [_page.Sent, string.Join(' ', _page.Images.All.Where(i => i.Content is not null).Select(i => i.Kept.Id))], Preview));
         }
-        else if (_page.TakesImages)
+        else if (_page.TakesImages && CanType)
         {
             AddImages(parts);
         }
@@ -157,7 +180,7 @@ internal sealed class CommentView : ScreenView
         // With one before it that may have been sent there is one box, which says both.
         if (_page.NotSent is { } problem && unsure is null)
         {
-            parts.Add(Part("not sent", [problem, _page.CanGiveUpStored], () => Box("Not sent", problem.Text, "Failed", WayOut())));
+            parts.Add(Part("not sent", [problem, _page.CanGiveUpStored], () => Box(_page.Edit is null ? "Not sent" : "Not saved", problem.Text, "Failed", WayOut())));
         }
 
         if (_page.Waits is { } waits)
@@ -190,12 +213,23 @@ internal sealed class CommentView : ScreenView
         }
         else
         {
-            if (_page.Waits is null)
+            if (_page.Edit is { } edit)
             {
-                parts.Add(Part("notified", [isPreview, _page.Notified], () => Ui.Small(isPreview ? _page.Notified : $"Markdown works. {_page.Notified}")));
+                AddEditEnd(edit, parts);
+                if (!CanType || edit.Stage is EditOvertaken)
+                {
+                    Fill(_body, parts);
+                    Shorten();
+                    return;
+                }
             }
 
-            parts.Add(Part("send", [_page.IsSending, _page.CanSend], () => Ui.Primary(_page.IsSending ? "Sending" : "Comment", Send, _page.CanSend)));
+            if (_page.Waits is null)
+            {
+                parts.Add(Part("notified", [isPreview, _page.Notified], () => Ui.Small(isPreview || _page.Edit is not null ? _page.Notified : $"Markdown works. {_page.Notified}")));
+            }
+
+            parts.Add(Part("send", [_page.IsSending, _page.CanSend], () => Ui.Primary(SendWords, Send, _page.CanSend)));
         }
 
         Fill(_body, parts);
@@ -279,7 +313,7 @@ internal sealed class CommentView : ScreenView
         _header.IsVisible = !isShort;
         foreach (var above in _body.Children.TakeWhile(c => c != _field))
         {
-            above.IsVisible = !isShort && (above != _modes || _page.MayHaveBeenSent is null);
+            above.IsVisible = !isShort && (above != _modes || HasModes);
         }
 
         (_leastBox, _leastList) = isShort ? (Sizes.Touch, Sizes.Touch) : (Sizes.Writing, 2 * Sizes.Touch);
@@ -294,7 +328,7 @@ internal sealed class CommentView : ScreenView
         var icon = _page.IsOnPullRequest ? Ui.Icon("Icon.PullRequest") : ItemRows.TypeIcon(_session.WorkItem(_page.Screen.Id));
         icon.Margin = new Thickness(Sizes.SmallGap, 0, Sizes.Gap, 0);
         grid.Children.Add(icon.At(column: 1));
-        var name = Ui.Text($"Comment on {_page.Name}", colour: "Text.Secondary", wrap: false);
+        var name = Ui.Text(_page.Edit is null ? $"Comment on {_page.Name}" : "Edit your comment", colour: "Text.Secondary", wrap: false);
         AutomationProperties.SetHeadingLevel(name, 1);
         grid.Children.Add(name.At(column: 2));
         return grid;

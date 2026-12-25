@@ -100,6 +100,17 @@ internal abstract class ScreenView : Grid
         return (Pulled(scroll, refresh), content);
     }
 
+    /// <summary>What stands under the screen, above each other, or null for nothing. A part may be in the panel before.</summary>
+    protected static Control? Stacked(IReadOnlyList<Control> parts)
+    {
+        foreach (var part in parts)
+        {
+            (part.Parent as Panel)?.Children.Remove(part);
+        }
+
+        return parts.Count == 0 ? null : Ui.Column(0, [.. parts]);
+    }
+
     protected static Control Pulled(Control content, Func<Task> refresh)
     {
         var container = new RefreshContainer { Content = content };
