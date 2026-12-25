@@ -4,4 +4,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="DevOpsDeck.PhoneUi.MarkdownStyles">
   <StyleInclude Source="avares://DevOpsDeck.Android/Design/MarkdownTheme.axaml" />
+  <!-- MarkView asks for symbol fonts by name here, which leaves → and ✓ without a font everywhere (PhoneType). The box itself is drawn. -->
+  <Style Selector="TextBlock.markdown-task-list">
+    <Setter Property="FontFamily" Value="{DynamicResource Font.Ui}" />
+  </Style>
 </Styles>

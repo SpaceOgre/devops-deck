@@ -13,7 +13,7 @@
     <None Include="..\..\fixtures\runs-on-their-way\**" Link="fixtures\runs-on-their-way\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\other-team\**" Link="fixtures\other-team\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Android project is not in the solution: the tests read its text. -->
-    <None Include="..\..\src\DevOpsDeck.Android\**\*.cs;..\..\src\DevOpsDeck.Android\*.csproj;..\..\src\DevOpsDeck.Android\**\AndroidManifest.xml;..\..\src\DevOpsDeck.Android\App.axaml"
+    <None Include="..\..\src\DevOpsDeck.Android\**\*.cs;..\..\src\DevOpsDeck.Android\*.csproj;..\..\src\DevOpsDeck.Android\**\AndroidManifest.xml;..\..\src\DevOpsDeck.Android\App.axaml;..\..\src\DevOpsDeck.Android\MarkdownStyles.axaml"
           Exclude="..\..\src\DevOpsDeck.Android\bin\**;..\..\src\DevOpsDeck.Android\obj\**"
           Link="android\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\DevOpsDeck.Android\Resources\**\*.xml" Link="android\Resources\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
