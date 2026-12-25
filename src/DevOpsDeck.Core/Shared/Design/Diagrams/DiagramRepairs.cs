@@ -17,16 +17,19 @@ internal static class DiagramRepairs
     private const double TitleSize = 18;
 
     /// <summary>Puts all of it right.</summary>
-    public static void All(XElement drawing)
+    /// <param name="axisFormat">How a Gantt chart's text asks for the days of its axis, or null.</param>
+    public static void All(XElement drawing, string? axisFormat = null)
     {
         Labels(drawing);
         Notes(drawing);
+        Looks(drawing);
         Legend(drawing);
         States(drawing);
         People(drawing);
         Slices(drawing);
         Names(drawing);
-        Axis(drawing);
+        Ends(drawing);
+        Axis(drawing, axisFormat);
     }
 
     // The frame around the words of a line, and around a commit's tag, is as wide as they are.
@@ -95,11 +98,62 @@ internal static class DiagramRepairs
         }
     }
 
+    // The library names only a task's first state: a critical one that is done or under way needs that word too.
+    private static void Looks(XElement drawing)
+    {
+        // The library's own grey for a task without a state.
+        const string Grey = "#64748b";
+        var legend = Of(drawing, "legend").FirstOrDefault();
+        foreach (var (word, has) in (ReadOnlySpan<(string, Func<XElement, bool>)>)[("Active", GanttTask.IsActive), ("Done", GanttTask.IsDone)])
+        {
+            var first = legend?.Elements().FirstOrDefault(e => e.Name.LocalName == "rect" && e.Attribute("fill")?.Value != "none");
+            if (first is null || legend!.Elements().Any(e => e.Value == word) || !Of(drawing, "gantt-task").Any(has))
+            {
+                continue;
+            }
+
+            var text = legend.Elements().First(e => e.Name.LocalName == "text");
+            var sample = new XElement(first);
+            var x = legend.Elements().Min(e => Number(e, "x")) - (Number(text, "x") - Number(first, "x")) - DiagramPlaces.WidthOf(word, Small) - (2 * Room);
+            Set(sample, "x", x);
+            sample.SetAttributeValue("fill", Grey);
+            sample.Attribute("stroke")?.Remove();
+            sample.Attribute("stroke-width")?.Remove();
+            var named = new XElement(text) { Value = word };
+            Set(named, "x", x + (Number(text, "x") - Number(first, "x")));
+            XElement[] entry = [sample, named];
+            if (word == "Done")
+            {
+                sample.SetAttributeValue("fill", $"color-mix(in srgb, {Grey} 26%, var(--bg))");
+                sample.SetAttributeValue("stroke", $"color-mix(in srgb, {Grey} 74%, var(--fg))");
+                sample.SetAttributeValue("stroke-width", "1.25");
+            }
+            else
+            {
+                var ring = new XElement(sample);
+                Set(ring, "x", x - 3);
+                Set(ring, "y", Number(sample, "y") - 3);
+                Set(ring, "width", Number(sample, "width") + 6);
+                Set(ring, "height", Number(sample, "height") + 6);
+                Set(ring, "rx", 6);
+                Set(ring, "ry", 6);
+                ring.SetAttributeValue("fill", "none");
+                ring.SetAttributeValue("stroke", "var(--accent, var(--fg))");
+                ring.SetAttributeValue("stroke-width", "1.5");
+                entry = [sample, ring, named];
+            }
+
+            legend.AddFirst(entry);
+        }
+    }
+
     // A plan's bars have the colour of their section, and what a colour means says so: with all of them side by side.
     private static void States(XElement drawing)
     {
         const int Most = 4;
-        var bars = Of(drawing, "gantt-task").ToLookup(t => t.Attribute("data-state")?.Value, t => t.Elements().First(e => e.Name.LocalName is "rect" or "polygon"));
+        // A critical task that is done is pale: that is what "Done" says, not what "Critical" looks like.
+        var bars = Of(drawing, "gantt-task").Where(t => t.Attribute("data-state")?.Value == "done" || !GanttTask.IsDone(t))
+            .ToLookup(t => t.Attribute("data-state")?.Value, t => GanttTask.Shape(t)!);
         foreach (var text in Of(drawing, "legend").Elements().Where(e => e.Name.LocalName == "text").ToList())
         {
             var colours = bars[text.Value.ToLowerInvariant()].Select(b => b.Attribute("fill")!.Value).Distinct().Take(Most).ToList();
@@ -184,11 +238,33 @@ internal static class DiagramRepairs
         }
     }
 
-    // Writes the day at each mark of an axis that has months only. DiagramPlaces sees that the bars are at their days.
-    private static void Axis(XElement drawing)
+    // The name of a milestone near the last day runs past the plot: its frame would be drawn through the words.
+    private static void Ends(XElement drawing)
+    {
+        var names = Of(drawing, "gantt-task").Elements().Where(e => e.Name.LocalName == "text")
+            .Select(t => Number(t, "x") + DiagramPlaces.WidthOf(DiagramText.Shown(t.Value), Normal) + Room).DefaultIfEmpty(0).Max();
+        foreach (var panel in Of(drawing, "plot-panel"))
+        {
+            if (names - Number(panel, "x") > Number(panel, "width"))
+            {
+                Set(panel, "width", names - Number(panel, "x"));
+            }
+        }
+    }
+
+    // Writes the days as the text asks, and the day at each mark of an axis that has months only. DiagramPlaces sees that
+    // the bars are at their days and each mark says its own.
+    private static void Axis(XElement drawing, string? format)
     {
         var marks = Of(drawing, "gantt-axis").Elements().Where(e => e.Name.LocalName == "text").ToList();
-        if (DayScale.Of([.. Of(drawing, "gantt-task").Select(Task)]) is not { } scale || !marks.TrueForAll(m => DateTime.TryParseExact(m.Value, "MMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)))
+        List<PlacedTask> tasks = [.. Of(drawing, "gantt-task").Select(Task)];
+        if (format is not null)
+        {
+            Asked(marks, tasks, format);
+            return;
+        }
+
+        if (DayScale.Of(tasks) is not { } scale || !marks.TrueForAll(m => DateTime.TryParseExact(m.Value, "MMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)))
         {
             return;
         }
@@ -198,6 +274,40 @@ internal static class DiagramRepairs
         foreach (var (i, mark) in marks.Index())
         {
             mark.Value = isTight && i % 2 > 0 ? string.Empty : scale.DayAt(Number(mark, "x")).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+    }
+
+    // Words that would reach those before them are left out.
+    private static void Asked(List<XElement> marks, List<PlacedTask> tasks, string format)
+    {
+        var scale = DayScale.Of(tasks);
+        var right = double.NegativeInfinity;
+        foreach (var mark in marks)
+        {
+            var x = Number(mark, "x");
+            DateTime day;
+            if (scale is { } days)
+            {
+                day = days.DayAt(x);
+            }
+            else if (tasks.Count == 0 || !DateTime.TryParseExact($"{mark.Value} {tasks[0].From.Year}", "MMM d yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out day))
+            {
+                // One day alone gives no scale, and then the library's own marks say which day each is.
+                return;
+            }
+            else
+            {
+                // A mark may be in the year before or after the task.
+                day = day.AddYears((day - tasks[0].From).TotalDays > 183 ? -1 : (tasks[0].From - day).TotalDays > 183 ? 1 : 0);
+            }
+
+            var words = GanttAxis.Written(day, format);
+            var half = DiagramPlaces.WidthOf(words, Small) / 2;
+            mark.Value = x - half < right + Room ? string.Empty : words;
+            if (mark.Value.Length > 0)
+            {
+                right = x + half;
+            }
         }
     }
 

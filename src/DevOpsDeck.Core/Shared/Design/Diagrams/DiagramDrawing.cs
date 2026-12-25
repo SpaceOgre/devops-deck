@@ -137,7 +137,7 @@ internal static class DiagramDrawing
         var (width, height, shapes) = DiagramSvg.Read(drawing, colours);
         return width > MaxSide || height > MaxSide || shapes.Count > MaxShapes ? new Drawn.NotMade("It is too large to draw.")
             : shapes.Count == 0 || !source.Facts.AreIn(DiagramFacts.Of(drawing)) ? new Drawn.NotMade("The app would leave out a part of it.")
-            : !DiagramLegible.IsAll(shapes) || DiagramPlaces.Of(shapes) is not { } places ? new Drawn.NotMade("The app would draw parts of it on each other.")
+            : !DiagramLegible.IsAll(shapes) || DiagramPlaces.Of(shapes, source.AxisFormat) is not { } places ? new Drawn.NotMade("The app would draw parts of it on each other.")
             : !source.Places.AreIn(places) ? new Drawn.NotMade(Misplaced)
             : new Drawn.Made(new DiagramPicture(source.Kind, source.Title, source.Lacks, width, height, [.. shapes.Select(s => s.Shape)]) { Start = DiagramPlaces.StartOf(shapes) });
     }
@@ -154,7 +154,7 @@ internal static class DiagramDrawing
         await MermaidRenderer.RenderSvgAsync(source.Text, svg, OptionsFor(DiagramStatements.All.First(s => s.Name == source.Kind).Type, colours, deadline), cancellationToken);
         svg.Position = 0;
         var drawing = DiagramSvg.Load(svg);
-        DiagramRepairs.All(drawing);
+        DiagramRepairs.All(drawing, source.AxisFormat);
         return drawing;
     }
 

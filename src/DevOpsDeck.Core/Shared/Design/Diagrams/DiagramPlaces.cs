@@ -36,6 +36,7 @@ internal sealed class DiagramPlaces
     private readonly List<(string Title, Box Box)> _around = [];
     private readonly DiagramFacts _facts = new();
     private bool _isWrong;
+    private string? _axisFormat;
 
     // How wide each letter from the space to "~" is in Inter, weight 500, in hundredths of the size.
     private static ReadOnlySpan<byte> Widths =>
@@ -55,9 +56,10 @@ internal sealed class DiagramPlaces
     }
 
     /// <summary>What the places in a drawing mean, or null when something in it lies on something else.</summary>
-    public static DiagramFacts? Of(IReadOnlyList<PlacedShape> shapes)
+    /// <param name="axisFormat">How the text asks for the days of a Gantt chart's axis, or null.</param>
+    public static DiagramFacts? Of(IReadOnlyList<PlacedShape> shapes, string? axisFormat = null)
     {
-        var places = new DiagramPlaces(shapes);
+        var places = new DiagramPlaces(shapes) { _axisFormat = axisFormat };
         places.Overlaps();
         places.Edges();
         places.Members();
@@ -505,14 +507,19 @@ internal sealed class DiagramPlaces
         foreach (var mark in _items.Where(i => i.Kind == "words" && i.Owner.Parent is { } parent && Is(parent, "gantt-axis")))
         {
             // Without a scale, a mark that names no day may be wrong.
-            string[] said = ["yyyy-MM-dd", "MMM d"];
-            if (scale is { } days ? !said.Any(f => mark.Words == DiagramText.Drawn(days.DayAt(mark.Box.Middle.X).ToString(f, CultureInfo.InvariantCulture)))
+            if (scale is { } days ? !Says(mark.Words, days.DayAt(mark.Box.Middle.X))
                 : DateTime.TryParseExact(mark.Owner.Value, "MMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
             {
                 _facts.Add("not at its day", mark.Words);
             }
         }
     }
+
+    // The day as the text asks for it, or without that as the library or DiagramRepairs writes it.
+    private bool Says(string words, DateTime day) => _axisFormat is { } format
+        ? words == DiagramText.Drawn(GanttAxis.Written(day, format))
+        : words == DiagramText.Drawn(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+            || words == DiagramText.Drawn(day.ToString("MMM d", CultureInfo.InvariantCulture));
 
     // A bar is as long as its days, or as the narrowest there is.
     private static bool IsAtItsDays(PlacedTask task, DayScale days)

@@ -241,7 +241,7 @@ public sealed class DiagramPlacesTests
     }
 
     [Test]
-    [Arguments("gantt\naxisFormat %d/%m\nA :2026-01-05, 10d", "The line for today is not drawn. The axis is not written the way the text asks for.")]
+    [Arguments("gantt\naxisFormat %H:%M\nA :2026-01-05, 10d", "The line for today is not drawn. The axis is not written the way the text asks for.")]
     [Arguments("gantt\ntodayMarker off\ntickInterval 1week\nweekday monday\nA :2026-01-05, 10d", "The axis is not written the way the text asks for.")]
     [Arguments("gitGraph TB:\ncommit\ncommit", "It goes to the right.")]
     [Arguments("gitGraph\ncommit id: \"1\"\ncommit id: \"2\"\ncommit\ncommit", "Commits without a name have a number.")]

@@ -19,6 +19,9 @@ internal abstract class DiagramSaid
     /// <summary>What of the text is not drawn as it asks, by its name in <see cref="DiagramSource"/>, or null.</summary>
     public virtual string? NotFollowed => null;
 
+    /// <summary>How the text asks for the days of an axis, or null when it does not, or not in a way the app follows.</summary>
+    public virtual string? AxisFormat => null;
+
     /// <summary>Takes one statement; false for one that cannot stand here, or that Mermaid reads in a way the app does not draw.</summary>
     public abstract bool Takes(Match statement);
 
