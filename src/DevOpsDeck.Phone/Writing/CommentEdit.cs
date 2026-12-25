@@ -65,6 +65,7 @@ public sealed class CommentEdit
     private bool _isReading;
 
     // Ends with each read of the comment, once its text is in the box.
+    private readonly TaskCompletionSource _awaited = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private TaskCompletionSource _read = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal CommentEdit(OwnCommentText comment, TextMentions writing, CommentImages images, KeptTexts texts, KeptFor item)
@@ -141,12 +142,16 @@ public sealed class CommentEdit
 
             if (Stage is EditBeingRead)
             {
+                _awaited.TrySetResult();
                 await read.Task.WaitAsync(calledOff);
             }
         }
 
         return WhyNoImage;
     }
+
+    /// <summary>Done when an image waits for the text; for tests.</summary>
+    internal Task Awaited => _awaited.Task;
 
     /// <summary>The same as it is now.</summary>
     internal string? WhyNoImage => Stage switch
@@ -352,7 +357,7 @@ public sealed class CommentEdit
             var result = await SaveOnceAsync(upload, notStored, wasUnsure, () => wasSent = true);
             wasSent &= result.Outcome == SendOutcome.MayHaveBeenSent;
             return !wasUnsure || result.Outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile ? result
-                : result with { Text = $"{result.Text} {_earlierTry}" };
+                : result with { Text = $"{result.Text} {EarlierTry}" };
         }
         finally
         {
@@ -420,7 +425,7 @@ public sealed class CommentEdit
         {
             EditCanGo can => can,
             EditIsThere there => there,
-            EditIsBehind behind => Stop(new EditOvertaken(behind.Theirs, $"Your text is still here. {(wasUnsure ? $"This time nothing was sent. {_earlierTry}" : "Nothing was saved.")}"), _overtaken),
+            EditIsBehind behind => Stop(new EditOvertaken(behind.Theirs, $"Your text is still here. {(wasUnsure ? $"This time nothing was sent. {EarlierTry}" : "Nothing was saved.")}"), _overtaken),
             TextGone gone => Stop(new EditOver(gone.Reason), new SendResult(SendOutcome.ChangedMeanwhile, gone.Reason)),
             TextLocked locked => Stop(new EditOver(locked.Reason), new SendResult(SendOutcome.ChangedMeanwhile, locked.Reason)),
             TextNotRead unread => new EditStopped(NotRead(_comment.TroubleOf(unread))),
@@ -476,7 +481,7 @@ public sealed class CommentEdit
     private static readonly EditNote _noAnswer = new(
         "There was no clear answer", "Azure DevOps still has the old text. Yours was not sent again: it may arrive late, or Save sends it.");
 
-    private const string _earlierTry = "There was no clear answer to an earlier try, which may have arrived.";
+    private const string EarlierTry = "There was no clear answer to an earlier try, which may have arrived.";
 
     private static readonly SendResult _overtaken = new(SendOutcome.ChangedMeanwhile, "The comment was changed meanwhile.");
 }

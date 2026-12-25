@@ -669,7 +669,8 @@ public sealed class EditCommentTests
         await isAsked.Task.WaitAsync(TimeSpan.FromSeconds(30));
         var adding = page.AddImageAsync(new ImageRead(_ => new ChosenFile("one.png", SampleImages.Png()), TimeProvider.System), phone.App.Environment.MakeSmaller);
         await Assert.That(page.Images.IsAdding).IsTrue();
-        await Task.Delay(300);
+        await Task.WhenAny(page.Edit!.Awaited, adding).WaitAsync(TimeSpan.FromSeconds(30));
+        await Assert.That(adding.IsCompleted).IsFalse();
         await Assert.That(page.Text).DoesNotContain("one.png");
         await Assert.That(page.Images.All).IsEmpty();
 
