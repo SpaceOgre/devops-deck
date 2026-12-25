@@ -96,7 +96,7 @@ public static class PipelineRunFilterRules
             RunResult.Failed => RunOutcome.Failed,
             RunResult.Canceled => RunOutcome.Cancelled,
             RunResult.PartiallySucceeded => RunOutcome.PartiallySucceeded,
-            _ => null,
+            RunResult.None or RunResult.Unknown => null,
         };
     }
 
@@ -187,7 +187,7 @@ public static class PipelineRunFilterRules
         PipelineRunFilterField.RequestedBy => "Requested by",
         PipelineRunFilterField.Result => "Result",
         PipelineRunFilterField.Reason => "Reason",
-        _ => "Text",
+        PipelineRunFilterField.Text => "Text",
     };
 
     /// <summary>A result as the filter box and its chip name it: <c>failed</c>, <c>waiting for approval</c>.</summary>
@@ -198,7 +198,7 @@ public static class PipelineRunFilterRules
         RunOutcome.Cancelled => "cancelled",
         RunOutcome.PartiallySucceeded => "partially succeeded",
         RunOutcome.Running => "running",
-        _ => "waiting for approval",
+        RunOutcome.WaitingForApproval => "waiting for approval",
     };
 
     /// <summary>A reason as the filter box and its chip name it.</summary>
@@ -207,7 +207,7 @@ public static class PipelineRunFilterRules
         RunReasonKind.Manual => "manual",
         RunReasonKind.CI => "CI",
         RunReasonKind.PullRequest => "pull request",
-        _ => "schedule",
+        RunReasonKind.Schedule => "schedule",
     };
 
     /// <summary>

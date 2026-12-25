@@ -103,7 +103,7 @@ public static class PipelineListRules
     {
         PipelineQueueState.Paused => "Paused: new runs are queued but do not start until the pipeline is resumed.",
         PipelineQueueState.Disabled => "Disabled: Azure DevOps queues no run of it.",
-        _ => null,
+        PipelineQueueState.Unknown or PipelineQueueState.Enabled => null,
     };
 
     /// <summary>

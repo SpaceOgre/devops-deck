@@ -124,7 +124,7 @@ public sealed partial class PipelineRunFilterBar : ObservableObject, IDisposable
         PipelineRunFilterField.RequestedBy => _panel.Filter with { RequestedBy = null },
         PipelineRunFilterField.Result => _panel.Filter with { Result = null },
         PipelineRunFilterField.Reason => _panel.Filter with { Reason = null },
-        _ => _panel.Filter with { Text = null },
+        PipelineRunFilterField.Text => _panel.Filter with { Text = null },
     };
 
     public void Dispose()

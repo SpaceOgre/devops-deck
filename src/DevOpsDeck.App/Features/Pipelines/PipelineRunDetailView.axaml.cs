@@ -488,7 +488,7 @@ public partial class PipelineRunDetailView : UserControl
     {
         RunPaneTab.Tests => TestsScroll,
         RunPaneTab.Coverage => CoverageScroll,
-        _ => StagesScroll,
+        RunPaneTab.Stages => StagesScroll,
     };
 
     private void RestoreScroll()

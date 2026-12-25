@@ -125,9 +125,9 @@ public static partial class PipelineRunRules
                 RunResult.Succeeded => StatusKind.Succeeded,
                 RunResult.Failed => FailedStatus(run),
                 RunResult.PartiallySucceeded => StatusKind.Waiting,
-                _ => StatusKind.Neutral,
+                RunResult.None or RunResult.Canceled or RunResult.Unknown => StatusKind.Neutral,
             },
-            _ => StatusKind.Neutral,
+            RunState.Unknown => StatusKind.Neutral,
         };
     }
 
@@ -160,9 +160,9 @@ public static partial class PipelineRunRules
                 RunResult.Failed => "Failed",
                 RunResult.Canceled => "Cancelled",
                 RunResult.None => "Completed without a result",
-                _ => "Completed with a result the app does not know",
+                RunResult.Unknown => "Completed with a result the app does not know",
             },
-            _ => "A status the app does not know",
+            RunState.Unknown => "A status the app does not know",
         };
     }
 
@@ -275,7 +275,7 @@ public static partial class PipelineRunRules
             null => shown ?? FirstFailedJob(stage) ?? string.Empty,
             { Outcome: StageCheckOutcome.ApprovalRejected } => "Rejected",
             { Outcome: StageCheckOutcome.ApprovalTimedOut } => "Timed out",
-            _ => "Check failed",
+            { Outcome: StageCheckOutcome.CheckFailed } => "Check failed",
         };
     }
 

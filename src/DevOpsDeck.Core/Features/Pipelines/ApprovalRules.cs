@@ -127,7 +127,7 @@ public static class ApprovalRules
             ApprovalReadState.Failed when approval.TargetsNotRead => "What runs now where it deploys could not be read, so it could not be compared and cannot be answered here now. It is tried again within a minute, or open it in the browser.",
             ApprovalReadState.Reading when approval.TargetsNotRead => "What runs now where it deploys is still being read.",
             ApprovalReadState.Failed => "Its run and stage could not be read, so it cannot be answered here now. It is tried again within a minute, or open it in the browser.",
-            _ => "Its run and stage are still being read.",
+            ApprovalReadState.Reading => "Its run and stage are still being read.",
         };
     }
 
@@ -281,7 +281,7 @@ public static class ApprovalRules
                 NewerRunProgress.Deployed => 0,
                 NewerRunProgress.Running => 1,
                 NewerRunProgress.Waiting => 2,
-                _ => 3,
+                NewerRunProgress.Ran or NewerRunProgress.Queued or null => 3,
             })
             .ThenByDescending(x => x.Run.QueuedAt)
             .ThenByDescending(x => x.Run.Id)
@@ -361,7 +361,7 @@ public static class ApprovalRules
             ApproverStatus.TimedOut => "It timed out.",
             ApproverStatus.Canceled => "It was cancelled.",
             ApproverStatus.Skipped => "It was skipped.",
-            _ => "It is no longer pending.",
+            ApproverStatus.Unknown => "It is no longer pending.",
         };
     }
 
@@ -394,7 +394,7 @@ public static class ApprovalRules
                 $"A run queued later, {newer.Name}, has already deployed to {approval.Resource ?? stage}. Approving this one may deploy older code over it.",
             NewerRunProgress.Queued =>
                 $"A run queued later, {newer.Name}, is on its way to {stage}: it has not reached it yet. Approving this one may deploy older code until it does.",
-            _ =>
+            NewerRunProgress.Ran =>
                 $"A run queued later, {newer.Name}, has already run {stage} ({newer.StageResult}). Approving this one may deploy older code than it did.",
         };
     }
@@ -446,7 +446,9 @@ public static class ApprovalRules
         { State: StageState.Running } => NewerRunProgress.Running,
         { State: StageState.Completed, Result: StageResult.Succeeded or StageResult.SucceededWithIssues } => NewerRunProgress.Deployed,
         { State: StageState.Completed, Result: StageResult.Failed, StoppedBy: null, CheckUnread: false } => NewerRunProgress.Ran,
-        _ => null,
+        // Not reached, or ended in a way that says nothing of what it deployed.
+        { State: StageState.Unknown or StageState.Pending }
+            or { State: StageState.Completed, Result: StageResult.None or StageResult.Failed or StageResult.Canceled or StageResult.Skipped or StageResult.Abandoned or StageResult.Unknown } => null,
     };
 
     private static bool Same(StageSnapshot stage, string? refName, string? name) =>

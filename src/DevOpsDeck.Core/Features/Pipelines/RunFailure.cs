@@ -39,7 +39,7 @@ public sealed partial record RunFailure(string Job, string? Step, string? Error)
         {
             StageCheckOutcome.ApprovalRejected => stage is null ? "Rejected" : $"{stage} rejected",
             StageCheckOutcome.ApprovalTimedOut => stage is null ? "Approval timed out" : $"{stage}: approval timed out",
-            _ => stage is null ? "Check failed" : $"{stage}: check failed",
+            StageCheckOutcome.CheckFailed => stage is null ? "Check failed" : $"{stage}: check failed",
         };
     }
 

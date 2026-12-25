@@ -44,7 +44,7 @@ public sealed record ApprovalTargetRow(string? Name, string Now, string NowNote,
                 ApprovalChange.Older => $"Older than what runs now: it goes back to {comes}.",
                 ApprovalChange.Same => "The same version runs now.",
                 ApprovalChange.Unknown => "It could not be compared with what runs now: it may be older.",
-                _ => null,
+                ApprovalChange.Newer => null,
             },
             target.Change is ApprovalChange.Older or ApprovalChange.Unknown);
     }

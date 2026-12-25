@@ -27,9 +27,8 @@ public static partial class PipelineRunRules
     public static StatusKind Status(StageSnapshot stage)
     {
         ArgumentNullException.ThrowIfNull(stage);
-        return stage.State switch
+        return stage.AwaitingApproval ? StatusKind.Waiting : stage.State switch
         {
-            _ when stage.AwaitingApproval => StatusKind.Waiting,
             StageState.Running => StatusKind.Running,
             StageState.Pending => StatusKind.Waiting,
             StageState.Completed => stage.Result switch
@@ -39,12 +38,12 @@ public static partial class PipelineRunRules
                 {
                     null => StatusKind.Failed,
                     { Outcome: StageCheckOutcome.ApprovalRejected } => StatusKind.Neutral,
-                    _ => StatusKind.Waiting,
+                    { Outcome: StageCheckOutcome.ApprovalTimedOut or StageCheckOutcome.CheckFailed } => StatusKind.Waiting,
                 },
                 StageResult.SucceededWithIssues => StatusKind.Waiting,
-                _ => StatusKind.Neutral,
+                StageResult.None or StageResult.Canceled or StageResult.Skipped or StageResult.Abandoned or StageResult.Unknown => StatusKind.Neutral,
             },
-            _ => StatusKind.Neutral,
+            StageState.Unknown => StatusKind.Neutral,
         };
     }
 
@@ -52,9 +51,8 @@ public static partial class PipelineRunRules
     public static string StateText(StageSnapshot stage)
     {
         ArgumentNullException.ThrowIfNull(stage);
-        return stage.State switch
+        return stage.AwaitingApproval ? "waiting for approval" : stage.State switch
         {
-            _ when stage.AwaitingApproval => "waiting for approval",
             StageState.Pending => "not started",
             StageState.Running => "running",
             StageState.Completed => stage.Result switch
@@ -66,15 +64,15 @@ public static partial class PipelineRunRules
                     null => "failed",
                     { Outcome: StageCheckOutcome.ApprovalRejected } => "rejected",
                     { Outcome: StageCheckOutcome.ApprovalTimedOut } => "approval timed out",
-                    { CheckName: var name } => $"check failed: {name}",
+                    { Outcome: StageCheckOutcome.CheckFailed, CheckName: var name } => $"check failed: {name}",
                 },
                 StageResult.Canceled => "cancelled",
                 StageResult.Skipped => "skipped",
                 StageResult.Abandoned => "abandoned",
                 StageResult.None => "completed",
-                _ => "completed with a result the app does not know",
+                StageResult.Unknown => "completed with a result the app does not know",
             },
-            _ => "a state the app does not know",
+            StageState.Unknown => "a state the app does not know",
         };
     }
 
@@ -228,7 +226,7 @@ public static partial class PipelineRunRules
             StageUnexplainedReason.ApprovalStatus => $"No job failed. Its approval's status is '{unexplained.Detail}', which the app does not read as rejected or timed out.",
             StageUnexplainedReason.CheckResult => $"No job failed. Its check '{unexplained.CheckName}' ended as '{unexplained.Detail}'.",
             StageUnexplainedReason.ChecksPassed => "No job failed, and none of its checks in the run's timeline failed.",
-            _ => "No job failed and no check was found in the run's timeline.",
+            StageUnexplainedReason.NoCheckFound => "No job failed and no check was found in the run's timeline.",
         };
     }
 
@@ -315,7 +313,7 @@ public static partial class PipelineRunRules
             StageCheckOutcome.ApprovalRejected =>
                 $"Rejected by {check.DecidedBy ?? "an approver"}{at}{(check.Comment is { } comment ? $": {comment}" : string.Empty)}",
             StageCheckOutcome.ApprovalTimedOut => $"Approval timed out{at}: nobody approved it in time.",
-            _ => $"Check failed: {check.CheckName}{at}",
+            StageCheckOutcome.CheckFailed => $"Check failed: {check.CheckName}{at}",
         };
     }
 

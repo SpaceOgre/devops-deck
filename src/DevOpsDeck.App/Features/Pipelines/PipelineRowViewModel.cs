@@ -126,7 +126,7 @@ public sealed partial class PipelineRowViewModel(int id) : FetchedRow
         {
             PipelineQueueState.Paused => ("Paused", BadgeTone.Waiting),
             PipelineQueueState.Disabled => ("Disabled", BadgeTone.Neutral),
-            _ => (string.Empty, BadgeTone.Neutral),
+            PipelineQueueState.Unknown or PipelineQueueState.Enabled => (string.Empty, BadgeTone.Neutral),
         };
         ToolTip = PipelineListRules.ToolTip(pipeline);
         OnPropertyChanged(nameof(HasActive));
