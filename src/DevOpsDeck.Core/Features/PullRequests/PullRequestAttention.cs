@@ -85,7 +85,7 @@ public sealed record PullRequestAttention(StatusKind Status, IReadOnlyList<strin
         BadgeTone.Failed => StatusKind.Failed,
         BadgeTone.Running => StatusKind.Running,
         BadgeTone.Waiting => StatusKind.Waiting,
-        _ => StatusKind.Neutral,
+        BadgeTone.Neutral or BadgeTone.Orange or BadgeTone.Green or BadgeTone.Teal or BadgeTone.Slate or BadgeTone.Draft => StatusKind.Neutral,
     };
 
     private static void Add(List<(StatusKind, string)> lines, (StatusKind, string)? line)
@@ -102,7 +102,7 @@ public sealed record PullRequestAttention(StatusKind Status, IReadOnlyList<strin
         { State: PullRequestState.Abandoned } => (StatusKind.Neutral, "Abandoned" + On(pr.ClosedAt)),
         { IsDraft: true, CreatedByMe: true } => (StatusKind.Neutral, "Your draft, not published yet"),
         { IsDraft: true } => (StatusKind.Neutral, $"A draft that {pr.Author} has not published yet"),
-        _ => null,
+        { State: PullRequestState.Active } => null,
     };
 
     private static string On(DateTimeOffset? at) =>

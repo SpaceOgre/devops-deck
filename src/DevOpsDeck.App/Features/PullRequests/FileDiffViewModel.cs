@@ -695,7 +695,7 @@ public sealed partial class FileDiffViewModel : ObservableObject, IPaneLinks, ID
     {
         FileViewedState.Viewed => "Viewed: mark the file as not viewed (Shift+V)",
         FileViewedState.ChangedSinceViewed => "Changed since you marked it viewed: mark it viewed again (Shift+V)",
-        _ => "Mark the file as viewed (Shift+V)",
+        FileViewedState.NotViewed => "Mark the file as viewed (Shift+V)",
     };
 
     /// <summary>The file tree's column beside the diff (the pane lays it out): the header's toggle shows its state and why.</summary>
@@ -896,9 +896,9 @@ public sealed partial class FileDiffViewModel : ObservableObject, IPaneLinks, ID
         {
             shown = side switch
             {
-                DiffSide.Left when r.HasOld => DiffSide.Left,
-                DiffSide.Right when r.HasNew => DiffSide.Right,
-                _ => r.HasNew ? DiffSide.Right : r.HasOld ? DiffSide.Left : side,
+                DiffSide.Left => r.HasOld ? DiffSide.Left : r.HasNew ? DiffSide.Right : side,
+                DiffSide.Right => r.HasNew ? DiffSide.Right : r.HasOld ? DiffSide.Left : side,
+                null => r.HasNew ? DiffSide.Right : r.HasOld ? DiffSide.Left : null,
             };
         }
 

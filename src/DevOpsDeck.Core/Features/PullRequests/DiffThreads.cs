@@ -133,7 +133,7 @@ public static class DiffThreads
             DiffThreadPlace.Earlier => linesUnknown && thread.Anchor is not null
                 ? "Its line shows once the new changes are read"
                 : EarlierText(thread, file, latestIteration),
-            _ => LineText(thread, latestIteration),
+            DiffThreadPlace.Line => LineText(thread, latestIteration),
         };
     }
 

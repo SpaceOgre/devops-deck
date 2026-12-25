@@ -33,7 +33,7 @@ public sealed record DraftPlace(DraftLineState State, DiffThreadAnchor Anchor)
             {
                 DraftLineState.Known => lines + side,
                 DraftLineState.Changed => $"{lines}{side} in an earlier version",
-                _ => $"{lines}{side} as of iteration {Number(Anchor.SecondIteration)}",
+                DraftLineState.AsWritten => $"{lines}{side} as of iteration {Number(Anchor.SecondIteration)}",
             };
         }
     }
@@ -237,6 +237,7 @@ public static partial class DraftRules
         {
             CommentDraftKind.Reply => threads.Where(t => t.Id == send.ThreadId).SelectMany(t => t.Comments.Select(c => new Candidate(t, c))),
             CommentDraftKind.Line => threads.Where(t => IsOnFile(t, draft.Lines?.FilePath) && IsItsLine(draft, send, t) != false).SelectMany(t => t.Comments.Take(1).Select(c => new Candidate(t, c))),
+            // The kind comes from the drafts file, which may hold a number that names none: the arm for the rest stays.
             _ => threads.Where(t => t.FilePath is null).SelectMany(t => t.Comments.Take(1).Select(c => new Candidate(t, c))),
         };
         return [.. places.Where(p => Guid.TryParse(p.Comment.AuthorId, out var author) && author == me

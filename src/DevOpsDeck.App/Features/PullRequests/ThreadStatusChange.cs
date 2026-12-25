@@ -49,7 +49,7 @@ internal static class ThreadStatusChange
         {
             ThreadStatus.Fixed => $"Resolved {thread.Name} (!{pr.Id}).",
             ThreadStatus.Active => $"Reactivated {thread.Name} (!{pr.Id}).",
-            _ => $"Set {thread.Name} (!{pr.Id}) back to {PullRequestRules.DescribeStatus(to)}.",
+            ThreadStatus.Unknown or ThreadStatus.Pending or ThreadStatus.WontFix or ThreadStatus.Closed or ThreadStatus.ByDesign => $"Set {thread.Name} (!{pr.Id}) back to {PullRequestRules.DescribeStatus(to)}.",
         };
 
         if (from == ThreadStatus.Unknown)
@@ -109,6 +109,6 @@ internal static class ThreadStatusChange
         ThreadStatus.WontFix => CommentThreadStatus.WontFix,
         ThreadStatus.Closed => CommentThreadStatus.Closed,
         ThreadStatus.ByDesign => CommentThreadStatus.ByDesign,
-        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "A thread is never set to no status."),
+        ThreadStatus.Unknown => throw new ArgumentOutOfRangeException(nameof(status), status, "A thread is never set to no status."),
     };
 }

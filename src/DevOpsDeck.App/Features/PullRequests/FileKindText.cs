@@ -10,7 +10,7 @@ internal static class FileKindText
         FileChangeKind.Added => "Added",
         FileChangeKind.Deleted => "Deleted",
         FileChangeKind.Renamed => "Renamed",
-        _ => "Edited",
+        FileChangeKind.Edited or null => "Edited",
     };
 
     public static string Letter(FileChangeKind? kind) => kind switch
@@ -18,7 +18,7 @@ internal static class FileKindText
         FileChangeKind.Added => "A",
         FileChangeKind.Deleted => "D",
         FileChangeKind.Renamed => "R",
-        _ => "M",
+        FileChangeKind.Edited or null => "M",
     };
 
     public static BadgeTone Tone(FileChangeKind? kind) => kind switch
@@ -26,7 +26,7 @@ internal static class FileKindText
         FileChangeKind.Added => BadgeTone.Succeeded,
         FileChangeKind.Deleted => BadgeTone.Failed,
         FileChangeKind.Renamed => BadgeTone.Waiting,
-        _ => BadgeTone.Running,
+        FileChangeKind.Edited or null => BadgeTone.Running,
     };
 
     /// <summary><c>Renamed: src/New.cs (was src/Old.cs)</c>.</summary>

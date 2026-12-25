@@ -61,9 +61,8 @@ public sealed class PullRequestMentions : IMarkdownMentions
 
     public MarkdownMention? Find(MentionKind kind, int id) => kind switch
     {
-        MentionKind.WorkItem when _workItems.TryGetValue(id, out var item) => ToMention(item),
-        MentionKind.PullRequest when _pullRequests.TryGetValue(id, out var pr) => ToMention(pr),
-        _ => null,
+        MentionKind.WorkItem => _workItems.TryGetValue(id, out var item) ? ToMention(item) : null,
+        MentionKind.PullRequest => _pullRequests.TryGetValue(id, out var pr) ? ToMention(pr) : null,
     };
 
     /// <summary>The work item behind a work item mention, or null.</summary>

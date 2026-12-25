@@ -371,6 +371,6 @@ public static class PullRequestActions
         PullRequestVote.ApproveWithSuggestions => ApproveWithSuggestions,
         PullRequestVote.WaitForAuthor => WaitForAuthor,
         PullRequestVote.Reject => Reject,
-        _ => ResetVote,
+        PullRequestVote.Reset => ResetVote,
     };
 }
