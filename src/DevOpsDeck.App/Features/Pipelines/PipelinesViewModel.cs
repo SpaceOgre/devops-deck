@@ -302,14 +302,12 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     public ProjectSwitch? Projects => Panes.Projects;
 
     /// <summary>What the keys act on: the selected run (<c>web Deploy 20261214.1</c>), pipeline or variable group, or null.</summary>
-#pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public string? SubjectName => SelectedView.View switch
     {
         PipelinesPageView.Pipelines => PipelineList.Detail.Selected?.SubjectName,
         PipelinesPageView.Library => Library.Detail.Selected?.SubjectName,
         PipelinesPageView.Runs => Panel.Detail.Selected?.Name,
     };
-#pragma warning restore CS8524
 
     /// <summary>The selected run, for the side pane's selection tab in a narrow window (a pipeline or a variable group is not an item: none).</summary>
     public IPaneSubject? Subject => IsRunsView ? Panel.Detail.Selected : null;
@@ -327,24 +325,20 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     }
 
     /// <summary>The selection's detail pane, whose commands the palette lists.</summary>
-#pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public object? SubjectContent => SelectedView.View switch
     {
         PipelinesPageView.Pipelines => PipelineList.Detail.HasSelection ? PipelineList.Detail : null,
         PipelinesPageView.Library => Library.Detail.HasSelection ? Library.Detail : null,
         PipelinesPageView.Runs => Panel.Detail.Selected is null ? null : Panel.Detail,
     };
-#pragma warning restore CS8524
 
     /// <summary>The pane's links: the run's jobs or the open job's steps, the pipeline's recent runs, or the group's variables.</summary>
-#pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public IPaneLinks? Links => SelectedView.View switch
     {
         PipelinesPageView.Pipelines => PipelineList.Detail.HasSelection ? PipelineList.Detail.Links : null,
         PipelinesPageView.Library => Library.Detail.HasSelection ? Library.Detail.Links : null,
         PipelinesPageView.Runs => Panel.Detail.HasSelection ? Panel.Detail.Links : null,
     };
-#pragma warning restore CS8524
 
     /// <summary>The list pane's saved width, shared with the other pages that have one.</summary>
     public ListPaneWidth ListPane { get; }
@@ -352,14 +346,12 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     PipelineRunPanel? IPipelineRunPage.PipelineRuns => null;
 
     /// <summary>Moves the selection by <paramref name="delta"/> rows across the groups; returns the new row.</summary>
-#pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public object? MoveSelection(int delta) => SelectedView.View switch
     {
         PipelinesPageView.Pipelines => Catalog.Move(delta),
         PipelinesPageView.Library => VariableGroups.Move(delta),
         PipelinesPageView.Runs => AllRuns is { } all ? all.Groups.Move(delta) : Panel.MoveSelection(delta),
     };
-#pragma warning restore CS8524
 
     /// <inheritdoc />
     public bool Lists(ItemRef item) => IsRunsView && With(item) is not null;
@@ -412,14 +404,12 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         }
     }
 
-#pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public Task WhenLoadedAsync() => SelectedView.View switch
     {
         PipelinesPageView.Pipelines => Catalog.Panels.WhenLoadedAsync(),
         PipelinesPageView.Library => VariableGroups.Panels.WhenLoadedAsync(),
         PipelinesPageView.Runs => _runs.WhenLoadedAsync(),
     };
-#pragma warning restore CS8524
 
     public bool StartAction(string name)
     {
