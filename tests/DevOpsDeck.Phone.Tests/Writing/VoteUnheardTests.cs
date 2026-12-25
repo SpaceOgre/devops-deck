@@ -108,7 +108,8 @@ public sealed class VoteUnheardTests
             reading.TrySetResult();
             await read.Task;
             throw new HttpRequestException("gone");
-        });
+        }
+        );
         var sending = Votes(phone).ConfirmAsync(Votes(phone).Asking!, _ => Task.FromResult(true));
         await reading.Task;
         await AnewAsync(phone, isRestart: false);
