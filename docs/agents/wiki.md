@@ -149,6 +149,13 @@ which its page also has in More.
 take `_disk`. Pictures are read back after the editor opens. What is typed meanwhile is kept with all their names, and one that cannot
 be read stays the text's: it is tried again the next time, and the text is not moved without it.
 
+**A letter stays quick in a long page.** Avalonia's box shapes its whole text again for each letter. The `LongTextBox` theme has two steps
+against that. (1) Selected text keeps its own colour, on `Diff.Selection`: a colour of its own would shape everything again
+when the caret moves. (2) `LongTextPresenter` keeps the shaped lines above the changed one, with Avalonia's `TextRunCache`, a
+preview API. **Look at it at each Avalonia upgrade**: `LongTextPresenterTests` compares every line, the caret and clicks with
+Avalonia's own presenter. When it breaks, write `TextPresenter` in the theme and delete the class: step 1 stands without it.
+A character being composed is laid out by Avalonia's own.
+
 **Compare both** says that "Keep theirs" deletes my lines without Undo, and offers "Copy my text".
 
 `Close` ends the editor before its box goes away: a box taken away may still say that its text is empty. A closed
