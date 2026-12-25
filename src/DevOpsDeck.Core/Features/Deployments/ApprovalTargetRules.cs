@@ -44,7 +44,9 @@ public static class ApprovalTargetRules
     }
 
     /// <summary>What the approval's stage deploys, a target each: what runs there now and what comes.</summary>
-    public static IReadOnlyList<ApprovalTarget> TargetsOf(Guid approvalId, IReadOnlyList<TargetDeployments> targets, ConnectionProfile profile)
+    /// <param name="list">What the targets were worked out from; with it each also says when the profile does not allow what comes.</param>
+    public static IReadOnlyList<ApprovalTarget> TargetsOf(
+        Guid approvalId, IReadOnlyList<TargetDeployments> targets, ConnectionProfile profile, DeploymentList? list = null)
     {
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(profile);
@@ -52,8 +54,16 @@ public static class ApprovalTargetRules
         [
             .. targets
                 .Where(t => t.Deployments.Any(d => d.WaitsFor(approvalId)))
-                .Select(t => Target(t, t.Deployments.First(d => d.WaitsFor(approvalId)), profile)),
+                .Select(t => Target(t, t.Deployments.First(d => d.WaitsFor(approvalId)), profile, list)),
         ];
+    }
+
+    /// <summary><paramref name="shown"/> with what runs there by a later read, for an approval that no target waits for any more.</summary>
+    public static ApprovalTarget WithNow(ApprovalTarget shown, TargetDeployments target)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        ArgumentNullException.ThrowIfNull(target);
+        return shown with { Now = Version(target.Current), LastKnown = Version(target.LastKnown) };
     }
 
     /// <summary>
@@ -83,10 +93,14 @@ public static class ApprovalTargetRules
     private static bool IsWaitedFor(IReadOnlyList<TargetDeployments> targets, Guid approvalId) =>
         targets.Any(t => t.Deployments.Any(d => d.WaitsFor(approvalId)));
 
-    private static ApprovalTarget Target(TargetDeployments target, Deployment waiting, ConnectionProfile profile) => new(target.Target.App, target.Target.Environment)
+    private static ApprovalVersion? Version(Deployment? deployed) =>
+        deployed is null ? null : new ApprovalVersion(deployed.Label, deployed.Version is not null, deployed.Time);
+
+    private static ApprovalTarget Target(TargetDeployments target, Deployment waiting, ConnectionProfile profile, DeploymentList? list) => new(target.Target.App, target.Target.Environment)
     {
-        Now = target.Current is { } now ? new ApprovalVersion(now.Label, now.Version is not null, now.Time) : null,
-        LastKnown = target.LastKnown is { } last ? new ApprovalVersion(last.Label, last.Version is not null, last.Time) : null,
+        Now = Version(target.Current),
+        LastKnown = Version(target.LastKnown),
+        NotAllowed = list?.Runs.FirstOrDefault(r => r.Id == waiting.RunId) is { } run ? DeployGuards.NotAllowed(run, target.Target, list, profile) : null,
         Comes = new ApprovalVersion(waiting.Label, waiting.Version is not null),
         Change = DeployGuards.ChangeOf(waiting, target),
         PartsNote = waiting.PartsNote,

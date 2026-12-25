@@ -63,14 +63,17 @@ internal sealed class AnswerSheets
 
         var isOnTop = _app.Navigation.Top is ApprovalScreen { Id: var id } && id == question.Page.Id;
         var stage = question.Approval.StageOf;
+#pragma warning disable CS8524 // A new way to end is to be named here; a number without a name is none.
         var words = result.Outcome switch
         {
             SendOutcome.Sent => question.Approves ? $"Approved {stage}." : $"Rejected {stage}.",
             SendOutcome.MayHaveBeenSent => $"Your answer to {stage} may have been sent: the app did not hear from Azure DevOps. Look at it before you answer again.",
             SendOutcome.Refused when isOnTop => null,
             SendOutcome.Refused => $"Azure DevOps refused your answer to {stage}: the token may not answer approvals, or you may not.",
-            _ => isOnTop ? null : $"{stage} was not answered. {result.Text}",
+            SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.TokenRefused =>
+                isOnTop ? null : $"{stage} was not answered. {result.Text}",
         };
+#pragma warning restore CS8524
         if (words is not null)
         {
             _app.Say(words, result.Outcome == SendOutcome.MayHaveBeenSent ? () => session.Answers.Said(question.Page.Id) : null);

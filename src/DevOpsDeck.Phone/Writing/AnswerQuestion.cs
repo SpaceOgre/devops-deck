@@ -18,7 +18,7 @@ public sealed class AnswerQuestion
     {
         (Page, Approval, Approves) = (page, approval, approves);
         (Name, NameOf) = approves ? NameFor(approval, profile) : (null, string.Empty);
-        Warnings = approves ? ApprovalWords.Warnings(approval, Name) : [];
+        Warnings = approves ? ApprovalWords.Warnings(approval, Name, profile) : [];
         Replaces = approves ? ApprovalWords.Replaces(approval) : [];
         Words = approves ? ApprovalAnswerRules.Approve(approval) : ApprovalAnswerRules.Reject(approval);
         _told = new Told(approval.RunId, approval.StageRefName, approval.CheckSuiteId, approval.Resource, Title, Words, Name, ApprovalWords.Title(approval), ApprovalWords.Deploys(approval), approval.Instructions);

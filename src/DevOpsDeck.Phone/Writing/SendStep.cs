@@ -49,6 +49,12 @@ internal sealed record StateAnswer(SendResult Result, int Rev = 0, string? State
 /// <param name="Updated">The approval as Azure DevOps answered with it; null when it did not say it, or did not take it.</param>
 internal sealed record ApprovalSent(SendResult Result, Approval? Updated = null);
 
+/// <summary>Another write is on its way, so nothing was begun.</summary>
+internal sealed record SendIsBusy;
+
+/// <summary>What came of trying to send the answer to an approval.</summary>
+internal union ApprovalAnswered(ApprovalSent, SendIsBusy);
+
 /// <summary>
 /// The one place that sends a write, for a tap and for nothing else. It allows exactly the request it is about to send
 /// (<see cref="WritePermit"/>), sends it once, one at a time, and never again by itself: its transport has no retries. What the
@@ -117,14 +123,14 @@ internal sealed class SendStep
     }
 
     /// <summary>
-    /// The answer to one approval; null when another write is on its way. It goes only with <paramref name="permission"/>, which the
+    /// The answer to one approval. It goes only with <paramref name="permission"/>, which the
     /// person gave for exactly this approval and answer, and which this uses up.
     /// </summary>
-    internal async Task<ApprovalSent?> AnswerApprovalAsync(AnswerPermission permission, Guid id, ApprovalStatus status, string? comment)
+    internal async Task<ApprovalAnswered> AnswerApprovalAsync(AnswerPermission permission, Guid id, ApprovalStatus status, string? comment)
     {
         if (IsBusy)
         {
-            return null;
+            return new SendIsBusy();
         }
 
         if (!permission.TryUse(id, status))
@@ -141,7 +147,7 @@ internal sealed class SendStep
             async () => updated = (await _approvals.UpdateAsync(_project, body)).FirstOrDefault(a => a.Id == id),
             "Nothing was answered.",
             AnswerResultOf);
-        return result is null ? null : new ApprovalSent(result, updated);
+        return result is null ? new SendIsBusy() : new ApprovalSent(result, updated);
     }
 
     private static byte[] Json<T>(T body, JsonTypeInfo<T> type) => JsonSerializer.SerializeToUtf8Bytes(body, type);

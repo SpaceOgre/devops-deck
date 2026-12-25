@@ -114,7 +114,11 @@ second version of one here. One for others stays in the browser, as does everyth
 - **Two buttons, or none** (`ApprovalPage.HasButtons`): only when it is mine, pending and not answered. They are on only when all of it is from a successful
   read of this visit (`ApprovalPage.WhyNotRead`): the approval, its run, stage and resource, the later run, and with a profile what each target runs. The approval is
   read first and the targets after it. Stricter than the desktop: a list of deployments with a part missing (`DeploymentList.IsPartial`), or a run whose stages
-  were not read and that may have deployed there (`TargetsNow.StateOf`), turns both off. The reason is said, with "Open in browser".
+  were not read and that may have deployed there (`TargetsNow.StateOf`), turns both off. The reason is said, with "Open in browser". Read means begun after the approval's read was (`Load.Begun`), not ended after it.
+- **What runs there is told only from such a read** (`ApprovalWords.KnowsTargets`): until then, and after a failure, no card, no warning about a target and nothing of what is new.
+- **Opening it again asks nothing that is not due** (`ApprovalPage.IsDue`): the deployments are many requests, so a refusal or a wait holds there as anywhere. Pulling down asks.
+- **How it ended is said before what I answered** (`ApprovalWords.State`). A later run is said to everyone, also who cannot answer. A warning's title says its own kind: older, not compared (on any environment), not allowed by the profile, or not known.
+- **Refused work items** leave the commits of what is new, and it says that the items are left out.
 - **The question** (`AnswerQuestion`, `ApprovalAskSheet`) says what the answer does, what runs there and what comes, and every warning of the page. The name to type is
   `ApprovalAnswerRules`': the environment's for an older or not comparable version on production, the stage's when no target covers it. One question at a time.
 - **Who it is** (`Fingerprint`): Android's own prompt with a strong fingerprint or face, or the screen lock, right before each answer, whatever the app's own lock is set to. It

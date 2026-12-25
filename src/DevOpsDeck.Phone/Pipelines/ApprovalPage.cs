@@ -2,6 +2,7 @@ using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.Phone.Team;
@@ -38,7 +39,7 @@ public sealed class ApprovalPage
     private readonly ReadTurn _turn;
     private TeamPages? _team;
     private LoadApprovalContents? _contents;
-    private DateTimeOffset? _begun;
+    private long _begun;
     private bool _isReading;
     private IReadOnlyList<ApprovalTarget> _targets = [];
     private bool _isClosed;
@@ -66,13 +67,22 @@ public sealed class ApprovalPage
     /// <summary>What is new in what comes: one for each two versions.</summary>
     public Load<IReadOnlyList<ApprovalContents>> News { get; }
 
+    /// <summary>Whether <see cref="News"/> is of what is known to run now: not while that is being read, nor when it could not be.</summary>
+    public bool ShowsNews => Shown is { } approval && ApprovalWords.KnowsTargets(approval);
+
     /// <summary>Answering it.</summary>
     public ApprovalAnswers Answers { get; }
 
     /// <summary>The approval with what its targets say and what I answered; null until it is read.</summary>
     public ApprovalSnapshot? Shown => Read.Value is not { } read ? null
         : _answered.Apply(ApprovalRules.WithTargets(read, TargetsFor(read))) is var now && now is { Targets.Count: 0, Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) }
-            ? now with { Targets = _targets } : now;
+            ? now with { Targets = TargetsOnceOver(now) } : now;
+
+    /// <summary>How it stands, in a line: how it ended before what I answered.</summary>
+    public string State => ApprovalWords.State(Shown);
+
+    /// <summary>The mark of <see cref="State"/>.</summary>
+    public StatusKind Status => ApprovalWords.Status(Shown);
 
     /// <summary><c>orders-api to Prod</c>; before it is read as My work names it.</summary>
     public string Title => Shown is { } approval ? ApprovalWords.Title(approval) : Row?.Title ?? "Approval";
@@ -80,8 +90,14 @@ public sealed class ApprovalPage
     public IReadOnlyList<ApprovalChangeCard> Cards => Shown is { } approval ? ApprovalWords.Cards(approval) : [];
 
     /// <summary>What there is to know before it is approved; none once it is answered.</summary>
-    public IReadOnlyList<ApprovalWarning> Warnings =>
-        Shown is { } approval && IsForMe(approval) ? new AnswerQuestion(this, approval, approves: true, Connection.Profile).Warnings : [];
+    public IReadOnlyList<ApprovalWarning> Warnings => Shown switch
+    {
+        { } mine when IsForMe(mine) => new AnswerQuestion(this, mine, approves: true, Connection.Profile).Warnings,
+
+        // Whoever answers it, a run that came after it is worth to know.
+        { Status: ApproverStatus.Pending, Answer: null, MyAnswer: null } other => ApprovalWords.Newer(other),
+        _ => [],
+    };
 
     /// <summary>How many must approve, or have; null once it ended without being approved.</summary>
     public string? Approvals => Shown is { Status: ApproverStatus.Pending or ApproverStatus.NotYet or ApproverStatus.Approved } approval ? ApprovalWords.Approvals(approval) : null;
@@ -105,15 +121,17 @@ public sealed class ApprovalPage
     internal string? WhyNotRead => Shown is not { } approval || _isReading || Read.IsReading ? "It is being read."
         : Read.Trouble is { } trouble ? $"It could not be read again. {trouble.Text} Pull down to try again."
         : Read.IsDue ? "It was read a while ago. It is read again before you can answer."
+#pragma warning disable CS8524 // A new state of a read is to be named here; a number without a name is none.
         : approval.Details switch
         {
             ApprovalReadState.Read => null,
             ApprovalReadState.Reading => "What runs now where it deploys is being read.",
             ApprovalReadState.Failed when approval.TargetsRefused => ApprovalRules.NotReadReason(approval),
             ApprovalReadState.Failed when approval.TargetsNotRead =>
-                "What runs now where it deploys could not be read, so the app does not know what this would replace. Pull down to try again.",
-            _ => "Its run and stage could not be read in full. Pull down to try again.",
+                $"What runs now where it deploys could not be read, so the app does not know what this would replace. {(Deployments?.Runs.Trouble is { Kind: TroubleKind.AskedToWait } wait ? wait.Text : "Pull down to try again.")}",
+            ApprovalReadState.Failed => "Its run and stage could not be read in full. Pull down to try again.",
         };
+#pragma warning restore CS8524
 
     internal ActiveConnection Connection => _team?.Connection ?? _others;
 
@@ -121,15 +139,16 @@ public sealed class ApprovalPage
 
     private DeploymentsPage? Deployments => _team?.Deployments;
 
-    // Null when the profile has no targets. Read only when that was begun after the approval was.
+    // Null when the profile has no targets. Read only when that was begun after the read of the approval was: one that ends after it
+    // may be from before. Being read only while something is: else nothing would ever say more.
     private TargetsNow? TargetsFor(ApprovalSnapshot approval) => Deployments is not { } page ? null
         : new TargetsNow(page.Targets, page.Runs.Value?.List, Connection.Profile,
             page.Runs switch
             {
                 { IsReading: true } => ApprovalReadState.Reading,
-                { Trouble: not null } => ApprovalReadState.Failed,
-                { IsStored: false, IsOutdated: false, Value.List: { } list, ReadAt: { } at } when at >= _begun => TargetsNow.StateOf(approval, page.Targets, list),
-                _ => ApprovalReadState.Reading,
+                _ when _isReading => ApprovalReadState.Reading,
+                { Trouble: null, IsStored: false, IsOutdated: false, Value.List: { } list, Begun: { } begun } when begun >= _begun => TargetsNow.StateOf(approval, page.Targets, list),
+                _ => ApprovalReadState.Failed,
             },
             page.Runs.Trouble is { Kind: TroubleKind.MissingScope });
 
@@ -137,6 +156,18 @@ public sealed class ApprovalPage
     public Task OpenAsync() => _turn.Start(pulled: false);
 
     public Task RefreshAsync() => _turn.Start(pulled: true);
+
+    /// <summary>An answer to it has ended: it is read again, by a read that is begun from now. Nobody asked for that, so it waits as opening it does.</summary>
+    internal async Task FollowAnswerAsync()
+    {
+        Read.Outdate(null);
+        await OpenAsync();
+        if (Read is { IsOutdated: true, Trouble: null })
+        {
+            // That was one that was under way already.
+            await OpenAsync();
+        }
+    }
 
     /// <summary>The team profile is another one, or none any more.</summary>
     internal void Follow()
@@ -207,7 +238,7 @@ public sealed class ApprovalPage
     private void OnChanged()
     {
         // Nothing says it any more once it is over, and the page still tells what the answer was about.
-        if (Shown is { Status: ApproverStatus.Pending, Targets: { Count: > 0 } targets })
+        if (Shown is { Status: ApproverStatus.Pending, Details: ApprovalReadState.Read, Targets: { Count: > 0 } targets })
         {
             _targets = targets;
         }
@@ -215,15 +246,41 @@ public sealed class ApprovalPage
         Changed?.Invoke();
     }
 
-    private async Task ReadAsync(bool pulled)
+    // Once it is over no target waits for it. What was approved replaced what ran; else nothing was deployed, and what runs there is
+    // from now, or not said.
+    private IReadOnlyList<ApprovalTarget> TargetsOnceOver(ApprovalSnapshot approval) =>
+        approval.Status == ApproverStatus.Approved ? _targets
+        : TargetsFor(approval) is { State: ApprovalReadState.Read } && Deployments is { } page
+            ? [.. from shown in _targets
+                  let target = page.Targets.FirstOrDefault(t => t.Target.App == shown.App && t.Target.Environment == shown.Environment)
+                  where target is not null
+                  select ApprovalTargetRules.WithNow(shown, target)]
+            : [];
+
+    // Whether opening the page reads it. What the deployments could not say is asked again as they are due, and not at every return:
+    // that is all of their requests. Only the person's own pull goes past that.
+    private bool IsDue()
     {
-        // What the deployments could not say is asked again when the page is opened again, as what the approval could not.
-        if (_isClosed || !pulled && !Read.IsDue && Shown?.Details == ApprovalReadState.Read && !Answers.IsUnsure(Id))
+        if (Read.Trouble?.StopsReading(_time) == true)
         {
-            return;
+            return false;
         }
 
-        if (!pulled && Read.Trouble?.StopsReading(_time) == true)
+        return Read.IsDue || Answers.IsUnsure(Id) || Shown switch
+        {
+            null => true,
+            { Details: ApprovalReadState.Read } => false,
+            { TargetsNotRead: true } => AreTargetsDue(),
+            _ => true,
+        };
+    }
+
+    // One that no failure stands against is read again when it says nothing for this approval; one that left something out, once it is old.
+    private bool AreTargetsDue() => Deployments?.Runs is { } runs && (runs.IsDue || runs is { Trouble: null } && !(runs.Begun >= _begun));
+
+    private async Task ReadAsync(bool pulled)
+    {
+        if (_isClosed || !pulled && !IsDue())
         {
             return;
         }
@@ -232,7 +289,7 @@ public sealed class ApprovalPage
         try
         {
             Follow();
-            _begun = _time.GetUtcNow();
+            _begun = _time.GetTimestamp();
             var moment = Answers.Moment;
             if (!await Read.RunAsync(ct => LoadApprovals.ByIdAsync(Connection, Id, ct)) || Read.Value is not { } read)
             {
@@ -240,9 +297,15 @@ public sealed class ApprovalPage
             }
 
             Answers.Seen(read, moment);
-            if (Deployments is { } deployments && read.Run is { } run && ApprovalTargetRules.Covers(Connection.Profile, run.PipelineId))
+            if (Deployments is { } deployments && read.Run is { } run && ApprovalTargetRules.Covers(Connection.Profile, run.PipelineId)
+                && (pulled || AreTargetsDue()))
             {
                 await deployments.RefreshAsync();
+                if (deployments.Runs is { Trouble: null } runs && !(runs.Begun >= _begun))
+                {
+                    // That was one that was under way already.
+                    await deployments.RefreshAsync();
+                }
             }
         }
         finally
@@ -257,7 +320,8 @@ public sealed class ApprovalPage
     // Nothing of it is needed for an answer: a failure is a line of its own.
     private async Task ReadNewsAsync(bool pulled)
     {
-        if (_isClosed || _contents is not { } contents || _team?.Releases is not { } releases || Shown is not { } approval)
+        if (_isClosed || _contents is not { } contents || _team?.Releases is not { } releases || Shown is not { } approval
+            || !ApprovalWords.KnowsTargets(approval) || !pulled && News.Trouble is not null && !News.IsDue)
         {
             return;
         }
@@ -296,10 +360,22 @@ public sealed class ApprovalPage
             List<ApprovalContents> all = [];
             foreach (var (running, coming) in pairs)
             {
-                all.Add(await contents.RunAsync(releases.Versions.Value, running, coming, pulled, readsWorkItems: true, ct));
+                all.Add(await ContentsAsync(contents, releases.Versions.Value, running, coming, pulled, ct));
             }
 
             return all;
         });
+    }
+    // A token or a person without the work items still has the commits, and it says that the items are left out.
+    private static async Task<ApprovalContents> ContentsAsync(LoadApprovalContents contents, ReleaseData? versions, string running, string coming, bool again, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await contents.RunAsync(versions, running, coming, again, readsWorkItems: true, cancellationToken);
+        }
+        catch (AdoApiException ex) when (ex.Kind is AdoErrorKind.Forbidden or AdoErrorKind.Unauthorized)
+        {
+            return await contents.RunAsync(versions, running, coming, again, readsWorkItems: false, cancellationToken);
+        }
     }
 }

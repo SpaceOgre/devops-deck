@@ -345,11 +345,11 @@ public static class LoadDeployments
         var onTheirWay = (known?.Runs ?? [])
             .Where(r => !found.Contains(r.Id) && !following.Contains(r.Id) && DeploymentOverlay.IsOnItsWay(r, profile))
             .Select(r => r.Id);
-        var waiting = approvalsRefused ? null : await WaitingIdsAsync(connection, round, found, cancellationToken);
-        List<int> ids = [.. (waiting ?? []).Concat(missing).Concat(onTheirWay).Distinct().Order()];
+        var waiting = approvalsRefused ? new WaitingRunsNotRead() : await WaitingIdsAsync(connection, round, found, cancellationToken);
+        List<int> ids = [.. (waiting is WaitingRunsRead { Ids: var held } ? held : []).Concat(missing).Concat(onTheirWay).Distinct().Order()];
         if (ids.Count == 0)
         {
-            return ([], [], running, waiting is not null);
+            return ([], [], running, waiting is WaitingRunsRead);
         }
 
         IReadOnlyList<Build>? read = null;
@@ -378,20 +378,20 @@ public static class LoadDeployments
                 .ToDictionary(r => r.Key, r => r.Value);
         }
 
-        return (read ?? [], kept, running, waiting is not null && read is not null);
+        return (read ?? [], kept, running, waiting is WaitingRunsRead && read is not null);
     }
 
-    // The runs pending approvals wait in that no runs list found; null when the approvals are refused (the runs may not be).
-    private static async Task<IReadOnlyList<int>?> WaitingIdsAsync(ActiveConnection connection, ApprovalRound round, IReadOnlyCollection<int> found, CancellationToken cancellationToken)
+    // The runs pending approvals wait in that no runs list found. The approvals may be refused where the runs are not.
+    private static async Task<WaitingRuns> WaitingIdsAsync(ActiveConnection connection, ApprovalRound round, IReadOnlyCollection<int> found, CancellationToken cancellationToken)
     {
         try
         {
             var pending = await round.PendingAsync(cancellationToken);
-            return WaitingRunIds(pending, connection.Profile.Targets, found);
+            return new WaitingRunsRead(WaitingRunIds(pending, connection.Profile.Targets, found));
         }
         catch (AdoApiException)
         {
-            return null;
+            return new WaitingRunsNotRead();
         }
     }
 
@@ -502,3 +502,12 @@ public static class LoadDeployments
         return parameters;
     }
 }
+
+/// <summary>The runs that pending approvals wait in and no list found.</summary>
+internal sealed record WaitingRunsRead(IReadOnlyList<int> Ids);
+
+/// <summary>The pending approvals were refused, or could not be read.</summary>
+internal sealed record WaitingRunsNotRead;
+
+/// <summary>What asking for the runs of the pending approvals came to.</summary>
+internal union WaitingRuns(WaitingRunsRead, WaitingRunsNotRead);

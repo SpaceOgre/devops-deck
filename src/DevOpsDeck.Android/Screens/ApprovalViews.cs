@@ -64,8 +64,8 @@ internal sealed class ApprovalView : ScreenView
     private void Draw()
     {
         var approval = _page.Shown;
-        var status = StatusOf(approval);
-        var state = StateOf(approval);
+        var status = _page.Status;
+        var state = _page.State;
         _header.Child = Part("header", [state, status, _page.Title, _page.Address], () =>
         {
             var name = Ui.Beside(Ui.Icon("Icon.Deployment", colour: RunRows.Colour(status)), Ui.Text(state, colour: "Text.Secondary", wrap: false));
@@ -139,7 +139,7 @@ internal sealed class ApprovalView : ScreenView
 
         if (!_page.HasButtons)
         {
-            yield return Part("over", [approval.Status, approval.Answer, approval.MyAnswer, whyNot], () => RunRows.Box(StateOf(approval), whyNot is null ? [] : [Ui.Small(whyNot, "Text.Secondary")], StatusOf(approval)));
+            yield return Part("over", [approval.Status, approval.Answer, approval.MyAnswer, whyNot], () => RunRows.Box(_page.State, whyNot is null ? [] : [Ui.Small(whyNot, "Text.Secondary")], _page.Status));
         }
 
         foreach (var card in _page.Cards)
@@ -147,7 +147,7 @@ internal sealed class ApprovalView : ScreenView
             yield return Part($"card {card.Title}", [.. card.Facts], () => Card(card.Title, [.. card.Facts.Select(Fact)]));
         }
 
-        if (NewsOf() is { } news)
+        if (_page.ShowsNews && NewsOf() is { } news)
         {
             yield return news;
         }
@@ -264,28 +264,6 @@ internal sealed class ApprovalView : ScreenView
         return new Border { Child = grid, Padding = new Thickness(Sizes.Edge, Sizes.Gap), BorderThickness = new Thickness(0, 1, 0, 0) }
             .Token(Border.BorderBrushProperty, "Border.Subtle").Token(Border.BackgroundProperty, "Surface.Raised");
     }
-
-    private static string StateOf(ApprovalSnapshot? approval) => approval switch
-    {
-        null => "Approval",
-        { MyAnswer: ApproverStatus.Rejected } => "Rejected by you",
-        { MyAnswer: ApproverStatus.Approved, Status: ApproverStatus.Pending } => "Approved by you, waits for others",
-        { MyAnswer: ApproverStatus.Approved } => "Approved by you",
-        { Status: ApproverStatus.Approved } => "Approved",
-        { Status: ApproverStatus.NotYet } => "Not your turn yet",
-        { Status: ApproverStatus.Pending, ForOthers: true } => "Waits for others",
-        { Status: ApproverStatus.Pending } => "Waits for your approval",
-        _ => ApprovalRules.EndedText(approval.Status, approval.Approvers)?.TrimEnd('.') ?? "No longer pending",
-    };
-
-    private static StatusKind StatusOf(ApprovalSnapshot? approval) => approval switch
-    {
-        null => StatusKind.Neutral,
-        { MyAnswer: ApproverStatus.Rejected } or { Status: ApproverStatus.Rejected } => StatusKind.Failed,
-        { Status: ApproverStatus.Approved } => StatusKind.Succeeded,
-        { Status: ApproverStatus.Pending or ApproverStatus.NotYet } => StatusKind.Waiting,
-        _ => StatusKind.Neutral,
-    };
 
     private static Control Fact(ApprovalFact fact)
     {

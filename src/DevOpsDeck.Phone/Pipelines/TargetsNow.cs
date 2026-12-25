@@ -6,7 +6,8 @@ namespace DevOpsDeck.Phone.Pipelines;
 
 /// <summary>
 /// What the deploy targets of one read say about an approval, by the desktop's rules (<see cref="ApprovalTargetRules"/>). How far
-/// that read is, whoever read them says: they count as read only when that was begun after the approval was read.
+/// that read is, whoever read them says: they count as read only when that was begun after the approval's own read was. Until then
+/// they name the targets, and say nothing of what runs there or of other runs.
 /// </summary>
 internal sealed class TargetsNow(IReadOnlyList<TargetDeployments> targets, DeploymentList? list, ConnectionProfile profile, ApprovalReadState state, bool isRefused) : IApprovalTargets
 {
@@ -35,12 +36,12 @@ internal sealed class TargetsNow(IReadOnlyList<TargetDeployments> targets, Deplo
     {
         var verdict = DeploymentRules.ApprovalVerdictOf(targets, approvalId);
         newer = verdict?.Newer;
-        return verdict is not null;
+        return state == ApprovalReadState.Read && verdict is not null;
     }
 
     public bool Covers(int pipelineId) => ApprovalTargetRules.Covers(profile, pipelineId);
 
-    public IReadOnlyList<ApprovalTarget> TargetsOf(Guid approvalId) => ApprovalTargetRules.TargetsOf(approvalId, targets, profile);
+    public IReadOnlyList<ApprovalTarget> TargetsOf(Guid approvalId) => ApprovalTargetRules.TargetsOf(approvalId, targets, profile, list);
 
-    public ApprovalGuard? GuardOf(ApprovalSnapshot approval) => list is null ? null : ApprovalTargetRules.GuardOf(approval, targets, list, profile);
+    public ApprovalGuard? GuardOf(ApprovalSnapshot approval) => list is null || state != ApprovalReadState.Read ? null : ApprovalTargetRules.GuardOf(approval, targets, list, profile);
 }

@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Profiles;
 
 namespace DevOpsDeck.Phone.Pipelines;
 
@@ -34,39 +35,88 @@ internal static class ApprovalWords
         ? approval.Name
         : WordText.Join([.. approval.Targets.Select(t => t.Comes is { } comes ? $"{t.App} {comes.Label}" : t.App).Distinct()]);
 
+    /// <summary>
+    /// Whether what its targets say may be told: for one that waits only from a read of now, whole. One that is over has what was known.
+    /// </summary>
+    internal static bool KnowsTargets(ApprovalSnapshot approval) => approval is not { Status: ApproverStatus.Pending, Details: not ApprovalReadState.Read };
+
     /// <summary>What there is to know before it is approved, the worst first. A run is called newer only when its version is higher.</summary>
-    internal static IReadOnlyList<ApprovalWarning> Warnings(ApprovalSnapshot approval, string? name)
+    internal static IReadOnlyList<ApprovalWarning> Warnings(ApprovalSnapshot approval, string? name, ConnectionProfile profile)
     {
         List<ApprovalWarning> all = [];
-        var older = approval.Targets.Where(t => t is { Change: ApprovalChange.Older, Now: not null, Comes: not null })
+        IReadOnlyList<ApprovalTarget> targets = KnowsTargets(approval) ? approval.Targets : [];
+        var older = targets.Where(t => t is { Change: ApprovalChange.Older, Now: not null, Comes: not null })
             .Select(t => $"{Capital(approval, t)} over {t.Now!.Label} on {t.Environment}.").Distinct().ToList();
         if (older.Count > 0)
         {
             all.Add(new("This is an older version.", string.Join(' ', older)));
         }
 
-        if (approval.Guard?.Warning is { } guard)
+        // The guard has a line for each thing it says. Production alone is in it: elsewhere no name is typed, and it is said all the same.
+        List<string> notAllowed = [.. targets.Select(t => t.NotAllowed).OfType<string>().Distinct()];
+        List<string> compared =
+        [
+            .. targets.Count == 0 ? [] : (approval.Guard?.Warning?.Split('\n') ?? []).Except(notAllowed),
+            .. targets.Where(t => t.Change == ApprovalChange.Unknown && !profile.IsProduction(t.Environment)).Select(NotCompared),
+        ];
+        if (compared.Count > 0)
         {
-            all.Add(new(older.Count > 0 ? "Compared with what runs there" : "It may be an older version.", guard));
+            all.Add(new(older.Count > 0 ? "Compared with what runs there" : "It may be an older version.", string.Join('\n', compared)));
         }
-        else if (name is not null && approval is { Targets.Count: 0, Details: ApprovalReadState.Read })
+
+        if (notAllowed.Count > 0)
         {
-            all.Add(new("What it replaces is not known.", "No deploy target of a team profile covers it, so the app cannot say what runs there now. It may put an older version back."));
+            all.Add(new("The team profile does not allow it.", string.Join('\n', notAllowed)));
+        }
+
+        if (approval is { Targets.Count: 0, Details: ApprovalReadState.Read } && (approval.Guard?.Warning ?? (name is null ? null
+            : "No deploy target of a team profile covers it, so the app cannot say what runs there now. It may put an older version back.")) is { } nothing)
+        {
+            all.Add(new("What it replaces is not known.", nothing));
         }
 
         // One that is there already is what the first warning is about.
-        if (ApprovalRules.NewerWarning(approval) is { } newer && !(older.Count > 0 && approval.Newer!.Progress == NewerRunProgress.Deployed))
+        if (!(older.Count > 0 && approval.Newer?.Progress == NewerRunProgress.Deployed))
         {
-            all.Add(new(approval.Newer!.IsByVersion ? "There is a newer version." : "There is a later run.", newer, approval.Newer.Id));
+            all.AddRange(Newer(approval));
         }
 
         return all;
     }
 
+    /// <summary>That a run came after it, whoever answers it; none when none did.</summary>
+    internal static IReadOnlyList<ApprovalWarning> Newer(ApprovalSnapshot approval) => approval.Newer is { } run && ApprovalRules.NewerWarning(approval) is { } words
+        ? [new(run.IsByVersion ? "There is a newer version." : "There is a later run.", words, run.Id)]
+        : [];
+
+#pragma warning disable CS8524 // A new status is to be named here; a number without a name is none.
+    /// <summary>How it stands. How it ended comes before what I answered: one I approved may have been rejected by another.</summary>
+    internal static string State(ApprovalSnapshot? approval) => approval is null ? "Approval" : approval.Status switch
+    {
+        ApproverStatus.Rejected when approval.MyAnswer == ApproverStatus.Rejected => "Rejected by you",
+        ApproverStatus.Rejected or ApproverStatus.TimedOut or ApproverStatus.Canceled or ApproverStatus.Skipped or ApproverStatus.Unknown =>
+            ApprovalRules.EndedText(approval.Status, approval.Approvers)?.TrimEnd('.') ?? "No longer pending",
+        ApproverStatus.Approved => approval.MyAnswer == ApproverStatus.Approved ? "Approved by you" : "Approved",
+        ApproverStatus.Pending or ApproverStatus.NotYet when approval.MyAnswer == ApproverStatus.Rejected => "Rejected by you",
+        ApproverStatus.Pending or ApproverStatus.NotYet when approval.MyAnswer == ApproverStatus.Approved => "Approved by you, waits for others",
+        ApproverStatus.NotYet => "Not your turn yet",
+        ApproverStatus.Pending => approval.ForOthers ? "Waits for others" : "Waits for your approval",
+    };
+
+    /// <summary>The mark beside <see cref="State"/>.</summary>
+    internal static StatusKind Status(ApprovalSnapshot? approval) => approval is null ? StatusKind.Neutral : approval.Status switch
+    {
+        ApproverStatus.Rejected => StatusKind.Failed,
+        ApproverStatus.Approved => StatusKind.Succeeded,
+        ApproverStatus.Pending or ApproverStatus.NotYet => approval.MyAnswer == ApproverStatus.Rejected ? StatusKind.Failed : StatusKind.Waiting,
+        ApproverStatus.TimedOut or ApproverStatus.Canceled or ApproverStatus.Skipped or ApproverStatus.Unknown => StatusKind.Neutral,
+    };
+#pragma warning restore CS8524
+
     /// <summary>What each target runs and gets, in sentences: <c>Prod runs v2.7.1 now. v2.8.0 comes.</c></summary>
     internal static IReadOnlyList<string> Replaces(ApprovalSnapshot approval) =>
     [
-        .. approval.Targets.Select(t =>
+        .. (KnowsTargets(approval) ? approval.Targets : []).Select(t =>
         {
             var where = approval.Targets.Count > 1 ? $"{t.App} on {t.Environment}" : t.Environment;
             var now = t.Now is { } runs ? $"{where} runs {runs.Label} now." : $"What {where} runs now is not known.";
@@ -76,10 +126,10 @@ internal static class ApprovalWords
 
     internal static IReadOnlyList<ApprovalChangeCard> Cards(ApprovalSnapshot approval) =>
     [
-        .. approval.Targets.Select(t => new ApprovalChangeCard(
+        .. (KnowsTargets(approval) ? approval.Targets : []).Select(t => new ApprovalChangeCard(
             approval.Targets.Count > 1 ? $"What happens to {t.App} on {t.Environment}" : $"What happens on {t.Environment}",
             [
-                new(approval.Status == ApproverStatus.Pending ? "Runs now" : "Ran before", t.Now?.Label ?? (t.LastKnown is { } last ? $"not known, last {last.Label}" : "not known")),
+                new(approval.Status == ApproverStatus.Approved ? "Ran before" : "Runs now", t.Now?.Label ?? (t.LastKnown is { } last ? $"not known, last {last.Label}" : "not known")),
                 .. t.Comes is { } comes ? [Comes(approval, t, comes)] : Array.Empty<ApprovalFact>(),
             ])),
     ];
@@ -98,13 +148,14 @@ internal static class ApprovalWords
     private static ApprovalFact Comes(ApprovalSnapshot approval, ApprovalTarget target, ApprovalVersion comes)
     {
         var text = target.PartsNote is { } parts ? $"{comes.Label}, {parts}" : comes.Label;
+#pragma warning disable CS8524 // As below.
         return approval.Status switch
         {
             ApproverStatus.Approved => new("Comes", text, "Approved", StatusKind.Running),
             ApproverStatus.Pending or ApproverStatus.NotYet => WithChange(target.Change, text),
             ApproverStatus.Rejected or ApproverStatus.Canceled or ApproverStatus.TimedOut or ApproverStatus.Skipped or ApproverStatus.Unknown => new("Does not come", text),
-            _ => new("Comes", text),
         };
+#pragma warning restore CS8524
     }
 
 #pragma warning disable CS8524 // A new kind of change is to be named here; a number without a name is none.
@@ -116,6 +167,9 @@ internal static class ApprovalWords
         ApprovalChange.Unknown => new("Comes", text, "Not compared", StatusKind.Waiting),
     };
 #pragma warning restore CS8524
+
+    private static string NotCompared(ApprovalTarget target) =>
+        $"{target.Comes?.Label ?? "What comes"} could not be compared with what {target.App} on {target.Environment} runs now, {target.Now?.Label ?? "not known"}: it may be older.";
 
     private static string Capital(ApprovalSnapshot approval, ApprovalTarget target) =>
         $"Approving puts {(approval.Targets.Count > 1 ? $"{target.App} " : string.Empty)}{target.Comes!.Label} back";

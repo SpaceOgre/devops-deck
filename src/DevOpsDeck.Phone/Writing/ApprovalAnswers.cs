@@ -107,7 +107,8 @@ public sealed class ApprovalAnswers
             return ActionAvailability.Unavailable(notRead);
         }
 
-        return ApprovalAnswerRules.Check(approval) is { CanRun: false } no ? no
+        return ApprovalAnswerRules.Check(approval) is { CanRun: false } no
+                ? no.Reason == ApprovalRules.NotReadReason(approval) && page.WhyNotRead is { } unread ? ActionAvailability.Unavailable(unread) : no
             : !page.HasButtons ? ActionAvailability.Unavailable("It waits for others. Answer for them in the browser.")
             : !HasScreenLock() ? ActionAvailability.Unavailable(NoScreenLock)
             : _confirmed is not null ? ActionAvailability.Unavailable("Another answer is on its way.")
@@ -355,13 +356,7 @@ public sealed class ApprovalAnswers
         await Task.Run(Flush);
         if (outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile)
         {
-            await question.Page.RefreshAsync();
-
-            // That read may have been one that was begun before.
-            if (_mayBe.ContainsKey(id) && question.Page.Read.Trouble is null)
-            {
-                await question.Page.RefreshAsync();
-            }
+            await question.Page.FollowAnswerAsync();
         }
     }
 
@@ -384,8 +379,11 @@ public sealed class ApprovalAnswers
         KeepText(id, mayHaveBeenSent: true);
         var isStored = await Task.Run(Flush);
         var sent = isStored
-            ? await _send.AnswerApprovalAsync(permission, id, question.Status, question.Comment)
-                ?? new ApprovalSent(new SendResult(SendOutcome.NotSent, "Nothing was sent: a comment or a change is on its way. Try again when it is sent."))
+            ? await _send.AnswerApprovalAsync(permission, id, question.Status, question.Comment) switch
+            {
+                ApprovalSent answered => answered,
+                SendIsBusy => new ApprovalSent(new SendResult(SendOutcome.NotSent, "Nothing was sent: a comment or a change is on its way. Try again when it is sent.")),
+            }
             : new ApprovalSent(new SendResult(SendOutcome.NotSent, "Nothing was sent: the phone could not store that it may be answered, and it does that before it sends an answer. Try again."));
         if (sent.Result.Outcome != SendOutcome.MayHaveBeenSent)
         {

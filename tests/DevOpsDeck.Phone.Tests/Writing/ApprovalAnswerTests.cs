@@ -13,7 +13,7 @@ using DevOpsDeck.Phone.Writing;
 namespace DevOpsDeck.Phone.Tests.Writing;
 
 /// <summary>Approving and rejecting, over the whole app without its screens; Android's question is the test's.</summary>
-public sealed class ApprovalAnswerTests
+public sealed partial class ApprovalAnswerTests
 {
     // web to Prod: which cannot be compared, so the environment is typed. orders-api to Test: a newer version, and two approvers.
     private const string Web = "a130";

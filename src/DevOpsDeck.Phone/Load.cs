@@ -31,6 +31,9 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
     /// <summary>When <see cref="Value"/> was read.</summary>
     public DateTimeOffset? ReadAt { get; private set; }
 
+    /// <summary>When the read of <see cref="Value"/> was begun, by the clock's own count (<see cref="TimeProvider.GetTimestamp"/>); null for one that this did not read.</summary>
+    internal long? Begun { get; private set; }
+
     /// <summary><see cref="Value"/> is from the phone's storage: it was not read since the app started.</summary>
     public bool IsStored { get; private set; }
 
@@ -83,7 +86,7 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
         if (!ReferenceEquals(value, Value) || Trouble is not null)
         {
             Stop();
-            (Value, ReadAt, Trouble, IsSlow, IsStored, IsOutdated) = (value, readAt, null, false, false, false);
+            (Value, ReadAt, Begun, Trouble, IsSlow, IsStored, IsOutdated) = (value, readAt, null, null, false, false, false);
             Changed?.Invoke();
         }
     }
@@ -97,6 +100,7 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
         _running = running;
         IsSlow = false;
         var changes = _changes;
+        var begun = time.GetTimestamp();
         _late = null;
         Changed?.Invoke();
         try
@@ -107,6 +111,7 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
             {
                 Value = _late?.Invoke(value) ?? value;
                 ReadAt = time.GetUtcNow();
+                Begun = begun;
                 IsStored = false;
                 IsOutdated = changes != _changes;
                 Trouble = null;
@@ -160,7 +165,7 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
     public void Clear()
     {
         Stop();
-        (Value, ReadAt, IsSlow, IsStored, IsOutdated) = (null, null, false, false, false);
+        (Value, ReadAt, Begun, IsSlow, IsStored, IsOutdated) = (null, null, null, false, false, false);
         if (Trouble?.StopsReading(time) != true)
         {
             Trouble = null;
