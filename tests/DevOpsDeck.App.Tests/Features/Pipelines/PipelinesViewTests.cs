@@ -123,14 +123,14 @@ public class PipelinesViewTests
         await Assert.That(page.StartAction("filter:text=orders")).IsTrue();
         await page.WhenLoadedAsync();
         var run = page.SubjectName;
-        await Assert.That(page.Views.Tabs.Select(t => (t.Name, t.IsSelected))).IsEquivalentTo([("Runs", true), ("Pipelines", false)], CollectionOrdering.Matching);
+        await Assert.That(page.Views.Tabs.Select(t => (t.Name, t.IsSelected))).IsEquivalentTo([("Runs", true), ("Pipelines", false), ("Library", false)], CollectionOrdering.Matching);
 
         // Ctrl+2 from the detail pane: the Pipelines view, with the focus on the list.
         page.Panes.Focus(Pane.Detail);
         await Assert.That(PressView(page, Avalonia.Input.Key.D2)).IsTrue();
         await page.WhenLoadedAsync();
         await Assert.That((page.IsPipelinesView, page.Panes.Focused)).IsEqualTo((true, Pane.List));
-        await Assert.That(page.Views.Tabs.Select(t => t.IsSelected)).IsEquivalentTo([false, true], CollectionOrdering.Matching);
+        await Assert.That(page.Views.Tabs.Select(t => t.IsSelected)).IsEquivalentTo([false, true, false], CollectionOrdering.Matching);
         await Assert.That(test.Services.Settings.Current.PipelineRunOptions.View).IsEqualTo(PipelinesPageView.Pipelines);
         await Assert.That(page.StartAction(PipelineListPanel.SelectAction + "43")).IsTrue();
         await page.WhenLoadedAsync();

@@ -20,13 +20,13 @@ public abstract class ConnectionList<TValue> : ObservableObject, ISharedSources
     /// <param name="connection">The connection it is read from.</param>
     /// <param name="sync">The engine whose clock and cache it uses.</param>
     /// <param name="options">Its cache key and intervals.</param>
-    /// <param name="type">How the value is cached.</param>
+    /// <param name="type">How the value is cached; null: never, it stays in memory only (what may be sensitive).</param>
     /// <param name="readsWhileHidden">Whether a hidden window reads less, with <see cref="LoadWhileHiddenAsync"/>.</param>
     protected ConnectionList(
         ActiveConnection connection,
         SyncEngine sync,
         SyncSourceOptions options,
-        JsonTypeInfo<TValue> type,
+        JsonTypeInfo<TValue>? type,
         bool readsWhileHidden = false)
     {
         ArgumentNullException.ThrowIfNull(connection);

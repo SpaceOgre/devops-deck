@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using DevOpsDeck.App.Features.Pipelines.Library;
 using DevOpsDeck.App.Shared.Panes;
 
 namespace DevOpsDeck.App.Features.Pipelines;
@@ -25,12 +26,16 @@ public static class PipelineKeyboard
     /// </summary>
     public static KeyKind PipelineKind { get; } = new("pipeline", PipelineActionFor);
 
-    /// <summary>The Pipelines page's keys now: the selected run in the Runs view, the selected pipeline in the Pipelines view.</summary>
+    /// <summary>The Library's keys (a variable group): O opens it in the browser.</summary>
+    public static KeyKind LibraryKind { get; } = new("variable group", (key, modifiers) =>
+        (key, modifiers) == (Key.O, KeyModifiers.None) ? LibraryActions.Open.Name : null);
+
+    /// <summary>The Pipelines page's keys now: those of the view shown.</summary>
     public static PaneKeyMap MapFor(PipelinesViewModel page)
     {
         ArgumentNullException.ThrowIfNull(page);
         var subject = page.SubjectName;
-        var kind = page.IsPipelinesView ? PipelineKind : Kind;
+        var kind = page.IsLibraryView ? LibraryKind : page.IsPipelinesView ? PipelineKind : Kind;
         return new PaneKeyMap(subject, subject is null ? null : kind, [kind]);
     }
 

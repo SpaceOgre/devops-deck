@@ -46,6 +46,7 @@ internal static class OtherTeamTour
         new("a waiting run", "pipelines", "select-run:6203", "tab:stages"),
         new("a job's log", "pipelines", "select-run:6202", "open-failed-job"),
         new("pipelines", "pipelines", "view:pipelines", "select-pipeline:62"),
+        new("the library", "pipelines", "view:library", "select-group:31", "select-variable:rounding"),
         new("a theme beside", "sprints", "view:sprints", "open-beside:workitem:6002"),
         new("a pull request beside", "sprints", "open-beside:pullrequest:6103"),
         new("a run beside", "sprints", "open-beside:pipelinerun:6201"),

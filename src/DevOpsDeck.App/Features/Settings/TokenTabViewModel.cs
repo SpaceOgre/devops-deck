@@ -39,6 +39,7 @@ public sealed partial class TokenTabViewModel : ObservableObject, IDisposable
             Ability(TokenScopes.Identity),
             Ability(TokenScopes.TestManagement),
             Ability(TokenScopes.Wiki),
+            Ability(TokenScopes.VariableGroups),
         ];
         services.Connection.TokenAccess.Changed += OnAccessChanged;
         services.Connection.Changed += OnAccessChanged;

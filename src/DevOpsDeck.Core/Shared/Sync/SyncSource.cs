@@ -20,7 +20,8 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
     private readonly SyncSourceOptions _options;
     private readonly Func<CancellationToken, Task<T>> _fetch;
     private readonly Func<CancellationToken, Task<T>>? _fetchWhileHidden;
-    private readonly JsonTypeInfo<T> _type;
+    // Null: the value is never stored.
+    private readonly JsonTypeInfo<T>? _type;
     private readonly ISnapshotStore _store;
     private readonly string _connection;
     private readonly TimeProvider _time;
@@ -50,7 +51,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
     internal SyncSource(
         SyncSourceOptions options,
         string connection,
-        JsonTypeInfo<T> type,
+        JsonTypeInfo<T>? type,
         Func<CancellationToken, Task<T>> fetch,
         ISnapshotStore store,
         TimeProvider time,
@@ -66,7 +67,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         _log = log ?? NullAppLog.Instance;
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
-        _type = type ?? throw new ArgumentNullException(nameof(type));
+        _type = type;
         _fetch = fetch ?? throw new ArgumentNullException(nameof(fetch));
         _fetchWhileHidden = fetchWhileHidden;
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -317,7 +318,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
     {
         try
         {
-            var cached = await _store.GetAsync(_connection, _options.Key, _type, cancellationToken);
+            var cached = _type is null ? null : await _store.GetAsync(_connection, _options.Key, _type, cancellationToken);
             if (cached is not null && Value is null)
             {
                 SetValue(cached.Value, cached.FetchedAt);
@@ -477,7 +478,10 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
             LastError = null;
             fetched = true;
             Refreshed?.Invoke(this, value);
-            await _store.SetAsync(_connection, _options.Key, value, fetchedAt, _type, cancellationToken);
+            if (_type is not null)
+            {
+                await _store.SetAsync(_connection, _options.Key, value, fetchedAt, _type, cancellationToken);
+            }
         }
         catch (AdoApiException ex)
         {

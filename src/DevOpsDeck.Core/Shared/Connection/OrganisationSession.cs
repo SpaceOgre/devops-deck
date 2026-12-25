@@ -32,6 +32,7 @@ public sealed class OrganisationSession
         Identities = new IdentitiesClient(http);
         Search = new SearchClient(http);
         Wikis = new WikiClient(http);
+        VariableGroups = new VariableGroupsClient(http);
         IdentityNames = new IdentityNames(Descriptors);
 
         // Every answer read through this transport teaches the session's people (the latest session on it): one listener for
@@ -82,6 +83,9 @@ public sealed class OrganisationSession
 
     /// <summary>The wikis and their pages.</summary>
     public WikiClient Wikis { get; }
+
+    /// <summary>The variable groups of a project's Library.</summary>
+    public VariableGroupsClient VariableGroups { get; }
 
     /// <summary>The subject descriptors learned from the answers read in this session (see <see cref="PersonDescriptors"/>).</summary>
     public PersonDescriptors Descriptors { get; } = new();

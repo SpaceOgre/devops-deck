@@ -59,6 +59,7 @@
     "ImageInputWindowTests",
     "UprightPictureTests",
     "JobLogWindowTests",
+    "LibraryWindowTests",
     "MainAreaWindowTests",
     "MentionWindowTests",
     "MergeQueueRowLayoutTests",
