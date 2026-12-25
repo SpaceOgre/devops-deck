@@ -433,6 +433,9 @@ public class MainAreaWindowTests
                         Is(!shell.BuildCommands().Any(c => c.Title.Contains("4760", StringComparison.Ordinal)), $"{at}: the palette lists what is not on screen");
 
                         await Press(Key.A);
+
+                        // The policies are read before an approval is asked about.
+                        await Layouts.UntilAsync(window, () => shell.Services.Actions.IsConfirming, $"{at}: the approval is asked about");
                         Is(shell.Services.Actions.PendingSubject?.Contains(row.Title!, StringComparison.Ordinal) == true, $"{at}: A is for another item");
                         shell.Services.Actions.Cancel();
                         await Layouts.SettleAsync(window);
