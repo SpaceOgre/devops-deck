@@ -113,7 +113,7 @@ public sealed partial class LinkFolderViewModel : ObservableObject, IDisposable
         FolderCheckState.NotGit => "This folder has no .git: choose the repository's root folder.",
         FolderCheckState.Unreadable => "This folder's .git could not be read.",
         FolderCheckState.TooSlow => "This folder did not answer in time.",
-        _ => null,
+        FolderCheckState.Ok or null => null,
     };
 
     public bool CanLinkAnyway => !IsChecking && _check?.CanLinkAnyway == true;

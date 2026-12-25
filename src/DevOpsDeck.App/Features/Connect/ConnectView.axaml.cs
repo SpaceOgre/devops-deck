@@ -44,7 +44,7 @@ public partial class ConnectView : UserControl
             ConnectStep.Organisation => AddressBox,
             ConnectStep.Token => TokenBox,
             ConnectStep.Project => ProjectPicker.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(),
-            _ => null,
+            null => null,
         };
         field?.Focus(NavigationMethod.Tab);
     }

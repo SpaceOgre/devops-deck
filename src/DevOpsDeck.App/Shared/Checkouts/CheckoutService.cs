@@ -355,7 +355,7 @@ public sealed class CheckoutService
             GitFolderState.NotGit => new FolderCheck(FolderCheckState.NotGit),
             GitFolderState.Unreadable => new FolderCheck(FolderCheckState.Unreadable),
             GitFolderState.TooSlow => new FolderCheck(FolderCheckState.TooSlow),
-            _ => new FolderCheck(
+            GitFolderState.Ok => new FolderCheck(
                 manual || repository.IsNamedBy(read.Folder!.Remotes) ? FolderCheckState.Ok : FolderCheckState.OtherRepository,
                 read.Folder!.Branch,
                 read.Folder.IsDetached,

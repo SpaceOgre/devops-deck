@@ -210,7 +210,7 @@ public sealed partial class SendToClaudeViewModel : ObservableObject
             {
                 CheckoutState.Found => "The linked folder cannot be named in a link: Claude opens without it",
                 CheckoutState.Broken => "The linked folder could not be used; see Settings › Folders and editor",
-                _ => "No linked folder: Claude opens without one. Link it in Settings › Folders and editor",
+                CheckoutState.NotLinked => "No linked folder: Claude opens without one. Link it in Settings › Folders and editor",
             };
         }
     }
@@ -288,7 +288,7 @@ public sealed partial class SendToClaudeViewModel : ObservableObject
             return;
         }
 
-        Log(route switch { ClaudeRoute.Desktop => "desktop", ClaudeRoute.Terminal => "terminal", _ => "vs code" }, text);
+        Log(route switch { ClaudeRoute.Desktop => "desktop", ClaudeRoute.Terminal => "terminal", ClaudeRoute.VsCode => "vs code" }, text);
         IsOpened = true;
         Say("Opened in Claude. If the text is not there, copy it.");
     }
@@ -388,14 +388,14 @@ public sealed partial class SendToClaudeViewModel : ObservableObject
     {
         ClaudeRoute.Desktop => "Claude, the desktop app",
         ClaudeRoute.Terminal => "Claude in the terminal",
-        _ => "VS Code",
+        ClaudeRoute.VsCode => "VS Code",
     };
 
     private bool Has(ClaudeRoute route) => route switch
     {
         ClaudeRoute.Desktop => HasDesktop,
         ClaudeRoute.Terminal => HasTerminal,
-        _ => HasVsCode,
+        ClaudeRoute.VsCode => HasVsCode,
     };
 
     /// <summary>The chosen route, else the desktop app, else the terminal; VS Code only when chosen.</summary>
@@ -512,7 +512,7 @@ public sealed partial class SendToClaudeViewModel : ObservableObject
             ClaudeKind.Comment => "comment",
             ClaudeKind.FailedJob => "failed job",
             ClaudeKind.Story => "work item",
-            _ => "selection",
+            ClaudeKind.Selection => "selection",
         };
         _log.Info("claude", string.Create(CultureInfo.InvariantCulture, $"Send to Claude: {route}, {kind}, {text.Length:N0} characters"));
     }

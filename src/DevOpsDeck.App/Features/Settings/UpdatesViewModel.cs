@@ -45,7 +45,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     {
         UpdatePhase.Downloading => $"Downloading version {Offered}",
         UpdatePhase.Ready => $"Version {Offered} is ready to install",
-        _ => $"Version {Offered} is out",
+        UpdatePhase.None or UpdatePhase.Out => $"Version {Offered} is out",
     };
 
     public string OfferDetail => State switch
@@ -56,7 +56,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         { IsInstalling: true } => $"You have {Current}. Preparing {Offered}. The app closes when nothing is being sent.",
         { Phase: UpdatePhase.Ready } when !_updates.CanInstall => $"You have {Current}. This is a second window of DevOpsDeck: update from the first one.",
         { Phase: UpdatePhase.Ready } => $"You have {Current}. Downloaded and checked, {Size}.",
-        _ => $"You have {Current}. The download is {Size}.",
+        { Phase: UpdatePhase.None or UpdatePhase.Out } => $"You have {Current}. The download is {Size}.",
     };
 
     /// <summary>What is new, as plain text: the file is signed, and yet its text is only shown.</summary>
@@ -95,7 +95,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         UpdateProblem.NotInstallable => $"Version {Offered} cannot be installed by this one",
         UpdateProblem.InUse or UpdateProblem.NotInstalled or UpdateProblem.SettingsNotCopied => "The new version was not installed",
         UpdateProblem.PutBack => $"You are back on {Current}",
-        _ => string.Empty,
+        UpdateProblem.None => string.Empty,
     };
 
     public string ProblemDetail => State.Problem switch
@@ -114,7 +114,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         UpdateProblem.NotInstalled => $"It was interrupted, or the app's folder did not take the files. You still have {Current}.",
         UpdateProblem.SettingsNotCopied => "Your settings file could not be copied first: another program holds it, or there is no room beside it. Nothing was changed. Try again in a while.",
         UpdateProblem.PutBack => $"Version {State.Failed} failed twice on this computer. It is not offered again.{(State.HasNewSettings ? " Your settings from before could not be put back: they are as that version left them." : string.Empty)}",
-        _ => string.Empty,
+        UpdateProblem.None => string.Empty,
     };
 
     /// <summary>Whether the browser helps: not where GitHub did not answer or the disk is full.</summary>
@@ -163,7 +163,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         { Answer: UpdateAnswer.NothingNewer } => $"No newer release is out. {LastLooked}",
         { Answer: UpdateAnswer.NoRelease } => $"GitHub has no release to compare with. {LastLooked}",
         { Answer: UpdateAnswer.OtherPlatform } => $"A newer version is out, without a download for this computer. {LastLooked}",
-        _ => LastLooked,
+        { Answer: UpdateAnswer.None } => LastLooked,
     };
 
     private UpdateState State => _updates.State;

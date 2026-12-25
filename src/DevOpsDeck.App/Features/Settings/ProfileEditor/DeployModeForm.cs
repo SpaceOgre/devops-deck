@@ -124,7 +124,7 @@ public sealed partial class DeployModeEditor : ObservableObject, IEnvironmentCho
                 DeployFrom.Version => "version",
                 DeployFrom.Branch => "a branch",
                 DeployFrom.Either => "version or branch",
-                _ => Ref.Trim().Length > 0 ? Ref.Trim() : "(no ref)",
+                DeployFrom.Always => Ref.Trim().Length > 0 ? Ref.Trim() : "(no ref)",
             };
             var to = EveryEnvironment
                 ? "every environment"
@@ -295,7 +295,7 @@ public sealed partial class DeployModeEditor : ObservableObject, IEnvironmentCho
         DeployFrom.Version => DeployMode.TagRef,
         DeployFrom.Branch => DeployMode.BranchRef,
         DeployFrom.Either => DeployMode.AnyRef,
-        _ => Queued(Ref),
+        DeployFrom.Always => Queued(Ref),
     };
 
     // Whether a run of this mode and one of the other can be queued at the same ref. Two modes that both offer branches count

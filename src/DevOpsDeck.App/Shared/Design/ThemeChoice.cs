@@ -28,8 +28,8 @@ public static class ThemeChoice
     {
         ThemePreference.Dark => AppliedTheme.Dark,
         ThemePreference.Light => AppliedTheme.Light,
-        _ when osStatesPreference => AppliedTheme.FollowSystem,
-        _ => AppliedTheme.Dark,
+        ThemePreference.System when osStatesPreference => AppliedTheme.FollowSystem,
+        ThemePreference.System => AppliedTheme.Dark,
     };
 
     /// <summary>

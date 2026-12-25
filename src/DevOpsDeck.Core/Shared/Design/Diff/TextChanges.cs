@@ -51,7 +51,7 @@ public sealed record TextChanges(IReadOnlyList<ChangedLine> Lines)
             {
                 DiffSpanKind.Deleted => old.Skip(s.OldStart).Take(s.Length).Select(l => new ChangedLine(false, l)),
                 DiffSpanKind.Inserted => now.Skip(s.NewStart).Take(s.Length).Select(l => new ChangedLine(true, l)),
-                _ => [],
+                DiffSpanKind.Equal => [],
             }),
         ]);
     }
@@ -86,7 +86,7 @@ public sealed record TextChanges(IReadOnlyList<ChangedLine> Lines)
                 case DiffSpanKind.Inserted:
                     added.AddRange(Enumerable.Range(span.NewStart, span.Length));
                     break;
-                default:
+                case DiffSpanKind.Equal:
                     Pair();
                     for (var i = 0; i < span.Length; i++)
                     {

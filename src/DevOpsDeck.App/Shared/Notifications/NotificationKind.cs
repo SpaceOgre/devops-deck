@@ -43,7 +43,6 @@ public static class NotificationKinds
         NotificationKind.MyRunFailed => "my-run-failed",
         NotificationKind.ApprovalWaiting => "approval-waiting",
         NotificationKind.WorkItemAssigned => "work-item-assigned",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>Reads a kind's stable name (<see cref="Name"/>), exactly as written; false for anything else.</summary>
@@ -70,7 +69,6 @@ public static class NotificationKinds
         NotificationKind.MyRunFailed => "My pipeline run fails",
         NotificationKind.ApprovalWaiting => "A deploy waits for my approval",
         NotificationKind.WorkItemAssigned => "A work item is assigned to me",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>When the kind fires, in one short line under its switch; <see cref="WhenItFires"/> has it exactly.</summary>
@@ -81,7 +79,6 @@ public static class NotificationKinds
         NotificationKind.MyRunFailed => "Not when it was cancelled, or already fixed by a later run",
         NotificationKind.ApprovalWaiting => "When it starts to wait for you",
         NotificationKind.WorkItemAssigned => "By someone else, in a sprint that home shows",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>Exactly when the kind fires: Help's Notifications topic has the same words (a test compares them).</summary>
@@ -97,7 +94,6 @@ public static class NotificationKinds
             "When a deploy approval starts waiting for me (home's Waiting for my approval).",
         NotificationKind.WorkItemAssigned =>
             "When a work item in a sprint that home shows (one that is running, or still releasing by the release rhythm in the team profile) is newly assigned to me by someone else.",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>The summary's title when one check finds more than <c>NotificationService.MaxSeparate</c> of a kind.</summary>
@@ -108,6 +104,5 @@ public static class NotificationKinds
         NotificationKind.MyRunFailed => $"{count} of your runs failed",
         NotificationKind.ApprovalWaiting => $"{count} deploy approvals wait for you",
         NotificationKind.WorkItemAssigned => $"{count} work items were assigned to you",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 }
