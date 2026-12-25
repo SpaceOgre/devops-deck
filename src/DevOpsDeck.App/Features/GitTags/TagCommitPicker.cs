@@ -140,9 +140,9 @@ public sealed partial class TagCommitPicker : ObservableObject, IDisposable
                 return "Looking the commit up…";
             }
 
-            if (_found?.Problem is { } problem)
+            if (_found?.Value is CommitRefused refused)
             {
-                return problem;
+                return refused.Why;
             }
 
             if (Rows.Count == 0 && Search.Trim().Length > 0)
@@ -320,7 +320,7 @@ public sealed partial class TagCommitPicker : ObservableObject, IDisposable
         var read = await _reads.CommitsAsync(branch, tip, cancellationToken);
         if (wanted is not null)
         {
-            return (read, false, read.Commits.FirstOrDefault(c => c.Id == wanted) is { } there ? new(there, null) : await _reads.FindAsync(wanted, branch, tip, cancellationToken));
+            return (read, false, read.Commits.FirstOrDefault(c => c.Id == wanted) is { } there ? (FoundCommit)there : await _reads.FindAsync(wanted, branch, tip, cancellationToken));
         }
 
         return (read, picked is not null && (read.Commits.Any(c => c.Id == picked.Id) || await _reads.IsOnAsync(picked.Id, tip, cancellationToken)), null);
@@ -330,10 +330,15 @@ public sealed partial class TagCommitPicker : ObservableObject, IDisposable
     {
         if (answer.Wanted is { } wanted)
         {
-            Notice = wanted.Problem is { } problem ? $"{problem} Choose a branch that has it, or another commit." : null;
+            var (commit, refusal) = wanted switch
+            {
+                TagCommit taken => (taken, (string?)null),
+                CommitRefused refused => ((TagCommit?)null, refused.Why),
+            };
+            Notice = refusal is null ? null : $"{refusal} Choose a branch that has it, or another commit.";
             FollowsTip = false;
             Fill(answer.Read);
-            Chosen = wanted.Commit;
+            Chosen = commit;
             Changed();
             return;
         }
@@ -387,7 +392,7 @@ public sealed partial class TagCommitPicker : ObservableObject, IDisposable
         var before = Highlighted?.Commit.Id;
         // What looks like an id means that commit: it comes first, and a title that only names it is never taken for it.
         List<TagCommit> named = text.Length == 0 ? [] : [.. _commits.Where(c => IsId(c, text))];
-        if (named.Count == 0 && _found?.Commit is { } found)
+        if (named.Count == 0 && _found?.Value is TagCommit found)
         {
             named.Add(found);
         }

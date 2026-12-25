@@ -36,11 +36,24 @@ public enum LinkedPullRequestState
 
 /// <summary>One pull request link of a work item, read or not.</summary>
 /// <param name="Artifact">The link.</param>
-/// <param name="State">What is known of it.</param>
-/// <param name="PullRequest">The read, when it was read.</param>
-/// <param name="Error">Why its read failed.</param>
-public sealed record LinkedPullRequest(GitArtifact Artifact, LinkedPullRequestState State, GitPullRequest? PullRequest = null, string? Error = null)
+public closed record LinkedPullRequest(GitArtifact Artifact)
 {
+    /// <summary>What is known of it.</summary>
+    public LinkedPullRequestState State => this switch
+    {
+        Reading => LinkedPullRequestState.Reading,
+        Read read => StateOf(read.Found),
+        OtherProject => LinkedPullRequestState.OtherProject,
+        NotRead => LinkedPullRequestState.NotRead,
+        Failed => LinkedPullRequestState.ReadFailed,
+    };
+
+    /// <summary>The read, when it was read.</summary>
+    public GitPullRequest? PullRequest => this is Read read ? read.Found : null;
+
+    /// <summary>Why its read failed.</summary>
+    public string? Error => this is Failed failed ? failed.Why : null;
+
     public int Id => Artifact.PullRequestId!.Value;
 
     /// <summary><c>!4790</c>.</summary>
@@ -61,6 +74,21 @@ public sealed record LinkedPullRequest(GitArtifact Artifact, LinkedPullRequestSt
             _ => LinkedPullRequestState.Active,
         };
     }
+
+    /// <summary>Being read.</summary>
+    public sealed record Reading(GitArtifact Artifact) : LinkedPullRequest(Artifact);
+
+    /// <summary>Read.</summary>
+    public sealed record Read(GitArtifact Artifact, GitPullRequest Found) : LinkedPullRequest(Artifact);
+
+    /// <summary>In another project: not read.</summary>
+    public sealed record OtherProject(GitArtifact Artifact) : LinkedPullRequest(Artifact);
+
+    /// <summary>Past <see cref="LoadWorkItemPullRequests.MaxReads"/>: not read.</summary>
+    public sealed record NotRead(GitArtifact Artifact) : LinkedPullRequest(Artifact);
+
+    /// <summary>Its read failed.</summary>
+    public sealed record Failed(GitArtifact Artifact, string Why) : LinkedPullRequest(Artifact);
 }
 
 /// <summary>
@@ -92,9 +120,9 @@ public static class LoadWorkItemPullRequests
         ArgumentNullException.ThrowIfNull(links);
         var reads = 0;
         return [.. links.Select(link =>
-            link.ProjectId != projectId ? new LinkedPullRequest(link, LinkedPullRequestState.OtherProject)
-            : reads++ < MaxReads ? new LinkedPullRequest(link, LinkedPullRequestState.Reading)
-            : new LinkedPullRequest(link, LinkedPullRequestState.NotRead))];
+            link.ProjectId != projectId ? new LinkedPullRequest.OtherProject(link)
+            : reads++ < MaxReads ? new LinkedPullRequest.Reading(link)
+            : (LinkedPullRequest)new LinkedPullRequest.NotRead(link))];
     }
 
     /// <summary>
@@ -173,7 +201,7 @@ public static class LoadWorkItemPullRequests
         try
         {
             var pullRequest = await gate.RunAsync(ct => connection.Git.GetPullRequestAsync(connection.Project, link.Id, ct), stop.Token);
-            return link with { State = LinkedPullRequest.StateOf(pullRequest), PullRequest = pullRequest, Error = null };
+            return new LinkedPullRequest.Read(link.Artifact, pullRequest);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -187,11 +215,11 @@ public static class LoadWorkItemPullRequests
         catch (OperationCanceledException)
         {
             // Not our stop: the request timed out.
-            return link with { State = LinkedPullRequestState.ReadFailed, Error = "Azure DevOps did not answer in time." };
+            return new LinkedPullRequest.Failed(link.Artifact, "Azure DevOps did not answer in time.");
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return link with { State = LinkedPullRequestState.ReadFailed, Error = exception.Message };
+            return new LinkedPullRequest.Failed(link.Artifact, exception.Message);
         }
     }
 }

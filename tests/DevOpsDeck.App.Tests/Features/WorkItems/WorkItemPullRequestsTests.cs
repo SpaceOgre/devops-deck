@@ -224,7 +224,7 @@ public class WorkItemPullRequestsTests
         var project = Guid.Parse("5a3c1e00-0000-4000-8000-000000000101");
         var link = new GitArtifact(GitArtifactKind.PullRequest, project, Guid.Empty, null, 5001);
 
-        var change = LoadWorkItemEnvironments.Changes([link], [new LinkedPullRequest(link, LinkedPullRequestState.NotRead)], project, null).Single();
+        var change = LoadWorkItemEnvironments.Changes([link], [new LinkedPullRequest.NotRead(link)], project, null).Single();
 
         await Assert.That(change.Status).IsEqualTo(ChangeStatus.NotRead);
         await Assert.That(WorkItemEnvironmentsRule.UncheckedReason(change)).IsEqualTo("!5001 was not read");

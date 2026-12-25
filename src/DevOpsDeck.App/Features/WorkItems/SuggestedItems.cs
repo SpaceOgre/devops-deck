@@ -28,7 +28,6 @@ public sealed class SuggestedItems(
     /// <summary>The most work items a search gives.</summary>
     public const int MaxFound = PaletteSearch.MaxHits;
 
-#pragma warning disable CS8524 // A new kind must say where it comes from.
     public IReadOnlyList<MentionItem> Held(MentionKind kind) =>
     [
         .. (kind switch
@@ -39,7 +38,6 @@ public sealed class SuggestedItems(
             .Where(i => !IsOwn(kind, i.Shown.Id))
             .DistinctBy(i => i.Shown.Id),
     ];
-#pragma warning restore CS8524
 
     public async Task<MentionSearch> SearchAsync(string words)
     {

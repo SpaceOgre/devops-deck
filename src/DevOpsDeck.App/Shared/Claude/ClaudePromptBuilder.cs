@@ -143,7 +143,6 @@ public static partial class ClaudePromptBuilder
                 [.. t.Comments.Select(c => new ClaudeComment(ClaudeText.Inline(c.Author), Shortened(ClaudeText.Quoted(c.Text).Trim('\n')))).Where(c => c.Text.Trim().Length > 0)]))
             .Where(t => t.Comments.Count > 0)]),
         ClaudeNote note => new ClaudeNote(ClaudeText.Inline(note.Text)),
-        _ => block,
     };
 
     private static ClaudeQuote Shortened(ClaudeQuote quote)
@@ -185,8 +184,7 @@ public static partial class ClaudePromptBuilder
             {
                 ClaudeQuote quote => Quote(quote, limits, ref dropped),
                 ClaudeThreads threads => Threads(threads, limits, ref dropped),
-                ClaudeNote { Text.Length: > 0 } note => $"({note.Text})",
-                _ => string.Empty,
+                ClaudeNote note => note.Text.Length > 0 ? $"({note.Text})" : string.Empty,
             };
         }
 

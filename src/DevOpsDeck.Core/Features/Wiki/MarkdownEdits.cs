@@ -47,7 +47,6 @@ public static partial class MarkdownEdits
     {
         ArgumentNullException.ThrowIfNull(text);
         (start, end) = (Math.Clamp(Math.Min(start, end), 0, text.Length), Math.Clamp(Math.Max(start, end), 0, text.Length));
-#pragma warning disable CS8524 // A number that is none of the names.
         return format switch
         {
             MarkdownFormat.Bold => Around(text, start, end, "**"),
@@ -60,7 +59,6 @@ public static partial class MarkdownEdits
             MarkdownFormat.Table => Block(text, start, end, Table, "Heading"),
             MarkdownFormat.Code => text.AsSpan(start, end - start).Contains('\n') ? Fence(text, start, end) : Around(text, start, end, "`"),
         };
-#pragma warning restore CS8524
     }
 
     /// <summary>
