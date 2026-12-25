@@ -118,7 +118,7 @@ public static class RerunFailedJobs
             {
                 RunDeployAge.Older => $"{t.Deploys} is older than what {t.Target} runs now, {t.Now}: this takes {t.Environment} back.",
                 RunDeployAge.Unknown => $"{t.Deploys} could not be compared with what {t.Target} runs now, {t.Now}: it may be older.",
-                _ => null,
+                RunDeployAge.NotOlder => null,
             })
             .Concat(deploys.Targets.Select(t => t.NotAllowed).Distinct(StringComparer.Ordinal))
             .Concat(deploys.Targets.Select(t => t.InFlight is { } other ? $"{t.Target} has {other} already: this run deploys there as well." : null))
@@ -297,7 +297,7 @@ public static class RerunFailedJobs
         {
             StageCheckOutcome.ApprovalRejected => "a rejected approval",
             StageCheckOutcome.ApprovalTimedOut => "an approval that timed out",
-            _ => $"the failed check {s.StoppedBy.CheckName}",
+            StageCheckOutcome.CheckFailed => $"the failed check {s.StoppedBy.CheckName}",
         })
         .Distinct());
 

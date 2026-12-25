@@ -141,7 +141,7 @@ public static class ProjectPipelineRunRules
         PipelineHiding.InMemory => "The project's pipelines could not be read, so the hidden ones are left out after reading: fewer runs may show than the window holds.",
         PipelineHiding.TooMany => "Too many pipelines to name in one request, so the hidden ones are left out after reading: fewer runs may show than the window holds.",
         PipelineHiding.AllHidden => "Every pipeline is hidden. Show all pipelines to see their runs.",
-        _ => null,
+        PipelineHiding.None or PipelineHiding.Sent => null,
     };
 }
 

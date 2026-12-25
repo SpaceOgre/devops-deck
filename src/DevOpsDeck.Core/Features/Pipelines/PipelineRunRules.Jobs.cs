@@ -103,9 +103,9 @@ public static partial class PipelineRunRules
             StageResult.Succeeded => StatusKind.Succeeded,
             StageResult.Failed => StatusKind.Failed,
             StageResult.SucceededWithIssues => StatusKind.Waiting,
-            _ => StatusKind.Neutral,
+            StageResult.None or StageResult.Canceled or StageResult.Skipped or StageResult.Abandoned or StageResult.Unknown => StatusKind.Neutral,
         },
-        _ => StatusKind.Neutral,
+        StageState.Unknown => StatusKind.Neutral,
     };
 
     /// <summary>A job's or a step's state and result in words: <c>failed</c>, <c>running</c>, <c>not started</c>.</summary>
@@ -121,9 +121,9 @@ public static partial class PipelineRunRules
             StageResult.Canceled => "cancelled",
             StageResult.Skipped => "skipped",
             StageResult.Abandoned => "abandoned",
-            _ => "completed",
+            StageResult.None or StageResult.Unknown => "completed",
         },
-        _ => "a state the app does not know",
+        StageState.Unknown => "a state the app does not know",
     };
 
     /// <summary>A job's or a step's state with how long it ran: <c>failed · 3m 12s</c>, <c>running · 41s</c>, <c>skipped</c>.</summary>

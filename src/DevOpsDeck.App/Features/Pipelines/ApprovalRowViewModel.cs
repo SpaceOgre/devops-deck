@@ -152,8 +152,8 @@ public sealed partial class ApprovalRowViewModel(Guid id, Guid? project = null) 
     public StatusKind Status => Snapshot switch
     {
         { Status: ApproverStatus.Approved } => StatusKind.Succeeded,
-        { Answer.Mine: ApproverStatus.Rejected } or { Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) } => StatusKind.Neutral,
-        _ => StatusKind.Waiting,
+        { Answer.Mine: ApproverStatus.Rejected } or { Status: ApproverStatus.Unknown or ApproverStatus.Rejected or ApproverStatus.Skipped or ApproverStatus.Canceled or ApproverStatus.TimedOut } => StatusKind.Neutral,
+        { Status: ApproverStatus.Pending or ApproverStatus.NotYet } or null => StatusKind.Waiting,
     };
 
     public void Update(ApprovalSnapshot approval, DateTimeOffset now)
