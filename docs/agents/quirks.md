@@ -115,7 +115,7 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   - Assumed: an expired build's run is not worth opening from the pull request (it ran on an older source), so an
     expired check shows no link and says to queue it again.
 - **Draft comments**: [not documented](draft-comments.md#not-verified).
-- **Editing a text**: a moment between [the last read and the write](pull-request-threads.md#editing-a-text) stays unguarded.
+- **Editing a text**: the moment between [last read and write](pull-request-threads.md#editing-a-text) is unguarded.
 - **Likes on a comment** (see [Likes](pull-request-threads.md#likes)). **Not verified on a real
   organisation**: neither call has been sent to one.
   - Documented ([Pull Request Comment Likes](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-comment-likes?view=azure-devops-rest-7.1),
