@@ -340,7 +340,8 @@ public sealed class EditCommentTests
         {
             await who.Task;
             return Said("""{"authenticatedUser":{"id":"5a3c1e00-0000-4000-8000-000000000001","providerDisplayName":"Alex Example"}}""");
-        });
+        }
+        );
         using var phone = await OpenAsync(wire, _onItem);
         var page = phone.App.Session!.Comment(_onItem);
         var opening = page.OpenAsync();
