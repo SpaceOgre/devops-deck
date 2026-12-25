@@ -44,7 +44,7 @@ public sealed record ClaudeSettings(
         ClaudeKind.Comment => Comment,
         ClaudeKind.FailedJob => FailedJob,
         ClaudeKind.Story => Story,
-        _ => Selection,
+        ClaudeKind.Selection => Selection,
     };
 
     public string Template(ClaudeKind kind) => Changed(kind) ?? ClaudeTemplates.Default(kind);
@@ -62,7 +62,7 @@ public sealed record ClaudeSettings(
             ClaudeKind.Comment => this with { Comment = kept },
             ClaudeKind.FailedJob => this with { FailedJob = kept },
             ClaudeKind.Story => this with { Story = kept },
-            _ => this with { Selection = kept },
+            ClaudeKind.Selection => this with { Selection = kept },
         };
     }
 }

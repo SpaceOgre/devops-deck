@@ -168,7 +168,7 @@ public static class ItemAddresses
         var named = projectSegment ?? kind switch
         {
             ItemAddressKind.PullRequest or ItemAddressKind.Commit => owner,
-            _ => null,
+            ItemAddressKind.WorkItem or ItemAddressKind.PipelineRun or ItemAddressKind.Pipeline or ItemAddressKind.WikiPage or ItemAddressKind.Page => null,
         };
         var mine = (projectSegment is null && kind == ItemAddressKind.WorkItem) || (named is not null && IsProject(named, project, projectId));
         return new ItemAddress(uri, mine ? ItemAddressScope.ThisProject : ItemAddressScope.OtherProject, kind, id, named)

@@ -683,7 +683,7 @@ public sealed class LogLines : Control, ILogicalScrollable
         LogLineKind.Warning => Warning,
         LogLineKind.Command => Command,
         LogLineKind.Debug => Muted,
-        _ => Foreground,
+        LogLineKind.Plain or LogLineKind.Section or LogLineKind.Group or LogLineKind.EndGroup => Foreground,
     };
 
     private void DrawFold(DrawingContext context, IBrush brush, double left, double top, bool folded)

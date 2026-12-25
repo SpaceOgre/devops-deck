@@ -297,7 +297,7 @@ public sealed class LogView : TemplatedControl
             case LogStart.End:
                 _lines.ScrollToEdge(end: true);
                 break;
-            default:
+            case LogStart.Top or LogStart.FirstError:
                 _lines.ScrollToEdge(end: false);
                 break;
         }

@@ -90,7 +90,7 @@ public sealed class WindowsNotificationRegistrar : INotificationRegistrar, IDisp
             {
                 RegistrationChange.Written => RegistrationOutcome.Written,
                 RegistrationChange.Rewritten => RegistrationOutcome.Rewritten,
-                _ => RegistrationOutcome.Unchanged,
+                RegistrationChange.Unchanged => RegistrationOutcome.Unchanged,
             };
             if (change == RegistrationChange.Written)
             {

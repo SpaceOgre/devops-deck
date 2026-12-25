@@ -170,7 +170,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
     {
         SettingsTab.Profile => "Team profile",
         SettingsTab.LocalFolders => "Folders and editor",
-        _ => tab.ToString(),
+        SettingsTab.General or SettingsTab.Pages or SettingsTab.Notifications or SettingsTab.Connection
+            or SettingsTab.Claude or SettingsTab.About => tab.ToString(),
     };
 
     /// <summary>

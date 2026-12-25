@@ -96,7 +96,7 @@ public static class EnvironmentReferences
     {
         EnvironmentReferenceKind.DeployMode => ProfileNodes.At(root, $"deployments.deploy.modes[{reference.Index}].environments") as JsonArray,
         EnvironmentReferenceKind.AppDeploy => ProfileNodes.At(root, $"deployments.appDeploys[{reference.Index}].environments") as JsonArray,
-        _ => null,
+        EnvironmentReferenceKind.Target or EnvironmentReferenceKind.ProductionEnvironment => null,
     };
 
     /// <summary>Writes <paramref name="name"/> at every place of <paramref name="references"/> (a rename).</summary>
