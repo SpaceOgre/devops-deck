@@ -6,8 +6,8 @@ namespace DevOpsDeck.App.Shared.Images;
 /// <summary>Nothing of it was sent.</summary>
 public sealed record NotUploaded;
 
-/// <summary>It is in Azure DevOps, at the address its text names it by.</summary>
-public sealed record UploadedImage(Uri Address);
+/// <summary>It is in Azure DevOps, at the address its text names it by: a web address, or its path in a wiki's repository.</summary>
+public sealed record UploadedImage(string Address);
 
 /// <summary>Azure DevOps did not take it.</summary>
 public sealed record UploadRefused;
@@ -52,7 +52,7 @@ public sealed partial class TextImageRow : ObservableObject
     [NotifyPropertyChangedFor(nameof(Line), nameof(HasFailed))]
     public partial bool IsInText { get; internal set; }
 
-    public Uri? Address => State is UploadedImage uploaded ? uploaded.Address : null;
+    public string? Address => State is UploadedImage uploaded ? uploaded.Address : null;
 
     public bool HasFailed => State is UploadRefused or UploadUnclear or UploadUnusable;
 

@@ -64,6 +64,12 @@ public static class TokenScopes
         "Wiki", "Read", "the wiki's pages and their search",
         "no Wiki page, and the search finds no wiki pages.", "The wiki", IsOptional: true);
 
+    /// <summary>The wider Wiki scope: it holds everything of <see cref="Wiki"/>, and is only for those who edit pages in the app.</summary>
+    public static TokenScope WikiEditing { get; } = new(
+        "Wiki for editing", "Read & write", "saving and creating wiki pages, with their pictures",
+        "the wiki can be read, not edited.", "Editing the wiki", IsOptional: true)
+    { OnPage = "Wiki" };
+
     public static TokenScope VariableGroups { get; } = new(
         "Variable Groups", "Read", "the variable groups of the project's Library",
         "no Library tab on the Pipelines page.", "The Library", IsOptional: true);
@@ -74,7 +80,6 @@ public static class TokenScopes
         "the Library can be read and not changed.", "Editing the Library", IsOptional: true)
     { OnPage = "Variable Groups" };
 
-    /// <summary>Every scope, the needed ones first.</summary>
     /// <summary>
     /// The wider Code scope, for one thing only: a message on a new tag. It holds everything of <see cref="Code"/>, and more
     /// than the app uses, so it is never asked for.
@@ -84,6 +89,7 @@ public static class TokenScopes
         "a new tag has no message. The app needs it for nothing else.", "Messages on new tags", IsOptional: true)
     { OnPage = "Code" };
 
+    /// <summary>Every scope, the needed ones first.</summary>
     public static IReadOnlyList<TokenScope> All { get; } =
-        [Code, Build, WorkItems, ProjectAndTeam, PipelineResources, Identity, Graph, TestManagement, Wiki, VariableGroups, VariableGroupsManage, TagMessages];
+        [Code, Build, WorkItems, ProjectAndTeam, PipelineResources, Identity, Graph, TestManagement, Wiki, WikiEditing, VariableGroups, VariableGroupsManage, TagMessages];
 }

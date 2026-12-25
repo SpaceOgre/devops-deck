@@ -1,7 +1,6 @@
-using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Lists;
 
-namespace DevOpsDeck.App.Features.WorkItems;
+namespace DevOpsDeck.App.Shared.Design.Diff;
 
 /// <summary>One line a change of a long text added or removed.</summary>
 /// <param name="IsAdded">Added, else removed.</param>
@@ -22,6 +21,9 @@ public sealed record TextChanges(IReadOnlyList<ChangedLine> Lines)
 {
     // Runs while the review opens: a text that takes longer shows as replaced.
     private static readonly TimeSpan _budget = TimeSpan.FromMilliseconds(100);
+
+    // Over it a line nobody touched may get another ending: that is worth a moment.
+    private static readonly TimeSpan _endingsBudget = TimeSpan.FromSeconds(1);
 
     /// <summary><c>2 lines added, 1 removed</c>.</summary>
     public string Summary
@@ -62,8 +64,8 @@ public sealed record TextChanges(IReadOnlyList<ChangedLine> Lines)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(before);
-        var now = EditedChanges.Lines(text).Split('\n');
-        var old = EditedChanges.Lines(before).Split('\n');
+        var now = LineBreaks.Normalize(text).Split('\n');
+        var old = LineBreaks.Normalize(before).Split('\n');
         var was = EndingsOf(before);
         var usual = was.GroupBy(e => e).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key ?? "\n";
         if (was.All(e => e == usual))
@@ -74,7 +76,7 @@ public sealed record TextChanges(IReadOnlyList<ChangedLine> Lines)
         var endings = new string?[now.Length];
         List<int> removed = [];
         List<int> added = [];
-        foreach (var span in Compare(old, now))
+        foreach (var span in Compare(old, now, _endingsBudget))
         {
             switch (span.Kind)
             {
@@ -130,12 +132,16 @@ public sealed record TextChanges(IReadOnlyList<ChangedLine> Lines)
         return endings;
     }
 
-    private static IReadOnlyList<DiffSpan> Compare(string[] old, string[] now)
+    /// <summary>What was deleted and inserted between two texts' lines, in their order.</summary>
+    /// <param name="old">The lines before.</param>
+    /// <param name="now">The lines after.</param>
+    /// <param name="budget">How long it may take: over it, the rest counts as replaced.</param>
+    internal static IReadOnlyList<DiffSpan> Compare(string[] old, string[] now, TimeSpan? budget = null)
     {
         var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
         int NumberOf(string line) => numbers.TryGetValue(line, out var number) ? number : numbers[line] = numbers.Count;
-        return MyersDiff.Compute([.. old.Select(NumberOf)], [.. now.Select(NumberOf)], _budget);
+        return MyersDiff.Compute([.. old.Select(NumberOf)], [.. now.Select(NumberOf)], budget ?? _budget);
     }
 
-    private static string[] Split(string text) => text.Length == 0 ? [] : EditedChanges.Lines(text).Split('\n');
+    private static string[] Split(string text) => text.Length == 0 ? [] : LineBreaks.Normalize(text).Split('\n');
 }

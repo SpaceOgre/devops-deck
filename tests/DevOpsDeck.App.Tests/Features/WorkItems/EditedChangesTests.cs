@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps.Dtos;

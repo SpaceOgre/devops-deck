@@ -69,7 +69,7 @@ internal sealed class DefaultFixtures : IDisposable
         var fixtures = (runsOnTheirWay ? _runsOnTheirWay : fiveEnvironments ? _fiveEnvironments : otherTeam ? _otherTeam : _default).Value;
         _fixtures = fixtures;
         // The manifest's delays are for screenshots of a loading state (!4874: 30 s): no test waits for them.
-        Handler = new FixtureHandler(fixtures.Folder, fixtures.Organization.BaseUri, fixtures.Manifest.Responses!, fixtures.Organization.Name) { HonoursDelays = false };
+        Handler = new FixtureHandler(fixtures.Folder, fixtures.Organization.BaseUri, fixtures.Manifest.Responses!, fixtures.Organization.Name) { HonoursDelays = false, WikiChanges = fixtures.Manifest.WikiChanges ?? [] };
         Capture = new CapturingHandler(Handler);
         if (!withApprovals)
         {

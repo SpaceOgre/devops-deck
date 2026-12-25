@@ -14,12 +14,11 @@ re-evaluates auto-complete on an options-only PATCH, and permission to edit anot
 remain unverified against Azure DevOps. No conditional revision is documented,
 so a concurrent edit after the last read can race the PATCH.
 
-What the client and slices rest on, by area, each once.
 "Documented" means Microsoft Learn (REST 7.1 unless said) says so; "assumed" means nothing documents it; "[ext]" marks
 what a team's own pipelines or extensions may do, which Azure DevOps does not promise. The first group, and what is marked
 **Seen** further down, is confirmed against Azure DevOps; nothing else is.
 
-**Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed). [Wiki](wiki.md). [Library](library.md#what-is-documented-and-assumed): sharing projects.
+**Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed). [Wiki](wiki.md); whether equal texts have equal page versions is unknown. [Library](library.md#what-is-documented-and-assumed): sharing projects.
 
 **Confirmed**:
 

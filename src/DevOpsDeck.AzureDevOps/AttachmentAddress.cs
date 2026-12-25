@@ -45,6 +45,22 @@ public static class AttachmentAddress
                 : null;
     }
 
+    /// <summary>
+    /// The path of a wiki's file, <c>[{folder}]/.attachments/{name}</c>, as a page names it: in the wiki's own repository, so it names
+    /// no host. Null when <paramref name="answered"/> is not exactly that, for the file that was sent.
+    /// </summary>
+    /// <param name="answered">What the answer says.</param>
+    /// <param name="mappedPath">The folder of the repository the wiki is in: <c>/</c>, or <c>/docs</c>.</param>
+    /// <param name="fileName">The file that was sent.</param>
+    public static string? OfWiki(string? answered, string mappedPath, string fileName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        ArgumentNullException.ThrowIfNull(mappedPath);
+        var path = $"/.attachments/{fileName}";
+        var inFolder = mappedPath.Trim('/') is { Length: > 0 } folder ? $"/{folder}{path}" : path;
+        return answered is not null && (answered == path || answered == inFolder) && answered.AsSpan().IndexOfAny(_endsAnAddress) < 0 ? answered : null;
+    }
+
     // As .NET writes it, whatever was escaped in the answer and how (ä, %c3%a4 and %C3%A4 are one address), and with nothing
     // that ends an address in Markdown. An answer that says another address before it is written so (x/.., a port) is refused.
     private static Uri? Own(AdoOrganization organization, string? answered)

@@ -102,5 +102,9 @@ public static class WriteScopes
         {
             yield return (order, new(work, "you reordered the backlog"));
         }
+
+        // Two lines, because a refusal by a repository's branch says nothing about the project's own wiki.
+        yield return ("save-wiki-page", new(TokenScopes.WikiEditing, "you edited the wiki", Reads401AsRefused: true));
+        yield return ("save-code-wiki-page", new(TokenScopes.WikiEditing, "you edited a repository's wiki", Reads401AsRefused: true));
     }
 }

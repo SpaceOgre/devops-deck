@@ -1,0 +1,39 @@
+<!-- What changed in a wiki page's text: before it is saved, with what changed in words, or what somebody else did. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:diff="using:DevOpsDeck.App.Shared.Design.Diff"
+             xmlns:wiki="using:DevOpsDeck.App.Features.Wiki"
+             x:Class="DevOpsDeck.App.Features.Wiki.WikiChangesFormView"
+             x:DataType="wiki:WikiChangesForm">
+    <StackPanel Spacing="{StaticResource Space.3}">
+        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding TakesComment}">
+            <TextBlock Classes="small secondary" Text="What changed (optional)" />
+            <TextBox x:Name="CommentBox" Text="{Binding Comment, Mode=TwoWay}" AutomationProperties.Name="What changed" />
+        </StackPanel>
+        <TextBlock Text="{Binding PicturesText}" TextWrapping="Wrap" IsVisible="{Binding PicturesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+            <TextBlock Classes="title" Text="{Binding Heading}" TextWrapping="Wrap" />
+            <TextBlock Grid.Column="1" Classes="small secondary" Text="{Binding Summary}" VerticalAlignment="Bottom" />
+        </Grid>
+        <Border Classes="box" IsVisible="{Binding Lines.Count}">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <diff:ChangedLinesView Lines="{Binding Lines}" />
+                    <TextBlock Classes="small muted" Margin="{StaticResource Inset.Chip}" Text="{Binding MoreText}" IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+        <TextBlock Text="{Binding Line}" TextWrapping="Wrap" IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+
+    <UserControl.Styles>
+        <Style Selector="Border.box">
+            <Setter Property="Background" Value="{DynamicResource Surface.App}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.2}" />
+            <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Max}" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

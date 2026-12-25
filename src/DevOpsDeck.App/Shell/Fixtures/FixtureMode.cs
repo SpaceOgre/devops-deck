@@ -29,7 +29,7 @@ public sealed class FixtureMode : IDisposable
         Manifest = manifest;
         Organization = organization;
         Paths = paths;
-        Handler = new FixtureHandler(folder, organization.BaseUri, manifest.Responses ?? [], organization.Name) { Refused = manifest.Refused ?? [] };
+        Handler = new FixtureHandler(folder, organization.BaseUri, manifest.Responses ?? [], organization.Name) { Refused = manifest.Refused ?? [], WikiChanges = manifest.WikiChanges ?? [] };
         Time = manifest.Now is { } now ? new FixtureClock(now, TimeProvider.System) : TimeProvider.System;
     }
 

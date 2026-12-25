@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Shared.Design.Diff;
 
 namespace DevOpsDeck.App.Features.WorkItems;
 

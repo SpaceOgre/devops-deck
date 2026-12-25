@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using DevOpsDeck.App.Shared.Logging;
 
 namespace DevOpsDeck.App.Shared.Drafts;
@@ -25,9 +23,7 @@ public sealed class CommentDraftStore(string? folder, TimeProvider time, IAppLog
         ArgumentException.ThrowIfNullOrEmpty(cacheKey);
         if (!_connections.TryGetValue(cacheKey, out var drafts))
         {
-            // The organisation's address stays out of the file's name: hashed, in one case.
-            var name = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(cacheKey.ToLowerInvariant())))[..16];
-            drafts = new ConnectionDrafts(folder is null ? null : Path.Combine(folder, name + ".json"), time, log);
+            drafts = new ConnectionDrafts(folder is null ? null : Path.Combine(folder, DraftFiles.NameOf(cacheKey.ToLowerInvariant()) + ".json"), time, log);
             _connections[cacheKey] = drafts;
         }
 

@@ -251,15 +251,21 @@ public class TokenContrastTests
         await Assert.That(missing).IsEmpty();
     }
 
-    // A chosen mention's tint is drawn over the message box (TextHighlights), so it colours the text and its background
-    // alike. The box is Surface.App in dark and Surface.Panel in light (TextControlBackground).
+    // A chosen mention's tint, and that of a line changed in a wiki page, is drawn over the message box (TextHighlights), so it colours the text and its background
+    // alike. Text selected in the wiki's box sits on Diff.Selection. The box is Surface.App in dark and Surface.Panel in light (TextControlBackground).
     [Test]
-    [Arguments("Dark", "Surface.App")]
-    [Arguments("Light", "Surface.Panel")]
-    public async Task A_tinted_mention_in_a_message_box_stays_readable(string theme, string box)
+    [Arguments("Mention.Highlight", "Dark", "Surface.App")]
+    [Arguments("Mention.Highlight", "Light", "Surface.Panel")]
+    [Arguments("Diff.Added.Tint", "Dark", "Surface.App")]
+    [Arguments("Diff.Added.Tint", "Light", "Surface.Panel")]
+    [Arguments("Mention.Highlight", "Dark", "Diff.Selection")]
+    [Arguments("Mention.Highlight", "Light", "Diff.Selection")]
+    [Arguments("Diff.Added.Tint", "Dark", "Diff.Selection")]
+    [Arguments("Diff.Added.Tint", "Light", "Diff.Selection")]
+    public async Task A_tinted_part_of_a_text_box_stays_readable(string token, string theme, string box)
     {
         var colours = Colours(theme);
-        var tint = colours["Mention.Highlight"];
+        var tint = colours[token];
 
         var ratio = Contrast.Ratio(Over(tint, colours["Text.Primary"]), Over(tint, colours[box]));
 

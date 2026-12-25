@@ -1,0 +1,18 @@
+{
+  "file": "/Orders/Order-states.md",
+  "content": "| State | Means |\n| --- | --- |\n| Placed | Waiting for the money |\n| Paid | Ready to pack |\n\n## Who moves it?\n\nThe orders-api, never a person.\n",
+  "commits": {
+    "count": 1,
+    "value": [
+      {
+        "commitId": "7d2cab77d56ca222b5b207dfaac93373bbbd8d2d",
+        "author": {
+          "name": "Ivo Sample",
+          "email": "someone@example.test",
+          "date": "2026-12-14T09:26:00Z"
+        },
+        "comment": "Updated Order-states.md"
+      }
+    ]
+  }
+}
