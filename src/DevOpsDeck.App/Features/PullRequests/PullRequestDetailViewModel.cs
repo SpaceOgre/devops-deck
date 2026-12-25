@@ -541,13 +541,15 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     /// The muted line under the buttons: on a draft, that votes and auto-complete wait for it to be published (and by
     /// whom); else why auto-complete can neither be set nor cancelled, or null.
     /// </summary>
-    public string? AutoCompleteUnavailableReason => Selected?.Snapshot switch
+    public string? AutoCompleteUnavailableReason => Selected?.Snapshot is not { } pr ? null : pr.State switch
     {
-        { State: PullRequestState.Abandoned } => PullRequestRules.AbandonedReason,
-        { IsDraft: true, CreatedByMe: true } => "Votes and auto-complete are off on a draft; publish it first.",
-        { IsDraft: true } pr => $"Votes and auto-complete are off on a draft until {pr.Author} publishes it.",
-        { } when !SetAutoCompleteAction.CanRun && !CancelAutoCompleteAction.CanRun => SetAutoCompleteAction.UnavailableReason,
-        _ => null,
+        PullRequestState.Abandoned => PullRequestRules.AbandonedReason,
+        PullRequestState.Active or PullRequestState.Completed => pr switch
+        {
+            { IsDraft: true, CreatedByMe: true } => "Votes and auto-complete are off on a draft; publish it first.",
+            { IsDraft: true } => $"Votes and auto-complete are off on a draft until {pr.Author} publishes it.",
+            _ => SetAutoCompleteAction.CanRun || CancelAutoCompleteAction.CanRun ? null : SetAutoCompleteAction.UnavailableReason,
+        },
     };
 
     /// <summary>Reactivate, on an abandoned pull request only: always asks first.</summary>
@@ -1214,24 +1216,22 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     /// opener). Only a mention the pane knows is a chip; the others are text.
     /// </summary>
     [RelayCommand]
-    public Task OpenMentionAsync(MarkdownMention? mention) => mention switch
+    public Task OpenMentionAsync(MarkdownMention? mention) => mention is null ? Task.CompletedTask : mention.Kind switch
     {
-        { Kind: MentionKind.WorkItem } when _mentions.WorkItem(mention.Id) is { } item =>
-            ItemLinks.OpenAsync(_lists.Opener, item.RefIn(_lists.Connection), () => OpenMentionInBrowserAsync(mention)),
-        { Kind: MentionKind.PullRequest } when _mentions.PullRequest(mention.Id) is { } pr =>
-            ItemLinks.OpenAsync(_lists.Opener, PullRequestItemTab.RefOf(pr.Snapshot.Id, _lists.Connection.ItemProject), () => OpenMentionInBrowserAsync(mention)),
-        _ => Task.CompletedTask,
+        MentionKind.WorkItem => _mentions.WorkItem(mention.Id) is { } item
+            ? ItemLinks.OpenAsync(_lists.Opener, item.RefIn(_lists.Connection), () => OpenMentionInBrowserAsync(mention)) : Task.CompletedTask,
+        MentionKind.PullRequest => _mentions.PullRequest(mention.Id) is { } pr
+            ? ItemLinks.OpenAsync(_lists.Opener, PullRequestItemTab.RefOf(pr.Snapshot.Id, _lists.Connection.ItemProject), () => OpenMentionInBrowserAsync(mention)) : Task.CompletedTask,
     };
 
     /// <summary>A mention's chip Ctrl+clicked: opens the work item or pull request in the browser through the pipeline.</summary>
     [RelayCommand]
-    public Task OpenMentionInBrowserAsync(MarkdownMention? mention) => mention switch
+    public Task OpenMentionInBrowserAsync(MarkdownMention? mention) => mention is null ? Task.CompletedTask : mention.Kind switch
     {
-        { Kind: MentionKind.WorkItem } when _mentions.WorkItem(mention.Id) is { } item =>
-            _actions.RunAsync(OpenWorkItemInBrowser.Create(_lists.Connection, item.Snapshot, _launcher)),
-        { Kind: MentionKind.PullRequest } when _mentions.PullRequest(mention.Id) is { } pr =>
-            _actions.RunAsync(OpenInBrowser.Create(_lists.Connection, pr.Snapshot, _launcher)),
-        _ => Task.CompletedTask,
+        MentionKind.WorkItem => _mentions.WorkItem(mention.Id) is { } item
+            ? _actions.RunAsync(OpenWorkItemInBrowser.Create(_lists.Connection, item.Snapshot, _launcher)) : Task.CompletedTask,
+        MentionKind.PullRequest => _mentions.PullRequest(mention.Id) is { } pr
+            ? _actions.RunAsync(OpenInBrowser.Create(_lists.Connection, pr.Snapshot, _launcher)) : Task.CompletedTask,
     };
 
     /// <summary>

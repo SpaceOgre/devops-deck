@@ -145,6 +145,7 @@ public static class MergeStrategyRules
             PullRequestMergeStrategy.NoFastForward => policy.AllowNoFastForward,
             PullRequestMergeStrategy.Rebase => policy.AllowRebase,
             PullRequestMergeStrategy.RebaseMerge => policy.AllowRebaseMerge,
+            // The client's enum of what Azure DevOps sends: no policy allows one it does not know.
             _ => false,
         };
     }
@@ -157,7 +158,7 @@ public static class MergeStrategyRules
     {
         MergeStrategySource.PullRequest => "already chosen on the pull request",
         MergeStrategySource.BranchPolicy => $"allowed by the merge strategy policy on {targetBranch}",
-        _ => "the team profile's default",
+        MergeStrategySource.ProfileDefault => "the team profile's default",
     };
 
     /// <summary>What a strategy does to the target branch's history, in plain words.</summary>
@@ -166,6 +167,7 @@ public static class MergeStrategyRules
         PullRequestMergeStrategy.Squash => $"All commits become one new commit on {targetBranch}.",
         PullRequestMergeStrategy.Rebase => $"Each commit is replayed on top of {targetBranch}, without a merge commit.",
         PullRequestMergeStrategy.RebaseMerge => $"Each commit is replayed on top of {targetBranch}, then joined by a merge commit.",
+        // NoFastForward; the client's enum of what Azure DevOps sends, and an unknown one is never sent.
         _ => $"Every commit is kept, and a merge commit joins them to {targetBranch}.",
     };
 

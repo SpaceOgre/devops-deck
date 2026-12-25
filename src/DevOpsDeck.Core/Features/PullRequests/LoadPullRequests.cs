@@ -530,6 +530,7 @@ public static class LoadPullRequests
             {
                 PullRequestMergeStatus.Succeeded => true,
                 PullRequestMergeStatus.Conflicts => false,
+                // Azure DevOps's enum: queued, not set or newer says neither yes nor no.
                 _ => null,
             },
         };
@@ -626,12 +627,12 @@ internal sealed record PullRequestById(GitPullRequest PullRequest, LoadPullReque
         Read);
 
     /// <summary>The group of my lists it belongs in; null when it is closed, or neither mine nor mine to review by name.</summary>
-    public PullRequestGroup? Group => Details.Snapshot switch
+    public PullRequestGroup? Group => Details.Snapshot.State switch
     {
-        { State: not PullRequestState.Active } => null,
-        { CreatedByMe: true } => PullRequestGroup.CreatedByMe,
-        { MyReviewerEntry: not null } => ReviewGroup,
-        _ => null,
+        PullRequestState.Active => Details.Snapshot.CreatedByMe ? PullRequestGroup.CreatedByMe
+            : Details.Snapshot.MyReviewerEntry is not null ? ReviewGroup
+            : null,
+        PullRequestState.Completed or PullRequestState.Abandoned => null,
     };
 
     /// <summary>The group it is in when it is mine to review, by name or through a team; null when it is closed.</summary>
