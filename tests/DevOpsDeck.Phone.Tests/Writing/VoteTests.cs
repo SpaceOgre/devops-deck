@@ -5,8 +5,8 @@ using System.Text.Json.Nodes;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.Phone.Fixtures;
-using DevOpsDeck.Phone.Requests;
 using DevOpsDeck.Phone.PullRequests;
+using DevOpsDeck.Phone.Requests;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Tests.Support;
 using DevOpsDeck.Phone.Writing;
@@ -433,9 +433,12 @@ public sealed class VoteTests
         wire.Until = until.Task;
         var sending = ConfirmAsync(phone);
         await wire.Arrived;
-        phone.App.Back();
-        phone.App.Navigation.Push(new PullRequestScreen(Theirs));
         var page = Page(phone, Theirs);
+        phone.App.Navigation.Go(Place.MyWork);
+
+        // As the shell does after each step.
+        phone.App.Session!.Keep([phone.App.Navigation.Top]);
+        phone.App.Navigation.Push(new PullRequestScreen(Theirs));
         await page.OpenAsync();
         until.SetResult();
         await sending;
