@@ -201,7 +201,7 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
     /// <summary>Copies the review: Azure DevOps keeps no old values. No secret is in it.</summary>
     [RelayCommand]
     private async Task CopyReviewAsync() =>
-        CopyText = await _clipboard.SetTextAsync(string.Join(Environment.NewLine, ReviewRows.Select(r => r.InWords))) ? "Copied" : "The clipboard did not take it";
+        CopyText = await _clipboard.SetTextAsync(string.Join("\n\n", ReviewRows.Select(r => r.ToCopy))) ? "Copied" : "The clipboard did not take it";
 
     // ---- Somebody else's change ----
 
@@ -227,7 +227,7 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
                 _theirs = theirs;
                 _wasUnanswered = wasUnanswered;
                 _notice = null;
-                TheirChanges = GroupEditRules.Between(_group, theirs);
+                TheirChanges = GroupEditRules.Between(_group, theirs, Edits);
                 Clashes = [.. GroupEditRules.Rebase(Edits, _group, theirs, _ => true).Clashes.Select(c => new GroupClashRow(c, Refresh))];
                 break;
             case GroupRead.BrowserOnly { Why: var why }:
@@ -236,6 +236,8 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
             case GroupRead.Gone:
                 (_blocked, _notice) = ("The group is not there any more.", "Nothing more can be saved: the group was deleted, or you may not read it any more.");
                 break;
+            default:
+                throw new System.Diagnostics.UnreachableException("A read that the dialog does not show.");
         }
 
         Back();
@@ -312,6 +314,8 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
                 AsksAgain = true;
                 ShowTheirs(changed.Now, wasUnanswered: true);
                 throw new ActionFailedException("Azure DevOps did not answer, and the variable group has changed.", changed.Error) { ReadAgain = true };
+            default:
+                throw new System.Diagnostics.UnreachableException("An end of a save that is not told.");
         }
     }
 
@@ -411,10 +415,15 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
         return row;
     }
 
+    /// <summary>Raised after a new row went, with where it was, for the view to keep the keyboard there.</summary>
+    public event EventHandler<int>? RowDropped;
+
     internal void Drop(EditGroupRow row)
     {
+        var index = Rows.IndexOf(row);
         Rows.Remove(row);
         RowChanged();
+        RowDropped?.Invoke(this, index);
     }
 
     /// <summary>Esc with something typed asks once, as nothing of it is kept.</summary>
@@ -452,6 +461,7 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
         foreach (var row in Rows)
         {
             row.Error = row.Check(twice);
+            row.IsOldNameTaken = row.Original is { } old && old.Name != row.Name && Rows.Any(r => !ReferenceEquals(r, row) && !r.IsRemoved && r.Name == old.Name);
         }
     }
 

@@ -157,7 +157,7 @@ public class EditVariableGroupTests
     }
 
     [Test]
-    [Arguments("add:log.level=x", "There is another variable called")]
+    [Arguments("add:log.level=x", "names must differ by more than case.")]
     [Arguments("add: =x", "Give the variable a name.")]
     [Arguments("add: a=x", "starts or ends with a space")]
     [Arguments("rename:Log.Level=Database.Name", "There is another variable called")]
@@ -497,6 +497,58 @@ public class EditVariableGroupTests
         using var edit = await OpenAsync(17, f => f.Capture.Status = (_, uri) => uri.Contains("actionFilter", StringComparison.Ordinal) ? HttpStatusCode.InternalServerError : null);
         await Assert.That(edit.Page.Library.Detail.EditReason).IsNull();
         await Assert.That(edit.Page.Library.VisibleRows.Count).IsEqualTo(6);
+    }
+
+    [Test]
+    public async Task An_empty_answer_about_the_rights_is_not_known_and_F5_asks_again()
+    {
+        var isEmpty = true;
+        using var edit = await OpenAsync(17, f => f.Capture.MapBody = (uri, text) => isEmpty && uri.Contains("actionFilter", StringComparison.Ordinal) ? """{"count":0,"value":[]}""" : text);
+        var library = edit.Page.Library;
+        int Asked() => edit.Fixtures.Capture.Sent.Count(s => s.Uri.Contains("actionFilter=manage", StringComparison.Ordinal));
+        await Assert.That(library.Detail.EditReason).IsNull();
+        await Assert.That(Asked()).IsEqualTo(1);
+
+        isEmpty = false;
+        library.RefreshAfterWrite();
+        await edit.SettleAsync();
+        await Assert.That(Asked()).IsEqualTo(1);
+
+        library.Refresh();
+        await edit.SettleAsync();
+        await Assert.That(Asked()).IsEqualTo(2);
+        await Assert.That(library.Detail.EditReason).IsNotNull();
+    }
+
+    [Test]
+    public async Task What_becomes_a_secret_keeps_its_value_until_another_is_typed()
+    {
+        using var edit = await OpenAsync(21);
+        await edit.EditAsync();
+        var row = edit.Form.Rows.Single(r => r.Name == "Log.Level");
+        var before = row.Value;
+        row.MakeSecretCommand.Execute(null);
+        await Assert.That((row.Value, row.TypingReplaces, row.Edit)).IsEqualTo((string.Empty, false, new VariableEdit.Change("Log.Level", null, null, true)));
+        await Assert.That(row.Placeholder).IsEqualTo("Keeps its value, or type another");
+        edit.Fill("review");
+        await Assert.That(edit.Form.Problem).IsNull();
+        await Assert.That(string.Join('\n', edit.Form.ReviewRows.Select(r => r.InWords + r.ToCopy))).DoesNotContain(before);
+
+        // The copy is exact, and the hidden value is not in it.
+        edit.Fill("back", "set:Api.TimeoutSeconds= 60\\n", "rename:Database.Name=Data\u200Bbase");
+        await Assert.That(edit.Form.Rows.Single(r => r.Name.StartsWith("Data", StringComparison.Ordinal)).Note!).Contains("characters that cannot be seen");
+        edit.Fill("review");
+        await edit.Form.CopyReviewCommand.ExecuteAsync(null);
+        await Assert.That(edit.Test.Clipboard.Copied.Single()).Contains("was: 30\nnow:  60\n").And.Contains("now: Data\u200Bbase").And.Contains(GroupEditRules.HiddenBefore).And.DoesNotContain(before);
+        edit.Fill("back");
+
+        // A value typed before it became one is replaced whole by the next letter; the view selects it for that.
+        var typed = edit.Form.Rows.First(r => !r.IsSecret);
+        typed.Value = "typed first";
+        typed.MakeSecretCommand.Execute(null);
+        await Assert.That(typed.TypingReplaces).IsTrue();
+        typed.Value = "t";
+        await Assert.That(typed.TypingReplaces).IsFalse();
     }
 
     [Test]

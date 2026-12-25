@@ -66,7 +66,7 @@
                                                 <c:Badge Text="Secret" Tone="Draft" IsVisible="{Binding IsSecret}" HorizontalAlignment="Left" />
                                                 <TextBlock Classes="small state" Text="{Binding StateText}" IsVisible="{Binding IsMarked}" VerticalAlignment="Center" />
                                             </WrapPanel>
-                                            <Button Classes="ghost link offer" Content="Make secret" Command="{Binding MakeSecretCommand}"
+                                            <Button Name="SecretButton" Classes="ghost link offer" Content="Make secret" Command="{Binding MakeSecretCommand}"
                                                     IsVisible="{Binding OffersSecret}" AutomationProperties.Name="{Binding MakeSecretName}" />
                                         </Panel>
                                         <Button Grid.Column="3" Classes="ghost link" Content="{Binding ActionText}" Command="{Binding RemoveOrUndoCommand}"
@@ -84,7 +84,7 @@
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
-                <Button Content="Add variable" Command="{Binding AddVariableCommand}" />
+                <Button x:Name="AddVariableButton" Content="Add variable" Command="{Binding AddVariableCommand}" />
                 <Button Content="Add secret" Command="{Binding AddSecretCommand}" />
             </StackPanel>
         </StackPanel>

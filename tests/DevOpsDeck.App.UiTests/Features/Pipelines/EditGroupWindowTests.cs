@@ -144,27 +144,150 @@ public sealed class EditGroupWindowTests
                     found.Add($"scrolling left {form.Edits.Count} edits");
                 }
 
-                if (form.Rows.Any(r => r.Value != (r.Original!.Value ?? string.Empty) || r.Name != r.Original.Name))
+                if (form.Rows.Any(r => r.Value != (r.IsSecret ? string.Empty : r.Original!.Value) || r.Name != r.Original!.Name))
                 {
                     found.Add("a box wrote its value into another row");
                 }
             },
-            before: fixtures => fixtures.Capture.MapBody = (uri, text) =>
-            {
-                if (!uri.Contains("/variablegroups/21?", StringComparison.Ordinal))
-                {
-                    return text;
-                }
-
-                var group = JsonNode.Parse(text)!;
-                group["variables"] = new JsonObject(Enumerable.Range(0, Count).Select(i => KeyValuePair.Create<string, JsonNode?>(
-                    $"Name.{i:0000}", new JsonObject { ["value"] = i % 3 == 0 ? $"one\r\ntwo {i}" : i % 3 == 1 ? $"a\nb {i} " : $"{i}" })));
-                return group.ToJsonString();
-            },
+            before: Long(Count),
             startPage: PipelinesFeature.PageKey);
 
         await Assert.That(problems).IsEmpty();
         await Assert.That(checks).IsEqualTo(7);
+    }
+
+    // Group 21 with that many variables.
+    private static Action<DefaultFixtures> Long(int count) => fixtures => fixtures.Capture.MapBody = (uri, text) =>
+    {
+        if (!uri.Contains("/variablegroups/21?", StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var group = JsonNode.Parse(text)!;
+        group["variables"] = new JsonObject(Enumerable.Range(0, count).Select(i => KeyValuePair.Create<string, JsonNode?>(
+            $"Name.{i:0000}", new JsonObject { ["value"] = i % 3 == 0 ? $"one\r\ntwo {i}" : i % 3 == 1 ? $"a\nb {i} " : $"{i}" })));
+        return group.ToJsonString();
+    };
+
+    [Test]
+    public async Task Every_variable_is_reached_by_keyboard_and_the_keyboard_is_never_lost()
+    {
+        const int Count = 40;
+        var checks = 0;
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, test, found) =>
+            {
+                Control? Focused() => window.FocusManager?.GetFocusedElement() as Control;
+                bool IsOn(EditGroupRow row, string name) => Focused() is TextBox box && box.Name == name && ReferenceEquals(box.DataContext, row);
+                void Check(bool holds, string what)
+                {
+                    checks++;
+                    if (!holds)
+                    {
+                        found.Add($"{what}; focus on {Keys.Describe(Focused())}, row {(Focused()?.DataContext as EditGroupRow)?.Name}");
+                    }
+                }
+
+                shell.StartAction("view:library");
+                await shell.WhenIdleAsync();
+                shell.StartAction("select-group:21");
+                shell.StartAction("edit");
+                await test.Services.DialogOpening;
+                await Layouts.UntilAsync(window, () => test.Services.Actions.PendingForm is EditGroupForm);
+                await Layouts.SettleAsync(window);
+                var form = Form(test);
+                var dialog = window.GetVisualDescendants().OfType<ConfirmDialog>().Single(d => d.IsEffectivelyVisible);
+                var description = window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "DescriptionBox");
+                var list = window.GetVisualDescendants().OfType<ItemsControl>().Single(l => l.Name == "RowList");
+
+                // There and back: every name box in order, each in view.
+                foreach (var (modifiers, rows, end) in new[]
+                {
+                    (RawInputModifiers.None, form.Rows.ToList(), "AddVariableButton"),
+                    (RawInputModifiers.Shift, form.Rows.Reverse().ToList(), "DescriptionBox"),
+                })
+                {
+                    List<EditGroupRow> reached = [];
+                    if (modifiers == RawInputModifiers.None)
+                    {
+                        description.Focus(NavigationMethod.Tab);
+                    }
+
+                    for (var i = 0; i < Count * 5; i++)
+                    {
+                        Keys.Press(window, Key.Tab, modifiers);
+                        if (Focused() is not { } on || on.Name == end)
+                        {
+                            break;
+                        }
+
+                        if (on is TextBox { Name: "NameBox", DataContext: EditGroupRow row })
+                        {
+                            reached.Add(row);
+                            await Layouts.SettleAsync(window);
+                            if (Boxes.Visible(on, dialog).Height < on.Bounds.Height - 0.5)
+                            {
+                                found.Add($"{row.Name} is not in view with {modifiers}");
+                            }
+                        }
+                    }
+
+                    Check(reached.SequenceEqual(rows), $"{modifiers}: {reached.Count} of {Count} rows, last {reached.LastOrDefault()?.Name}");
+                    Check(Focused()?.Name == end, $"{modifiers}: {end} comes after the rows");
+                }
+
+                // Scrolled away and typed on; Tab goes on from there.
+                Box(window, form.Rows[2]).Focus(NavigationMethod.Tab);
+                list.ScrollIntoView(Count - 1);
+                await Layouts.SettleAsync(window);
+                Check(IsOn(form.Rows[2], "ValueBox"), "a row that is scrolled away keeps the keyboard");
+                Keys.Press(window, Key.End, RawInputModifiers.Control);
+                window.KeyTextInput("7");
+                Check(form.Rows[2].Value == "27", $"and what is typed is its value: {form.Rows[2].Value}");
+                Keys.Press(window, Key.Tab, RawInputModifiers.Shift);
+                await Layouts.SettleAsync(window);
+                Check(IsOn(form.Rows[2], "NameBox") && Boxes.Visible(Focused()!, dialog).Height > 1, "Tab goes on from it, in view");
+
+                // "Make secret" goes when it is pressed; the row's value is next.
+                Box(window, form.Rows[5]).Focus(NavigationMethod.Tab);
+                Keys.Press(window, Key.Tab, RawInputModifiers.None);
+                Keys.Press(window, Key.Space, RawInputModifiers.None);
+                await Layouts.SettleAsync(window);
+                Check(form.Rows[5].IsSecret && IsOn(form.Rows[5], "ValueBox"), "a row made secret keeps the keyboard");
+                window.KeyTextInput("n");
+                window.KeyTextInput("ew");
+                Check(form.Rows[5].Value == "new", "what is typed replaces the hidden value");
+
+                form.Rows[8].Value = "typed first";
+                form.Rows[8].MakeSecretCommand.Execute(null);
+                await Layouts.SettleAsync(window);
+                list.ScrollIntoView(8);
+                await Layouts.SettleAsync(window);
+                Box(window, form.Rows[8]).Focus(NavigationMethod.Pointer);
+                Box(window, form.Rows[8]).ClearSelection();
+                Box(window, form.Rows[8]).CaretIndex = 5;
+                window.KeyTextInput("n");
+                window.KeyTextInput("ew");
+                Check(form.Rows[8].Value == "new", "also one that was typed before it was hidden");
+
+                // Two new rows, removed one after the other.
+                form.AddVariableCommand.Execute(null);
+                form.AddVariableCommand.Execute(null);
+                await Layouts.SettleAsync(window);
+                var (first, second) = (form.Rows[^2], form.Rows[^1]);
+                first.RemoveOrUndoCommand.Execute(null);
+                await Layouts.SettleAsync(window);
+                Check(IsOn(second, "NameBox"), "after a new row is removed the next one has the keyboard");
+                second.RemoveOrUndoCommand.Execute(null);
+                await Layouts.SettleAsync(window);
+                Check(form.Rows.Count == Count && IsOn(form.Rows[^1], "NameBox"), "after the last one, the one before it");
+            },
+            before: Long(Count),
+            startPage: PipelinesFeature.PageKey);
+
+        await Assert.That(problems).IsEmpty();
+        await Assert.That(checks).IsEqualTo(12);
     }
 
     [Test]

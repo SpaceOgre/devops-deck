@@ -79,7 +79,79 @@ public class GroupEditRulesTests
         await Assert.That(shown).DoesNotContain("typed").And.Contains("***").And.DoesNotContain(" 1\\r\\n");
         await Assert.That(review).DoesNotContain("typed");
         await Assert.That($"{edits} {edits.Variables[0]} {edits.Variables[2]} {State()} {State().Variables[0]}").DoesNotContain("typed").And.DoesNotContain("Password");
-        await Assert.That(GroupEditRules.Review(State(), edits)[0]).IsEqualTo(new GroupDifference("Changed", "Password", "a secret", GroupEditRules.HiddenNew));
+        await Assert.That(GroupEditRules.Review(State(), edits)[0].InWords).IsEqualTo($"Changed: Password: a secret → {GroupEditRules.HiddenNew}");
+    }
+
+    [Test]
+    [Arguments(null)]
+    [Arguments("typed")]
+    public async Task The_value_of_what_becomes_a_secret_is_nowhere_in_the_review(string? typed)
+    {
+        var state = State(change: g => Set(g, "a", "was-plain"));
+        foreach (var edits in new[]
+        {
+            Edits(new VariableEdit.Change("a", null, typed, true)),
+            Edits(new VariableEdit.Change("a", "renamed", typed, true)),
+            Edits(new VariableEdit.Remove("a"), new VariableEdit.Add("A", typed ?? "was-plain", true)),
+        })
+        {
+            var rows = GroupEditRules.Review(state, edits);
+            await Assert.That(rows.Any(r => r.Old == GroupEditRules.HiddenBefore)).IsTrue();
+            await Assert.That(string.Join('\n', rows.Select(r => $"{r.Old} {r.Now} {r.InWords} {r.ToCopy}"))).DoesNotContain("was-plain").And.DoesNotContain("typed");
+        }
+
+        // Nor in what somebody else changed meanwhile: they removed it, changed it, or made it a secret themself.
+        foreach (var after in new Action<JsonObject>[]
+        {
+            g => ((JsonObject)g["variables"]!).Remove("a"),
+            g => Set(g, "a", "theirs"),
+            g => g["variables"]!["a"] = new JsonObject { ["value"] = null, ["isSecret"] = true },
+        })
+        {
+            var theirs = GroupEditRules.Between(state, State(change: after), Edits(new VariableEdit.Change("a", null, typed, true)));
+            await Assert.That(theirs.Single().Old).IsEqualTo(GroupEditRules.HiddenBefore);
+        }
+    }
+
+    [Test]
+    public async Task A_name_that_is_taken_again_gets_its_new_value_and_not_nothing()
+    {
+        string? Note(params VariableEdit[] edits) => GroupEditRules.Review(State(), Edits(edits))[0].Note;
+
+        await Assert.That(Note(new VariableEdit.Remove("b"))).IsEqualTo("Pipelines that use it get nothing.");
+        await Assert.That(Note(new VariableEdit.Remove("b"), new VariableEdit.Add("b", "3", false))).IsNull();
+        await Assert.That(Note(new VariableEdit.Remove("b"), new VariableEdit.Change("a", "b", null, false))).IsNull();
+        await Assert.That(Note(new VariableEdit.Change("b", "c", null, false))).IsEqualTo("Pipelines that use the old name get nothing.");
+        await Assert.That(Note(new VariableEdit.Change("b", "c", null, false), new VariableEdit.Add("b", "3", false))).IsEqualTo("Pipelines that use the old name get the other variable that has it now.");
+    }
+
+    [Test]
+    public async Task What_is_copied_is_exact_and_a_value_that_did_not_come_is_not_called_empty()
+    {
+        var rows = GroupEditRules.Review(State(), Edits(new VariableEdit.Change("a", null, "2\t", false), new VariableEdit.Remove("none"), new VariableEdit.Change("b", "x\u200By", null, false)));
+
+        await Assert.That(rows[0].ToCopy).IsEqualTo("Changed: a\nwas:  1\r\n\nnow: 2\t");
+        await Assert.That(rows[0].Old).IsNotEqualTo(" 1\r\n");
+        await Assert.That(rows[1].Old).IsEqualTo("no value");
+        await Assert.That(rows[2].ToCopy).IsEqualTo("Renamed: b\nwas: b\nnow: x\u200By");
+        await Assert.That(rows[2].Now).DoesNotContain("\u200B");
+    }
+
+    [Test]
+    public async Task A_name_with_characters_that_cannot_be_seen_is_told()
+    {
+        await Assert.That(GroupEditRules.NameNote("Api.Key")).IsNull();
+        await Assert.That(GroupEditRules.NameNote("Api\u200B.Key")).StartsWith("The name has characters that cannot be seen: ").And.DoesNotContain("\u200B");
+    }
+
+    [Test]
+    public async Task A_variable_without_a_value_that_mine_puts_back_is_no_secret()
+    {
+        var now = State(change: g => ((JsonObject)g["variables"]!).Remove("none"));
+        var add = (VariableEdit.Add)GroupEditRules.Rebase(Edits(new VariableEdit.Change("none", "other", null, false)), State(), now, _ => true).Edits.Variables.Single();
+
+        await Assert.That(add.IsValueGone).IsFalse();
+        await Assert.That(Edits(add).On(now, _here)["variables"]!["other"]!.ToJsonString()).IsEqualTo("""{"value":null}""");
     }
 
     [Test]

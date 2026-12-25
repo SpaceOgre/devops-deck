@@ -276,7 +276,7 @@ public sealed class GroupEditing(LibraryPanel panel, AppServices services)
             return read switch
             {
                 GroupRead.Editable { Group: var state } => EditVariableGroup.Request(
-                    new EditGroupForm(connection, state, services.Clipboard, panel.Clock, wasRefused), panel.Refresh),
+                    new EditGroupForm(connection, state, services.Clipboard, panel.Clock, wasRefused), panel.RefreshAfterWrite),
                 GroupRead.BrowserOnly { Why: var why } => EditVariableGroup.InBrowser(group.Name, why),
                 GroupRead.Gone => null,
             };

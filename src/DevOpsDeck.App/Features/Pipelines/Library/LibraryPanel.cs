@@ -96,7 +96,10 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
     }
 
     /// <summary>Refresh and F5.</summary>
-    public void Refresh() => _lease?.Value.RefreshNow();
+    public void Refresh() => _lease?.Value.RefreshAll();
+
+    /// <summary>After a save: what the person may change is not asked again.</summary>
+    public void RefreshAfterWrite() => _lease?.Value.RefreshNow();
 
     public Task WhenLoadedAsync() => _lease?.Value.WhenLoadedAsync() ?? Task.CompletedTask;
 

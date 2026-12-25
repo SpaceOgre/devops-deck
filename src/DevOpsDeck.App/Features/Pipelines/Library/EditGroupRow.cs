@@ -63,6 +63,20 @@ public sealed partial class EditGroupRow : ObservableObject
 
     public bool CanType => !IsRemoved;
 
+    // A plain variable that becomes a secret with the value it has: that value is not in the box, so what is typed takes its place.
+    private bool KeepsOld => IsSecret && Original is { IsSecret: false, Value.Length: > 0 } && Value.Length == 0;
+
+    /// <summary>Whether another variable has the name this one had when it was read.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Note))]
+    public partial bool IsOldNameTaken { get; internal set; }
+
+    /// <summary>
+    /// Whether the box hides a value nobody typed since it became a secret: the first letter then replaces all of it, as nobody can
+    /// see what they would add to.
+    /// </summary>
+    public bool TypingReplaces { get; private set; }
+
     public bool CanMakeSecret => !IsSecret && !IsRemoved;
 
     /// <summary>Whether the row offers it: a new secret has a button of its own, and a changed value is made secret before it is typed.</summary>
@@ -83,6 +97,7 @@ public sealed partial class EditGroupRow : ObservableObject
     public string Placeholder =>
         IsValueGone ? "Type the value again"
         : Original is { IsSecret: true } ? "Type a new value, or leave it as it is"
+        : KeepsOld ? "Keeps its value, or type another"
         : IsSecret ? "Type the secret's value"
         : Original is { Value: null } ? "Azure DevOps sent no value"
         : string.Empty;
@@ -100,7 +115,12 @@ public sealed partial class EditGroupRow : ObservableObject
             List<string> notes = [];
             if (Original is { } original && Name != original.Name)
             {
-                notes.Add("Pipelines that use the old name get nothing.");
+                notes.Add(IsOldNameTaken ? "Pipelines that use the old name get the other variable that has it now." : "Pipelines that use the old name get nothing.");
+            }
+
+            if (GroupEditRules.NameNote(Name) is { } name)
+            {
+                notes.Add(name);
             }
 
             if (IsSecret && Original is not { IsSecret: true })
@@ -132,7 +152,7 @@ public sealed partial class EditGroupRow : ObservableObject
                 return new VariableEdit.Remove(original.Name);
             }
 
-            var value = original.IsSecret ? Value.Length > 0 ? Value : null : Value != (original.Value ?? string.Empty) ? Value : null;
+            var value = IsSecret ? Value.Length > 0 && (original.IsSecret || Value != original.Value) ? Value : null : Value != (original.Value ?? string.Empty) ? Value : null;
             var change = new VariableEdit.Change(original.Name, Name == original.Name ? null : Name, IsValueGone ? null : value, IsSecret && !original.IsSecret, IsValueGone);
             return change is { NewName: null, NewValue: null, MakesSecret: false, IsValueGone: false } ? null : change;
         }
@@ -149,9 +169,9 @@ public sealed partial class EditGroupRow : ObservableObject
         var isNamed = edit is VariableEdit.Add or VariableEdit.Change { NewName: not null };
         return isNamed && string.IsNullOrWhiteSpace(Name) ? "Give the variable a name."
             : isNamed && Name != Name.Trim() ? "The name starts or ends with a space."
-            : isNamed && twice.Contains(Name) ? $"There is another variable called {Name}; names differ by more than case."
-            : IsValueGone ? "Type the value again: the app lets go of a secret once it was sent."
-            : IsSecret && Original is not { IsSecret: true } && Value.Length == 0 ? "Type the secret's value."
+            : isNamed && twice.Contains(Name) ? $"There is another variable called {Name}; names must differ by more than case."
+            : IsValueGone ? "Type the value again: the app does not keep a secret."
+            : IsSecret && Value.Length == 0 && !KeepsOld && Original is not { IsSecret: true } ? "Type the secret's value."
             : Original is { IsSecret: true } && Name != Original.Name && Value.Length == 0 ? "Type the secret's value too: it does not follow to another name."
             : null;
     }
@@ -192,10 +212,21 @@ public sealed partial class EditGroupRow : ObservableObject
     [RelayCommand]
     internal void MakeSecret()
     {
-        if (CanMakeSecret)
+        if (!CanMakeSecret)
         {
-            IsSecret = true;
+            return;
         }
+
+        _filling = true;
+        if (Original is { } original && Value == (original.Value ?? string.Empty))
+        {
+            Value = string.Empty;
+        }
+
+        TypingReplaces = Value.Length > 0;
+        IsSecret = true;
+        _filling = false;
+        Changed();
     }
 
     partial void OnNameChanged(string value) => Changed();
@@ -208,6 +239,7 @@ public sealed partial class EditGroupRow : ObservableObject
         {
             IsValueGone = false;
             IsPasting = false;
+            TypingReplaces = false;
         }
 
         Changed();
@@ -220,13 +252,14 @@ public sealed partial class EditGroupRow : ObservableObject
             VariableEdit.Add add => (add.Name, add.IsValueGone ? string.Empty : add.Value, add.IsSecret, false, add.IsValueGone),
             VariableEdit.Change change => (
                 change.NewName ?? change.Name,
-                change.IsValueGone ? string.Empty : change.NewValue ?? Original?.Value ?? string.Empty,
+                change.IsValueGone ? string.Empty : change.NewValue ?? (change.MakesSecret ? string.Empty : Original?.Value) ?? string.Empty,
                 change.MakesSecret || Original?.IsSecret == true,
                 false,
                 change.IsValueGone),
             VariableEdit.Remove => (Original?.Name ?? string.Empty, Original?.Value ?? string.Empty, Original?.IsSecret == true, true, false),
             null => (Original?.Name ?? string.Empty, Original?.Value ?? string.Empty, Original?.IsSecret == true, false, false),
         };
+        TypingReplaces = IsSecret && Value.Length > 0;
     }
 
     private void Changed()

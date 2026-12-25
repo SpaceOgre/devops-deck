@@ -78,15 +78,20 @@ tests no revision. So:
   calls it somebody else's. Nothing is sent again until the person saves again, which reads first.
 - **A variable they removed and "Mine" puts back** is all it was, with the change on it (`VariableEdit.Add.From`).
 - **Another connection meanwhile**: the dialog does not come back for the old one (`ActionForm.AskedAsync`, for every form).
-- **No Undo**, as the old values are gone: the review says so and can be copied, without secrets.
-- **Rights**: `actionFilter=manage` is asked once beside the first list; only ids are read of it. Not in the answer: Edit is off, with
-  the reason. No answer, or a group that came later: not known, so Edit is there and a refusal says what is needed. The scope
+- **No Undo**, as the old values are gone: the review says so and can be copied, without secrets. The copy is the only record of
+  the old values, so it has them exactly (`GroupDifference.ToCopy`), not with the marks the dialog shows.
+- **Rights**: `actionFilter=manage` is asked beside the first list and again on F5, not after a save; only ids are read of it. Not in
+  the answer: Edit is off, with the reason. No answer, an answer with no group at all (which may be the token's: a guess), or a
+  group that came later: not known, so Edit is there and a refusal says what is needed. The scope
   is Variable Groups (Read, create & manage), optional; a save is what tells that the token has it (`WriteScopes`).
 - Azure DevOps's own words of a refusal are only in the dialog: they may name a variable.
 - A new name or description of the group follows in this project's reference, unless that says something else than the group; other
   projects keep theirs, and the review says so.
-- A plain variable can become a secret, never the other way. A value keeps its line breaks and spaces: the note under it and the
-  marks in the review show them. A box of one line takes line breaks when a text with them is pasted.
+- A plain variable can become a secret, never the other way. Its old value is then the secret: the review, its copy and a conflict
+  say "its value, not shown", and its box is empty, which keeps it (`EditGroupRow.TypingReplaces` for one typed before). A value keeps its line breaks and spaces: the note under it and the
+  marks in the review show them. A box of one line takes line breaks when a text with them is pasted. A name with characters that cannot be seen says so.
+- **Only the rows in view are made**, so Tab and Shift+Tab go from row to row in the view (`EditGroupFormView`), which brings the
+  next one into view; the row with the keyboard stays made when it is scrolled away. A row that goes gives the keyboard to the next.
 - Closing drops what was typed: Esc asks once. It is never kept as a draft.
 
 ### Groups with secrets
@@ -132,4 +137,6 @@ change), `use-theirs` and `use-mine` (the first one not chosen). None of them sa
   Edit never opens but in the browser, and another read is needed.
 - Assumed: that it takes the group as it was read, with fields it does not list; that `modifiedOn` changes with every save; that a run reads a group when
   it starts; that names are unique ignoring case; and what a secret sent as `null` becomes (above).
+- Not found in Microsoft's text: that pipelines read names without regard to case. So a name changed in case alone has the same
+  warning as any other new name.
 - Nothing here has been tried against Azure DevOps.

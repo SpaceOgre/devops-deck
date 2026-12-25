@@ -91,7 +91,11 @@ public sealed record GroupEdits(string? Name, string? Description, IReadOnlyList
         foreach (var added in Variables.OfType<VariableEdit.Add>())
         {
             var variable = (JsonObject?)added.From?.DeepClone() ?? [];
-            variable["value"] = added.IsSecret && isShown ? Hidden : added.Value;
+            if (added.IsSecret || added.Value.Length > 0 || added.From is null || variable["value"] is not null)
+            {
+                variable["value"] = added.IsSecret && isShown ? Hidden : added.Value;
+            }
+
             if (added.IsSecret)
             {
                 variable["isSecret"] = true;
@@ -139,6 +143,17 @@ public sealed record GroupClash(string Key, string Title, string Theirs, string 
 /// <param name="Note">What follows from it, or null.</param>
 public sealed record GroupDifference(string Kind, string Name, string? Old, string? Now, string? Note = null)
 {
+    /// <summary>The name and the values without the marks for what cannot be seen; null where that is no different.</summary>
+    public (string? Name, string? Old, string? Now) Exact { get; init; }
+
+    /// <summary>As it is copied: the only record of the old values, so exact. What is not shown is not in it either.</summary>
+    public string ToCopy => string.Join('\n', new[]
+    {
+        $"{Kind}: {Exact.Name ?? Name}",
+        Old is null ? null : $"was: {Exact.Old ?? Old}",
+        Now is null ? null : $"now: {Exact.Now ?? Now}",
+    }.OfType<string>());
+
     public bool HasOld => Old is not null;
 
     public bool HasNow => Now is not null;
@@ -147,7 +162,7 @@ public sealed record GroupDifference(string Kind, string Name, string? Old, stri
 
     public bool HasNote => Note is not null;
 
-    /// <summary>As it is copied and read aloud.</summary>
+    /// <summary>As it is read aloud.</summary>
     public string InWords => $"{Kind}: {Name}" + (Old, Now) switch
     {
         (null, null) => string.Empty,
@@ -163,7 +178,9 @@ public sealed record GroupDifference(string Kind, string Name, string? Old, stri
 public static class GroupEditRules
 {
     public const string HiddenNew = "a new value, not shown";
+    public const string HiddenBefore = "its value, not shown";
     private const string HiddenOld = "a secret";
+    private const string NoValue = "no value";
 
     /// <summary>
     /// The edits made on <paramref name="began"/>, for <paramref name="now"/>, which somebody else changed meanwhile: only what the
@@ -221,8 +238,8 @@ public static class GroupEditRules
                 // They removed it. Mine puts it back, whole; a secret nobody typed cannot be.
                 var value = change.NewValue ?? before?.Value;
                 var isSecret = change.MakesSecret || before?.IsSecret == true;
-                var back = new VariableEdit.Add(change.NewName ?? change.Name, value ?? string.Empty, isSecret, change.IsValueGone || value is null, began.CopyOf(change.Name));
-                return Mine(new GroupClash(KeyOf(change.Name), change.Name, "removed", MineText(change, before))) ? back : null;
+                var back = new VariableEdit.Add(change.NewName ?? change.Name, value ?? string.Empty, isSecret, change.IsValueGone || (isSecret && value is null), began.CopyOf(change.Name));
+                return Mine(new GroupClash(KeyOf(change.Name), Visible(change.Name), "removed", MineText(change, before))) ? back : null;
             }
 
             var rest = change;
@@ -238,7 +255,7 @@ public static class GroupEditRules
 
             // Another value of theirs is only in the way of a value of mine, or of the secret I make of the one I saw.
             if ((rest.NewValue is not null || rest.IsValueGone || rest.MakesSecret) && theirs != before
-                && !Mine(new GroupClash(KeyOf(change.Name), change.Name, ValueText(theirs), MineText(change, before))))
+                && !Mine(new GroupClash(KeyOf(change.Name), Visible(change.Name), ValueText(theirs), MineText(change, before))))
             {
                 rest = rest with { NewValue = null, IsValueGone = false, MakesSecret = false };
             }
@@ -252,7 +269,7 @@ public static class GroupEditRules
 
         VariableEdit? OfRemove(VariableEdit.Remove remove) =>
             now.Find(remove.Name) is not { } theirs ? null
-            : theirs == began.Find(remove.Name) || Mine(new GroupClash(KeyOf(remove.Name), remove.Name, ValueText(theirs), "removed")) ? remove
+            : theirs == began.Find(remove.Name) || Mine(new GroupClash(KeyOf(remove.Name), Visible(remove.Name), ValueText(theirs), "removed")) ? remove
             : null;
 
         VariableEdit? OfAdd(VariableEdit.Add add)
@@ -268,7 +285,7 @@ public static class GroupEditRules
                 return null;
             }
 
-            return Mine(new GroupClash(KeyOf(theirs.Name), theirs.Name, ValueText(theirs), add.IsSecret ? HiddenNew : Visible(add.Value)))
+            return Mine(new GroupClash(KeyOf(theirs.Name), Visible(theirs.Name), ValueText(theirs), add.IsSecret ? HiddenNew : Visible(add.Value)))
                 ? new VariableEdit.Change(theirs.Name, theirs.Name == add.Name ? null : add.Name, add.IsValueGone ? null : add.Value, add.IsSecret && !theirs.IsSecret, add.IsValueGone)
                 : null;
         }
@@ -276,35 +293,37 @@ public static class GroupEditRules
 
     private static string KeyOf(string variable) => $"v:{variable}";
 
-    private static string ValueText(GroupVariable variable) => variable.IsSecret ? HiddenOld : Visible(variable.Value ?? string.Empty);
+    private static string ValueText(GroupVariable variable) => variable.IsSecret ? HiddenOld : variable.Value is { } value ? Visible(value) : NoValue;
 
     private static string MineText(VariableEdit.Change change, GroupVariable? before) =>
         change.MakesSecret ? "a secret"
-        : change.NewValue is null ? change.NewName is { } name ? $"renamed to {name}" : "a value to type again"
+        : change.NewValue is null ? change.NewName is { } name ? $"renamed to {Visible(name)}" : "a value to type again"
         : before?.IsSecret == true ? HiddenNew
         : Visible(change.NewValue);
 
-    /// <summary>What somebody else changed between two reads, for the dialog.</summary>
-    public static IReadOnlyList<GroupDifference> Between(GroupState before, GroupState after)
+    /// <summary>What somebody else changed between two reads, for the dialog. A value this person makes a secret is not in it.</summary>
+    public static IReadOnlyList<GroupDifference> Between(GroupState before, GroupState after, GroupEdits? mine = null)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
+        var hidden = (mine ?? GroupEdits.None).Variables.OfType<VariableEdit.Change>().Where(c => c.MakesSecret).Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
         List<GroupDifference> found = [.. Texts(before, after.Name, after.Description)];
         foreach (var name in before.Variables.Concat(after.Variables).Select(v => v.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCultureIgnoreCase))
         {
             switch (before.Find(name), after.Find(name))
             {
                 case (null, { } added):
-                    found.Add(new GroupDifference("New", name, null, ValueText(added)));
+                    found.Add(new GroupDifference("New", Visible(name), null, ValueText(added)));
                     break;
                 case ({ } removed, null):
-                    found.Add(new GroupDifference("Removed", name, ValueText(removed), null));
+                    found.Add(new GroupDifference("Removed", Visible(name), hidden.Contains(name) ? HiddenBefore : ValueText(removed), null));
                     break;
                 case ({ } old, { } now) when old != now:
-                    found.Add(new GroupDifference("Changed", name, ValueText(old), ValueText(now)));
+                    found.Add(new GroupDifference(
+                        "Changed", Visible(name), hidden.Contains(name) || (now.IsSecret && !old.IsSecret) ? HiddenBefore : ValueText(old), ValueText(now)));
                     break;
                 case ({ }, { }) when !JsonNode.DeepEquals(before.CopyOf(name), after.CopyOf(name)):
-                    found.Add(new GroupDifference("Changed", name, null, null, "Something else of it than its value."));
+                    found.Add(new GroupDifference("Changed", Visible(name), null, null, "Something else of it than its value."));
                     break;
                 default:
                     break;
@@ -382,33 +401,55 @@ public static class GroupEditRules
             {
                 case VariableEdit.Change change:
                     var before = group.Find(change.Name) ?? new GroupVariable(change.Name, null, false);
+                    var name = change.NewName ?? change.Name;
                     if (change.NewName is { } renamed)
                     {
-                        rows.Add(new GroupDifference("Renamed", change.Name, change.Name, renamed, "Pipelines that use the old name get nothing."));
+                        rows.Add(new GroupDifference(
+                            "Renamed", Visible(change.Name), Visible(change.Name), Visible(renamed),
+                            IsTaken(change.Name) ? "Pipelines that use the old name get the other variable that has it now." : "Pipelines that use the old name get nothing.")
+                        { Exact = (change.Name, change.Name, renamed) });
                     }
 
                     if (change.MakesSecret)
                     {
                         rows.Add(new GroupDifference(
-                            "Secret", change.NewName ?? change.Name, ValueText(before), change.NewValue is null ? "the same value, as a secret" : HiddenNew,
-                            "It cannot be seen afterwards, nor made plain again here."));
+                            "Secret", Visible(name), before.Value is null ? NoValue : HiddenBefore, change.NewValue is null ? "the same value, as a secret" : HiddenNew,
+                            "It cannot be seen afterwards, nor made plain again here.")
+                        { Exact = (name, null, null) });
                     }
                     else if (change.NewValue is { } value)
                     {
-                        rows.Add(new GroupDifference("Changed", change.NewName ?? change.Name, ValueText(before), before.IsSecret ? HiddenNew : Visible(value)));
+                        rows.Add(new GroupDifference("Changed", Visible(name), ValueText(before), before.IsSecret ? HiddenNew : Visible(value))
+                        { Exact = (name, before.IsSecret ? null : before.Value, before.IsSecret ? null : value) });
                     }
 
                     break;
                 case VariableEdit.Add add:
-                    rows.Add(new GroupDifference("New", add.Name, null, add.IsSecret ? "a secret, not shown" : Visible(add.Value), add.IsSecret ? "It cannot be seen afterwards." : null));
+                    rows.Add(new GroupDifference("New", Visible(add.Name), null, add.IsSecret ? "a secret, not shown" : Visible(add.Value), add.IsSecret ? "It cannot be seen afterwards." : null)
+                    { Exact = (add.Name, null, add.IsSecret ? null : add.Value) });
                     break;
                 case VariableEdit.Remove remove:
-                    rows.Add(new GroupDifference("Removed", remove.Name, ValueText(group.Find(remove.Name) ?? new GroupVariable(remove.Name, null, false)), null, "Pipelines that use it get nothing."));
+                    var gone = group.Find(remove.Name) ?? new GroupVariable(remove.Name, null, false);
+                    var isHidden = gone.IsSecret || edits.Variables.Any(e => e is VariableEdit.Add { IsSecret: true } again && string.Equals(again.Name, remove.Name, StringComparison.OrdinalIgnoreCase));
+                    rows.Add(new GroupDifference(
+                        "Removed", Visible(remove.Name), isHidden && gone is { IsSecret: false, Value: not null } ? HiddenBefore : ValueText(gone), null,
+                        IsTaken(remove.Name) ? null : "Pipelines that use it get nothing.")
+                    { Exact = (remove.Name, isHidden ? null : gone.Value, null) });
                     break;
+                default:
+                    throw new System.Diagnostics.UnreachableException("An edit that the review does not show.");
             }
         }
 
         return rows;
+
+        // Whether another variable has that name after the save.
+        bool IsTaken(string name) => edits.Variables.Any(e => (e switch
+        {
+            VariableEdit.Add add => add.Name,
+            VariableEdit.Change change => change.NewName,
+            VariableEdit.Remove => null,
+        }) == name);
     }
 
     /// <summary><c>5 variables, 1 of them secret</c>: what the edits leave alone.</summary>
@@ -570,6 +611,13 @@ public static class GroupEditRules
         return value.AsSpan().IndexOfAny('\r', '\n') >= 0;
     }
 
+    /// <summary>What a name has that cannot be seen, in words; null when there is nothing. Two such names can look the same.</summary>
+    public static string? NameNote(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name.Any(c => IsUnseen(c) || char.IsControl(c)) ? $"The name has characters that cannot be seen: {Visible(name)}." : null;
+    }
+
     private static bool IsUnseen(char c) => c is not (' ' or '\t' or '\r' or '\n')
         && (char.IsControl(c) || char.IsWhiteSpace(c) || char.GetUnicodeCategory(c) is UnicodeCategory.Format);
 
@@ -577,12 +625,14 @@ public static class GroupEditRules
     {
         if (before.Name != name)
         {
-            yield return new GroupDifference("Renamed", "Name of the group", Visible(before.Name), Visible(name), "Pipelines name a group by its name: those that use the old one stop finding it.");
+            yield return new GroupDifference("Renamed", "Name of the group", Visible(before.Name), Visible(name), "Pipelines name a group by its name: those that use the old one stop finding it.")
+            { Exact = (null, before.Name, name) };
         }
 
         if (before.Description != description)
         {
-            yield return new GroupDifference("Changed", "Description of the group", Visible(before.Description), Visible(description));
+            yield return new GroupDifference("Changed", "Description of the group", Visible(before.Description), Visible(description))
+            { Exact = (null, before.Description, description) };
         }
     }
 }
