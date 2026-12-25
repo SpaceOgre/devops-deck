@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.App.Shared.People;
@@ -26,7 +27,7 @@ public static class EditPullRequestComment
     {
         ArgumentNullException.ThrowIfNull(subject);
         return PullRequestRules.Closed(subject.PullRequest)
-            ?? (IsMine(subject.Comment, me) ? ActionAvailability.Available : ActionAvailability.Unavailable("Only your own comments can be edited here."));
+            ?? (IsMine(subject.Comment, me) ? ActionAvailability.Available : ActionAvailability.Unavailable(EditRules.NotYours));
     }
 
     /// <summary>Which text it is: of which organisation, project, person, pull request, thread and comment.</summary>
@@ -42,7 +43,9 @@ public static class EditPullRequestComment
     /// <param name="refresh">After it is saved.</param>
     /// <param name="people">Names the people it mentions.</param>
     /// <param name="mentions">What is suggested while typing.</param>
-    public static ActionRequest Create(ActiveConnection connection, CommentSubject subject, string began, Action? refresh, IMarkdownMentions? people = null, MentionLookup? mentions = null)
+    /// <param name="names">Reads the names of people not known here.</param>
+    public static ActionRequest Create(
+        ActiveConnection connection, CommentSubject subject, string began, Action? refresh, IMarkdownMentions? people = null, MentionLookup? mentions = null, Func<IReadOnlyList<Guid>, Task>? names = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(subject);
@@ -52,9 +55,13 @@ public static class EditPullRequestComment
             KeyOf(connection, pr.Id, thread, comment),
             began,
             ct => PullRequestTexts.CommentAsync(connection, pr, thread, comment, ct),
-            (text, ct) => connection.Git.UpdateCommentAsync(connection.Project, pr.RepositoryId, pr.Id, thread, comment, text, ct))
+            async (text, ct) => (await connection.Git.UpdateCommentAsync(connection.Project, pr.RepositoryId, pr.Id, thread, comment, text, ct)).Content)
         {
             Note = MessageEdit.CommentNote,
+            ReadNames = names,
+
+            // Completed or abandoned meanwhile: its comments are not edited here.
+            AlsoRead = ct => PullRequestTexts.DescriptionAsync(connection, pr, ct),
         };
         return (edit.Request(
             $"Edit your comment on !{pr.Id}?",

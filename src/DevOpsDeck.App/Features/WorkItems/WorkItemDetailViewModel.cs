@@ -1090,7 +1090,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     // What the texts can mention now: the parent, the children, what the running lists hold, the work items read by id;
     // and the people the item carries, the signed-in user and the people read by id.
-    private void ShowMentions(WorkItemRowViewModel? row)
+    internal void ShowMentions(WorkItemRowViewModel? row)
     {
         if (!ReferenceEquals(row, Selected))
         {

@@ -17,11 +17,11 @@
                 <SelectableTextBlock Name="Theirs" Text="{Binding TheirText}" TextWrapping="Wrap" AutomationProperties.Name="What it says there now" />
             </ScrollViewer>
         </Border>
-        <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+        <WrapPanel Name="Choices" ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
             <Button Name="UseTheirs" Content="Use theirs" Command="{Binding UseTheirsCommand}"
-                    ToolTip.Tip="Puts their text in the box in place of yours. Nothing is saved." />
-            <Button Name="PutMine" Content="Put mine on the new version" Command="{Binding PutMineOnTheirsCommand}"
-                    ToolTip.Tip="Keeps your text in the box. Nothing is saved until you press Save, which then replaces theirs." />
+                    ToolTip.Tip="Puts their text in the box in place of yours; Ctrl+Z brings yours back. Nothing is saved." />
+            <Button Name="ReplaceTheirs" Content="Replace theirs with mine" Command="{Binding ReplaceTheirsCommand}"
+                    ToolTip.Tip="Keeps your text in the box, without anything of theirs. Nothing is saved until you press Save, which then takes their text away." />
         </WrapPanel>
     </StackPanel>
 </UserControl>

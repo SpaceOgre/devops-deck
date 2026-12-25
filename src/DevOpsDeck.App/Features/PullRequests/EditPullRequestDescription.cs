@@ -32,8 +32,10 @@ public static class EditPullRequestDescription
     /// <param name="refresh">After it is saved.</param>
     /// <param name="people">Names the people it mentions.</param>
     /// <param name="mentions">What is suggested while typing.</param>
+    /// <param name="names">Reads the names of people not known here.</param>
     public static ActionRequest Create(
-        ActiveConnection connection, PullRequestSnapshot pr, string began, Action<string>? saved, Action? refresh, IMarkdownMentions? people = null, MentionLookup? mentions = null)
+        ActiveConnection connection, PullRequestSnapshot pr, string began, Action<string>? saved, Action? refresh, IMarkdownMentions? people = null, MentionLookup? mentions = null,
+        Func<IReadOnlyList<Guid>, Task>? names = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(pr);
@@ -42,10 +44,11 @@ public static class EditPullRequestDescription
             KeyOf(connection, pr.Id),
             began,
             ct => PullRequestTexts.DescriptionAsync(connection, pr, ct),
-            (text, ct) => connection.Git.UpdateDescriptionAsync(connection.Project, pr.RepositoryId, pr.Id, text, ct))
+            async (text, ct) => (await connection.Git.UpdateDescriptionAsync(connection.Project, pr.RepositoryId, pr.Id, text, ct)).Description)
         {
             MaxLength = EditRules.MaxDescription,
             Saved = saved,
+            ReadNames = names,
         };
         return (edit.Request(
             $"Edit the description of !{pr.Id}?",

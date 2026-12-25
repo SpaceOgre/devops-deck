@@ -225,16 +225,17 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
     /// <summary>
     /// Changes a comment's text (Comments - Update Work Item Comment: <c>PATCH …/comments/{commentId}?format=markdown</c>, body
     /// <see cref="CommentBody"/>). The format is the one sent, so only for a comment that is Markdown already. Takes no
-    /// version; never sent twice, and only the answer's status is read.
+    /// version; never sent twice, not even after a 429. Gives the comment as Azure DevOps has it then.
     /// </summary>
-    public async Task UpdateCommentAsync(string project, int id, int commentId, string text, CancellationToken cancellationToken = default)
+    public async Task<WorkItemComment> UpdateCommentAsync(string project, int id, int commentId, string text, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         await EnsureOwnProjectAsync(id, cancellationToken).ConfigureAwait(false);
-        await _http.PatchOnceAsync(
+        return await _http.PatchOverReadAsync(
             CommentPath(project, id, commentId),
             CommentBody(text),
             AdoJsonContext.Default.WorkItemCommentCreate,
+            AdoJsonContext.Default.WorkItemComment,
             AddCommentQuery,
             CommentsApiVersion,
             cancellationToken).ConfigureAwait(false);

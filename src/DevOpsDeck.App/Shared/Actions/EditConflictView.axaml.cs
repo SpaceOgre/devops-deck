@@ -6,4 +6,7 @@ namespace DevOpsDeck.App.Shared.Actions;
 public partial class EditConflictView : UserControl
 {
     public EditConflictView() => InitializeComponent();
+
+    /// <summary>Scrolls to the two ways on.</summary>
+    public void BringChoicesIntoView() => Choices.BringIntoView();
 }

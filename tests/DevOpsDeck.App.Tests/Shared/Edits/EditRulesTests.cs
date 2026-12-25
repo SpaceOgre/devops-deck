@@ -13,7 +13,7 @@ public class EditRulesTests
     [Arguments("a\r\nb", "old", "a\nb", "there")]
     [Arguments("other", "old", "mine", "behind")]
     [Arguments("old ", "old", "mine", "behind")]
-    [Arguments("a\r\nb", "a\nb", "mine", "behind")]
+    [Arguments("a\r\nb", "a\nb", "mine", "go")]
     public async Task A_text_is_sent_only_over_exactly_what_the_edit_began_with(string now, string began, string mine, string expected)
     {
         await Assert.That(Name(EditRules.Compare(new TextFound(now), began, mine))).IsEqualTo(expected);
@@ -42,6 +42,7 @@ public class EditRulesTests
     [Arguments("a\nb", "a\nb\nc", "a\nb\nc")]
     [Arguments("a\r\nb\nc", "a\nb\nc!", "a\r\nb\nc!")]
     [Arguments("", "new\ntext", "new\ntext")]
+    [Arguments("a\rb\n\nc", "a\n\nc", "a\n\nc")]
     public async Task Lines_nobody_touched_end_as_they_did(string before, string typed, string sent)
     {
         await Assert.That(TextLines.WithEndingsOf(typed, before)).IsEqualTo(sent);

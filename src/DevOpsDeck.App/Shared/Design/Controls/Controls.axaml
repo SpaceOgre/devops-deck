@@ -503,7 +503,7 @@
                             <Button Name="PART_Edit" DockPanel.Dock="Right" Classes="ghost" IsVisible="False" Opacity="0" IsHitTestVisible="False"
                                     VerticalAlignment="Center"
                                     Command="{TemplateBinding EditCommand}" CommandParameter="{TemplateBinding EditCommandParameter}"
-                                    ToolTip.Tip="{TemplateBinding EditToolTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{TemplateBinding EditToolTip}">
+                                    ToolTip.Tip="{TemplateBinding EditToolTip}" AutomationProperties.Name="{TemplateBinding EditName}">
                                 <c:GlyphIcon Data="{StaticResource Icon.Draft}" />
                             </Button>
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
@@ -533,6 +533,9 @@
         </Style>
         <Style Selector="^:editable /template/ Button#PART_Edit">
             <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:edit-off /template/ Button#PART_Edit c|GlyphIcon">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
         </Style>
         <Style Selector="^:pointerover /template/ Button#PART_Edit, ^:focus-within /template/ Button#PART_Edit">
             <Setter Property="Opacity" Value="1" />
@@ -2231,6 +2234,10 @@
             <Setter Property="MinHeight" Value="{StaticResource Size.MessageBox.Min}" />
             <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Max}" />
             <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <!-- Something under the message waits for a decision: the box gives it its room. -->
+        <Style Selector="^:multiline:decision /template/ TextBox#PART_Comment">
+            <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Min}" />
         </Style>
         <!-- Preview: the rendered message in the box's place, within the box's own size limits, scrolling past them. -->
         <Style Selector="^:previewing /template/ TextBox#PART_Comment">

@@ -21,6 +21,7 @@ public partial class ActionOverlay : UserControl
     private readonly MentionInput _mentions;
     private readonly DialogImageInput _images;
     private bool _reviewing;
+    private EditConflict? _shownConflict;
 
     public ActionOverlay()
     {
@@ -72,11 +73,38 @@ public partial class ActionOverlay : UserControl
         base.OnDataContextChanged(e);
         _pipeline?.PropertyChanged -= OnPipelineChanged;
         _pipeline?.ViewTakesEscape = null;
+        _pipeline?.Editing.BoxAsked -= OnBoxAsked;
+        _pipeline?.Editing.PropertyChanged -= OnEditingChanged;
         _pipeline = DataContext as ActionPipeline;
         _pipeline?.PropertyChanged += OnPipelineChanged;
         _pipeline?.ViewTakesEscape = () => _mentions.IsComposing() || CloseOpenList();
+        _pipeline?.Editing.BoxAsked += OnBoxAsked;
+        _pipeline?.Editing.PropertyChanged += OnEditingChanged;
         _mentions.SetPipeline(_pipeline);
         _images.SetPipeline(_pipeline);
+    }
+
+    // The button that had the focus is gone with the other text.
+    private void OnBoxAsked(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(() => Dialog.CommentBox?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+
+    private void OnEditingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_pipeline?.Editing.Conflict != _shownConflict)
+        {
+            ShowConflict();
+        }
+    }
+
+    // Save is off until the person has decided, so the way on has to be in sight: also in a low window, once the dialog has its size.
+    private void ShowConflict()
+    {
+        if (_pipeline?.Editing.Conflict is not null)
+        {
+            Dispatcher.UIThread.Post(() => EditConflict.BringChoicesIntoView(), DispatcherPriority.Background);
+        }
+
+        _shownConflict = _pipeline?.Editing.Conflict;
     }
 
     // Esc is the window's key binding, which runs before the field with the list has the key.
@@ -149,6 +177,7 @@ public partial class ActionOverlay : UserControl
                     {
                         box.Focus(NavigationMethod.Tab);
                         box.CaretIndex = box.Text?.Length ?? 0;
+                        ShowConflict(); // opened again with one: after the box, which scrolls to its caret
                         return;
                     }
 

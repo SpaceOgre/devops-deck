@@ -66,6 +66,13 @@ public class EditTextTests
             (g, text) => g.UpdateDescriptionAsync("Sample Project", _repository, 1, text),
         })
         {
+            // After a 429 the text that was read is old: it is for the caller to read again.
+            var throttled = new TestAdo();
+            throttled.Handler.Respond(HttpStatusCode.TooManyRequests, configure: r => r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero));
+            var limited = await Assert.That(() => send(new GitClient(throttled.Http), "Hello")).Throws<AdoApiException>();
+            await Assert.That(limited!.WriteMayHaveArrived).IsFalse();
+            await Assert.That(throttled.SingleRequest.Method).IsEqualTo(HttpMethod.Patch);
+
             var ado = new TestAdo();
             ado.Handler.Respond(HttpStatusCode.ServiceUnavailable, configure: r => r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(1)));
 

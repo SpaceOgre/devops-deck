@@ -51,9 +51,12 @@ public class WorkItemCommentEditingTests
         using var panel = await OpenAsync(fixtures, test);
         var row = panel.Detail.Comments.Single(c => c.Id == 205);
 
-        await Assert.That(row.Edit!.CanExecute(row)).IsFalse();
+        await Assert.That(row.IsEditOff).IsTrue();
         await Assert.That(row.EditToolTip).IsEqualTo("This comment is kept as HTML, so it can only be edited in the browser.");
-        await Assert.That(panel.Detail.StartAction("edit-comment:205")).IsFalse();
+
+        // Pressed all the same (it takes the focus): it says why, and reads nothing.
+        row.Edit!.Execute(row);
+        await Assert.That(test.Services.Actions.LastResult!.Message).IsEqualTo(row.EditToolTip);
         await Assert.That(fixtures.Requests.Any(r => r.Contains(Comment, StringComparison.Ordinal))).IsFalse();
     }
 

@@ -27,6 +27,11 @@ internal static class PullRequestRows
                 if (row.Id == id)
                 {
                     row.Update(item, now);
+                    if (pr is not null && row.FullDescription is not null)
+                    {
+                        row.FullDescription = pr.Description; // read by id, so whole
+                    }
+
                     row.RecordFetch(now);
                 }
             });
@@ -34,7 +39,7 @@ internal static class PullRequestRows
 
     /// <summary>
     /// Updates <paramref name="rows"/> in place from <paramref name="items"/>, each stamped with
-    /// <paramref name="fetchedAt"/>; with <paramref name="keepOutdated"/>, not a row whose details are kept from an earlier
+    /// <paramref name="fetchedAt"/> and brought by the list's read <paramref name="read"/> (<see cref="ReadMarks.Applied"/>); with <paramref name="keepOutdated"/>, not a row whose details are kept from an earlier
     /// read (its checks are as old as that read, which is what a row whose details the list kept is stamped with).
     /// </summary>
     public static void Apply(
@@ -43,6 +48,7 @@ internal static class PullRequestRows
         DateTimeOffset now,
         DateTimeOffset? fetchedAt,
         Guid? project,
+        long read,
         bool keepOutdated = false) =>
         KeyedListDiffer.ApplyRows(
             rows,
@@ -53,6 +59,7 @@ internal static class PullRequestRows
             (row, pr) =>
             {
                 row.Update(pr, now);
+                row.ShowListed(pr, read);
                 if (pr.DetailsReadAt is { } readAt)
                 {
                     row.RecordFetch(readAt);

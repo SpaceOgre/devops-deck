@@ -23,8 +23,8 @@ public static class PullRequestTexts
             var read = await connection.Git.GetCommentAsync(connection.Project, pr.RepositoryId, pr.Id, thread, comment, cancellationToken);
             return read.Id != comment ? new TextNotRead("Azure DevOps answered with another comment.")
                 : read.IsDeleted ? new TextGone(Comment)
-                : read.CommentType is CommentType.System or CommentType.CodeChange ? new TextLocked("Azure DevOps wrote this comment itself.")
-                : connection.UserId is not { } me || !PersonKey.IsSame(read.Author?.Id, me) ? new TextLocked("Only your own comments can be edited here.")
+                : read.CommentType is not CommentType.Text ? new TextLocked("This comment is not one a person wrote as text, so it cannot be edited here.")
+                : connection.UserId is not { } me || !PersonKey.IsSame(read.Author?.Id, me) ? new TextLocked(EditRules.NotYours)
                 : read.Content is { } text ? new TextFound(text)
                 : new TextNotRead("Azure DevOps answered without the comment's text.");
         });

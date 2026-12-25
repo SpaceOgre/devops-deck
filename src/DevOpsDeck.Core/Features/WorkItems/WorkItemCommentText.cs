@@ -22,7 +22,7 @@ public static class WorkItemCommentText
             var read = await connection.WorkItems.GetCommentAsync(connection.Project, workItem, comment, cancellationToken);
             return read.EffectiveId != comment ? new TextNotRead("Azure DevOps answered with another comment.")
                 : read.IsDeleted ? new TextGone("The comment")
-                : connection.UserId is not { } me || !PersonKey.IsSame(read.CreatedBy?.Id, me) ? new TextLocked("Only your own comments can be edited here.")
+                : connection.UserId is not { } me || !PersonKey.IsSame(read.CreatedBy?.Id, me) ? new TextLocked(EditRules.NotYours)
                 : !string.Equals(read.Format, "markdown", StringComparison.OrdinalIgnoreCase) ? new TextLocked(NotMarkdown)
                 : read.Text is { } text ? new TextFound(text)
                 : new TextNotRead("Azure DevOps answered without the comment's text.");

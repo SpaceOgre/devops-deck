@@ -1,6 +1,8 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Edits;
+using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.App.Shared.Sync;
 
 namespace DevOpsDeck.App.Features.WorkItems;
@@ -26,10 +28,11 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
         {
             row.Update(comment, now);
             var check = EditWorkItemComment.Check(comment);
-            row.ShowEdit(Offers(comment) ? EditCommand : null, check.CanRun ? "Edit your comment" : check.Reason);
+            row.ShowEdit(Offers(comment) ? EditCommand : null, check);
         });
 
-    [RelayCommand(CanExecute = nameof(CanEdit))]
+    // Also pressed when it is off: the reason is then said, for the keyboard too.
+    [RelayCommand]
     private void Edit(WorkItemCommentRow? row)
     {
         if (row is not null)
@@ -38,51 +41,43 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
         }
     }
 
-    private bool CanEdit(WorkItemCommentRow? row) => row?.Snapshot is { } comment && Offers(comment) && EditWorkItemComment.Check(comment).CanRun;
-
     /// <summary>Starts by <c>--action</c> or the palette; null for another name.</summary>
     internal bool? StartAction(string name) =>
         !name.StartsWith(ActionPrefix, StringComparison.OrdinalIgnoreCase) ? null
         : int.TryParse(name.AsSpan(ActionPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && Start(id);
 
-    /// <summary>Opens the edit of a comment that is shown; false when it cannot be edited or another action is open.</summary>
+    /// <summary>Opens the edit of a comment that is shown; false when it is not shown, or <see cref="DialogEdit.Start"/> says no.</summary>
     public bool Start(int comment)
     {
-        if (pane.Selected is not { Snapshot: { } item } row || pane.Comments.FirstOrDefault(c => c.Id == comment) is not { } shown)
+        if (pane.Selected is not { Snapshot: { } item } row || pane.Comments.FirstOrDefault(c => c.Id == comment) is not { Snapshot: { } shown })
         {
             return false;
         }
 
-        if (actions.IsBusy)
-        {
-            actions.ReportBusy();
-            return false;
-        }
-
-        if (!CanEdit(shown))
-        {
-            actions.ReportFailure(shown.Snapshot is { } own && Offers(own) ? WorkItemCommentText.NotMarkdown : "Only your own comments can be edited here.");
-            return false;
-        }
-
-        pane.Selection.Claim();
-        pane.SelectedTab = WorkItemTab.Discussion;
-        _ = OpenAsync(row, item, comment);
-        return true;
-    }
-
-    private async Task OpenAsync(WorkItemRowViewModel row, WorkItemSnapshot item, int comment)
-    {
         var connection = lists.Connection;
-        var request = await actions.Editing.OpenAsync(
-            "your comment",
-            ct => WorkItemCommentText.ReadAsync(connection, item.Id, comment, ct),
-            began => EditWorkItemComment.Create(
-                connection, item, comment, began, pane.ReloadDiscussionOf(row), mentions.PeopleOnly, WorkItemSuggestions.For(row, connection, pane.Services, actions.Log)),
-            () => ReferenceEquals(row, pane.Selected) && ReferenceEquals(connection, lists.Connection));
-        if (request is not null)
+        return actions.Editing.Start(
+            Offers(shown) ? EditWorkItemComment.Check(shown) : ActionAvailability.Unavailable(EditRules.NotYours),
+            new EditOpening(
+                EditWorkItemComment.KeyOf(connection, item.Id, comment),
+                "your comment",
+                connection,
+                ct => WorkItemCommentText.ReadAsync(connection, item.Id, comment, ct),
+                began => EditWorkItemComment.Create(
+                    connection, item, comment, began, pane.ReloadDiscussionOf(row), mentions.PeopleOnly, WorkItemSuggestions.For(row, connection, pane.Services, actions.Log), NamesAsync),
+                () => ReferenceEquals(row, pane.Selected) && pane.Selection.IsShown && ReferenceEquals(connection, lists.Connection)),
+            () =>
+            {
+                pane.Selection.Claim();
+                pane.SelectedTab = WorkItemTab.Discussion;
+            });
+
+        // The names of people only a changed text mentions: one request for all of them, for this pane's texts too.
+        async Task NamesAsync(IReadOnlyList<Guid> people)
         {
-            await actions.RunAsync(request.On(connection));
+            if (await MentionedPeople.ReadAsync(connection, people, [], actions.Log, CancellationToken.None))
+            {
+                pane.ShowMentions(row);
+            }
         }
     }
 
@@ -97,11 +92,11 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
         var connection = lists.Connection;
         if (discussion.Comments.FirstOrDefault(c => EditWorkItemComment.KeyOf(connection, workItem, c.Id) == open) is { } comment)
         {
-            actions.Editing.Listed(open, comment.RawText);
+            actions.Editing.Listed(open, new TextFound(comment.RawText));
         }
         else if (discussion.NotShown == 0 && open.StartsWith(FormattableString.Invariant($"{connection.ProjectUrl} {connection.UserId} #{workItem} "), StringComparison.Ordinal))
         {
-            actions.Editing.Listed(open, null); // with older ones not read, it may only be further down
+            actions.Editing.Listed(open, new TextNotListed()); // with older ones not read, it may only be further down
         }
     }
 }

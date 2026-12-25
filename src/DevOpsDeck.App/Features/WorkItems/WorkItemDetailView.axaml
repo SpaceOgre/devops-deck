@@ -403,7 +403,7 @@
                                 <DataTemplate x:DataType="wi:WorkItemCommentRow">
                                     <c:CommentBlock Person="{Binding Author}" Author="{Binding AuthorName}" Age="{Binding Age}"
                                                     AgeToolTip="{Binding AgeToolTip}"
-                                                    EditCommand="{Binding Edit}" EditCommandParameter="{Binding}" EditToolTip="{Binding EditToolTip}">
+                                                    EditCommand="{Binding Edit}" EditCommandParameter="{Binding}" EditToolTip="{Binding EditToolTip}" IsEditOff="{Binding IsEditOff}">
                                         <ContentControl Content="{Binding Text}" ContentTemplate="{StaticResource WorkItemTextTemplate}" />
                                     </c:CommentBlock>
                                 </DataTemplate>

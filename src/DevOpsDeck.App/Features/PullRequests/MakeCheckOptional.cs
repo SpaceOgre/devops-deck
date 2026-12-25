@@ -14,6 +14,12 @@ internal static class MakeCheckOptional
     internal static bool IsAutoCompleting(PullRequestSnapshot pr) =>
         PullRequestRules.IsAutoCompleting(pr);
 
+    /// <summary>Whether the list left out what auto-complete waits for, so that the pull request is read by its id.</summary>
+    internal static bool NeedsCompletionRead(PullRequestSnapshot pr) =>
+        !pr.CompletionReadById && pr.Completion?.AutoCompleteIgnoreConfigIds is null
+        && IsAutoCompleting(pr)
+        && (pr.AutoCompleteOnlyChecks.Count > 0 || pr.Checks.Any(c => c.OptionalPolicyConfigurationId is > 0));
+
     internal static bool CanRun(CheckSubject subject) =>
         subject.Check is { IsBlocking: false, Status: not StatusKind.Succeeded }
         && IsWaitingFor(subject.PullRequest, subject.Check.OptionalPolicyConfigurationId);

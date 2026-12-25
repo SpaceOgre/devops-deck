@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.People;
 
@@ -30,7 +31,7 @@ public sealed partial class WorkItemCommentRow(int id) : ObservableObject
     [ObservableProperty]
     public partial WorkItemText Text { get; private set; } = WorkItemText.Empty;
 
-    /// <summary>Edits it (the parameter is this row); null when it is not the signed-in person's. Off for one that is not Markdown.</summary>
+    /// <summary>Edits it (the parameter is this row); null when it is not the signed-in person's.</summary>
     [ObservableProperty]
     public partial ICommand? Edit { get; private set; }
 
@@ -38,7 +39,12 @@ public sealed partial class WorkItemCommentRow(int id) : ObservableObject
     [ObservableProperty]
     public partial string? EditToolTip { get; private set; }
 
-    internal void ShowEdit(ICommand? edit, string? toolTip) => (EditToolTip, Edit) = (toolTip, edit);
+    /// <summary>It cannot be edited (it is not Markdown): the pencil looks off, and pressing it says why.</summary>
+    [ObservableProperty]
+    public partial bool IsEditOff { get; private set; }
+
+    internal void ShowEdit(ICommand? edit, ActionAvailability check) =>
+        (IsEditOff, EditToolTip, Edit) = (!check.CanRun, check.CanRun ? "Edit your comment" : check.Reason, edit);
 
     public void Update(WorkItemCommentSnapshot comment, DateTimeOffset now)
     {

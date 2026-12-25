@@ -10,6 +10,15 @@ namespace DevOpsDeck.App.Shared.Mentions;
 /// <param name="Chosen">The people chosen in these texts before the form was last closed, by id.</param>
 public sealed record TextWriting(MentionLookup? Suggest = null, IMarkdownMentions? People = null, IReadOnlyDictionary<Guid, string>? Chosen = null);
 
+/// <summary>The people a change newly mentions, in words; none is no news.</summary>
+public sealed record NewNames(IReadOnlyList<string> Names);
+
+/// <summary>The parser gave up on one of the texts: whom it names is not known.</summary>
+public sealed record NamesNotRead;
+
+/// <summary>Whom a change of a text newly mentions.</summary>
+public union NamedPeople(NewNames, NamesNotRead);
+
 /// <summary>
 /// The people named in one long text of a form. Its box shows <c>@Name</c>; <see cref="Sent"/>, with <c>@&lt;GUID&gt;</c>, is the
 /// text everything else goes by: what is compared, kept, laid on another person's change and sent. So a person who was
@@ -67,20 +76,42 @@ public sealed class TextMentions
     {
         ArgumentNullException.ThrowIfNull(sent);
         Session.Suggestions.Close();
-        var places = Places(sent);
-        Restore(sent, places);
-        if (places.Count > 0 && Session.Draft.Encode() != sent)
-        {
-            var active = Session.Draft.Active.ToHashSet();
-            Restore(sent, [.. places.Where((_, i) => i < Session.Draft.Ranges.Count && active.Contains(Session.Draft.Ranges[i]))]);
-            if (Session.Draft.Encode() != sent)
-            {
-                Session.Draft.Restore(sent, []);
-            }
-        }
-
+        Fill(Session.Draft, sent);
         _sent = null;
         return Session.Draft.Text;
+    }
+
+    /// <summary>
+    /// <paramref name="sent"/> takes the place of the text as typing would, so Undo brings back the text before and its people:
+    /// <paramref name="type"/> gets what the box is to show and puts it there.
+    /// </summary>
+    public void Replace(string sent, Action<string> type)
+    {
+        ArgumentNullException.ThrowIfNull(sent);
+        ArgumentNullException.ThrowIfNull(type);
+        Session.Suggestions.Close();
+        var shown = new MentionDraft();
+        Fill(shown, sent);
+        type(shown.Text);
+        foreach (var range in shown.Ranges)
+        {
+            Session.Draft.Mark(range.Start, range.Id, range.Name);
+        }
+    }
+
+    private void Fill(MentionDraft draft, string sent)
+    {
+        var places = Places(sent);
+        Restore(draft, sent, places);
+        if (places.Count > 0 && draft.Encode() != sent)
+        {
+            var active = draft.Active.ToHashSet();
+            Restore(draft, sent, [.. places.Where((_, i) => i < draft.Ranges.Count && active.Contains(draft.Ranges[i]))]);
+            if (draft.Encode() != sent)
+            {
+                draft.Restore(sent, []);
+            }
+        }
     }
 
     /// <summary>
@@ -102,7 +133,7 @@ public sealed class TextMentions
     /// <param name="own">The work item the text belongs to, which is no link to another; 0 for a new one.</param>
     public string? NewlyNamed(string before, string after, int own)
     {
-        if (NewPeople(before, after) is not { } added)
+        if (NewPeople(before, after) is not NewNames { Names: var added })
         {
             return Unread;
         }
@@ -133,14 +164,13 @@ public sealed class TextMentions
     }
 
     /// <summary>
-    /// The people <paramref name="after"/> mentions and <paramref name="before"/> does not, both as sent, in words; null when that
-    /// could not be read.
+    /// The people <paramref name="after"/> mentions and <paramref name="before"/> does not, both as sent, in words.
     /// </summary>
-    public IReadOnlyList<string>? NewPeople(string before, string after)
+    public NamedPeople NewPeople(string before, string after)
     {
         if (PeopleIn(before) is not { } named || PeopleIn(after) is not { } names)
         {
-            return null;
+            return new NamesNotRead();
         }
 
         List<Guid> people = [.. names.Except(named)];
@@ -151,8 +181,11 @@ public sealed class TextMentions
             added.Add($"{(others == 1 ? "a person" : $"{others.ToString(CultureInfo.InvariantCulture)} people")} known only by id");
         }
 
-        return added;
+        return new NewNames(added);
     }
+
+    /// <summary>The people <paramref name="sent"/> mentions whose names are not known here.</summary>
+    public IReadOnlyList<Guid> Unnamed(string sent) => [.. (PeopleIn(sent) ?? []).Where(id => NameOf(id) is null)];
 
     // Several of one name, whichever of the texts names them, are told apart by how they sign in.
     private string? NameAmong(Guid id, IReadOnlyCollection<Guid> among) =>
@@ -206,7 +239,7 @@ public sealed class TextMentions
         return places;
     }
 
-    private void Restore(string sent, List<(int At, Guid Id, string Name)> places)
+    private static void Restore(MentionDraft draft, string sent, List<(int At, Guid Id, string Name)> places)
     {
         var shown = new System.Text.StringBuilder(sent.Length);
         List<MentionRange> ranges = [];
@@ -219,6 +252,6 @@ public sealed class TextMentions
             from = at + MarkdownMentions.PersonLength;
         }
 
-        Session.Draft.Restore(shown.Append(sent, from, sent.Length - from).ToString(), ranges);
+        draft.Restore(shown.Append(sent, from, sent.Length - from).ToString(), ranges);
     }
 }

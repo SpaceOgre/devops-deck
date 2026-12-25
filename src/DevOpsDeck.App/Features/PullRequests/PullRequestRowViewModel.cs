@@ -2,10 +2,12 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.People;
+using DevOpsDeck.App.Shared.Sync;
 
 namespace DevOpsDeck.App.Features.PullRequests;
 
@@ -28,6 +30,38 @@ public sealed partial class PullRequestRowViewModel(int id, Guid? project = null
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Description))]
     public partial string? FullDescription { get; set; }
+
+    // The reads that had begun when it was read or saved, and what the last later one listed.
+    private long _fullSince;
+    private string? _listed;
+
+    partial void OnFullDescriptionChanged(string? value) => _fullSince = ReadMarks.Latest;
+
+    /// <summary>Shows the description just saved, until a list read that begins after now brings another one.</summary>
+    internal void ShowSaved(string description)
+    {
+        (FullDescription, _listed) = (description, null);
+        _fullSince = ReadMarks.Latest;
+    }
+
+    /// <summary>
+    /// A list brought <paramref name="pr"/> with its read <paramref name="read"/> (<see cref="ReadMarks.Applied"/>). A description somebody
+    /// changed since takes the place of the whole one kept here; an older read, or the same words again, does not.
+    /// </summary>
+    internal void ShowListed(PullRequestSnapshot pr, long read)
+    {
+        if (read <= _fullSince || pr.Description == _listed)
+        {
+            return;
+        }
+
+        _listed = pr.Description;
+        if (FullDescription is { } full
+            && !(pr.MayBeTruncated ? TextLines.Unified(full).StartsWith(TextLines.Unified(pr.Description), StringComparison.Ordinal) : TextLines.AreSame(full, pr.Description)))
+        {
+            FullDescription = null;
+        }
+    }
 
     [ObservableProperty]
     public partial string Title { get; private set; } = string.Empty;

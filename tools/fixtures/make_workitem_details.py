@@ -330,8 +330,10 @@ def write_manifest(projects, with_comments):
         lines.append(f'    {{ "method": "POST", "path": "{PROJECT}/_apis/wit/workItems/{item}/comments", "file": "workitems/comment-added.json" }},')
         # An own comment, read alone and changed.
         for comment in OWN_COMMENTS.get(item, ()):
-            for method in ("", '"method": "PATCH", '):
-                lines.append(f'    {{ {method}"path": "{PROJECT}/_apis/wit/workItems/{item}/comments/{comment}", "file": "workitems/comments/{item}-{comment}.json" }},')
+            path = f"{PROJECT}/_apis/wit/workItems/{item}/comments/{comment}"
+            lines.append(f'    {{ "path": "{path}", "file": "workitems/comments/{item}-{comment}.json" }},')
+            # The answer has no text: it cannot know the one that was sent.
+            lines.append(f'    {{ "method": "PATCH", "path": "{path}", "file": "workitems/comments/edited.json" }},')
     # A tag change reads the item's tags and revision again, then patches.
     for item in sorted(TAGS):
         lines.append(f'    {{ "method": "POST", "path": "_apis/wit/workitemsbatch", "body": ["\\"ids\\":[{item}]", "System.Tags"], "file": "workitems/tags/{item}.json" }},')
@@ -373,6 +375,7 @@ def main():
             if comment_id(own) in OWN_COMMENTS.get(item, ()):
                 write_json(COMMENTS / f"{item}-{comment_id(own)}.json", own)
     write_json(COMMENTS / "none.json", {"totalCount": 0, "count": 0, "comments": []})
+    write_json(COMMENTS / "edited.json", {"version": 2, "isDeleted": False, "format": "markdown"})
     added = comment(299, "alex", "2026-12-14T09:30:00Z", "Added.", "markdown")
     added["workItemId"] = 4101
     write_json(WORKITEMS / "comment-added.json", added)

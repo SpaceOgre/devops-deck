@@ -21,9 +21,9 @@ public sealed partial class GitClient
 
     /// <summary>
     /// Changes a comment's text (Pull Request Thread Comments - Update, 7.1; scope <c>vso.threads_full</c> or
-    /// <c>vso.code_write</c>). Never sent twice; only the answer's status is read.
+    /// <c>vso.code_write</c>). Never sent twice, not even after a 429. Gives the comment as Azure DevOps has it then.
     /// </summary>
-    public Task UpdateCommentAsync(
+    public Task<GitPullRequestComment> UpdateCommentAsync(
         string project,
         Guid repositoryId,
         int pullRequestId,
@@ -33,18 +33,19 @@ public sealed partial class GitClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(content);
-        return _http.PatchOnceAsync(
+        return _http.PatchOverReadAsync(
             CommentPath(project, repositoryId, pullRequestId, threadId, commentId),
             CommentUpdateBody(content),
             AdoJsonContext.Default.CommentUpdate,
+            AdoJsonContext.Default.GitPullRequestComment,
             cancellationToken: cancellationToken);
     }
 
     /// <summary>
     /// Changes a pull request's description and nothing else of it (Pull Requests - Update, 7.1; scope <c>vso.code_write</c>).
-    /// Never sent twice; only the answer's status is read.
+    /// Never sent twice, not even after a 429. Gives the pull request as Azure DevOps has it then.
     /// </summary>
-    public Task UpdateDescriptionAsync(
+    public Task<GitPullRequest> UpdateDescriptionAsync(
         string project,
         Guid repositoryId,
         int pullRequestId,
@@ -52,10 +53,11 @@ public sealed partial class GitClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
-        return _http.PatchOnceAsync(
+        return _http.PatchOverReadAsync(
             PullRequestPath(project, repositoryId, pullRequestId),
             DescriptionBody(description),
             AdoJsonContext.Default.PullRequestDescriptionUpdate,
+            AdoJsonContext.Default.GitPullRequest,
             cancellationToken: cancellationToken);
     }
 

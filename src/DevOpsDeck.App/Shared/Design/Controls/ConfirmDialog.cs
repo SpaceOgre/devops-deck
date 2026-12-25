@@ -376,6 +376,8 @@ public class ConfirmDialog : TemplatedControl
             dialog.PseudoClasses.Set(":draft", e.NewValue is string));
         FootNoteProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
             dialog.PseudoClasses.Set(":foot-note", e.NewValue is string));
+        HasDecisionProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
+            dialog.PseudoClasses.Set(":decision", e.GetNewValue<bool>()));
         IsPreviewingProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, _) => dialog.UpdatePreviewState());
         CanPreviewProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, _) => dialog.UpdatePreviewState());
     }
@@ -413,6 +415,16 @@ public class ConfirmDialog : TemplatedControl
 
     public static readonly StyledProperty<string?> FootNoteProperty =
         AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(FootNote));
+
+    public static readonly StyledProperty<bool> HasDecisionProperty =
+        AvaloniaProperty.Register<ConfirmDialog, bool>(nameof(HasDecision));
+
+    /// <summary>Something in <see cref="UnderMessage"/> waits for a decision: the message box is low, so both show. Pseudo-class <c>:decision</c>.</summary>
+    public bool HasDecision
+    {
+        get => GetValue(HasDecisionProperty);
+        set => SetValue(HasDecisionProperty, value);
+    }
 
     /// <summary>What goes with a message, under its box while it is written (its images); null for nothing.</summary>
     public object? UnderMessage

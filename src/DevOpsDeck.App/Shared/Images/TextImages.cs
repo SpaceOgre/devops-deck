@@ -116,6 +116,9 @@ public sealed partial class TextImages : ObservableObject
     public string? Missing => _missing.Count == 0 ? null
         : $"{WordText.Join(_missing)} {(_missing.Count == 1 ? "is" : "are")} in the text but not among its images, so no picture shows there.";
 
+    /// <summary>The names of those files.</summary>
+    public IReadOnlyList<string> MissingNames => _missing;
+
     /// <summary>That <paramref name="count"/> images are uploaded first, and for what; null for none.</summary>
     public static string? UploadsInWords(int count, string place) =>
         count == 0 ? null : $"{WordText.Count(count, "image")} {(count == 1 ? "is" : "are")} uploaded to Azure DevOps first, for {place}.";
@@ -364,6 +367,10 @@ public sealed partial class TextImages : ObservableObject
 
     /// <summary><paramref name="text"/> with the address of each image that is in Azure DevOps; the others keep their names.</summary>
     public string WithAddresses(string text) => ImagePlaces.Replace(text, Addresses());
+
+    /// <summary>The same with as many characters as each address will have in place of one not known yet: how long the text gets.</summary>
+    public string WithRoom(string text) => ImagePlaces.Replace(
+        text, Rows.ToDictionary(r => r.Name, r => r.Address?.AbsoluteUri ?? new string('x', _target.AddressLength(r.FileName)), StringComparer.Ordinal));
 
     /// <summary>
     /// <paramref name="text"/> without the lines of its images that are not in Azure DevOps, for a place that cannot hold

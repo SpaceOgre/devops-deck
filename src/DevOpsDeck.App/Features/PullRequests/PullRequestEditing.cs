@@ -1,6 +1,9 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Edits;
+using DevOpsDeck.App.Shared.People;
 
 namespace DevOpsDeck.App.Features.PullRequests;
 
@@ -46,7 +49,7 @@ public sealed partial class PullRequestEditing
         }
     }
 
-    /// <summary>Opens the edit of a comment that is shown; false when it is not shown, not the person's own, or another action is open.</summary>
+    /// <summary>Opens the edit of a comment that is shown; false when it is not shown, or <see cref="DialogEdit.Start"/> says no.</summary>
     public bool Start(int thread, int comment)
     {
         if (_pane.Comments.CommentOf(thread, comment) is not { } subject || _pane.Selected is not { } row)
@@ -54,21 +57,17 @@ public sealed partial class PullRequestEditing
             return false;
         }
 
-        if (_actions.IsBusy)
-        {
-            _actions.ReportBusy();
-            return false;
-        }
-
-        if (EditPullRequestComment.Check(subject, _lists.Connection.UserId) is { CanRun: false } refused)
-        {
-            _actions.ReportFailure(refused.Reason ?? "This comment cannot be edited here.");
-            return false;
-        }
-
-        _pane.Selection.Claim();
-        _ = OpenCommentAsync(row, subject);
-        return true;
+        var connection = _lists.Connection;
+        return _actions.Editing.Start(
+            EditPullRequestComment.Check(subject, connection.UserId),
+            new EditOpening(
+                EditPullRequestComment.KeyOf(connection, subject.PullRequest.Id, thread, comment),
+                "your comment",
+                connection,
+                ct => PullRequestTexts.CommentAsync(connection, subject.PullRequest, thread, comment, ct),
+                began => EditPullRequestComment.Create(connection, subject, began, _pane.RefreshOf(row), _mentions.PeopleOnly, _pane.MentionLookup(), NamesFor(row, connection)),
+                () => IsShown(row, connection)),
+            _pane.Selection.Claim);
     }
 
     /// <summary>Starts by <c>--action</c> or the palette; null for a name that is none of these.</summary>
@@ -93,34 +92,30 @@ public sealed partial class PullRequestEditing
             : null;
     }
 
-    private async Task OpenCommentAsync(PullRequestRowViewModel row, CommentSubject subject)
-    {
-        var connection = _lists.Connection;
-        var (pr, thread, comment) = (subject.PullRequest, subject.Thread.Id, subject.Comment.Id);
-        var request = await _actions.Editing.OpenAsync(
-            "your comment",
-            ct => PullRequestTexts.CommentAsync(connection, pr, thread, comment, ct),
-            began => EditPullRequestComment.Create(connection, subject, began, _pane.RefreshOf(row), _mentions.PeopleOnly, _pane.MentionLookup()),
-            () => IsShown(row, connection));
-        if (request is not null)
-        {
-            await _actions.RunAsync(request.On(connection));
-        }
-    }
-
     private Task<ActionRequest?> OpenDescriptionAsync(PullRequestSnapshot pr)
     {
         var (connection, row) = (_lists.Connection, _pane.Selected!);
-        return _actions.Editing.OpenAsync(
+        return _actions.Editing.OpenAsync(new EditOpening(
+            EditPullRequestDescription.KeyOf(connection, pr.Id),
             "the description",
+            connection,
             ct => PullRequestTexts.DescriptionAsync(connection, pr, ct),
             began => EditPullRequestDescription.Create(
-                connection, pr, began, saved => row.FullDescription = saved, _pane.RefreshOf(row), _mentions.PeopleOnly, _pane.MentionLookup()),
-            () => IsShown(row, connection));
+                connection, pr, began, row.ShowSaved, _pane.RefreshOf(row), _mentions.PeopleOnly, _pane.MentionLookup(), NamesFor(row, connection)),
+            () => IsShown(row, connection)));
     }
 
-    private bool IsShown(PullRequestRowViewModel row, Shared.Connection.ActiveConnection connection) =>
-        ReferenceEquals(row, _pane.Selected) && ReferenceEquals(connection, _lists.Connection);
+    // The names of people only a changed text mentions: one request for all of them, for this pane's texts too.
+    private Func<IReadOnlyList<Guid>, Task> NamesFor(PullRequestRowViewModel row, ActiveConnection connection) => async people =>
+    {
+        if (await MentionedPeople.ReadAsync(connection, people, [], _actions.Log, CancellationToken.None))
+        {
+            _pane.ShowMentions(row);
+        }
+    };
+
+    private bool IsShown(PullRequestRowViewModel row, ActiveConnection connection) =>
+        ReferenceEquals(row, _pane.Selected) && _pane.Selection.IsShown && ReferenceEquals(connection, _lists.Connection);
 
     /// <summary>The threads (and the list's row) were read again: an open edit hears of its text there.</summary>
     internal void Read(PullRequestRowViewModel row)
@@ -134,12 +129,12 @@ public sealed partial class PullRequestEditing
         if (open == EditPullRequestDescription.KeyOf(connection, pr.Id))
         {
             // The list's may be cut: only its beginning says anything then.
-            _actions.Editing.Listed(open, pr.Description, isCut: pr.MayBeTruncated);
+            _actions.Editing.Listed(open, pr.MayBeTruncated ? new TextBeginning(pr.Description) : new TextFound(pr.Description));
         }
         else if (row.Threads is { } threads && open.StartsWith(FormattableString.Invariant($"{connection.ProjectUrl} {connection.UserId} !{pr.Id} "), StringComparison.Ordinal))
         {
             var shown = threads.SelectMany(t => t.Comments.Select(c => (Key: EditPullRequestComment.KeyOf(connection, pr.Id, t.Id, c.Id), c.Content)));
-            _actions.Editing.Listed(open, shown.FirstOrDefault(c => c.Key == open).Content);
+            _actions.Editing.Listed(open, shown.FirstOrDefault(c => c.Key == open) is { Key: not null } found ? new TextFound(found.Content) : new TextNotListed());
         }
     }
 }

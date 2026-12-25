@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -14,6 +15,7 @@ public class EditTextWindowTests
 {
     private const string Comment = "/pullRequests/4821/threads/9/comments/2?";
     private static readonly string[] _open = ["select-pull-request:4821", "tab:comments"];
+    private static readonly string[] _openStory = ["view:sprints", "select-work-item:4101", "tab:discussion"];
 
     [Test]
     public async Task The_pencil_is_reached_by_the_keyboard_and_both_texts_are_in_view_after_a_change_by_someone_else()
@@ -82,9 +84,15 @@ public class EditTextWindowTests
                     found.Add($"the typed text is not in the box: {box.Text}");
                 }
 
-                var put = dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PutMine");
+                var put = dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ReplaceTheirs");
+                put.Focus(NavigationMethod.Tab);
                 put.Command!.Execute(null);
                 await Layouts.SettleAsync(window);
+                if (!box.IsFocused)
+                {
+                    found.Add("after the decision the box has not the focus");
+                }
+
                 if (put.IsEffectivelyVisible || !actions.CanConfirm)
                 {
                     found.Add("after the decision the dialog is not an edit again");
@@ -95,6 +103,112 @@ public class EditTextWindowTests
             },
             fixtures => held = fixtures,
             startPage: "pullrequests");
+
+        await Assert.That(string.Join('\n', problems)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task In_a_descriptions_conflict_both_ways_on_are_in_sight_and_undo_brings_mine_back()
+    {
+        const string Read = "/_apis/git/pullrequests/4821?";
+        DefaultFixtures? held = null;
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, test, found) =>
+            {
+                shell.StartAction(_open[0]);
+                await shell.WhenIdleAsync();
+                var actions = test.Services.Actions;
+                foreach (var height in new[] { 900, window.MinHeight })
+                {
+                    window.Height = height;
+                    await Layouts.SettleAsync(window);
+                    held!.Capture.MapBody = null;
+                    shell.StartAction("edit-description");
+                    await Wait.ForAsync(actions.WhenConfirmingAsync());
+                    await Layouts.SettleAsync(window);
+                    var mine = actions.Comment + "\n\nMine.";
+                    var dialog = window.GetVisualDescendants().OfType<ConfirmDialog>().Single(d => d.IsEffectivelyVisible);
+                    var box = dialog.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == ConfirmDialog.CommentPart);
+                    box.Text = mine;
+                    held.Capture.MapBody = (uri, body) => uri.Contains(Read, StringComparison.Ordinal)
+                        ? body.Replace("Export jobs retried", "Theirs: export jobs retried", StringComparison.Ordinal) : body;
+                    await actions.ConfirmAndComeBackAsync();
+                    await Layouts.SettleAsync(window);
+
+                    var buttons = dialog.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "UseTheirs" or "ReplaceTheirs").ToList();
+                    var view = buttons[0].FindAncestorOfType<ScrollViewer>()!;
+                    foreach (var button in buttons)
+                    {
+                        var top = button.TranslatePoint(default, view)!.Value.Y;
+                        if (top < 0 || top + button.Bounds.Height > view.Viewport.Height)
+                        {
+                            found.Add($"{height}: {button.Name} is out of sight ({top:0} of {view.Viewport.Height:0})");
+                        }
+                    }
+
+                    buttons.Single(b => b.Name == "UseTheirs").Command!.Execute(null);
+                    await Layouts.SettleAsync(window);
+                    if (!box.IsFocused || box.Text?.StartsWith("Theirs", StringComparison.Ordinal) != true)
+                    {
+                        found.Add($"{height}: their text or the focus is not in the box");
+                    }
+
+                    var save = dialog.GetVisualDescendants().OfType<Button>().First(b => ReferenceEquals(b.Command, actions.ConfirmCommand));
+                    if (save.IsEffectivelyEnabled || actions.Mentions!.Suggestions.IsShown)
+                    {
+                        found.Add($"{height}: with just their text Save is on, or a list is open over the notice");
+                    }
+
+                    Keys.Press(window, Key.Z, RawInputModifiers.Control);
+                    await Layouts.SettleAsync(window);
+                    if (box.Text != mine || actions.SentComment.Contains("@Noor", StringComparison.Ordinal))
+                    {
+                        found.Add($"{height}: undo does not bring mine back, with its people");
+                    }
+
+                    // Nothing is kept for the next height.
+                    actions.Cancel();
+                    await actions.LastRun;
+                    actions.RunFollowUpCommand.Execute(null);
+                }
+            },
+            fixtures => held = fixtures,
+            startPage: "pullrequests");
+
+        await Assert.That(string.Join('\n', problems)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task A_pencil_that_is_off_takes_the_focus_and_says_why()
+    {
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, test, found) =>
+            {
+                foreach (var action in _openStory)
+                {
+                    shell.StartAction(action);
+                    await shell.WhenIdleAsync();
+                    await Layouts.SettleAsync(window);
+                }
+
+                var pencil = window.GetVisualDescendants().OfType<CommentBlock>()
+                    .First(b => b.DataContext is DevOpsDeck.App.Features.WorkItems.WorkItemCommentRow { Id: 205 })
+                    .GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Edit");
+                pencil.Focus(NavigationMethod.Tab);
+                if (!pencil.IsFocused || Avalonia.Automation.AutomationProperties.GetName(pencil) != "Edit your comment: This comment is kept as HTML, so it can only be edited in the browser.")
+                {
+                    found.Add($"out of reach or without its name: {Avalonia.Automation.AutomationProperties.GetName(pencil)}");
+                }
+
+                pencil.Command!.Execute(pencil.CommandParameter);
+                if (test.Services.Actions.LastResult?.Message.Contains("kept as HTML", StringComparison.Ordinal) != true)
+                {
+                    found.Add("pressed, it does not say why");
+                }
+            },
+            fixtures => fixtures.Capture.MapBody = (uri, body) => uri.Contains("/workItems/4101/comments", StringComparison.Ordinal)
+                ? body.Replace("\"format\": \"markdown\"", "\"format\": \"html\"", StringComparison.Ordinal) : body,
+            startPage: "sprints");
 
         await Assert.That(string.Join('\n', problems)).IsEqualTo(string.Empty);
     }

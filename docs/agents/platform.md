@@ -581,7 +581,7 @@ server echoes, and HTML bodies are never included). `Kind`:
 Throttled requests are retried up to 3 times, waiting `Retry-After` (or 2 s, doubling), but never longer than
 30 s; no other failure is retried. What must not happen twice is sent once: after a 503 the real run, a stage's retry, an
 approval, a comment, a re-queued check (`PostOnceAsync`, `PatchOnceAsync`, `PatchOnceWithoutBodyAsync`) and a created work item (`PostJsonPatchOnceAsync`) are not resent:
-they may be done; after a 429 they are. `AdoHttp.LastRateLimit` holds the latest `X-RateLimit-*` / `Retry-After`
+they may be done; after a 429 they are, but not an edited text (`PatchOverReadAsync`, see [Editing a text](pull-request-threads.md#editing-a-text)). `AdoHttp.LastRateLimit` holds the latest `X-RateLimit-*` / `Retry-After`
 headers for the sync engine.
 
 What the client and the slices rest on that is not checked against Azure DevOps, by area, is in

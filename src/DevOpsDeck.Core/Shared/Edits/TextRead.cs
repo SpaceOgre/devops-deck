@@ -25,8 +25,19 @@ public sealed record TextNotRead(string Reason);
 /// <summary>What a read of one text for an edit gives. Always a request of its own: a list may hold a cut or older text.</summary>
 public union TextRead(TextFound, TextGone, TextLocked, TextNotRead);
 
+/// <summary>Only its beginning, as a list gives it.</summary>
+/// <param name="Text">The first characters.</param>
+public sealed record TextBeginning(string Text);
+
+/// <summary>The list has no such text.</summary>
+public sealed record TextNotListed;
+
+/// <summary>What a list that was read again says of a text: a hint to read it, never the text an edit goes by.</summary>
+public union ListedText(TextFound, TextBeginning, TextNotListed);
+
 /// <summary>The text is still the one the edit began with: it can be sent.</summary>
-public sealed record EditCanGo;
+/// <param name="There">It as it is there: its lines may end in another way than when the edit began.</param>
+public sealed record EditCanGo(string There);
 
 /// <summary>The text there says what the edit says already: nothing is left to send.</summary>
 public sealed record EditIsThere;
@@ -47,12 +58,16 @@ public static class EditRules
     /// <summary>The most characters a pull request's description can have.</summary>
     public const int MaxDescription = 4000;
 
+    /// <summary>Why another person's comment, or one whose author is not known, is not edited.</summary>
+    public const string NotYours = "Only your own comments can be edited here.";
+
+    /// <summary>The way lines end is no difference: two texts that look the same are never shown as a change by somebody else.</summary>
     /// <param name="now">The read.</param>
     /// <param name="began">The text the edit began with, as it was read.</param>
     /// <param name="mine">The text to send.</param>
     public static EditCheck Compare(TextRead now, string began, string mine) => now switch
     {
-        TextFound found when string.Equals(found.Text, began, StringComparison.Ordinal) => new EditCanGo(),
+        TextFound found when TextLines.AreSame(found.Text, began) => new EditCanGo(found.Text),
         TextFound found when TextLines.AreSame(found.Text, mine) => new EditIsThere(),
         TextFound found => new EditIsBehind(found.Text),
         TextGone gone => gone,

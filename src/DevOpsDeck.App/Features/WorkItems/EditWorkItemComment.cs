@@ -43,7 +43,8 @@ public static class EditWorkItemComment
     }
 
     public static ActionRequest Create(
-        ActiveConnection connection, WorkItemSnapshot item, int comment, string began, Action? refresh, IMarkdownMentions? people = null, MentionLookup? mentions = null)
+        ActiveConnection connection, WorkItemSnapshot item, int comment, string began, Action? refresh, IMarkdownMentions? people = null, MentionLookup? mentions = null,
+        Func<IReadOnlyList<Guid>, Task>? names = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(item);
@@ -51,9 +52,10 @@ public static class EditWorkItemComment
             KeyOf(connection, item.Id, comment),
             began,
             ct => WorkItemCommentText.ReadAsync(connection, item.Id, comment, ct),
-            (text, ct) => connection.WorkItems.UpdateCommentAsync(connection.Project, item.Id, comment, text, ct))
+            async (text, ct) => (await connection.WorkItems.UpdateCommentAsync(connection.Project, item.Id, comment, text, ct)).Text)
         {
             Note = MessageEdit.CommentNote,
+            ReadNames = names,
         };
         return (edit.Request(
             $"Edit your comment on {item.Name}?",

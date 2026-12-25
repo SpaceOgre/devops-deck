@@ -100,12 +100,10 @@ public sealed partial class ActionPipeline : ObservableObject
 
     partial void OnCommentChanged(string value) => Mentions?.Draft.Update(value);
 
-    // A person was chosen: the box's text is the same, what is sent is not.
+    // A person was chosen: the box's text is the same, what is sent is not, nor whether it can be.
     private void OnMentionMarked()
     {
-        OnPropertyChanged(nameof(PendingDetails));
-        OnPropertyChanged(nameof(PendingRequestText));
-        OnPropertyChanged(nameof(PendingMentionsText));
+        OnFormChanged(null, new(null));
         OnPropertyChanged(nameof(PreviewMarkdown));
     }
 
@@ -256,7 +254,7 @@ public sealed partial class ActionPipeline : ObservableObject
             : form is { ReviewText: not null, IsReviewing: false } ? form.Problem is null : form.IsReady && NameTyped());
 
     /// <summary>The pending action's technical block as it will be sent with <see cref="Comment"/>.</summary>
-    public string? PendingDetails => Imaging.Details(Pending, SentComment);
+    public string? PendingDetails => Editing.Details(Imaging.Details(Pending, SentComment));
 
     /// <summary>
     /// The setting "Show technical details": whether dialogs show the exact request. It changes what is shown, never what is
@@ -508,7 +506,7 @@ public sealed partial class ActionPipeline : ObservableObject
         {
             await Editing.SendAsync(action, sentComment, cancellationToken);
             wrote?.Invoke(null);
-            var done = action.Form?.SuccessMessage ?? action.SuccessMessage ?? "Done.";
+            var done = action.Form?.SuccessMessage ?? action.Comment?.Edit?.Done(action.SuccessMessage) ?? action.SuccessMessage ?? "Done.";
             var followUp = action.Undo is { } undo ? UndoOf(undo, action.UndoBlocked, action.Connection) with { Done = done } : action.Form?.FollowUp;
             LastResult = Pages.AddTo(new ActionResult(true, done) { FollowUp = followUp }, action);
             Log.Info("action", $"{NameOf(action)}: sent.");
@@ -873,10 +871,10 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     /// <summary>Reports a failure that happened before an action could be built (who am I could not be read).</summary>
-    public void ReportFailure(string message)
+    public void ReportFailure(string message, ActionFollowUp? followUp = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
-        LastResult = new ActionResult(false, message);
+        LastResult = new ActionResult(false, message) { FollowUp = followUp };
     }
 
     /// <summary>Puts <paramref name="earlier"/>, when it is a failure, first in the notice of what a caller ran right after it.</summary>

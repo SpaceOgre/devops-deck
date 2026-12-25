@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Images;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Executors;
 
@@ -113,7 +114,7 @@ public class PullRequestEditingTests
         await Assert.That(open.Actions.PendingReadyText).IsEqualTo("Decide about the other text first.");
 
         // Mine on the new version is not a save: that is its own press, and it compares again.
-        open.Actions.Editing.PutMineOnTheirs();
+        open.Actions.Editing.ReplaceTheirs();
         await Assert.That(open.Patches).IsEmpty();
         await Assert.That(open.Actions.CanConfirm).IsTrue();
         open.Now = "Theirs, once more";
@@ -121,7 +122,7 @@ public class PullRequestEditingTests
         await Assert.That(open.Patches).IsEmpty();
         await Assert.That(open.Actions.Editing.TheirText).IsEqualTo("Theirs, once more");
 
-        open.Actions.Editing.PutMineOnTheirs();
+        open.Actions.Editing.ReplaceTheirs();
         await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
         await Assert.That(open.SentText("content")).IsEqualTo("Mine");
     }
@@ -301,7 +302,7 @@ public class PullRequestEditingTests
         await Assert.That(open.Actions.Comment).IsEqualTo("Mine");
         await Assert.That(open.Actions.Editing.TheirText).IsEqualTo("Theirs");
         await Assert.That(open.Actions.CanConfirm).IsFalse();
-        open.Actions.Editing.PutMineOnTheirs();
+        open.Actions.Editing.ReplaceTheirs();
         await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
 
         // Saved: nothing is kept any more.
@@ -312,17 +313,224 @@ public class PullRequestEditingTests
     }
 
     [Test]
-    public async Task Closing_an_edit_nothing_went_wrong_with_keeps_nothing()
+    public async Task A_changed_text_is_kept_when_its_dialog_is_closed_until_it_is_discarded()
     {
         await using var open = await Pane.OpenAsync();
         await open.EditCommentAsync();
         open.Actions.Comment = "Mine";
-        open.Actions.Cancel();
-        await open.Actions.LastRun;
+        await open.CloseAsync();
+        await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("It is not saved. Your text is kept until the app closes: Edit opens it again.");
+
+        await open.EditCommentAsync();
+        await Assert.That(open.Actions.Comment).IsEqualTo("Mine");
+        await Assert.That(open.Actions.Editing.Notice!.Title).IsEqualTo("Your text from before is back");
+        await open.CloseAsync();
+        await Assert.That(open.Actions.LastResult!.FollowUp!.Label).IsEqualTo("Discard");
+        open.Actions.RunFollowUpCommand.Execute(null);
 
         await open.EditCommentAsync();
         await Assert.That(open.Actions.Comment).IsEqualTo(Original);
+        await open.CloseAsync();
         await Assert.That(open.PatchesTried).IsEqualTo(0);
+
+        // Nothing typed, nothing kept.
+        await Assert.That(open.Actions.LastResult?.Message ?? string.Empty).DoesNotContain("kept");
+    }
+
+    [Test]
+    [Arguments("gone")]
+    [Arguments("closed")]
+    [Arguments("another author")]
+    [Arguments("another kind")]
+    public async Task A_text_that_can_not_be_saved_any_more_is_kept_and_can_be_copied(string why)
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditCommentAsync();
+        open.Actions.Comment = "Mine";
+        var map = open.Fixtures.Capture.MapBody!;
+        open.Fixtures.Capture.Status = (method, uri) => why == "gone" && method == "GET" && uri.Contains(CommentPath, StringComparison.Ordinal) ? HttpStatusCode.NotFound : null;
+        open.Fixtures.Capture.MapBody = (uri, body) =>
+            why == "closed" && uri.Contains(DescriptionRead, StringComparison.Ordinal) ? body.Replace("\"status\": \"active\"", "\"status\": \"completed\"", StringComparison.Ordinal)
+            : why == "another author" && uri.Contains(CommentPath, StringComparison.Ordinal) ? body.Replace(DefaultFixtures.Me.ToString(), Guid.Empty.ToString(), StringComparison.Ordinal)
+            : why == "another kind" && uri.Contains(CommentPath, StringComparison.Ordinal) ? body.Replace("\"commentType\": \"text\"", "\"commentType\": \"new\"", StringComparison.Ordinal)
+            : map(uri, body);
+
+        await open.SaveAndComeBackAsync();
+        await Assert.That(open.PatchesTried).IsEqualTo(0);
+        await Assert.That(open.Actions.CanConfirm).IsFalse();
+        await Assert.That(open.Actions.Comment).IsEqualTo("Mine");
+        await Assert.That(open.Actions.Editing.Notice!.Title).IsEqualTo("It cannot be saved any more");
+
+        await open.CloseAsync();
+        await Assert.That(open.Actions.LastResult!.Message).EndsWith("Your text is kept until the app closes.");
+        await open.CopyAsync("Mine");
+
+        // Pressed again: it does not open, and the text is still there to copy.
+        await Assert.That(open.Editing.Start(9, 2)).IsTrue();
+        await open.Actions.Editing.Reading;
+        if (why == "closed")
+        {
+            // The list does not know yet: it opens with the text, and Save says it again.
+            await Wait.ForAsync(open.Actions.WhenConfirmingAsync());
+            await Assert.That(open.Actions.Comment).IsEqualTo("Mine");
+            return;
+        }
+
+        await Wait.UntilAsync(() => open.Actions.LastResult is { Succeeded: false });
+        await Assert.That(open.Actions.IsConfirming).IsFalse();
+        await open.CopyAsync("Mine");
+    }
+
+    [Test]
+    public async Task A_change_that_was_throttled_is_not_sent_again_before_the_text_is_read_again()
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditCommentAsync();
+        open.Actions.Comment = "Mine";
+        open.Fixtures.Capture.Status = (method, _) => method == "PATCH" ? HttpStatusCode.TooManyRequests : null;
+        await open.SaveAndComeBackAsync();
+        await Assert.That(open.PatchesTried).IsEqualTo(1);
+        await Assert.That(open.Actions.Editing.Notice!.Title).IsEqualTo("Not saved");
+
+        open.Fixtures.Capture.Status = null;
+        open.Now = "Theirs";
+        await open.SaveAndComeBackAsync();
+        await Assert.That(open.PatchesTried).IsEqualTo(1);
+        await Assert.That(open.Actions.Editing.TheirText).IsEqualTo("Theirs");
+    }
+
+    [Test]
+    public async Task An_answer_with_another_text_than_was_sent_is_said()
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditCommentAsync();
+        open.Actions.Comment = "Mine <b>x</b>";
+        var map = open.Fixtures.Capture.MapBody!;
+        open.Fixtures.Capture.MapBody = (uri, body) => open.PatchesTried > 0 && uri.Contains(CommentPath, StringComparison.Ordinal) ? """{ "id": 2, "content": "Mine x" }""" : map(uri, body);
+        await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
+        await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("Saved your comment on !4821. Azure DevOps answered with another text than was sent: read it through.");
+
+        // Only white space at the end: not worth a word.
+        open.Fixtures.Capture.MapBody = (uri, body) => open.PatchesTried > 1 && uri.Contains(CommentPath, StringComparison.Ordinal) ? """{ "id": 2, "content": "Mine" }""" : map(uri, body);
+        await open.EditCommentAsync();
+        open.Actions.Comment = "Mine\n";
+        await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
+        await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("Saved your comment on !4821.");
+    }
+
+    [Test]
+    public async Task Only_other_line_endings_are_no_change_and_those_there_are_written()
+    {
+        await using var open = await Pane.OpenAsync();
+        open.Now = "One\nTwo\nThree";
+        await open.EditCommentAsync();
+        open.Actions.Comment = "One\nTwo\nThree!";
+        open.Now = "One\r\nTwo\r\nThree";
+
+        await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
+        await Assert.That(open.SentText("content")).IsEqualTo("One\r\nTwo\r\nThree!");
+    }
+
+    [Test]
+    public async Task Each_kept_text_keeps_its_own_images_and_one_without_its_image_is_not_sent()
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditCommentAsync();
+        open.Actions.Comment = "See:";
+        await open.AddImageAsync();
+        await open.CloseAsync();
+        await open.EditCommentAsync(10);
+        open.Actions.Comment = "Another";
+        await open.CloseAsync();
+
+        await open.EditCommentAsync();
+        await Assert.That(open.Actions.Comment).Contains("![a](a.png)");
+        await Assert.That(open.Actions.Imaging.Images!.Rows.Count).IsEqualTo(1);
+        await Assert.That(open.Actions.CanConfirm).IsTrue();
+
+        // The line pasted into another text names an image that is not there.
+        await open.CloseAsync();
+        await open.EditCommentAsync(10);
+        open.Actions.Comment = "![a](a.png)";
+        await Assert.That(open.Actions.CanConfirm).IsFalse();
+        await Assert.That(open.Actions.PendingReadyText).IsEqualTo("a.png is not among the images: add it again, or take the line out.");
+    }
+
+    [Test]
+    public async Task The_length_counts_the_address_an_image_will_have()
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditDescriptionAsync();
+        open.Actions.Comment = new string('x', 3960);
+        await open.AddImageAsync();
+
+        await Assert.That(open.Actions.Comment.Length).IsLessThan(4000);
+        await Assert.That(open.Actions.CanConfirm).IsFalse();
+        await Assert.That(open.Actions.PendingReadyText).EndsWith(" characters long and can have 4,000.");
+
+        open.Actions.Comment = open.Actions.Comment.Replace("xxx", string.Empty, StringComparison.Ordinal);
+        var expected = int.Parse(open.Actions.Editing.FootNote!.Split("· ")[1].Split(' ')[0].Replace(",", string.Empty, StringComparison.Ordinal), System.Globalization.CultureInfo.InvariantCulture);
+        await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
+        await Assert.That(open.SentText("description").Length).IsLessThanOrEqualTo(expected);
+        await Assert.That(open.SentText("description").Length).IsGreaterThan(expected - 40);
+    }
+
+    [Test]
+    public async Task A_later_change_of_the_description_shows_after_a_save_and_an_older_read_does_not()
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditDescriptionAsync();
+        open.Actions.Comment = "Mine";
+        await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
+        var row = open.Panel.Detail.Selected!;
+        await Wait.UntilAsync(() => !open.Panel.Lists.IsRefreshing);
+        row.ShowSaved("Mine");
+        var saved = ReadMarks.Latest;
+        var pr = row.Snapshot!;
+
+        // A read under way when it was saved has the old text; one that began after has it as it is.
+        row.ShowListed(pr with { Description = "Before" }, saved);
+        await Assert.That(row.Description).IsEqualTo("Mine");
+        row.ShowListed(pr with { Description = "Mine" }, saved + 1);
+        await Assert.That(row.Description).IsEqualTo("Mine");
+
+        open.Fixtures.Capture.MapBody = (uri, body) => uri.Contains("/pullrequests?", StringComparison.OrdinalIgnoreCase)
+            ? System.Text.RegularExpressions.Regex.Replace(body, "\"description\": \"Export jobs[^\"]*\"", "\"description\": \"Theirs\"") : body;
+        await open.Panel.Lists.CreatedSource.RefreshNowAsync();
+        await Assert.That(row.Description).IsEqualTo("Theirs");
+    }
+
+    [Test]
+    public async Task A_person_only_their_text_mentions_is_shown_by_name()
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditCommentAsync();
+        open.Actions.Comment = "Mine";
+        var unknown = Guid.Parse("5a3c1e00-0000-4000-8000-0000000000ee");
+        var map = open.Fixtures.Capture.MapBody!;
+        open.Fixtures.Capture.AtOnce = uri => uri.Contains("/_apis/identities?", StringComparison.Ordinal) && uri.Contains(unknown.ToString("N"), StringComparison.Ordinal)
+            ? $$"""{ "count": 1, "value": [{ "id": "{{unknown}}", "providerDisplayName": "Uma Sample" }] }""" : null;
+        open.Now = $"Ask @<{unknown}>";
+
+        await open.SaveAndComeBackAsync();
+        await Wait.UntilAsync(() => open.Actions.Editing.TheirText == "Ask @Uma Sample");
+        await Assert.That(open.Fixtures.Capture.Sent.Count(s => s.Uri.Contains("/_apis/identities?", StringComparison.Ordinal) && s.Uri.Contains(unknown.ToString("N"), StringComparison.Ordinal))).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task What_replacing_takes_away_is_in_the_technical_details()
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditCommentAsync();
+        open.Actions.Comment = "Mine";
+        open.Now = "Theirs";
+        await open.SaveAndComeBackAsync();
+        await Assert.That(open.Actions.PendingDetails).DoesNotContain("goes away");
+
+        open.Actions.Editing.ReplaceTheirs();
+
+        await Assert.That(open.Actions.Editing.Notice!.Title).IsEqualTo("Your text replaces theirs");
+        await Assert.That(open.Actions.PendingDetails).EndsWith("This text goes away:\nTheirs");
     }
 
     [Test]
@@ -341,7 +549,7 @@ public class PullRequestEditingTests
         await Assert.That(open.Actions.Editing.Conflict).IsNotNull();
         await Assert.That(open.Actions.Imaging.Images!.Rows.Count).IsEqualTo(1);
 
-        open.Actions.Editing.PutMineOnTheirs();
+        open.Actions.Editing.ReplaceTheirs();
         await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
         await Assert.That(open.Uploads).IsEqualTo(1);
         await Assert.That(open.SentText("content")).Contains("![a](https://dev.azure.com/fabrikam-sample/");
@@ -362,6 +570,46 @@ public class PullRequestEditingTests
 
         await Assert.That(open.Actions.IsConfirming).IsFalse();
         await Assert.That(open.Actions.Pages.Doing).IsNull();
+    }
+
+    [Test]
+    [Arguments("page")]
+    [Arguments("palette")]
+    public async Task An_edit_does_not_open_over_what_was_begun_while_it_was_read(string begun)
+    {
+        await using var open = await Pane.OpenAsync();
+        var held = new TaskCompletionSource();
+        open.Fixtures.Capture.Hold = uri => uri.Contains(CommentPath, StringComparison.Ordinal) ? held.Task : Task.CompletedTask;
+        await Assert.That(open.Editing.Start(9, 2)).IsTrue();
+
+        open.Panel.Detail.Selection.IsShown = begun != "page";
+        open.Actions.Editing.Watch(() => null, () => begun == "palette");
+        held.SetResult();
+        await open.Actions.Editing.Reading;
+
+        await Assert.That(open.Actions.IsConfirming).IsFalse();
+        await Assert.That(open.Actions.Pages.Doing).IsNull();
+    }
+
+    [Test]
+    public async Task A_second_pencil_waits_for_a_read_that_is_still_wanted_and_ends_one_that_is_not()
+    {
+        await using var open = await Pane.OpenAsync();
+        var held = new TaskCompletionSource();
+        open.Fixtures.Capture.Hold = uri => uri.Contains(CommentPath, StringComparison.Ordinal) ? held.Task : Task.CompletedTask;
+        await Assert.That(open.Editing.Start(9, 2)).IsTrue();
+        await Assert.That(open.Editing.Start(10, 2)).IsFalse();
+        await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("Still reading your comment: its box opens in a moment.");
+
+        // Another place meanwhile: the read of before is not waited for.
+        open.Actions.Editing.Watch(() => "elsewhere", () => false);
+        await Assert.That(open.Editing.Start(10, 2)).IsTrue();
+        await Wait.ForAsync(open.Actions.WhenConfirmingAsync());
+        var title = open.Actions.Comment;
+        held.SetResult();
+        await open.Actions.Editing.Reading;
+        await Assert.That(open.Actions.Comment).IsEqualTo(title);
+        await Assert.That(title).IsNotEqualTo(Original);
     }
 
     [Test]
@@ -431,10 +679,35 @@ public class PullRequestEditingTests
         public static string ValueOf(string file, string field) =>
             JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "default", "pullrequests", file)))![field]!.GetValue<string>();
 
-        public async Task EditCommentAsync()
+        public async Task EditCommentAsync(int thread = 9)
         {
-            await Assert.That(Editing.Start(9, 2)).IsTrue();
+            await Assert.That(Editing.Start(thread, 2)).IsTrue();
             await Wait.ForAsync(Actions.WhenConfirmingAsync());
+        }
+
+        public async Task EditDescriptionAsync()
+        {
+            await Assert.That(Panel.Detail.StartAction("edit-description")).IsTrue();
+            await Wait.ForAsync(Actions.WhenConfirmingAsync());
+        }
+
+        public Task AddImageAsync() => Actions.Imaging.Images!.AddAsync([new ImageFile("a.png", () => Task.FromResult<byte[]?>(SampleImages.Png(4, 3)))]);
+
+        public async Task CloseAsync()
+        {
+            var running = Actions.LastRun;
+            Actions.Cancel();
+            await Wait.ForAsync(running);
+        }
+
+        // "Copy" in the notice.
+        public async Task CopyAsync(string text)
+        {
+            Test.Clipboard.Copied.Clear();
+            await Assert.That(Actions.LastResult!.FollowUp!.Label).IsEqualTo("Copy");
+            Actions.RunFollowUpCommand.Execute(null);
+            await Actions.LastRun;
+            await Assert.That(Test.Clipboard.Copied).IsEquivalentTo([text]);
         }
 
         public async Task<ActionOutcome> SaveAsync()

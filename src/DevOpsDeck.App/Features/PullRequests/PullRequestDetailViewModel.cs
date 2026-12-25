@@ -1309,7 +1309,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
             detailsRead = true;
         }
 
-        if ((pr.MayBeTruncated || NeedsCompletionRead(pr)) && !_description.StartedSince(since) && !detailsRead)
+        if ((pr.MayBeTruncated || MakeCheckOptional.NeedsCompletionRead(pr)) && !_description.StartedSince(since) && !detailsRead)
         {
             StartPrFields(row, pr);
         }
@@ -1462,16 +1462,11 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
             StartDetails(row, snapshot);
         }
         else if (row?.Snapshot is { } pr && !_description.IsLoading
-            && ((row.FullDescription is null && pr.MayBeTruncated) || NeedsCompletionRead(pr)))
+            && ((row.FullDescription is null && pr.MayBeTruncated) || MakeCheckOptional.NeedsCompletionRead(pr)))
         {
             StartPrFields(row, pr);
         }
     }
-
-    private static bool NeedsCompletionRead(PullRequestSnapshot pr) =>
-        !pr.CompletionReadById && pr.Completion?.AutoCompleteIgnoreConfigIds is null
-        && MakeCheckOptional.IsAutoCompleting(pr)
-        && (pr.AutoCompleteOnlyChecks.Count > 0 || pr.Checks.Any(c => c.OptionalPolicyConfigurationId is > 0));
 
     // Both the full description and the completion options come from the same selected-PR read.
     private void StartPrFields(PullRequestRowViewModel row, PullRequestSnapshot pr)
@@ -1482,7 +1477,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
             latest =>
             {
                 row.FullDescription = latest.Description ?? string.Empty;
-                if (ReferenceEquals(row.Snapshot, pr) && NeedsCompletionRead(pr))
+                if (ReferenceEquals(row.Snapshot, pr) && MakeCheckOptional.NeedsCompletionRead(pr))
                 {
                     var completion = MakeCheckOptional.MatchesActivePullRequest(pr, latest) && latest.CompletionOptions is { } options
                         ? CompletionSettings.From(options) : pr.Completion;
@@ -2086,7 +2081,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
             // The checks shown again (a refresh, the details loaded): their links too, the cursor kept on the same check.
             Checks.Show(keep: true);
             Top.Refresh();
-            if (Selected is { NeedsDetails: false, Snapshot: { } pr } selected && NeedsCompletionRead(pr) && !_description.IsLoading)
+            if (Selected is { NeedsDetails: false, Snapshot: { } pr } selected && MakeCheckOptional.NeedsCompletionRead(pr) && !_description.IsLoading)
             {
                 StartPrFields(selected, pr);
             }
@@ -2095,6 +2090,13 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         if (e.PropertyName == nameof(PullRequestRowViewModel.FetchedAt))
         {
             Top.RefreshRead();
+        }
+
+        // Somebody changed it: the list has only its beginning, so the rest is read.
+        if (e.PropertyName == nameof(PullRequestRowViewModel.FullDescription) && !IsLoadingDetails
+            && Selected is { FullDescription: null, Snapshot.MayBeTruncated: true } changed)
+        {
+            StartLoads(changed);
         }
 
         if (e.PropertyName == nameof(PullRequestRowViewModel.Tags))

@@ -59,26 +59,37 @@ changed in the message dialog (`PullRequestEditing`, `WorkItemCommentEditing`; t
 a `DialogEdit`, over the request's `MessageEdit`). Nobody's text is overwritten or cut:
 
 - **Whose**: a comment by the signed-in person's id (`EditPullRequestComment.IsMine`), never by a name; none while that id
-  is not known, and no system or deleted one. The description of any active pull request. A closed one offers neither. A
-  work item's comment that is not marked as Markdown has a pencil that is off, with the reason. The pencil waits for the
-  pointer or the focus, as an unliked comment's thumb does.
+  is not known, and only `commentType` `text`, not deleted. The description of any active pull request. A closed one offers
+  neither, and before a comment is sent the pull request is read too: closed meanwhile, nothing is sent (our choice;
+  whether Azure DevOps would take it is not documented). A work item's comment that is not marked as Markdown has a pencil
+  that looks off; it still takes the focus, and its name and a press say why. The pencil waits for the pointer or the focus,
+  as an unliked comment's thumb does.
+- **A dialog never opens over something else**: the read before it ends when the selection, the page, the tab beside or the
+  connection changed, or the palette or another dialog opened. One text at a time is read; another pencil says so.
 - **The whole text is read by its own request before the dialog opens**, never taken from a list (which cuts a
-  description at 400 characters), and **read again right before the send**. `EditRules.Compare` sends only over exactly the
-  text the edit began with. Another text: nothing is sent, no image is uploaded, and the dialog comes back with both. "Use
-  theirs" and "Put mine on the new version" only change what the edit goes on from; Save is its own press and compares again.
-- **Sent once.** Without a clear answer the text is read: it is there (saved), it is as before, somebody else's is there, or
-  it is not known. The app never sends it again by itself.
-- **What was typed is never lost**: every failure opens the same dialog with it. Closed then, it is kept in memory, by
-  text, until the app closes, and the next Edit begins with it.
+  description at 400 characters), and **read again right before the send**. `EditRules.Compare` sends only over the text the
+  edit began with; line endings alone are no difference, and those there are written. Another text: nothing is sent, no image
+  is uploaded, and the dialog comes back with both. "Use theirs" puts it in the box as typing would, so Ctrl+Z brings yours
+  back. "Replace theirs with mine" merges nothing: theirs goes away, which the technical details show. Save is its own press
+  and compares again. People only their text mentions are read by one identities request, for their names.
+- **Sent once** (`AdoHttp.PatchOverReadAsync`), also after a 429: once its wait is over, what was read is old. Without a clear
+  answer the text is read: it is there (saved), it is as before, somebody else's is there, or it is not known. The app never
+  sends it again by itself. An answer with another text than was sent (but for white space at the ends) is said.
+- **What was typed is never lost**: every failure opens the same dialog with it. A changed text whose dialog is closed, by
+  Esc too, is kept in memory with its own images until the app closes; the notice has Discard, and the next Edit begins with
+  it. One that can no longer be saved has Copy.
+- **An image's line without its image is not sent**: a file name that is not in the list and was in no text read there turns
+  Save off. An image not uploaded yet counts with the length its address will have (`ImageTarget.AddressLength`).
 - A list read again while the box is open changes nothing in it. When it shows another text (or none), the text's own read
-  says what is so (`DialogEdit.Listed`).
+  says what is so (`DialogEdit.Listed`). After a description is saved the row shows it until a list read that began later
+  brings another one (`PullRequestRowViewModel.ShowListed`, by `ReadMarks`).
 - **Untouched parts go back to the character**: a mention shown as `@Name` as its `@<id>`, line endings by
   `TextLines.WithEndingsOf`. An unchanged or empty text is not sent, nor a description over 4,000 characters.
 - The dialog names only people new in the text, who "may be notified".
 
 | Text | Read | Write |
 |---|---|---|
-| A comment | `GET …/pullRequests/{id}/threads/{thread}/comments/{comment}` (7.1) | `PATCH` the same, `{"content": …}` |
+| A comment | `GET …/pullRequests/{id}/threads/{thread}/comments/{comment}` (7.1), and before the send the description's read first | `PATCH` the same, `{"content": …}` |
 | The description | `GET {project}/_apis/git/pullrequests/{id}` (7.1) | `PATCH …/repositories/{repository}/pullRequests/{id}`, `{"description": …}` |
 | A work item's comment | `GET {project}/_apis/wit/workItems/{id}/comments/{comment}` (7.2-preview.4) | `PATCH` the same with `format=markdown`, `{"text": …}`, after the project check |
 

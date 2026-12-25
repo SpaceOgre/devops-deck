@@ -24,6 +24,7 @@ public sealed class KeptPullRequest(PullRequestPanel panel, ActiveConnection con
             return () =>
             {
                 row.Update(listed, lists.Now);
+                row.ShowListed(listed, lists.ReviewingMarks.Applied);
                 row.RecordFetch(lists.ReviewingSource.LastUpdated);
                 return Reason(row);
             };

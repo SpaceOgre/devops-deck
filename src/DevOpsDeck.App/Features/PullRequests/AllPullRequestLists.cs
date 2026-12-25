@@ -32,14 +32,18 @@ public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList
     }
 
     protected override Task<PullRequestList> LoadAsync(CancellationToken cancellationToken) =>
-        LoadPullRequests.AllActiveAsync(Connection, _defaults, cancellationToken);
+        Marks.Wrap(ct => LoadPullRequests.AllActiveAsync(Connection, _defaults, ct))(cancellationToken);
+
+    /// <summary>Which read the rows show.</summary>
+    internal ReadMarks Marks { get; } = new();
 
     protected override void Apply(PullRequestList value)
     {
         ArgumentNullException.ThrowIfNull(value);
+        Marks.OnApplied();
         var items = _written.Over(value.Items);
         PullRequestSightings.Report(Connection, items, Source.LastUpdated);
-        PullRequestRows.Apply(Rows, items, Now, Source.LastUpdated, Connection.ItemProject, keepOutdated: true);
+        PullRequestRows.Apply(Rows, items, Now, Source.LastUpdated, Connection.ItemProject, Marks.Applied, keepOutdated: true);
         LetGoPullRequests.Read(Connection, nameof(AllPullRequestLists), items);
         MayHaveMore = value.MayHaveMore;
         RowsChanged?.Invoke(this, EventArgs.Empty);
