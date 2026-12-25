@@ -77,6 +77,10 @@ public sealed class WikiEditorWindowTests
                 Check(Box().Text!.StartsWith("  - a\n  - b\n", StringComparison.Ordinal) && Box().IsFocused, $"Tab moves the list in: {Box().Text![..12]}");
                 await PressAsync(Key.Tab, RawInputModifiers.Shift);
                 Check(Box().Text == list && Box().IsFocused, $"Shift+Tab moves it out: {Box().Text![..12]}");
+                (Box().SelectionStart, Box().SelectionEnd) = (0, 7);
+                await PressAsync(Key.Tab, RawInputModifiers.Shift);
+                Check(Box().Text == list && !Box().IsFocused, "Shift+Tab with nothing to move out leaves the box");
+                Box().Focus();
                 Box().CaretIndex = 3;
                 Box().ClearSelection();
                 await PressAsync(Key.Tab);

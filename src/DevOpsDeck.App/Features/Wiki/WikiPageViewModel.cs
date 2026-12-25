@@ -34,8 +34,8 @@ public interface IWikiPageHost
     /// <summary>Whether <paramref name="page"/> can be opened to be written in: also one that can not, while a text of it is kept here.</summary>
     ActionAvailability CanEdit(WikiShown page);
 
-    /// <summary>Whether the project still shows that wiki on that branch.</summary>
-    bool IsListed(WikiPlace place);
+    /// <summary>Whether the project still shows that wiki on that branch, as far as it is known.</summary>
+    WikiPlaceState StateOf(WikiPlace place);
 
     /// <summary>Whether a text kept here can be put on another page from here (<see cref="PutElsewhereAsync"/>).</summary>
     bool OffersElsewhere { get; }
@@ -97,7 +97,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         DiscardAction = _bound.Add(
             WikiActions.Discard,
             _ => Draft is null ? ActionAvailability.Unavailable("There is no text of yours here that is not saved.") : ActionAvailability.Available,
-            page => WikiEditing.Discard(_drafts, WikiEditing.KeyOf(host.Connection, page.Place, page.Page.Path)));
+            page => WikiActions.DiscardText(_drafts, WikiEditing.KeyOf(host.Connection, page.Place, page.Page.Path)));
         PutElsewhereAction = _bound.Add(
             WikiActions.PutElsewhere,
             _ => Draft is null || !host.OffersElsewhere ? ActionAvailability.Unavailable("There is no text of yours here that is not saved.") : ActionAvailability.Available,
@@ -201,19 +201,26 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     /// <summary>Said over the page while a text of it is not saved; null: none.</summary>
     public string? UnsavedTitle => Draft is null ? null
-        : IsLost ? "The wiki of this text is not shown any more"
+        : NotShown is { } why ? why.Title
         : IsOnlyHere ? "This page is not in the wiki yet"
         : IsGone ? "Your text is of a page that is no longer in the wiki"
         : "You have changes here that are not saved";
 
     public string? UnsavedDetail => Draft is null ? null
-        : IsLost || IsGone ? "It is kept on this computer only. Edit opens it."
+        : NotShown is not null || IsGone ? "It is kept on this computer only. Edit opens it."
         : "They are kept on this computer only. Edit goes on with them.";
 
     /// <summary>Whether there is a text here whose page is not in the wiki: it may go on another.</summary>
-    public bool IsHomeless => Draft is not null && _host.OffersElsewhere && (IsLost || IsOnlyHere || IsGone);
+    public bool IsHomeless => Draft is not null && _host.OffersElsewhere && State switch
+    {
+        WikiPlaceState.Shown => IsOnlyHere || IsGone,
+        WikiPlaceState.Gone => true,
+        _ => false, // no wiki is known that it could go to
+    };
 
-    private bool IsLost => Shown is { } shown && !_host.IsListed(shown.Place);
+    private WikiPlaceState State => Shown is { } shown ? _host.StateOf(shown.Place) : WikiPlaceState.Shown;
+
+    private WikiEditorNote? NotShown => State.Note();
 
     private bool IsGone => PageLoad.FailureKind == AdoErrorKind.NotFound;
 
@@ -296,7 +303,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     private void OnDraftsChanged(object? sender, EventArgs e) => TellText();
 
-    private void TellText()
+    internal void TellText()
     {
         OnPropertyChanged(nameof(UnsavedTitle));
         OnPropertyChanged(nameof(UnsavedDetail));
@@ -423,7 +430,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     private void Load(bool again)
     {
-        if (IsOnlyHere || IsLost)
+        if (IsOnlyHere || NotShown is not null)
         {
             return;
         }

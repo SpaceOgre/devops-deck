@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Features.Wiki;
@@ -54,6 +55,26 @@ public static class WikiActions
 
     internal static ActionRequest OpenPage(ActiveConnection connection, WikiShown page, IUrlLauncher launcher) =>
         ActionRequest.OpenInBrowser(page.Page.Title, "the wiki", page.WebAddress(connection), launcher.OpenAsync);
+
+    /// <summary>Asks, then deletes the text kept here for a page; nothing is sent.</summary>
+    internal static ActionRequest DiscardText(ConnectionWikiDrafts drafts, WikiDraftKey page) =>
+        ActionRequest.ForLocalChoice(
+            "Discard your text?",
+            "What you wrote and did not save is deleted from this computer. It cannot be brought back. The wiki stays as it is.",
+            page.Path[(page.Path.LastIndexOf('/') + 1)..],
+            "Discard my text",
+            async _ =>
+            {
+                // Another window may be writing in it now.
+                using var held = await drafts.OpenAsync(page) ?? throw new ActionFailedException("The page is being written in another window of the app, so your text was not discarded.");
+                if (!drafts.Remove(page))
+                {
+                    throw new ActionFailedException("Your text is still on this computer: its file could not be deleted now. Try again in a moment.");
+                }
+            },
+            "Discarding…",
+            "Your text was discarded.") with
+        { Name = Discard.Name, IsDestructive = true };
 
     internal static ActionRequest CopyPagePath(WikiShown page, ITextClipboard clipboard) =>
         ActionRequest.Copy($"the path of {page.Page.Title}", page.Page.Path, $"Copied {page.Page.Path}", clipboard.SetTextAsync);

@@ -49,6 +49,7 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
     private Task _forgetting = Task.CompletedTask;
     private bool _isClosed;
     private int _keeping;
+    private bool _isAsideSaid;
     private TaskCompletionSource _drawNow = new();
 
     /// <param name="owner">Saves and closes it.</param>
@@ -72,6 +73,7 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
         _drafts = services.WikiDrafts.For(owner.Connection.CacheKey);
         _kept = _drafts.Find(draft.Page);
         KeepProblem = _drafts.IsUnwritten(draft.Page) ? NotKeptText : null;
+        _isAsideSaid = _drafts.AsideOf(draft.Page) is not null;
         var connection = owner.Connection;
         _web = new WikiShown(place, Page).WebAddress(connection).AbsoluteUri;
         OpenLinkCommand = new AsyncRelayCommand<Uri?>(OpenLinkAsync);
@@ -340,6 +342,12 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
             KeepProblem = isWritten && problem is null ? null
                 : problem ?? NotKeptText;
         }
+
+        if (!_isAsideSaid && _drafts.AsideOf(draft.Page) is { } aside)
+        {
+            _isAsideSaid = true;
+            Note = WikiOpening.WithProblem(Note, aside);
+        }
     }
 
     private async Task<string?> SavePicturesAsync(WikiDraft draft)
@@ -515,6 +523,11 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
         try
         {
             await Kept;
+            if (_drafts.IsUnwritten(_draft.Page))
+            {
+                // Once more, before the page is another's.
+                await Task.Run(() => _drafts.TryAgain(_draft.Page));
+            }
         }
         finally
         {

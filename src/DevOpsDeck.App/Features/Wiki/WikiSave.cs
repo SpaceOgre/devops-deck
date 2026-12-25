@@ -12,11 +12,18 @@ public sealed record WikiSaved(string Content, bool MayHaveReplaced = false);
 /// <summary>The page has a text this one was not written from: another person's, which is not overwritten.</summary>
 /// <param name="Content">That text.</param>
 /// <param name="Version">Its version.</param>
-/// <param name="MayHoldMine">This text was sent and no answer came: the other one may have been written on top of it, and have taken it out again.</param>
+/// <param name="MayHoldMine">
+/// This text was sent and no answer came: it may have been there, and somebody may have taken it out again. That is so for any other text,
+/// also the very one this was written from.
+/// </param>
 public sealed record WikiChangedMeanwhile(string Content, string Version, bool MayHoldMine = false);
 
 /// <summary>The page is not in the wiki any more.</summary>
-public sealed record WikiGone;
+/// <param name="MayHoldMine">This text was sent before and no answer came: what is known of that stays.</param>
+public sealed record WikiGone(bool MayHoldMine = false);
+
+/// <summary>There is no such page, and one was sent to be made without an answer: it may have been there, and somebody may have deleted it.</summary>
+public sealed record WikiMadeOrNot;
 
 /// <summary>Azure DevOps did not take it, or nothing was sent; the page is as it was.</summary>
 /// <param name="Reason">Why, in words that may be shown.</param>
@@ -29,7 +36,19 @@ public sealed record WikiNotSaved(string Reason, AdoApiException? Error = null, 
 public sealed record WikiSaveUnknown;
 
 /// <summary>What became of a save.</summary>
-public union WikiSaveOutcome(WikiSaved, WikiChangedMeanwhile, WikiGone, WikiNotSaved, WikiSaveUnknown);
+public union WikiSaveOutcome(WikiSaved, WikiChangedMeanwhile, WikiGone, WikiMadeOrNot, WikiNotSaved, WikiSaveUnknown)
+{
+    /// <summary>Whether it is certain that nothing sent for this text is, or ever was, in the page. Else what was sent stays with the text.</summary>
+    public bool IsNothingThere => this switch
+    {
+        WikiSaved => false,
+        WikiChangedMeanwhile changed => !changed.MayHoldMine,
+        WikiGone gone => !gone.MayHoldMine,
+        WikiMadeOrNot => false,
+        WikiNotSaved refused => !refused.IsUnseen,
+        WikiSaveUnknown => false,
+    };
+}
 
 /// <summary>The page is there.</summary>
 /// <param name="Content">Its text.</param>
@@ -62,7 +81,8 @@ internal union WikiNow(WikiThere, WikiMissing, WikiUnread)
 /// <summary>
 /// Saves a page's text. It reads the page first, names the version of that very read, and only while the page still has the text
 /// this one was written from. After a failure it reads the page again: nothing is ever sent a second time, or said to have
-/// failed, on a guess.
+/// failed, on a guess. While a save has gone out without an answer, a page with the text from before proves nothing: somebody may
+/// have put it back, and equal texts may have equal versions. The person is asked then.
 /// </summary>
 /// <param name="connection">The project.</param>
 /// <param name="place">The wiki.</param>
@@ -110,14 +130,14 @@ public sealed class WikiSave(ActiveConnection connection, WikiPlace place, strin
     private static Step Before(WikiDraft draft, WikiNow now) => now switch
     {
         WikiUnread unread => Ended(new WikiNotSaved($"Nothing was sent, because the page could not be read first. {unread.Error.Message}", IsUnseen: true)),
-        WikiMissing when draft.IsNew => new From(string.Empty, null),
-        WikiMissing => Ended(new WikiGone()),
+        WikiMissing when draft.IsNew => draft.Sent is null ? new From(string.Empty, null) : Ended(new WikiMadeOrNot()),
+        WikiMissing => Ended(new WikiGone(draft.Sent is not null)),
         WikiThere { Version: null } => Ended(new WikiNotSaved("Nothing was sent: Azure DevOps did not say which version of the page there is, and without it a save could overwrite somebody's work.", IsUnseen: true)),
         WikiThere there when WikiContent.AreSame(there.Content, draft.Text) => Ended(new WikiSaved(there.Content)),
-        WikiThere there when !draft.IsNew && there.Content == draft.Base => new From(there.Content, there.Version),
 
         // An earlier save arrived after all, and the text went on from it.
         WikiThere there when draft.Sent is { } sent && WikiContent.AreSame(there.Content, sent) => new From(there.Content, there.Version),
+        WikiThere there when draft is { IsNew: false, Sent: null } && there.Content == draft.Base => new From(there.Content, there.Version),
         WikiThere there => Ended(new WikiChangedMeanwhile(there.Content, there.Version, draft.Sent is not null)),
     };
 
@@ -126,19 +146,15 @@ public sealed class WikiSave(ActiveConnection connection, WikiPlace place, strin
     private WikiSaveOutcome After(From from, string content, AdoApiException error, WikiNow now) => now switch
     {
         WikiThere there when WikiContent.AreSame(there.Content, content) => new WikiSaved(content),
-        WikiThere there when from.Version is not null && there.Content == from.Content => NotSaved(error),
+        WikiThere there when !error.WriteMayHaveArrived && from.Version is not null && there.Content == from.Content => NotSaved(error),
         WikiThere { Version: { } version } there => new WikiChangedMeanwhile(there.Content, version, error.WriteMayHaveArrived),
         WikiThere or WikiUnread => error.WriteMayHaveArrived ? new WikiSaveUnknown() : NotSaved(error),
-        WikiMissing => from.Version is null ? NotSaved(error) : new WikiGone(),
+        WikiMissing when from.Version is not null => new WikiGone(error.WriteMayHaveArrived),
+        WikiMissing => error.WriteMayHaveArrived ? new WikiMadeOrNot() : NotSaved(error),
     };
 
     private WikiNotSaved NotSaved(AdoApiException error)
     {
-        if (error.WriteMayHaveArrived)
-        {
-            return new("Azure DevOps did not answer, and the page is as it was. You can save again.");
-        }
-
         var branch = place.Branch is { } name ? $"The branch {name}{(repository is null ? string.Empty : $" of {repository}")}" : "Its branch";
         if (IsPolicy(error))
         {

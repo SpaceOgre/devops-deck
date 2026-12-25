@@ -42,7 +42,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         Selection = new RowSelection<WikiRowViewModel>(() => [.. NotSaved, .. Rows], row => row.Ref);
         _access = new WikiEditAccess(connection, services, OnAccessChanged);
         _drafts = services.WikiDrafts.For(connection.CacheKey);
-        Editing = new WikiEditing(connection, services, text => panes.Notice = text) { PlaceFor = place => IsListed(place) ? place : Place };
+        Editing = new WikiEditing(connection, services, text => panes.Notice = text) { PlaceFor = place => IsListed(place) ? place : Place, StateOf = StateOf };
         Detail = new WikiPageViewModel(this, services);
         NewPageCommand = new AsyncRelayCommand(() => Place is { } place ? Editing.NewPageAsync(place, WikiClient.Root, Detail.Read) : Task.CompletedTask, () => Place is { } place && CanWrite(place).CanRun);
         Editing.Saved += OnSaved;
@@ -371,7 +371,9 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     /// <summary>Whether the rows shown hold <paramref name="item"/>.</summary>
     public WikiRowViewModel? RowOf(ItemRef item) => Rows.Concat(NotSaved).FirstOrDefault(r => r.Ref == item);
 
-    public bool IsListed(WikiPlace place) => Places.Contains(place);
+    private bool IsListed(WikiPlace place) => Places.Contains(place);
+
+    public WikiPlaceState StateOf(WikiPlace place) => WikiPlaceStates.Of(place, Places, Lists);
 
     public bool OffersElsewhere => true;
 
@@ -383,7 +385,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         return IsUnsaved(page.Place, page.Page.Path) ? ActionAvailability.Available : CanWrite(page.Place);
     }
 
-    public ActionAvailability CanWrite(WikiPlace place) => !IsListed(place) ? ActionAvailability.Unavailable("This wiki is not shown any more.") : _access.Problem(place) is { } problem ? ActionAvailability.Unavailable(problem) : ActionAvailability.Available;
+    public ActionAvailability CanWrite(WikiPlace place) => StateOf(place).Note() is { } why ? ActionAvailability.Unavailable(why.Title + ".") : _access.Problem(place) is { } problem ? ActionAvailability.Unavailable(problem) : ActionAvailability.Available;
 
     public Task EditAsync(WikiShown page)
     {
@@ -529,6 +531,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         if (Lists?.Value is null)
         {
             ShowRows(); // refused, or no answer: the texts kept here
+            Detail.TellText();
         }
 
         Told();
@@ -580,6 +583,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         // The box forgot its choice while its items changed.
         OnPropertyChanged(nameof(Place));
         _isChoosing = false;
+        Detail.TellText();
         Told();
     }
 

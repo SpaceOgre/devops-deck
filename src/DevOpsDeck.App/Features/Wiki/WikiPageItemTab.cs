@@ -76,7 +76,7 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
     private bool CanGoThere => Opener is INavigator && _services.Connection.Primary?.Key == Connection.Key;
 
     /// <summary>Its page was read from it, or says that it could not be.</summary>
-    public bool IsListed(WikiPlace place) => true;
+    public WikiPlaceState StateOf(WikiPlace place) => WikiPlaceState.Shown;
 
     /// <summary>That is done on the Wiki page, which Edit leads to.</summary>
     public bool OffersElsewhere => false;

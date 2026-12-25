@@ -205,7 +205,7 @@ public sealed partial class WikiEditingTests
     }
 
     [Test]
-    public async Task A_save_that_did_not_arrive_says_so_and_can_be_sent_again()
+    public async Task A_save_that_did_not_arrive_is_sent_again_once_the_person_says_so()
     {
         await using var wiki = await Writing.OnAsync(Alert);
         wiki.Editor.Text += Line;
@@ -213,11 +213,14 @@ public sealed partial class WikiEditingTests
 
         await wiki.SaveAsync();
 
-        await Assert.That(wiki.Editor.Note!.Title).IsEqualTo("Not saved");
-        await Assert.That(wiki.Editor.Note.Detail).Contains("the page is as it was");
-        await Assert.That(wiki.Drafts.All.Single().Sent).IsNull();
+        await Assert.That((await wiki.AskedAsync()).Name).IsEqualTo("wiki-page-as-before");
+        await Assert.That(wiki.Editor.Note!.Title).IsEqualTo("It is not known whether your last save arrived");
+        await Assert.That(wiki.Drafts.All.Single().Sent).IsNotNull();
         wiki.Fixtures.Capture.NoAnswer = null;
-        await wiki.SaveAsync();
+        await wiki.ConfirmAsync();
+        await Assert.That((await wiki.AskedAsync()).Name).IsEqualTo("save-wiki-page");
+        await Assert.That(wiki.Drafts.All.Single().Sent).IsNull();
+        await wiki.ConfirmAsync();
         await Assert.That(await wiki.TextOfAsync(Alert)).EndsWith(Line);
     }
 
@@ -647,6 +650,49 @@ public sealed partial class WikiEditingTests
             }
 
             await ConfirmAsync();
+        }
+
+        /// <summary>
+        /// A save arrives, and nobody says so: not known, or, with what somebody does in that moment, seen by the read after it.
+        /// </summary>
+        public async Task LoseSaveAsync(Func<Task>? meanwhile)
+        {
+            LoseAnswers = true;
+            var (isSent, isDone) = (false, false);
+            Fixtures.Capture.NoAnswer = (method, uri) =>
+            {
+                var was = isSent;
+                isSent |= method == "PUT";
+                return meanwhile is null && was && method == "GET" && uri.Contains("/pages?", StringComparison.Ordinal);
+            };
+            Fixtures.Capture.Hold = async uri =>
+            {
+                if (meanwhile is not null && isSent && !isDone && uri.Contains("/pages?", StringComparison.Ordinal) && !uri.Contains("comment=", StringComparison.Ordinal))
+                {
+                    isDone = true;
+                    await meanwhile();
+                }
+            };
+            await SaveAsync();
+            (LoseAnswers, Fixtures.Capture.NoAnswer, Fixtures.Capture.Hold) = (false, null, null);
+        }
+
+        /// <summary>Another program has the one kept text open: it can be read, not written or deleted.</summary>
+        public FileStream BlockText() => new(Directory.GetFiles(Services.Paths.DraftsDirectory, "*.json", SearchOption.AllDirectories).Single(), FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        public async Task KeepWritingAsync()
+        {
+            await AskedAsync();
+            Services.Actions.Cancel();
+            await Wait.UntilAsync(() => Page.Board.Editing.Work.IsCompleted);
+        }
+
+        public async Task CloseAndEditAsync(string path)
+        {
+            await Editor.WhenKeptAsync();
+            Page.StartAction("close-wiki-editor");
+            await Page.WhenLoadedAsync();
+            await EditAsync(path);
         }
 
         public async Task SomebodyElseSavesAsync(string path, string content)

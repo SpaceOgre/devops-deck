@@ -161,6 +161,90 @@ public sealed class WikiDraftStoreTests : IDisposable
         await Assert.That(Open().Find(_page)!.Text).IsEqualTo("three");
     }
 
+    // A scanner holds the file while the page is opened and written in: that text was not made from the one in the file.
+    [Test]
+    [Arguments("opened again")]
+    [Arguments("typed on")]
+    [Arguments("closed")]
+    [Arguments("the app ends")]
+    public async Task A_text_never_seen_is_set_aside_and_never_written_over(string then)
+    {
+        Open().Save(Draft("old, never shown") with { At = DateTimeOffset.UnixEpoch, Pictures = ["old.png"] });
+        Open().SavePicture(_page, "old.png", new byte[] { 1 });
+        var store = new WikiDraftStore(_folder.Path, new FakeTimeProvider(), _log);
+        var drafts = store.For(Organisation);
+        IDisposable? held;
+        await using (new FileStream(File_(), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            held = drafts.Open(_page);
+            await Assert.That(await drafts.KeepAsync(Draft("new") with { At = DateTimeOffset.UnixEpoch.AddDays(1) })).IsFalse();
+        }
+
+        switch (then)
+        {
+            case "opened again":
+                held!.Dispose();
+                held = drafts.Open(_page);
+                break;
+            case "typed on":
+                await Assert.That(await drafts.KeepAsync(Draft("new") with { At = DateTimeOffset.UnixEpoch.AddDays(2) })).IsTrue();
+                break;
+            case "closed":
+                await Assert.That(drafts.TryAgain(_page)).IsTrue();
+                break;
+            default:
+                held!.Dispose();
+                store.Unwritten.TryAgain();
+                break;
+        }
+
+        held!.Dispose();
+        await Assert.That(Open().Find(_page)!.Text).IsEqualTo("new");
+        var aside = Directory.GetFiles(_folder.Path, "*.unreadable-*.json", SearchOption.AllDirectories).Single();
+        await Assert.That(await File.ReadAllTextAsync(aside)).Contains("old, never shown");
+        await Assert.That(drafts.AsideOf(_page)).Contains(aside);
+        await Assert.That(drafts.Problem).Contains(aside);
+
+        // The new text goes with its own pictures, not with those of the other.
+        await Assert.That(drafts.Remove(_page)).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(Path.ChangeExtension(aside, null), "old.png"))).IsTrue();
+    }
+
+    [Test]
+    public async Task A_text_that_was_read_before_its_file_was_blocked_is_written_there_and_nothing_is_set_aside()
+    {
+        Open().Save(Draft("one"));
+        var drafts = Open();
+        await Assert.That(drafts.Find(_page)!.Text).IsEqualTo("one");
+        using var held = await BlockedAsync();
+        await Assert.That(await drafts.KeepAsync(Draft("two") with { At = DateTimeOffset.UnixEpoch.AddDays(1) })).IsTrue();
+
+        await Assert.That(Open().Find(_page)!.Text).IsEqualTo("two");
+        await Assert.That(drafts.HasSetAside).IsFalse();
+
+        async Task<IDisposable?> BlockedAsync()
+        {
+            await using var file = new FileStream(File_(), FileMode.Open, FileAccess.Read, FileShare.None);
+            return drafts.Open(_page);
+        }
+    }
+
+    [Test]
+    public async Task A_text_whose_file_cannot_be_deleted_stays_and_can_be_removed_later()
+    {
+        var drafts = Open();
+        drafts.Save(Draft("mine"));
+        await using (new FileStream(File_(), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Assert.That(drafts.Remove(_page)).IsFalse();
+            await Assert.That(drafts.Find(_page)!.Text).IsEqualTo("mine");
+        }
+
+        await Assert.That(drafts.Remove(_page)).IsTrue();
+        await Assert.That(drafts.All).IsEmpty();
+        await Assert.That(Open().All).IsEmpty();
+    }
+
     [Test]
     public async Task What_cannot_be_shown_is_said_for_its_page_with_where_its_file_is()
     {

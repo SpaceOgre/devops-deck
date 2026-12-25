@@ -85,9 +85,10 @@ public sealed class WikiSaveForm(WikiEditor editor, Func<string, IReadOnlyList<W
             WikiSaved saved when !WikiContent.AreSame(saved.Content, editor.Text) => $"Saved {editor.Title}. What you typed since is not saved.",
             WikiSaved => $"Saved {editor.Title}.",
             WikiChangedMeanwhile { MayHoldMine: true } => throw new ActionFailedException(
-                "Somebody else changed the page, and Azure DevOps did not say whether yours was saved before that. Your text is still here."),
+                "Azure DevOps did not say whether a save of yours arrived, and the page has another text now. Your text is still here."),
             WikiChangedMeanwhile => throw new ActionNotSentException("Not saved: somebody else saved the page first. Your text is still here."),
             WikiGone => throw new ActionNotSentException("Not saved: the page is no longer in the wiki. Your text is still here."),
+            WikiMadeOrNot => throw new ActionFailedException("Azure DevOps did not say whether the page was made, and it is not there now. Your text is still here."),
             WikiNotSaved refused => throw (refused.Error is { } error ? new ActionFailedException($"Not saved. {refused.Reason}", error) : new ActionFailedException($"Not saved. {refused.Reason}")),
             WikiSaveUnknown => throw new ActionFailedException(WikiEditing.UnknownText),
         };

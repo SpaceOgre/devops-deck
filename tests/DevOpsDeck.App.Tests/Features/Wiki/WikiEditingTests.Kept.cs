@@ -2,6 +2,7 @@ using System.Net;
 using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Drafts;
+using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
 
 namespace DevOpsDeck.App.Tests.Features.Wiki;
@@ -138,6 +139,107 @@ public sealed partial class WikiEditingTests
         await wiki.Page.WhenLoadedAsync();
 
         await Assert.That(wiki.Editor.Text).IsEqualTo("Mine.");
+
+        // Refused is not taken away: nothing says that it is gone, or offers a wiki there is not.
+        await Assert.That(wiki.Editor.Note!.Title).IsEqualTo("The wikis may not be read now");
+        await Assert.That(wiki.Page.Board.Detail.UnsavedTitle).IsEqualTo("The wikis may not be read now");
+        await Assert.That(wiki.Page.Board.Detail.IsHomeless).IsFalse();
+        wiki.Page.StartAction("save-wiki-page");
+        await Wait.UntilAsync(() => wiki.Page.Board.Editing.Work.IsCompleted);
+        await Assert.That(wiki.Services.Actions.Pending).IsNull();
+        await Assert.That(wiki.Editor.Note.Detail).DoesNotContain("taken away").And.Contains("can be saved once");
+    }
+
+    [Test]
+    public async Task Wikis_that_did_not_answer_are_said_to_be_unread()
+    {
+        await using var wiki = new Writing();
+        wiki.Fixtures.Capture.NoAnswer = (_, uri) => uri.Contains("/_apis/wiki/", StringComparison.Ordinal);
+        wiki.Keep(new(wiki.Connection.ProjectId, Guid.NewGuid(), null, "/Packing"));
+
+        wiki.Page.OnShown();
+        await wiki.Page.WhenLoadedAsync();
+        wiki.Page.Board.Selection.SelectRow(wiki.Page.Board.NotSaved.Single());
+        await wiki.Page.WhenLoadedAsync();
+
+        await Assert.That(wiki.Page.Board.Detail.UnsavedTitle).IsEqualTo("The wikis are not read");
+    }
+
+    [Test]
+    public async Task A_text_that_could_not_be_written_is_written_when_the_editor_closes()
+    {
+        await using var wiki = await Writing.OnAsync(Alert);
+        wiki.Editor.Text += Line;
+        await wiki.Editor.WhenKeptAsync();
+        await using (wiki.BlockText())
+        {
+            wiki.Editor.Text += Typed;
+            await wiki.Editor.WhenKeptAsync();
+            await Assert.That(wiki.Editor.KeepProblem).IsNotNull();
+        }
+
+        var editor = wiki.Editor;
+        wiki.Page.StartAction("close-wiki-editor");
+        await editor.Released;
+
+        await Assert.That(wiki.Later().All.Single().Text).EndsWith(Typed);
+    }
+
+    [Test]
+    public async Task Quitting_writes_once_more_and_asks_about_a_text_that_the_disk_does_not_take()
+    {
+        await using var wiki = new Writing();
+        var test = wiki.Test;
+        var shell = new MainWindowViewModel(new ShellBuilder().Registry, test.Services);
+        var drafts = wiki.Drafts;
+        var page = new WikiDraftKey(Guid.NewGuid(), Guid.NewGuid(), null, "/On call/Rota");
+        drafts.Save(new WikiDraft { Page = page, Base = string.Empty, Text = "one" });
+        var file = Directory.GetFiles(test.Services.Paths.DraftsDirectory, "*.json", SearchOption.AllDirectories).Single();
+        var exits = 0;
+        await using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await drafts.KeepAsync(drafts.Find(page)! with { Text = "two" });
+
+            await Assert.That(shell.AskBeforeExit(() => exits++)).IsTrue();
+            await Assert.That(test.Services.Actions.Pending!.Title).IsEqualTo("Exit without sending your wiki text?");
+            await Assert.That(test.Services.Actions.Pending.Subject).Contains("your text of Rota");
+            test.Services.Actions.Confirm();
+            await test.Services.Actions.LastRun;
+            await Assert.That(exits).IsEqualTo(1);
+            await Assert.That(shell.AskBeforeExit(() => exits++)).IsFalse();
+
+            // Something typed after that is another text.
+            await drafts.KeepAsync(drafts.Find(page)! with { Text = "three" });
+            await Assert.That(shell.AskBeforeExit(() => exits++)).IsTrue();
+            test.Services.Actions.Cancel();
+            await test.Services.Actions.LastRun;
+        }
+
+        await Assert.That(shell.AskBeforeExit(() => exits++)).IsFalse();
+        await Assert.That(await File.ReadAllTextAsync(file)).Contains("three");
+    }
+
+    [Test]
+    public async Task A_discard_that_failed_leaves_the_row_and_the_text()
+    {
+        await using var wiki = await Writing.OnAsync(Alert);
+        wiki.Editor.Text += Line;
+        await wiki.Editor.WhenKeptAsync();
+        wiki.Page.StartAction("close-wiki-editor");
+        await wiki.Page.WhenLoadedAsync();
+        await using (wiki.BlockText())
+        {
+            wiki.Page.StartAction("discard-wiki-text");
+            await wiki.AskedAsync();
+            wiki.Services.Actions.Confirm();
+            await wiki.Services.Actions.LastRun;
+            await Assert.That(wiki.Services.Actions.LastResult!.Message).Contains("still on this computer");
+            await Assert.That(wiki.Page.Board.Rows.Single(r => r.Page.Path == Alert).IsUnsaved).IsTrue();
+            await Assert.That(wiki.Drafts.All.Single().Text).EndsWith(Line);
+        }
+
+        await wiki.DiscardAsync();
+        await Assert.That(wiki.Page.Board.Rows.Single(r => r.Page.Path == Alert).IsUnsaved).IsFalse();
     }
 
     [Test]

@@ -97,8 +97,8 @@ left, how it will look to the right by the page's own `WikiText` and `MarkdownVi
 `Size.WikiEditor.BothFrom` (Ctrl+Shift+P changes sides). `WikiEditing` opens, saves and settles; the editor sends nothing. A page
 beside opens on the Wiki page to be written in. A click on a link to a heading scrolls how it will look, any other opens in the browser. The buttons (`MarkdownEdits`) change the box as typing does, so Ctrl+Z takes them
 back. The lines changed are tinted (`WikiEditor.RangesOf`). Suggestions for `@`, `#` and `!` are not there yet, nor is finding in the text: Ctrl+F does nothing here.
-Tab and Shift+Tab move the list lines that are selected one level in and out (`MarkdownEdits.Indent`). Without a selection, or with another
-line in it, Tab leaves the box as everywhere, so the keyboard is never caught.
+Tab and Shift+Tab move the list lines that are selected one level in and out (`MarkdownEdits.Indent`). Without a selection, with another
+line in it (`- - -` is one: a rule), or with nothing to move out, Tab leaves the box as everywhere, so the keyboard is never caught.
 
 ### Nobody's work is overwritten
 
@@ -109,9 +109,13 @@ Every rule is in `WikiSave`, tested in `WikiEditingTests` over a wiki that refus
   by refusing (assumed); the app looks right before.
 - **Before every save the page is read.** It is sent only while its text is the one this was written from, with the version of
   that very read. Texts are compared, never versions alone.
-- **After every failure it is read again**, whatever the failure: the text is there (saved), the old one is (not saved, it can be
-  sent again), or another is (changed meanwhile). When it cannot be read either, that is said, what was sent stays in the draft
-  (`WikiDraft.Sent`, on disk before the request leaves), and the next save looks first.
+- **After every failure it is read again**, whatever the failure: the text is there (saved), another is (changed meanwhile), or after a
+  refusal the old one is (not saved). When it cannot be read either, that is said, and the next save looks first.
+- **While a save has no answer, only the page with that very text settles it.** What was sent stays in the draft (`WikiDraft.Sent`, on disk
+  before the request leaves), through closing, a new start, a page that is gone for a while and "Keep writing". The page with the text from
+  before proves nothing: a colleague may have put it back. Its version does not either, since equal texts may have equal versions
+  ([not known](#what-is-documented-and-assumed)). So a save asks (`WikiSettling`): "Save it again…", or choose for each change. A new page that is not
+  there is asked about too (`WikiMadeOrNot`): it may have been made, and deleted. The price is one question after a save that never arrived.
 - **Changed meanwhile**: who and when, and their lines. `LineMerge` puts the two together line by line against the text both came
   from; only when no place is touched by both is "Put mine into the new version" offered. Two changes right beside each other touch.
   Else "Compare both", where each such place is chosen by hand. Either gives a text to look over: **nothing is sent by it**, and the
@@ -133,15 +137,24 @@ Every rule is in `WikiSave`, tested in `WikiEditingTests` over a wiki that refus
 `Shared/Drafts/WikiDraftStore`: a file for each page in the drafts folder, beside [the draft comments](draft-comments.md), with the
 text, what it was written from and the pictures. It is written at every change, on a thread that keeps the app alive until it is
 done. It stays through a crash, a closed window, F5, Clear stored lists and the removal of a project; only a save, Discard (it asks)
-and Disconnect (it says how many) delete it. One that cannot be read is set aside, one of a newer version left alone, and a disk that
+and Disconnect (it says how many) delete it; a Discard that fails leaves it and its row. One that cannot be read is set aside, one of a newer version left alone, and a disk that
 refuses is said over the text. A page is written in by one window at a time. When the
 file is opened again and the last write had failed, the later of the two texts counts, and one only in memory is written again.
-A kept text that cannot be read is said in the editor (`ProblemOf`) and over the tree (`Problem`), with where its file is. "Not saved" shows on its row, and a new page has a row
+A kept text that cannot be read is said in the editor (`ProblemOf`) and over the tree (`Problem`), with where its file is.
+
+**A file that another program holds** (`WikiDraftFiles`) is looked at again before each write. If its text was never read, what was written
+meanwhile was not made from it: once it opens it is set aside with its pictures, and the editor says where. A write that failed is tried again
+when the editor closes and when the app ends; if it fails then too, closing the app asks first (`UnwrittenWikiTexts`). Windows
+shutting down does not ask.
+
+"Not saved" shows on its row, and a new page has a row
 before it is saved, below another new one too.
 
 **Every text can be reached.** One of this wiki without a row in the tree now stands in the list "Not saved" above it
 (`WikiKeptText.Without`): its level is closed, its page was renamed or deleted, or the page above it was discarded. So does one whose
-branch or wiki the project no longer shows: nothing is read or saved there, and Save asks where to put it (`WikiEditing.PlaceFor`).
+branch or wiki the project no longer shows: nothing is read or saved there, and Save asks where to put it (`WikiEditing.PlaceFor`). Wikis
+that are refused or not read are said as that (`WikiPlaceState`), never as taken away. The list has the texts of the page's own project alone: with
+two projects, the other's are not in it, but are kept, and Disconnect counts them.
 Each opens with Edit, also after a refused save and when the wikis cannot be read, and offers Discard and "Put it on another page…",
 which its page also has in More.
 
@@ -224,7 +237,8 @@ structure", read 2026-12-24):
 - **Not documented**: a read of a wiki's attachments, so they are read as files of its repository (Git - Items).
 - **Not documented for writing**: what a version that is not the newest answers (412 is what others report), what a page that is there
   answers without a version, what a branch policy answers (a key with "Policy" or `TF402455` is taken for one), and whether an
-  attachment's body is its bytes or their Base64. The app rests on none of the first three: it reads the page again after every
+  attachment's body is its bytes or their Base64. Nor is it known whether a page put back to an equal text has an equal
+  version. The app rests on none of these: it reads the page again after every
   failure. It sends Base64, and a picture that does not come back as it was stops the save.
 - **Assumed**: a wiki published from a folder has its page paths and `/.attachments` below that folder; a token without the scope
   answers 401 and a person without access 403; the web's two address forms; a YAML header drawn as a table.

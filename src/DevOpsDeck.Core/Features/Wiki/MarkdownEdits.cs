@@ -36,6 +36,10 @@ public static partial class MarkdownEdits
     [GeneratedRegex(@"^(?<indent>[ \t]*)(?<mark>[-*+] \[[ xX]\] |[-*+] |\d+[.)] )?", RegexOptions.CultureInvariant)]
     private static partial Regex ListMark();
 
+    // - - - and its like: a line drawn across the page.
+    [GeneratedRegex(@"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t\r]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex Rule();
+
     [GeneratedRegex("^(?<marks>#{1,6}) +", RegexOptions.CultureInvariant)]
     private static partial Regex HeadingMark();
 
@@ -60,8 +64,8 @@ public static partial class MarkdownEdits
     }
 
     /// <summary>
-    /// Tab and Shift+Tab: the list lines selected go one level in, or out. Null when the selection is not of list lines alone, or there is
-    /// none: the key then means what it does in any box.
+    /// Tab and Shift+Tab: the list lines selected go one level in, or out. Null when the selection is not of list lines alone, there is
+    /// none, or none of them can go out: the key then means what it does in any box.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="start">One end of the selection.</param>
@@ -77,7 +81,7 @@ public static partial class MarkdownEdits
         }
 
         var (from, to) = WholeLines(text, start, end);
-        var marks = text[from..to].Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => ListMark().Match(l).Groups["mark"].Value).ToList();
+        var marks = text[from..to].Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).Select(MarkOf).ToList();
         if (marks.Count == 0 || marks.Any(m => m.Length == 0))
         {
             return null;
@@ -85,10 +89,14 @@ public static partial class MarkdownEdits
 
         // A line belongs to the one above once it starts where that one's text does: after "- ", after "10. ".
         var step = marks.Max(m => char.IsAsciiDigit(m[0]) ? m.Length : 2);
-        return Lines(text, start, end, (line, _) => !isOut ? new string(' ', step) + line
+        var edit = Lines(text, start, end, (line, _) => !isOut ? new string(' ', step) + line
             : line.StartsWith('\t') ? line[1..]
             : line[Math.Min(step, line.Length - line.TrimStart(' ').Length)..]);
+        return edit.With == text[from..to] ? null : edit;
     }
+
+    // What makes the line one of a list; empty when it is none.
+    private static string MarkOf(string line) => Rule().IsMatch(line) ? string.Empty : ListMark().Match(line).Groups["mark"].Value;
 
     // Spaces at the ends stay outside: "** word **" is not bold.
     private static TextEdit Around(string text, int start, int end, string mark)
@@ -132,12 +140,12 @@ public static partial class MarkdownEdits
     private static TextEdit List(string text, int start, int end, Func<int, string> mark, Func<string, bool> isIt)
     {
         var (from, to) = WholeLines(text, start, end);
-        var isAll = text[from..to].Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => ListMark().Match(l).Groups["mark"].Value).ToList()
+        var isAll = text[from..to].Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).Select(MarkOf).ToList()
             is { Count: > 0 } marks && marks.All(m => m.Length > 0 && isIt(m));
         return Lines(text, start, end, (line, number) =>
         {
-            var match = ListMark().Match(line);
-            return match.Groups["indent"].Value + (isAll ? string.Empty : mark(number)) + line[match.Length..];
+            var indent = ListMark().Match(line).Groups["indent"].Length;
+            return line[..indent] + (isAll ? string.Empty : mark(number)) + line[(indent + MarkOf(line).Length)..];
         });
     }
 
