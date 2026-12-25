@@ -224,7 +224,7 @@ public sealed record ActionRequest(
     public ActionRequest WithPreviewMentions(IMarkdownMentions? mentions) =>
         Comment is { } comment && mentions is not null ? this with { Comment = comment with { PreviewMentions = mentions } } : this;
 
-    /// <summary>This request with people suggested while <c>@</c> is typed in its message (<see cref="ActionComment.Mentions"/>).</summary>
+    /// <summary>This request with people, work items and pull requests suggested while its message is typed (<see cref="ActionComment.Mentions"/>).</summary>
     public ActionRequest WithMentions(MentionLookup? mentions) =>
         Comment is { } comment && mentions is not null ? this with { Comment = comment with { Mentions = mentions } } : this;
 
@@ -496,8 +496,8 @@ public sealed record ActionComment(
     public IMarkdownMentions? PreviewMentions { get; init; }
 
     /// <summary>
-    /// Who is suggested while <c>@</c> is typed, for a message whose mentions are sent as <c>@&lt;GUID&gt;</c> (a pull
-    /// request comment). Null: typing <c>@</c> does nothing.
+    /// What is suggested while <c>@</c>, <c>#</c> or <c>!</c> is typed, for a message whose mentions are sent as
+    /// <c>@&lt;GUID&gt;</c> (a comment). Null: there is no list.
     /// </summary>
     public MentionLookup? Mentions { get; init; }
 

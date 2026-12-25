@@ -36,6 +36,9 @@ internal enum PrepareResult
 /// <param name="version">Its version.</param>
 internal sealed class UpdateSwap(string updates, string exe, string version)
 {
+    // A person waits for the window.
+    private static readonly TimeSpan _untoldLimit = TimeSpan.FromSeconds(1);
+
     private readonly string _program = Path.GetDirectoryName(exe)!;
     private readonly SwapFile _file = new(Path.GetDirectoryName(exe)!);
     private InstallerProcess? _installer;
@@ -99,9 +102,12 @@ internal sealed class UpdateSwap(string updates, string exe, string version)
         }
     }
 
-    /// <summary>The update that ended with the version in use and that the person was not told of; null when there is none.</summary>
+    /// <summary>
+    /// The update that ended with the version in use and that the person was not told of; null when there is none. It waits a
+    /// moment for a scanner that has the file open: only a start after an update finds one.
+    /// </summary>
     public SwapState? Untold() =>
-        _file.Read(TimeSpan.Zero) is { IsKnown: true, Step: SwapStep.Ended, IsTold: false } state && state.From == version && state.Outcome != SwapOutcome.Cancelled
+        _file.Read(_untoldLimit) is { IsKnown: true, Step: SwapStep.Ended, IsTold: false } state && state.From == version && state.Outcome != SwapOutcome.Cancelled
             ? state
             : null;
 

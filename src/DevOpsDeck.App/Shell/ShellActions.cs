@@ -24,11 +24,14 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
     /// <summary>The <c>--action</c> prefix that types into the open form's name box: <c>type-name:Prod</c>.</summary>
     public const string TypeNameActionPrefix = "type-name:";
 
-    /// <summary>The <c>--action</c> name that opens the people suggested for the <c>@</c> at the end of the message typed.</summary>
+    /// <summary>The <c>--action</c> name that opens what is suggested for the <c>@</c>, <c>#</c> or <c>!</c> at the end of the message typed.</summary>
     public const string MentionSuggestActionName = "mention-suggest";
 
-    /// <summary>The <c>--action</c> name that inserts the selected suggestion; <c>mention-pick:&lt;name&gt;</c> that person.</summary>
+    /// <summary>The <c>--action</c> name that inserts the selected suggestion; <c>mention-pick:&lt;name&gt;</c> that person, <c>mention-pick:#4101</c> that work item.</summary>
     public const string MentionPickActionName = "mention-pick";
+
+    /// <summary>The <c>--action</c> name that searches all work items for the words after the <c>#</c> typed.</summary>
+    public const string MentionSearchActionName = "mention-search";
 
     /// <summary>The <c>--action</c> name that switches an open message dialog between Write and Preview.</summary>
     public const string PreviewActionName = "preview";
@@ -195,6 +198,11 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
         {
             var rest = name[MentionPickActionName.Length..];
             return shell.Services.Actions.PickMention(rest.StartsWith(':') ? rest[1..] : null);
+        }
+
+        if (string.Equals(name, MentionSearchActionName, StringComparison.OrdinalIgnoreCase) && shell.Services.Actions.HasComment)
+        {
+            return shell.Services.Actions.SearchMentions();
         }
 
         if (string.Equals(name, PreviewActionName, StringComparison.OrdinalIgnoreCase) && shell.Services.Actions.CanPreview)

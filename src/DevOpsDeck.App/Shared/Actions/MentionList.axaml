@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
              xmlns:m="using:DevOpsDeck.App.Shared.Mentions"
              x:Class="DevOpsDeck.App.Shared.Actions.MentionList"
              x:DataType="m:MentionSuggestions"
@@ -17,7 +18,7 @@
         </Style>
     </UserControl.Styles>
 
-    <!-- The people suggested for the @ being typed. The keyboard stays in the message: nothing here takes the focus. -->
+    <!-- The people, work items or pull requests suggested for the @, # or ! being typed. The keyboard stays in the message: nothing here takes the focus. -->
     <Border Name="Frame"
             Background="{DynamicResource Surface.Raised}"
             BorderBrush="{DynamicResource Border.Strong}"
@@ -25,9 +26,9 @@
             CornerRadius="{StaticResource Radius.Large}"
             BoxShadow="{StaticResource Shadow.Overlay}"
             Padding="{StaticResource Inset.1}">
-        <Grid RowDefinitions="*,Auto">
+        <Grid RowDefinitions="*,Auto,Auto">
             <ScrollViewer Name="Scroll" HorizontalScrollBarVisibility="Disabled"
-                          MaxHeight="{StaticResource Size.MentionList.Rows}">
+                          MaxHeight="{StaticResource Size.MentionList.Rows}" IsVisible="{Binding IsOpen}">
                 <ItemsControl Name="Items" ItemsSource="{Binding Rows}">
                     <ItemsControl.DataTemplates>
                         <DataTemplate DataType="m:MentionPersonRow" x:DataType="m:MentionPersonRow">
@@ -44,17 +45,50 @@
                                 </Grid>
                             </Border>
                         </DataTemplate>
+                        <DataTemplate DataType="m:MentionItemRow" x:DataType="m:MentionItemRow">
+                            <Border Classes="mention-row" Classes.selected="{Binding IsSelected}"
+                                    Height="{StaticResource Size.Row}"
+                                    CornerRadius="{StaticResource Radius.Medium}"
+                                    Padding="{StaticResource Inset.Row}">
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                    <c:ColourIcon Data="{Binding Item.IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
+                                                  Colour="{Binding Item.IconColour}" />
+                                    <TextBlock Grid.Column="1" Classes="small mono muted" Text="{Binding Item.IdText}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Before}" /><Run FontWeight="Bold" Text="{Binding Match}" /><Run Text="{Binding After}" />
+                                    </TextBlock>
+                                    <TextBlock Grid.Column="3" Classes="small secondary" Text="{Binding Detail}" VerticalAlignment="Center"
+                                               IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <c:StateLabel Grid.Column="4" Text="{Binding Item.State}" Status="{Binding Item.StateStatus}"
+                                                  Colour="{Binding Item.StateColour, Converter={x:Static design:HexColourBrushConverter.Instance}}"
+                                                  IsVisible="{Binding Item.State, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
                     </ItemsControl.DataTemplates>
                 </ItemsControl>
             </ScrollViewer>
-            <StackPanel Grid.Row="1" Spacing="{StaticResource Space.1}" Margin="{StaticResource Inset.2}">
+            <!-- Below the rows, and not one that scrolls away: the only one that asks Azure DevOps. -->
+            <Border Name="SearchRow" Grid.Row="1" Classes="mention-row" Classes.selected="{Binding IsSearchSelected}"
+                    Height="{StaticResource Size.Row}"
+                    CornerRadius="{StaticResource Radius.Medium}"
+                    Padding="{StaticResource Inset.Row}"
+                    IsVisible="{Binding SearchFor, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Panel>
+                    <TextBlock Foreground="{DynamicResource Text.Accent}" Text="{Binding SearchFor, StringFormat='Search all work items for “{0}”'}"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsVisible="{Binding !IsSearching}" />
+                    <TextBlock Classes="muted" Text="{Binding SearchFor, StringFormat='Searching all work items for “{0}”…'}"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsVisible="{Binding IsSearching}" />
+                </Panel>
+            </Border>
+            <StackPanel Grid.Row="2" Spacing="{StaticResource Space.1}" Margin="{StaticResource Inset.2}">
                 <TextBlock Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap"
                            IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}">
                     <c:KeyHint Keys="Up" />
                     <c:KeyHint Keys="Down" />
-                    <c:KeyHint Keys="Enter" />
-                    <TextBlock Classes="muted small" Text="or" VerticalAlignment="Center" />
+                    <c:KeyHint Keys="Enter" IsVisible="{Binding TakesEnter}" />
+                    <TextBlock Classes="muted small" Text="or" VerticalAlignment="Center" IsVisible="{Binding TakesEnter}" />
                     <c:KeyHint Keys="Tab" />
                     <TextBlock Classes="muted small" Text="insert" VerticalAlignment="Center" />
                     <c:KeyHint Keys="Esc" />

@@ -5,7 +5,9 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.App.UiTests.Support;
@@ -34,12 +36,33 @@ public class MentionDialogTests
             new(Guid.Parse($"5a3c1e00-0000-4000-8000-{number:D12}"), new PersonKey($"{number}", name), "In your team");
     }
 
+    /// <summary>Two work items and a pull request; the search answers when told to.</summary>
+    private sealed class Items : IMentionItems
+    {
+        public TaskCompletionSource<MentionSearch> Answer { get; } = new();
+
+        public int Searched { get; private set; }
+
+        public IReadOnlyList<MentionItem> Held(MentionKind kind) => kind == MentionKind.WorkItem
+            ? [Item(kind, 4101, "Export invoices", "Active"), Item(kind, 4117, "Export credit notes with a title that is much too long for the row it stands in", "New")]
+            : [Item(kind, 4821, "Add retry budget", null) with { By = "Robin Sample" }];
+
+        public Task<MentionSearch> SearchAsync(string words)
+        {
+            Searched++;
+            return Answer.Task;
+        }
+
+        public static MentionItem Item(MentionKind kind, int id, string title, string? state) =>
+            new(new MarkdownMention(kind, id, title, "Icon.Bug", null, state, null, StatusKind.Neutral));
+    }
+
     /// <summary>A message dialog open over a window that closes it with Esc, as the main window does.</summary>
     private sealed class Dialog : IDisposable
     {
         private readonly Task<ActionOutcome> _running;
 
-        public Dialog(double width = 1000, double height = 800)
+        public Dialog(double width = 1000, double height = 800, IMentionItems? items = null)
         {
             var request = ActionRequest.ForWriteWithMessage(
                 "Reply?",
@@ -53,7 +76,7 @@ public class MentionDialogTests
                 {
                     Sent.Add(text);
                     return Task.CompletedTask;
-                }).WithMentions(new MentionLookup(null, [new People()]));
+                }).WithMentions(new MentionLookup(null, [new People()]) { Items = items });
             _running = Pipeline.RunAsync(request);
             Window = new Window { Width = width, Height = height, Content = new ActionOverlay { DataContext = Pipeline } };
             Window.KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Escape), Command = Pipeline.EscapeCommand });
@@ -345,5 +368,199 @@ public class MentionDialogTests
         await Assert.That(list.Bottom).IsLessThanOrEqualTo(window.Height);
         // It never covers the line being typed.
         await Assert.That(list.Bottom <= caretTop || list.Top > caretTop).IsTrue();
+    }
+
+    [Test]
+    public async Task Work_items_and_pull_requests_are_chosen_with_the_same_keys()
+    {
+        var (text, sent, stayed) = await OnUi(() =>
+        {
+            using var dialog = new Dialog(items: new Items());
+            dialog.Type("See #exp");
+            dialog.Press(Key.Down, PhysicalKey.ArrowDown);
+            dialog.Press(Key.Enter, PhysicalKey.Enter);
+            dialog.Type("and !48");
+            dialog.Press(Key.Tab, PhysicalKey.Tab);
+            dialog.Type("by @ro");
+            dialog.Press(Key.Enter, PhysicalKey.Enter);
+            return (dialog.Box.Text, dialog.Pipeline.SentComment, dialog.Box.IsFocused && dialog.Pipeline.IsConfirming);
+        });
+
+        await Assert.That(text).IsEqualTo("See #4117 and !4821 by @Robin Sample ");
+        await Assert.That(sent).IsEqualTo($"See #4117 and !4821 by {Robin} ");
+        await Assert.That(stayed).IsTrue();
+    }
+
+    [Test]
+    public async Task The_search_is_reached_with_the_keys_and_a_held_key_does_not_choose_what_it_found()
+    {
+        var items = new Items();
+        var (before, during, held, text) = await OnUi(() =>
+        {
+            using var dialog = new Dialog(items: items);
+            dialog.Type("#exp");
+            dialog.Press(Key.Down, PhysicalKey.ArrowDown);
+            dialog.Press(Key.Down, PhysicalKey.ArrowDown);
+            var before = items.Searched;
+            dialog.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            dialog.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            dialog.Run();
+            var during = (items.Searched, dialog.Box.Text);
+            items.Answer.SetResult(new MentionItemsFound([Items.Item(MentionKind.WorkItem, 4200, "Export log", "New")], null));
+            dialog.Run();
+            dialog.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            dialog.Run();
+            var held = dialog.Box.Text;
+            dialog.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            dialog.Press(Key.Enter, PhysicalKey.Enter);
+            return (before, during, held, dialog.Box.Text);
+        });
+
+        await Assert.That(before).IsEqualTo(0);
+        await Assert.That(during).IsEqualTo((1, "#exp"));
+        await Assert.That(held).IsEqualTo("#exp");
+        await Assert.That(text).IsEqualTo("#4200 ");
+    }
+
+    [Test]
+    public async Task A_held_key_does_not_repeat_a_search_that_failed()
+    {
+        var items = new Items();
+        items.Answer.SetResult(new MentionSearchFailed("Why"));
+        var (held, again) = await OnUi(() =>
+        {
+            using var dialog = new Dialog(items: items);
+            dialog.Type("#zzz");
+            dialog.Press(Key.Down, PhysicalKey.ArrowDown);
+            for (var i = 0; i < 5; i++)
+            {
+                dialog.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                dialog.Run();
+            }
+
+            var held = (items.Searched, dialog.Box.Text);
+            dialog.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            dialog.Press(Key.Enter, PhysicalKey.Enter);
+            return (held, items.Searched);
+        });
+
+        await Assert.That(held).IsEqualTo((1, "#zzz"));
+        await Assert.That(again).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Of_a_number_that_is_only_begun_enter_makes_a_new_line_and_the_other_keys_choose()
+    {
+        var found = await OnUi(() =>
+        {
+            List<string> found = [];
+            foreach (var (typed, key, physical) in new[]
+            {
+                ("see #410", Key.Enter, PhysicalKey.Enter), ("Super !", Key.Enter, PhysicalKey.Enter), ("#410", Key.Tab, PhysicalKey.Tab),
+                ("#410", Key.Down, PhysicalKey.ArrowDown), ("#4101", Key.Enter, PhysicalKey.Enter), ("#exp", Key.Enter, PhysicalKey.Enter),
+            })
+            {
+                using var dialog = new Dialog(items: new Items());
+                dialog.Type(typed);
+                dialog.Press(key, physical);
+                if (key == Key.Down)
+                {
+                    dialog.Press(Key.Enter, PhysicalKey.Enter);
+                }
+
+                found.Add($"{dialog.Box.Text!.ReplaceLineEndings("/")}|{dialog.IsOpen}");
+            }
+
+            return found;
+        });
+
+        await Assert.That(string.Join(", ", found)).IsEqualTo("see #410/|False, Super !/|False, #4101 |False, #4101 |False, #4101 |False, #4101 |False");
+    }
+
+    [Test]
+    public async Task A_click_on_the_search_searches_and_keeps_the_focus()
+    {
+        var items = new Items();
+        var (searched, focused, open) = await OnUi(() =>
+        {
+            using var dialog = new Dialog(items: items);
+            dialog.Type("#zzz");
+            var row = dialog.List.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SearchRow");
+            var point = row.TranslatePoint(new Point(20, row.Bounds.Height / 2), dialog.Window)!.Value;
+            dialog.Window.MouseDown(point, MouseButton.Left);
+            dialog.Window.MouseUp(point, MouseButton.Left);
+            dialog.Run();
+            return (items.Searched, dialog.Box.IsFocused, dialog.IsOpen);
+        });
+
+        await Assert.That((searched, focused, open)).IsEqualTo((1, true, true));
+    }
+
+    [Test]
+    public async Task With_only_the_search_to_offer_enter_is_a_new_line_and_esc_closes_the_list_alone()
+    {
+        var items = new Items();
+        var (shown, closed, confirming, text) = await OnUi(() =>
+        {
+            using var dialog = new Dialog(items: items);
+            dialog.Type("#zzz");
+            var shown = dialog.IsOpen;
+            dialog.Press(Key.Escape, PhysicalKey.Escape);
+            var closed = !dialog.IsOpen;
+            var confirming = dialog.Pipeline.IsConfirming;
+            dialog.Type(" #zzz");
+            dialog.Press(Key.Enter, PhysicalKey.Enter);
+            return (shown, closed, confirming, dialog.Box.Text!.ReplaceLineEndings("\n"));
+        });
+
+        await Assert.That((shown, closed, confirming)).IsEqualTo((true, true, true));
+        await Assert.That(text).IsEqualTo("#zzz #zzz\n");
+        await Assert.That(items.Searched).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Ctrl_enter_sends_while_items_are_listed()
+    {
+        var sent = await OnUi(() =>
+        {
+            using var dialog = new Dialog(items: new Items());
+            dialog.Type("After #exp");
+            dialog.Press(Key.Enter, PhysicalKey.Enter, RawInputModifiers.Control);
+            return dialog.Sent;
+        });
+
+        await Assert.That(sent).IsEquivalentTo(["After #exp"]);
+    }
+
+    [Test]
+    [Arguments(1000, 800)]
+    [Arguments(900, 480)]
+    [Arguments(480, 480)]
+    public async Task An_items_row_stays_whole_and_its_title_gives_way(int width, int height)
+    {
+        var problems = await OnUi(() =>
+        {
+            using var dialog = new Dialog(width, height, new Items());
+            dialog.Type("#exp");
+            var found = new List<string>();
+            var list = new Rect(dialog.List.TranslatePoint(default, dialog.Window)!.Value, dialog.List.Bounds.Size);
+            if (list.Left < 0 || list.Top < 0 || list.Right > dialog.Window.ClientSize.Width || list.Bottom > dialog.Window.ClientSize.Height)
+            {
+                found.Add($"The list is at {list}");
+            }
+
+            foreach (var label in dialog.List.GetVisualDescendants().OfType<StateLabel>().Where(l => l.IsEffectivelyVisible))
+            {
+                var box = new Rect(label.TranslatePoint(default, dialog.Window)!.Value, label.Bounds.Size);
+                if (box.Right > list.Right || box.Width < 20)
+                {
+                    found.Add($"{label.Text} is at {box}, the list at {list}");
+                }
+            }
+
+            return found;
+        });
+
+        await Assert.That(problems).IsEmpty();
     }
 }

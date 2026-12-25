@@ -623,6 +623,7 @@ What it shows:
   Preview, Ctrl+Enter sends), sent as **Markdown** (`?format=markdown`, body `{"text": …}` from `WorkItemsClient.
   CommentBody`): what the app's own preview shows is what Azure DevOps keeps, and Markdown is what the work item form
   writes once a team turns it on. Then the list refreshes and the discussion is read again. No edit, delete or reactions.
+  [Suggesting](pull-request-threads.md#suggesting-while-typing).
 - **Links in the texts** (`WorkItemTextLinks`, `OpenLinkCommand` and `OpenLinkInBrowserCommand`, both taking the
   `Uri` the view passes): a link to the web page of a work item (`{organisation}/{project}/_workitems/edit/{id}`, also
   without the project and the board, backlog and query pages with `?workitem={id}`), a pull request
