@@ -52,7 +52,7 @@ follows is the signed JSON (`UpdateManifest`): the version, one download per pla
 | Class | What it does |
 |---|---|
 | `UpdateVersion` | A version and the order of versions, prereleases included. |
-| `UpdateKey` | The public key: `update-key.pem`, embedded. A placeholder or another kind of key is "not set", which refuses everything. |
+| `UpdateKey` | The public key: `update-key.pem`, embedded. Another kind of key or a broken file is "not set", which refuses everything. |
 | `UpdateReader` | The file's length, signature and form, then the version and the platform: an `UpdateResult`, and an `Update` only when there is one to install. |
 | `UpdatePackage` | The downloaded zip's size and hash, read from an open stream ([what its caller must do](#from-the-check-to-the-unpacking)). |
 | `UpdatePlatform` | This process's platform, by the zip's name for it. |
@@ -255,7 +255,7 @@ address is in `UpdateAddresses` alone.
 
 `release.yml` ([Releasing](../../AGENTS.md#releasing)):
 
-- **For a tag** the `version` job stops when `update-key.pem` is the placeholder, before anything is built: whoever fetches
+- **For a tag** the `version` job stops when `update-key.pem` holds no public key, before anything is built: whoever fetches
   a version without the key can never be offered another. The `sign` job waits for the owner's approval in the environment
   `release`. It alone gets the key, only reads, and runs nothing but the script, which installs nothing. The draft is made
   by the job after it, which has no key.

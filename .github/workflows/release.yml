@@ -55,7 +55,7 @@ jobs:
         run: |
           key=src/DevOpsDeck.App/Shared/Updates/update-key.pem
           if ! grep -q '^-----BEGIN PUBLIC KEY-----' "$key"; then
-            echo "::error::$key is still the placeholder. Make the signing key first: docs/agents/updates.md."
+            echo "::error::$key holds no public key. See docs/agents/updates.md."
             exit 1
           fi
 

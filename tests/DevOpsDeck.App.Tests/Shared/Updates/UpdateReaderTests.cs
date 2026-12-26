@@ -167,15 +167,15 @@ public sealed class UpdateReaderTests
         }
     }
 
-    /// <summary>Passes before and after the real key is put in, and fails when the file is a private key or a broken one.</summary>
+    /// <summary>Without a usable key the app could never be offered a later version. Fails when the file is a private key or a broken one.</summary>
     [Test]
-    public async Task The_apps_own_key_is_the_placeholder_or_a_public_key()
+    public async Task The_apps_own_key_is_a_usable_public_key()
     {
         var pem = await File.ReadAllTextAsync(Path.Combine(AppSources.Root(), "src/DevOpsDeck.App/Shared/Updates/update-key.pem"));
         using var signed = new SignedUpdate();
 
         await Assert.That(pem).DoesNotContain("PRIVATE");
-        await Assert.That(UpdateKey.OfApp().IsSet).IsEqualTo(!pem.StartsWith("PLACEHOLDER", StringComparison.Ordinal));
+        await Assert.That(UpdateKey.OfApp().IsSet).IsTrue();
         await Assert.That(Read(signed.Sign(SignedUpdate.Json("1.2.0")), UpdateKey.OfApp()).Update).IsNull();
     }
 
