@@ -50,6 +50,22 @@ public sealed class UpdateReaderTests
         await Assert.That(Read(signed.Sign(SignedUpdate.Json("1.2.0")), signed.Key, platform: platform)).IsEqualTo((UpdateResult.OtherPlatform, null));
     }
 
+    /// <summary>
+    /// The versions out there read by these rules: what they do not know beside the files is passed over, but a file that is no zip
+    /// refuses everything. That is why the release names the phone app in a field of its own.
+    /// </summary>
+    [Test]
+    public async Task The_phone_app_beside_the_files_changes_nothing_and_among_them_refuses_everything()
+    {
+        const string Apk = $$"""{"name":"DevOpsDeck-1.2.0-android.apk","size":5,"sha256":"{{SignedUpdate.Hash}}"}""";
+        using var signed = new SignedUpdate();
+        var beside = SignedUpdate.Json("1.2.0")[..^1] + $",\"phone\":{Apk}}}";
+        var among = SignedUpdate.Json("1.2.0", SignedUpdate.Download("1.2.0", "win-x64") + ",{\"platform\":\"android\"," + Apk[1..]);
+
+        await Assert.That(Read(signed.Sign(beside), signed.Key).Result).IsEqualTo(UpdateResult.Newer);
+        await Assert.That(Read(signed.Sign(among), signed.Key).Result).IsEqualTo(UpdateResult.NotReadable);
+    }
+
     [Test]
     public async Task One_changed_byte_anywhere_is_refused()
     {

@@ -35,15 +35,15 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
 | Property | Values |
 |---|---|
 | `PhoneFixtures` | `true`: a fixture build, invented data, its own id and name ("DevOpsDeck invented") beside a real one. Left out: a real build |
+| `PhoneTrial` | `true`: a real build [beside the released app](android-release.md#trying-a-build-beside-the-released-app) |
 | `PhoneAbi` | `android-arm64` (left out: a phone) or `android-x64` (the emulator) |
 
 - **The application id is `io.github.spaceogre.devopsdeck`**, for good, and `io.github.spaceogre.devopsdeck.fixtures` for a
   fixture build. The activity's name begins with the first in both. Android takes another id for another app, without the
   token and lists of this one (`AndroidProjectTests`).
 - The APK is in `src/DevOpsDeck.Android/bin/[fixtures/]Release/net11.0-android/<abi>/<id>-Signed.apk`. It is signed with
-  this machine's own debug key, which the Android SDK made here. The key is not public, but its password is: whoever gets
-  the key's file can sign an update that Android accepts over the app, with access to what the app stored. For trying, not
-  for a release.
+  this machine's own debug key, whose password is public: whoever gets the key's file can sign an update that Android accepts
+  over the app, with access to what it stored. For trying; [a release](android-release.md) has the project's key.
 - **A fixture build has no `INTERNET` permission** and says "Invented data, no network" on every screen. **A real build
   has no fixtures.** After a change to the project file or manifest, check both with
   `aapt2 dump permissions <apk>` and `aapt list <apk>`.

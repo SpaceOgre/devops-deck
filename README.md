@@ -31,16 +31,19 @@ Most actions ask first and say what will happen. A few small ones are sent at on
 ## On Android
 
 The Android app shows what waits for you, pull requests with their changes, pipeline runs and their logs, sprints and work
-items, and the code of your repositories. It can comment on a work item or a pull request and change a work item's
-status, when its token may; it changes nothing else in Azure DevOps. It is tried mostly on an emulator so far, writing only with invented data. It needs Android
-15 or later, and you build it yourself:
-[how to build the Android app](docs/agents/android.md#building-it).
+items, and the code of your repositories. When its token may, it also comments, changes a work item's status and answers deploy
+approvals; [all it can do](docs/releases/1.0.md#on-the-phone). It is tried mostly on an emulator so far.
+
+It needs Android 15 or later on a phone with a 64-bit ARM processor, and is not in Google's store. From version 1.0 each
+release has it as `DevOpsDeck-<version>-android.apk`: download it on the phone, open it, and allow the browser to install apps
+when Android asks. A later version is installed over it in the same way and keeps the token and the settings. You can also
+[build it yourself](docs/agents/android.md#building-it); a copy with another key has to be uninstalled first.
 
 ## Install
 
 The first release is on its way. Until then, build it yourself: see [Build it](#build-it).
 
-A release will be a zip for Windows, with nothing else to install. [The text of version 1.0](docs/releases/1.0.md#before-you-start)
+A release will be a zip for Windows, with nothing else to install, and a file [for Android](#on-android). [The text of version 1.0](docs/releases/1.0.md#before-you-start)
 says how to start it.
 
 ## Connect

@@ -1,4 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- ApplicationVersion, from Version. -->
+  <Import Project="PhoneVersion.targets" />
   <!--
     The Android app: screens and what only Android has. It is not in the solution, so the desktop app builds and tests
     without the Android workload; docs/agents/android.md says how to build it. Rules and state are in DevOpsDeck.Phone,
@@ -20,7 +22,6 @@
     <!-- For good: Android takes another id for another app, which finds nothing of what this one stored. -->
     <ApplicationId>io.github.spaceogre.devopsdeck</ApplicationId>
     <ApplicationTitle>DevOpsDeck</ApplicationTitle>
-    <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <UseMonoRuntime>false</UseMonoRuntime>
     <PublishAot>false</PublishAot>
@@ -39,9 +40,22 @@
     <IntermediateOutputPath>$(BaseIntermediateOutputPath)fixtures/$(Configuration)/</IntermediateOutputPath>
     <OutputPath>bin/fixtures/$(Configuration)/</OutputPath>
   </PropertyGroup>
+  <!-- -p:PhoneTrial=true: a real build with an id of its own, to try beside the released app, whose place only a file with the
+       project's key can take (docs/agents/android-release.md). -->
+  <PropertyGroup Condition="'$(PhoneTrial)' == 'true' And '$(PhoneFixtures)' != 'true'">
+    <ApplicationId>io.github.spaceogre.devopsdeck.trial</ApplicationId>
+    <ApplicationTitle>DevOpsDeck trial</ApplicationTitle>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)trial/$(Configuration)/</IntermediateOutputPath>
+    <OutputPath>bin/trial/$(Configuration)/</OutputPath>
+  </PropertyGroup>
+  <!-- Set by .github/workflows/release.yml only, as for the desktop app. Its file is signed there, in a job of its own. -->
+  <ItemGroup Condition="'$(ReleaseBuild)' == 'true'">
+    <AssemblyMetadata Include="ReleaseBuild" Value="true" />
+  </ItemGroup>
   <!-- Signed with this machine's own debug key, which the Android SDK made here. Its password is the same on every machine
-       (below), so whoever has the key's file can sign an update of the app: good for trying it, not for a release. -->
-  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+       (below), so whoever has the key's file can sign an update of the app: good for trying it, not for a release. Where there is none,
+       as on GitHub's machines, the SDK makes one; a release takes the file beside the signed one, which has no signature. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And Exists('$(USERPROFILE)/.android/debug.keystore')">
     <AndroidKeyStore>true</AndroidKeyStore>
     <AndroidSigningKeyStore>$(USERPROFILE)/.android/debug.keystore</AndroidSigningKeyStore>
     <AndroidSigningKeyAlias>androiddebugkey</AndroidSigningKeyAlias>

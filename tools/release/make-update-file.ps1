@@ -5,8 +5,8 @@ what PowerShell 7 brings, so that nothing else runs beside the signing key. See 
 
 .DESCRIPTION
 The file is one line, "DevOpsDeck update <signature>", then the signed JSON: the version, each platform's zip with its size
-and SHA-256, and what is new. What is new is the list under "## New in <version>" in the version's file in docs/releases;
-without that heading it is left out.
+and SHA-256, the phone app's file with the same, and what is new. What is new is the list under "## New in <version>" in the
+version's file in docs/releases; without that heading it is left out.
 
 The private key is read from the environment variable UPDATE_SIGNING_KEY (PEM), never from an argument, and is never
 printed. Afterwards the signature is checked with the public key the app has: a file the app would refuse is not left behind.
@@ -15,7 +15,7 @@ printed. Afterwards the signature is checked with the public key the app has: a 
 The version without the v, as release.yml has checked it.
 
 .PARAMETER Folder
-Where the zips and their .sha256 files are, and where the update file is written.
+Where the zips, the signed APK and their .sha256 files are, and where the update file is written.
 
 .PARAMETER PublicKey
 The public half to check with. The app's own, unless the key is made for one try and thrown away.
@@ -57,18 +57,33 @@ function Get-New {
     , $lines.ToArray()
 }
 
+# The file's size and hash, once it is the one its .sha256 was made for. That catches a file damaged on its way here. It is no
+# proof of where the file is from: both came in the same artifact.
+function Get-Checked([IO.FileInfo]$File) {
+    $hash = (Get-FileHash $File.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    if (((Get-Content "$($File.FullName).sha256" -Raw) -split '\s+')[0] -cne $hash) { throw "$($File.Name) is not the file its .sha256 was made for." }
+    if ($File.Length -gt 300MB) { throw "$($File.Name) has $($File.Length) bytes; the app downloads at most 300 MB." }
+    [ordered]@{ name = $File.Name; size = $File.Length; sha256 = $hash }
+}
+
 $files = @(foreach ($zip in Get-ChildItem $Folder -Filter *.zip | Sort-Object Name) {
     if ($zip.Name -cnotmatch "^DevOpsDeck-$([regex]::Escape($Version))-(win-x64|osx-arm64|osx-x64)\.zip$") { throw "$($zip.Name) is not a download of version $Version." }
     $platform = $Matches[1]
-    $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-    # Catches a file damaged on its way here. It is no proof of where the zip is from: both came in the same artifact.
-    if (((Get-Content "$($zip.FullName).sha256" -Raw) -split '\s+')[0] -cne $hash) { throw "$($zip.Name) is not the file its .sha256 was made for." }
-    if ($zip.Length -gt 300MB) { throw "$($zip.Name) has $($zip.Length) bytes; the app downloads at most 300 MB." }
-    [ordered]@{ platform = $platform; name = $zip.Name; size = $zip.Length; sha256 = $hash }
+    $checked = Get-Checked $zip
+    [ordered]@{ platform = $platform; name = $checked.name; size = $checked.size; sha256 = $checked.sha256 }
 })
 if (-not $files) { throw "There is no zip in $Folder." }
 
 $manifest = [ordered]@{ app = 'DevOpsDeck'; format = 1; version = $Version; files = $files; new = (Get-New) }
+# A field of its own, never one of the files: an app that knows only zips refuses the whole update for another name there
+# (UpdateReader), and every installed copy would stop updating.
+$apks = @(Get-ChildItem $Folder -Filter *.apk)
+if ($apks) {
+    if ($apks.Count -ne 1 -or $apks[0].Name -cne "DevOpsDeck-$Version-android.apk") { throw "$($apks.Name -join ', ') is not the phone app of version $Version." }
+    $manifest.phone = Get-Checked $apks[0]
+}
+else { Write-Host '::notice::There is no APK: the update file says nothing of the phone app.' }
+
 $json = $utf8.GetBytes((ConvertTo-Json $manifest -Depth 5).ReplaceLineEndings("`n") + "`n")
 
 $key = [Security.Cryptography.ECDsa]::Create()

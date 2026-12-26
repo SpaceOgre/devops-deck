@@ -13,16 +13,17 @@ against Azure DevOps: read it if unsure.
 |---|---|---|
 | [shell-and-panes.md](docs/agents/shell-and-panes.md) | The window: rail, page registration (`ShellBuilder`), palette, `FeatureContext`, pane focus and keys, the side pane and its layout, the footer, Copy, the settings file | `src/DevOpsDeck.App/Shell/`, `Shared/Panes/`, `Shared/Items/`, `Shared/Settings/`; a new page, palette command or key; anything opened beside; a pane page's layout or footer; `tests/…/Shell/`, `PaneKeysTests`, `NarrowLayoutTests` |
 | [main-area.md](docs/agents/main-area.md) | A side tab's item in the main area and back: the ways in, the steps back, the selection's tab, its keys, "Show in …", the layout | `Shared/Items/MainItemViewModel`, `Shell/SidePane/MainItemView`, `PaneLayout.Place`, `IItemListPage`; the side pane's tabs or the window's layout |
-| [platform.md](docs/agents/platform.md) | Sync, secrets, the connection and profiles, logging, the start-up path and its budget, the Azure DevOps client (adding an endpoint, errors, the token rule and its exceptions) | `Shared/Sync/`, `Shared/Secrets/`, `Shared/Connection/`, `Shared/Profiles/` (and how a profile edited in Settings is applied and exported), `Shared/Logging/`, `src/DevOpsDeck.AzureDevOps/`; a new endpoint or DTO; a new list or `SyncSource`; what a cached value holds; a profile field; a new log line; `Program.cs`, `App.axaml.cs` or anything that runs before the first frame; `tools/startup/` |
-| [projects.md](docs/agents/projects.md) | A session and its projects, their items, writes and load, stored keys | `Shared/Connection/`; `ProjectPace`; **anything stored under a key**; **an `ItemRef`** |
+| [platform.md](docs/agents/platform.md) | Sync, secrets, the connection and profiles, logging, the start-up path and its budget, the Azure DevOps client (adding an endpoint, errors, the token rule and its exceptions) | `Shared/Sync/`, `Shared/Secrets/`, `Shared/Connection/`, `Shared/Profiles/` (and how one edited in Settings is applied and exported), `Shared/Logging/`, `src/DevOpsDeck.AzureDevOps/`; a new endpoint or DTO; a new list or `SyncSource`; what a cached value holds; a profile field; a new log line; `Program.cs`, `App.axaml.cs` or anything that runs before the first frame; `tools/startup/` |
+| [projects.md](docs/agents/projects.md) | A session, its projects, their items, writes, load, stored keys | `Shared/Connection/`; `ProjectPace`; **anything stored under a key**; **an `ItemRef`** |
 | [core.md](docs/agents/core.md) | `DevOpsDeck.Core`, the code without a UI, shared with the phone app: what belongs in it, moving a file into it | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
 | [android.md](docs/agents/android.md) | The phone app: projects, building, requests, connecting, token, lock, links, Settings, storage | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a Core loader's request |
-| [android-writing.md](docs/agents/android-writing.md) | What the phone may send | **anything the phone sends** |
-| [android-my-work.md](docs/agents/android-my-work.md) | Its My work | `MyWork`, `My*View` |
-| [android-tests.md](docs/agents/android-tests.md) | Its tests | `TestsPage`, `TestWords`, `TestViews` |
-| [android-team.md](docs/agents/android-team.md) | Its profile, deployments, versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
-| [android-wiki.md](docs/agents/android-wiki.md) | Its wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
-| [android-token-check.md](docs/agents/android-token-check.md) | Its token check | `TokenCheck*` |
+| [android-release.md](docs/agents/android-release.md) | Its release and key | `*apk.ps1`, `PhoneVersion.targets`; **its signing key** |
+| [android-writing.md](docs/agents/android-writing.md) | What it sends | **anything the phone sends** |
+| [android-my-work.md](docs/agents/android-my-work.md) | My work | `MyWork`, `My*View` |
+| [android-tests.md](docs/agents/android-tests.md) | Tests | `TestsPage`, `TestWords`, `TestViews` |
+| [android-team.md](docs/agents/android-team.md) | Profile, deployments, versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
+| [android-wiki.md](docs/agents/android-wiki.md) | Wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
+| [android-token-check.md](docs/agents/android-token-check.md) | Token check | `TokenCheck*` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
 | [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form; when in doubt |
 | [running-and-screenshots.md](docs/agents/running-and-screenshots.md) | Fixture mode (the manifest's entries), every app argument (`--view`, `--action`, `--screenshot`, …), the screenshot commands and policy | `fixtures/`, `Shell/Fixtures/`; **a fixture**; a new `--action` name or argument; **a screenshot**; running the app |
@@ -35,12 +36,12 @@ against Azure DevOps: read it if unsure.
 | [limited-access.md](docs/agents/limited-access.md) | A person who may not see everything: when a page, block, notification or item is left out, what is asked again | `Shared/Access/`, `LeftOutLine`, `ItemRefusals`, `fixtures/work-items-only/`; **a new list, page, home block, notification kind or item kind** |
 | [merge-queue.md](docs/agents/merge-queue.md) | The Merge queue page: when it exists, groups, the row, the read, its priority actions, notifications, its form | `Features/MergeQueue/`, `MergeQueueForm`, `Shared/Settings/MergeQueuePageSettings.cs`, `LoadPullRequests.MergeQueueAsync`, the label calls in `GitClient`, `fixtures/default/pullrequests/statuses-48*.json` and `label-*.json` |
 | [work-items-sprints.md](docs/agents/work-items-sprints.md) | Sprint phase rules, the Sprints page (team items, scope, filters), work items (rows, the pane, its tabs, comments, actions, states and colours), environments of a work item | `Features/Sprints/`, `Features/WorkItems/`, `fixtures/default/workitems/`, `iterations.json`, `tools/fixtures/make_workitem_*.py` |
-| [images.md](docs/agents/images.md) | Adding an image to a text | `Shared/Images/`; **anything that uploads a file** |
+| [images.md](docs/agents/images.md) | Images in a text | `Shared/Images/`; **anything that uploads a file** |
 | [wiki.md](docs/agents/wiki.md) | The Wiki page, editing | `Features/Wiki/`, `WikiClient`, `WikiLink`, `make_wiki.py`; **an Avalonia upgrade** |
-| [edit-work-item.md](docs/agents/edit-work-item.md) | Edit: what is read, sent, kept | `EditWorkItem*`, `WorkItemEdit*` |
+| [edit-work-item.md](docs/agents/edit-work-item.md) | Edit: what it reads, sends, keeps | `EditWorkItem*`, `WorkItemEdit*` |
 | [backlog-levels.md](docs/agents/backlog-levels.md) | The Backlog view's levels above the requirement level: requests, creating, rearranging | `BacklogLevels`, `TeamBacklog.Levels`, `LoadBacklog.RunLevelAsync`, `OrderQueue`; anything that decides by a work item type's name |
 | [pipelines.md](docs/agents/pipelines.md) | My runs on home, hiding a run, the run pane, stages, rerun and cancel, the Pipelines page, Run new | `Features/Pipelines/`, `fixtures/default/pipelines/`, `tools/fixtures/make_pipeline_windows.py`, `make_pipeline_list.py`, `make_run_new.py` |
-| [library.md](docs/agents/library.md) | Variable groups, editing, nothing stored | `Pipelines/Library/`, `VariableGroupsClient`, `make_library.py` |
+| [library.md](docs/agents/library.md) | Variable groups, nothing stored | `Pipelines/Library/`, `VariableGroupsClient`, `make_library.py` |
 | [run-logs-and-tests.md](docs/agents/run-logs-and-tests.md) | A run's job logs (steps, reading, following a running job) and its Tests and Coverage tabs | `JobLogViewModel`, `JobLogLayout`, `RunTestsViewModel`, `RunTestRules`, `CoverageTreeRules`, `PipelineRunItemTab`, `Shared/Design/LogText/`, `tools/fixtures/make_logs.py`, `make_tests_coverage.py` |
 | [deploy-approvals.md](docs/agents/deploy-approvals.md) | Deploy approvals: mine and others', never answered blind, the newer-run warning, answering once | `ApprovalRules`, `ApprovalLists`, `AnswerApproval`, `ApproveDeployment`, `RejectDeployment`; **anything that answers an approval** |
 | [deployments-releases.md](docs/agents/deployments-releases.md) | The profile's deploy targets and versioning in use: the Deployments core and page, Deploy / Redeploy / Roll back, the Releases page and its rules | `Features/Deployments/`, `Features/Releases/`, `Shared/Profiles/Version*`, `fixtures/default/deployments/`, `fixtures/default/releases/` |
@@ -190,7 +191,8 @@ tools/
   licences/                     make_notices.py: writes THIRD-PARTY-NOTICES.md from the packages that ship; texts/: the
                                 licence texts the packages do not carry themselves
   publish/                      check_words.py: that what is about to be pushed holds no word of a private list
-  release/                      make-zip.ps1: zips a published Windows version; make-update-file.ps1: writes and signs its update file
+  release/                      make-zip.ps1: zips a published Windows version; make-update-file.ps1: writes and signs its update file;
+                                check-apk.ps1 and sign-apk.ps1: the phone app's file; read-certificate.ps1: android-certificate.txt
   startup/                      measure.ps1: --startup-probe and --startup-stages, 20 runs, interleaved across builds
   tests/                        run-tests.ps1: the full suite, its window tests as several processes side by side
 ```
@@ -473,8 +475,8 @@ These bind every change, whatever it touches. Each is stated here in short; the 
 ## CI
 
 **`.github/workflows/pull-request.yml`** checks every pull request:
-build and fast tests, the window tests as one job per part (`tools/tests/window-test-parts.json`), format and links, the Native AOT build with both startup smoke tests, and the
-words check, as jobs side by side. It runs the code of a pull request, so it is `pull_request` and never
+build and fast tests, the window tests as one job per part (`tools/tests/window-test-parts.json`), format and links, the Native AOT build with both startup smoke tests, the
+phone app's build and the words check, as jobs side by side. It runs the code of a pull request, so it is `pull_request` and never
 `pull_request_target`, only reads, and holds no secret. In a private
 copy, where minutes cost money, every job is skipped.
 
@@ -510,13 +512,14 @@ git -C <repo> push origin v0.2.0
   `Directory.Build.props`'s version. The publish also passes `-p:ReleaseBuild=true`: only such a copy looks for updates.
 - The Windows job restores, builds, tests, publishes win-x64 with Native AOT, runs both `--startup-probe` smoke tests,
   checks the exe's version and zips what was published, as it is, as `DevOpsDeck-<version>-win-x64.zip` with a
-  `.sha256` file. The files are then signed for the app's own updates, after the owner's approval in GitHub
+  `.sha256` file. The Android job builds the phone app. Then, after the owner's approval in GitHub, that is signed
+  ([The phone app in a release](docs/agents/android-release.md)) and the files are for the app's own updates
   ([In the release](docs/agents/updates.md#in-the-release)). A last job creates a **draft** release for the tag with those files attached. Its
   text is the version's file in `docs/releases/`, when there is one, then how to install, then GitHub's generated list.
   Find it under the repository's Releases, read it, and publish it yourself. A version number that was signed
   is never used again: a rejected one gets the next number ([why](docs/agents/updates.md#in-the-release)).
-- Dry run, no release and no signing key: `gh workflow run release.yml --ref <branch> -f version=0.0.0-test`; the zip is the run's
-  `win-x64` artifact (GitHub dispatches only workflows that are on `main`). Add `-f macos=true` for an osx-arm64 zip. On a tag push macOS runs only when the
+- Dry run, no release and no signing key: `gh workflow run release.yml --ref <branch> -f version=0.0.0-test`; the files are the run's
+  artifacts (GitHub dispatches only workflows that are on `main`). Add `-f macos=true` for an osx-arm64 zip. On a tag push macOS runs only when the
   repository variable `RELEASE_MACOS` is `true`; its zip is unsigned and the release notes say how Gatekeeper reacts.
 - What a version can do, for the person who uses it, is in `docs/releases/<major.minor>.md` (now [1.0](docs/releases/1.0.md)).
 - What is planned is in GitHub's issues, one per feature, in the milestones 1.0, Phone app and After 1.0, with no dates and no
