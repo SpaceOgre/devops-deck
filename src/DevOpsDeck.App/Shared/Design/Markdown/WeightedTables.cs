@@ -36,7 +36,8 @@ internal sealed class WeightedTableRenderer : AvaloniaObjectRenderer<Table>
         {
             for (var i = 0; i < row.Count && i < longest.Length; i++)
             {
-                longest[i] = Math.Max(longest[i], row[i].Span.Length);
+                var hidden = row[i].GetData(InlineHtmlTagPairs.HiddenLength) as int? ?? 0;
+                longest[i] = Math.Max(longest[i], row[i].Span.Length - hidden);
             }
         }
 

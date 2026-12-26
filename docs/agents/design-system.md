@@ -71,7 +71,8 @@ ListPaneSplitter.cs     the draggable list/detail divider, saved through Shared/
 ItemTabStripLayout.cs   how the side pane's tabs share the strip: full, compact, then "+N" (the active tab always shows)
 ResourceGeometryConverter.cs  an icon key from a view model (Icon.Story) to its geometry
 HexColour.cs            a colour read from data (6 or 8 hex digits), and HexColourBrushConverter to show it
-IconColour.cs           a colour from data made to reach 3:1 on the theme's surfaces (ColourIcon uses it)
+IconColour.cs           a colour from data made readable on the theme's surfaces (ColourIcon at 3:1, a span's text at 4.5:1)
+CssColour.cs            a plain CSS colour as Markdown's span writes it
 Contrast.cs             WCAG contrast; ThemeChoice.cs picks dark/light; StatusKind and BadgeTone enums
 Gallery/                the style gallery (--gallery) and the three-pane composite
 ```

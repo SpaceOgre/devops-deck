@@ -14,6 +14,10 @@ public static class Contrast
     /// <summary>WCAG AA for user-interface components and graphics, such as the focus ring.</summary>
     public const double MinimumNonText = 3.0;
 
+    /// <summary>The tokens that hold the surfaces text stands on.</summary>
+    public static IReadOnlyList<string> TextSurfaces { get; } =
+        ["Surface.App", "Surface.Panel", "Surface.Raised", "Surface.Hover", "Surface.Selected", "Surface.Selected.Inactive"];
+
     public static double Ratio(string foregroundHex, string backgroundHex) =>
         Ratio(ParseHex(foregroundHex), ParseHex(backgroundHex));
 

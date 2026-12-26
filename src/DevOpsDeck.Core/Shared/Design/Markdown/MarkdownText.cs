@@ -16,7 +16,7 @@ namespace DevOpsDeck.App.Shared.Design.Markdown;
 /// strikethrough, autolinks and emoji shortcodes. Raw HTML is never rendered: <see cref="MarkdownPipelineBuilderExtensions.DisableHtml"/>
 /// makes every tag (<c>&lt;script&gt;</c>, <c>&lt;img&gt;</c>, <c>&lt;details&gt;</c>, comments) literal text, so it
 /// shows as written; our own parsers read <c>&lt;details&gt;</c> sections and a short list of inline tags
-/// (<see cref="InlineHtmlTagsExtension"/>) without HTML, honouring no attribute. MarkView's HTML subset (<c>UseHtmlSubset</c>, <c>UseHtmlDetails</c>, part of its default
+/// (<see cref="InlineHtmlTagsExtension"/>) without HTML; the one attribute that changes what is seen is a span's colour. MarkView's HTML subset (<c>UseHtmlSubset</c>, <c>UseHtmlDetails</c>, part of its default
 /// <c>UseGitHubExtensions</c>) is therefore not used.
 /// </remarks>
 public static partial class MarkdownText
