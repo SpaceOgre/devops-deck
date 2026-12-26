@@ -78,7 +78,7 @@
                     <c:SettingRow Title="Look for new versions" Description="{x:Static s:UpdatesViewModel.LookNote}" IsVisible="{Binding Updates.CanLook}">
                         <c:Switch IsChecked="{Binding Updates.Looks}" />
                     </c:SettingRow>
-                    <c:SettingRow Title="Download them by itself" Description="Downloaded and checked. Installed only when you press Restart and update" IsVisible="{Binding Updates.CanDownloadByItself}">
+                    <c:SettingRow Title="Download new versions automatically" Description="You still choose when to install, with Restart and update" IsVisible="{Binding Updates.CanDownloadByItself}">
                         <c:Switch IsChecked="{Binding Updates.DownloadsByItself}" />
                     </c:SettingRow>
                     <c:SettingRow Title="{Binding Updates.VersionTitle}" Description="{Binding Updates.VersionNote}">
