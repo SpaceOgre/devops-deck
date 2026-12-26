@@ -253,6 +253,12 @@ An unclosed section shows its tag as text.
 
 A few inline tags read as formatting: <code>sample-package</code> 4.0.2 → 5.0.0, <b>bold</b>, <i>italic</i>, <s>struck</s>, <kbd>Ctrl</kbd>+<kbd>K</kbd><br>and a line break.
 
+        <p>A paragraph, with <span style="color:green">green</span> and <span style="color:#0057b8">blue</span> words.</p>
+
+        | Check | Result |
+        |---|---|
+        | Build | <span style="color:green">passed</span><br>in 4 minutes |
+
 Any other tag, or one with an attribute, shows as text: <u>not underlined</u> <b class="x">not bold</b> <script>alert(1)</script>
 """.Replace("{GalleryImages.SampleUrl}", GalleryImages.SampleUrl, StringComparison.Ordinal);
 

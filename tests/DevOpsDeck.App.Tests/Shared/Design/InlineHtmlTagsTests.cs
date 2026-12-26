@@ -170,7 +170,7 @@ public class InlineHtmlTagsTests
     [Test]
     public async Task Other_tags_stay_text_and_nothing_becomes_html()
     {
-        const string Markdown = "<script>alert(1)</script> <img src=\"https://example.com/a.png\"> <a href=\"https://example.com\">x</a> <span style=\"color:red\">y</span> <div>z</div> <u>u</u> <pre>p</pre>";
+        const string Markdown = "<script>alert(1)</script> <img src=\"https://example.com/a.png\"> <a href=\"https://example.com\">x</a> <span class=\"x\">y</span> <div>z</div> <u>u</u> <pre>p</pre>";
 
         var document = Parse(Markdown);
 

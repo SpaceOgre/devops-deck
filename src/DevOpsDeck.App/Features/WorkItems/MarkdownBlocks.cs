@@ -250,7 +250,9 @@ internal static partial class MarkdownBlocks
         _ => throw new InvalidOperationException($"{block.Kind} is never written."),
     };
 
-    private static string Row(IReadOnlyList<MarkdownBlock> cells, char italic) => "|" + string.Concat(cells.Select(c => $" {WriteRuns(c.Runs, italic).Trim(' ')} |"));
+    // A row is one line, so a break in a cell is written as the tag that makes one.
+    private static string Row(IReadOnlyList<MarkdownBlock> cells, char italic) =>
+        "|" + string.Concat(cells.Select(c => $" {string.Join("<br>", Lines(c.Runs).Select(l => WriteRuns(l, italic).Trim(' ')))} |"));
 
     private static string Item(IReadOnlyList<MarkdownBlock> blocks, string mark, char italic)
     {
