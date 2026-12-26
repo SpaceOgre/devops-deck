@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Design.Gallery;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using Markdig.Extensions.Tables;
 using Markdig.Syntax;
@@ -214,6 +215,16 @@ public class LineBreaksAndSpansTests
 
         await Assert.That(string.Join('\n', unread)).IsEmpty();
         await Assert.That(CssColour.Names.Count).IsEqualTo(148);
+    }
+
+    [Test]
+    public async Task The_gallerys_sample_shows_a_coloured_paragraph_and_a_table()
+    {
+        var document = Parse(new GalleryViewModel().MarkdownSample);
+
+        var spans = document.Descendants<ColourSpanInline>().ToList();
+        await Assert.That(spans.Count).IsEqualTo(3);
+        await Assert.That(document.Descendants<TableCell>().Count(cell => cell.Descendants<ColourSpanInline>().Any())).IsEqualTo(1);
     }
 
     private static MarkdownDocument Parse(string markdown) => Markdig.Markdown.Parse(MarkdownText.Prepare(markdown), MarkdownText.Pipeline);
