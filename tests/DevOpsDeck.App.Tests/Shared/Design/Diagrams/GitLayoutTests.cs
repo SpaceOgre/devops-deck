@@ -119,6 +119,18 @@ public sealed class GitLayoutTests
         }
     }
 
+    // The narrower it is, the larger its words are on a page.
+    [Test]
+    public async Task To_the_right_commits_of_two_branches_stand_closer_than_their_words_are_wide()
+    {
+        const string Statements = "commit\nbranch b\ncommit id: \"a name of some length\"\ncheckout main\ncommit id: \"another name as long\"";
+        var right = new GitMeasure(Place($"gitGraph\n{Statements}")).Dots.ToList();
+        var down = new GitMeasure(Place($"gitGraph TB:\n{Statements}")).Dots.ToList();
+
+        await Assert.That(right[2].X - right[1].X).IsLessThan(60);
+        await Assert.That(down[2].Y - down[1].Y).IsGreaterThan(36);
+    }
+
     [Test]
     public async Task The_same_text_gives_the_same_drawing()
     {

@@ -128,9 +128,9 @@ internal sealed partial class GitMeasure
         foreach (var (i, commit) in _commits.Index())
         {
             var (at, last) = (Far(commit.Dot.Middle), i == 0 ? double.MinValue : Far(_commits[i - 1].Dot.Middle));
-            if (at <= last)
+            if (at < last + 30)
             {
-                yield return $"commit {i} is not after the one before";
+                yield return $"commit {i} is not clearly after the one before";
             }
 
             if (Lanes.Count > 0 && Lanes.Find(l => l.Name == Close(commit.Branch)).Box is var box && (Math.Abs(Aside(box.Middle) - Aside(commit.Dot.Middle)) > Near || Far(box.Middle) >= at))

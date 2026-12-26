@@ -162,12 +162,14 @@ A **state diagram** has groups and links too, but starts, ends, forks and notes 
 
 The library knew no cherry-pick and put long names and tags on each other, so the app places **all** git graphs itself.
 `SaidCommits` reads the text into a `GitGraph` (branches in their order, commits with their lines), and `GitLayout` draws that. There is
-nothing to search for: **each commit has a column of its own**, in the order of the text, and each branch a lane. Worked out as if it
+nothing to search for: **each commit stands after the one before it** in the text, and each branch has a lane. Worked out as if it
 went to the right, and turned at the end:
 
-- A column is as wide as the widest words of its commit (`GitSizes`), so no words meet. To the right, tags are above the dot and the name
+- A commit begins where its own lane is free of words and lines (`GitSizes`), so no words meet. To the right, commits on different lanes may
+  so stand closer than their words are wide, as the drawing is made smaller to fit the page, but never closer than `GitLayout.Step`: along
+  is the order in time. Down and up, each has a row of its own. To the right, tags are above the dot and the name
   below; down and up, both are to the right of it. Words are always level.
-- A line between lanes crosses them only between two columns, where no words are, at a place of its own. A new branch turns off right after
+- A line between lanes crosses them only where each of them is free, at a place of its own. A new branch turns off right after
   the commit it starts at, a merge comes in right before its own.
 - A line that would run over later commits of its lane (a cherry-pick of an old one) goes on a track of its own between two lanes.
 - A line has the colour of the branch it comes from, or that it starts. A cherry-pick's is dashed: it is no part of the history.

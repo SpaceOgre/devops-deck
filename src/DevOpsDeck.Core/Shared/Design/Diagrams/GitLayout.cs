@@ -3,20 +3,23 @@ using System.Xml.Linq;
 namespace DevOpsDeck.App.Shared.Design.Diagrams;
 
 /// <summary>
-/// Places a git graph: a lane for each branch and a column for each commit, in the order of the text. Everything is worked out as
+/// Places a git graph: a lane for each branch, and each commit after the one before it in the text. Everything is worked out as
 /// if it went to the right, along the lanes and across them, and turned at the end.
 /// <para>
-/// No word lies on another or on a line, as each has a place of its own: the words of a commit are in its column, lines between
-/// lanes cross them only between two columns, and a line that must pass other commits of its lane has a track between two lanes.
+/// No word lies on another or on a line, as each has a place of its own: the words of a commit begin where its lane is free, a line
+/// between lanes crosses where all of them are, and one that must pass other commits of its lane has a track between two lanes.
 /// </para>
 /// </summary>
 internal sealed class GitLayout
 {
     private const int Margin = 16;
 
-    // Between two columns, and between lines beside each other.
+    // Between the words of two commits, and between lines beside each other.
     private const int Gap = 18;
     private const int Beside = 10;
+
+    // From one commit to the next on another lane, at least: enough to see which came first.
+    private const int Step = 32;
 
     private readonly GitGraph _graph;
     private readonly GitSizes[] _sizes;
@@ -80,28 +83,40 @@ internal sealed class GitLayout
 
         // Of the lines that leave a commit the one that goes farthest turns first, so that none crosses another.
         var leaving = Detours().Concat(forks).ToLookup(l => l.From);
-        var at = _start + (_graph.ShowsLanes ? Gap : 0);
+
+        // From where each lane is free: a commit waits for what is on its own lane, and a line for that of each lane it crosses.
+        var free = Enumerable.Repeat(_start + (_graph.ShowsLanes ? Gap : 0), _graph.Lanes.Count).ToArray();
+        var last = double.MinValue;
         foreach (var (i, commit) in _graph.Commits.Index())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (commit.Links.Any(l => l.Tie is GitTie.Merge or GitTie.CherryPick))
+            var from = commit.Links.Where(l => l.Tie is GitTie.Merge or GitTie.CherryPick).Select(l => _graph.Commits[l.From].Lane).ToList();
+            if (from.Count > 0)
             {
-                _turnsTo[i] = at;
-                at += Beside;
+                var crossed = Between(from.Append(commit.Lane));
+                _turnsTo[i] = crossed.Max();
+                crossed.Fill(_turnsTo[i] + Beside);
             }
 
-            _along[i] = at + _sizes[i].Along;
-            at = _along[i] + _sizes[i].Along;
+            // Never before the one before it, on whatever lane: along is the order in time.
+            _along[i] = Math.Max(free[commit.Lane] + _sizes[i].Along, last + Step);
+            last = _along[i];
+            var at = _along[i] + _sizes[i].Along;
             foreach (var line in leaving[i].OrderByDescending(l => l.Tie == GitTie.Fork ? Math.Abs(_graph.Commits[l.To].Lane - commit.Lane) : 0))
             {
-                at += Beside;
+                var crossed = Between(line.Tie == GitTie.Fork ? [commit.Lane, _graph.Commits[line.To].Lane] : [commit.Lane]);
+                at = Math.Max(at + Beside, crossed.Max());
                 _turnsFrom[line] = at;
+                crossed.Fill(at + Gap);
             }
 
-            at += Gap;
+            Between([commit.Lane]).Fill(at + Gap);
         }
 
-        return at;
+        return free.Max();
+
+        // Down and up the words are beside their lanes, and each commit has a row of its own.
+        Span<double> Between(IEnumerable<int> lanes) => IsUpright ? free : free.AsSpan(lanes.Min()..(lanes.Max() + 1));
     }
 
     private double Across(CancellationToken cancellationToken)
