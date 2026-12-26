@@ -380,7 +380,7 @@ longer to build).
 
 The app ships as **Native AOT**: one native executable plus native libraries (Skia, HarfBuzz, ANGLE, SQLite), no .NET
 runtime to install. On win-x64 that is `DevOpsDeck.exe` and beside it `DevOpsDeck-<version>/` with the four libraries and the
-licence texts, about 92 MB (the exe 71 MB), measured on 2026-12-24. The exe takes its libraries from that folder only
+licence texts, about 110 MB (the exe 89 MB), measured on 2026-12-26. The exe takes its libraries from that folder only
 (`Shell/NativeLibraries`), so an update replaces one file ([The exchange](docs/agents/updates.md#the-exchange)). The first frame
 is drawn about 0.35 s after process start in fixture mode and about 0.5 s plain (`--startup-probe`, median of 20 runs on
 a laptop on mains power with other apps open; with those apps busy, 0.1 to 0.15 s more, and
