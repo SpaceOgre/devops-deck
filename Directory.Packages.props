@@ -15,8 +15,8 @@
     <PackageVersion Include="Markdig" Version="1.8.0" />
     <!-- Code block colours: its TextMate code block renderer, TextMateSharp's grammars, our highlighter (docs/agents/markdown.md). -->
     <PackageVersion Include="MarkView.Avalonia.SyntaxHighlighting" Version="12.5.1" />
-    <PackageVersion Include="TextMateSharp" Version="3.0.1" />
-    <PackageVersion Include="TextMateSharp.Grammars" Version="3.0.1" />
+    <PackageVersion Include="TextMateSharp" Version="3.0.2" />
+    <PackageVersion Include="TextMateSharp.Grammars" Version="3.0.2" />
     <!-- Mermaid diagrams: their layout (docs/agents/diagrams.md). Not MarkView.Avalonia.Mermaid, which needs another SkiaSharp than Avalonia. -->
     <PackageVersion Include="Mermaider" Version="0.19.0" />
   </ItemGroup>
