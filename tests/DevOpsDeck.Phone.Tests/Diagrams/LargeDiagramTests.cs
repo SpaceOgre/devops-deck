@@ -175,6 +175,194 @@ public sealed class LargeDiagramTests
         await Assert.That(changes).IsEqualTo(0);
     }
 
+    /// <summary>It opens with its buttons; one tap hides them once no second one has followed, and one more shows them.</summary>
+    [Test]
+    public async Task One_tap_hides_the_buttons_and_one_more_shows_them()
+    {
+        var large = Opened(3000, 3000, 1500, 1500);
+        var changes = 0;
+        large.Changed += () => changes++;
+        await Assert.That(large.AreButtonsShown).IsTrue();
+
+        Tap(large, 200, 300, 0);
+        await Assert.That(large.IsTapPending).IsTrue();
+        await Assert.That(large.AreButtonsShown).IsTrue();
+        large.Waited();
+        await Assert.That(large.AreButtonsShown).IsFalse();
+        await Assert.That(large.IsTapPending).IsFalse();
+
+        Tap(large, 200, 300, 2000);
+        large.Waited();
+        await Assert.That(large.AreButtonsShown).IsTrue();
+        await Assert.That(changes).IsEqualTo(2);
+    }
+
+    /// <summary>Two taps change the size and not the buttons, also when the wait ends while the second finger is down.</summary>
+    [Test]
+    public async Task Two_taps_leave_the_buttons()
+    {
+        var large = Opened(3000, 3000, 1500, 1500);
+        large.Pressed(1, 200, 300, At(0));
+        large.Released(1, At(60));
+        large.Pressed(2, 205, 300, At(200));
+        large.Waited();
+        large.Released(2, At(260));
+        large.Waited();
+        await Assert.That(large.AreButtonsShown).IsTrue();
+        await Assert.That(large.IsWhole).IsTrue();
+    }
+
+    /// <summary>A drag, a rest, two fingers and a finger Android takes are no tap; nor is a tap with a drag right after it.</summary>
+    [Test]
+    [Arguments("moved")]
+    [Arguments("rested")]
+    [Arguments("lost")]
+    [Arguments("two fingers")]
+    [Arguments("tap and drag")]
+    public async Task What_is_no_tap_leaves_the_buttons(string what)
+    {
+        var large = Opened(3000, 3000, 1500, 1500);
+        if (what == "tap and drag")
+        {
+            Tap(large, 200, 300, 0);
+        }
+
+        large.Pressed(1, 200, 300, At(150));
+        switch (what)
+        {
+            case "moved" or "tap and drag":
+                large.Moved(1, 250, 300);
+                large.Released(1, At(200));
+                break;
+            case "rested":
+                large.Released(1, At(900));
+                break;
+            case "lost":
+                large.Lost(1);
+                break;
+            default:
+                large.Pressed(2, 300, 300, At(160));
+                large.Released(2, At(190));
+                large.Released(1, At(200));
+                break;
+        }
+
+        large.Waited();
+        await Assert.That(large.AreButtonsShown).IsTrue().Because(what);
+    }
+
+    /// <summary>Two taps in two places are two taps of their own: the buttons are hidden and shown again.</summary>
+    [Test]
+    public async Task Two_taps_far_apart_are_one_each()
+    {
+        var large = Opened(3000, 3000, 1500, 1500);
+        Tap(large, 100, 300, 0);
+        Tap(large, 300, 300, 100);
+        await Assert.That(large.AreButtonsShown).IsFalse();
+        large.Waited();
+        await Assert.That(large.AreButtonsShown).IsTrue();
+    }
+
+    [Test]
+    public async Task With_a_screen_reader_the_buttons_never_hide()
+    {
+        var large = Opened(3000, 3000, 1500, 1500);
+        Tap(large, 200, 300, 0);
+        large.Waited();
+        large.AlwaysShowsButtons = true;
+        await Assert.That(large.AreButtonsShown).IsTrue();
+
+        Tap(large, 200, 300, 2000);
+        large.Waited();
+        await Assert.That(large.AreButtonsShown).IsTrue();
+    }
+
+    /// <summary>
+    /// All of a drawing is where no button lies, and as large as it can be there: upright between the two rows, on its side
+    /// between the rows or between the buttons at the two sides, whichever gives more.
+    /// </summary>
+    [Test]
+    [Arguments(400, 800, 3000, 500)]
+    [Arguments(400, 800, 500, 3000)]
+    [Arguments(800, 400, 3000, 500)]
+    [Arguments(800, 400, 500, 3000)]
+    [Arguments(800, 400, 1000, 1000)]
+    [Arguments(800, 400, 100, 60)]
+    public async Task All_of_it_is_shown_where_no_button_lies(double roomWidth, double roomHeight, double width, double height)
+    {
+        var buttons = Buttons(roomWidth, roomHeight);
+        var large = new LargeDiagram();
+        large.Take(Picture(width, height, width / 2, height / 2), roomWidth, roomHeight, Text, buttons);
+        large.ShowAll();
+
+        var drawn = new RoomArea(large.X, large.Y, large.X + (width * large.Scale), large.Y + (height * large.Scale));
+        foreach (var button in buttons)
+        {
+            var apart = drawn.Right <= button.Left + 0.01 || drawn.Left >= button.Right - 0.01
+                || drawn.Bottom <= button.Top + 0.01 || drawn.Top >= button.Bottom - 0.01;
+            await Assert.That(apart).IsTrue().Because($"{drawn} under {button}");
+        }
+
+        await Assert.That(drawn.Left).IsGreaterThanOrEqualTo(-0.01);
+        await Assert.That(drawn.Right).IsLessThanOrEqualTo(roomWidth + 0.01);
+        var betweenTheRows = Math.Min(2, Math.Min(roomWidth / width, (roomHeight - 144) / height));
+        await Assert.That(large.Scale).IsGreaterThanOrEqualTo(betweenTheRows - 0.01);
+    }
+
+    /// <summary>A tall drawing on a phone on its side gets the whole height, between the buttons at the two sides.</summary>
+    [Test]
+    public async Task A_tall_drawing_on_its_side_gets_the_whole_height()
+    {
+        var large = new LargeDiagram();
+        large.Take(Picture(500, 3000, 250, 30), 800, 400, Text, Buttons(800, 400));
+        large.ShowAll();
+        await Assert.That(large.Scale * 3000).IsEqualTo(400).Within(0.001);
+    }
+
+    /// <summary>A drawing that fits between the buttons is in the middle of the room, not of what is left of one side.</summary>
+    [Test]
+    public async Task A_small_drawing_is_in_the_middle()
+    {
+        var large = new LargeDiagram();
+        large.Take(Picture(100, 60, 50, 30), 800, 400, Text, Buttons(800, 400));
+        large.ShowAll();
+        await Assert.That(large.X + (50 * large.Scale)).IsEqualTo(400).Within(0.001);
+        await Assert.That(large.Y + (30 * large.Scale)).IsEqualTo(200).Within(0.001);
+    }
+
+    [Test]
+    public async Task The_first_look_begins_under_no_button()
+    {
+        var large = new LargeDiagram();
+        large.Take(Picture(400, 3000, 200, 10), Width, Height, Text, Buttons(Width, Height));
+        await Assert.That(large.Y).IsGreaterThanOrEqualTo(72);
+    }
+
+    [Test]
+    public async Task Turning_keeps_the_buttons_as_they_were_and_fits_again()
+    {
+        var large = new LargeDiagram();
+        var picture = Picture(3000, 500, 60, 250);
+        large.Take(picture, Width, Height, Text, Buttons(Width, Height));
+        large.ShowAll();
+        Tap(large, 200, 300, 0);
+        large.Waited();
+        large.Take(picture, Height, Width, Text, Buttons(Height, Width));
+        await Assert.That(large.AreButtonsShown).IsFalse();
+        await Assert.That(large.IsWhole).IsTrue();
+        await Assert.That(large.Scale * 3000).IsEqualTo(Height).Within(0.001);
+    }
+
+    // As the view has them: back and the name at the top left, three at the top right, three at the bottom right.
+    private static RoomArea[] Buttons(double width, double height) =>
+        [new(0, 0, 180, 72), new(width - 180, 0, width, 72), new(width - 220, height - 72, width, height)];
+
+    private static void Tap(LargeDiagram large, double x, double y, double at)
+    {
+        large.Pressed(1, x, y, At(at));
+        large.Released(1, At(at + 60));
+    }
+
     private static LargeDiagram Opened(double width, double height, double x, double y)
     {
         var large = new LargeDiagram();

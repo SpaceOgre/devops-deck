@@ -234,8 +234,15 @@ Its views are its own: `Controls/DiagramView`, a stand-in with the desktop's nam
   open it large" (`DiagramCard.Hint`).
 - **What cannot be drawn** has its kind, the reason and its text, and "Open in browser" where the text has an address of its own.
 - **Large** it starts with its words at the text's size, at its first part (`DiagramPicture.Start`), not at an empty corner. Two
-  fingers change the size about the point between them, one moves it, two taps go between that size and all of it; `-`, `+` and
-  "Show all" are under it, clear of the system's edges. The middle stays when the phone is turned. Copy text is in its bar.
+  fingers change the size about the point between them, one moves it, two taps go between that size and all of it. The
+  middle stays when the phone is turned. The app draws beside Android's bars here as everywhere, never under them.
+- **The buttons lie on the drawing**, which has the whole screen: back and the name at the top left; copy, share and the
+  browser at the top right; `-`, `+` and "Show all" at the bottom right. Each is at least 48 dp on a round background of
+  `Surface.Raised` at `LargeDiagram.ButtonSolidness` with a thin border, nothing between them. One tap hides or shows
+  them, once no second one has followed (`Waited`); with a screen reader on they never hide, and hidden ones are only
+  unseen and untouched, so other services still find them.
+- **"Show all" and the first look** use the largest free part (`LargeDiagram.FreeOf`): upright between the buttons above
+  and below; on its side also between them left and right, so a tall drawing gets the whole height.
 - **The typeface** is Inter also here, for diagrams alone: the room for words is reckoned from it. It and `Mermaider` are loaded with
   the first diagram and never at the start.
 - **A screen reader** has "Flowchart diagram, open it large", and in the large view the name and then the text. Both are the name: on

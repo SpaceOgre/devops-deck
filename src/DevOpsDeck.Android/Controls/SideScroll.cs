@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using DevOpsDeck.Phone;
 
 namespace DevOpsDeck.PhoneUi.Controls;
 
@@ -78,13 +79,11 @@ internal sealed class Slide : Decorator
 /// Sideways dragging and flinging over a list that scrolls vertically by itself. Avalonia 12.2.1's scroll gesture cannot
 /// be used for both directions on one scroller: at the top or bottom of the list (both, when the text fits) a drag with
 /// any vertical drift away from the edge is dropped before the sideways part is looked at. So the list only scrolls
-/// vertically, and this decides the direction from the first clear movement: sideways is taken here, vertical is left to
-/// the list.
+/// vertically, and <see cref="DragRule"/> decides whose the finger is: sideways is taken here, the rest is left to the
+/// list. Until it has decided, Avalonia's own gestures are not given the movement, so nothing scrolls yet.
 /// </summary>
 internal sealed class SideDrag
 {
-    // Below Avalonia's own scroll start distance, so the direction is decided before the list starts to scroll.
-    private const double Decide = 4;
     private const double FlingDecaySeconds = 0.325;
 
     private readonly Control _owner;
@@ -93,7 +92,7 @@ internal sealed class SideDrag
     private IPointer? _pointer;
     private Point _start;
     private double _startOffset;
-    private bool? _sideways;
+    private DragRule _rule = new();
     private int _fling;
 
     private SideDrag(Control owner, SideScroll side)
@@ -129,7 +128,7 @@ internal sealed class SideDrag
         _pointer = e.Pointer;
         _start = e.GetPosition(_owner);
         _startOffset = _side.Offset;
-        _sideways = null;
+        _rule = new();
         _samples.Clear();
     }
 
@@ -141,26 +140,32 @@ internal sealed class SideDrag
         }
 
         var at = e.GetPosition(_owner);
-        if (_sideways is null)
+        var before = _rule.Way;
+        var way = _rule.Moved(at.X - _start.X, at.Y - _start.Y, _startOffset > 0, _startOffset < _side.Max);
+        switch (way)
         {
-            var moved = at - _start;
-            if (Math.Max(Math.Abs(moved.X), Math.Abs(moved.Y)) < Decide)
-            {
-                return;
-            }
+            case DragWay.Unknown:
+                e.PreventGestureRecognition();
+                break;
+            case DragWay.Sideways:
+                if (before != way)
+                {
+                    e.Pointer.Capture(_owner);
+                }
 
-            _sideways = _side.Max > 0 && Math.Abs(moved.X) > Math.Abs(moved.Y);
-            if (_sideways == true)
-            {
-                e.Pointer.Capture(_owner);
-            }
-        }
+                _samples.Add((System.Environment.TickCount64, at.X));
+                _side.MoveTo(_startOffset + (_start.X - at.X));
+                e.PreventGestureRecognition();
+                e.Handled = true;
+                break;
+            case DragWay.Page:
+                // Holding a gesture back holds it for the whole finger in Avalonia 12.2.1, until it is let go again.
+                if (before != way && e.Pointer is Pointer pointer)
+                {
+                    pointer.IsGestureRecognitionSkipped = false;
+                }
 
-        if (_sideways == true)
-        {
-            _samples.Add((System.Environment.TickCount64, at.X));
-            _side.MoveTo(_startOffset + (_start.X - at.X));
-            e.Handled = true;
+                break;
         }
     }
 
@@ -172,7 +177,7 @@ internal sealed class SideDrag
         }
 
         _pointer = null;
-        if (_sideways != true)
+        if (_rule.Way != DragWay.Sideways)
         {
             return;
         }
