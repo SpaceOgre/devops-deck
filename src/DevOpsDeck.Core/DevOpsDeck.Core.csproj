@@ -28,6 +28,10 @@
     <InternalsVisibleTo Include="DevOpsDeck.Phone.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The public half of the key that signs the updates, which both apps check with. See docs/agents/updates.md. -->
+    <EmbeddedResource Include="Shared\Updates\update-key.pem" LogicalName="updates/update-key.pem" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\DevOpsDeck.AzureDevOps\DevOpsDeck.AzureDevOps.csproj" />
   </ItemGroup>
 </Project>

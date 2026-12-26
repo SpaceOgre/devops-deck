@@ -54,7 +54,7 @@ jobs:
       - name: Check that the app has its update key
         if: github.event_name == 'push'
         run: |
-          key=src/DevOpsDeck.App/Shared/Updates/update-key.pem
+          key=src/DevOpsDeck.Core/Shared/Updates/update-key.pem
           if ! grep -q '^-----BEGIN PUBLIC KEY-----' "$key"; then
             echo "::error::$key holds no public key. See docs/agents/updates.md."
             exit 1

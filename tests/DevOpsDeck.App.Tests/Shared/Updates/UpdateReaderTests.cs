@@ -187,7 +187,7 @@ public sealed class UpdateReaderTests
     [Test]
     public async Task The_apps_own_key_is_a_usable_public_key()
     {
-        var pem = await File.ReadAllTextAsync(Path.Combine(AppSources.Root(), "src/DevOpsDeck.App/Shared/Updates/update-key.pem"));
+        var pem = await File.ReadAllTextAsync(Path.Combine(AppSources.Root(), "src/DevOpsDeck.Core/Shared/Updates/update-key.pem"));
         using var signed = new SignedUpdate();
 
         await Assert.That(pem).DoesNotContain("PRIVATE");

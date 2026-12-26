@@ -23,7 +23,7 @@ The public half to check with. The app's own, unless the key is made for one try
 param(
     [Parameter(Mandatory)][string]$Version,
     [Parameter(Mandatory)][string]$Folder,
-    [string]$PublicKey = (Join-Path $PSScriptRoot '../../src/DevOpsDeck.App/Shared/Updates/update-key.pem'),
+    [string]$PublicKey = (Join-Path $PSScriptRoot '../../src/DevOpsDeck.Core/Shared/Updates/update-key.pem'),
     [string]$Releases = (Join-Path $PSScriptRoot '../../docs/releases')
 )
 
