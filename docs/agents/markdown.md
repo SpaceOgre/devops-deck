@@ -127,6 +127,8 @@ in `App.axaml` as XAML, which keeps it AOT clean; including it from code gives I
   rewritten by `MarkdownText.Prepare` into the title MarkView reads as a maximum size (`"=300x100000"`; a missing or 0
   side is `MarkdownText.Unbounded`), outside code only. The image keeps its aspect ratio and is never enlarged.
 - **A wiki page's addresses** (`IMarkdownAddresses`) and headings: [Wiki](wiki.md#the-text).
+- **Pictures stand still**: MarkView plays a GIF or WebP with frames unless told not to; `IsImageAnimationEnabled` is off in
+  every view (desktop and phone use the same `MarkdownView`), so nothing in a text moves by itself.
 - **Links**: nothing opens by itself. MarkView's own launcher is turned off (`LaunchableLinkSchemes` cleared); a click
   runs `LinkCommand` with the address **as a `Uri`** (a command must take a `Uri`: one typed for a string once ended the
   app; `MarkdownView.Run` now opens nothing instead when `CanExecute` refuses the type), and a Ctrl+click (Cmd+click)
@@ -213,7 +215,7 @@ type section, and !4821's thread. The image rule: `AdoOrganization.Owns`, `AdoHt
 `DescriptionImages`, `AdoHttpFileTests` and `DescriptionImagesTests`. The link rule: `MarkdownLinks`, `MarkdownView`,
 `OpenLinkCommand` and `MarkdownViewTests`. The bundled rule: `MarkdownLinks.Transform` and `AppLink`, `BundledPictures`, `IBundledMarkdown`,
 `MarkdownView.Bundled` and its `BundledResolver`, `HelpLinks.Bundled`, `BundledMarkdownRuleTests` and
-`BundledMarkdownViewTests`; a second view that sets `Bundled` needs a decision in review (and the test's list). On a MarkView upgrade, check: the default `LaunchableLinkSchemes`, that a
+`BundledMarkdownViewTests`; a second view that sets `Bundled` needs a decision in review (and the test's list). On a MarkView upgrade, check: that a picture with frames still stands still (`MarkdownViewTests`), the default `LaunchableLinkSchemes`, that a
 null resolver result still falls back to its own client, the `=WxH` title format, the resource keys in
 `MarkdownTheme.axaml`, that `EmphasisInline` is still drawn by its `DelimiterChar` and `DelimiterCount` (bold, italic,
 strikethrough from the inline tags; `MarkdownViewTests` checks the runs), that selection still walks panels and reads `MarkdownSelection.CopyText` (details and chips copy
@@ -235,7 +237,7 @@ whose attachments use dev.azure.com addresses would load them without the token 
 ## Selecting on the phone
 
 A word that is held is selected, with two handles and a bar: Copy, Select all, Share, and Copy link when the finger rested on
-a link. MarkView 12.5.0 can only select everything, so the phone has a selection of its own (`TextSelection`), one at a time:
+a link. MarkView 12.5.1 can only select everything, so the phone has a selection of its own (`TextSelection`), one at a time:
 
 - **It is a place in the text**, not in a control (`SelectableText`): a block that is not drawn any more is still copied, and a text
   that is drawn anew and reads the same keeps it. Another text, another page, back or a tap beside it ends it.

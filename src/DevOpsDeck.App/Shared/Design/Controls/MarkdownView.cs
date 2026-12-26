@@ -291,6 +291,9 @@ public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
         _viewer.IsVirtualizationEnabled = !BuildsEverything;
         _viewer.IsLazyRenderingEnabled = !BuildsEverything;
         _viewer.IsImageZoomEnabled = false;
+
+        // A GIF or WebP with frames stays a still picture: nothing in a text moves by itself.
+        _viewer.IsImageAnimationEnabled = false;
         _viewer.ShowCodeBlockLanguage = true;
         _viewer.Extensions.Add(new WeightedTablesExtension());
         _viewer.Extensions.Add(new MarkdownRenderersExtension(this));

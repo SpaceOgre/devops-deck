@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Windows.Input;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -31,6 +32,7 @@ public class MarkdownViewTests
     private static readonly string[] _linkNames = ["web", "https://example.com/auto", "plain http", "anchor"];
     private static readonly string[] _clicked = ["https://example.com/docs", "https://example.com/auto", "http://example.com/old"];
     private static readonly string[] _asked = ["https://example.com/a.png"];
+    private static readonly string[] _definedLink = ["the docs"];
     private static readonly string[] _chips = ["#4102", "!4817"];
 
     [Test]
@@ -120,6 +122,52 @@ public class MarkdownViewTests
         });
 
         await Assert.That(asked.Select(u => u.AbsoluteUri)).IsEquivalentTo(_asked);
+    }
+
+    [Test]
+    public async Task A_picture_with_frames_is_shown_still()
+    {
+        var shown = await HeadlessApp.RunAsync(async () =>
+        {
+            var (window, viewer) = await ShowAsync(new MarkdownView { Markdown = "![two](https://example.com/two.gif)", Images = new TwoFrames() });
+            Image? Picture() => viewer.GetVisualDescendants().OfType<Image>().FirstOrDefault(i => i.Source is not null);
+            await Layouts.UntilAsync(view: viewer, condition: () => Picture() is not null);
+
+            // MarkView's player is not public: ask it whether it plays. A version that names these otherwise fails here.
+            var player = Picture()!.Source!;
+            object? Of(string name) => player.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(player);
+            var state = (Of("ShouldPlay"), Of("HoldsFrames"), Of("FrameIndex"));
+            window.Close();
+            return state;
+        });
+
+        await Assert.That(shown).IsEqualTo(((object?)false, (object?)false, (object?)0));
+    }
+
+    // Since Markdig 1.8 a link's definition is a block where it was written: it is shown as nothing, as before.
+    [Test]
+    public async Task A_link_definition_shows_nothing_and_its_link_leads_there()
+    {
+        var (shown, links) = await HeadlessApp.RunAsync(async () =>
+        {
+            var (window, viewer) = await ShowAsync(new MarkdownView { Markdown = "[docs]: https://example.com/docs \"Docs\"\n\nSee [the docs][docs].\n\n[other]: https://example.com/other" });
+            var text = string.Join('|', viewer.GetVisualDescendants().OfType<TextBlock>().Select(Text));
+            var names = TextLinks.In(viewer).Select(l => l.GetName()).ToList();
+            window.Close();
+            return (text, names);
+        });
+
+        await Assert.That(shown).IsEqualTo("See the docs.");
+        await Assert.That(links).IsEquivalentTo(_definedLink);
+
+        static string Text(TextBlock block) => block.Inlines is { Count: > 0 } inlines ? string.Concat(inlines.Select(Of)) : block.Text ?? string.Empty;
+
+        static string Of(Inline inline) => inline switch
+        {
+            Run run => run.Text ?? string.Empty,
+            Span span => string.Concat(span.Inlines.Select(Of)),
+            _ => string.Empty,
+        };
     }
 
     [Test]
@@ -396,6 +444,15 @@ public class MarkdownViewTests
         public bool CanExecute(object? parameter) => true;
 
         public void Execute(object? parameter) => Executed.Add(parameter);
+    }
+
+    private sealed class TwoFrames : IMarkdownImages
+    {
+        // A GIF of 8 x 8 pixels: red, then blue, for ever.
+        private static readonly byte[] _gif = Convert.FromBase64String(
+            "R0lGODlhCAAIAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQABQAAACwAAAAACAAIAAAIDwABCBxIsKDBgwgTKkwYEAAh+QQBBQABACwAAAAACAAIAIEAAP8AAAAAAAAAAAAIDwABCBxIsKDBgwgTKkwYEAA7");
+
+        public Task<Stream> OpenAsync(Uri uri, CancellationToken cancellationToken) => Task.FromResult<Stream>(new MemoryStream(_gif, writable: false));
     }
 
     private sealed class RecordingImages : IMarkdownImages
