@@ -192,7 +192,7 @@ tools/
                                 licence texts the packages do not carry themselves
   publish/                      check_words.py: that what is about to be pushed holds no word of a private list
   release/                      make-zip.ps1: zips a published Windows version; make-update-file.ps1: writes and signs its update file;
-                                check-apk.ps1 and sign-apk.ps1: the phone app's file, with android-certificate.txt
+                                check-apk.ps1 and sign-apk.ps1: the phone app's file; read-certificate.ps1: android-certificate.txt
   startup/                      measure.ps1: --startup-probe and --startup-stages, 20 runs, interleaved across builds
   tests/                        run-tests.ps1: the full suite, its window tests as several processes side by side
 ```

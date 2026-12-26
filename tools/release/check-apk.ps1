@@ -29,14 +29,16 @@ if ($LASTEXITCODE -ne 0) { throw "aapt2 cannot read $Apk." }
 $parts = [int[]](($Version -split '-')[0] -split '\.')
 $code = [Math]::Max(1, $parts[0] * 1000000 + $parts[1] * 1000 + $parts[2]) # as PhoneVersion.targets has it
 $wrong = [Collections.Generic.List[string]]::new()
-function Assert-Line([string]$Start, [string]$Expected) {
+function Assert-Line([string]$Start, [string]$Expected, [switch]$GoesOn) {
     $found = @($badging.Where({ $_ -clike "$Start*" }))
-    if ($found.Count -ne 1 -or -not "$($found[0]) ".StartsWith("$Expected ", [StringComparison]::Ordinal)) { $wrong.Add("expected `"$Expected`", found `"$($found -join '; ')`"") }
+    $line = $GoesOn ? "$Expected *" : $Expected
+    if ($found.Count -ne 1 -or $found[0] -cnotlike $line) { $wrong.Add("expected `"$Expected`", found `"$($found -join '; ')`"") }
 }
 
-Assert-Line 'package:' "package: name='$id' versionCode='$code' versionName='$Version'"
+Assert-Line 'package:' "package: name='$id' versionCode='$code' versionName='$Version'" -GoesOn
 Assert-Line 'minSdkVersion:' "minSdkVersion:'35'"
-Assert-Line 'native-code:' "native-code: 'arm64-v8a'"
+# The whole line: a second processor would stand behind the first, or on a line of its own.
+Assert-Line '*native-code:' "native-code: 'arm64-v8a'"
 if ($badging -clike 'application-debuggable*') { $wrong.Add('it can be debugged') }
 $asked = @($badging.Where({ $_ -cmatch '^uses-permission' }).ForEach({ $_ -creplace "^uses-permission[^:]*: name='([^']*)'.*", '$1' }) | Sort-Object -Unique)
 if (Compare-Object $asked $permissions) { $wrong.Add("its permissions are $($asked -join ', ')") }

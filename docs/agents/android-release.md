@@ -60,10 +60,11 @@ Done once, by the owner, on their own computer and never in a session of an agen
    & $keytool -genkeypair -keystore devopsdeck-android.p12 -storetype PKCS12 -alias devopsdeck -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 18262 -dname "CN=DevOpsDeck"
    ```
    The certificate is in every APK, so its name says nothing but the app's. 18262 days are 50 years.
-2. Its certificate's SHA-256, after the password again. Put what stands after `SHA256:` in the place of NOT SET in
-   `tools/release/android-certificate.txt`, in a pull request.
+2. Its certificate's SHA-256, after the password again. Put what stands after `SHA256:`, under "Certificate fingerprints", in
+   the place of NOT SET in `tools/release/android-certificate.txt`, in a pull request. Put nothing behind this command (no `|`,
+   no `>`): Java then has no console to hide the password in, and shows it while you type.
    ```
-   & $keytool -list -v -keystore devopsdeck-android.p12 | Select-String SHA256:
+   & $keytool -list -v -keystore devopsdeck-android.p12
    ```
 3. The two secrets, of the environment `release` that [the updates' key](updates.md#making-the-key) is in, never of the repository. The first
    is the key's file as base64, which goes straight to GitHub. The second asks for the password.

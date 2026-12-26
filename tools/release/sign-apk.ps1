@@ -34,8 +34,7 @@ $env:ANDROID_SIGNING_KEY = $env:ANDROID_SIGNING_PASSWORD = $null
 if (-not $secret) { throw 'ANDROID_SIGNING_KEY is empty: there is no key to sign with.' }
 if (-not $password) { throw 'ANDROID_SIGNING_PASSWORD is empty: the key cannot be opened.' }
 
-$expected = @((Get-Content $Certificate).Trim() -replace ':' -match '^[0-9A-Fa-f]{64}$')
-if ($expected.Count -ne 1) { throw "$Certificate holds no certificate's SHA-256: see docs/agents/android-release.md." }
+$expected = & (Join-Path $PSScriptRoot 'read-certificate.ps1') $Certificate
 
 $zipalign = & (Join-Path $PSScriptRoot 'find-android-tool.ps1') zipalign
 $apksigner = & (Join-Path $PSScriptRoot 'find-android-tool.ps1') apksigner
@@ -67,7 +66,7 @@ try {
     $report = @(& $apksigner verify --verbose --print-certs $signed)
     if ($LASTEXITCODE -ne 0) { throw 'Android would refuse the signature.' }
     $found = @($report | Select-String 'certificate SHA-256 digest: ([0-9a-f]{64})$' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique)
-    if ($found.Count -ne 1 -or $found[0] -ne $expected[0]) { throw "It was signed by another key than the app's: its certificate is $($found -join ', ')." }
+    if ($found.Count -ne 1 -or $found[0] -cne $expected) { throw "It was signed by another key than the app's: its certificate is $($found -join ', ')." }
     & $zipalign -c -P 16 4 $signed
     if ($LASTEXITCODE -ne 0) { throw 'The signed file is not aligned.' }
     $done = $true

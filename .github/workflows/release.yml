@@ -63,12 +63,8 @@ jobs:
       # The same for the phone app: Android would refuse every later version over one that another key signed.
       - name: Check that the phone app has its certificate
         if: github.event_name == 'push'
-        run: |
-          certificate=tools/release/android-certificate.txt
-          if ! grep -v '^#' "$certificate" | tr -d ': \r' | grep -qE '^[0-9A-Fa-f]{64}$'; then
-            echo "::error::$certificate holds no certificate's SHA-256. See docs/agents/android-release.md."
-            exit 1
-          fi
+        shell: pwsh
+        run: tools/release/read-certificate.ps1 tools/release/android-certificate.txt
 
       # The tag (v1.2.3) or the dispatch input (1.2.3) becomes the app's version; anything else fails here,
       # before any build minutes are spent. A suffix (1.2.3-rc.1) is allowed and makes a prerelease; its form is Semantic

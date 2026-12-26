@@ -137,6 +137,35 @@ public sealed partial class MakeUpdateFileTests
         }
     }
 
+    /// <summary>sign-apk.ps1 compares with what this reads. A file of one line is a text to PowerShell and not a list, so that is a case of its own.</summary>
+    [Test]
+    public async Task The_phone_apps_certificate_is_read_from_a_line_of_its_own()
+    {
+        using var folder = new TempFolder();
+        var hash = Convert.ToHexStringLower(SHA256.HashData("a certificate"u8));
+        var colons = string.Join(':', hash.Chunk(2).Select(c => new string(c)));
+        (string Text, string? Read)[] cases =
+        [
+            (hash, hash), (hash.ToUpperInvariant() + "\n", hash), (colons, hash), (colons.ToUpperInvariant() + "\r\n", hash),
+            ($"# A remark\n# another\n  {colons}\n", hash),
+            ("NOT SET", null), ("# A remark\nNOT SET\n", null), ($"# {hash}\n", null), (hash[..^1], null), ($"{hash}\n{hash}\n", null),
+        ];
+        for (var i = 0; i < cases.Length; i++)
+        {
+            await File.WriteAllTextAsync(folder.File($"{i}.txt"), cases[i].Text);
+        }
+
+        // All in one PowerShell, as each takes a second to start.
+        var script = Path.Combine(AppSources.Root(), "tools/release/read-certificate.ps1");
+        var command = $"foreach ($i in 0..{cases.Length - 1}) {{ try {{ & '{script}' (Join-Path '{folder.Path}' \"$i.txt\") }} catch {{ 'refused' }} }}";
+        using var process = Start(new ProcessStartInfo("pwsh", ["-NoProfile", "-NonInteractive", "-Command", command]) { RedirectStandardOutput = true, UseShellExecute = false });
+        var output = await process.StandardOutput.ReadToEndAsync();
+        await process.WaitForExitAsync();
+
+        await Assert.That(output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .IsEquivalentTo(cases.Select(c => c.Read ?? "refused"), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
     /// <summary>The signing keys are given each to one step of one job, which runs for a tag only and waits in the protected environment.</summary>
     [Test]
     public async Task Only_the_signing_job_of_a_tag_gets_the_keys()
