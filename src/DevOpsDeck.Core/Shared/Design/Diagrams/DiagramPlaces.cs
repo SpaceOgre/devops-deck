@@ -22,6 +22,7 @@ internal sealed class DiagramPlaces
         ["edge-label", "note", "journey-task", "timeline-period", "timeline-event", "class-node", "req-node", "entity", "node", "actor", "commit", "gitgraph-branch", "gantt-task", "diagram-title", "message", "block"];
 
     private static readonly string[] _parts = ["node", "class-node", "entity", "req-node"];
+    private static readonly string[] _starts = [.. _parts, "gitgraph-branch", "commit"];
     private static readonly string[] _lines = ["edge", "class-relationship", "er-relationship", "req-relation"];
 
     private readonly List<Item> _items = [];
@@ -81,7 +82,7 @@ internal sealed class DiagramPlaces
             width += isMono ? 0.6
                 : rune.Value is >= ' ' and <= '~' ? Widths[rune.Value - ' '] / 100d
                 : rune.Value == 0xA0 ? Widths[0] / 100d
-                : rune.Value > 0x2E80 ? 1.2
+                : rune.Value is > 0x2E80 or (>= 0x2600 and <= 0x27BF) ? 1.2
                 : rune.Value is 0x2001 or 0x2003 ? 1
                 : System.Text.Rune.IsUpper(rune) ? 0.75 : 0.6;
         }
@@ -89,7 +90,7 @@ internal sealed class DiagramPlaces
         return width * size * (isBold ? 1.05 : 1);
     }
 
-    /// <summary>The middle of the first part: it may stand anywhere along the edge it begins at. A drawing without parts begins at its corner.</summary>
+    /// <summary>The middle of the first part, or of a git graph's first branch: it may stand anywhere along the edge it begins at. A drawing without parts begins at its corner.</summary>
     public static DiagramPoint StartOf(IReadOnlyList<PlacedShape> shapes)
     {
         var first = shapes.Select(PartOf).FirstOrDefault(p => p is not null);
@@ -101,7 +102,7 @@ internal sealed class DiagramPlaces
         var all = shapes.Where(s => PartOf(s) == first).Select(s => BoundsOf(s.Shape)).ToList();
         return new((all.Min(b => b.Left) + all.Max(b => b.Right)) / 2, (all.Min(b => b.Top) + all.Max(b => b.Bottom)) / 2);
 
-        static XElement? PartOf(PlacedShape shape) => shape.From.AncestorsAndSelf().FirstOrDefault(e => _parts.Any(p => Is(e, p)));
+        static XElement? PartOf(PlacedShape shape) => shape.From.AncestorsAndSelf().FirstOrDefault(e => _starts.Any(p => Is(e, p)));
     }
 
     /// <summary>The space a shape takes.</summary>
@@ -145,7 +146,7 @@ internal sealed class DiagramPlaces
 
         var kind = _owners.First(o => Is(owner, o));
 
-        // The ring around the last commit is no thing of its own.
+        // What is drawn in the dot of a commit is no thing of its own.
         var boxes = shapes.Where(s => s.From.Name.LocalName is not ("line" or "polyline") && (kind != "commit" || s.Shape is not DiagramOutline { Fill: null })).Select(s => (s.From, Box: Box.Of(s.Shape))).ToList();
 
         // A message's number is no word of it.
@@ -468,17 +469,20 @@ internal sealed class DiagramPlaces
 
     private static bool IsNote(string step) => step.StartsWith("note ", StringComparison.Ordinal);
 
-    // A git graph's branch is a row, and its commits go to the right.
+    // A git graph's branch is a line from its name on, and its commits go away from that. Without the names there is nothing to compare.
     private void Lanes()
     {
+        var names = _items.Where(i => i.Kind == "gitgraph-branch").ToList();
         var last = double.MinValue;
-        foreach (var commit in _items.Where(i => i.Kind == "commit" && i.Words.Length == 0).GroupBy(i => i.Owner).OrderBy(c => int.Parse(Data(c.Key, "index") ?? "0", CultureInfo.InvariantCulture)))
+        foreach (var commit in _items.Where(i => names.Count > 0 && i.Kind == "commit" && i.Words.Length == 0).OrderBy(c => int.Parse(Data(c.Owner, "index") ?? "0", CultureInfo.InvariantCulture)))
         {
-            var box = commit.Select(c => c.Box).Aggregate(Box.With);
-            var branch = _items.Find(i => i.Kind == "gitgraph-branch" && Math.Abs(i.Box.Middle.Y - box.Middle.Y) <= Slack);
-            _facts.Add("on", Data(commit.Key, "index"), branch?.Words);
-            Refuse(box.Middle.X <= last);
-            last = box.Middle.X;
+            var (x, y) = commit.Box.Middle;
+            var beside = names.Find(n => Math.Abs(n.Box.Middle.Y - y) <= Slack);
+            var branch = beside ?? names.Find(n => Math.Abs(n.Box.Middle.X - x) <= Slack);
+            var (way, far) = branch is null ? (null, 0) : beside is not null ? (x > branch.Box.Right ? "right" : "left", x) : y > branch.Box.Bottom ? ("down", y) : ("up", -y);
+            _facts.Add("on", Data(commit.Owner, "index"), branch?.Words, way);
+            Refuse(far <= last);
+            last = far;
         }
     }
 

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Xml.Linq;
 using static DevOpsDeck.App.Shared.Design.Diagrams.DiagramElements;
 
@@ -11,11 +10,7 @@ namespace DevOpsDeck.App.Shared.Design.Diagrams;
 /// </summary>
 internal sealed class FlowDrawing(DiagramColours colours)
 {
-    private const double Corner = 8;
     private const string Plain = "#646464";
-
-    // One after the other for the groups of a chart.
-    private static readonly string[] _groupColours = ["#4e79a7", "#f28e2b", "#59a14f", "#b07aa1", "#76b7b2", "#e15759", "#edc948", "#9c755f"];
 
     private readonly XElement _groups = DiagramElements.Group();
     private readonly XElement _links = DiagramElements.Group();
@@ -25,7 +20,7 @@ internal sealed class FlowDrawing(DiagramColours colours)
 
     public void Group(string id, string heading, int number, double left, double top, double right, double bottom)
     {
-        var colour = _groupColours[number % _groupColours.Length];
+        var colour = Palette[number % Palette.Length];
         var (edge, strip, below) = (Mix(colour, 42, "--bg"), Mix(colour, 22, "--bg"), top + FlowAlong.Heading);
         var group = Element("g", ("class", "subgraph"), ("data-id", id), ("data-label", DiagramText.Written(heading)));
         var head = string.Create(CultureInfo.InvariantCulture, $"M{left:0.##},{below:0.##} L{left:0.##},{top + 12:0.##} Q{left:0.##},{top:0.##} {left + 12:0.##},{top:0.##} L{right - 12:0.##},{top:0.##} Q{right:0.##},{top:0.##} {right:0.##},{top + 12:0.##} L{right:0.##},{below:0.##} Z");
@@ -146,22 +141,5 @@ internal sealed class FlowDrawing(DiagramColours colours)
             var round = $"A{Number(size.Width / 2d)},{Number(FlowShapes.CylinderCap)} 0 0";
             return $"M{Number(left)},{Number(upper)} L{Number(left)},{Number(lower)} {round} 0 {Number(right)},{Number(lower)} L{Number(right)},{Number(upper)} {round} 0 {Number(left)},{Number(upper)} Z";
         }
-    }
-
-    private static string Way(IReadOnlyList<DiagramPoint> points)
-    {
-        var way = new StringBuilder($"M{At(points[0])}");
-        for (var i = 1; i < points.Count - 1; i++)
-        {
-            var (before, corner, after) = (points[i - 1], points[i], points[i + 1]);
-            var round = Math.Min(Corner, Math.Min(Far(before, corner), Far(corner, after)) / 2);
-            way.Append(CultureInfo.InvariantCulture, $" L{At(Toward(corner, before, round))} Q{At(corner)} {At(Toward(corner, after, round))}");
-        }
-
-        return way.Append(CultureInfo.InvariantCulture, $" L{At(points[^1])}").ToString();
-
-        static string At(DiagramPoint point) => $"{Number(point.X)},{Number(point.Y)}";
-        static double Far(DiagramPoint a, DiagramPoint b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
-        static DiagramPoint Toward(DiagramPoint from, DiagramPoint to, double by) => Far(from, to) is > 0 and var far ? new(from.X + ((to.X - from.X) * by / far), from.Y + ((to.Y - from.Y) * by / far)) : from;
     }
 }

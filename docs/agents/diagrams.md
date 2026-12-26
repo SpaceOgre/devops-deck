@@ -12,8 +12,8 @@ without a UI (steps 1 to 5, `DiagramZoom`, `DiagramNames`) is in [Core](core.md)
 
 1. `DiagramSource.Read` reads every line against the statements of its kind (`DiagramStatements`). A line that is not on that
    list, or is too much, ends it there: **the drawing library never gets a text that was not understood**.
-2. `Mermaider` (MIT, C#, no script and no browser) places the parts and writes SVG. A [sequence](#sequences) and a
-   [flowchart](#flowcharts) the app places itself, in the same SVG, so all that follows is the same for it.
+2. `Mermaider` (MIT, C#, no script and no browser) places the parts and writes SVG. A [sequence](#sequences), a
+   [flowchart](#flowcharts) and a [git graph](#git-graphs) the app places itself, in the same SVG, so all that follows is the same for it.
 3. `DiagramSvg` reads that SVG against a strict list of elements, attributes, classes and markers. Anything else ends it. DOCTYPE,
    entities and addresses are refused; nothing in it is run, followed or asked for.
 4. `DiagramFacts` compares what the text says with what is drawn, and both must be equal ([below](#nothing-is-lost)).
@@ -70,7 +70,7 @@ what the text says (`DiagramSaid.Places`):
 - which group each part, class, task and period is in, and what is written at its head; which part a note is tied to;
 - a sequence from the top: each message, note, and start, part and end of a block after the one before. That holds for order, for
   what a block holds, and for blocks in blocks. Heads, bars and the ends of messages are at the line of the one they are about;
-- a git graph's commits on their branch, from left to right; a timeline's events below their period; a Gantt chart's tasks at their days, and each date of its axis at its own (`DayScale`).
+- a git graph's commits on their branch, going away from its name; a timeline's events below their period; a Gantt chart's tasks at their days, and each date of its axis at its own (`DayScale`).
 
 How wide words are is reckoned from Inter's own widths (`DiagramPlaces.WidthOf`), as a typeface can be asked only on the UI thread:
 a space that keeps words together is as wide as another, other spaces of Unicode are reckoned wide; no line is broken at them. Another typeface for the app needs another table, and `WikiDiagramWindowTests` compares it with the real widths.
@@ -84,7 +84,7 @@ where neither has a place to compare (a journey's faces and their line, the mark
 
 `DiagramRepairs` puts right what is only a size, a date or room for a word:
 
-- the frame around a line's words and a tag, and the box of a note, which the library makes as high as one line;
+- the frame around a line's words, and the box of a note, which the library makes as high as one line;
 - a legend beside a long title, the words "Done" and "Active" in it for a critical task that is also that, what "Planned" and "Active" look like in a Gantt chart (the colours its bars have), how much a slice is after its name, and a Gantt chart's days after its longest name, its frame after the name of a last milestone;
 - the days of a Gantt axis as `axisFormat` asks (`GanttAxis`: English names, %W from Monday, %U from Sunday, %V by ISO 8601, as
   Mermaid). Words that would reach those before them are left out;
@@ -93,7 +93,7 @@ where neither has a place to compare (a journey's faces and their line, the mark
   be a hair before its day: `Rounded` allows for that;
 - one of two nearly equal colours for the people of a journey.
 
-`DiagramSvg` makes the picture larger for words outside it. Nothing else is moved: what the library places wrong shows as text, or the app places the kind itself, as it does sequences and flowcharts.
+`DiagramSvg` makes the picture larger for words outside it. Nothing else is moved: what the library places wrong shows as text, or the app places the kind itself, as it does sequences, flowcharts and git graphs.
 
 ## Sequences
 
@@ -158,6 +158,35 @@ groups in each other, and a group and a part of one name are refused, also for `
 
 A **state diagram** has groups and links too, but starts, ends, forks and notes as well. The library still places it, so what it puts on each other there still shows as text.
 
+## Git graphs
+
+The library knew no cherry-pick and put long names and tags on each other, so the app places **all** git graphs itself.
+`SaidCommits` reads the text into a `GitGraph` (branches in their order, commits with their lines), and `GitLayout` draws that. There is
+nothing to search for: **each commit has a column of its own**, in the order of the text, and each branch a lane. Worked out as if it
+went to the right, and turned at the end:
+
+- A column is as wide as the widest words of its commit (`GitSizes`), so no words meet. To the right, tags are above the dot and the name
+  below; down and up, both are to the right of it. Words are always level.
+- A line between lanes crosses them only between two columns, where no words are, at a place of its own. A new branch turns off right after
+  the commit it starts at, a merge comes in right before its own.
+- A line that would run over later commits of its lane (a cherry-pick of an old one) goes on a track of its own between two lanes.
+- A line has the colour of the branch it comes from, or that it starts. A cherry-pick's is dashed: it is no part of the history.
+  Branches past the eighth have the colours again, as the lane says which it is.
+
+It is read as `gitGraph.langium` and `gitGraphAst.ts` of Mermaid 11.4.0 read it, and what they refuse shows as text with the reason
+(`DiagramSaid.Refusal`): no space before a colon, a direction only with one after it, a name in no quotes only of ASCII and not beginning with
+`title`. A type given to a merge takes the place of its double dot. Where the app does otherwise:
+
+- Mermaid makes up a name for a commit without one. Here it has its message, or nothing.
+- A second commit of one name (Mermaid lets it take the place of the first, as its own parent) and a merge that brings nothing new (a line
+  that cannot be seen) show as text.
+- `GitSettings` follows `mainBranchName`, `mainBranchOrder`, `showBranches` and `showCommitLabel` in an `%%{init}%%` line before the first
+  statement; in front matter they show as text.
+
+As for flowcharts, `DiagramFacts` sees no mistake of `SaidCommits`: `GitReadingTests` has each form with what it means **by hand**, and a new
+one gets its cases there. `GitLayoutTests` measures the drawing by itself (`GitMeasure`): hard cases by name in all three directions, and
+300 made from fixed seeds (`RandomGitGraphs`), compared with the list their writer kept. A failure names its seed.
+
 ## What is drawn
 
 These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always with the reason.
@@ -173,16 +202,15 @@ These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always wit
 | Pie | all | a slice of 0, two of one name |
 | User journey | all | a score outside 1 to 5, more than eight people (there are eight colours) |
 | Requirement | all | a field it does not know |
-| Git graph | also tags | a commit's message, two tags, `cherry-pick`, long names or tags beside each other |
+| Git graph | all: messages, many tags, types, `order`, `merge`, `cherry-pick` with `parent`, `LR`, `TB`, `BT` | what Mermaid refuses, a name used twice, a merge that brings nothing new, HTML or a backslash in a name |
 | Timeline | all | `<br>`, a colon without a space after it |
 
 Any other kind (`mindmap`, `C4Context`, ...) and settings in front matter or `%%{init}%%` that change what is shown: as text.
 
 **Drawn, but not as the text asks, and said below the drawing** (`DiagramSource._notFollowed`): its own colours (`style`, `classDef`, `rect`,
-`box`, a theme, other settings of its look), a direction inside a group, a git graph's direction and branch order, a Gantt chart's `tickInterval`,
+`box`, a theme, other settings of its look), a direction inside a group, a git graph's `rotateCommitLabel` and `parallelCommits` and the message of a commit that has a name too, a Gantt chart's `tickInterval`,
 `weekday` and an `axisFormat` with a letter not in `GanttAxis.Specifiers` (hours, `%-d`), the
-comments on an entity's columns. A git graph's commits without a name get a number, which can be the same as a name in the text:
-that is said when one of its names is a number. Not said: bold inside a line. A title in front matter is read as YAML writes
+comments on an entity's columns. Not said: bold inside a line. A title in front matter is read as YAML writes
 one value on one line; another form shows as text.
 `click` and `link` lines do nothing. A line into a group may go behind its heading.
 
@@ -249,10 +277,10 @@ Its views are its own: `Controls/DiagramView`, a stand-in with the desktop's nam
 
 ## Fixtures
 
-`tools/fixtures/diagrams.py` has one of each kind, three flowcharts, and five that are shown as text; `make_wiki.py` writes them as the pages "Diagrams"
+`tools/fixtures/diagrams.py` has one of each kind, three flowcharts, two git graphs, and five that are shown as text; `make_wiki.py` writes them as the pages "Diagrams"
 and "Shown as text" (`--view wiki --action "open-page:/Diagrams"`).
 
 **Not compared with Azure DevOps**: its own drawing places parts otherwise, and which version of Mermaid it uses is not known here.
 
 What must change together: a kind or form: `DiagramStatements`, its `DiagramSaid`, `diagrams.py`, the table above, `DiagramStatementsTests`, `DiagramFactsTests`, `DiagramPlacesTests`,
-and for a sequence `SequenceLayoutTests`, for a flowchart `FlowLayoutTests` and `FlowReadingTests`, each with its generator. What the desktop's `DiagramView` gives `MarkdownView.Diagrams.cs`: the phone's too.
+and for a sequence `SequenceLayoutTests`, for a flowchart `FlowLayoutTests` and `FlowReadingTests`, for a git graph `GitLayoutTests` and `GitReadingTests`, each with its generator. What the desktop's `DiagramView` gives `MarkdownView.Diagrams.cs`: the phone's too.
