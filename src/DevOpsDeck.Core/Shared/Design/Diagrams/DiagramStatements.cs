@@ -74,7 +74,7 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
         new("Pie chart", DiagramTypes.Pie, PieHeader(), Pie(), () => new SaidSlices()),
         new("User journey", DiagramTypes.Journey, JourneyHeader(), Journey(), () => new SaidJourney()) { Semicolon = Semicolon.IsRefused },
         new("Requirement diagram", DiagramTypes.Requirement, RequirementHeader(), Requirement(), () => new SaidRequirements()) { Left = PlainLeft(), Member = RequirementMember(), Most = (60, 15) },
-        new("Git graph", DiagramTypes.GitGraph, GitHeader(), Git(), () => new SaidCommits()),
+        new("Git graph", DiagramTypes.GitGraph, GitHeader(), Git(), () => new SaidCommits()) { TitleIsLost = true },
         new("Timeline", DiagramTypes.Timeline, TimelineHeader(), Timeline(), () => new SaidPeriods()),
     ];
 
@@ -224,13 +224,26 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
     [GeneratedRegex(@"^(?:(?<close>\})|(?<field>id|text|risk|verifymethod|type|docref)\s*:\s*(?:""(?<t>[^""]*)""|(?<t>[^""]+)))$", Options | RegexOptions.IgnoreCase, Timeout)]
     private static partial Regex RequirementMember();
 
-    // --- Git graph. A cherry-pick would look like any commit.
-    private const string GitTold = @"\s+(?:id\s*:\s*""(?<id>[^""]+)""|tag\s*:\s*""(?<tag>[^""]+)""|type\s*:\s*(?<type>NORMAL|HIGHLIGHT|REVERSE))";
+    // --- Git graph, as gitGraph.langium of Mermaid 11.4.0 has it: no space before a colon, a name without quotes only of ASCII and
+    // none that starts with "title", which is read first. A remark may follow on the line.
+    private const string GitKeyword = "(?:gitGraph|LR|TB|BT|commit|branch|merge|checkout|switch|cherry-pick|NORMAL|REVERSE|HIGHLIGHT)";
+    private const string GitWord = @"(?!title|(?:" + GitKeyword + @"|[0-9]+)(?![\w./-]))[A-Za-z0-9_](?:[A-Za-z0-9_./-]*[A-Za-z0-9_-])?(?![\w./-])";
+    private const string GitType = @"type:\s*(?<type>NORMAL|REVERSE|HIGHLIGHT)(?![\w./-])";
+    private const string GitId = @"id:\s*(?:""(?<id>[^""]*)""|'(?<id>[^']*)')";
+    private const string GitTag = @"tag:\s*(?:""(?<tag>[^""]*)""|'(?<tag>[^']*)')";
+    private const string GitMessage = @"(?:msg:\s*)?(?:""(?<message>[^""]*)""|'(?<message>[^']*)')";
+    private const string GitParent = @"parent:\s*(?:""(?<parent>[^""]*)""|'(?<parent>[^']*)')";
+    private const string GitEnd = @"(?![\w./-])";
 
-    [GeneratedRegex(@"^gitGraph(?:\s+(?:LR|(?<right>TB|BT)))?\s*:?$", Options, Timeout)]
+    [GeneratedRegex(@"^gitGraph(?:\s*:|\s+(?<way>LR|TB|BT)\s*:|(?<unread>[\s:].*))?(?:\s*%%(?!\{).*)?$", Options, Timeout)]
     private static partial Regex GitHeader();
 
-    [GeneratedRegex(@"^(?:(?<commit>commit)(?:" + GitTold + @")*|branch\s+""?(?<branch>[^\s""]+)""?(?<order>\s+order\s*:\s*\d+)?|(?:checkout|switch)\s+""?(?<to>[^\s""]+)""?|merge\s+""?(?<merge>[^\s""]+)""?(?:" + GitTold + ")*)$", Options, Timeout)]
+    [GeneratedRegex(@"^(?:(?<commit>commit)" + GitEnd + @"(?:\s*(?:" + GitId + "|" + GitMessage + "|" + GitTag + "|" + GitType + @"))*"
+        + @"|branch(?:\s+(?<branch>" + GitWord + @")|\s*(?:""(?<branch>[^""]+)""|'(?<branch>[^']+)'))(?:\s*order:\s*(?<order>[0-9]{1,9}))?"
+        + @"|(?:checkout|switch)(?:\s+(?<to>" + GitWord + @")|\s*(?:""(?<to>[^""]+)""|'(?<to>[^']+)'))"
+        + @"|merge(?:\s+(?<merge>" + GitWord + @")|\s*(?:""(?<merge>[^""]+)""|'(?<merge>[^']+)'))(?:\s*(?:" + GitId + "|" + GitTag + "|" + GitType + @"))*"
+        + @"|(?<pick>cherry-pick)" + GitEnd + @"(?:\s*(?:" + GitId + "|" + GitTag + "|" + GitParent + @"))*"
+        + @"|title(?:\s*:.*|\s.*%%.*))\s*(?:%%(?!\{).*)?$", Options, Timeout)]
     private static partial Regex Git();
 
     // --- Timeline. Mermaid wants a space after the colon, so "10:30" is no event at 10.

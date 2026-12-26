@@ -16,14 +16,20 @@ internal abstract class DiagramSaid
     /// <summary>What <see cref="DiagramPlaces"/> must find in the drawing.</summary>
     public DiagramFacts Places { get; } = new();
 
-    /// <summary>What of the text is not drawn as it asks, by its name in <see cref="DiagramSource"/>, or null.</summary>
-    public virtual string? NotFollowed => null;
+    /// <summary>What of the text is not drawn as it asks, by its names in <see cref="DiagramSource"/>.</summary>
+    public virtual IEnumerable<string> NotFollowed => [];
+
+    /// <summary>What is wrong with the last statement that was not taken, after "Line 3 has", or null when it is only unknown.</summary>
+    public string? Refusal { get; private set; }
 
     /// <summary>How the text asks for the days of an axis, or null when it does not, or not in a way the app follows.</summary>
     public virtual string? AxisFormat => null;
 
     /// <summary>Takes one statement; false for one that cannot stand here, or that Mermaid reads in a way the app does not draw.</summary>
     public abstract bool Takes(Match statement);
+
+    /// <summary>Takes a line of settings that say what is drawn, and not only how it looks; false when the app does not have them.</summary>
+    public virtual bool TakesSettings(string line) => false;
 
     /// <summary>The header: a pie chart may have its title there. Later ones take its place.</summary>
     public virtual void TakeHeader(Match line) => _title = line.Groups["title"] is { Success: true } title ? DiagramText.Said(title.Value) : _title;
@@ -51,6 +57,13 @@ internal abstract class DiagramSaid
         {
             Facts.Add("diagram-title", _title);
         }
+    }
+
+    /// <summary>Notes why a statement is not taken.</summary>
+    protected bool Refuse(string why)
+    {
+        Refusal = why;
+        return false;
     }
 
     /// <summary>The words of the group's first capture, or null.</summary>

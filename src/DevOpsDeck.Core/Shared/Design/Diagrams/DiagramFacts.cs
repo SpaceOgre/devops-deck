@@ -44,7 +44,7 @@ internal sealed class DiagramFacts
         ("journey-task", ["index", "score", "section"], Words.Joined),
         ("actor-dot", [], Words.Joined),
         ("diagram-title", [], Words.Joined),
-        ("commit", ["index", "branch", "type", "merge"], Words.Each),
+        ("commit", ["index", "branch", "type"], Words.Each),
         ("gitgraph-branch", [], Words.Joined),
         ("gitgraph-link", ["from", "to", "kind"], Words.None),
         ("timeline-period", ["index"], Words.Joined),

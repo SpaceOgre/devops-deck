@@ -27,9 +27,9 @@ in `App.axaml` as XAML, which keeps it AOT clean; including it from code gives I
 
 - **HTML**: `.DisableHtml()` parses every tag as literal text, so `<script>`, `<img>`, `<a>` or `<div>` show as
   written and nothing is run or loaded. The exceptions are `<details>` and a short fixed list of inline tags (both
-  below), read by our own parsers, never as HTML: no attribute is ever honoured. MarkView's default pipeline (`UseGitHubExtensions`) would render a subset of
-  HTML tags; it is not used. HTML comments (`<!-- -->`) are removed outside code, as Azure DevOps hides them (PR
-  templates use them for instructions).
+  below), read by our own parsers, never as HTML: the one attribute that changes what is seen is a `span`'s colour.
+  MarkView's default pipeline (`UseGitHubExtensions`) would render a subset of HTML tags; it is not used. HTML comments
+  (`<!-- -->`) are removed outside code, as Azure DevOps hides them (PR templates use them for instructions).
 - **Work item HTML** (`Markdown/HtmlMarkdown.cs`, `HtmlMarkdownTests`): a work item's HTML field is translated into
   Markdown and then shown like any Markdown, so it is never rendered as HTML and nothing in it runs or loads except
   images under the image rule. Our own tolerant parser (no HTML engine): comments, doctype, CDATA and processing
@@ -57,28 +57,25 @@ in `App.axaml` as XAML, which keeps it AOT clean; including it from code gives I
   blocks between them in a `DetailsSection`. A summary right after the opening tag is its label. Exact, unescaped
   `<code>…</code>` pairs (case-insensitive, without attributes) use the inline-code style. The parser finds these pairs
   before decoding entities. It decodes the text once, including inside code spans, and displays it literally.
-  A section without a label is called "Details", as browsers and Azure DevOps show it. Unpaired details tags stay
-  literal. `DetailsSectionRenderer` draws a section as `MarkdownDetails` (a ghost button
-  row with `Icon.ChevronRight`, turned down when open, and the summary; the focus ring; Enter, Space or a click toggle
-  it) above its blocks, indented `Inset.Nested`; closed unless `open` is written. The row and the body are siblings in
-  one panel (`MarkdownDetails.Section`), because MarkView finds selectable text only through panels: the body selects
-  and copies with the rest of the text, the row as its summary. Opened or closed sections keep their state while the
-  same text is shown (a re-render for mentions), keyed by where they start. Why this and not MarkView's own: MarkView
-  renders `<details>` only from its HTML support, which `UseGitHubExtensions` brings and `DisableHtml` removes, and its
-  details renderer is internal; a block parser of our own keeps every other tag literal and the HTML rule intact.
-- **Inline tags** (`Markdown/InlineHtmlTags.cs`, `InlineHtmlTagsExtension`): exactly these, with no attribute and tag
-  names in any case, outside code: `<code>…</code>` and `<kbd>…</kbd>` are inline code (what is between is text, as in a
-  backtick span: no Markdown, mentions or path breaks; entities decoded, `&lt;T&gt;` shows `<T>`; line breaks become
-  spaces; up to the first closing tag of the same name in the paragraph, so it may span lines); `<b>`/`<strong>` bold,
-  `<i>`/`<em>` italic and `<s>`/`<del>`/`<strike>` strikethrough, paired after parsing within one run of inlines and
-  properly nested (what is between is Markdown); `<br>`, `<br/>` and `<br />` a line break. They become Markdig's own
-  `CodeInline`, `EmphasisInline` and `LineBreakInline`, so MarkView draws and copies them as it does backticks, `**`,
-  `*`, `~~` and a line break (a copy is the text, not the tags). A tag with any attribute (`<b class="x">`), a space
-  inside (`<b >`), without its pair, mis-nested (`<b><i>x</b></i>`: all four stay text), across Markdown emphasis
-  (`<b>**x</b>**`) or not on the list (`<u>`, `<span>`, `<a>`, `<img>`, `<script>`, `<pre>`) shows as written. Why:
-  bot comments (package update notes) write `<code>name</code>`, which Azure DevOps shows as code; a list of inert
-  formatting tags with no attributes can load or run nothing. `<pre>` blocks are not read: a block parser would have
-  to decide what an unclosed `<pre>` does to the lines after it, and fenced code covers the need; `<pre>` stays text.
+  A section without a label is called "Details". Unpaired details tags stay literal. `DetailsSectionRenderer` draws a
+  section as `MarkdownDetails` (a ghost button row with `Icon.ChevronRight`; Enter, Space or a click toggle it) above its
+  blocks, indented `Inset.Nested`; closed unless `open` is written. The row and the body are siblings in one panel
+  (`MarkdownDetails.Section`), because MarkView finds selectable text only through panels. Sections keep their state
+  while the same text is shown, keyed by where they start. Why not MarkView's own: it renders `<details>` only from its
+  HTML support, which `DisableHtml` removes, and its details renderer is internal.
+- **Inline tags** (`Markdown/InlineHtmlTags.cs`, `InlineHtmlTagsExtension`): exactly these, any case, outside code.
+  `<code>` and `<kbd>` pairs are inline code (text, entities decoded, line breaks as spaces). `<b>`/`<strong>`,
+  `<i>`/`<em>` and `<s>`/`<del>`/`<strike>` pairs are bold, italic and strikethrough, paired within one run of inlines
+  and properly nested. `<br>`, `<br/>`, `<br />` are a line break, made after the tables, which end a row at every line
+  break. `<p>…</p>` is a paragraph: an empty line beside the text around it, a single break in a table cell; a lone
+  `align` is ignored. `<span style="…">` is read with `style` as its only attribute, quoted, and of it only `color`, a
+  plain colour (`CssColour`); a style without one shows the words, unless it holds `url(`, `var(` or `expression`.
+  Anything else (`<b class="x">`, `<b >`, a span without a style, `color:transparent`, no pair, mis-nested, across
+  Markdown emphasis or table cells, over 200 characters, `<u>`, `<a>`, `<img>`, `<pre>`) shows as written; a refused
+  `span` or `p` still takes its own closing tag. Nothing loads or runs, and no link comes from a tag. MarkView draws and
+  copies them as the Markdown they stand for (`ColourSpanInline` is a colour).
+- **A span's colour** is drawn by `IconColour.Readable` at 4.5:1 against every one of `Contrast.TextSurfaces`, the hue
+  kept, and recoloured in place on a theme change.
 - **Mentions**: `#123` (a work item) and `!123` (a pull request) become `MentionInline`s (`Markdown/Mentions.cs`) when
   the mark follows the start, whitespace or punctuation other than `&` and `_` (not `abc#123`, not `&#123;`), and is
   followed by 1 to 9 digits (an id above 0: the shared rule, `ItemAddresses.IdOf`, so `#0` stays text) and then no letter, digit or `_` (not `#123abc`, `#fff` or a `#heading`), outside code and
@@ -196,20 +193,16 @@ in `App.axaml` as XAML, which keeps it AOT clean; including it from code gives I
     images.
 - **Fallback**: if rendering throws, the control shows the description as plain selectable text with a muted note
   (`MarkdownView.FallbackNote`).
-- **Long descriptions**: MarkView virtualises blocks and renders them lazily, inside the detail pane's scroll viewer;
-  a description of about 10,000 lines (470 KB) opened in 2 to 3 s with the longest UI pause under 1.6 s, and one of
-  3,200 lines in under 2 s, against a 3.5 s freeze for 3,200 lines with virtualisation off. With line breaks, details,
-  mentions and path breaks: a 3,000-line description (72 KB: tables, long paths, a `<details>` section and a `#mention`
-  per 25 lines) is selected in 90 to 130 ms against 65 to 80 ms before (`--timing-probe`, published app, 3 runs each),
-  and the longest UI pause during a refresh stays as before (about 40 ms the first, under 20 ms after), once the mention
-  ids are parsed off the UI thread. Screenshots turn both off (`MarkdownView.BuildsEverything`) so a full-height image has every
-  block and image; `Screenshot` waits for the image loads (`MarkdownImageLoads`).
+- **Long descriptions**: MarkView virtualises blocks and renders them lazily, inside the detail pane's scroll viewer:
+  about 10,000 lines open in 2 to 3 s, against a 3.5 s freeze for 3,200 lines without it (`--timing-probe`, published
+  app). Mention ids are parsed off the UI thread. Screenshots turn both off (`MarkdownView.BuildsEverything`) so a
+  full-height image has every block and image; `Screenshot` waits for the image loads (`MarkdownImageLoads`).
 
 What must change together: a new element or extension needs `MarkdownText.Pipeline` (never `UseGitHubExtensions` or
 anything that renders HTML), the theme's keys in both themes, the gallery's `MarkdownSample`, !4809's description in
 `fixtures/default` and `MarkdownTextTests` or `MarkdownExtensionsTests`. Details: `DetailsSections.cs`,
 `DetailsSectionRenderer`, `MarkdownDetails` and its theme, and the tests. Inline tags: `InlineHtmlTags.cs` (the list,
-`TryReadTag`, the pairing), `InlineHtmlTagsTests`, the inline tag test in `MarkdownViewTests`, the line in !4809's
+`TryReadTag`, the pairing), `CssColour`, `ColourSpanRenderer`, `MentionLine`, `InlineHtmlTagsTests`, `LineBreaksAndSpansTests`, the inline tag test in `MarkdownViewTests`, the line in !4809's
 description and in !4821's pending thread, and the gallery's `MarkdownSample`. Mentions: `Mentions.cs` (rule, `IMarkdownMentions`,
 `MarkdownMention`, `MarkdownPerson`, `PersonMentionParser`), `MentionRenderer` and `PersonMentionRenderer`,
 `MentionChip` and `PersonMention` and their themes, `MarkdownView` (`Mentions`, `MentionCommand`), the person tests in

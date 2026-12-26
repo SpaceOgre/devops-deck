@@ -18,6 +18,7 @@ public sealed class MentionLineTests
     [Arguments(@"Moved to #4199\)\. The rest", ").", "Moved to | The rest")]
     [Arguments("Moved to #4199 and more", "", "Moved to | and more")]
     [Arguments("Moved to #4199 (and more)", "", "Moved to | (and more)")]
+    [Arguments("<span style=\"color:red\">#4199</span>, the rest", ",", " the rest")]
     public async Task The_marks_after_a_link_are_drawn_with_it_and_not_again(string text, string after, string others)
     {
         var (mentions, words) = Read(text, _ => true);

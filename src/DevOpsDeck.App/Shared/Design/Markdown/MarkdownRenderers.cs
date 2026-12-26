@@ -18,6 +18,9 @@ internal interface IMarkdownRenderHost
 
     ICommand? MentionBrowserCommand { get; }
 
+    /// <summary>A brush for text a person coloured: readable on the theme's surfaces, and following the theme.</summary>
+    IBrush TextBrush(HexColour colour);
+
     /// <summary>Whether the section starting at <paramref name="start"/> is open: as the user left it, else as written.</summary>
     bool IsDetailsOpen(int start, bool startsOpen);
 
@@ -28,8 +31,8 @@ internal interface IMarkdownRenderHost
 /// <summary>
 /// Our renderers for the blocks and inlines MarkView does not know: <see cref="DetailsSection"/> as a
 /// <see cref="MarkdownDetails"/>, <see cref="MentionInline"/> as a <see cref="MentionChip"/> (or its text) and
-/// <see cref="PersonMentionInline"/> as a <see cref="PersonMention"/> and <see cref="EmojiTextInline"/> as a run in the
-/// colour emoji font (<c>Font.Emoji</c>).
+/// <see cref="PersonMentionInline"/> as a <see cref="PersonMention"/>, <see cref="EmojiTextInline"/> as a run in the
+/// colour emoji font (<c>Font.Emoji</c>) and <see cref="ColourSpanInline"/> as a span in its colour.
 /// </summary>
 internal sealed class MarkdownRenderersExtension(IMarkdownRenderHost host) : IMarkViewExtension
 {
@@ -40,6 +43,7 @@ internal sealed class MarkdownRenderersExtension(IMarkdownRenderHost host) : IMa
         renderer.ObjectRenderers.Add(new MentionRenderer(host));
         renderer.ObjectRenderers.Add(new PersonMentionRenderer(host));
         renderer.ObjectRenderers.Add(new EmojiTextRenderer());
+        renderer.ObjectRenderers.Add(new ColourSpanRenderer(host));
     }
 }
 
@@ -134,6 +138,19 @@ internal sealed class PersonMentionRenderer(IMarkdownRenderHost host) : Avalonia
         var chip = new PersonMention { Person = person, Id = obj.Id };
         MarkdownSelection.SetCopyText(chip, person?.Text ?? obj.Text);
         renderer.WriteInline(new InlineUIContainer(chip) { BaselineAlignment = BaselineAlignment.Center });
+    }
+}
+
+/// <summary>The words of a coloured <c>span</c>; of two nested ones the inner colour is seen.</summary>
+internal sealed class ColourSpanRenderer(IMarkdownRenderHost host) : AvaloniaObjectRenderer<ColourSpanInline>
+{
+    protected override void Write(AvaloniaRenderer renderer, ColourSpanInline obj)
+    {
+        var span = new Span { Foreground = host.TextBrush(obj.Colour) };
+        renderer.Push(span.Inlines);
+        renderer.WriteChildren(obj);
+        renderer.Pop();
+        renderer.WriteInline(span);
     }
 }
 

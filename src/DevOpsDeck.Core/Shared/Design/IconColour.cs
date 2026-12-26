@@ -3,7 +3,8 @@ namespace DevOpsDeck.App.Shared.Design;
 /// <summary>
 /// Makes a colour from data (a work item type's colour from Azure DevOps) readable as an outline icon on the theme's
 /// surfaces. A dot has a neutral ring that carries it on any surface; a 1.5 px outline has none, so its own colour must
-/// stand out: at least <see cref="Contrast.MinimumNonText"/> (3:1) against every surface it is drawn on.
+/// stand out: at least <see cref="Contrast.MinimumNonText"/> (3:1) against every surface it is drawn on. A text a
+/// person coloured (a Markdown <c>span</c>) asks for <see cref="Contrast.MinimumText"/> the same way.
 /// </summary>
 public static class IconColour
 {

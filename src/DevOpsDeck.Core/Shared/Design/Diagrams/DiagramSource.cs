@@ -14,16 +14,17 @@ internal sealed partial class DiagramSource
     private const int MaxLength = 20_000;
     private const int MaxLines = 400;
     private const int MaxLineLength = 1_000;
+    private const string NoSetting = "a setting the app does not have";
 
     // What the app does another way than the text asks, by the group that catches it.
     private static readonly (string Group, string Sentence)[] _notFollowed =
     [
         ("look", "Its own colours are not used."),
         ("axis", "The axis is not written the way the text asks for."),
-        ("order", "The branches are in the order they are made in."),
-        ("right", "It goes to the right."),
         ("comment", "The comments on its columns are left out."),
-        ("counted", "Commits without a name have a number."),
+        ("unsaid", "The message of a commit that has a name is left out."),
+        ("turned", "The names of commits are not turned."),
+        ("parallel", "Commits stand in the order of the text, not beside each other."),
         ("inner", "A direction inside a group is not followed."),
     ];
 
@@ -111,6 +112,9 @@ internal sealed partial class DiagramSource
         var parts = new Stack<bool>();
         var note = (List<string>?)null;
         var isDescription = false;
+
+        // Read once it is known of what kind they are.
+        var settings = new Queue<(int Line, string Text)>();
         var (lines, links) = (0, 0);
         for (var i = first; i < written.Length; i++)
         {
@@ -150,9 +154,16 @@ internal sealed partial class DiagramSource
 
             if (whole.StartsWith("%%{", StringComparison.Ordinal))
             {
-                if (!whole.EndsWith("}%%", StringComparison.Ordinal) || OwnSettings().IsMatch(whole))
+                if (!whole.EndsWith("}%%", StringComparison.Ordinal))
                 {
-                    throw Line(i, "a setting the app does not have");
+                    throw Line(i, NoSetting);
+                }
+
+                if (OwnSettings().IsMatch(whole))
+                {
+                    settings.Enqueue((i, whole));
+                    Settle(said, settings);
+                    continue;
                 }
 
                 hasLook = true;
@@ -182,9 +193,9 @@ internal sealed partial class DiagramSource
                     source = new DiagramSource(statements.Name, said) { Title = title };
                     var header = statements.Header.Match(line);
                     source._lacks.AddRange(statements.Lacks is { } always ? [always] : []);
-                    source.Lack(header.Groups["right"].Success ? "right" : null);
                     source.Lack(hasLook ? "look" : null);
                     said.TakeHeader(header);
+                    Settle(said, settings);
                     kept.Add(line);
                     continue;
                 }
@@ -214,7 +225,7 @@ internal sealed partial class DiagramSource
 
                 if (!statement.Success || !Follow(statement, parts) || !said!.Takes(statement))
                 {
-                    throw Line(i, "something the app does not draw");
+                    throw Line(i, said?.Refusal ?? "something the app does not draw");
                 }
 
                 source!.Lack(_notFollowed.FirstOrDefault(n => statement.Groups[n.Group].Success && (n.Group != "inner" || parts.Count > 0)).Group);
@@ -240,9 +251,24 @@ internal sealed partial class DiagramSource
         }
 
         said!.End();
-        source.Lack(said.NotFollowed);
+        foreach (var lack in said.NotFollowed)
+        {
+            source.Lack(lack);
+        }
+
         source.Text = kept.Text();
         return source;
+    }
+
+    private static void Settle(DiagramSaid? said, Queue<(int Line, string Text)> settings)
+    {
+        while (said is not null && settings.TryDequeue(out var setting))
+        {
+            if (!said.TakesSettings(setting.Text))
+            {
+                throw Line(setting.Line, NoSetting);
+            }
+        }
     }
 
     private void Lack(string? group)
@@ -320,7 +346,7 @@ internal sealed partial class DiagramSource
             }
             else if (OwnSettings().IsMatch(written[i]))
             {
-                throw Line(i, "a setting the app does not have");
+                throw Line(i, NoSetting);
             }
         }
 

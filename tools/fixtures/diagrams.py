@@ -164,14 +164,42 @@ KINDS = {
 """,
     "Git graph": """gitGraph
     commit id: "Start"
-    branch search
-    checkout search
     commit id: "Search page"
-    commit
+    commit id: "Fix a price"
+    branch release/1.0 order: 2
+    commit id: "Notes 1.0" tag: "v1.0.0"
     checkout main
-    commit id: "Fix" tag: "v1.0"
-    merge search
+    branch search order: 1
     commit
+    commit id: "Search by name"
+    checkout main
+    commit id: "Faster start"
+    merge search id: "Search"
+    branch release/1.1 order: 3
+    commit id: "Notes 1.1" tag: "v1.1.0"
+    checkout release/1.0
+    commit id: "Hotfix" type: HIGHLIGHT tag: "v1.0.1"
+    checkout release/1.1
+    cherry-pick id: "Hotfix" tag: "v1.1.1"
+    checkout main
+    cherry-pick id: "Hotfix"
+    commit id: "Next"
+""",
+    "Git graph, down": """gitGraph TB:
+    commit id: "Orders" tag: "v2.0.0"
+    branch develop
+    commit id: "New address form"
+    branch feature/export
+    commit id: "Export to a file" type: HIGHLIGHT
+    checkout develop
+    commit id: "Try a new library" type: REVERSE
+    merge feature/export
+    checkout main
+    commit id: "Fix a date" tag: "v2.0.1" tag: "latest"
+    checkout develop
+    cherry-pick id: "Fix a date"
+    checkout main
+    merge develop id: "All of it" tag: "v2.1.0"
 """,
     "Entity relationship diagram": """erDiagram
     CUSTOMER ||--o{ ORDER : places

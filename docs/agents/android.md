@@ -76,7 +76,7 @@ Measured on the fixtures. None in the background.
 | Settings | None | |
 | My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36. And [what waits and what failed](#what-my-work-has-of-them): 15, then 2 at each refresh | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | A whole list from My work | None | As My work |
-| Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages of the runs that are not known yet. The fixtures' 24 runs: 18. Mine, Everyone, a pipeline: none | As My work |
+| Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages not known yet. The fixtures' 24 runs: 18. Mine, Everyone, a pipeline: none. [Hidden](pipelines.md#on-the-phone): +1 daily | As My work |
 | A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, and 1 for the numbers of its tests once something of it has started, well or not. 1 more for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
 | An approval of mine | 7 or 8; **with a profile** then Deployments and what is new, up to 60. An answer: 22 before it is sent, and the page after it | As a pull request |
 | A step's log | 1; 3 when it is over 2 MB, and at most 6 when its last lines are much longer than its first. None again when finished | Opened, or pulled down |
@@ -127,7 +127,7 @@ Every rule and word is the desktop's, from Core ([Pipelines](pipelines.md), [Log
 [Deploy approvals](deploy-approvals.md)): how a run is grouped, what failed first, what stopped a stage, which failures are gone.
 
 - **`PipelinesPage`** has the runs of the last 7 days, Running and Finished, yours at first or everyone's. Whose and which pipeline
-  are chosen from what was read, without a request. When Azure DevOps cut the list the page says so.
+  are chosen from what was read, without a request. When Azure DevOps cut the list the page says so. A pipeline can be [hidden](pipelines.md#on-the-phone).
 - **`RunPage`** says on top what failed first and why, or what the run waits for. What runs is open from the start, everything
   else is closed until it is tapped; under a closed stage that failed stand its failed steps, which open their logs. A stage that has not started
   has a neutral mark (the desktop's is the clock), so that it does not look like one that waits for somebody. "With issues" keeps the desktop's
@@ -385,7 +385,7 @@ need no button (pull down).
   see. Of the sprints only the current ones, without their items' descriptions and people's sign-in names
   (`SprintItems.ToStore`). A pull request's row also has what stops it, and a work item's whether it is started; a list
   stored before had neither, reads all the same, and My work says nothing of it until it is read again. In `NoBackupFilesDir`.
-- **Of the runs** the same as of the lists: pipeline, number, branch, who, state and times, and which stage failed. Never a log, an error's text or a test.
+- **Of the runs** the same as of the lists: pipeline, number, branch, who, state and times, and which stage failed. Never a log, an error's text or a test. [Hidden pipelines](pipelines.md#on-the-phone) add their ids.
 - **The team profile, the deployments and the versions**: [what of them](android-team.md#scopes-and-storage).
 - **The repositories opened last** (at most 5, in the same place): id, name and the branch they were left on. No path, folder, file or README.
 - **Of the wiki** whether there is one, and [which was chosen](android-wiki.md#what-is-stored).
