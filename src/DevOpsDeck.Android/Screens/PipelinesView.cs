@@ -173,11 +173,14 @@ internal sealed class RunScopeSheetView : SheetView
 internal sealed class RunPipelineSheetView : SheetView
 {
     private readonly PipelinesPage _page;
+    // Hiding moves the rows, and so does the read after it: a second tap in the same place is not for the next pipeline.
+    private readonly MovedRows _moved;
 
     internal RunPipelineSheetView(Shell shell, PhoneSession session)
         : base(shell, "Pipelines")
     {
         _page = session.Pipelines;
+        _moved = new MovedRows(session.Time);
         _page.Changed += Draw;
         Draw();
         _ = _page.NameHiddenAsync();
@@ -189,8 +192,10 @@ internal sealed class RunPipelineSheetView : SheetView
 
     private void Draw()
     {
-        List<Control> rows = [All(), .. _page.Pipelines.Select(Shown)];
-        if (_page.HiddenPipelines is { Count: > 0 } hidden)
+        var (shown, hidden) = (_page.Pipelines, _page.HiddenPipelines);
+        _moved.Drawn([.. shown.Select(p => $"pipeline {p.Id}"), .. hidden.Select(p => $"hidden {p.Id}")]);
+        List<Control> rows = [All(), .. shown.Select(Shown)];
+        if (hidden.Count > 0)
         {
             rows.Add(Part("hidden", [], () => Ui.Section("Hidden")));
             rows.AddRange(hidden.Select(Hidden));
@@ -233,7 +238,7 @@ internal sealed class RunPipelineSheetView : SheetView
     });
 
     // The row and its eye are two controls beside each other, so that each has its own name and its own tap.
-    private static Grid WithEye(Control row, string icon, string name, Action tap)
+    private Grid WithEye(Control row, string icon, string name, Action tap)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         // As high as the eye's cell, so that the two lines meet.
@@ -244,7 +249,13 @@ internal sealed class RunPipelineSheetView : SheetView
         }
 
         grid.Children.Add(row);
-        var eye = Ui.Flat(Ui.Icon(icon, Sizes.BarIcon), tap, name);
+        var eye = Ui.Flat(Ui.Icon(icon, Sizes.BarIcon), () =>
+        {
+            if (_moved.AreStill)
+            {
+                tap();
+            }
+        }, name);
         eye.Width = eye.Height = Sizes.Touch;
         eye.Padding = default;
         eye.VerticalAlignment = VerticalAlignment.Center;

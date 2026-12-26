@@ -177,7 +177,7 @@ One that runs every few minutes would fill the 200 runs, so a pipeline can be hi
 
 - **Kept on this phone**, by id, per organisation and project (`PhoneSettings.HiddenPipelines`): not in the team profile, not shared with a computer, gone with Disconnect.
 - **With nothing hidden the list is asked as before**, and the project's pipelines are not read.
-- A hidden pipeline's runs go at once; the others are read after a rest (`PipelinesPage.HideRest`), so several taps are one request. One shown again stays in the sheet as "not read yet", and the page says that its runs are not read, until they are (`HidingNote`).
+- A hidden pipeline's runs go at once; the others are read after a rest (`PipelinesPage.HideRest`), so several taps are one request. For half a second after the sheet's rows move, a tap on an eye does nothing (`MovedRows`), so a double tap does not hide the next one. One shown again stays in the sheet as "not read yet", and the page says that its runs are not read, until they are (`HidingNote`).
 - A list, also a stored one, carries what it was read for (`StoredRuns`): read for another hide-list it is never shown as complete, and it is read again.
 - Names are of the pipelines read for the request, or, after a restart, read when the sheet opens.
 - Only this list is affected: My work, Deployments, Releases, approvals and a link to a run are not.
