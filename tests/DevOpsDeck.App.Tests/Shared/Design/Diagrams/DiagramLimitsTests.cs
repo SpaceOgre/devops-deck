@@ -57,6 +57,8 @@ public sealed class DiagramLimitsTests
     [Arguments("journey\n", "a, ", "!")]
     [Arguments("timeline\n", "a: ", ":")]
     [Arguments("gantt\n", "x : after a a ", "!")]
+    [Arguments("gitGraph\ncommit", " tag: 'a'", "!")]
+    [Arguments("gitGraph\nbranch ", "a-", "!")]
     public async Task A_line_made_to_be_slow_to_read_is_refused(string kind, string piece, string end) =>
         await Assert.That(() => DiagramSource.Read(kind + string.Concat(Enumerable.Repeat(piece, 900 / piece.Length)) + end)).Throws<DiagramNotDrawnException>();
 

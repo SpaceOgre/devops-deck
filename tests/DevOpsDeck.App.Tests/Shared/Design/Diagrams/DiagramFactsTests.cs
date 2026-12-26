@@ -25,7 +25,7 @@ public sealed partial class DiagramFactsTests
         ("pie title Fruit\n\"Apples\" : 60\n\"Pears\" : 40", "\"§\" : 20"),
         ("journey\ntitle Day\nsection Morning\nWake: 3: Me, You\nsection Evening\nSleep: 5: Me", "§ on: 4: Me"),
         ("requirementDiagram\nrequirement r {\nid: 1\ntext: some words\nrisk: high\nverifymethod: test\n}\nelement e {\ntype: sim\ndocref: x\n}\ne - satisfies -> r\nr <- traces - e", "element § {\ntype: sim\n}"),
-        ("gitGraph\ncommit id: \"a\" tag: \"v1\"\nbranch dev\ncommit type: REVERSE\ncheckout main\ncommit\nmerge dev id: \"m\"", "commit id: \"§\""),
+        ("gitGraph\ncommit id: \"a\" tag: \"v1\"\nbranch dev\ncommit type: REVERSE\ncheckout main\ncommit id: \"m0\"\nmerge dev id: \"m\"\ncheckout dev\ncherry-pick id: \"m\" parent: \"m0\"", "commit id: \"§\""),
         ("timeline\ntitle Years\nsection Old\n2023 : One : Two\nsection New\n2024 : Three", "§ one : some words"),
     ];
 
@@ -100,7 +100,7 @@ public sealed partial class DiagramFactsTests
     }
 
     [Test]
-    [Arguments("page-25.json", 14, true)]
+    [Arguments("page-25.json", 15, true)]
     [Arguments("page-26.json", 5, false)]
     public async Task The_fixtures_pages_show_what_they_are_for(string page, int count, bool isDrawn)
     {

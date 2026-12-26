@@ -15,8 +15,6 @@ public sealed class DiagramPlacesTests
 
     [Test]
     [Arguments("notes on states", "stateDiagram-v2\nA --> B\nA --> C\nnote left of C : about C\nnote right of B : about B")]
-    [Arguments("long names of commits", "gitGraph\ncommit id: \"a rather long name of a commit\"\ncommit id: \"another rather long name\"")]
-    [Arguments("long tags", "gitGraph\ncommit tag: \"a-rather-long-tag-for-1.0\"\ncommit tag: \"a-rather-long-tag-for-1.1\"")]
     [Arguments("a state in two groups", "stateDiagram-v2\nstate X {\na --> b\n}\nstate Y {\na --> c\n}")]
     [Arguments("nine people", "journey\nsection S\nOne: 3: A, B, C, D, E\nTwo: 3: F, G, H, I")]
     public async Task What_the_library_puts_in_a_wrong_place_shows_as_text(string what, string text)
@@ -109,7 +107,6 @@ public sealed class DiagramPlacesTests
     [Arguments("stateDiagram-v2\nstate One {\nA --> B\n}\nC : see", "C", 0)]
     [Arguments("classDiagram\nnamespace N {\nclass A\n}\nclass B", "A", 300)]
     [Arguments("journey\nsection One\nA: 3: Me\nsection Two\nB: 3: Me", "A", 400)]
-    [Arguments("gitGraph\ncommit\nbranch b\ncommit", "0", 300)]
     public async Task A_thing_moved_out_of_its_group_or_order_is_noticed(string text, string thing, int by)
     {
         var source = Diagrams.Read(text);
@@ -243,10 +240,7 @@ public sealed class DiagramPlacesTests
     [Test]
     [Arguments("gantt\naxisFormat %H:%M\nA :2026-01-05, 10d", "The line for today is not drawn. The axis is not written the way the text asks for.")]
     [Arguments("gantt\ntodayMarker off\ntickInterval 1week\nweekday monday\nA :2026-01-05, 10d", "The axis is not written the way the text asks for.")]
-    [Arguments("gitGraph TB:\ncommit\ncommit", "It goes to the right.")]
-    [Arguments("gitGraph\ncommit id: \"1\"\ncommit id: \"2\"\ncommit\ncommit", "Commits without a name have a number.")]
-    [Arguments("gitGraph\ncommit id: \"one\"\ncommit", null)]
-    [Arguments("gitGraph\ncommit\nbranch b order: 2\ncommit", "The branches are in the order they are made in.")]
+    [Arguments("gitGraph TB:\ncommit\nbranch b order: 2\ncommit", null)]
     [Arguments("stateDiagram-v2\nstate A {\ndirection LR\nb --> c\n}", "A direction inside a group is not followed.")]
     [Arguments("flowchart TD\nsubgraph A\ndirection LR\nb --> c\nend", "A direction inside a group is not followed.")]
     [Arguments("stateDiagram-v2\ndirection LR\nb --> c", null)]
