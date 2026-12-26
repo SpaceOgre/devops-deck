@@ -26,6 +26,7 @@ public sealed class StoredEnumTests : IDisposable
         (UnsureChangesJsonContext.Default, UnsureChangesJsonContext.Default.ListStoredChange),
         (RowsJsonContext.Default, RowsJsonContext.Default.IReadOnlyListPullRequestRow),
         (RowsJsonContext.Default, RowsJsonContext.Default.IReadOnlyListWorkItemRow),
+        (RunRowsJsonContext.Default, RunRowsJsonContext.Default.StoredRuns),
         (RunRowsJsonContext.Default, RunRowsJsonContext.Default.IReadOnlyListRunRow),
         (RunRowsJsonContext.Default, RunRowsJsonContext.Default.IReadOnlyListApprovalRow),
         (SprintsJsonContext.Default, SprintsJsonContext.Default.SprintItems),

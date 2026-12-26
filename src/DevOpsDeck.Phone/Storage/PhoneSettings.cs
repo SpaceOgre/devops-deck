@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.Phone.Connection;
 
 namespace DevOpsDeck.Phone.Storage;
@@ -38,6 +39,9 @@ public sealed record PhoneSettings
     /// or project.
     /// </summary>
     public bool ChangePullRequests { get; init; }
+
+    /// <summary>The pipelines hidden from the list of runs, per project, by the desktop's rules; null: none.</summary>
+    public IReadOnlyList<HiddenPipelines>? HiddenPipelines { get; init; }
 
     /// <summary>What a check and the writes showed of the stored token; null when nothing is known. Never the token.</summary>
     public TokenNotes? AboutToken { get; init; }
