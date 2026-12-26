@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.About;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Storage;
 #if FIXTURES
@@ -26,6 +27,12 @@ internal static class Host
         ? context.PackageManager!.GetPackageInfo(context.PackageName!, 0)!.VersionName ?? "?"
         : "?";
 
+    private static string? Commit => AboutVersion.Of(typeof(Host).Assembly).Commit;
+
+    private static string SystemName => $"Android {Android.OS.Build.VERSION.Release} (API {(int)Android.OS.Build.VERSION.SdkInt})";
+
+    private static string Device => $"{Android.OS.Build.Manufacturer} {Android.OS.Build.Model}";
+
     private static bool HasScreenLock() => Fingerprint.IsPossible(Android.App.Application.Context);
 
     // No backup takes this folder, whatever its rules say.
@@ -41,6 +48,9 @@ internal static class Host
         MakeSmaller = PhotoScaler.Run,
         Keys = _keys,
         Invented = (Invented.Connection, InventedAzureDevOps.Token),
+        Commit = Commit,
+        SystemName = SystemName,
+        Device = Device,
     });
 
     /// <summary>
@@ -63,6 +73,6 @@ internal static class Host
             notRead.Count == 0 ? "Every file could be read." : "Not readable: " + string.Join(", ", notRead));
     }
 #else
-    private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, TimeProvider.System, PhoneSession.Network, Version) { Moment = PhoneState.Now, HasScreenLock = HasScreenLock, MakeSmaller = PhotoScaler.Run, Keys = _keys });
+    private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, TimeProvider.System, PhoneSession.Network, Version) { Moment = PhoneState.Now, HasScreenLock = HasScreenLock, MakeSmaller = PhotoScaler.Run, Keys = _keys, Commit = Commit, SystemName = SystemName, Device = Device });
 #endif
 }

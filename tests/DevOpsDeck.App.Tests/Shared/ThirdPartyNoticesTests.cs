@@ -14,6 +14,12 @@ public class ThirdPartyNoticesTests
 {
     private const string Remedy = "Run `python tools/licences/make_notices.py` after a restore, and read what changed.";
 
+    private const string PhoneRemedy = "Run `python tools/licences/make_notices.py` after `dotnet restore src/DevOpsDeck.Android`, and read what changed.";
+
+    private static readonly string[] _phonePackageFiles = ["Directory.Packages.props", "src/DevOpsDeck.Android/Directory.Packages.props"];
+
+    private static readonly string[] _phoneProjects = ["Android", "Phone", "Core", "AzureDevOps"];
+
     private static readonly string _root = Path.GetFullPath(Path.Combine(AppSources.Folders()[0], "..", ".."));
 
     [Test]
@@ -35,6 +41,59 @@ public class ThirdPartyNoticesTests
             var start = notices.ReplaceLineEndings("\n").IndexOf($"\n## {title}\n", StringComparison.Ordinal);
             await Assert.That(start).IsGreaterThan(0).Because(title);
             await Assert.That(notices.ReplaceLineEndings("\n")[start..].IndexOf("\n~~~~text\n", StringComparison.Ordinal)).IsBetween(1, 400).Because(title);
+        }
+    }
+
+    /// <summary>
+    /// The phone's notices against the projects the APK is built from. The fast tests run without the Android workload, so
+    /// they cannot read what a restore of the Android project says: they see a package that is referenced and not listed,
+    /// or listed at another version, and not a change among the packages it brings along at the same version of its own.
+    /// </summary>
+    [Test]
+    public async Task Every_package_the_phone_app_references_is_in_its_notices_at_its_version()
+    {
+        var versions = _phonePackageFiles
+            .SelectMany(file => XDocument.Load(Path.Combine(_root, file)).Descendants("PackageVersion"))
+            .ToDictionary(p => (string)p.Attribute("Include")!, p => (string)p.Attribute("Version")!);
+        var listed = Listed("THIRD-PARTY-NOTICES-PHONE.md").ToList();
+        var referenced = _phoneProjects
+            .SelectMany(name => XDocument.Load(Path.Combine(_root, "src", $"DevOpsDeck.{name}", $"DevOpsDeck.{name}.csproj")).Descendants("PackageReference"))
+            .Select(p => (string)p.Attribute("Include")!)
+            .ToList();
+
+        await Assert.That(referenced).Contains("Avalonia.Android").And.Contains("Mermaider");
+        foreach (var name in referenced)
+        {
+            // The one that only brings another along ships nothing itself.
+            var shipped = name == "Microsoft.Data.Sqlite" ? "Microsoft.Data.Sqlite.Core" : name;
+            await Assert.That(listed).Contains($"{shipped} {versions[name]}").Because($"{name}: {PhoneRemedy}");
+        }
+    }
+
+    /// <summary>A package both apps ship has one version, so an upgrade that only the desktop's file knows of shows.</summary>
+    [Test]
+    public async Task The_two_notices_agree_on_the_versions_they_share()
+    {
+        var desktop = Listed("THIRD-PARTY-NOTICES.md").Select(p => p.Split(' ')).ToDictionary(p => p[0], p => p[1]);
+        var shared = Listed("THIRD-PARTY-NOTICES-PHONE.md").Select(p => p.Split(' ')).Where(p => desktop.ContainsKey(p[0])).ToList();
+
+        await Assert.That(shared.Count).IsGreaterThan(15);
+        foreach (var package in shared)
+        {
+            await Assert.That(package[1]).IsEqualTo(desktop[package[0]]).Because($"{package[0]}: {PhoneRemedy}");
+        }
+    }
+
+    [Test]
+    public async Task Every_package_of_the_phone_links_to_a_section_with_a_text()
+    {
+        var notices = (await File.ReadAllTextAsync(Path.Combine(_root, "THIRD-PARTY-NOTICES-PHONE.md"))).ReplaceLineEndings("\n");
+
+        foreach (var title in Rows("THIRD-PARTY-NOTICES-PHONE.md").Select(row => row[3][1..row[3].IndexOf(']', StringComparison.Ordinal)]).Distinct())
+        {
+            var start = notices.IndexOf($"\n## {title}\n", StringComparison.Ordinal);
+            await Assert.That(start).IsGreaterThan(0).Because(title);
+            await Assert.That(notices[start..].IndexOf("\n~~~~text\n", StringComparison.Ordinal)).IsBetween(1, 600).Because(title);
         }
     }
 
@@ -151,11 +210,11 @@ public class ThirdPartyNoticesTests
             ? files.EnumerateObject().Where(f => !f.Name.EndsWith("_._", StringComparison.Ordinal))
             : [];
 
-    private static IEnumerable<string> Listed() => Rows().Where(row => row[0] != ".NET runtime").Select(row => $"{row[0]} {row[1]}");
+    private static IEnumerable<string> Listed(string file = "THIRD-PARTY-NOTICES.md") => Rows(file).Where(row => row[0] != ".NET runtime").Select(row => $"{row[0]} {row[1]}");
 
     /// <summary>The cells of the package table's rows.</summary>
-    private static IEnumerable<string[]> Rows() =>
-        File.ReadLines(Path.Combine(_root, "THIRD-PARTY-NOTICES.md"))
+    private static IEnumerable<string[]> Rows(string file = "THIRD-PARTY-NOTICES.md") =>
+        File.ReadLines(Path.Combine(_root, file))
             .SkipWhile(line => !line.StartsWith("|---", StringComparison.Ordinal)).Skip(1)
             .TakeWhile(line => line.StartsWith('|'))
             .Select(line => line.Trim('|', ' ').Split(" | "));

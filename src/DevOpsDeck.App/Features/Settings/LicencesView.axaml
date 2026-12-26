@@ -1,0 +1,35 @@
+<!--
+  The licences beside the page: a long list of short rows, of which only those in sight are made. Links in them are text.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.LicencesView"
+             x:DataType="s:LicencesViewModel">
+    <ScrollViewer Background="{DynamicResource Surface.App}">
+        <c:ReadableWidth>
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.4}">
+                <SelectableTextBlock Classes="heading" Text="{x:Static s:LicencesViewModel.Title}" AutomationProperties.HeadingLevel="1" />
+                <ItemsControl x:Name="Rows" ItemsSource="{Binding Rows}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.DataTemplates>
+                        <DataTemplate x:DataType="s:LicenceHeading">
+                            <SelectableTextBlock Margin="{StaticResource Inset.FieldLabel}" Classes="title" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="2" />
+                        </DataTemplate>
+                        <DataTemplate x:DataType="s:LicencePackages">
+                            <SelectableTextBlock Margin="{StaticResource Inset.FieldLabel}" Text="{Binding Text}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                        <DataTemplate x:DataType="s:LicencePiece">
+                            <SelectableTextBlock Margin="{StaticResource Inset.FieldLabel}" Classes="small secondary" Text="{Binding Text}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ItemsControl.DataTemplates>
+                </ItemsControl>
+            </StackPanel>
+        </c:ReadableWidth>
+    </ScrollViewer>
+</UserControl>

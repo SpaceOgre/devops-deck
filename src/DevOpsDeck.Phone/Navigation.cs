@@ -59,6 +59,9 @@ public enum CommentOn
 [JsonDerivedType(typeof(WikiSearchScreen), "wikiSearch")]
 [JsonDerivedType(typeof(SettingsScreen), "settings")]
 [JsonDerivedType(typeof(TokenCheckScreen), "tokenCheck")]
+[JsonDerivedType(typeof(AboutScreen), "about")]
+[JsonDerivedType(typeof(LicencesScreen), "licences")]
+[JsonDerivedType(typeof(LicenceScreen), "licence")]
 [JsonDerivedType(typeof(RunScreen), "run")]
 [JsonDerivedType(typeof(LogScreen), "log")]
 [JsonDerivedType(typeof(TestsScreen), "tests")]
@@ -282,6 +285,16 @@ public sealed record WikiSheet : Screen
 public sealed record WikiSearchScreen : Screen;
 
 public sealed record SettingsScreen : Screen;
+
+/// <summary>What the app is, opened from the last row of Settings.</summary>
+public sealed record AboutScreen : Screen;
+
+/// <summary>The licences the app holds, one row a part.</summary>
+public sealed record LicencesScreen : Screen;
+
+/// <summary>One part's licence texts.</summary>
+/// <param name="Title">Its heading in the notices.</param>
+public sealed record LicenceScreen(string Title) : Screen;
 
 /// <summary>The check of the stored token. It holds nothing: what was found is in the settings.</summary>
 public sealed record TokenCheckScreen : Screen;

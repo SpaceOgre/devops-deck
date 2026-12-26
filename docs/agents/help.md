@@ -14,7 +14,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
   from disk or the network. The index (`help:index`, the palette's "Help") is generated from `HelpTopics.All`: no file.
 - **Opening one**: the item kind `help` (`HelpFeature.ItemKind`, `HelpTopicTab`, `HelpTopicViewModel`,
   `HelpTopicView`): a side pane tab like any item (see [Side pane](shell-and-panes.md#side-pane)), so in a narrow window it
-  takes the detail pane's place. It is the one **local** kind (`ItemKindDefinition.IsLocal`): it opens without a
+  takes the detail pane's place. It is a **local** kind (`ItemKindDefinition.IsLocal`, as `licences` is): it opens without a
   connection and its tabs survive a connection change. The palette has "Help" (the index) and "Help: <title>" for each
   topic; on a page with no side pane (Connect) they go to Settings first and open beside it.
   The other pages of Settings have a "?" at a heading (`ConnectionSettingsViewModel.OpenHelp`).

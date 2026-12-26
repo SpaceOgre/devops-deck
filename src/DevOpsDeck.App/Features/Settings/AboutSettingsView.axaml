@@ -3,12 +3,35 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             xmlns:a="using:DevOpsDeck.App.Shared.About"
              x:Class="DevOpsDeck.App.Features.Settings.AboutSettingsView"
              x:DataType="s:AboutSettingsViewModel">
     <ScrollViewer>
         <c:ReadableWidth MaxContentWidth="{StaticResource Size.SettingsPage.Max}">
             <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
                 <TextBlock Classes="heading" Text="About" AutomationProperties.HeadingLevel="1" />
+
+                <!-- What the app is. -->
+                <c:SettingCard>
+                    <c:SettingRowPanel Margin="{StaticResource Inset.Panel}" MinTextWidth="{StaticResource Size.SettingRow.Text.Min}"
+                                       ColumnSpacing="{StaticResource Space.4}" RowSpacing="{StaticResource Space.3}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.4}">
+                            <Image Source="avares://DevOpsDeck/Assets/AppIcon.ico" Width="{StaticResource Size.About.Icon}" Height="{StaticResource Size.About.Icon}"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                <SelectableTextBlock Classes="heading" Text="{x:Static a:AboutWords.Name}" TextWrapping="Wrap" />
+                                <WrapPanel ItemSpacing="{StaticResource Space.2}">
+                                    <SelectableTextBlock Text="{Binding Build.Title, Mode=OneTime}" />
+                                    <SelectableTextBlock Classes="secondary" Text="{Binding Build.CommitText, Mode=OneTime}" IsVisible="{Binding HasCommit, Mode=OneTime}" />
+                                </WrapPanel>
+                                <TextBlock Classes="secondary" Text="{x:Static a:AboutWords.Unofficial}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                        <Button Content="{x:Static a:AboutWords.Copy}" Command="{Binding CopyDetailsCommand}" VerticalAlignment="Center" />
+                        <!-- The panel's third place, under both: nothing here. -->
+                        <Panel />
+                    </c:SettingRowPanel>
+                </c:SettingCard>
 
                 <!-- The version on offer. One main button; what is new is plain text. -->
                 <c:SettingCard BorderBrush="{DynamicResource Accent}" IsVisible="{Binding Updates.HasOffer}">
@@ -65,6 +88,28 @@
                                     ToolTip.Tip="Open the versions on GitHub in the browser" />
                         </Panel>
                     </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="The app">
+                    <c:SettingRow Title="{x:Static a:AboutWords.WhatIsNew}" Description="{x:Static a:AboutWords.WhatIsNewUnder}">
+                        <Button Content="Open in browser" Command="{Binding OpenWhatIsNewCommand}" AutomationProperties.Name="Open what is new in the browser" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="{x:Static a:AboutWords.SourceCode}" Description="{x:Static a:AboutWords.SourceCodeUnder}">
+                        <Button Content="Open in browser" Command="{Binding OpenSourceCodeCommand}" AutomationProperties.Name="Open the source code in the browser" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="{x:Static a:AboutWords.Report}" Description="{x:Static a:AboutWords.ReportUnder}">
+                        <Button Content="Open in browser" Command="{Binding OpenReportCommand}" AutomationProperties.Name="Report a problem in the browser" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="{x:Static a:AboutWords.Licences}" Description="{x:Static a:AboutWords.LicencesUnder}">
+                        <Button Content="Show" Command="{Binding ShowLicencesCommand}" AutomationProperties.Name="Show the licences" />
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="{x:Static a:AboutWords.LeavesComputer}">
+                    <StackPanel Margin="{StaticResource Inset.Panel}" Spacing="{StaticResource Space.2}">
+                        <SelectableTextBlock Text="{x:Static a:AboutWords.ComputerSends}" TextWrapping="Wrap" />
+                        <SelectableTextBlock Classes="secondary" Text="{x:Static a:AboutWords.ComputerAlso}" TextWrapping="Wrap" />
+                    </StackPanel>
                 </c:SettingCard>
 
                 <c:SettingCard Title="On this computer" HelpCommand="{Binding OpenHelpCommand}" HelpTip="Help: What is stored, and where">

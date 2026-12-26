@@ -422,6 +422,9 @@ internal sealed class Shell : Grid
         StateAskSheet ask => new StateAskView(this, session.States, ask.Move),
         SettingsScreen => new SettingsView(this, _app, session),
         TokenCheckScreen => new TokenCheckView(this, _app),
+        AboutScreen => new AboutView(this, _app),
+        LicencesScreen => new LicencesView(this),
+        LicenceScreen licence => new LicenceTextView(this, licence.Title),
         FileScreen changed => new FileView(this, session, changed),
     };
 

@@ -515,6 +515,8 @@
     <x:Double x:Key="Size.Avatar.Header">28</x:Double>
     <!-- A person's card's picture (AvatarSource.CardDecodeWidth decodes it at twice this) and its initials. -->
     <x:Double x:Key="Size.Avatar.Card">96</x:Double>
+    <!-- The app's icon on Settings › About. -->
+    <x:Double x:Key="Size.About.Icon">72</x:Double>
     <x:Double x:Key="FontSize.Avatar.Card">32</x:Double>
     <!-- A person's card: its width, and the inside of its border. -->
     <x:Double x:Key="Size.PersonCard">300</x:Double>

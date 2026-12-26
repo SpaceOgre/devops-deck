@@ -33,9 +33,11 @@ public class HelpBesideTests
         await Assert.That(shell.ShowsSidePane).IsTrue();
         await Assert.That(shell.Panes.Focused).IsEqualTo(Pane.Side);
 
-        foreach (var kind in registry.ItemKinds.Where(k => k.Kind != HelpFeature.ItemKind))
+        // The app's own items: help and the licences.
+        string[] local = [HelpFeature.ItemKind, LicencesTab.ItemKind];
+        await Assert.That(registry.ItemKinds.Where(k => k.IsLocal).Select(k => k.Kind)).IsEquivalentTo(local);
+        foreach (var kind in registry.ItemKinds.Where(k => !local.Contains(k.Kind)))
         {
-            await Assert.That(kind.IsLocal).IsFalse();
             var id = kind.Kind == "approval" ? "5a3c1e00-0000-4000-8000-00000000a132" : "4150";
             await Assert.That(shell.OpenBeside(new ItemRef(kind.Kind, id))).IsNull();
             await Assert.That(shell.Panes.Notice).IsEqualTo($"Cannot open {kind.Kind}:{id}: not connected to Azure DevOps.");

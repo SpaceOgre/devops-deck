@@ -3,10 +3,12 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Settings;
+using DevOpsDeck.App.Shared.About;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Items;
@@ -472,6 +474,40 @@ public class SettingsPageTests
                 || !View(window).GetVisualDescendants().OfType<ComboField>().Any(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == "Branch to allow"))
             {
                 found.Add("choosing a branch did not reach the mode or show its branches");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    /// <summary>The notices are 300 KB of text: the view beside draws what it shows, and Esc goes back to the page.</summary>
+    [Test]
+    public async Task The_licences_open_beside_and_only_what_is_shown_is_drawn()
+    {
+        var problems = await InSettings(async (window, shell, found) =>
+        {
+            shell.StartAction("tab:about");
+            await Layouts.SettleAsync(window);
+            var settings = (SettingsViewModel)shell.CurrentPage!;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            settings.About.ShowLicencesCommand.Execute(null);
+            await Layouts.UntilAsync(window, () => window.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == AboutWords.Name && t.FindAncestorOfType<LicencesView>() is not null), "the licences");
+            Console.WriteLine($"Licences read and drawn in {clock.ElapsedMilliseconds} ms");
+
+            var view = window.GetVisualDescendants().OfType<LicencesView>().Single();
+            var all = ((LicencesViewModel)view.DataContext!).Rows.Count;
+            var drawn = view.GetVisualDescendants().OfType<ContentPresenter>().Count(p => p.GetVisualParent() is VirtualizingStackPanel);
+            Console.WriteLine($"{drawn} of {all} rows drawn");
+            if (drawn == 0 || drawn >= all / 2)
+            {
+                found.Add($"{drawn} of {all} rows are drawn");
+            }
+
+            Keys.Press(window, Key.Escape, RawInputModifiers.None);
+            await Layouts.SettleAsync(window);
+            if (window.FocusManager?.GetFocusedElement() is not Visual focused || view.IsVisualAncestorOf(focused))
+            {
+                found.Add($"Esc left the focus on {Keys.Describe(window.FocusManager?.GetFocusedElement())}");
             }
         });
 

@@ -86,7 +86,7 @@ internal static class Ui
     }
 
     /// <summary>The app's icon as Android's start picture has it. Its colours are the icon's own, in both themes.</summary>
-    internal static Control Logo()
+    internal static Control Logo(double size = Sizes.Logo)
     {
         var picture = new Panel { Width = 16, Height = 16 };
         foreach (var part in new[] { "Back", "Front" })
@@ -95,7 +95,7 @@ internal static class Ui
                 .Token(Avalonia.Controls.Shapes.Path.DataProperty, $"Phone.Logo.{part}").Token(Avalonia.Controls.Shapes.Shape.FillProperty, $"Phone.Logo.{part}.Colour"));
         }
 
-        return new Viewbox { Width = Sizes.Logo, Height = Sizes.Logo, Child = picture, HorizontalAlignment = HorizontalAlignment.Center };
+        return new Viewbox { Width = size, Height = size, Child = picture, HorizontalAlignment = HorizontalAlignment.Center };
     }
 
     internal static Viewbox StatusIcon(StatusKind status, double size = Sizes.Icon) =>
