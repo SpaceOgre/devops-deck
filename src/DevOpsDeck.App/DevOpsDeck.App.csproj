@@ -67,7 +67,7 @@
     <!-- The licences as Settings › About shows them (Shared/About/LicenceText in Core), read only when they are opened. -->
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../LICENSE" LogicalName="licences/LICENSE" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../THIRD-PARTY-NOTICES.md" LogicalName="licences/THIRD-PARTY-NOTICES.md" />
-    <!-- The public half of the key that signs the updates; a placeholder until it is made. See docs/agents/updates.md. -->
+    <!-- The public half of the key that signs the updates. See docs/agents/updates.md. -->
     <EmbeddedResource Include="Shared\Updates\update-key.pem" LogicalName="updates/update-key.pem" />
   </ItemGroup>
   <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('win-'))">

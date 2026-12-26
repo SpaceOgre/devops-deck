@@ -15,7 +15,7 @@ internal sealed class UpdateKey
 
     private UpdateKey(ECParameters? key) => _key = key;
 
-    /// <summary>Whether there is a key at all: the file in the repository is a placeholder until the real key is made.</summary>
+    /// <summary>Whether there is a usable key at all: without one nothing counts as signed.</summary>
     public bool IsSet => _key is not null;
 
     /// <summary>The key compiled into the app. Nothing else can set it: no setting, argument or file.</summary>
