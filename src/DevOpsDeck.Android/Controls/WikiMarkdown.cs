@@ -162,6 +162,10 @@ internal sealed class WideBlock : Decorator
         _side.Changed += InvalidateArrange;
     }
 
+    // Drawn with nothing to see: a finger that comes down on the empty part of a cell is on the block too, not only one that
+    // comes down on a word or a line.
+    public override void Render(DrawingContext context) => context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+
     protected override Size MeasureOverride(Size availableSize)
     {
         var width = _least is { } least ? Math.Max(least, availableSize.Width) : double.PositiveInfinity;

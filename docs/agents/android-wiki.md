@@ -27,7 +27,7 @@ here writes: every request is a `GET`, or the search's `POST` that reads ([What 
   back goes the way the person came. The page's own address, which stands under what the app does not draw, goes to the
   browser and never opens the page once more. Any other link opens as everywhere ([Links](android.md#links)).
 - **Wider than the phone** (`WideBlock`): a table has columns wide enough for their words, code its lines whole, and a
-  finger moves them sideways in themselves. The page itself never moves sideways.
+  finger moves them sideways in themselves ([whose a finger is](android.md#screens)). The page itself never moves sideways.
 - **A diagram** is drawn as on the desktop, and a tap opens it large ([On the phone](diagrams.md#on-the-phone)). A formula, a video and a query are the boxes `WikiText` makes.
 - **Pictures** come by the phone's rule, from the organisation's own host only. A token without Code (Read) gets one line that says so.
 
