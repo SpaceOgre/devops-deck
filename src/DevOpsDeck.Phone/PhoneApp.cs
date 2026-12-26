@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Shared.About;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.AzureDevOps;
@@ -22,6 +23,20 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
     public (PhoneConnection Connection, string Token)? Invented { get; init; }
 
     public bool IsInvented => Invented is not null;
+
+    /// <summary>The commit the app was built from, in seven characters; null when the build does not say.</summary>
+    public string? Commit { get; init; }
+
+    /// <summary>The system and its version ("Android 16 (API 36)").</summary>
+    public string SystemName { get; init; } = "Android";
+
+    /// <summary>The phone's maker and model; null when it does not say.</summary>
+    public string? Device { get; init; }
+
+    public AboutVersion Build => new(Version, Commit);
+
+    /// <summary>What "Copy version details" copies: the build, the system and the phone, nothing else.</summary>
+    public string VersionDetails => App.Shared.About.VersionDetails.Text($"{AboutWords.Name} for Android", Build, SystemName, Device);
 
     /// <summary>What encrypts the comments that are not sent; null: they are in memory only.</summary>
     public ITokenKeys? Keys { get; init; }

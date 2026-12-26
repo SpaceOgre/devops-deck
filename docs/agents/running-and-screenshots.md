@@ -196,7 +196,7 @@ seldom touch the same line.
   and `palette-level:all` (opens the palette at a second level: every action on the first subject, every page or every
   command; see [The palette's groups](shell-and-panes.md#the-palettes-groups)), `next-link` (the focused pane's link
   cursor, as j there), `open-link` (the link under it, beside, as Enter there), `open-beside:<kind>:<id>` (opens an item
-  in the side pane, see [Side pane](shell-and-panes.md#side-pane); `open-beside:help:<topic>` a help topic, with or
+  in the side pane, see [Side pane](shell-and-panes.md#side-pane); `open-beside:help:<topic>` a help topic or `open-beside:licences:licences`, each with or
   without a connection, on Settings beside the page: `--view settings --action tab:profile,open-beside:help:deploy-targets`,
   see [Help topics](help.md#help-topics)).
 - **A selected pipeline run's job log** (home, the Pipelines page, a run's side pane tab while it has the focus):

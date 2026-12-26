@@ -127,6 +127,9 @@ public abstract partial class ItemTab<TData> : ObservableObject, IItemTab
     /// <inheritdoc />
     public virtual bool HasLinkKeys => true;
 
+    /// <inheritdoc />
+    public virtual bool HasBrowserPage => true;
+
     /// <summary>Whether the tab was disposed: a read that answers after it is dropped.</summary>
     protected bool IsDisposed => _disposed;
 

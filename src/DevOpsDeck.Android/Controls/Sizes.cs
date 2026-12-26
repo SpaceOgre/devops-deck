@@ -86,6 +86,9 @@ internal static class Sizes
     internal const double Start = 288;
     internal const double Logo = 128;
 
+    /// <summary>The logo at the top of the About page.</summary>
+    internal const double AboutLogo = 80;
+
     /// <summary>From the logo to the name's line, and that line's height for its text size.</summary>
     internal const double UnderLogo = 20;
     internal const double NameLine = 1.4;

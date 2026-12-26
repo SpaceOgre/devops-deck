@@ -380,7 +380,7 @@ longer to build).
 
 The app ships as **Native AOT**: one native executable plus native libraries (Skia, HarfBuzz, ANGLE, SQLite), no .NET
 runtime to install. On win-x64 that is `DevOpsDeck.exe` and beside it `DevOpsDeck-<version>/` with the four libraries and the
-licence texts, about 92 MB (the exe 71 MB), measured on 2026-12-24. The exe takes its libraries from that folder only
+licence texts, about 110 MB (the exe 89 MB), measured on 2026-12-26. The exe takes its libraries from that folder only
 (`Shell/NativeLibraries`), so an update replaces one file ([The exchange](docs/agents/updates.md#the-exchange)). The first frame
 is drawn about 0.35 s after process start in fixture mode and about 0.5 s plain (`--startup-probe`, median of 20 runs on
 a laptop on mains power with other apps open; with those apps busy, 0.1 to 0.15 s more, and
@@ -413,7 +413,7 @@ dotnet publish src/DevOpsDeck.App -c Release -r osx-arm64    # on a Mac only
   [Start-up path](docs/agents/platform.md#start-up-path)).
 
 **Licences.** `THIRD-PARTY-NOTICES.md` lists every package that ships, with its version and licence texts, and goes into
-the download with `LICENSE`. After a package is added, removed or upgraded, run `dotnet restore DevOpsDeck.slnx`, then
+the download with `LICENSE`; `-PHONE.md` is [the phone's](docs/agents/home-connect-settings.md#about-and-the-licences-on-the-phone). After a package is added, removed or upgraded, run `dotnet restore DevOpsDeck.slnx`, then
 `python tools/licences/make_notices.py`, and read what changed; `ThirdPartyNoticesTests` fails until it is done. A new
 package's licence must allow the app to stay under MIT.
 

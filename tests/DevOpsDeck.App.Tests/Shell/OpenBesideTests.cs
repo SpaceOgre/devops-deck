@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Features.Help;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Features.Settings;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
@@ -23,7 +24,7 @@ public class OpenBesideTests
         var registry = Registry();
 
         await Assert.That(registry.ItemKinds.Select(k => k.Kind)).IsEquivalentTo(
-            [PullRequestsFeature.ItemKind, WorkItemsFeature.ItemKind, PipelinesFeature.RunItemKind, PipelinesFeature.ApprovalItemKind, HelpFeature.ItemKind, WikiLink.ItemKind]);
+            [PullRequestsFeature.ItemKind, WorkItemsFeature.ItemKind, PipelinesFeature.RunItemKind, PipelinesFeature.ApprovalItemKind, HelpFeature.ItemKind, WikiLink.ItemKind, LicencesTab.ItemKind]);
         await Assert.That(() => registry.AddItemKind(new ItemKindDefinition("WorkItem", "again", (_, _) => null))).Throws<InvalidOperationException>();
     }
 

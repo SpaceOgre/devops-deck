@@ -140,7 +140,39 @@ them together, or one:
   technical-details:on|off`; the palette's "Show technical details" or "Hide technical details"; see
   [Plain words and technical details](actions.md#plain-words-and-technical-details)).
 - **Notifications**: see [Notifications](people-notifications.md#notifications).
-- **About**: the version on offer and the updates ([what the person sees](updates.md#what-the-person-sees)), the data folder and the log folder with **Open** (see [Logging](platform.md#logging)).
+- **About**: what the app is (icon, name, version and commit, that it is unofficial, **Copy version details**), the version on
+  offer and the updates ([what the person sees](updates.md#what-the-person-sees)), "The app" (what is new, the source code,
+  Report a problem, the licences), "What leaves this computer", then the data folder and the log folder with **Open** (see
+  [Logging](platform.md#logging)). The words, the addresses and the copied text are in Core (`Shared/About/`), shared with the
+  phone app:
+  - The links open the browser on a tap and nothing is filled in: the new-issue page gets no title, body or version. What is
+    new is the release's own page for a downloaded version, else the list of releases.
+  - **Copy version details** holds the app, the version, the commit, the system and, on a phone, its maker and model, and
+    nothing about the connection (`VersionDetails`; `AboutTests` holds the exact text).
+  - **Show** opens the licences beside the page (`LicencesTab`, the local kind `licences`; Ctrl+C copies all). The LICENSE
+    and `THIRD-PARTY-NOTICES.md` are embedded in the app and read off the UI thread when asked for; `LicenceText` cuts them
+    into pieces, and the view draws only those it shows. It joins the full lines of a licence text, which changes only where
+    a line breaks.
+  - A change to what the app sends, and where, changes "What leaves this computer" and the phone's sentences (`AboutWords`).
+
+## About and the licences on the phone
+
+- The last row of the phone's Settings is "About DevOpsDeck" with the version, also in a debug build. Its page (`AboutView`)
+  has what [Settings › About](#the-settings-page) has, with the same words and addresses, and "What leaves this phone". No
+  Android build is a release, so "What is new" opens the list of releases.
+- **Licences**: a row for each part (`LicencesView`), and one part's packages and texts with "Copy all of it"
+  (`LicenceTextView`), six pieces drawn at a time, read from the APK.
+- **The phone's notices** are `THIRD-PARTY-NOTICES-PHONE.md`, a file of its own because the two apps ship different
+  packages, embedded under the desktop's resource name. `tools/licences/make_notices.py` writes it from the newest Release
+  build of the phone app (restore, then build), and skips it, saying so, when there is none.
+  - A package with .NET code is listed when the trimmed assemblies (`obj/…/linked`) hold one of its own, or when it brings
+    a native library. It cannot see which part of a listed package is left.
+  - Every Xamarin package is listed: the Java code in it is in the APK's own code files, which are not looked into.
+  - The fast tests have no Android workload: they see a referenced package that is missing or at another version, not a
+    change among the packages it brings along (`ThirdPartyNoticesTests`). Run the script after every upgrade that touches
+    the phone.
+- **Grammars**: the APK is trimmed with the desktop's `TextMateGrammars.Substitutions.xml`
+  ([code colours](markdown.md#markdown)), so both ship the same grammars under the same licences.
 
 - **Pages** (`PagesViewModel`, `PagesTabView`): "Start on" with the pages that are on, a row per page and per
   block of home (a `ReorderRow` without Remove, class `card`: a `Switch`, Move up, Move down, Alt+Up / Alt+Down), and "Reset to default" (everything on, the app's order, start on My work, the merge

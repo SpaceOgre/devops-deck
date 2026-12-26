@@ -119,4 +119,7 @@ public interface IItemTab : INotifyPropertyChanged, IDisposable
 
     /// <summary>Whether j/k walk links in this tab, so the footer names them (a help topic has none); true by default.</summary>
     bool HasLinkKeys => true;
+
+    /// <summary>Whether there is a page O opens, so the footer names the key (the licences have none); true by default.</summary>
+    bool HasBrowserPage => true;
 }

@@ -2,7 +2,7 @@
 
 DevOpsDeck itself is under the [MIT licence](LICENSE). The app you download also holds the work of others, listed here with their licences. A package is listed also when the compiler leaves most of it out.
 
-Written by `tools/licences/make_notices.py` from the packages themselves: do not edit it by hand. The Android app is not part of the download and has more packages of its own.
+Written by `tools/licences/make_notices.py` from the packages themselves: do not edit it by hand. The Android app has more packages of its own, in [its own notices](THIRD-PARTY-NOTICES-PHONE.md).
 
 | Package | Version | Licence | Text |
 |---|---|---|---|

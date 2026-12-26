@@ -1,4 +1,5 @@
 using System.Reflection;
+using DevOpsDeck.App.Shared.About;
 
 namespace DevOpsDeck.App.Shell;
 
@@ -21,19 +22,8 @@ public static class AppVersion
     internal static bool IsReleaseBuild(Assembly assembly) =>
         assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Any(a => a is { Key: "ReleaseBuild", Value: "true" });
 
-    internal static string Read(Assembly assembly)
-    {
-        var informational = assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
-            .InformationalVersion;
+    /// <summary>The version and the commit it was built from, for Settings › About.</summary>
+    public static AboutVersion Build { get; } = AboutVersion.Of(typeof(AppVersion).Assembly);
 
-        if (!string.IsNullOrWhiteSpace(informational))
-        {
-            // Strip SourceLink's "+<commit>" build metadata.
-            var plus = informational.IndexOf('+', StringComparison.Ordinal);
-            return plus > 0 ? informational[..plus] : informational;
-        }
-
-        return assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-    }
+    internal static string Read(Assembly assembly) => AboutVersion.Of(assembly).Version;
 }

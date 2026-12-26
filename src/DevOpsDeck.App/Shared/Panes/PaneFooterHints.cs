@@ -109,7 +109,9 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
     public bool ShowsEsc => EscText is not null;
 
     /// <summary>O opens the subject in the browser (not a page without a list: Settings has no page to open).</summary>
-    public bool ShowsOpen => ChipSubject is not null && (Panes.IsSideFocused ? !Panes.IsPageBeside || Panes.HasList : Panes.IsItemInMain || Panes.HasList);
+    public bool ShowsOpen => ChipSubject is not null && (Panes.IsSideFocused
+        ? Panes.IsPageBeside ? Panes.HasList : Panes.SideHasBrowserPage
+        : Panes.Main?.HasBrowserPage ?? Panes.HasList);
 
     /// <summary>The selection's kind keys (the page's own hints), while the list or the detail pane has the focus.</summary>
     public bool ShowsKindKeys => !Panes.IsSideFocused && !Panes.IsItemInMain && Subject is not null;

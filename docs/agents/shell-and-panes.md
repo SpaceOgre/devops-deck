@@ -390,8 +390,8 @@ a local Help topic, and retrying a failed read do not create a new fetch time.
   open board:12: no page knows that kind of item.", "… not connected to Azure DevOps.", "… 'abc' is not a work item
   id.". The tab opens in the side pane (below). **The one exception to "not connected"**: a kind registered with
   `ItemKindDefinition.IsLocal` (the app's own item, read from the app itself, never from Azure DevOps) opens without a
-  connection, and its tabs stay open when the connection changes. Only `help` sets it; `HelpBesideTests` checks that
-  every other kind is still refused without a connection and closed on a connection change. A new local kind needs a
+  connection, and its tabs stay open when the connection changes. Only `help` and `licences` set it; `HelpBesideTests` checks that
+  other kinds are still refused without a connection and closed on its change. A new local kind needs a
   decision in review.
 - What the side pane asks of a tab: `WhenIdleAsync()` (its content loaded, for screenshots), `Links` (the
   content's link cursor, j/k and Enter in the side pane) and `StartAction(name)` (the content's actions, keys and the

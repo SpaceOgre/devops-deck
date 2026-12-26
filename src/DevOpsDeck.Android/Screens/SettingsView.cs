@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using DevOpsDeck.App.Shared.About;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
@@ -82,8 +83,17 @@ internal sealed class SettingsView : ScreenView
         rows.Add(Part("pretend", [Host.Invented.Pretends], Pretending));
         rows.Add(Part("stored", [], Stored));
 #endif
-        rows.Add(Part("version", [], () => Line($"DevOpsDeck {_app.Environment.Version}")));
+        rows.Add(Part("about", [], About));
         Fill(_rows, rows);
+    }
+
+    // The last row: what the app is, its licences and its pages.
+    private Control About()
+    {
+        var version = $"version {_app.Environment.Version}";
+        return Ui.Setting(
+            $"About {AboutWords.Name}", version, Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"),
+            $"About {AboutWords.Name}, {version}", () => _shell.Navigation.Push(new AboutScreen()));
     }
 
     private Control Connection()

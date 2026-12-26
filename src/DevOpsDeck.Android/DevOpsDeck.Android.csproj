@@ -63,6 +63,22 @@
     <AndroidAsset Include="$(PhoneFixtureFolder)/**/*" Link="fixtures/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PhoneFixtures)' == 'true'" />
   </ItemGroup>
 
+  <!-- The licences as About shows them (Shared/About/LicenceText in Core); the APK has no other copy of them. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../LICENSE" LogicalName="licences/LICENSE" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../THIRD-PARTY-NOTICES-PHONE.md" LogicalName="licences/THIRD-PARTY-NOTICES.md" />
+  </ItemGroup>
+
+  <!-- As the desktop app does (TextMateGrammars.Substitutions.xml): the grammars and themes the app never loads stay out
+       of the APK, about 5 MB, and with them their licences. Android trims only what says it may be trimmed, so this
+       assembly is named. -->
+  <ItemGroup>
+    <TrimmableAssembly Include="TextMateSharp.Grammars" />
+  </ItemGroup>
+  <PropertyGroup>
+    <_ExtraTrimmerArgs>$(_ExtraTrimmerArgs) --substitutions "$(MSBuildThisFileDirectory)../DevOpsDeck.App/TextMateGrammars.Substitutions.xml"</_ExtraTrimmerArgs>
+  </PropertyGroup>
+
   <!-- The desktop app's design, linked: one place for colours, icons and Markdown (docs/agents/core.md says why it is not
        a library yet). -->
   <PropertyGroup>

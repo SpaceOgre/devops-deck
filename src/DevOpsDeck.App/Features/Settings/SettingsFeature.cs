@@ -21,6 +21,8 @@ public static class SettingsFeature
             context => new SettingsViewModel(context.Services, context.Navigator, context.Notifications, context.Panes, shell.Registry))
         { Shortcut = "Ctrl+," });
         shell.AddView<SettingsViewModel>(() => new SettingsView());
+        shell.AddItemKind(new ItemKindDefinition(LicencesTab.ItemKind, "licences", LicencesTab.Open) { Keys = LicencesTab.Keys, IsLocal = true });
+        shell.AddView<LicencesViewModel>(() => new LicencesView());
         shell.AddCommands(ThemeCommands);
         shell.AddCommands(CacheCommands);
         shell.AddCommands(TechnicalDetailsCommands);
