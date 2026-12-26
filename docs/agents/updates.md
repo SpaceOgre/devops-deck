@@ -37,6 +37,7 @@ new version in its place and the old one back when the new one fails. A Mac is t
 
 `DevOpsDeck.update` is attached to the release beside the zips. Its first line is `DevOpsDeck update <signature>`; all that
 follows is the signed JSON (`UpdateManifest`): the version, one download per platform (name, size, SHA-256) and what is new.
+Beside them is the phone app's file, `phone`, which this app passes over: [never one of the files](android-release.md#rules-that-bind-every-change).
 
 - One file for all platforms, so that one request answers everybody.
 - The signature is ECDSA on P-256 with SHA-256, which .NET has on Windows and on a Mac without a package.
@@ -257,11 +258,11 @@ address is in `UpdateAddresses` alone.
 
 - **For a tag** the `version` job stops when `update-key.pem` holds no public key, before anything is built: whoever fetches
   a version without the key can never be offered another. The `sign` job waits for the owner's approval in the environment
-  `release`. It alone gets the key, only reads, and runs nothing but the script, which installs nothing. The draft is made
-  by the job after it, which has no key.
-- **For a dry run** the `try-signing` job signs with a key of its own. Its file is the artifact
-  `update-with-a-thrown-away-key`, and every app refuses it.
-- The script compares each zip with the `.sha256` file beside it, which catches a damaged file and proves nothing about
+  `release`. It alone gets the keys, only reads, and runs nothing but two scripts, which install nothing: first
+  [the phone app's](android-release.md#in-releaseyml), then this one. The draft is made by the job after it, which has no key.
+- **For a dry run** the `try-signing` job signs with a key of its own. Its file is in the artifact
+  `signed-with-thrown-away-keys`, and every app refuses it.
+- The script compares each zip and the APK with the `.sha256` file beside it, which catches a damaged file and proves nothing about
   where it is from. It checks its own signature with the app's key and leaves no file that the app would refuse for its key.
 - **A version number that was signed is never used again.** The signed file can be fetched from the run before the draft is
   published, and it stays valid for ever. When a draft is rejected, or its run failed after the signing, the next try gets

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using DevOpsDeck.App.Shared.Updates;
 using DevOpsDeck.App.Tests.Support;
@@ -44,6 +45,59 @@ public sealed partial class MakeUpdateFileTests
         await Assert.That(await UpdatePackage.CheckAsync(package, update.File, CancellationToken.None)).IsEqualTo(UpdatePackageResult.AsPublished);
     }
 
+    /// <summary>
+    /// Every copy of Windows and Mac out there reads only zips in <c>files</c>, and refuses the whole file for another name there
+    /// (<c>UpdateReaderTests</c>). So the phone app is a field beside it, which they pass over.
+    /// </summary>
+    [Test]
+    public async Task The_phone_app_is_named_beside_the_files_and_the_app_still_updates()
+    {
+        using var folder = new TempFolder();
+        using var signed = new SignedUpdate();
+        await AddZipAsync(folder, "DevOpsDeck-1.2.0-win-x64.zip");
+        var apk = await AddZipAsync(folder, "DevOpsDeck-1.2.0-android.apk");
+
+        var (exit, output) = await RunAsync(folder, signed, "1.2.0");
+
+        await Assert.That(exit).IsEqualTo(0).Because(output);
+        await Assert.That((await ReadAsync(folder, signed)).Result).IsEqualTo(UpdateResult.Newer);
+        var file = await File.ReadAllBytesAsync(folder.File("DevOpsDeck.update"));
+        using var json = JsonDocument.Parse(file.AsMemory(Array.IndexOf(file, (byte)'\n') + 1));
+        await Assert.That(json.RootElement.EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["app", "format", "version", "files", "new", "phone"]);
+        await Assert.That(json.RootElement.GetProperty("files").EnumerateArray().Select(f => f.GetProperty("name").GetString()!)).IsEquivalentTo(["DevOpsDeck-1.2.0-win-x64.zip"]);
+        var phone = json.RootElement.GetProperty("phone");
+        await Assert.That(phone.EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["name", "size", "sha256"]);
+        await Assert.That(phone.GetProperty("name").GetString()).IsEqualTo("DevOpsDeck-1.2.0-android.apk");
+        await Assert.That(phone.GetProperty("size").GetInt64()).IsEqualTo(new FileInfo(apk).Length);
+        await Assert.That(phone.GetProperty("sha256").GetString()).IsEqualTo(Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(apk))));
+    }
+
+    /// <summary>A file that was not signed, or is of another version, is never named; nor is one that changed on its way.</summary>
+    [Test]
+    public async Task Nothing_is_written_beside_another_apk()
+    {
+        using var folder = new TempFolder();
+        using var signed = new SignedUpdate();
+        await AddZipAsync(folder, "DevOpsDeck-1.2.0-win-x64.zip");
+        foreach (var name in new[] { "DevOpsDeck-1.2.0-android-unsigned.apk", "DevOpsDeck-1.1.0-android.apk" })
+        {
+            var other = await AddZipAsync(folder, name);
+            await FailsAsync("is not the phone app of version 1.2.0");
+            File.Delete(other);
+        }
+
+        await File.AppendAllTextAsync(await AddZipAsync(folder, "DevOpsDeck-1.2.0-android.apk"), "changed");
+        await FailsAsync("not the file its");
+
+        async Task FailsAsync(string reason)
+        {
+            var (exit, output) = await RunAsync(folder, signed, "1.2.0");
+            await Assert.That(exit).IsNotEqualTo(0).Because(reason);
+            await Assert.That(output).Contains(reason);
+            await Assert.That(File.Exists(folder.File("DevOpsDeck.update"))).IsFalse().Because(reason);
+        }
+    }
+
     [Test]
     public async Task Without_a_text_the_file_says_nothing_of_what_is_new()
     {
@@ -83,9 +137,9 @@ public sealed partial class MakeUpdateFileTests
         }
     }
 
-    /// <summary>The signing key is given to one step of one job, which runs for a tag only and waits in the protected environment.</summary>
+    /// <summary>The signing keys are given each to one step of one job, which runs for a tag only and waits in the protected environment.</summary>
     [Test]
-    public async Task Only_the_signing_job_of_a_tag_gets_the_key()
+    public async Task Only_the_signing_job_of_a_tag_gets_the_keys()
     {
         // Any use counts, whatever its form or case: secrets.NAME, secrets['NAME'], toJSON(secrets), secrets: inherit.
         List<string> uses =
@@ -97,9 +151,16 @@ public sealed partial class MakeUpdateFileTests
         release = release.ReplaceLineEndings("\n");
         var job = release[release.IndexOf("\n  sign:\n", StringComparison.Ordinal)..release.IndexOf("\n  release:\n", StringComparison.Ordinal)];
 
-        await Assert.That(uses).IsEquivalentTo([".github/workflows/release.yml: UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}"]);
-        await Assert.That(job).Contains("UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}").And.Contains("\n    environment: release\n");
-        await Assert.That(job).Contains("\n    if: >-\n      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')\n      && needs.windows.result == 'success'\n");
+        string[] keys = ["ANDROID_SIGNING_KEY", "ANDROID_SIGNING_PASSWORD", "UPDATE_SIGNING_KEY"];
+        await Assert.That(uses).IsEquivalentTo(keys.Select(k => $".github/workflows/release.yml: {k}: ${{{{ secrets.{k} }}}}"));
+        foreach (var key in keys)
+        {
+            await Assert.That(job).Contains($"          {key}: ${{{{ secrets.{key} }}}}\n");
+        }
+
+        await Assert.That(job).Contains("\n    environment: release\n");
+        await Assert.That(Regex.Count(release, @"\benvironment\s*:")).IsEqualTo(1);
+        await Assert.That(job).Contains("\n    if: >-\n      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')\n      && needs.windows.result == 'success' && needs.android.result == 'success'\n");
         await Assert.That(job).DoesNotContain("write").And.DoesNotContain("dotnet");
     }
 

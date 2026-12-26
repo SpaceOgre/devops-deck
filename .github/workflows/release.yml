@@ -1,10 +1,11 @@
 name: Release
 
-# Pushing a tag v<major>.<minor>.<patch> builds the app and puts the Windows build on a draft GitHub release.
+# Pushing a tag v<major>.<minor>.<patch> builds the app and puts the Windows and Android builds on a draft GitHub release.
 # A manual run (workflow_dispatch) is a dry run: it builds the same files and uploads them as workflow
 # artifacts only; it never creates or changes a release. See "Releasing" in AGENTS.md.
-# For a tag the files are signed for the app's own updates (docs/agents/updates.md): the `sign` job waits in the protected
-# environment `release` for the owner's approval, and is the only one that is given a secret.
+# For a tag the phone app is signed with the project's key (docs/agents/android-release.md) and the files for the app's own
+# updates (docs/agents/updates.md): the `sign` job waits in the protected environment `release` for the owner's approval, and
+# is the only one that is given a secret.
 # Actions are pinned to a commit, with the version it is beside it: a tag can be moved, a commit cannot.
 
 on:
@@ -59,9 +60,20 @@ jobs:
             exit 1
           fi
 
+      # The same for the phone app: Android would refuse every later version over one that another key signed.
+      - name: Check that the phone app has its certificate
+        if: github.event_name == 'push'
+        run: |
+          certificate=tools/release/android-certificate.txt
+          if ! grep -v '^#' "$certificate" | tr -d ': \r' | grep -qE '^[0-9A-Fa-f]{64}$'; then
+            echo "::error::$certificate holds no certificate's SHA-256. See docs/agents/android-release.md."
+            exit 1
+          fi
+
       # The tag (v1.2.3) or the dispatch input (1.2.3) becomes the app's version; anything else fails here,
       # before any build minutes are spent. A suffix (1.2.3-rc.1) is allowed and makes a prerelease; its form is Semantic
-      # Versioning's, as the app reads it (UpdateVersion).
+      # Versioning's, as the app reads it (UpdateVersion). Each part is under 1000, for Android's number of the version
+      # (src/DevOpsDeck.Android/PhoneVersion.targets).
       - name: Read version
         id: version
         env:
@@ -70,11 +82,11 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [ "$EVENT" = "push" ]; then raw="${REF_NAME#v}"; else raw="$INPUT_VERSION"; fi
-          number='(0|[1-9][0-9]*)'
           part='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
-          form="^$number\.$number\.$number(-$part(\.$part)*)?$"
+          core='(0|[1-9][0-9]{0,2})'
+          form="^$core\.$core\.$core(-$part(\.$part)*)?$"
           if ! [[ "$raw" =~ $form ]]; then
-            echo "::error::'$raw' is not a version of the form 1.2.3 or 1.2.3-suffix."
+            echo "::error::'$raw' is not a version of the form 1.2.3 or 1.2.3-suffix, with each number under 1000."
             exit 1
           fi
           prerelease=false
@@ -163,6 +175,53 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The phone app, not signed: this job has no key, and the file it makes cannot be installed. Its tests are in the Windows
+  # job, and nothing is signed before both have passed.
+  android:
+    name: Android (unsigned)
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      ANDROID_WORKLOAD: 11.0.101.2 # as in pull-request.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Install the Android workload
+        run: dotnet workload install android --version "$ANDROID_WORKLOAD"
+
+      - name: Build
+        run: >-
+          dotnet build src/DevOpsDeck.Android -c Release -p:Version="$VERSION" -p:ReleaseBuild=true
+          -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME_21_X64"
+
+      # The file without a signature. The build puts one beside it, signed with a debug key made on this machine, which stays here.
+      - name: Check and name it
+        shell: pwsh
+        run: |
+          New-Item dist -ItemType Directory | Out-Null
+          $apk = "dist/DevOpsDeck-$env:VERSION-android-unsigned.apk"
+          Copy-Item src/DevOpsDeck.Android/bin/Release/net11.0-android/android-arm64/io.github.spaceogre.devopsdeck.apk $apk
+          tools/release/check-apk.ps1 -Apk $apk -Version $env:VERSION
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unsigned
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
   # Off unless asked for: macOS minutes are billed at 10x in a private repository. A dry run turns it on with
   # the `macos` input; a tag push only when the repository variable RELEASE_MACOS is 'true' (unset by default).
   # The binary is not signed or notarised (that needs a paid Apple Developer ID), so the release says so.
@@ -226,14 +285,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # A dry run signs with a key that is made here and gone when the job ends: it shows that the signing works, and an app
-  # refuses the file. It is never given the real key.
+  # A dry run signs with keys that are made here and gone when the job ends: it shows that the signing works. An app refuses
+  # the update file, and Android refuses the APK over the real app. It is never given the real keys.
   try-signing:
     name: Try the signing
-    needs: [version, windows, macos]
+    needs: [version, windows, android, macos]
     if: >-
       !cancelled() && github.event_name == 'workflow_dispatch'
-      && needs.windows.result == 'success'
+      && needs.windows.result == 'success' && needs.android.result == 'success'
       && (needs.macos.result == 'success' || needs.macos.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -249,7 +308,21 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Sign with a key for this run only
+      - name: Sign the phone app with a key for this run only
+        shell: pwsh
+        run: |
+          $store = Join-Path $env:RUNNER_TEMP 'thrown-away.p12'
+          $der = Join-Path $env:RUNNER_TEMP 'thrown-away.der'
+          $env:ANDROID_SIGNING_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(16))
+          keytool -genkeypair -keystore $store -storetype PKCS12 -alias devopsdeck -keyalg RSA -keysize 4096 -validity 2 -dname 'CN=Thrown away' -storepass:env ANDROID_SIGNING_PASSWORD
+          keytool -exportcert -keystore $store -alias devopsdeck -file $der -storepass:env ANDROID_SIGNING_PASSWORD
+          $certificate = Join-Path $env:RUNNER_TEMP 'certificate.txt'
+          Set-Content $certificate (Get-FileHash $der -Algorithm SHA256).Hash
+          $env:ANDROID_SIGNING_KEY = [Convert]::ToBase64String([IO.File]::ReadAllBytes($store))
+          Remove-Item $store
+          tools/release/sign-apk.ps1 -Version $env:VERSION -Folder dist -Certificate $certificate
+
+      - name: Sign the update with a key for this run only
         shell: pwsh
         run: |
           $key = [Security.Cryptography.ECDsa]::Create([Security.Cryptography.ECCurve]::CreateFromFriendlyName('nistP256'))
@@ -260,21 +333,24 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: update-with-a-thrown-away-key
-          path: dist/DevOpsDeck.update
+          name: signed-with-thrown-away-keys
+          path: |
+            dist/DevOpsDeck.update
+            dist/*.apk
+            dist/*.apk.sha256
           if-no-files-found: error
           retention-days: 14
 
-  # Signs the files for the app's updates. Only for a tag. It starts when the owner approves it in GitHub, runs nothing
-  # but the script, installs nothing, and only reads: the draft is made by the next job, which has no key.
+  # Signs the phone app, then the files for the app's updates. Only for a tag. It starts when the owner approves it in GitHub,
+  # runs nothing but the two scripts, installs nothing, and only reads: the draft is made by the next job, which has no key.
   # `!cancelled()`, here and in the next job, lets it run beside a skipped macOS job; with `always()` a cancelled run would
   # still ask for the approval.
   sign:
-    name: Sign the update
-    needs: [version, windows, macos]
+    name: Sign
+    needs: [version, windows, android, macos]
     if: >-
       !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-      && needs.windows.result == 'success'
+      && needs.windows.result == 'success' && needs.android.result == 'success'
       && (needs.macos.result == 'success' || needs.macos.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -291,7 +367,20 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Sign
+      # First, as the update file names the signed APK. When this fails, nothing was signed for an update.
+      - name: Sign the phone app
+        shell: pwsh
+        env:
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          ANDROID_SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: tools/release/sign-apk.ps1 -Version $env:VERSION -Folder dist
+
+      # The script removes it too; this is for a step that was cut off.
+      - name: Remove the phone app's key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/android-signing.p12"
+
+      - name: Sign the update
         shell: pwsh
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
@@ -299,14 +388,17 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: update
-          path: dist/DevOpsDeck.update
+          name: signed
+          path: |
+            dist/DevOpsDeck.update
+            dist/*.apk
+            dist/*.apk.sha256
           if-no-files-found: error
           retention-days: 14
 
   release:
     name: Draft release
-    needs: [version, windows, macos, sign]
+    needs: [version, windows, android, macos, sign]
     # Only for a tag push, never for a dry run. Waits for macOS when it ran; a skipped macOS job is fine.
     if: >-
       !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -359,9 +451,14 @@ jobs:
               echo "or remove the quarantine flag: \`xattr -dr com.apple.quarantine DevOpsDeck-$VERSION-osx-arm64\`."
             fi
             echo
-            echo "Each zip has a \`.sha256\` file (\`sha256sum -c\`, or compare with \`Get-FileHash\` on Windows)."
+            echo "Android 15 or later, on a phone with a 64-bit ARM processor: download \`DevOpsDeck-$VERSION-android.apk\` on the phone and open it."
+            echo "Android asks once whether the browser may install apps; allow it, and turn it off again afterwards if you like."
+            echo "A later version is installed over it in the same way and keeps the token and the settings."
+            echo "A copy you built yourself has another key: uninstall it first, then connect again."
+            echo
+            echo "Each file has a \`.sha256\` file (\`sha256sum -c\`, or compare with \`Get-FileHash\` on Windows)."
             echo "\`DevOpsDeck.update\` is for the app itself; you do not need it."
           } > notes.md
           flags=(--draft --verify-tag --generate-notes --title "DevOpsDeck $VERSION" --notes-file notes.md)
           if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
-          gh release create "$TAG" "${flags[@]}" dist/*.zip dist/*.sha256 dist/DevOpsDeck.update
+          gh release create "$TAG" "${flags[@]}" dist/*.zip "dist/DevOpsDeck-$VERSION-android.apk" dist/*.sha256 dist/DevOpsDeck.update

@@ -334,9 +334,11 @@ public sealed partial class AndroidProjectTests
     {
         const string Id = "io.github.spaceogre.devopsdeck";
         var project = await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj"));
-        await Assert.That(Regex.Matches(project, "<ApplicationId>(.*)</ApplicationId>").Select(m => m.Groups[1].Value)).IsEquivalentTo([Id, $"{Id}.fixtures"]);
+        await Assert.That(Regex.Matches(project, "<ApplicationId>(.*)</ApplicationId>").Select(m => m.Groups[1].Value)).IsEquivalentTo([Id, $"{Id}.fixtures", $"{Id}.trial"]);
         var fixtures = project[project.IndexOf("<PropertyGroup Condition=\"'$(PhoneFixtures)' == 'true'\">", StringComparison.Ordinal)..];
         await Assert.That(fixtures[..fixtures.IndexOf("</PropertyGroup>", StringComparison.Ordinal)]).Contains($"<ApplicationId>{Id}.fixtures</ApplicationId>");
+        var trial = project[project.IndexOf("<PropertyGroup Condition=\"'$(PhoneTrial)' == 'true' And '$(PhoneFixtures)' != 'true'\">", StringComparison.Ordinal)..];
+        await Assert.That(trial[..trial.IndexOf("</PropertyGroup>", StringComparison.Ordinal)]).Contains($"<ApplicationId>{Id}.trial</ApplicationId>");
         await Assert.That(Files("android").Single(f => f.Name == "MainActivity.cs").Text).Contains($"[Activity(Name = \"{Id}.MainActivity\"");
 
         // The one it had before is nowhere, and the manifest names none.

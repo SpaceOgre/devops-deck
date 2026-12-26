@@ -1,0 +1,4 @@
+# The SHA-256 of the certificate that signs the phone app: public, and the same for good, as Android knows the app by it.
+# sign-apk.ps1 compares what it signed with it, and release.yml stops a tag while it is not set.
+# Replace the last line with the one keytool shows after "SHA256:" (docs/agents/android-release.md, "Making the key").
+NOT SET

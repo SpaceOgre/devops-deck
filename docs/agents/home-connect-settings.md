@@ -158,8 +158,8 @@ them together, or one:
 ## About and the licences on the phone
 
 - The last row of the phone's Settings is "About DevOpsDeck" with the version, also in a debug build. Its page (`AboutView`)
-  has what [Settings › About](#the-settings-page) has, with the same words and addresses, and "What leaves this phone". No
-  Android build is a release, so "What is new" opens the list of releases.
+  has what [Settings › About](#the-settings-page) has, with the same words and addresses, and "What leaves this phone". "What is new"
+  opens the list of releases, in a released app too: the app does not read its mark (`ReleaseBuild`) yet.
 - **Licences**: a row for each part (`LicencesView`), and one part's packages and texts with "Copy all of it"
   (`LicenceTextView`), six pieces drawn at a time, read from the APK.
 - **The phone's notices** are `THIRD-PARTY-NOTICES-PHONE.md`, a file of its own because the two apps ship different

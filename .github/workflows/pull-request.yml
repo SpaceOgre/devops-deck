@@ -117,6 +117,33 @@ jobs:
             "Started in $(Get-Content $out) ms $mode"
           }
 
+  # The phone app as a release has it, but for the version: not signed, and by the checks of the release. Its tests are in the
+  # first job.
+  android:
+    name: Android build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_WORKLOAD: 11.0.101.2 # as in release.yml
+    steps:
+      - *checkout
+      - *dotnet
+
+      - name: Install the Android workload
+        run: dotnet workload install android --version "$ANDROID_WORKLOAD"
+
+      - name: Build
+        run: >-
+          dotnet build src/DevOpsDeck.Android -c Release
+          -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME_21_X64"
+
+      - name: Check it
+        shell: pwsh
+        run: |
+          $version = dotnet msbuild src/DevOpsDeck.Android -getProperty:Version
+          tools/release/check-apk.ps1 -Apk src/DevOpsDeck.Android/bin/Release/net11.0-android/android-arm64/io.github.spaceogre.devopsdeck.apk -Version $version
+
   # The words we really look for are private, so they are checked on our own machine before a push. Here the check runs
   # with one invented word, written so that this file does not hold it: that the script works, and that no *.local.* file
   # is in the change.
