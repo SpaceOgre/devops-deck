@@ -45,7 +45,9 @@ A local build has this computer's debug key ([Building it](android.md#building-i
 the other way round. `-p:PhoneTrial=true` makes a real build with the id `io.github.spaceogre.devopsdeck.trial` and the name
 "DevOpsDeck trial", in `bin/trial/`. It is an app of its own: its own token, settings and lists.
 
-**Links**: both apps ask for the same addresses.
+**Links**: both apps ask for the same addresses, and Android gives them to one at a time. Turning "Open supported links" on
+for one turns it off for the other, without a word (by Android's own list of both, on the emulator with API 36, 2026-12-26). A trial with them on takes them from the
+released app: turn them on there again afterwards. A shared text offers both apps, by their names.
 
 ## Making the key
 
