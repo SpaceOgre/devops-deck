@@ -98,6 +98,7 @@ public sealed class GitReadingTests
     [Arguments("commit id: \"a\"\ncherry-pick id: \"a\"", "a cherry-pick of a commit of the same branch")]
     [Arguments("branch b\ncommit id: \"a\"\ncheckout main\ncherry-pick id: \"a\"", "a cherry-pick into a branch without commits")]
     [Arguments("commit\nbranch b\ncommit\ncheckout main\nmerge b id: \"m\"\ncheckout b\ncherry-pick id: \"m\"", "a cherry-pick of a merge without its parent")]
+    [Arguments("commit\nbranch b\ncommit\ncheckout main\nmerge b id: \"m\" type: HIGHLIGHT\ncheckout b\ncherry-pick id: \"m\"", "a cherry-pick of a merge without its parent")]
     [Arguments("commit id: \"a\"\ncommit id: \"b\"\nbranch c\ncommit\ncherry-pick id: \"b\" parent: \"b\"", "a parent that is not one of the commit's")]
     public async Task What_cannot_be_read_is_text_with_its_line_and_the_reason(string statements, string reason) =>
         await Assert.That((await Diagrams.DrawAsync($"gitGraph\n{statements}")).WhyNot).IsEqualTo($"Line {statements.Count(c => c == '\n') + 2} has {reason}.");

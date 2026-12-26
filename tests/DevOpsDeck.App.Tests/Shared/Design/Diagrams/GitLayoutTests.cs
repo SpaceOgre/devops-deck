@@ -81,6 +81,19 @@ public sealed class GitLayoutTests
         await Assert.That(DiagramDrawing.Read(source, place, Diagrams.Colours).Picture).IsNull().Because(what);
     }
 
+    // Each on its branch and at the end of its line, but the second and the third in each other's column.
+    [Test]
+    public async Task Commits_in_another_order_are_noticed()
+    {
+        var place = Place("gitGraph\ncommit\nbranch b\ncheckout main\ncommit\ncheckout b\ncommit");
+        foreach (var number in place.Descendants().Attributes().Where(a => a.Name.LocalName is "data-index" or "data-to" && a.Parent!.Attribute("class")!.Value != "gitgraph-branch" && a.Value is "1" or "2").ToList())
+        {
+            number.Value = number.Value == "1" ? "2" : "1";
+        }
+
+        await Assert.That(DiagramDrawing.Read(Diagrams.Read("gitGraph\ncommit\nbranch b\ncommit\ncheckout main\ncommit"), place, Diagrams.Colours).Picture).IsNull();
+    }
+
     // The colour of the branch a merge comes from, and of the one that starts; the ninth has that of the first.
     [Test]
     public async Task A_line_has_the_colour_of_its_branch()

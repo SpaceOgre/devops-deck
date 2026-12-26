@@ -106,6 +106,18 @@ internal sealed partial class GitMeasure
                 yield return $"a line through {what}: {name}";
             }
 
+            // No line goes farther aside than its ends are, so none crosses its own branch.
+            var (first, end) = (Aside(link.Points[0]), Aside(link.Points[^1]));
+            if (link.Points.Any(p => Aside(p) < Math.Min(first, end) - Near || Aside(p) > Math.Max(first, end) + Near))
+            {
+                yield return $"a line that goes round: {name}";
+            }
+
+            foreach (var other in _links.Skip(i + 1).Where(o => link.Kind == "fork" && o.Kind == "fork" && o.From == link.From && o.Pieces.Any(p => link.Pieces.Any(q => Crosses(p, q) || Crosses(q, p)))))
+            {
+                yield return $"two branches that cross where they start: {name} and to {other.To}";
+            }
+
             // Lines that leave one commit or come to one may do so together.
             foreach (var other in _links.Skip(i + 1).Where(o => o.From != link.From && o.To != link.To && o.Pieces.Any(p => link.Pieces.Any(q => RunsAlong(p, q)))))
             {
@@ -143,6 +155,12 @@ internal sealed partial class GitMeasure
     private static bool IsSame(DiagramPoint a, DiagramPoint b) => Math.Abs(a.X - b.X) <= Near && Math.Abs(a.Y - b.Y) <= Near;
 
     private static Area Around((DiagramPoint A, DiagramPoint B) p) => new(Math.Min(p.A.X, p.B.X) - 1, Math.Min(p.A.Y, p.B.Y) - 1, Math.Max(p.A.X, p.B.X) + 1, Math.Max(p.A.Y, p.B.Y) + 1);
+
+    // One to the side and one up or down, each through the middle of the other.
+    private static bool Crosses((DiagramPoint A, DiagramPoint B) level, (DiagramPoint A, DiagramPoint B) upright) =>
+        IsWithin(upright.A.X, level.A.X, level.B.X) && IsWithin(level.A.Y, upright.A.Y, upright.B.Y);
+
+    private static bool IsWithin(double at, double a, double b) => at > Math.Min(a, b) + Near && at < Math.Max(a, b) - Near;
 
     private static bool RunsAlong((DiagramPoint A, DiagramPoint B) p, (DiagramPoint A, DiagramPoint B) q)
     {
