@@ -6,19 +6,19 @@ Written by `tools/licences/make_notices.py` from the packages themselves: do not
 
 | Package | Version | Licence | Text |
 |---|---|---|---|
-| Avalonia | 12.2.1 | MIT | [Avalonia](#avalonia) |
-| Avalonia.Android | 12.2.1 | MIT | [Avalonia](#avalonia) |
-| Avalonia.Fonts.Inter | 12.2.1 | MIT | [Avalonia](#avalonia) |
-| Avalonia.HarfBuzz | 12.2.1 | MIT | [Avalonia](#avalonia) |
-| Avalonia.Skia | 12.2.1 | MIT | [Avalonia](#avalonia) |
-| Avalonia.Themes.Fluent | 12.2.1 | MIT | [Avalonia](#avalonia) |
+| Avalonia | 12.2.2 | MIT | [Avalonia](#avalonia) |
+| Avalonia.Android | 12.2.2 | MIT | [Avalonia](#avalonia) |
+| Avalonia.Fonts.Inter | 12.2.2 | MIT | [Avalonia](#avalonia) |
+| Avalonia.HarfBuzz | 12.2.2 | MIT | [Avalonia](#avalonia) |
+| Avalonia.Skia | 12.2.2 | MIT | [Avalonia](#avalonia) |
+| Avalonia.Themes.Fluent | 12.2.2 | MIT | [Avalonia](#avalonia) |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | [CommunityToolkit.Mvvm](#communitytoolkitmvvm) |
-| GregsEx | 0.5.7 | MIT | [GregsEx](#gregsex) |
+| GregsEx | 0.7.2 | MIT | [GregsEx](#gregsex) |
 | HarfBuzzSharp | 8.3.1.3 | MIT | [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp) |
 | HarfBuzzSharp.NativeAssets.Android | 8.3.1.3 | MIT | [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp) |
-| Markdig | 1.6.0 | BSD-2-Clause | [Markdig](#markdig) |
-| MarkView.Avalonia | 12.5.0 | MIT | [MarkView](#markview) |
-| MarkView.Avalonia.SyntaxHighlighting | 12.5.0 | MIT | [MarkView](#markview) |
+| Markdig | 1.8.0 | BSD-2-Clause | [Markdig](#markdig) |
+| MarkView.Avalonia | 12.5.1 | MIT | [MarkView](#markview) |
+| MarkView.Avalonia.SyntaxHighlighting | 12.5.1 | MIT | [MarkView](#markview) |
 | Mermaider | 0.19.0 | MIT | [Mermaider](#mermaider) |
 | Microsoft.Data.Sqlite.Core | 11.0.1 | MIT | [.NET](#net) |
 | Microsoft.Extensions.ObjectPool | 11.0.0 | MIT | [.NET](#net) |
@@ -29,8 +29,8 @@ Written by `tools/licences/make_notices.py` from the packages themselves: do not
 | SQLitePCLRaw.core | 3.0.5 | Apache-2.0 | [SQLitePCLRaw](#sqlitepclraw) |
 | SQLitePCLRaw.provider.e_sqlite3 | 3.0.5 | Apache-2.0 | [SQLitePCLRaw](#sqlitepclraw) |
 | Sugiyama | 0.19.0 | MIT | [Mermaider](#mermaider) |
-| TextMateSharp | 3.0.1 | MIT | [TextMateSharp](#textmatesharp) |
-| TextMateSharp.Grammars | 3.0.1 | MIT | [TextMateSharp](#textmatesharp) |
+| TextMateSharp | 3.0.2 | MIT | [TextMateSharp](#textmatesharp) |
+| TextMateSharp.Grammars | 3.0.2 | MIT | [TextMateSharp](#textmatesharp) |
 | Xamarin.AndroidX.Activity | 1.12.4.1 | MIT AND Apache-2.0 | [AndroidX, Kotlin and Java libraries](#androidx-kotlin-and-java-libraries) |
 | Xamarin.AndroidX.Annotation | 1.9.1.7 | MIT AND Apache-2.0 | [AndroidX, Kotlin and Java libraries](#androidx-kotlin-and-java-libraries) |
 | Xamarin.AndroidX.Annotation.Experimental | 1.5.1.3 | MIT AND Apache-2.0 | [AndroidX, Kotlin and Java libraries](#androidx-kotlin-and-java-libraries) |
@@ -4036,35 +4036,6 @@ SOFTWARE.
 
 ~~~~text
 GregsEx third-party notices
-
-FastExpressionCompiler.Internal.src 6.0.0
------------------------------------------
-Source: https://github.com/dadhi/FastExpressionCompiler
-Use: private source reference. The package supplies C# source (FastExpressionCompiler.cs, ImTools.cs,
-ILReader.cs, TestTools.cs) that is compiled into GregsEx.dll as internal types. No FastExpressionCompiler
-binary or package dependency is shipped or required by consumers.
-
-The MIT License (MIT)
-
-Copyright (c) 2016-2026 Maksim Volkau
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 Oniguruma 6.9.10
 ----------------
