@@ -123,6 +123,18 @@ It is **here**.
 | billing-web | Billing | billing-web | shop-cluster-2 | billing-db | invoices-to-send | billing channel | `kubectl rollout restart deploy/billing-web` |
 | search-indexer | Web | search-indexer | shop-cluster-1 | none | orders-changed | on call channel | `kubectl rollout restart deploy/search-indexer` |
 
+# Status
+
+<p>Where each service stands. <span style="color:green">Green</span> is fine, <span style="color:orange">orange</span> is slow.</p>
+
+| Service | State<br>since Monday | Note |
+| --- | --- | --- |
+| orders-api | <span style="color:green">**fine**<br>no alerts</span> | <p>Checked daily.</p><p>See the board.</p> |
+| billing-web | <span style="color:#e67e00">slow</span> | Retry at night<br/>until Friday |
+| search-indexer | <span style="color:red">down</span> | <span style="color:navy">Restarted by hand</span> |
+
+<p align="center">Ask in the on call channel.</p>
+
 # Long lines
 
 ```bash

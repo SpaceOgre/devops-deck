@@ -5,6 +5,7 @@
     "AutoCompleteFormKeyTests",
     "CheckClickTests",
     "CodeColoursViewTests",
+    "LineBreaksAndSpansViewTests",
     "ComboFieldTests",
     "CommitDiffLayoutTests",
     "ConfirmDialogPlainWordsTests",

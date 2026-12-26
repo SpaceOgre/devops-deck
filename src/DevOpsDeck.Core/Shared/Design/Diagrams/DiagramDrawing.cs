@@ -8,7 +8,7 @@ namespace DevOpsDeck.App.Shared.Design.Diagrams;
 
 /// <summary>
 /// Draws a diagram's text: checks it (<see cref="DiagramSource"/>), lets the drawing library place its parts, or places those of
-/// a sequence and a flowchart itself (<see cref="SequenceLayout"/>, <see cref="FlowLayout"/>), and reads the result into shapes (<see cref="DiagramSvg"/>). One at a time and off the UI thread, within fixed limits. Nothing is read
+/// a sequence, a flowchart and a git graph itself (<see cref="SequenceLayout"/>, <see cref="FlowLayout"/>, <see cref="GitLayout"/>), and reads the result into shapes (<see cref="DiagramSvg"/>). One at a time and off the UI thread, within fixed limits. Nothing is read
 /// from a host or a file, nothing is stored on disk and nothing is logged.
 /// </summary>
 internal static class DiagramDrawing

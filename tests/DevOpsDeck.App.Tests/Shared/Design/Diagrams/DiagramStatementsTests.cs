@@ -74,7 +74,7 @@ public sealed class DiagramStatementsTests
             "commit id: \"x1\"", "commit tag: \"v1\"", "commit id: \"x1\" tag: \"v1\" type: HIGHLIGHT", "commit type: REVERSE",
             "commit type: HIGHLIGHT", "branch dev", "branch dev\ncommit", "branch dev order: 3\ncommit",
             "branch dev\ncommit\ncheckout main\nmerge dev", "branch dev\ncommit\nswitch main\nmerge dev id: \"m\" tag: \"t\" type: REVERSE",
-            "commit id: \"x1\"\ncommit id: \"x1\"",
+            "commit msg: \"words\"", "commit \"words\"", "commit tag: \"v1\" tag: \"v2\"", "branch dev\ncommit id: \"c\"\ncheckout main\ncommit\ncherry-pick id: \"c\"",
             "branch a\ncommit\nbranch b order: 1\ncommit\nbranch c order: 0\ncommit"),
         .. Add(Timeline,
             "2025 : Two", "2025 : Two : Three", "2025 : Two\n: Three", "title T", "section S\n2025 : Two", "2025 : Two, and more"),
@@ -133,8 +133,8 @@ public sealed class DiagramStatementsTests
         .. Add(Requirement,
             "unknown words here", "element e {\n}\ne - unknown -> r", "e - traces -> r"),
         .. Add(Git,
-            "commit msg: \"words\"", "commit \"words\"", "checkout nobody", "merge nobody", "unknown words", "branch dev\ncheckout main\nmerge dev",
-            "cherry-pick id: \"none\"", "branch dev\ncommit id: \"c\"\ncheckout main\ncommit\ncherry-pick id: \"c\"", "commit tag: \"v1\" tag: \"v2\""),
+            "commit id: \"x1\"\ncommit id: \"x1\"", "checkout nobody", "merge nobody", "unknown words", "branch dev\ncheckout main\nmerge dev",
+            "cherry-pick id: \"none\""),
         .. Add(Timeline,
             "2025", "unknown words", "2025 : a<br>b", "section Empty"),
     ];
@@ -210,7 +210,8 @@ public sealed class DiagramStatementsTests
     [Arguments("gantt\nx :§2026-01-05, 0d\ny :2026-01-05, 9d", "milestone, |milestone, done, |milestone, crit, |milestone, active, |milestone, crit, done, |milestone, crit, active, ")]
     [Arguments("gantt\na :a, 2026-01-05, 10d\nb :b, 2026-02-05, 40d\nc :§, 5d", "after a|after b|2026-01-05")]
     [Arguments("gantt\na :a, 2026-01-05, 10d\nc :c, 2026-01-06, §", "1d|2d|1.5d|1w|1M|1y|2026-01-20")]
-    [Arguments("gitGraph\ncommit\ncommit§", "| type: REVERSE| type: HIGHLIGHT")]
+    [Arguments("gitGraph\ncommit\ncommit§", "| type: REVERSE| type: HIGHLIGHT| id: \"x\"| tag: \"x\"")]
+    [Arguments("gitGraph§\ncommit\ncommit", "| TB:| BT:")]
     [Arguments("gitGraph\ncommit\nbranch d\ncommit\ncheckout main\nmerge d§", "| type: REVERSE| type: HIGHLIGHT| tag: \"x\"")]
     [Arguments("journey\nsection S\nx: §: Me", "1|2|3|4|5")]
     [Arguments("requirementDiagram§\nrequirement r {\nid: 1\n}\nelement e {\ntype: x\n}\ne - satisfies -> r", "|\ndirection LR|\ndirection RL|\ndirection BT")]
@@ -310,7 +311,7 @@ public sealed class DiagramStatementsTests
     [Arguments("", "It is empty.")]
     [Arguments("%% only a remark", "It is empty.")]
     [Arguments("classDiagram\nclass A {\nint x", "A part of it does not end.")]
-    [Arguments("%%{init: {\"gitGraph\": {\"mainBranchName\": \"trunk\"}}}%%\ngitGraph\ncommit", "Line 1 has a setting the app does not have.")]
+    [Arguments("%%{init: {\"sequence\": {\"mirrorActors\": false}}}%%\nsequenceDiagram\nA->>B: x", "Line 1 has a setting the app does not have.")]
     [Arguments("flowchart TD\nA --> B\nB --x C", "Line 3 has something the app does not draw.")]
     public async Task The_reason_says_what_and_where(string diagram, string reason) =>
         await Assert.That((await Diagrams.DrawAsync(diagram)).WhyNot).IsEqualTo(reason);

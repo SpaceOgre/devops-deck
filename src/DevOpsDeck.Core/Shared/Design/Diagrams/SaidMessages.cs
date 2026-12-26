@@ -35,7 +35,7 @@ internal sealed partial class SaidMessages : DiagramSaid
     private int? _created;
     private string? _destroyed;
 
-    public override string? NotFollowed => _hasOwnColour ? "look" : null;
+    public override IEnumerable<string> NotFollowed => _hasOwnColour ? ["look"] : [];
 
     private sealed class Actor(string id)
     {

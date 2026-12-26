@@ -32,10 +32,10 @@ internal static class DiagramRepairs
         Axis(drawing, axisFormat);
     }
 
-    // The frame around the words of a line, and around a commit's tag, is as wide as they are.
+    // The frame around the words of a line is as wide as they are.
     private static void Labels(XElement drawing)
     {
-        foreach (var label in Of(drawing, "edge-label").Concat(Of(drawing, "commit")))
+        foreach (var label in Of(drawing, "edge-label"))
         {
             foreach (var box in label.Elements().Where(e => e.Name.LocalName == "rect"))
             {

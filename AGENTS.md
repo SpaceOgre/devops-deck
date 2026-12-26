@@ -456,7 +456,7 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   `--action` runs one only in fixture mode
   ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its fourteen writes (two comments, their changes, two images, an approval's answer, a vote, auto-complete set or cancelled, a draft published, two long texts and a
   work item's state) go through its own one send step, each from a tap ([Writing on the phone](docs/agents/android-writing.md)).
-- **Markdown never renders HTML**, loads an image with the token only from the organisation's own host, and opens a
+- **Markdown never renders HTML** (of attributes only a span's plain colour shows), loads an image with the token only from the organisation's own host, and opens a
   link only on a click ([Markdown](docs/agents/markdown.md#markdown)). Only the help topic view turns on bundled pictures
   (`MarkdownView.Bundled`): an image named by a plain file name read from the app's own embedded help pictures, never a
   path or an address; every view of Azure DevOps text leaves it off.
