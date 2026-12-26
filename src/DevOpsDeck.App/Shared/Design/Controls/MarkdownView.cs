@@ -6,6 +6,7 @@ using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using MarkView.Avalonia;
 using MarkView.Avalonia.Extensions;
@@ -93,6 +94,9 @@ public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
 
     private readonly Dictionary<int, bool> _openDetails = [];
     private readonly CodeHighlighter _codeHighlighter;
+
+    // One brush for each colour the text asks for, recoloured in place when the theme changes.
+    private readonly Dictionary<HexColour, SolidColorBrush> _textBrushes = [];
     private MarkdownViewer? _viewer;
     private bool _isFallback;
 
@@ -107,6 +111,7 @@ public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
     public MarkdownView()
     {
         _codeHighlighter = new CodeHighlighter(() => Tokenizer, () => _codeMissed = true);
+        ActualThemeVariantChanged += (_, _) => RecolourText();
 
         // Whether a click on a link is the browser gesture (Ctrl, Cmd on macOS): MarkView's LinkClicked does not say.
         AddHandler(PointerPressedEvent, OnPointerForLink, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -308,6 +313,7 @@ public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
         if (change.Property == MarkdownProperty)
         {
             _openDetails.Clear();
+            _textBrushes.Clear();
             Render();
         }
         else if (change.Property == MentionsProperty)
@@ -361,6 +367,46 @@ public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
         base.OnDetachedFromLogicalTree(e);
         Mentions?.Changed -= OnMentionsChanged;
         StopColouring();
+    }
+
+    IBrush IMarkdownRenderHost.TextBrush(HexColour colour)
+    {
+        if (!_textBrushes.TryGetValue(colour, out var brush))
+        {
+            _textBrushes[colour] = brush = new SolidColorBrush(Shown(colour, TextSurfaces()));
+        }
+
+        return brush;
+    }
+
+    private void RecolourText()
+    {
+        var surfaces = TextSurfaces();
+        foreach (var (colour, brush) in _textBrushes)
+        {
+            brush.Color = Shown(colour, surfaces);
+        }
+    }
+
+    // The colour as written when the tokens cannot be read (a view without the app's resources).
+    private static Color Shown(HexColour colour, IReadOnlyList<HexColour> surfaces)
+    {
+        var shown = IconColour.Readable(colour, surfaces, Contrast.MinimumText) ?? colour;
+        return Color.FromRgb(shown.R, shown.G, shown.B);
+    }
+
+    private List<HexColour> TextSurfaces()
+    {
+        List<HexColour> surfaces = [];
+        foreach (var key in Contrast.TextSurfaces)
+        {
+            if (Application.Current?.TryGetResource(key, ActualThemeVariant, out var value) == true && value is ISolidColorBrush { Color: var c })
+            {
+                surfaces.Add(new HexColour(c.R, c.G, c.B));
+            }
+        }
+
+        return surfaces;
     }
 
     bool IMarkdownRenderHost.IsDetailsOpen(int start, bool startsOpen) => _openDetails.GetValueOrDefault(start, startsOpen);

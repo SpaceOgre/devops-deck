@@ -30,7 +30,7 @@ public sealed partial class GuideTests
         ["deployments-releases.md#Releases page"] = 2000,
         ["design-system.md#Rules"] = 2800,
         ["home-connect-settings.md#Settings › Team profile"] = 3400,
-        ["markdown.md#Markdown"] = 3700,
+        ["markdown.md#Markdown"] = 3600,
         ["merge-queue.md#The page"] = 2000,
         ["people-notifications.md#Avatars"] = 2600,
         ["people-notifications.md#Notifications"] = 1900,

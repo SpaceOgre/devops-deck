@@ -72,10 +72,10 @@ public static class MentionLine
 
     private static int Marks(string text) => text.TakeWhile(c => Closing.Contains(c, StringComparison.Ordinal)).Count();
 
-    // What is read next, also out of bold or italic. Never into it: a mark cannot open either right after a number.
+    // What is read next, also out of bold, italic or colour. Never into it: a mark cannot open either right after a number.
     private static Inline? Next(Inline inline)
     {
-        while (inline.NextSibling is null && inline.Parent is EmphasisInline outer)
+        while (inline.NextSibling is null && inline.Parent is { } outer and (EmphasisInline or ColourSpanInline))
         {
             inline = outer;
         }
@@ -85,13 +85,13 @@ public static class MentionLine
 
     private static Inline? Previous(Inline inline)
     {
-        while (inline.PreviousSibling is null && inline.Parent is EmphasisInline outer)
+        while (inline.PreviousSibling is null && inline.Parent is { } outer and (EmphasisInline or ColourSpanInline))
         {
             inline = outer;
         }
 
         var previous = inline.PreviousSibling;
-        while (previous is EmphasisInline { LastChild: { } last })
+        while (previous is ContainerInline { LastChild: { } last } and (EmphasisInline or ColourSpanInline))
         {
             previous = last;
         }
