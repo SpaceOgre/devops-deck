@@ -108,7 +108,7 @@ internal sealed class LargeDiagramView : ScreenView
     private void AskForScreenReader() => _large.AlwaysShowsButtons =
         Android.App.Application.Context.GetSystemService(Context.AccessibilityService) is AccessibilityManager { IsTouchExplorationEnabled: true };
 
-    // A round button on a background of its own: solid enough to be read over any drawing, with a thin line around it.
+    // A round button on a solid background of its own, to be read over any drawing, with a thin line around it.
     private static Button Round(Control content, Action run, string name, double sides = 0)
     {
         content.HorizontalAlignment = HorizontalAlignment.Center;
@@ -125,7 +125,7 @@ internal sealed class LargeDiagramView : ScreenView
         MinHeight = Sizes.Touch,
         Children =
         {
-            new Border { CornerRadius = new CornerRadius(corner), BorderThickness = new Thickness(1), Opacity = LargeDiagram.ButtonSolidness }
+            new Border { CornerRadius = new CornerRadius(corner), BorderThickness = new Thickness(1) }
                 .Token(Border.BackgroundProperty, "Surface.Raised").Token(Border.BorderBrushProperty, "Border.Strong"),
             content,
         },

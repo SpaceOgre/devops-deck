@@ -10,24 +10,30 @@ public sealed class LargeDiagramTests
     private const double Height = 600;
     private const double Text = 15;
 
-    /// <summary>The words are as large as the text, and the first part is in sight wherever along the edge it stands.</summary>
+    /// <summary>The words are as large as the text, and a side that does not fit begins at its top or left end, or at the other
+    /// where the first part stands there; a side that fits is in the middle.</summary>
     [Test]
-    [Arguments(3000, 500, 60, 250)]
-    [Arguments(3000, 2000, 1500, 30)]
-    [Arguments(300, 5000, 150, 30)]
-    public async Task It_begins_at_its_first_part_in_words_that_can_be_read(double width, double height, double x, double y)
+    // Too high, too wide, both, one that fits.
+    [Arguments(300, 5000, 150, 30, 12.5, 0)]
+    [Arguments(3000, 200, 60, 100, 0, 175)]
+    [Arguments(3000, 2000, 2100, 30, 0, 0)]
+    [Arguments(200, 200, 190, 190, 75, 175)]
+    // Drawn bottom to top, and right to left.
+    [Arguments(300, 5000, 150, 4970, 12.5, -5650)]
+    [Arguments(3000, 200, 2940, 100, -3350, 175)]
+    public async Task The_first_look_begins_where_the_drawing_begins(double width, double height, double startX, double startY, double x, double y)
     {
-        var large = Opened(width, height, x, y);
+        var large = new LargeDiagram();
+        large.Take(Picture(width, height) with { Start = new(startX, startY) }, Width, Height, Text);
         await Assert.That(large.Scale * 12).IsEqualTo(Text).Within(0.001);
-        await Assert.That(large.IsWhole).IsFalse();
-        await Assert.That(large.X + (x * large.Scale)).IsBetween(0, Width);
-        await Assert.That(large.Y + (y * large.Scale)).IsBetween(0, Height);
+        await Assert.That(large.X).IsEqualTo(x).Within(0.001);
+        await Assert.That(large.Y).IsEqualTo(y).Within(0.001);
     }
 
     [Test]
     public async Task What_is_under_two_fingers_stays_under_them()
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         var before = Under(large, 200, 300);
         var scale = large.Scale;
         large.Pressed(1, 150, 300, default);
@@ -49,7 +55,7 @@ public sealed class LargeDiagramTests
     [Test]
     public async Task The_finger_that_is_left_goes_on_moving_it()
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         large.Pressed(1, 100, 300, default);
         large.Pressed(2, 300, 300, default);
         large.Moved(2, 310, 300);
@@ -64,7 +70,7 @@ public sealed class LargeDiagramTests
     [Test]
     public async Task Two_taps_go_between_reading_size_and_all_of_it()
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         var reading = large.Scale;
         TapTwice(large, 200, 300);
         await Assert.That(large.IsWhole).IsTrue();
@@ -86,7 +92,7 @@ public sealed class LargeDiagramTests
     [Arguments("two fingers")]
     public async Task What_is_no_tap_changes_no_size(string what)
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         var scale = large.Scale;
         large.Pressed(1, 200, 300, At(0));
         switch (what)
@@ -122,7 +128,7 @@ public sealed class LargeDiagramTests
     [Test]
     public async Task A_finger_that_trembles_moves_nothing()
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         var (x, y) = (large.X, large.Y);
         large.Pressed(1, 200, 300, default);
         large.Moved(1, 204, 303);
@@ -133,28 +139,28 @@ public sealed class LargeDiagramTests
     [Test]
     public async Task The_place_stays_when_the_phone_is_turned()
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         large.Larger();
         large.Pressed(1, 200, 300, default);
         large.Moved(1, 120, 180);
         large.Released(1, At(900));
         var (scale, middle) = (large.Scale, Under(large, Width / 2, Height / 2));
 
-        large.Take(Picture(3000, 3000, 1500, 1500), Height, Width, Text);
+        large.Take(Picture(3000, 3000), Height, Width, Text);
         await Assert.That(large.Scale).IsEqualTo(scale);
         await Assert.That(Under(large, Height / 2, Width / 2).X).IsEqualTo(middle.X).Within(0.001);
         await Assert.That(Under(large, Height / 2, Width / 2).Y).IsEqualTo(middle.Y).Within(0.001);
 
-        large.Take(Picture(3000, 3000, 1500, 1500), Width, Height, Text);
+        large.Take(Picture(3000, 3000), Width, Height, Text);
         await Assert.That(Under(large, Width / 2, Height / 2).X).IsEqualTo(middle.X).Within(0.001);
     }
 
     [Test]
     public async Task All_of_it_stays_all_of_it_when_the_phone_is_turned()
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         large.ShowAll();
-        large.Take(Picture(3000, 3000, 1500, 1500), Height, Width, Text);
+        large.Take(Picture(3000, 3000), Height, Width, Text);
         await Assert.That(large.IsWhole).IsTrue();
         await Assert.That(large.Scale * 3000).IsEqualTo(Width).Within(0.001);
     }
@@ -171,7 +177,7 @@ public sealed class LargeDiagramTests
         large.Moved(7, 100, 100);
         large.Released(7, default);
         large.Larger();
-        large.Take(Picture(100, 100, 50, 50), 0, 600, Text);
+        large.Take(Picture(100, 100), 0, 600, Text);
         await Assert.That(changes).IsEqualTo(0);
     }
 
@@ -179,7 +185,7 @@ public sealed class LargeDiagramTests
     [Test]
     public async Task One_tap_hides_the_buttons_and_one_more_shows_them()
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         var changes = 0;
         large.Changed += () => changes++;
         await Assert.That(large.AreButtonsShown).IsTrue();
@@ -201,7 +207,7 @@ public sealed class LargeDiagramTests
     [Test]
     public async Task Two_taps_leave_the_buttons()
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         large.Pressed(1, 200, 300, At(0));
         large.Released(1, At(60));
         large.Pressed(2, 205, 300, At(200));
@@ -221,7 +227,7 @@ public sealed class LargeDiagramTests
     [Arguments("tap and drag")]
     public async Task What_is_no_tap_leaves_the_buttons(string what)
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         if (what == "tap and drag")
         {
             Tap(large, 200, 300, 0);
@@ -255,7 +261,7 @@ public sealed class LargeDiagramTests
     [Test]
     public async Task Two_taps_far_apart_are_one_each()
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         Tap(large, 100, 300, 0);
         Tap(large, 300, 300, 100);
         await Assert.That(large.AreButtonsShown).IsFalse();
@@ -266,7 +272,7 @@ public sealed class LargeDiagramTests
     [Test]
     public async Task With_a_screen_reader_the_buttons_never_hide()
     {
-        var large = Opened(3000, 3000, 1500, 1500);
+        var large = InTheMiddle(3000, 3000);
         Tap(large, 200, 300, 0);
         large.Waited();
         large.AlwaysShowsButtons = true;
@@ -292,7 +298,7 @@ public sealed class LargeDiagramTests
     {
         var buttons = Buttons(roomWidth, roomHeight);
         var large = new LargeDiagram();
-        large.Take(Picture(width, height, width / 2, height / 2), roomWidth, roomHeight, Text, buttons);
+        large.Take(Picture(width, height), roomWidth, roomHeight, Text, buttons);
         large.ShowAll();
 
         var drawn = new RoomArea(large.X, large.Y, large.X + (width * large.Scale), large.Y + (height * large.Scale));
@@ -314,7 +320,7 @@ public sealed class LargeDiagramTests
     public async Task A_tall_drawing_on_its_side_gets_the_whole_height()
     {
         var large = new LargeDiagram();
-        large.Take(Picture(500, 3000, 250, 30), 800, 400, Text, Buttons(800, 400));
+        large.Take(Picture(500, 3000), 800, 400, Text, Buttons(800, 400));
         large.ShowAll();
         await Assert.That(large.Scale * 3000).IsEqualTo(400).Within(0.001);
     }
@@ -324,7 +330,7 @@ public sealed class LargeDiagramTests
     public async Task A_small_drawing_is_in_the_middle()
     {
         var large = new LargeDiagram();
-        large.Take(Picture(100, 60, 50, 30), 800, 400, Text, Buttons(800, 400));
+        large.Take(Picture(100, 60), 800, 400, Text, Buttons(800, 400));
         large.ShowAll();
         await Assert.That(large.X + (50 * large.Scale)).IsEqualTo(400).Within(0.001);
         await Assert.That(large.Y + (30 * large.Scale)).IsEqualTo(200).Within(0.001);
@@ -334,15 +340,15 @@ public sealed class LargeDiagramTests
     public async Task The_first_look_begins_under_no_button()
     {
         var large = new LargeDiagram();
-        large.Take(Picture(400, 3000, 200, 10), Width, Height, Text, Buttons(Width, Height));
-        await Assert.That(large.Y).IsGreaterThanOrEqualTo(72);
+        large.Take(Picture(400, 3000), Width, Height, Text, Buttons(Width, Height));
+        await Assert.That(large.Y).IsEqualTo(72);
     }
 
     [Test]
     public async Task Turning_keeps_the_buttons_as_they_were_and_fits_again()
     {
         var large = new LargeDiagram();
-        var picture = Picture(3000, 500, 60, 250);
+        var picture = Picture(3000, 500);
         large.Take(picture, Width, Height, Text, Buttons(Width, Height));
         large.ShowAll();
         Tap(large, 200, 300, 0);
@@ -363,15 +369,25 @@ public sealed class LargeDiagramTests
         large.Released(1, At(at + 60));
     }
 
-    private static LargeDiagram Opened(double width, double height, double x, double y)
+    private static LargeDiagram Opened(double width, double height)
     {
         var large = new LargeDiagram();
-        large.Take(Picture(width, height, x, y), Width, Height, Text);
+        large.Take(Picture(width, height), Width, Height, Text);
         return large;
     }
 
-    private static DiagramPicture Picture(double width, double height, double x, double y) =>
-        new("Flowchart", null, null, width, height, [new DiagramWords("Order placed", new(x, y), 0.5, 12, 500, false, false, false, default)]) { Start = new(x, y) };
+    // One that a finger has dragged to its middle, so that it can go every way.
+    private static LargeDiagram InTheMiddle(double width, double height)
+    {
+        var large = Opened(width, height);
+        large.Pressed(9, 0, 0, default);
+        large.Moved(9, (Width - (width * large.Scale)) / 2, (Height - (height * large.Scale)) / 2);
+        large.Released(9, default);
+        return large;
+    }
+
+    private static DiagramPicture Picture(double width, double height) =>
+        new("Flowchart", null, null, width, height, [new DiagramWords("Order placed", default, 0.5, 12, 500, false, false, false, default)]);
 
     private static DiagramPoint Under(LargeDiagram large, double x, double y) => new((x - large.X) / large.Scale, (y - large.Y) / large.Scale);
 

@@ -263,12 +263,13 @@ Its views are its own: `Controls/DiagramView`, a stand-in with the desktop's nam
 - **The line under it** is "Too wide to read here. Tap to open it large" when most of its letters would be under 10 dp, else "Tap to
   open it large" (`DiagramCard.Hint`).
 - **What cannot be drawn** has its kind, the reason and its text, and "Open in browser" where the text has an address of its own.
-- **Large** it starts with its words at the text's size, at its first part (`DiagramPicture.Start`), not at an empty corner. Two
+- **Large** it starts with its words at the text's size, where the drawing begins: a side too long to fit shows its top or left edge,
+  or the other one where its first part (`DiagramPicture.Start`) is in the last quarter; one that fits is in the middle. Two
   fingers change the size about the point between them, one moves it, two taps go between that size and all of it. The
   middle stays when the phone is turned. The app draws beside Android's bars here as everywhere, never under them.
 - **The buttons lie on the drawing**, which has the whole screen: back and the name at the top left; copy, share and the
-  browser at the top right; `-`, `+` and "Show all" at the bottom right. Each is at least 48 dp on a round background of
-  `Surface.Raised` at `LargeDiagram.ButtonSolidness` with a thin border, nothing between them. One tap hides or shows
+  browser at the top right; `-`, `+` and "Show all" at the bottom right. Each is at least 48 dp on a solid round
+  `Surface.Raised` with a thin border, nothing between them. One tap hides or shows
   them, once no second one has followed (`Waited`); with a screen reader on they never hide, and hidden ones are only
   unseen and untouched, so other services still find them.
 - **"Show all" and the first look** use the largest free part (`LargeDiagram.FreeOf`): upright between the buttons above
