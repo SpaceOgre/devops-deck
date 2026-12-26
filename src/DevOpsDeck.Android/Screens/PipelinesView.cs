@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.Phone;
@@ -89,9 +90,19 @@ internal sealed class PipelinesView : ScreenView
         {
             var (running, finished) = (_page.Running, _page.Finished);
             parts.Add(Part("choice", of, Choice));
-            if (running.Count + finished.Count == 0)
+            if (_page.HiddenText is { } hidden)
             {
-                parts.Add(Part("none", [_page.None], () => Line(_page.None)));
+                parts.Add(Part("hidden", [hidden], () => HiddenLine(hidden)));
+            }
+
+            if (_page.HidingNote is { } note)
+            {
+                parts.Add(Part("hiding", [note], () => Line(note)));
+            }
+
+            if (running.Count + finished.Count == 0 && _page.None is { } none)
+            {
+                parts.Add(Part("none", [none], () => Line(none)));
             }
 
             if (running.Count > 0)
@@ -116,6 +127,18 @@ internal sealed class PipelinesView : ScreenView
     }
 
     private Control Row(RunRow run) => Part($"run {run.Id}", [run], () => RunRows.Run(_shell, _session, run));
+
+    // One quiet line: it says what is left out, and the sheet brings it back.
+    private Control HiddenLine(string words)
+    {
+        var content = Ui.Row(Sizes.IconGap, Ui.Icon("Icon.EyeOff"), Ui.Small(words, "Text.Secondary"));
+        content.HorizontalAlignment = HorizontalAlignment.Left;
+        var line = Ui.Flat(content, () => _shell.Navigation.Push(new RunPipelineSheet()), $"{words}, choose which");
+        line.HorizontalContentAlignment = HorizontalAlignment.Left;
+        line.HorizontalAlignment = HorizontalAlignment.Stretch;
+        line.Padding = new Thickness(Sizes.Edge, Sizes.Gap);
+        return line;
+    }
 
     private Control Choice() => Ui.Padded(
         Ui.Wrapped(
@@ -157,18 +180,79 @@ internal sealed class RunPipelineSheetView : SheetView
         _page = session.Pipelines;
         _page.Changed += Draw;
         Draw();
+        _ = _page.NameHiddenAsync();
     }
 
     internal override bool IsOf(Screen screen) => screen is RunPipelineSheet;
 
     internal override void Closed() => _page.Changed -= Draw;
 
-    private void Draw() => Fill(Rows, [Row("All pipelines", null, null), .. _page.Pipelines.Select(p => Row(p.Name, p.Runs == 1 ? "1 run" : $"{Ui.Count(p.Runs)} runs", p))]);
-
-    private Control Row(string name, string? note, PipelineChoice? pipeline) =>
-        Part($"pipeline {pipeline?.Id}", [name, note, _page.Pipeline?.Id], () => Choice(name, note, _page.Pipeline?.Id == pipeline?.Id, () =>
+    private void Draw()
+    {
+        List<Control> rows = [All(), .. _page.Pipelines.Select(Shown)];
+        if (_page.HiddenPipelines is { Count: > 0 } hidden)
         {
-            _page.Show(pipeline);
-            Close();
-        }));
+            rows.Add(Part("hidden", [], () => Ui.Section("Hidden")));
+            rows.AddRange(hidden.Select(Hidden));
+        }
+
+        Fill(Rows, rows);
+    }
+
+    private Control All() => Part("all", [_page.Pipeline?.Id], () => Choice("All pipelines", null, _page.Pipeline is null, () =>
+    {
+        _page.Show((PipelineChoice?)null);
+        Close();
+    }));
+
+    private Control Shown(PipelineChoice pipeline)
+    {
+        var note = pipeline.Runs is not { } runs ? "not read yet" : runs == 1 ? "1 run" : $"{Ui.Count(runs)} runs";
+        var isShown = _page.Pipeline?.Id == pipeline.Id;
+        return Part($"pipeline {pipeline.Id}", [pipeline.Name, note, isShown], () =>
+        {
+            var choose = Choice(pipeline.Name, note, isShown, () =>
+            {
+                _page.Show(pipeline);
+                Close();
+            });
+            return WithEye(choose, "Icon.Eye", $"Hide {pipeline.Name}", () => _page.Hide(pipeline));
+        });
+    }
+
+    private Control Hidden(PipelineChoice pipeline) => Part($"hidden {pipeline.Id}", [pipeline.Name], () =>
+    {
+        var name = Ui.Text(pipeline.Name, colour: "Text.Secondary");
+        name.VerticalAlignment = VerticalAlignment.Center;
+        // The names of all rows begin at one line.
+        var mark = Ui.Icon("Icon.Check");
+        mark.Opacity = 0;
+        var words = new Border { Child = Ui.Row(Sizes.IconGap, mark, name), Padding = new Thickness(Sizes.Edge, Sizes.IconGap), MinHeight = Sizes.Touch, BorderThickness = new Thickness(0, 0, 0, 1) }
+            .Token(Border.BorderBrushProperty, "Border.Subtle");
+        return WithEye(words, "Icon.EyeOff", $"Show {pipeline.Name}", () => _page.Unhide(pipeline));
+    });
+
+    // The row and its eye are two controls beside each other, so that each has its own name and its own tap.
+    private static Grid WithEye(Control row, string icon, string name, Action tap)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        // As high as the eye's cell, so that the two lines meet.
+        if (row is Button button)
+        {
+            button.VerticalAlignment = VerticalAlignment.Stretch;
+            button.VerticalContentAlignment = VerticalAlignment.Stretch;
+        }
+
+        grid.Children.Add(row);
+        var eye = Ui.Flat(Ui.Icon(icon, Sizes.BarIcon), tap, name);
+        eye.Width = eye.Height = Sizes.Touch;
+        eye.Padding = default;
+        eye.VerticalAlignment = VerticalAlignment.Center;
+
+        // The line under the row goes on under the eye.
+        var end = new Border { Child = eye, Padding = new Thickness(0, 0, Sizes.SmallGap, 0), BorderThickness = new Thickness(0, 0, 0, 1) }
+            .Token(Border.BorderBrushProperty, "Border.Subtle");
+        grid.Children.Add(end.At(column: 1));
+        return grid;
+    }
 }

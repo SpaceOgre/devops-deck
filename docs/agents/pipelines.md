@@ -156,7 +156,7 @@ Everyone's recent runs: Running, then Completed, with nothing hidden because a l
   midnight UTC, so the request is the same all day.
 - **Hidden pipelines** are a remembered hide-list, not a choose-list, so a pipeline created later shows. By id, so a
   renamed one stays hidden. Hiding is a server filter: a noisy pipeline must not use up the cap. It does not touch
-  home, approvals, notifications or side tabs.
+  home, approvals, notifications or side tabs. The [phone](#on-the-phone) has its own list, of the same request.
   - `definitions` is sent only while some are hidden. A list too long for an address
     (`ProjectPipelineRunRules.MaxDefinitionsLength`), or pipelines not known yet: the call goes without it, and a line
     says that fewer runs may show. With every known pipeline hidden there is no call, and a line says so. **Hidden runs are dropped in memory in every case**, so an answer that ignores the
@@ -170,6 +170,18 @@ Everyone's recent runs: Running, then Completed, with nothing hidden because a l
   shown; a selected run further down makes its group show enough.
 - A filter, scope or refresh keeps the selected run by id while it is shown. One the user picked also stays when a
   refresh drops it ([My runs on home](#my-runs-on-home)).
+
+### On the phone
+
+One that runs every few minutes would fill the 200 runs, so a pipeline can be hidden in the sheet where one is chosen (the eye on its row) and shown again there. As on the desktop it is a remembered hide-list that Azure DevOps applies (the rules above), with Core's request and words.
+
+- **Kept on this phone**, by id, per organisation and project (`PhoneSettings.HiddenPipelines`): not in the team profile, not shared with a computer, gone with Disconnect.
+- **With nothing hidden the list is asked as before**, and the project's pipelines are not read.
+- A hidden pipeline's runs go at once; the others are read after a rest (`PipelinesPage.HideRest`), so several taps are one request. One shown again stays in the sheet as "not read yet", and the page says that its runs are not read, until they are (`HidingNote`).
+- A list, also a stored one, carries what it was read for (`StoredRuns`): read for another hide-list it is never shown as complete, and it is read again.
+- Names are of the pipelines read for the request, or, after a restart, read when the sheet opens.
+- Only this list is affected: My work, Deployments, Releases, approvals and a link to a run are not.
+- **Stored**: the hidden ids in the settings and with the stored runs; while one is hidden, the project's pipelines (ids and names) for a day.
 
 ### Pipelines view
 

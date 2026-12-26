@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Secrets;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Links;
@@ -616,6 +617,14 @@ public sealed partial class PhoneApp : IDisposable
         await session.Sprints.ShowStoredAsync();
         await session.Code.ShowStoredAsync();
         await session.Wiki.ShowStoredAsync();
+        var project = session.Pipelines.Project;
+        session.Pipelines.Follow(new PipelineRunSettings(Hidden: Settings.HiddenPipelines).HiddenIn(project), ids =>
+        {
+            if (ReferenceEquals(Session, session))
+            {
+                Set(s => s with { HiddenPipelines = new PipelineRunSettings(Hidden: s.HiddenPipelines).WithHidden(project, ids).Hidden });
+            }
+        });
         await session.Pipelines.ShowStoredAsync();
         await session.MyRuns.ShowStoredAsync();
         await session.ShowStoredTeamAsync();

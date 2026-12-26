@@ -116,6 +116,7 @@ public static class PhoneRequests
         new("BuildClient.ListDefinitionRunsAsync", "GET", Runs, "the last runs of the team profile's pipelines"),
         new("BuildClient.ListPipelineRunsAsync", "GET", Runs, "the later runs of a pipeline whose run waits for an approval"),
         new("BuildClient.ListUnfinishedRunsAsync", "GET", Runs, "the runs that have not finished, for what is on its way"),
+        new("BuildClient.ListDefinitionsAsync", "GET", "{name}/_apis/build/definitions", "the project's pipelines, while some are hidden from the list"),
         new("BuildClient.GetTimelineAsync", "GET", Runs + "/{n}/timeline", "a run's stages, jobs and steps"),
         new("BuildClient.GetLogTailAsync", "GET", Runs + "/{n}/logs/{n}", "the end of a step's log"),
         new("BuildClient.GetLogTailAsync", "GET", Runs + "/{n}/logs", "how many lines a long log has"),
