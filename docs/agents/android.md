@@ -298,22 +298,6 @@ It is Android's rule for an app without a `networkSecurityConfig` that targets A
 follows it. The app has no certificate code: keep it so, and add no `networkSecurityConfig` (`AndroidProjectTests`). A
 person whose network needs such an authority sees "No network" and has to use another one.
 
-## About and the licences
-
-- The last row of Settings is "About DevOpsDeck" with the version, also in a debug build. Its page (`AboutView`) shows what
-  the desktop's does in [Settings › About](home-connect-settings.md#the-settings-page), with the words, addresses and copied
-  text of Core (`AboutWords`, `ProjectAddresses`, `VersionDetails`), and "What leaves this phone". No Android build is a
-  release, so "What is new" opens the list of releases.
-- **Licences**: a row for each part (`LicencesView`), and one part's packages and texts with "Copy all of it"
-  (`LicenceTextView`), six pieces drawn at a time. They are read from the APK, without the network.
-- **The phone's notices** are `THIRD-PARTY-NOTICES-PHONE.md`, a file of its own because the two apps ship different
-  packages, embedded under the desktop's resource name. `tools/licences/make_notices.py` writes it after `dotnet restore
-  src/DevOpsDeck.Android`, and skips it, saying so, when that was never done. The fast tests have no Android workload: they
-  see a referenced package that is missing or at another version, not a change among the packages it brings along
-  (`ThirdPartyNoticesTests`). Run the script after every upgrade that touches the phone.
-- **Grammars**: the APK is trimmed with the desktop's `TextMateGrammars.Substitutions.xml`
-  ([code colours](markdown.md#markdown)), so both ship the same grammars under the same licences.
-
 ## The lock and Settings
 
 - **Ask for fingerprint** (off at first): Android's own question, a fingerprint or a face, or the phone's PIN. It is asked

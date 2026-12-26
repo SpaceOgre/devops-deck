@@ -413,7 +413,7 @@ dotnet publish src/DevOpsDeck.App -c Release -r osx-arm64    # on a Mac only
   [Start-up path](docs/agents/platform.md#start-up-path)).
 
 **Licences.** `THIRD-PARTY-NOTICES.md` lists every package that ships, with its version and licence texts, and goes into
-the download with `LICENSE`; `-PHONE.md` is [the phone's](docs/agents/android.md#about-and-the-licences). After a package is added, removed or upgraded, run `dotnet restore DevOpsDeck.slnx`, then
+the download with `LICENSE`; `-PHONE.md` is [the phone's](docs/agents/home-connect-settings.md#about-and-the-licences-on-the-phone). After a package is added, removed or upgraded, run `dotnet restore DevOpsDeck.slnx`, then
 `python tools/licences/make_notices.py`, and read what changed; `ThirdPartyNoticesTests` fails until it is done. A new
 package's licence must allow the app to stay under MIT.
 

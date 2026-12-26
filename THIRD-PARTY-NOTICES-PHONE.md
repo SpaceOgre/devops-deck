@@ -1,6 +1,6 @@
 # Third-party notices
 
-DevOpsDeck itself is under the [MIT licence](LICENSE). The Android app also holds the work of others, listed here with their licences. A package is listed also when the build leaves most of it out.
+DevOpsDeck itself is under the [MIT licence](LICENSE). The Android app also holds the work of others, listed here with their licences. A package with .NET code is listed when the build kept an assembly or a native library of it, also when it left most of it out. The packages of Android's own libraries are all listed: their Java code is not looked into.
 
 Written by `tools/licences/make_notices.py` from the packages themselves: do not edit it by hand.
 
@@ -10,7 +10,6 @@ Written by `tools/licences/make_notices.py` from the packages themselves: do not
 | Avalonia.Android | 12.2.1 | MIT | [Avalonia](#avalonia) |
 | Avalonia.Fonts.Inter | 12.2.1 | MIT | [Avalonia](#avalonia) |
 | Avalonia.HarfBuzz | 12.2.1 | MIT | [Avalonia](#avalonia) |
-| Avalonia.Remote.Protocol | 12.2.1 | MIT | [Avalonia](#avalonia) |
 | Avalonia.Skia | 12.2.1 | MIT | [Avalonia](#avalonia) |
 | Avalonia.Themes.Fluent | 12.2.1 | MIT | [Avalonia](#avalonia) |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | [CommunityToolkit.Mvvm](#communitytoolkitmvvm) |
@@ -21,7 +20,6 @@ Written by `tools/licences/make_notices.py` from the packages themselves: do not
 | MarkView.Avalonia | 12.5.0 | MIT | [MarkView](#markview) |
 | MarkView.Avalonia.SyntaxHighlighting | 12.5.0 | MIT | [MarkView](#markview) |
 | Mermaider | 0.19.0 | MIT | [Mermaider](#mermaider) |
-| MicroCom.Runtime | 0.11.7 | MIT | [MicroCom](#microcom) |
 | Microsoft.Data.Sqlite.Core | 11.0.1 | MIT | [.NET](#net) |
 | Microsoft.Extensions.ObjectPool | 11.0.0 | MIT | [.NET](#net) |
 | SkiaSharp | 3.119.4 | MIT | [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp) |
@@ -3598,32 +3596,6 @@ THE SOFTWARE.
 ```
 ~~~~
 
-## MicroCom
-
-~~~~text
-MIT License
-
-Copyright (c) 2021 Nikita Tsukanov
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~~
-
 ## TextMateSharp
 
 The colours of code.
@@ -4406,33 +4378,6 @@ The database engine (`e_sqlite3`).
 SQLite is Public Domain
 
 https://sqlite.org/copyright.html
-~~~~
-
-## Tmds.DBus
-
-~~~~text
-Copyright 2006 Alp Toker <alp@atoker.com>
-Copyright 2010 Other Contributors
-Copyright 2016 Tom Deseyn <tom.deseyn@gmail.com>
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
 ## .NET

@@ -229,7 +229,7 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
 
     /// <summary>What the footer shows of the item, or null in the normal layout.</summary>
     internal MainItemFacts? Facts() =>
-        Active?.Tab is { } tab ? new MainItemFacts(tab.Name, tab.FooterKeys, tab.EscHint, tab.HasLinkKeys) : null;
+        Active?.Tab is { } tab ? new MainItemFacts(tab.Name, tab.FooterKeys, tab.EscHint, tab.HasLinkKeys, tab.HasBrowserPage) : null;
 
     private void Back(bool show)
     {

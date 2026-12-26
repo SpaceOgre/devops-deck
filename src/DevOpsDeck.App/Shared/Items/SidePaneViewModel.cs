@@ -596,7 +596,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
         Panes.SideSubject = page is not null ? page.SubjectName ?? Selection.Label : Active?.Tab.Name;
         Panes.SideKeys = Active?.Tab.FooterKeys ?? [];
         Panes.SideEsc = Active?.Tab.EscHint;
-        Panes.SideHasLinks = page?.HasList ?? Active?.Tab.HasLinkKeys ?? true;
+        (Panes.SideHasLinks, Panes.SideHasBrowserPage) = (page?.HasList ?? Active?.Tab.HasLinkKeys ?? true, page is not null || (Active?.Tab.HasBrowserPage ?? true));
     }
 
     /// <summary>

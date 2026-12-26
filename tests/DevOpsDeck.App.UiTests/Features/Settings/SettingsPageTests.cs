@@ -489,18 +489,23 @@ public class SettingsPageTests
             shell.StartAction("tab:about");
             await Layouts.SettleAsync(window);
             var settings = (SettingsViewModel)shell.CurrentPage!;
-            var clock = System.Diagnostics.Stopwatch.StartNew();
             settings.About.ShowLicencesCommand.Execute(null);
             await Layouts.UntilAsync(window, () => window.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == AboutWords.Name && t.FindAncestorOfType<LicencesView>() is not null), "the licences");
-            Console.WriteLine($"Licences read and drawn in {clock.ElapsedMilliseconds} ms");
 
             var view = window.GetVisualDescendants().OfType<LicencesView>().Single();
             var all = ((LicencesViewModel)view.DataContext!).Rows.Count;
             var drawn = view.GetVisualDescendants().OfType<ContentPresenter>().Count(p => p.GetVisualParent() is VirtualizingStackPanel);
-            Console.WriteLine($"{drawn} of {all} rows drawn");
             if (drawn == 0 || drawn >= all / 2)
             {
                 found.Add($"{drawn} of {all} rows are drawn");
+            }
+
+            view.GetVisualDescendants().OfType<SelectableTextBlock>().First().Focus(NavigationMethod.Tab);
+            await Layouts.SettleAsync(window);
+            var footer = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+            if (!footer.Contains("copy all") || footer.Contains("open in browser"))
+            {
+                found.Add($"the footer is not the licences' own: copy all {footer.Contains("copy all")}, open in browser {footer.Contains("open in browser")}");
             }
 
             Keys.Press(window, Key.Escape, RawInputModifiers.None);

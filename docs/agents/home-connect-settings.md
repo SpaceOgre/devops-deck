@@ -155,6 +155,25 @@ them together, or one:
     a line breaks.
   - A change to what the app sends, and where, changes "What leaves this computer" and the phone's sentences (`AboutWords`).
 
+## About and the licences on the phone
+
+- The last row of the phone's Settings is "About DevOpsDeck" with the version, also in a debug build. Its page (`AboutView`)
+  has what [Settings › About](#the-settings-page) has, with the same words and addresses, and "What leaves this phone". No
+  Android build is a release, so "What is new" opens the list of releases.
+- **Licences**: a row for each part (`LicencesView`), and one part's packages and texts with "Copy all of it"
+  (`LicenceTextView`), six pieces drawn at a time, read from the APK.
+- **The phone's notices** are `THIRD-PARTY-NOTICES-PHONE.md`, a file of its own because the two apps ship different
+  packages, embedded under the desktop's resource name. `tools/licences/make_notices.py` writes it from the newest Release
+  build of the phone app (restore, then build), and skips it, saying so, when there is none.
+  - A package with .NET code is listed when the trimmed assemblies (`obj/…/linked`) hold one of its own, or when it brings
+    a native library. It cannot see which part of a listed package is left.
+  - Every Xamarin package is listed: the Java code in it is in the APK's own code files, which are not looked into.
+  - The fast tests have no Android workload: they see a referenced package that is missing or at another version, not a
+    change among the packages it brings along (`ThirdPartyNoticesTests`). Run the script after every upgrade that touches
+    the phone.
+- **Grammars**: the APK is trimmed with the desktop's `TextMateGrammars.Substitutions.xml`
+  ([code colours](markdown.md#markdown)), so both ship the same grammars under the same licences.
+
 - **Pages** (`PagesViewModel`, `PagesTabView`): "Start on" with the pages that are on, a row per page and per
   block of home (a `ReorderRow` without Remove, class `card`: a `Switch`, Move up, Move down, Alt+Up / Alt+Down), and "Reset to default" (everything on, the app's order, start on My work, the merge
   queue switch on). A page the connection does not have is greyed with what it needs (`PageDefinition.Needs`). The merge

@@ -36,6 +36,8 @@ public sealed class LicencesTab : ItemTab<IReadOnlyList<LicenceRow>>
 
     public override bool HasLinkKeys => false;
 
+    public override bool HasBrowserPage => false;
+
     public override IReadOnlyList<FooterKey> FooterKeys { get; } = [new("Ctrl+C", "copy all")];
 
     public static LicencesTab? Open(FeatureContext context, string id)

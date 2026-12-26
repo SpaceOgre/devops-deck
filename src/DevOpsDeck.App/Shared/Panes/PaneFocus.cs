@@ -52,6 +52,10 @@ public sealed partial class PaneFocus : ObservableObject
     [ObservableProperty]
     public partial bool SideHasLinks { get; set; } = true;
 
+    /// <summary>Whether the side pane's active tab has a page for O (<see cref="Items.IItemTab.HasBrowserPage"/>).</summary>
+    [ObservableProperty]
+    public partial bool SideHasBrowserPage { get; set; } = true;
+
     public bool IsListFocused => Focused == Pane.List;
 
     /// <summary>
@@ -339,4 +343,5 @@ public sealed partial class PaneFocus : ObservableObject
 /// <param name="Keys">Its own keys (<see cref="Items.IItemTab.FooterKeys"/>).</param>
 /// <param name="Esc">What Esc does first in it (<see cref="Items.IItemTab.EscHint"/>), or null: back.</param>
 /// <param name="HasLinks">Whether it walks links with j/k (<see cref="Items.IItemTab.HasLinkKeys"/>).</param>
-public sealed record MainItemFacts(string Name, IReadOnlyList<FooterKey> Keys, string? Esc, bool HasLinks);
+/// <param name="HasBrowserPage">Whether O opens a page for it (<see cref="Items.IItemTab.HasBrowserPage"/>).</param>
+public sealed record MainItemFacts(string Name, IReadOnlyList<FooterKey> Keys, string? Esc, bool HasLinks, bool HasBrowserPage = true);

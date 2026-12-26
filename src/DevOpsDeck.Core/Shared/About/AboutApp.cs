@@ -141,7 +141,7 @@ public static class AboutWords
     public const string ComputerAlso = "A downloaded version asks GitHub for new versions, without the token. No usage data is collected.";
 
     /// <summary>The phone loads no picture from another site; its sharing and copying are the person's own.</summary>
-    public const string PhoneSends = Only + " A link or text goes to another app only when you share or copy it.";
+    public const string PhoneSends = Only + " A link or text goes to another app only when you open, share or copy it.";
 
     public const string PhoneAlso = "No usage data is collected.";
 }

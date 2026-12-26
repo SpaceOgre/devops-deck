@@ -11,12 +11,14 @@ The second restore needs the Android workload. Without its result only the deskt
 so.
 
 The list comes from each app's obj/project.assets.json: a package ships when it puts an assembly or a native library for
-Windows or macOS (the phone: for Android) into the app. Of the phone's, every Xamarin package counts too, as some hold only
-Java code. The licence comes from the package's nuspec and the texts from the files in the
+Windows or macOS into the app. The phone's is what the APK holds: a package counts when the newest Release build's trimmed
+assemblies have one of its own or it brings a native library for Android, and every Xamarin package counts, as their Java
+code is not looked into. So the phone's file needs that build (docs/agents/android.md). The licence comes from the package's nuspec and the texts from the files in the
 package (NuGet's cache). Some packages name their licence but carry no text: those texts are in tools/licences/texts/, taken
 from each project's repository at the commit its nuspec names (Inter: the commit in the font's own version text; the
 grammars: the manifests inside TextMateSharp.Grammars and the repositories they name). After an upgrade, look at the new
 package for changed notices before you run this. ThirdPartyNoticesTests fails when a shipped package is not in the list."""
+import glob
 import json
 import os
 import re
@@ -92,18 +94,28 @@ def ships(package):
     return bool(managed or native)
 
 
-def ships_on_android(name, package):
-    managed = [f for f in package.get('runtime', {}) if not f.endswith('_._')]
+def ships_on_android(name, package, built):
+    managed = [f for f in package.get('runtime', {}) if f.split('/')[-1] in built]
     native = [f for f in package.get('native', {}) if f.startswith('runtimes/android')]
     native += [f for f, about in package.get('runtimeTargets', {}).items() if about['rid'].startswith('android')]
     return name.startswith('Xamarin.') or bool(managed or native)
 
 
-def shipped(assets, phone=False):
+# The assemblies a Release build of the phone app keeps after trimming: what goes into the APK. The newest such build of
+# any processor or kind; None when there is none.
+def built_assemblies():
+    found = glob.glob(os.path.join(ROOT, 'src', 'DevOpsDeck.Android', 'obj', '**', 'Release', '*', '*', 'linked'), recursive=True)
+    if not found:
+        return None
+    return {f for f in os.listdir(max(found, key=os.path.getmtime)) if f.endswith('.dll')}
+
+
+def shipped(assets, built=None):
+    phone = built is not None
     # The phone's native libraries are listed under its processor's target; the desktop's under the one without.
     target = next(v for k, v in assets['targets'].items() if ('/' in k) == phone)
     found = (k.split('/') for k, p in target.items()
-             if p['type'] == 'package' and (ships_on_android(k.split('/')[0], p) if phone else ships(p)))
+             if p['type'] == 'package' and (ships_on_android(k.split('/')[0], p, built) if phone else ships(p)))
     return sorted(found, key=lambda k: k[0].lower())
 
 
@@ -201,7 +213,11 @@ def document(packages, cache, groups, about_app):
         title = group_of(name, groups)[0]
         lines.append('| %s | %s | %s | [%s](#%s) |' % (name, version, cache.licence(name), title, anchor(title)))
     lines.append('| .NET runtime | 11.0 | MIT | [.NET](#%s) |' % anchor('.NET'))
-    for title, _, about, texts in groups:
+    covered = {group_of(name, groups)[0] for name, _ in packages}
+    for title, patterns, about, texts in groups:
+        # A heading for packages that none of the list has; one without patterns (a font, grammars) is there by itself.
+        if patterns and title not in covered:
+            continue
         lines += ['', '## ' + title, '']
         if about:
             lines += [about, '']
@@ -220,7 +236,9 @@ DESKTOP_ABOUT = [
 
 PHONE_ABOUT = [
     'DevOpsDeck itself is under the [MIT licence](LICENSE). The Android app also holds the work of others, listed here with '
-    'their licences. A package is listed also when the build leaves most of it out.', '',
+    'their licences. A package with .NET code is listed when the build kept an assembly or a native library of it, also '
+    'when it left most of it out. The packages of Android\'s own libraries are all listed: their Java code is not looked '
+    'into.', '',
     'Written by `tools/licences/make_notices.py` from the packages themselves: do not edit it by hand.']
 
 
@@ -247,7 +265,11 @@ def main():
     if not assets or not any('/android-' in k for k in assets['targets']):
         print('THIRD-PARTY-NOTICES-PHONE.md is NOT written: run `dotnet restore src/DevOpsDeck.Android` first.')
         return
-    packages = shipped(assets, phone=True)
+    built = built_assemblies()
+    if built is None:
+        print('THIRD-PARTY-NOTICES-PHONE.md is NOT written: build the Release APK first (docs/agents/android.md).')
+        return
+    packages = shipped(assets, built)
     cache = Cache(assets['packageFolders'], packages, PHONE_PACK)
     write('THIRD-PARTY-NOTICES-PHONE.md', document(packages, cache, phone_groups(), PHONE_ABOUT), len(packages))
 
