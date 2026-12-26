@@ -25,6 +25,7 @@ public sealed class GitLayoutTests
     [Arguments("a merge of a branch whose commit is an old one of another", "commit\nbranch a\ncommit id: \"x\"\nbranch b\ncheckout a\ncommit id: \"y\"\ncheckout main\ncommit\nmerge b")]
     [Arguments("long words", "commit id: \"" + Long + "\" tag: \"" + Long + "\" tag: \"v1\"\nbranch \"" + Long + "\"\ncommit id: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\ncheckout main\ncommit tag: \"" + Long + "2\"")]
     [Arguments("each look", "commit\ncommit type: NORMAL\ncommit type: REVERSE\ncommit type: HIGHLIGHT\nbranch a\ncommit id: \"a\"\ncheckout main\nmerge a type: REVERSE\ncheckout a\ncommit\ncheckout main\nmerge a type: HIGHLIGHT\ncherry-pick id: \"a\"")]
+    [Arguments("a branch that starts past the wide name of another", "commit\nbranch b\ncommit id: \"a name of some length\" tag: \"a tag of some length\"\ncheckout main\ncommit\nbranch c\ncommit")]
     [Arguments("nine branches", "commit\nbranch b1\ncommit\nbranch b2\ncommit\nbranch b3\ncommit\nbranch b4\ncommit\nbranch b5\ncommit\nbranch b6\ncommit\nbranch b7\ncommit\nbranch b8\ncommit\ncheckout main\nmerge b8\ncommit")]
     public async Task Each_is_drawn_in_its_place(string what, string statements)
     {
