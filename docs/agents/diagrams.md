@@ -235,7 +235,9 @@ answer is kept: the library cannot be stopped at a time of ours, and an entity d
 
 ## An upgrade of Mermaider
 
-It is a young library that changes often. Its version is pinned; before another one:
+It is a young library that changes often. Its version is pinned at 0.19.0: 0.20.0 to 0.20.2 (December 2026) draw a class
+relation's number of the first end beside the second end (`Customer "1" --> "0..*" Order`), which `DiagramPlaces` rightly
+refuses. Before another one:
 
 1. All of `Shared/Design/Diagrams` in the tests. `DiagramStatementsTests` has a case for each form that is drawn and each that is
    not: a form the library begins to draw may move, one it begins to leave out must be refused.

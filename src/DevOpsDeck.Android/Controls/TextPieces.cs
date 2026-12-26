@@ -18,7 +18,7 @@ internal sealed record ShownPiece(Control Control, TextPiece Piece)
 }
 
 /// <summary>
-/// The pieces of a text on the screen, in the order they are read: MarkView 12.5.0 keeps its own list to itself. What is copied of
+/// The pieces of a text on the screen, in the order they are read: MarkView 12.5.1 keeps its own list to itself. What is copied of
 /// them is what its "Select all" copies, and the wide tables of a wiki page as well, which it does not find.
 /// <c>TextPiecesTests</c> compares the two, also after an upgrade.
 /// </summary>

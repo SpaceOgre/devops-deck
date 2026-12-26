@@ -76,7 +76,7 @@ internal sealed class Slide : Decorator
 }
 
 /// <summary>
-/// Sideways dragging and flinging over a list that scrolls vertically by itself. Avalonia 12.2.1's scroll gesture cannot
+/// Sideways dragging and flinging over a list that scrolls vertically by itself. Avalonia 12.2.2's scroll gesture cannot
 /// be used for both directions on one scroller: at the top or bottom of the list (both, when the text fits) a drag with
 /// any vertical drift away from the edge is dropped before the sideways part is looked at. So the list only scrolls
 /// vertically, and <see cref="DragRule"/> decides whose the finger is: sideways is taken here, the rest is left to the
@@ -159,7 +159,7 @@ internal sealed class SideDrag
                 e.Handled = true;
                 break;
             case DragWay.Page:
-                // Holding a gesture back holds it for the whole finger in Avalonia 12.2.1, until it is let go again.
+                // Holding a gesture back holds it for the whole finger in Avalonia 12.2.2, until it is let go again.
                 if (before != way && e.Pointer is Pointer pointer)
                 {
                     pointer.IsGestureRecognitionSkipped = false;
