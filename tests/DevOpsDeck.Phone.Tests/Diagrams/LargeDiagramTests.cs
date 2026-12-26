@@ -10,14 +10,16 @@ public sealed class LargeDiagramTests
     private const double Height = 600;
     private const double Text = 15;
 
-    /// <summary>The words are as large as the text, and a side that does not fit begins at its top or left end, or at the other
-    /// where the first part stands there; a side that fits is in the middle.</summary>
+    /// <summary>The words are as large as the text, and the first part is in sight. A side that does not fit begins at its top
+    /// or left end when that shows the first part, else it has the first part in the middle; a side that fits is in the middle.</summary>
     [Test]
     // Too high, too wide, both, one that fits.
     [Arguments(300, 5000, 150, 30, 12.5, 0)]
     [Arguments(3000, 200, 60, 100, 0, 175)]
-    [Arguments(3000, 2000, 2100, 30, 0, 0)]
+    [Arguments(3000, 2000, 2100, 30, -2425, 0)]
     [Arguments(200, 200, 190, 190, 75, 175)]
+    // Too wide, its first part in the middle of the top or far along it.
+    [Arguments(3000, 2000, 1500, 30, -1675, 0)]
     // Drawn bottom to top, and right to left.
     [Arguments(300, 5000, 150, 4970, 12.5, -5650)]
     [Arguments(3000, 200, 2940, 100, -3350, 175)]
@@ -28,6 +30,17 @@ public sealed class LargeDiagramTests
         await Assert.That(large.Scale * 12).IsEqualTo(Text).Within(0.001);
         await Assert.That(large.X).IsEqualTo(x).Within(0.001);
         await Assert.That(large.Y).IsEqualTo(y).Within(0.001);
+        await Assert.That(large.X + (startX * large.Scale)).IsBetween(0, Width);
+        await Assert.That(large.Y + (startY * large.Scale)).IsBetween(0, Height);
+    }
+
+    /// <summary>In sight is between the buttons: a first part that would open under the lower ones is put in the middle.</summary>
+    [Test]
+    public async Task The_first_part_is_not_opened_under_a_button()
+    {
+        var large = new LargeDiagram();
+        large.Take(Picture(400, 3000) with { Start = new(200, 400) }, Width, Height, Text, Buttons(Width, Height));
+        await Assert.That(large.Y + (400 * large.Scale)).IsEqualTo(300).Within(0.001);
     }
 
     [Test]

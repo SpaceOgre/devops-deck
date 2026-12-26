@@ -263,8 +263,9 @@ Its views are its own: `Controls/DiagramView`, a stand-in with the desktop's nam
 - **The line under it** is "Too wide to read here. Tap to open it large" when most of its letters would be under 10 dp, else "Tap to
   open it large" (`DiagramCard.Hint`).
 - **What cannot be drawn** has its kind, the reason and its text, and "Open in browser" where the text has an address of its own.
-- **Large** it starts with its words at the text's size, where the drawing begins: a side too long to fit shows its top or left edge,
-  or the other one where its first part (`DiagramPicture.Start`) is in the last quarter; one that fits is in the middle. Two
+- **Large** it starts with its words at the text's size, where the drawing begins: a side too long to fit shows its top or left edge
+  when the first part (`DiagramPicture.Start`) is then in sight, else that part is in its middle, never an empty corner; a side
+  that fits is in the middle. Two
   fingers change the size about the point between them, one moves it, two taps go between that size and all of it. The
   middle stays when the phone is turned. The app draws beside Android's bars here as everywhere, never under them.
 - **The buttons lie on the drawing**, which has the whole screen: back and the name at the top left; copy, share and the

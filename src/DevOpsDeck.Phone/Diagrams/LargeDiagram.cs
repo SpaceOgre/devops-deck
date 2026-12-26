@@ -14,7 +14,7 @@ public readonly record struct RoomArea(double Left, double Top, double Right, do
 
 /// <summary>
 /// A diagram opened large, under the person's fingers: where it is and how large. It begins with its words as large as the
-/// text around it was, where the drawing begins. One finger moves it, two make it larger or smaller about themselves, and two taps go
+/// text around it was, where the drawing begins, with its first part in sight. One finger moves it, two make it larger or smaller about themselves, and two taps go
 /// between reading size and all of it. The place stays when the phone is turned.
 /// <para>Buttons lie on it: one tap on the drawing hides them and one more shows them. All of it is shown, and the first
 /// look is, in the part of the room that no button lies on, shown or hidden.</para>
@@ -23,6 +23,9 @@ public sealed class LargeDiagram
 {
     /// <summary>How far a finger may stray and still be a tap.</summary>
     private const double Stray = 8;
+
+    /// <summary>How far in from the edge the first part's middle is at least, to count as in sight.</summary>
+    private const double InSight = 24;
 
     /// <summary>How far the second tap may be from the first.</summary>
     private const double Near = 48;
@@ -101,8 +104,7 @@ public sealed class LargeDiagram
         _zoom.Take(picture.Width, picture.Height, _free.Width, _free.Height);
         if (isNew)
         {
-            // The corner it begins at, or the middle along a side that has room for all of it.
-            _zoom.Show(EndOf(picture.Start.X, picture.Width), EndOf(picture.Start.Y, picture.Height), _reading);
+            ShowStart(picture.Start);
         }
 
         Changed?.Invoke();
@@ -212,10 +214,19 @@ public sealed class LargeDiagram
         }
     }
 
-    // The end of a side it begins at: the first, but the last where its first part stands there (right to left, bottom to top).
-    private static double EndOf(double start, double length) => start > length * 0.75 ? length : 0;
-
     private static double Distance(DiagramPoint a, DiagramPoint b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Y - b.Y) * (a.Y - b.Y)));
+
+    // Each side begins at its top or left edge, or the middle when it has room for all of it. Where the first part would
+    // then be out of sight, it is put in the middle, as near as the drawing's edges let it.
+    private void ShowStart(DiagramPoint start)
+    {
+        _zoom.Show(0, 0, _reading);
+        var x = IsSeen(_zoom.X + (start.X * _zoom.Scale), _free.Width) ? 0 : start.X;
+        var y = IsSeen(_zoom.Y + (start.Y * _zoom.Scale), _free.Height) ? 0 : start.Y;
+        _zoom.Show(x, y, _reading);
+
+        static bool IsSeen(double at, double room) => at >= 0 && at <= room - InSight;
+    }
 
     private void Toggle()
     {
