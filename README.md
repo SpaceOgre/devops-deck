@@ -1,8 +1,8 @@
 # DevOpsDeck
 
 DevOpsDeck is a fast, open-source Azure DevOps desktop app and client for Windows and [macOS](#on-a-mac), with an
-[Android app](#on-android) to read on the go; [Linux](#on-linux) is planned. Pull requests, pipelines, work items, sprints
-and deployments are in one window. It is a native app (.NET and [Avalonia](https://avaloniaui.net)), dark or light, and
+[Android app](#on-android) to read, review and answer on the go; [Linux](#on-linux) is planned. Pull requests, pipelines,
+work items, sprints and deployments are in one window. It is a native app (.NET and [Avalonia](https://avaloniaui.net)), dark or light, and
 almost everything works from the keyboard.
 
 ![My work: what waits for you, on one page](docs/design/home-dark.png)
@@ -32,19 +32,23 @@ Most actions ask first and say what will happen. A few small ones are sent at on
 
 The Android app shows what waits for you, pull requests with their changes, pipeline runs and their logs, sprints and work
 items, and the code of your repositories. When its token may, it also comments, changes a work item's status and answers deploy
-approvals; [all it can do](docs/releases/1.0.md#on-the-phone). It is tried mostly on an emulator so far.
+approvals; [all it can do](docs/releases/1.0.md#on-the-phone). It is in use on a real phone, but much of what it can change in
+Azure DevOps has [only been tried with invented data](docs/releases/1.0.md#not-tried-for-real-yet).
 
-It needs Android 15 or later on a phone with a 64-bit ARM processor, and is not in Google's store. From version 1.0 each
-release has it as `DevOpsDeck-<version>-android.apk`: download it on the phone, open it, and allow the browser to install apps
-when Android asks. A later version is installed over it in the same way and keeps the token and the settings. You can also
-[build it yourself](docs/agents/android.md#building-it); a copy with another key has to be uninstalled first.
+It needs Android 15 or later on a phone with a 64-bit ARM processor, and is not in Google's store. Download
+`DevOpsDeck-<version>-android.apk` from [the latest release](../../releases/latest) on the phone, open it, and allow the browser
+to install apps when Android asks. A later version is installed over it in the same way and keeps the token and the
+settings. You can also [build it yourself](docs/agents/android.md#building-it); a copy with another key has to be uninstalled first.
 
 ## Install
 
-The first release is on its way. Until then, build it yourself: see [Build it](#build-it).
+- **Windows**: download `DevOpsDeck-<version>-win-x64.zip` from [the latest release](../../releases/latest), extract all of it
+  into a folder of your own and run `DevOpsDeck.exe`. Nothing else is needed. The app is not signed, so Windows may say
+  "Windows protected your PC": choose More info, then Run anyway.
+- **Android**: see [On Android](#on-android).
+- **macOS**: there is no download. [Build it yourself](#on-a-mac).
 
-A release will be a zip for Windows, with nothing else to install, and a file [for Android](#on-android). [The text of version 1.0](docs/releases/1.0.md#before-you-start)
-says how to start it.
+The app says when there is a new version. On Windows it can install it for you; on Android it opens the download in the browser.
 
 ## Connect
 
