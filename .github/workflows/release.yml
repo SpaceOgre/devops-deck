@@ -54,7 +54,7 @@ jobs:
       - name: Check that the app has its update key
         if: github.event_name == 'push'
         run: |
-          key=src/DevOpsDeck.App/Shared/Updates/update-key.pem
+          key=src/DevOpsDeck.Core/Shared/Updates/update-key.pem
           if ! grep -q '^-----BEGIN PUBLIC KEY-----' "$key"; then
             echo "::error::$key holds no public key. See docs/agents/updates.md."
             exit 1
@@ -210,6 +210,11 @@ jobs:
           $apk = "dist/DevOpsDeck-$env:VERSION-android-unsigned.apk"
           Copy-Item src/DevOpsDeck.Android/bin/Release/net11.0-android/android-arm64/io.github.spaceogre.devopsdeck.apk $apk
           tools/release/check-apk.ps1 -Apk $apk -Version $env:VERSION
+
+      # Without the mark the released app would never look for a newer version, and say nothing of it. It is read from the
+      # file that ships, as trimming left it: signing changes no assembly.
+      - name: Check that the phone app is marked as a release
+        run: dotnet run tools/release/check-release-mark.cs -- "dist/DevOpsDeck-$VERSION-android-unsigned.apk"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

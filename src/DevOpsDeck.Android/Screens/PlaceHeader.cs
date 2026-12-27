@@ -56,13 +56,45 @@ internal static class PlaceHeader
     {
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         top.Children.Add(words);
+        var settings = SettingsButton(shell);
         var buttons = Ui.Row(
             0,
             Ui.Flat(Ui.Icon("Icon.Search", Sizes.BarIcon), () => shell.Navigation.Push(search ?? new SearchScreen()), search is null ? "Search" : "Search the wiki"),
-            Ui.Flat(Ui.Icon("Icon.Settings", Sizes.BarIcon), () => shell.Navigation.Push(new SettingsScreen()), "Settings"));
+            settings);
         buttons.VerticalAlignment = VerticalAlignment.Top;
         buttons.Margin = new Thickness(0, Sizes.SmallGap, Sizes.SmallGap, 0);
         top.Children.Add(buttons.At(column: 1));
         return top;
+    }
+
+    // With a dot while a newer version is out. It comes and goes without moving anything.
+    private static Button SettingsButton(Shell shell)
+    {
+        var dot = new Avalonia.Controls.Shapes.Ellipse
+        {
+            Width = Sizes.Dot,
+            Height = Sizes.Dot,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+        }.Token(Avalonia.Controls.Shapes.Shape.FillProperty, "Accent");
+        var picture = new Panel { Children = { Ui.Icon("Icon.Settings", Sizes.BarIcon), dot } };
+        picture.Width = Sizes.BarIcon + Sizes.Gap;
+        picture.Height = Sizes.BarIcon + Sizes.SmallGap;
+        var button = Ui.Flat(picture, () => shell.Navigation.Push(new SettingsScreen()), "Settings");
+        void Follow()
+        {
+            var isNew = shell.Updates.State.Offer is not null;
+            dot.IsVisible = isNew;
+            AutomationProperties.SetName(button, isNew ? "Settings, a new version is out" : "Settings");
+        }
+
+        button.AttachedToVisualTree += (_, _) =>
+        {
+            shell.Updates.Changed += Follow;
+            Follow();
+        };
+        button.DetachedFromVisualTree += (_, _) => shell.Updates.Changed -= Follow;
+        Follow();
+        return button;
     }
 }

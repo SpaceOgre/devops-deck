@@ -297,6 +297,8 @@ public sealed class PhoneRequestsTests
             "DelegatingHandler..ctor", "DelegatingHandler.Send", "DelegatingHandler.SendAsync",
             "SocketsHttpHandler..ctor", "SocketsHttpHandler.set_AllowAutoRedirect", "SocketsHttpHandler.set_AutomaticDecompression",
             "SocketsHttpHandler.set_EnableMultipleHttp2Connections", "SocketsHttpHandler.set_PooledConnectionLifetime",
+            // Whether GitHub answered at all when a look for a new version failed. It sends through UpdateClient in Core.
+            "HttpRequestException.get_StatusCode",
             // What a write says it is, and whether one that failed had a connection.
             "HttpContentHeaders.get_ContentType", "MediaTypeHeaderValue.get_MediaType", "HttpRequestException.get_HttpRequestError",
         ]);

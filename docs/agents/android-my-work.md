@@ -8,6 +8,7 @@ Short on purpose: four numbers, then what needs you, then what you work on. The 
 without screens, `MyWork.Of` in `DevOpsDeck.Phone/Lists` (`MyWorkTests`, `ReadyToCompleteTests`); `MyWorkView` only draws it.
 It asks for nothing that the lists and [the runs](android.md#what-my-work-has-of-them) did not.
 
+- **A card about a new version** stands above the numbers, in a released app ([On the phone](updates.md#on-the-phone)).
 - **The numbers** are To review, My PRs, Work items and Failed runs, and each opens its whole list. A number that is not
   known (not read, or refused) is a dash, and TalkBack says "not read": never 0. At the cap of the failed runs it is "10+".
   With large text they stand two by two (`NumberBoxes`).

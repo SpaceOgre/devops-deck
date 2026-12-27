@@ -27,7 +27,8 @@ version, so Android takes 1.0.0 over 1.0.0-rc.1, and also the other way.
 ## In release.yml
 
 1. **`android`** builds the APK for `arm64-v8a` without signing it, and `check-apk.ps1` reads it with Android's own tool: the
-   id, version, number, permissions, least Android, processor, and that it cannot be debugged.
+   id, version, number, permissions, least Android, processor, and that it cannot be debugged. `check-release-mark.cs` reads
+   the `ReleaseBuild` mark in the app's assembly: without it the app would [never look](updates.md#on-the-phone).
 2. **`sign`** needs that job and the Windows one, whose tests include the phone's. `sign-apk.ps1` checks the file again, aligns
    and signs it, compares the certificate, and leaves `DevOpsDeck-<version>-android.apk` with its `.sha256`. Then the update
    file is signed, which names the signed APK. The key is a file in the runner's temporary folder only while it signs.

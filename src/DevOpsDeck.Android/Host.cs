@@ -29,6 +29,8 @@ internal static class Host
 
     private static string? Commit => AboutVersion.Of(typeof(Host).Assembly).Commit;
 
+    private static bool IsRelease => AboutVersion.IsReleaseBuild(typeof(Host).Assembly);
+
     private static string SystemName => $"Android {Android.OS.Build.VERSION.Release} (API {(int)Android.OS.Build.VERSION.SdkInt})";
 
     private static string Device => $"{Android.OS.Build.Manufacturer} {Android.OS.Build.Model}";
@@ -73,6 +75,6 @@ internal static class Host
             notRead.Count == 0 ? "Every file could be read." : "Not readable: " + string.Join(", ", notRead));
     }
 #else
-    private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, TimeProvider.System, PhoneSession.Network, Version) { Moment = PhoneState.Now, HasScreenLock = HasScreenLock, MakeSmaller = PhotoScaler.Run, Keys = _keys, Commit = Commit, SystemName = SystemName, Device = Device });
+    private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, TimeProvider.System, PhoneSession.Network, Version) { Moment = PhoneState.Now, HasScreenLock = HasScreenLock, MakeSmaller = PhotoScaler.Run, Keys = _keys, Commit = Commit, SystemName = SystemName, Device = Device, IsRelease = IsRelease });
 #endif
 }

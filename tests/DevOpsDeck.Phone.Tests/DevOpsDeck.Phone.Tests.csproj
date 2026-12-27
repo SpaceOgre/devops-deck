@@ -25,6 +25,8 @@
   <ItemGroup>
     <!-- The images of the desktop's tests, built byte by byte. -->
     <Compile Include="..\DevOpsDeck.App.Tests\Support\SampleImages.cs" Link="Support\SampleImages.cs" />
+    <!-- The invented GitHub and the signed update files of the desktop's tests. -->
+    <Compile Include="..\DevOpsDeck.App.Tests\Shared\Updates\GitHubReleases.cs;..\DevOpsDeck.App.Tests\Shared\Updates\SignedUpdate.cs" Link="Support\%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DevOpsDeck.Phone.Fixtures\DevOpsDeck.Phone.Fixtures.csproj" />

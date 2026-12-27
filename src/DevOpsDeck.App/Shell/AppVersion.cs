@@ -20,7 +20,7 @@ public static class AppVersion
     internal const string ReleaseMark = " (release build)";
 
     internal static bool IsReleaseBuild(Assembly assembly) =>
-        assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Any(a => a is { Key: "ReleaseBuild", Value: "true" });
+        AboutVersion.IsReleaseBuild(assembly);
 
     /// <summary>The version and the commit it was built from, for Settings › About.</summary>
     public static AboutVersion Build { get; } = AboutVersion.Of(typeof(AppVersion).Assembly);

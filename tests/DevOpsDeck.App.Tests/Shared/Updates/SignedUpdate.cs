@@ -20,8 +20,12 @@ internal sealed class SignedUpdate : IDisposable
     public static string Download(string version, string platform, long size = 1000) =>
         $$"""{"platform":"{{platform}}","name":"DevOpsDeck-{{version}}-{{platform}}.zip","size":{{size}},"sha256":"{{Hash}}"}""";
 
-    public static string Json(string version, string? files = null, string app = "DevOpsDeck", int format = 1, string news = """["One thing"]""") =>
-        $$"""{"app":"{{app}}","format":{{format}},"version":"{{version}}","files":[{{files ?? Download(version, "win-x64")}}],"new":{{news}}}""";
+    /// <summary>The field that names the phone app's file.</summary>
+    public static string Phone(string version, string? name = null, long size = 1000, string hash = Hash) =>
+        $$"""{"name":"{{name ?? $"DevOpsDeck-{version}-android.apk"}}","size":{{size}},"sha256":"{{hash}}"}""";
+
+    public static string Json(string version, string? files = null, string app = "DevOpsDeck", int format = 1, string news = """["One thing"]""", string? phone = null) =>
+        $$"""{"app":"{{app}}","format":{{format}},"version":"{{version}}","files":[{{files ?? Download(version, "win-x64")}}],"new":{{news}}{{(phone is null ? string.Empty : $",\"phone\":{phone}")}}}""";
 
     public byte[] Sign(string json)
     {

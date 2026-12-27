@@ -102,6 +102,8 @@ internal sealed class Shell : Grid
 
     internal Navigation Navigation => _app.Navigation;
 
+    internal Phone.Updates.PhoneUpdates Updates => _app.Updates;
+
     /// <summary>Something is there to see: the lock, connecting or a screen.</summary>
     internal bool HasContent => _front is not null || _views.Count > 0;
 
@@ -156,6 +158,18 @@ internal sealed class Shell : Grid
     internal void OpenInBrowser(Uri address)
     {
         if (MainActivity.Current?.OpenInBrowser(address) != true)
+        {
+            Notice(Phone.Links.LinkWords.NoBrowser);
+        }
+    }
+
+    /// <summary>
+    /// A file of GitHub's for the browser to fetch. By the browser's own name, so that no other app for GitHub takes it: only
+    /// a browser saves it as a file that Android can then install.
+    /// </summary>
+    internal void DownloadInBrowser(Uri address)
+    {
+        if (MainActivity.Current is not { } activity || !Browser.Open(activity, address))
         {
             Notice(Phone.Links.LinkWords.NoBrowser);
         }
