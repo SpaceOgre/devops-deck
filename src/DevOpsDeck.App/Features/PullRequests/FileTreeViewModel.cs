@@ -317,7 +317,7 @@ public sealed partial class FileTreeViewModel : ObservableObject, IPaneLinks
         {
             FileFolderRow folder => folder.Folder.Parent,
             FileRow file => Tree.FolderOf(file.Path),
-            _ => null,
+            null => null,
         };
         _collapsed.UnionWith(folders);
         Rebuild(bulkFold: true);
@@ -363,7 +363,7 @@ public sealed partial class FileTreeViewModel : ObservableObject, IPaneLinks
     {
         FileRow file => ToggleViewed(file),
         FileFolderRow folder => ToggleViewedOf(folder),
-        _ => false,
+        null => false,
     };
 
     /// <summary>The next file after <paramref name="path"/> (in the tree's order, round) that is not viewed, or null.</summary>

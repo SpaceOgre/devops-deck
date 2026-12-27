@@ -103,8 +103,6 @@ public sealed class DiagramCanvas : Control
     {
         DiagramOutline outline => Prepare(outline),
         DiagramWords words => Prepare(words),
-        _ => _ => { }
-        ,
     };
 
     private static Action<DrawingContext> Prepare(DiagramOutline outline)

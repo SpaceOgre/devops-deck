@@ -10,7 +10,7 @@ public readonly record struct DiagramPoint(double X, double Y);
 public sealed record DiagramPen(DiagramColour Colour, double Width, IReadOnlyList<double> Dashes, bool IsRound);
 
 /// <summary>One thing to draw. They are drawn in order, a later one over those before.</summary>
-public abstract record DiagramShape;
+public closed record DiagramShape;
 
 /// <summary>An outline, filled, drawn or both.</summary>
 /// <param name="Data">Its path (<c>M L H V C Q A Z</c> and numbers only).</param>

@@ -174,7 +174,7 @@ public sealed partial class ThreadRow : ObservableObject
 }
 
 /// <summary>An item of a thread's list: a comment, or the line that stands for a collapsed thread's earlier replies.</summary>
-public abstract class ThreadItem : ObservableObject
+public closed class ThreadItem : ObservableObject
 {
     /// <summary>Its key in the thread: the comment id (1 and up), or 0 for the earlier-replies line.</summary>
     public abstract int Key { get; }

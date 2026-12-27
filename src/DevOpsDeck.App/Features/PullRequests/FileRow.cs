@@ -7,7 +7,7 @@ using DevOpsDeck.App.Shared.Design;
 namespace DevOpsDeck.App.Features.PullRequests;
 
 /// <summary>One row of the file tree (<see cref="FileTreeViewModel"/>): a folder or a file, indented by its depth.</summary>
-public abstract partial class FileTreeRow : ObservableObject
+public closed partial class FileTreeRow : ObservableObject
 {
     /// <summary>The row's key (<see cref="FileTreeEntry.Key"/>).</summary>
     public abstract string Key { get; }

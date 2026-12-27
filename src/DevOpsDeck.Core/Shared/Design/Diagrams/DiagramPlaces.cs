@@ -108,16 +108,24 @@ internal sealed class DiagramPlaces
     /// <summary>The space a shape takes.</summary>
     public static (double Left, double Top, double Right, double Bottom) BoundsOf(DiagramShape shape)
     {
-        if (shape is DiagramWords words)
+        return shape switch
+        {
+            DiagramOutline outline => OfOutline(outline),
+            DiagramWords words => OfWords(words),
+        };
+
+        static (double Left, double Top, double Right, double Bottom) OfOutline(DiagramOutline outline)
+        {
+            var (dx, dy) = (outline.Offset.X, outline.Offset.Y);
+            return (outline.Points.Min(p => p.X) + dx, outline.Points.Min(p => p.Y) + dy, outline.Points.Max(p => p.X) + dx, outline.Points.Max(p => p.Y) + dy);
+        }
+
+        static (double Left, double Top, double Right, double Bottom) OfWords(DiagramWords words)
         {
             var width = WidthOf(words.Text, words.Size, words.Weight >= 600, words.IsMono);
             var left = words.At.X - (width * words.Anchor);
             return (left, words.At.Y - (words.Size * 0.75), left + width, words.At.Y + (words.Size * 0.2));
         }
-
-        var outline = (DiagramOutline)shape;
-        var (dx, dy) = (outline.Offset.X, outline.Offset.Y);
-        return (outline.Points.Min(p => p.X) + dx, outline.Points.Min(p => p.Y) + dy, outline.Points.Max(p => p.X) + dx, outline.Points.Max(p => p.Y) + dy);
     }
 
     private void Refuse(bool isWrong) => _isWrong |= isWrong;

@@ -55,12 +55,8 @@ internal sealed class OpenPages(ShownProject shown)
 }
 
 /// <summary>What a page's view model was made for.</summary>
-internal abstract record PageOwner
+internal closed record PageOwner
 {
-    private PageOwner()
-    {
-    }
-
     /// <summary>The page shows the whole app (My work, Settings).</summary>
     public sealed record WholeApp : PageOwner;
 
