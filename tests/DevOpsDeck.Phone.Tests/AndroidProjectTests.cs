@@ -348,6 +348,24 @@ public sealed partial class AndroidProjectTests
         await Assert.That(manifest).DoesNotContain("package=");
     }
 
+    /// <summary>
+    /// Only the app that was released looks for new versions: not a fixture build and not a trial, whatever they are built with.
+    /// Its download is a tap that hands the file to the browser, so that the app fetches and installs nothing.
+    /// </summary>
+    [Test]
+    public async Task Only_a_released_app_looks_for_new_versions_and_the_browser_fetches_them()
+    {
+        var project = await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj"));
+        await Assert.That(Regex.Count(project, "Include=\"ReleaseBuild\"")).IsEqualTo(1);
+        await Assert.That(project).Contains("<ItemGroup Condition=\"'$(ReleaseBuild)' == 'true' And '$(PhoneTrial)' != 'true' And '$(PhoneFixtures)' != 'true'\">");
+
+        var downloads = Files("android").Where(f => f.Text.Contains(".Download)", StringComparison.Ordinal)).Select(f => Path.GetFileName(f.Name));
+        await Assert.That(downloads).IsEquivalentTo(["AboutView.cs"]);
+        await Assert.That(Files("android").Single(f => Path.GetFileName(f.Name) == "AboutView.cs").Text)
+            .Contains("Ui.Primary(PhoneUpdateWords.Download, () => _shell.DownloadInBrowser(offer.Download))");
+        await Assert.That(Files("android").Select(f => f.Text).Where(t => t.Contains("PackageInstaller", StringComparison.Ordinal) || t.Contains("DownloadManager", StringComparison.Ordinal))).IsEmpty();
+    }
+
     /// <summary>On 12 to 14 a key tied to an unlocked phone does not work as it should (docs/agents/android.md, "The token").</summary>
     [Test]
     public async Task It_needs_Android_15()

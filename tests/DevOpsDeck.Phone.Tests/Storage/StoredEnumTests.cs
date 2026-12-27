@@ -8,6 +8,7 @@ using DevOpsDeck.Phone.Pipelines;
 using DevOpsDeck.Phone.Sprints;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
+using DevOpsDeck.Phone.Updates;
 using DevOpsDeck.Phone.Wiki;
 
 namespace DevOpsDeck.Phone.Tests.Storage;
@@ -35,6 +36,7 @@ public sealed class StoredEnumTests : IDisposable
         (CodeJsonContext.Default, CodeJsonContext.Default.IReadOnlyListRecentRepository),
         (KeptProfileJsonContext.Default, KeptProfileJsonContext.Default.KeptProfile),
         (WikiJsonContext.Default, WikiJsonContext.Default.KeptWiki),
+        (UpdatesKeptJsonContext.Default, UpdatesKeptJsonContext.Default.Kept),
     ];
 
     [Test]

@@ -4,7 +4,8 @@ How a downloaded version learns of the next one, what it checks before it trusts
 [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 
 **What exists now**: a released app looks once a day, tells, downloads and checks. On Windows "Restart and update" puts the
-new version in its place and the old one back when the new one fails. A Mac is told and gets the file itself.
+new version in its place and the old one back when the new one fails. A Mac is told and gets the file itself. The phone
+app tells and lets the browser download ([On the phone](#on-the-phone)).
 
 ## Rules that bind every change
 
@@ -37,7 +38,7 @@ new version in its place and the old one back when the new one fails. A Mac is t
 
 `DevOpsDeck.update` is attached to the release beside the zips. Its first line is `DevOpsDeck update <signature>`; all that
 follows is the signed JSON (`UpdateManifest`): the version, one download per platform (name, size, SHA-256) and what is new.
-Beside them is the phone app's file, `phone`, which this app passes over: [never one of the files](android-release.md#rules-that-bind-every-change).
+Beside them is the phone app's file, `phone`, which the desktop app passes over and the phone reads alone: [never one of the files](android-release.md#rules-that-bind-every-change).
 
 - One file for all platforms, so that one request answers everybody.
 - The signature is ECDSA on P-256 with SHA-256, which .NET has on Windows and on a Mac without a package.
@@ -48,7 +49,9 @@ Beside them is the phone app's file, `phone`, which this app passes over: [never
 
 ## The parts
 
-`src/DevOpsDeck.App/Shared/Updates/`, plain classes without Avalonia. The phone app has no part in it, so none is in Core.
+Plain classes without Avalonia. What both apps need is in `src/DevOpsDeck.Core/Shared/Updates/`: `UpdateVersion`,
+`UpdateKey`, `UpdateReader`, `UpdateAddresses`, `UpdateClient`, the manifest and the words (`UpdateWords`). The rest is
+the desktop's, in `src/DevOpsDeck.App/Shared/Updates/`. The phone's own are in `src/DevOpsDeck.Phone/Updates/`.
 
 | Class | What it does |
 |---|---|
@@ -82,6 +85,7 @@ A prerelease is offered only to somebody who has one. A version without a downlo
 
 - Each is a GET with the header `User-Agent: DevOpsDeck` and nothing else about the person or the computer. GitHub answers
   with a redirect or two, so a look is two or three requests.
+- The phone asks only for the first, [when it is opened](#on-the-phone).
 - **The list** (`UpdateAddresses.Allows`): https on its usual port, `github.com` under this repository's releases, and
   `release-assets.githubusercontent.com`, where GitHub sent its downloads on 2026-12-24. Each redirect is followed by hand
   and checked first; another host ends the request. When GitHub moves its downloads, looking fails until a new version
@@ -93,6 +97,32 @@ A prerelease is offered only to somebody who has one. A version without a downlo
 - When it was looked is saved before the request, so a crash cannot make it ask in a loop. A failure is said only when the person pressed Look now.
 - Without an answer (offline) the next look by itself is 4 hours later instead of a day. Any answer counts for the day.
 - "Latest" is GitHub's: a draft or a prerelease is never offered. Somebody on a prerelease gets the next release.
+
+## On the phone
+
+A released app asks GitHub whether there is a newer one, says so, and lets the browser download it. It never downloads or
+installs anything itself. The phone's own part is `DevOpsDeck.Phone/Updates/`; a screen of [the phone app](android.md) only draws it.
+
+- **Only a copy that `release.yml` built looks.** `ReleaseBuild` marks it; a fixture build and a [trial
+  build](android-release.md#trying-a-build-beside-the-released-app) get no mark, whatever is passed
+  (`AndroidProjectTests`). About says why, as on Windows.
+- **When**: the app is opened and unlocked (`PhoneApp.StartAsync`), at most once in 24 hours, 4 hours after no answer, and on
+  Look now. Never in the background, and not with the switch off. A record that could not be read is not looked from.
+- **What**: a GET of `DevOpsDeck.update` of the latest release, with up to two redirects, by [the same
+  client](#asking-github) as Windows: no token, nothing from outside, GitHub's two hosts only. The APK is **never**
+  asked for by the app. Azure DevOps requests still follow no redirect.
+- **What is offered**: a newer version whose signed `phone` field names its own `DevOpsDeck-<version>-android.apk`, with a
+  size and a hash. A file without the field offers nothing to the phone. The name is worked out from the version and
+  compared, never used as it came. A version taken back is withdrawn; a bad signature keeps what was offered.
+- **What is kept** (`updates.json` in the app's folder, beside what [the app stores](android.md#what-is-stored)): the
+  switch, when it looked, whether it was answered, the version put away, and the signed file, which is checked again at
+  every start. Disconnect keeps it: nothing of it is of the organisation.
+- **Where it shows**: a card on My work, once a version, until its cross; a dot on Settings, also on Settings' own row, until
+  the app is up to date; About, with what is new, **Download in browser** (the APK's own address, to the browser by name, so
+  a GitHub app cannot take it) and the switch. The card never moves what is read: it is there when the list is drawn, or
+  comes in when My work is shown at its top (`NewsCard`).
+- **Seeing each state**: in a fixture build, Settings' **Pretend a version** shows an offer, the newest, no answer and a bad
+  signature, without a network. The offer is a file signed there with a key that is thrown away, read by `UpdateReader`.
 
 ## What is kept
 
@@ -296,7 +326,7 @@ Done once, by the owner of the repository, on their own computer and never in a 
 4. On GitHub, Settings › General › Releases: turn on immutable releases, so that a published file or its tag cannot be
    exchanged. A draft can still be changed.
 5. Keep `signing-key.pem` in a password manager and delete the file.
-6. Replace `src/DevOpsDeck.App/Shared/Updates/update-key.pem` with the new `update-key.pem`, in a pull request.
+6. Replace `src/DevOpsDeck.Core/Shared/Updates/update-key.pem` with the new `update-key.pem`, in a pull request.
 
 **A lost or stolen key**: make a new pair and release. Apps with the old public key refuse that version, so everybody
 downloads it by hand once.

@@ -38,6 +38,12 @@ public enum UpdateResult
 /// <param name="New">What is new, one text per line; empty when it is not known. Text to show, never markup to trust.</param>
 internal sealed record Update(UpdateVersion Version, UpdateManifestFile File, IReadOnlyList<string> New);
 
+/// <summary>A newer version of the phone app, from a signed update file.</summary>
+/// <param name="Version">The version.</param>
+/// <param name="Size">The APK's size in bytes. Its name is worked out from the version.</param>
+/// <param name="New">What is new, as in <see cref="Update"/>.</param>
+internal sealed record PhoneUpdate(UpdateVersion Version, long Size, IReadOnlyList<string> New);
+
 /// <summary>
 /// Reads the update file of a release: one line with the signature, then the signed JSON (<see cref="UpdateManifest"/>).
 /// Nothing of the JSON is parsed before its signature is checked.
@@ -61,39 +67,83 @@ internal static class UpdateReader
     /// <summary>What <paramref name="file"/> offers an app of version <paramref name="current"/> on <paramref name="platform"/>.</summary>
     public static (UpdateResult Result, Update? Update) Read(ReadOnlySpan<byte> file, UpdateKey key, UpdateVersion current, string? platform)
     {
+        var (result, manifest, version) = Newer(file, key, current);
+        return result != UpdateResult.Newer
+            ? (result, null)
+            : manifest!.Files.FirstOrDefault(f => f.Platform == platform) is { } download
+                ? (UpdateResult.Newer, new Update(version!, download, [.. manifest.New.Where(IsShown)]))
+                : (UpdateResult.OtherPlatform, null);
+    }
+
+    /// <summary>
+    /// What <paramref name="file"/> offers the phone app of version <paramref name="current"/>, by the same rules. A newer
+    /// version without the field <see cref="UpdateManifest.Phone"/> is <see cref="UpdateResult.OtherPlatform"/>: nothing is offered.
+    /// </summary>
+    public static (UpdateResult Result, PhoneUpdate? Update) ReadForPhone(ReadOnlySpan<byte> file, UpdateKey key, UpdateVersion current)
+    {
+        var (result, manifest, version) = Newer(file, key, current);
+        return result != UpdateResult.Newer
+            ? (result, null)
+            : manifest!.Phone is not { ValueKind: not JsonValueKind.Null } field
+                ? (UpdateResult.OtherPlatform, null)
+                : Phone(field, manifest.Version) is { } phone
+                    ? (UpdateResult.Newer, new PhoneUpdate(version!, phone.Size, [.. manifest.New.Where(IsShown)]))
+                    : (UpdateResult.NotReadable, null);
+    }
+
+    /// <summary>The phone app's file of a version, which is what its field must name.</summary>
+    public static string PhoneFileName(string version) => $"{App}-{version}-android.apk";
+
+    // Everything that does not depend on the platform: the length, the key, the signature, the form and the order of versions.
+    private static (UpdateResult Result, UpdateManifest? Manifest, UpdateVersion? Version) Newer(ReadOnlySpan<byte> file, UpdateKey key, UpdateVersion current)
+    {
         if (file.Length > MaxBytes)
         {
-            return (UpdateResult.TooLarge, null);
+            return (UpdateResult.TooLarge, null, null);
         }
 
         if (!key.IsSet)
         {
-            return (UpdateResult.NoKey, null);
+            return (UpdateResult.NoKey, null, null);
         }
 
         if (!TrySplit(file, out var signature, out var json) || !key.Signed(json, signature))
         {
-            return (UpdateResult.NotSigned, null);
+            return (UpdateResult.NotSigned, null, null);
         }
 
         if (Parse(json) is not { } manifest || !UpdateVersion.TryParse(manifest.Version, out var version))
         {
-            return (UpdateResult.NotReadable, null);
+            return (UpdateResult.NotReadable, null, null);
         }
 
         if (version.CompareTo(current) <= 0)
         {
-            return (UpdateResult.NotNewer, null);
+            return (UpdateResult.NotNewer, null, null);
         }
 
         if (version.IsPrerelease && !current.IsPrerelease)
         {
-            return (UpdateResult.Prerelease, null);
+            return (UpdateResult.Prerelease, null, null);
         }
 
-        return manifest.Files.FirstOrDefault(f => f.Platform == platform) is { } download
-            ? (UpdateResult.Newer, new Update(version, download, [.. manifest.New.Where(IsShown)]))
-            : (UpdateResult.OtherPlatform, null);
+        return (UpdateResult.Newer, manifest, version);
+    }
+
+    private static UpdateManifestPhone? Phone(JsonElement field, string version)
+    {
+        try
+        {
+            return field.Deserialize(UpdateManifestJsonContext.Default.UpdateManifestPhone) is { Size: > 0 and <= MaxPackageBytes, Sha256: { Length: 64 } hash } phone
+                && hash.All(char.IsAsciiHexDigitLower)
+                && phone.Name == PhoneFileName(version)
+                ? phone
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static bool TrySplit(ReadOnlySpan<byte> file, out ReadOnlySpan<byte> signature, out ReadOnlySpan<byte> json)

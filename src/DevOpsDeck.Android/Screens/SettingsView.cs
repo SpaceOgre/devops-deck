@@ -38,6 +38,7 @@ internal sealed class SettingsView : ScreenView
         Children.Add(header);
         Children.Add(new ScrollViewer { Content = _rows }.At(row: 1));
         app.Changed += Draw;
+        app.Updates.Changed += Draw;
         Draw();
     }
 
@@ -48,7 +49,11 @@ internal sealed class SettingsView : ScreenView
     // Also when the app is back from Android's page.
     internal override void Opened() => Draw();
 
-    internal override void Closed() => _app.Changed -= Draw;
+    internal override void Closed()
+    {
+        _app.Changed -= Draw;
+        _app.Updates.Changed -= Draw;
+    }
 
     private void Draw()
     {
@@ -82,8 +87,9 @@ internal sealed class SettingsView : ScreenView
 #if FIXTURES
         rows.Add(Part("pretend", [Host.Invented.Pretends], Pretending));
         rows.Add(Part("stored", [], Stored));
+        rows.Add(Part("pretend version", [PretendVersion.Chosen], () => PretendVersion.Row(_app)));
 #endif
-        rows.Add(Part("about", [], About));
+        rows.Add(Part("about", [_app.Updates.State.Offer?.Version], About));
         Fill(_rows, rows);
     }
 
@@ -91,6 +97,11 @@ internal sealed class SettingsView : ScreenView
     private Control About()
     {
         var version = $"version {_app.Environment.Version}";
+        if (_app.Updates.State.Offer is { } offer)
+        {
+            version = $"{version}, {offer.Version} is out";
+        }
+
         return Ui.Setting(
             $"About {AboutWords.Name}", version, Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"),
             $"About {AboutWords.Name}, {version}", () => _shell.Navigation.Push(new AboutScreen()));

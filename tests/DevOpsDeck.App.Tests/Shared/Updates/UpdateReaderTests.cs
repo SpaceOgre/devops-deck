@@ -66,6 +66,62 @@ public sealed class UpdateReaderTests
         await Assert.That(Read(signed.Sign(among), signed.Key).Result).IsEqualTo(UpdateResult.NotReadable);
     }
 
+    /// <summary>The field is what makes a version one for the phone, and the name is worked out from the version.</summary>
+    [Test]
+    public async Task The_phone_is_offered_only_what_the_field_names()
+    {
+        using var signed = new SignedUpdate();
+        var (result, update) = ReadForPhone(signed.Sign(SignedUpdate.Json("1.2.0", phone: SignedUpdate.Phone("1.2.0", size: 34_000_000))), signed.Key);
+
+        await Assert.That(result).IsEqualTo(UpdateResult.Newer);
+        await Assert.That((update!.Version.ToString(), update.Size, update.New.Single())).IsEqualTo(("1.2.0", 34_000_000L, "One thing"));
+        await Assert.That(UpdateAddresses.PhoneDownload(update.Version).AbsoluteUri)
+            .IsEqualTo("https://github.com/SpaceOgre/devops-deck/releases/download/v1.2.0/DevOpsDeck-1.2.0-android.apk");
+        await Assert.That(ReadForPhone(signed.Sign(SignedUpdate.Json("1.2.0")), signed.Key).Result).IsEqualTo(UpdateResult.OtherPlatform);
+        await Assert.That(ReadForPhone(signed.Sign(SignedUpdate.Json("1.2.0", phone: "null")), signed.Key).Result).IsEqualTo(UpdateResult.OtherPlatform);
+    }
+
+    [Test]
+    public async Task A_phone_field_that_is_not_the_versions_own_is_refused_for_the_phone_alone()
+    {
+        using var signed = new SignedUpdate();
+        string[] fields =
+        [
+            SignedUpdate.Phone("1.2.0", name: "DevOpsDeck-1.3.0-android.apk"),
+            SignedUpdate.Phone("1.2.0", name: "../DevOpsDeck-1.2.0-android.apk"),
+            SignedUpdate.Phone("1.2.0", name: "https://example.com/DevOpsDeck-1.2.0-android.apk"),
+            SignedUpdate.Phone("1.2.0", name: "DevOpsDeck-1.2.0-win-x64.zip"),
+            SignedUpdate.Phone("1.2.0", size: 0),
+            SignedUpdate.Phone("1.2.0", size: UpdateReader.MaxPackageBytes + 1),
+            SignedUpdate.Phone("1.2.0", hash: "AB"),
+            SignedUpdate.Phone("1.2.0", hash: new string('A', 64)),
+            "\"DevOpsDeck-1.2.0-android.apk\"",
+            "{}",
+        ];
+
+        foreach (var field in fields)
+        {
+            var file = signed.Sign(SignedUpdate.Json("1.2.0", phone: field));
+            await Assert.That(ReadForPhone(file, signed.Key).Result).IsEqualTo(UpdateResult.NotReadable).Because(field);
+            await Assert.That(Read(file, signed.Key).Result).IsEqualTo(UpdateResult.Newer).Because(field);
+        }
+    }
+
+    [Test]
+    public async Task The_phone_follows_the_same_order_of_versions_and_the_same_signature()
+    {
+        using var signed = new SignedUpdate();
+        using var other = new SignedUpdate();
+        byte[] For(string version) => signed.Sign(SignedUpdate.Json(version, phone: SignedUpdate.Phone(version)));
+
+        await Assert.That(ReadForPhone(For("1.1.0"), signed.Key).Result).IsEqualTo(UpdateResult.NotNewer);
+        await Assert.That(ReadForPhone(For("1.0.9"), signed.Key).Result).IsEqualTo(UpdateResult.NotNewer);
+        await Assert.That(ReadForPhone(For("1.2.0-rc.1"), signed.Key).Result).IsEqualTo(UpdateResult.Prerelease);
+        await Assert.That(ReadForPhone(For("1.2.0-rc.1"), signed.Key, "1.1.0-rc.1").Result).IsEqualTo(UpdateResult.Newer);
+        await Assert.That(ReadForPhone(For("1.2.0"), other.Key).Result).IsEqualTo(UpdateResult.NotSigned);
+        await Assert.That(ReadForPhone(For("1.2.0"), UpdateKey.FromPem("none")).Result).IsEqualTo(UpdateResult.NoKey);
+    }
+
     [Test]
     public async Task One_changed_byte_anywhere_is_refused()
     {
@@ -203,6 +259,9 @@ public sealed class UpdateReaderTests
         await Assert.That(UpdatePlatform.Of("win", Architecture.Arm64)).IsNull();
         await Assert.That(UpdatePlatform.Of(null, Architecture.X64)).IsNull();
     }
+
+    private static (UpdateResult Result, PhoneUpdate? Update) ReadForPhone(byte[] file, UpdateKey key, string current = "1.1.0") =>
+        UpdateReader.ReadForPhone(file, key, UpdateVersion.TryParse(current, out var version) ? version : throw new ArgumentException(current));
 
     private static (UpdateResult Result, Update? Update) Read(byte[] file, UpdateKey key, string current = "1.1.0", string? platform = "win-x64") =>
         UpdateReader.Read(file, key, UpdateVersion.TryParse(current, out var version) ? version : throw new ArgumentException(current), platform);

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
@@ -16,8 +15,6 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 {
     /// <summary>The line under "Look for new versions".</summary>
     public const string LookNote = "Asks GitHub once a day. Nothing about you or your work is sent.";
-
-    private const double Megabyte = 1024 * 1024;
 
     // An empty name: every property.
     private static readonly PropertyChangedEventArgs _all = new(string.Empty);
@@ -45,7 +42,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     {
         UpdatePhase.Downloading => $"Downloading version {Offered}",
         UpdatePhase.Ready => $"Version {Offered} is ready to install",
-        UpdatePhase.None or UpdatePhase.Out => $"Version {Offered} is out",
+        UpdatePhase.None or UpdatePhase.Out => UpdateWords.IsOut(Offered),
     };
 
     public string OfferDetail => State switch
@@ -56,7 +53,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         { IsInstalling: true } => $"You have {Current}. Preparing {Offered}. The app closes when nothing is being sent.",
         { Phase: UpdatePhase.Ready } when !_updates.CanInstall => $"You have {Current}. This is a second window of DevOpsDeck: update from the first one.",
         { Phase: UpdatePhase.Ready } => $"You have {Current}. Downloaded and checked, {Size}.",
-        { Phase: UpdatePhase.None or UpdatePhase.Out } => $"You have {Current}. The download is {Size}.",
+        { Phase: UpdatePhase.None or UpdatePhase.Out } => UpdateWords.Have(Current, State.Offer.File.Size),
     };
 
     /// <summary>What is new, as plain text: the file is signed, and yet its text is only shown.</summary>
@@ -64,7 +61,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public bool HasNew => New.Count > 0;
 
-    public string EverythingText => $"Everything in {Offered}";
+    public string EverythingText => UpdateWords.Everything(Offered);
 
     public bool CanSkip => HasOffer && State.Phase != UpdatePhase.Downloading;
 
@@ -84,9 +81,9 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public string ProblemTitle => State.Problem switch
     {
-        UpdateProblem.NoAnswer => "Could not look for a new version",
-        UpdateProblem.NotTrusted => "The newest version could not be checked",
-        UpdateProblem.NotReadable => "The newest version could not be read",
+        UpdateProblem.NoAnswer => UpdateWords.NoAnswerTitle,
+        UpdateProblem.NotTrusted => UpdateWords.NotTrustedTitle,
+        UpdateProblem.NotReadable => UpdateWords.NotReadableTitle,
         UpdateProblem.Gone => $"The download of version {Offered} is gone",
         UpdateProblem.BrokeOff => $"The download of version {Offered} broke off",
         UpdateProblem.NotAsPublished => $"Version {Offered} was not kept",
@@ -100,9 +97,9 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public string ProblemDetail => State.Problem switch
     {
-        UpdateProblem.NoAnswer => "GitHub did not answer, or refused. Look again later.",
-        UpdateProblem.NotTrusted => "Its signature is not the one this app knows, so it is not offered.",
-        UpdateProblem.NotReadable => "This version of the app does not know its form. Get the new version in the browser.",
+        UpdateProblem.NoAnswer => UpdateWords.NoAnswer,
+        UpdateProblem.NotTrusted => UpdateWords.NotTrusted,
+        UpdateProblem.NotReadable => UpdateWords.NotReadable,
         UpdateProblem.Gone => "It was deleted or changed since it was checked. Download it again.",
         UpdateProblem.BrokeOff => "Nothing of it was kept. Try again later.",
         UpdateProblem.NotAsPublished => "The download is not the one that was published, so it was deleted.",
@@ -153,12 +150,12 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string VersionTitle => State.Ability == UpdateAbility.OwnBuild ? $"Version {Current}, built from the source" : $"Version {Current}";
+    public string VersionTitle => State.Ability == UpdateAbility.OwnBuild ? UpdateWords.BuiltFromSource(Current) : $"Version {Current}";
 
     public string VersionNote => State switch
     {
-        { Ability: UpdateAbility.OwnBuild } => "Updates are for downloaded versions only",
-        { Ability: UpdateAbility.NoKey } => "This version cannot update itself",
+        { Ability: UpdateAbility.OwnBuild } => UpdateWords.OnlyDownloaded,
+        { Ability: UpdateAbility.NoKey } => UpdateWords.CannotUpdate,
         { IsLooking: true } => "Looking…",
         { Answer: UpdateAnswer.NothingNewer } => $"No newer release is out. {LastLooked}",
         { Answer: UpdateAnswer.NoRelease } => $"GitHub has no release to compare with. {LastLooked}",
@@ -172,7 +169,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     private string Offered => State.Offer?.Version.ToString() ?? string.Empty;
 
-    private string Size => string.Create(CultureInfo.InvariantCulture, $"{Math.Max(1, Math.Round((State.Offer?.File.Size ?? 0) / Megabyte))} MB");
+    private string Size => UpdateWords.Size(State.Offer?.File.Size ?? 0);
 
     private string LastLooked
     {
@@ -183,9 +180,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
                 return "Not looked yet";
             }
 
-            var at = Local(looked);
-            var day = at.Date == Local(_services.Time.GetUtcNow()).Date ? "today" : at.ToString("d MMM", CultureInfo.InvariantCulture);
-            var time = $"{day} at {at.ToString("HH:mm", CultureInfo.InvariantCulture)}";
+            var time = UpdateWords.Moment(looked, _services.Time);
             return _updates.Options.Unanswered ? $"GitHub did not answer {time}" : $"Last looked {time}";
         }
     }
@@ -249,8 +244,6 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     }
 
     public void Dispose() => _updates.Changed -= OnChanged;
-
-    private DateTimeOffset Local(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, _services.Time.LocalTimeZone);
 
     private void OnChanged(object? sender, EventArgs e)
     {

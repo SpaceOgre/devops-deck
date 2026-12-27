@@ -18,13 +18,16 @@ internal sealed class InventedApp : IDisposable
     internal const string Address = "https://dev.azure.com/fabrikam-sample";
 
     private readonly Func<HttpMessageHandler, HttpMessageHandler>? _network;
+    private readonly Func<PhoneEnvironment, PhoneEnvironment>? _environment;
     private readonly List<PhoneApp> _stopped = [];
 
     /// <param name="startsConnected">The first start has a connection.</param>
     /// <param name="secrets">Around the store of a real build, which has room for one token.</param>
     /// <param name="network">Around the invented network.</param>
-    public InventedApp(bool startsConnected = false, Func<ISecretStore, ISecretStore>? secrets = null, Func<HttpMessageHandler, HttpMessageHandler>? network = null)
+    /// <param name="environment">What the phone gives the app, changed.</param>
+    public InventedApp(bool startsConnected = false, Func<ISecretStore, ISecretStore>? secrets = null, Func<HttpMessageHandler, HttpMessageHandler>? network = null, Func<PhoneEnvironment, PhoneEnvironment>? environment = null)
     {
+        _environment = environment;
         Folder = Path.Combine(Path.GetTempPath(), $"devopsdeck-phone-{Guid.NewGuid():N}");
         Invented = InventedAzureDevOps.Open(Path.Combine(AppContext.BaseDirectory, "fixtures", "default"));
         var store = new TokenStore(TokenFile, Keys);
@@ -91,5 +94,7 @@ internal sealed class InventedApp : IDisposable
         File.Delete(TokenFile);
     }
 
-    private PhoneApp Start() => new(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment, Keys = Keys, HasScreenLock = () => HasScreenLock, MakeSmaller = (clean, orientation, most) => MakeSmaller(clean, orientation, most) });
+    private PhoneApp Start() => new(Changed(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment, Keys = Keys, HasScreenLock = () => HasScreenLock, MakeSmaller = (clean, orientation, most) => MakeSmaller(clean, orientation, most) }));
+
+    private PhoneEnvironment Changed(PhoneEnvironment built) => _environment?.Invoke(built) ?? built;
 }

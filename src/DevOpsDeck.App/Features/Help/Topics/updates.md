@@ -1,4 +1,4 @@
-A released version of the app asks GitHub once a day whether there is a newer one, and fetches it from there when you ask, or on its own if you turn on **Download new versions automatically**. The request names only the app. Your Azure DevOps token is never sent to GitHub. An app built from the source never asks.
+A released version of the app asks GitHub once a day whether there is a newer one, and fetches it from there when you ask, or on its own if you turn on **Download new versions automatically**. The request names only the app. Your Azure DevOps token is never sent to GitHub. An app built from the source never asks. The Android app asks too, when you open it, and leaves the download to your browser.
 
 ## What you do
 

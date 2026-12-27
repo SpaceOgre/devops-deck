@@ -29,6 +29,9 @@ internal static class UpdateAddresses
     /// <summary>A version's download. The name is the one <see cref="UpdateReader"/> has checked.</summary>
     public static Uri Download(UpdateVersion version, UpdateManifestFile file) => new($"https://{Site}{ReleasesPath}/download/v{version}/{file.Name}");
 
+    /// <summary>The phone app's file of a version, for the browser: the app itself never asks it. Its name is worked out from the version.</summary>
+    public static Uri PhoneDownload(UpdateVersion version) => new($"https://{Site}{ReleasesPath}/download/v{version}/{UpdateReader.PhoneFileName(version.ToString())}");
+
     /// <summary>Whether a request may go there: https on its usual port, this repository's releases or the downloads' host.</summary>
     public static bool Allows(Uri address) =>
         address is { IsAbsoluteUri: true, IsDefaultPort: true, UserInfo.Length: 0 }

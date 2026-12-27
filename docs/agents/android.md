@@ -62,7 +62,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
 
 ## What it may send
 
-Reads that are in a list, and fourteen writes: a comment on a work item, an image for it, a comment on a pull request itself, a change of an own comment on either, a work item's state, one long text of it, the answer to an approval of mine, and, when turned on, a vote on a pull request, its auto-complete, set or cancelled, the end of my draft, its description and an image for it. The three locks that keep it
+Reads that are in a list, GitHub's [update file](updates.md#on-the-phone), and fourteen writes: a comment on a work item, an image for it, a comment on a pull request itself, a change of an own comment on either, a work item's state, one long text of it, the answer to an approval of mine, and, when turned on, a vote on a pull request, its auto-complete, set or cancelled, the end of my draft, its description and an image for it. The three locks that keep it
 so, the step that sends, and the kept texts: [Writing on the phone](android-writing.md). Read it before you add a request.
 
 ## What a screen reads

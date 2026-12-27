@@ -59,6 +59,16 @@ public sealed record AboutVersion(string Version, string? Commit)
         return new(plus == 0 ? fallback : informational[..plus], isCommit ? built[..CommitLength] : null);
     }
 
+    /// <summary>
+    /// Whether release.yml built that copy (<c>-p:ReleaseBuild=true</c>, which nothing else sets): only such a copy looks for
+    /// new versions.
+    /// </summary>
+    public static bool IsReleaseBuild(Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        return assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Any(a => a is { Key: "ReleaseBuild", Value: "true" });
+    }
+
     public static AboutVersion Of(Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);
@@ -143,5 +153,5 @@ public static class AboutWords
     /// <summary>The phone loads no picture from another site; its sharing and copying are the person's own.</summary>
     public const string PhoneSends = Only + " A link or text goes to another app only when you open, share or copy it.";
 
-    public const string PhoneAlso = "No usage data is collected.";
+    public const string PhoneAlso = ComputerAlso;
 }

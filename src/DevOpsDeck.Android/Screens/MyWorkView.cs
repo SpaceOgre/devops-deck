@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Updates;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Lists;
@@ -20,6 +21,8 @@ internal sealed class MyWorkView : ScreenView
     private readonly StackPanel _says = new();
     private readonly StackPanel _rows;
 
+    private readonly Phone.Updates.NewsCard _news;
+
     internal MyWorkView(Shell shell, PhoneSession session)
     {
         _shell = shell;
@@ -27,6 +30,7 @@ internal sealed class MyWorkView : ScreenView
         var header = Ui.Column(0, PlaceHeader.Build(shell, Place.MyWork, _line), _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
+        _news = new(shell.Updates);
         var (whole, rows) = Scrolled(() => session.RefreshAsync(Place.MyWork, pulled: true));
         _rows = rows;
         Children.Add(whole.At(row: 1));
@@ -37,7 +41,15 @@ internal sealed class MyWorkView : ScreenView
 
     internal override bool IsOf(Screen screen) => screen is PlaceScreen { Place: Place.MyWork };
 
-    internal override void Opened() => _ = _session.RefreshAsync(Place.MyWork, pulled: false);
+    internal override void Opened()
+    {
+        if (_news.Opened(isAtTop: _rows.Parent is ScrollViewer { Offset.Y: <= 0 }))
+        {
+            Draw();
+        }
+
+        _ = _session.RefreshAsync(Place.MyWork, pulled: false);
+    }
 
     internal override void Closed()
     {
@@ -55,11 +67,17 @@ internal sealed class MyWorkView : ScreenView
 
         var page = MyWork.Of(_session);
         var runs = _session.MyRuns;
-        List<Control> parts =
+        List<Control> parts = [];
+        if (_news.Offer is { } news)
+        {
+            parts.Add(Part("news", [news.Version], () => News(news)));
+        }
+
+        parts.AddRange(
         [
             Part("numbers", [.. page.Numbers], () => Numbers(page.Numbers)),
             Part("needs", [page.Count, page.OrMore], () => Ui.Section("Needs you", page.Count > 0 ? $"{Ui.Count(page.Count)}{(page.OrMore ? "+" : null)}" : null)),
-        ];
+        ]);
         foreach (var (note, name) in new[] { (runs.ApprovalsFrom is { } a ? $"Approvals: {a}" : null, "approvals from"), (runs.FailedFrom is { } f ? $"Failed runs: {f}" : null, "failed from"), (runs.ApprovalsCut, "cut"), (runs.Missing, "missing"), (page.NotChecked, "not checked") })
         {
             if (note is not null)
@@ -130,6 +148,34 @@ internal sealed class MyWorkView : ScreenView
         row.Children.Add(sign);
         row.Children.Add(Ui.Text(words, colour: "Text.Accent"));
         return Ui.RowOf(row, $"{words}, opens the list", () => _shell.Navigation.Push(screen));
+    }
+
+    // A tap on it opens About; the cross puts it away for this version, and the dot on Settings stays.
+    private Border News(Phone.Updates.PhoneOffer offer)
+    {
+        var title = UpdateWords.IsOut(offer.Version);
+        var words = Ui.Column(2, Ui.Text(title, bold: true), Ui.Small(Phone.Updates.PhoneUpdateWords.CardUnder, "Text.Secondary"));
+        var open = Ui.Flat(words, () => _shell.Navigation.Push(new AboutScreen()), $"{title}, {Phone.Updates.PhoneUpdateWords.CardUnder}");
+        open.HorizontalAlignment = HorizontalAlignment.Stretch;
+        open.HorizontalContentAlignment = HorizontalAlignment.Left;
+        var close = Ui.Flat(Ui.Icon("Icon.Close", colour: "Text.Secondary"), PutAway, $"Put away the notice about version {offer.Version}");
+        close.VerticalAlignment = VerticalAlignment.Top;
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        grid.Children.Add(open);
+        grid.Children.Add(close.At(column: 1));
+        return new Border
+        {
+            Child = grid,
+            Margin = new Thickness(Sizes.Edge, Sizes.Gap),
+            CornerRadius = new CornerRadius(Sizes.Radius),
+            BorderThickness = new Thickness(1),
+        }.Token(Border.BorderBrushProperty, "Text.Accent").Token(Border.BackgroundProperty, "Surface.Raised");
+
+        void PutAway()
+        {
+            _news.PutAway();
+            Draw();
+        }
     }
 
     private Control Numbers(IReadOnlyList<MyNumber> numbers)

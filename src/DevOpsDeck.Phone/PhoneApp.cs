@@ -2,11 +2,13 @@ using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.About;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.App.Shared.Settings;
+using DevOpsDeck.App.Shared.Updates;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
+using DevOpsDeck.Phone.Updates;
 using DevOpsDeck.Phone.Writing;
 
 namespace DevOpsDeck.Phone;
@@ -34,6 +36,15 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
     public string? Device { get; init; }
 
     public AboutVersion Build => new(Version, Commit);
+
+    /// <summary>Whether release.yml built this app: only such a one looks for new versions.</summary>
+    public bool IsRelease { get; init; }
+
+    /// <summary>What sends the requests to GitHub in a test; null: a client of its own, or none in a fixture build.</summary>
+    internal Func<HttpMessageHandler>? GitHub { get; init; }
+
+    /// <summary>The key of a test; null: the one built into the app.</summary>
+    internal Func<UpdateKey>? SigningKey { get; init; }
 
     /// <summary>What "Copy version details" copies: the build, the system and the phone, nothing else.</summary>
     public string VersionDetails => App.Shared.About.VersionDetails.Text($"{AboutWords.Name} for Android", Build, SystemName, Device);
@@ -102,6 +113,7 @@ public sealed partial class PhoneApp : IDisposable
         Texts = new KeptTexts(Path.Combine(environment.Folder, "comments"), environment.Keys, environment.Time, Settings.RememberLists);
         Unsure = new UnsureChanges(Path.Combine(environment.Folder, "changes"), environment.Keys, Settings.RememberLists);
         IsLocked = Settings.AskFingerprint;
+        Updates = new PhoneUpdates(environment);
         Links = new PhoneLinks(this);
         Navigation.Changed += WithdrawQuestion;
         Checking = new TokenCheckPage(this);
@@ -116,6 +128,9 @@ public sealed partial class PhoneApp : IDisposable
     public event Action? Changed;
 
     public PhoneEnvironment Environment { get; }
+
+    /// <summary>Whether there is a new version.</summary>
+    public PhoneUpdates Updates { get; }
 
     public PhoneSettings Settings { get; private set; }
 
@@ -196,7 +211,14 @@ public sealed partial class PhoneApp : IDisposable
     /// </summary>
     public async Task StartAsync()
     {
-        if (IsLocked || IsCovered || _isStarted && !TriesAgain)
+        if (IsLocked || IsCovered)
+        {
+            return;
+        }
+
+        // The app is opened and in the person's hands: it may look, at most once a day.
+        _ = Updates.LookIfDueAsync();
+        if (_isStarted && !TriesAgain)
         {
             return;
         }
@@ -466,6 +488,7 @@ public sealed partial class PhoneApp : IDisposable
         Checking.Leave();
         Connecting?.Dispose();
         Session?.Dispose();
+        Updates.Dispose();
     }
 
     // How often a session that waits to be opened anew looks whether the writing has ended.

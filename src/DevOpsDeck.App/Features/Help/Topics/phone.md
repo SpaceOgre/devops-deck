@@ -4,6 +4,10 @@ There is an Android app of DevOpsDeck, for reading your work, pipelines, wiki an
 
 It needs Android 15 or later and is not in Google's store. Download the `.apk` file of a release on the phone and open it; Android asks once whether the browser may install apps. A later version goes over it in the same way and keeps the token and the settings.
 
+## New versions
+
+A released app asks GitHub once a day, when you open it, whether there is a newer one, without your token. A card in My work and a dot on Settings say so; **Download in browser** in About gets the file. It installs over the app you have. The switch in About turns the question off.
+
 ## What it can change
 
 It can comment (on a pull request as a new comment, not a reply), edit your own comments and those long texts of a work item that are Markdown, change a work item's status, approve or reject a deployment that waits for you and, only when you turn on **Change pull requests** in its Settings, vote on pull requests, publish your own drafts, set or cancel auto-complete, edit their descriptions, and add images there. Images in work items need no switch. It changes nothing else in Azure DevOps.
