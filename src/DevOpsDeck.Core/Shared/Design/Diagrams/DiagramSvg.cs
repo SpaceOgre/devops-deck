@@ -90,7 +90,6 @@ internal static class DiagramSvg
         {
             DiagramOutline o => o with { Offset = new(o.Offset.X + left, o.Offset.Y + top) },
             DiagramWords w => w with { At = new(w.At.X + left, w.At.Y + top) },
-            _ => shape,
         };
     }
 

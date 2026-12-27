@@ -44,9 +44,17 @@ internal sealed class FlowAcross
 
     private static int After(FlowItem item) => item is FlowLeaf leaf ? leaf.After : 0;
 
-    private int StartOf(FlowItem item) => item is FlowBox box ? _boxes[box] : _leaves[(FlowLeaf)item];
+    private int StartOf(FlowItem item) => item switch
+    {
+        FlowBox box => _boxes[box],
+        FlowLeaf leaf => _leaves[leaf],
+    };
 
-    private int EndOf(FlowItem item) => item is FlowBox box ? _boxes[box] + 1 : _leaves[(FlowLeaf)item];
+    private int EndOf(FlowItem item) => item switch
+    {
+        FlowBox box => _boxes[box] + 1,
+        FlowLeaf leaf => _leaves[leaf],
+    };
 
     // The room between two things beside each other: less for a line, which has no edge of its own.
     private int Gap(FlowItem one, FlowItem other)

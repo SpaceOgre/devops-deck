@@ -1,7 +1,7 @@
 namespace DevOpsDeck.App.Shared.Design.Diagrams;
 
 /// <summary>What takes room in a flowchart, in one row or in several that follow each other. All of it stands on one line, its axis.</summary>
-internal abstract class FlowItem
+internal closed class FlowItem
 {
     public FlowBox? In { get; set; }
 

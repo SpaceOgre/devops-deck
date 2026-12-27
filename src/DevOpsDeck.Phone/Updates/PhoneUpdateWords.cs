@@ -43,13 +43,11 @@ public static class PhoneUpdateWords
             return $"Looked {at}";
         }
 
-#pragma warning disable CS8524 // An unnamed value of an enum of ours.
         return state.Answer switch
         {
             PhoneUpdateAnswer.Newest => $"The newest one. Looked {at}",
             PhoneUpdateAnswer.NotForPhone => $"A newer version is out, without an app for Android. Looked {at}",
             PhoneUpdateAnswer.NoRelease or PhoneUpdateAnswer.None => $"Looked {at}",
         };
-#pragma warning restore CS8524
     }
 }

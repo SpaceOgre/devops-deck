@@ -6,7 +6,7 @@ using DevOpsDeck.App.Shell;
 namespace DevOpsDeck.App.Features.Settings;
 
 /// <summary>One row of the licences' list: a part's name, its packages, or a piece of its text.</summary>
-public abstract record LicenceRow(string Text);
+public closed record LicenceRow(string Text);
 
 /// <inheritdoc />
 public sealed record LicenceHeading(string Text) : LicenceRow(Text);
