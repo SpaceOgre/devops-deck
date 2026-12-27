@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Net;
 using DevOpsDeck.App.Shared.About;
 using DevOpsDeck.App.Shared.Updates;
 using DevOpsDeck.App.Tests.Shared.Updates;
@@ -232,9 +234,113 @@ public sealed class PhoneUpdatesTests
         await Assert.That(phone.Updates.State.Problem).IsEqualTo(PhoneUpdateProblem.NoAnswer);
     }
 
-    /// <summary>Whether it may look is not known then.</summary>
+    /// <summary>The app stayed on My work while a later version came, or the one the card names was taken back.</summary>
     [Test]
-    public async Task With_a_damaged_record_it_does_not_ask_by_itself()
+    public async Task The_cross_puts_away_the_version_the_card_names_and_the_card_follows_what_is_on_offer()
+    {
+        using var phone = new Released();
+        phone.Publish("1.2.0");
+        await phone.OpenAsync();
+        var card = new NewsCard(phone.Updates);
+        var other = new NewsCard(phone.Updates);
+
+        phone.Publish("1.3.0");
+        await phone.Updates.LookNowAsync();
+        card.PutAway();
+
+        await Assert.That(phone.Updates.Card?.Version).IsEqualTo("1.3.0");
+        await Assert.That(card.Opened(isAtTop: true)).IsTrue();
+        await Assert.That(card.Offer?.Version).IsEqualTo("1.3.0");
+
+        // Another version in the same place moves nothing, so it also comes while the list is read further down.
+        await Assert.That(other.Opened(isAtTop: false)).IsTrue();
+        await Assert.That(other.Offer?.Version).IsEqualTo("1.3.0");
+
+        // Taken away it would move the list: it goes when the list is at its top.
+        phone.Publish("1.0.0");
+        await phone.Updates.LookNowAsync();
+        await Assert.That(card.Opened(isAtTop: false)).IsFalse();
+        await Assert.That(card.Offer?.Version).IsEqualTo("1.3.0");
+        await Assert.That(card.Opened(isAtTop: true)).IsTrue();
+        await Assert.That(card.Offer).IsNull();
+    }
+
+    [Test]
+    [Arguments("unsigned")]
+    [Arguments("unreadable")]
+    [Arguments("403")]
+    [Arguments("503")]
+    [Arguments("no answer")]
+    public async Task Nothing_says_newest_after_a_look_that_did_not_show_it(string next)
+    {
+        using var phone = new Released();
+        using var other = new SignedUpdate();
+        phone.Publish("1.0.0");
+        await phone.OpenAsync();
+        await Assert.That(PhoneUpdateWords.VersionNote(phone.Updates.State, phone.Time)).StartsWith("The newest one.");
+
+        switch (next)
+        {
+            case "unsigned":
+                phone.Publish("1.3.0", other);
+                break;
+            case "unreadable":
+                phone.GitHub.Serve(UpdateAddresses.Latest.AbsoluteUri, "update", phone.Key.Sign("not json"));
+                break;
+            case "no answer":
+                phone.GitHub.Answer(UpdateAddresses.Latest.AbsoluteUri, () => throw new HttpRequestException("no network"));
+                break;
+            default:
+                var status = (HttpStatusCode)int.Parse(next, CultureInfo.InvariantCulture);
+                phone.GitHub.Answer(UpdateAddresses.Latest.AbsoluteUri, () => new HttpResponseMessage(status));
+                break;
+        }
+
+        phone.Time.Advance(PhoneUpdates.Every);
+        await phone.OpenAsync();
+
+        await Assert.That(PhoneUpdateWords.VersionNote(phone.Updates.State, phone.Time)).DoesNotContain("newest");
+        phone.App.Again();
+        await Assert.That(PhoneUpdateWords.VersionNote(phone.Updates.State, phone.Time)).DoesNotContain("newest");
+    }
+
+    /// <summary>An error status is GitHub's answer: it counts for the day, and only Look now says it.</summary>
+    [Test]
+    public async Task An_error_status_counts_as_an_answer()
+    {
+        using var phone = new Released();
+        phone.GitHub.Answer(UpdateAddresses.Latest.AbsoluteUri, () => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        await phone.OpenAsync();
+        var asked = phone.GitHub.Requests.Count;
+        await Assert.That((phone.Updates.State.Problem, phone.Updates.State.Unanswered)).IsEqualTo((PhoneUpdateProblem.None, false));
+
+        phone.Time.Advance(PhoneUpdates.AfterNoAnswer);
+        await phone.OpenAsync();
+        await Assert.That(phone.GitHub.Requests.Count).IsEqualTo(asked);
+
+        await phone.Updates.LookNowAsync();
+        await Assert.That(phone.Updates.State.Problem).IsEqualTo(PhoneUpdateProblem.NoAnswer);
+    }
+
+    [Test]
+    public async Task A_clock_that_was_set_back_does_not_stop_it_from_looking()
+    {
+        var start = new DateTimeOffset(2026, 3, 4, 10, 34, 0, TimeSpan.Zero);
+        using var phone = new Released();
+        phone.Publish("1.2.0");
+        await phone.OpenAsync();
+        var asked = phone.GitHub.Requests.Count;
+
+        phone.Time = new FakeTimeProvider(start.AddDays(-3));
+        phone.App.Again();
+        await phone.OpenAsync();
+
+        await Assert.That(phone.GitHub.Requests.Count).IsGreaterThan(asked);
+    }
+
+    /// <summary>Whether it may look is not known then: the switch is off until the person turns it on.</summary>
+    [Test]
+    public async Task With_a_damaged_record_the_switch_is_off_until_it_is_turned_on()
     {
         using var phone = new Released();
         phone.Publish("1.2.0");
@@ -244,8 +350,14 @@ public sealed class PhoneUpdatesTests
         await phone.OpenAsync();
         await Assert.That(phone.GitHub.Requests).IsEmpty();
 
+        await Assert.That(phone.Updates.Looks).IsFalse();
         await phone.Updates.LookNowAsync();
         await Assert.That(phone.Updates.State.Offer?.Version).IsEqualTo("1.2.0");
+        await Assert.That(phone.Updates.Looks).IsFalse();
+        await Assert.That(phone.App.Again().Updates.Looks).IsFalse();
+
+        phone.Updates.SetLook(true);
+        await Assert.That(phone.App.Again().Updates.Looks).IsTrue();
     }
 
     [Test]
@@ -287,7 +399,7 @@ public sealed class PhoneUpdatesTests
 
         public string Version { get; set; } = "1.1.0";
 
-        public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 3, 4, 10, 34, 0, TimeSpan.Zero));
+        public FakeTimeProvider Time { get; set; } = new(new DateTimeOffset(2026, 3, 4, 10, 34, 0, TimeSpan.Zero));
 
         public GitHubReleases GitHub { get; } = new();
 

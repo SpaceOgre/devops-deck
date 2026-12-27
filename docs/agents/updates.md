@@ -107,8 +107,9 @@ installs anything itself. The phone's own part is `DevOpsDeck.Phone/Updates/`; a
   build](android-release.md#trying-a-build-beside-the-released-app) get no mark, whatever is passed
   (`AndroidProjectTests`). About says why, as on Windows.
 - **When**: the app is opened and unlocked (`PhoneApp.StartAsync`), at most once in 24 hours, 4 hours after no answer, and on
-  Look now. Never in the background, and not with the switch off. A record that could not be read is not looked from.
-- **What**: a GET of `DevOpsDeck.update` of the latest release, with up to two redirects, by [the same
+  Look now. Never in the background, and not with the switch off. A record that could not be read counts as the switch off.
+- **What**: a GET of `DevOpsDeck.update` of the latest release, which GitHub answers with a redirect or two (the client
+  follows at most five), by [the same
   client](#asking-github) as Windows: no token, nothing from outside, GitHub's two hosts only. The APK is **never**
   asked for by the app. Azure DevOps requests still follow no redirect.
 - **What is offered**: a newer version whose signed `phone` field names its own `DevOpsDeck-<version>-android.apk`, with a
@@ -116,11 +117,12 @@ installs anything itself. The phone's own part is `DevOpsDeck.Phone/Updates/`; a
   compared, never used as it came. A version taken back is withdrawn; a bad signature keeps what was offered.
 - **What is kept** (`updates.json` in the app's folder, beside what [the app stores](android.md#what-is-stored)): the
   switch, when it looked, whether it was answered, the version put away, and the signed file, which is checked again at
-  every start. Disconnect keeps it: nothing of it is of the organisation.
+  every start. Nothing says "the newest one" unless the last look showed it. Disconnect keeps it: nothing of it is of the
+  organisation.
 - **Where it shows**: a card on My work, once a version, until its cross; a dot on Settings, also on Settings' own row, until
   the app is up to date; About, with what is new, **Download in browser** (the APK's own address, to the browser by name, so
-  a GitHub app cannot take it) and the switch. The card never moves what is read: it is there when the list is drawn, or
-  comes in when My work is shown at its top (`NewsCard`).
+  a GitHub app cannot take it) and the switch. The card never moves what is read: it comes or goes only while My work
+  is at its top, and another version takes its place at once (`NewsCard`). Its cross puts away the version it names.
 - **Seeing each state**: in a fixture build, Settings' **Pretend a version** shows an offer, the newest, no answer and a bad
   signature, without a network. The offer is a file signed there with a key that is thrown away, read by `UpdateReader`.
 

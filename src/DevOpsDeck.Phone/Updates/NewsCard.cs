@@ -2,7 +2,8 @@ namespace DevOpsDeck.Phone.Updates;
 
 /// <summary>
 /// The card about a new version on a list. It never moves what is being read: it is there when the list is made, and comes
-/// in later only when the list is shown at its top; else it waits for the next time.
+/// or goes later only while the list is at its top; else it waits for the next time. A card that only names another version
+/// takes the old one's place at once.
 /// </summary>
 public sealed class NewsCard
 {
@@ -17,11 +18,12 @@ public sealed class NewsCard
     /// <summary>The version the card names, or null for no card.</summary>
     public PhoneOffer? Offer { get; private set; }
 
-    /// <summary>The list is shown again. True when the card came in now.</summary>
+    /// <summary>The list is drawn or returned to. True when the card changed.</summary>
     /// <param name="isAtTop">The list is not scrolled.</param>
     public bool Opened(bool isAtTop)
     {
-        if (!isAtTop || Offer is not null || _updates.Card is not { } card)
+        var card = _updates.Card;
+        if (card?.Version == Offer?.Version || (!isAtTop && (card is null || Offer is null)))
         {
             return false;
         }
@@ -33,7 +35,10 @@ public sealed class NewsCard
     /// <summary>Its cross was tapped: gone for this version.</summary>
     public void PutAway()
     {
-        _updates.PutAway();
-        Offer = null;
+        if (Offer is { } named)
+        {
+            _updates.PutAway(named.Version);
+            Offer = null;
+        }
     }
 }

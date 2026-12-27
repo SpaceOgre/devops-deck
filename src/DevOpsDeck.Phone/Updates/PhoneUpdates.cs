@@ -92,9 +92,6 @@ public sealed class PhoneUpdates : IDisposable
     private UpdateClient? _client;
     private Kept _kept = new();
     private PhoneUpdateState _state;
-
-    // What is kept could not be read: whether it may look is not known, so it does not by itself.
-    private bool _isUnreadable;
     private bool _busy;
 
     internal PhoneUpdates(PhoneEnvironment environment)
@@ -122,21 +119,18 @@ public sealed class PhoneUpdates : IDisposable
     /// <summary>The offer that My work says in a card: the one that was not put away.</summary>
     public PhoneOffer? Card => State.Offer is { } offer && offer.Version != _kept.PutAway ? offer : null;
 
-    /// <summary>The card of the version on offer is put away for good; the dot on Settings stays.</summary>
-    public void PutAway()
+    /// <summary>The card of one version is put away for good; the dot on Settings stays.</summary>
+    public void PutAway(string version)
     {
-        if (State.Offer is { } offer)
-        {
-            _kept = _kept with { PutAway = offer.Version };
-            _ = Write();
-            Changed?.Invoke();
-        }
+        _kept = _kept with { PutAway = version };
+        _ = Write();
+        Changed?.Invoke();
     }
 
     public void SetLook(bool on)
     {
         _kept = _kept with { Look = on };
-        _isUnreadable = !Write() && _isUnreadable;
+        _ = Write();
         Changed?.Invoke();
     }
 
@@ -145,7 +139,7 @@ public sealed class PhoneUpdates : IDisposable
     {
         // A clock that was set back counts as a day passed.
         var since = _environment.Time.GetUtcNow() - _kept.LookedAt;
-        return !_isUnreadable && Looks && (since is null || since < TimeSpan.Zero || since >= (_kept.Unanswered ? AfterNoAnswer : Every))
+        return Looks && (since is null || since < TimeSpan.Zero || since >= (_kept.Unanswered ? AfterNoAnswer : Every))
             ? LookAsync(byUser: false)
             : Task.CompletedTask;
     }
@@ -179,14 +173,14 @@ public sealed class PhoneUpdates : IDisposable
         }
 
         // Saved before the request, so that a crash cannot make it ask in a loop. Without that it does not ask by itself.
-        _kept = _kept with { LookedAt = _environment.Time.GetUtcNow(), Unanswered = true };
+        _kept = _kept with { LookedAt = _environment.Time.GetUtcNow(), Unanswered = true, IsFileCurrent = false };
         if (!Write() && !byUser)
         {
             return;
         }
 
         _busy = true;
-        Set(State with { IsLooking = true, Problem = PhoneUpdateProblem.None, LookedAt = _kept.LookedAt, Unanswered = false });
+        Set(State with { IsLooking = true, Problem = PhoneUpdateProblem.None, Answer = PhoneUpdateAnswer.None, LookedAt = _kept.LookedAt, Unanswered = false });
         try
         {
             _client ??= _environment.GitHub is { } gitHub ? new UpdateClient(gitHub(), _environment.Time)
@@ -231,16 +225,16 @@ public sealed class PhoneUpdates : IDisposable
         switch (result)
         {
             case UpdateResult.Newer:
-                _kept = _kept with { File = file };
+                _kept = _kept with { File = file, IsFileCurrent = true };
                 Set(State with { Offer = Offer(update!), Answer = PhoneUpdateAnswer.None });
                 break;
             case UpdateResult.NotNewer or UpdateResult.Prerelease:
                 // The version on offer was taken back.
-                _kept = _kept with { File = file };
+                _kept = _kept with { File = file, IsFileCurrent = true };
                 Set(State with { Offer = null, Answer = PhoneUpdateAnswer.Newest });
                 break;
             case UpdateResult.OtherPlatform when State.Offer is null:
-                _kept = _kept with { File = file };
+                _kept = _kept with { File = file, IsFileCurrent = true };
                 Set(State with { Answer = PhoneUpdateAnswer.NotForPhone });
                 break;
             case UpdateResult.OtherPlatform:
@@ -264,11 +258,13 @@ public sealed class PhoneUpdates : IDisposable
         }
 
         var (result, update) = UpdateReader.ReadForPhone(file, _key.Value, _current!);
+        // A file that the last look did not show is still an offer, and says nothing about what is newest now.
         _state = result switch
         {
             UpdateResult.Newer => _state with { Offer = Offer(update!) },
-            UpdateResult.NotNewer or UpdateResult.Prerelease => _state with { Answer = PhoneUpdateAnswer.Newest },
-            UpdateResult.OtherPlatform => _state with { Answer = PhoneUpdateAnswer.NotForPhone },
+            UpdateResult.NotNewer or UpdateResult.Prerelease when _kept.IsFileCurrent => _state with { Answer = PhoneUpdateAnswer.Newest },
+            UpdateResult.OtherPlatform when _kept.IsFileCurrent => _state with { Answer = PhoneUpdateAnswer.NotForPhone },
+            UpdateResult.NotNewer or UpdateResult.Prerelease or UpdateResult.OtherPlatform => _state,
             UpdateResult.TooLarge or UpdateResult.NoKey or UpdateResult.NotSigned or UpdateResult.NotReadable => _state,
         };
     }
@@ -294,7 +290,8 @@ public sealed class PhoneUpdates : IDisposable
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            _isUnreadable = true;
+            // Whether it may look is not known: off, until the person turns it on.
+            _kept = new Kept { Look = false };
         }
     }
 
@@ -326,6 +323,9 @@ public sealed class PhoneUpdates : IDisposable
         public string? PutAway { get; init; }
 
         public byte[]? File { get; init; }
+
+        /// <summary>Whether the last look showed <see cref="File"/>; without that it says nothing of what is newest.</summary>
+        public bool IsFileCurrent { get; init; }
     }
 }
 

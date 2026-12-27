@@ -43,7 +43,7 @@ internal sealed class MyWorkView : ScreenView
 
     internal override void Opened()
     {
-        if (_news.Opened(isAtTop: _rows.Parent is ScrollViewer { Offset.Y: <= 0 }))
+        if (_news.Opened(IsAtTop))
         {
             Draw();
         }
@@ -57,8 +57,11 @@ internal sealed class MyWorkView : ScreenView
         _session.MyRuns.Changed -= Draw;
     }
 
+    private bool IsAtTop => _rows.Parent is ScrollViewer { Offset.Y: <= 0 };
+
     private void Draw()
     {
+        _ = _news.Opened(IsAtTop);
         var lists = _session.Lists;
         var at = lists.ReadAt(Place.MyWork) is { } read ? Trouble.Clock(read, _session.Time) : null;
         _line.Line = lists.Line(Place.MyWork);
