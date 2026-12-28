@@ -63,7 +63,7 @@ public sealed class TokenCheckPage
 
     public bool IsChecking => _running is not null;
 
-    private KeptCheck? Kept => _app.Settings.AboutToken?.Check;
+    private KeptCheck? Kept => _app.Settings.Shown?.AboutToken?.Check;
 
     /// <summary>What the person must know before the rest, or null.</summary>
     public CheckBanner? Banner => IsChecking ? null : _failed ?? (Kept is { IsRefused: true } ? Refusal : null);
@@ -126,7 +126,7 @@ public sealed class TokenCheckPage
     public IReadOnlyList<CheckLine> Reads => Kept is not { } kept || IsRefused ? [] : [.. kept.Parts.Select(p => new CheckLine(p.Name, p.State, DetailOf(p, kept)))];
 
     /// <summary>The writes, under a result of its own: not under one that only says when the last check was.</summary>
-    public IReadOnlyList<WriteLine> Writes => Title is null || IsLastCheck ? [] : [.. _writes.Where(w => _app.Settings.ChangePullRequests || !PhoneWrites.NeedChangePullRequests.Contains(w.Line)).Select(Written)];
+    public IReadOnlyList<WriteLine> Writes => Title is null || IsLastCheck ? [] : [.. _writes.Where(w => _app.Settings.Shown is { ChangePullRequests: true } || !PhoneWrites.NeedChangePullRequests.Contains(w.Line)).Select(Written)];
 
     /// <summary>Something is not in the token, needed or not, that can be ticked on the same one.</summary>
     public bool CanExtend => !IsChecking && Title is not null && !IsLastCheck && Kept!.Parts.Any(p => p.State is PartState.Missing or PartState.Without);
@@ -255,7 +255,7 @@ public sealed class TokenCheckPage
         _running = null;
     }
 
-    private void Keep(KeptCheck check) => _app.Set(s => s with { AboutToken = (s.AboutToken ?? new()) with { Check = check } });
+    private void Keep(KeptCheck check) => _app.Set(s => s.WithShown(p => p with { AboutToken = (p.AboutToken ?? new()) with { Check = check } }));
 
     // What this check could not tell keeps what an earlier one found.
     private KeptCheck Result(TokenReport report, DateTimeOffset at)
@@ -290,7 +290,7 @@ public sealed class TokenCheckPage
 
     private WriteLine Written((string Line, string Name, string One) write)
     {
-        var last = _app.Settings.AboutToken?.Writes.FirstOrDefault(w => w.Line == write.Line);
+        var last = _app.Settings.Shown?.AboutToken?.Writes.FirstOrDefault(w => w.Line == write.Line);
         if (last is null)
         {
             return new(write.Name, WriteState.NotTried, "Not tried with this token");
@@ -323,10 +323,10 @@ public sealed class TokenCheckPage
         if (worked is { } took)
         {
             var kept = new KeptWrite(write.Request.For, _app.Environment.Time.GetUtcNow(), took);
-            _app.Set(s => s with
+            _app.Set(s => s.WithShown(p => p with
             {
-                AboutToken = (s.AboutToken ?? new()) with { Writes = [.. (s.AboutToken?.Writes ?? []).Where(w => w.Line != kept.Line), kept] },
-            });
+                AboutToken = (p.AboutToken ?? new()) with { Writes = [.. (p.AboutToken?.Writes ?? []).Where(w => w.Line != kept.Line), kept] },
+            }));
         }
     }
 }

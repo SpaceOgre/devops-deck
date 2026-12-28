@@ -60,7 +60,7 @@ public sealed partial class AndroidProjectTests
         var references = References().Matches(project).Select(m => m.Groups[1].Value).ToList();
         await Assert.That(references).IsEquivalentTo(["DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.Phone.Fixtures"]);
         await Assert.That(project.Split('\n').Single(l => l.Contains("DevOpsDeck.Phone.Fixtures.csproj", StringComparison.Ordinal))).Contains("Condition=\"'$(PhoneFixtures)' == 'true'\"");
-        await Assert.That(project.Split('\n').Single(l => l.Contains("<AndroidAsset", StringComparison.Ordinal))).Contains("Condition=\"'$(PhoneFixtures)' == 'true'\"");
+        await Assert.That(project.Split('\n').Where(l => l.Contains("<AndroidAsset", StringComparison.Ordinal))).IsNotEmpty().And.All(l => l.Contains("Condition=\"'$(PhoneFixtures)' == 'true'\"", StringComparison.Ordinal));
     }
 
     [Test]

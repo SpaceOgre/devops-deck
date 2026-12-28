@@ -95,6 +95,18 @@ public sealed class UnsureChanges
         }
     }
 
+    /// <summary>The person was told of what is noted in this project, in words of the whole app.</summary>
+    internal void SaidIn(Guid projectId)
+    {
+        lock (_gate)
+        {
+            foreach (var (item, state) in _states.Where(s => s.Key.ProjectId == projectId))
+            {
+                _states = _states.SetItem(item, state with { IsSaid = true });
+            }
+        }
+    }
+
     /// <summary>Stores what is noted, on this thread.</summary>
     /// <returns>False when it is only in memory, though it should not be.</returns>
     internal bool Flush()

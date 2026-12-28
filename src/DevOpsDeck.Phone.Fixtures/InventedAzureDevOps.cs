@@ -157,19 +157,32 @@ public sealed class InventedAzureDevOps : IDisposable
     public static InventedAzureDevOps Open(string folder)
     {
         var manifest = Read(folder);
-        if (manifest?.BasedOn is { } other)
+        var own = Path.GetFullPath(folder);
+        List<FixtureResponse> more = [];
+        foreach (var project in manifest?.MoreProjects ?? [])
+        {
+            var from = Path.GetFullPath(Path.Combine(own, project.From));
+            if (Read(from) is { Connection: { } connection } other)
+            {
+                more.AddRange(FixtureProjects.AnswersOf(from, project, connection, other.Responses));
+            }
+        }
+
+        if (manifest?.BasedOn is { } under)
         {
             // Its own answers first, as on the desktop: of two that match a request as well, the first is taken.
-            var (own, ownFolder) = (manifest, Path.GetFullPath(folder));
-            folder = Path.Combine(folder, other);
-            manifest = Read(folder) is { } under
-                ? under with
+            var first = manifest;
+            folder = Path.Combine(folder, under);
+            manifest = Read(folder) is { } rest
+                ? rest with
                 {
-                    Connection = own.Connection ?? under.Connection,
-                    Responses = [.. (own.Responses ?? []).Select(r => r with { File = Path.Combine(ownFolder, r.File) }), .. under.Responses ?? []],
+                    Connection = first.Connection ?? rest.Connection,
+                    Responses = [.. (first.Responses ?? []).Select(r => r with { File = Path.Combine(own, r.File) }), .. rest.Responses ?? []],
                 }
                 : null;
         }
+
+        manifest = manifest is null ? null : manifest with { Responses = [.. more, .. manifest.Responses ?? []] };
 
         return manifest?.Connection is { } saved
             ? new InventedAzureDevOps(folder, manifest, saved)
@@ -216,8 +229,15 @@ public sealed class InventedAzureDevOps : IDisposable
     public void Dispose() => _handler.Dispose();
 
     /// <summary>The files a folder of fixtures needs, by its manifest's text: what the fixture build unpacks.</summary>
-    public static IReadOnlyList<string> FilesOf(Stream manifest) =>
-        [FixtureManifest.FileName, .. (JsonSerializer.Deserialize(manifest, FixtureJsonContext.Default.FixtureManifest)?.Responses ?? []).Select(r => r.File).Distinct()];
+    /// <param name="manifest">The manifest.</param>
+    /// <returns>The files, and the folders beside it that it takes answers from, relative to it.</returns>
+    public static (IReadOnlyList<string> Files, IReadOnlyList<string> Folders) FilesOf(Stream manifest)
+    {
+        var read = JsonSerializer.Deserialize(manifest, FixtureJsonContext.Default.FixtureManifest);
+        return (
+            [FixtureManifest.FileName, .. (read?.Responses ?? []).Select(r => r.File).Distinct()],
+            [.. new[] { read?.BasedOn }.OfType<string>(), .. (read?.MoreProjects ?? []).Select(p => p.From)]);
+    }
 
     private sealed class PretendingHandler(InventedAzureDevOps invented, HttpMessageHandler answers) : DelegatingHandler(answers)
     {

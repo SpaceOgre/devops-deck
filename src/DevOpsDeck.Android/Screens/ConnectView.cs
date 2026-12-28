@@ -201,16 +201,27 @@ internal sealed class ConnectView : ScreenView
         ];
         if (report is not null)
         {
-            parts.Add(Part("project", [report.Projects, report.Project], () =>
-                Pick("Project", report.Projects, report.Project, report.Projects.Count > 0 ? "Choose a project" : "None", c => _ = _flow.ChooseAsync(c))));
+            var offered = _flow.Offered;
+            if (_flow.Choice == ProjectChoice.Add && offered.Count == 0)
+            {
+                Fill(_body, [.. parts, Part("no project", [], () => Line("The token sees no project that is not on this phone already."))]);
+                Footer("Back", _app.Back, true);
+                return;
+            }
+
+            parts.Add(Part("project", [string.Join('\n', offered.Select(p => p.Id)), report.Project], () =>
+                Pick("Project", offered, report.Project, offered.Count > 0 ? "Choose a project" : "None", c => _ = _flow.ChooseAsync(c))));
             parts.Add(Part("team", [report.Teams, report.Team, report.Project, _flow.IsChecking], () =>
                 Pick("Team", report.Teams, report.Team, report.Project is null ? "Choose the project first" : _flow.IsChecking ? "Reading" : "None", _flow.ChooseTeam)));
-            parts.Add(Part("protect", [_app.Settings.AskFingerprint], () =>
-                Ui.Column(0, Ui.Section("Protect the app"), Protection.Fingerprint(_shell, _app), new LockExplained(_shell, _app))));
+            if (_flow.Choice is null)
+            {
+                parts.Add(Part("protect", [_app.Settings.AskFingerprint], () =>
+                    Ui.Column(0, Ui.Section("Protect the app"), Protection.Fingerprint(_shell, _app), new LockExplained(_shell, _app))));
+            }
         }
 
         Fill(_body, parts);
-        Footer(_flow.IsChecking ? "Reading" : "Open DevOpsDeck", () => _ = _flow.FinishAsync(), _flow.CanFinish);
+        Footer(_flow.IsChecking ? "Reading" : _flow.Choice switch { ProjectChoice.Add => "Add it", ProjectChoice.Team => "Use this team", null => "Open DevOpsDeck" }, () => _ = _flow.FinishAsync(), _flow.CanFinish);
     }
 
     private Control Header()
@@ -219,9 +230,12 @@ internal sealed class ConnectView : ScreenView
         {
             ConnectStep.Address => ("Connect", "Step 1 of 3"),
             ConnectStep.Token => _flow.IsNewToken ? ("New token", "The old one stops being used") : ("Token", "Step 2 of 3"),
-            ConnectStep.Ready => _flow.IsNewToken ? ("Ready", null)
-                : _app.Settings.Connection is not null ? ("Project and team", null)
-                : ("Ready", (string?)"Step 3 of 3"),
+            ConnectStep.Ready => _flow.Choice switch
+            {
+                ProjectChoice.Add => ("Add a project", null),
+                ProjectChoice.Team => ("Another team", null),
+                null => ("Ready", _flow.IsNewToken ? null : (string?)"Step 3 of 3"),
+            },
         };
         var title = Ui.Text(name, TextSize.Heading, bold: true);
         AutomationProperties.SetHeadingLevel(title, 1);
@@ -283,7 +297,7 @@ internal sealed class ConnectView : ScreenView
         }
 
         column.Children.Add(Ui.Text("Only if you want to comment, change work items or answer approvals from the phone:"));
-        foreach (var (scope, what) in _app.Settings.ChangePullRequests ? [.. _writeScopes, (WriteScopes.Code, $"for votes, auto-complete, drafts, descriptions and pictures of pull requests, as {WriteScopes.ChangePullRequests} is on, instead of Read. {WriteScopes.CodeWarning}")] : _writeScopes)
+        foreach (var (scope, what) in _app.Settings.Shown is { ChangePullRequests: true } ? [.. _writeScopes, (WriteScopes.Code, $"for votes, auto-complete, drafts, descriptions and pictures of pull requests, as {WriteScopes.ChangePullRequests} is on, instead of Read. {WriteScopes.CodeWarning}")] : _writeScopes)
         {
             column.Children.Add(Ui.Beside(Ui.Icon("Icon.Neutral", colour: "Text.Muted"), Ui.Column(2, Ui.Text(scope), Ui.Small(what))));
         }
@@ -322,7 +336,7 @@ internal sealed class ConnectView : ScreenView
         ? TokenTrouble(trouble)
         : trouble.Kind == TroubleKind.TokenRefused
             ? Ui.Banner(trouble.Text, "Failed", Ui.Secondary("Paste a new token", _app.PasteNewToken))
-            : Ui.Banner(trouble.Text, "Waiting", Ui.Secondary("Try again", _app.ChooseProject));
+            : Ui.Banner(trouble.Text, "Waiting", Ui.Secondary("Try again", _flow.Again));
 
     private Control Parts(TokenReport? report)
     {

@@ -11,6 +11,9 @@ internal interface IPullRequestWrite
     /// <summary>What to say when the app is disconnected now, of one that is out or was confirmed; else null.</summary>
     string? LeftWords { get; }
 
+    /// <summary>The one that was confirmed and has not ended, or null.</summary>
+    OnItsWay? OnItsWay { get; }
+
     Func<bool> HasScreenLock { get; set; }
 
     /// <summary>One is being read for, confirmed or sent.</summary>

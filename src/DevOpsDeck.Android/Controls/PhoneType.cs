@@ -25,6 +25,9 @@ internal static class PhoneType
     /// <summary>The app's name under its logo: one line, also on a narrow phone with the largest text.</summary>
     internal static double Name => Math.Round(28 * Math.Min(Factor, 1.5), 1);
 
+    /// <summary>How small a place's title may be drawn, as a part of its size: 17, the size of a type's name.</summary>
+    internal static double SmallestTitle => 17 / (22 * Math.Min(Math.Max(1, Factor), 1.3));
+
     /// <summary>True when the sizes changed: what was drawn with the old ones has to be drawn again.</summary>
     internal static bool Apply(Application app, double factor)
     {

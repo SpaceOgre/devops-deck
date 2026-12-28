@@ -81,6 +81,12 @@ public sealed class ApprovalAnswers
     /// <summary>An answer to any approval is on its way.</summary>
     internal bool IsAnySending => _confirmed is not null && Asking is null;
 
+    /// <summary>The answer that has not ended, or null.</summary>
+    internal OnItsWay? OnItsWay => !IsAnySending || _confirmed is not { Approval.StageOf: var stage } ? null
+        : new(_confirmed, $"Your answer to {stage} is being sent.", IsAnyOut
+            ? $"Your answer to {stage} may have been sent: the app did not hear from Azure DevOps. Look at it before you answer again."
+            : $"Your answer to {stage} was not sent.");
+
     /// <summary>One has gone out and nothing was heard of it yet: it may be there.</summary>
     internal bool IsAnyOut => _permission is { WasUsed: true };
 

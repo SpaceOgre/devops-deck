@@ -17,12 +17,13 @@ change (a change that touches two areas reads both).
 | [projects.md](docs/agents/projects.md) | A session, its projects, their items, writes, load, stored keys | `Shared/Connection/`; `ProjectPace`; **anything stored under a key**; **an `ItemRef`** |
 | [core.md](docs/agents/core.md) | `DevOpsDeck.Core`, the code without a UI, shared with the phone app: what belongs in it, moving a file into it | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
 | [android.md](docs/agents/android.md) | The phone app: projects, building, requests, connecting, token, lock, links, Settings, storage | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a Core loader's request |
-| [android-release.md](docs/agents/android-release.md) | Its release and key | `*apk.ps1`, `PhoneVersion.targets`; **its signing key** |
-| [android-writing.md](docs/agents/android-writing.md) | What it sends | **anything the phone sends** |
+| [android-release.md](docs/agents/android-release.md) | Release, key | `*apk.ps1`, `PhoneVersion.targets`; **its signing key** |
+| [android-writing.md](docs/agents/android-writing.md) | Writing | **anything the phone sends** |
 | [android-my-work.md](docs/agents/android-my-work.md) | My work | `MyWork`, `My*View` |
 | [android-tests.md](docs/agents/android-tests.md) | Tests | `TestsPage`, `TestWords`, `TestViews` |
 | [android-team.md](docs/agents/android-team.md) | Profile, deployments, versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
 | [android-wiki.md](docs/agents/android-wiki.md) | Wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
+| [android-projects.md](docs/agents/android-projects.md) | Projects | **anything the phone stores** |
 | [android-token-check.md](docs/agents/android-token-check.md) | Token check | `TokenCheck*` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
 | [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form; when in doubt |

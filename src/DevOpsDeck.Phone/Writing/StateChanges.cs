@@ -54,6 +54,9 @@ public sealed class StateChanges
     private readonly Dictionary<int, string> _problems = [];
     private StateMove? _sending;
 
+    // Another one for each time that one is sent: the same change can be made again.
+    private object _write = new();
+
     /// <param name="send">What sends.</param>
     /// <param name="unsure">Where it is stored that one may have been sent.</param>
     /// <param name="keyOf">Which item that is of.</param>
@@ -78,6 +81,10 @@ public sealed class StateChanges
 
     /// <summary>The state an item is on its way to, or null.</summary>
     public string? GoingTo(int id) => _sending is { } move && move.Id == id ? move.Target.Name : null;
+
+    /// <summary>The change that has not ended, or null.</summary>
+    internal OnItsWay? OnItsWay => _sending is not { } move ? null
+        : new(_write, $"{move.Id} is being changed to {move.Target.Name}.", $"{move.Id} may have been changed to {move.Target.Name}: the app did not hear from Azure DevOps.");
 
     /// <summary>What to say on an item's page of the last change, when it did not happen or nobody knows; else null.</summary>
     public string? WordsOf(int id) => GoingTo(id) is not null ? null
@@ -268,7 +275,7 @@ public sealed class StateChanges
     private async Task SendAsync(StateMove move)
     {
         // At once: a second tap finds it here.
-        _sending = move;
+        (_sending, _write) = (move, new object());
         Asking = null;
         _problems.Remove(move.Id);
         _mayCome.Remove(move.Id);
