@@ -12,6 +12,7 @@ using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Shell.SidePane;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Support;
+using SettingsViewModel = DevOpsDeck.App.Features.Settings.SettingsViewModel;
 
 namespace DevOpsDeck.App.UiTests.Shell;
 
@@ -21,6 +22,8 @@ public class ProjectRowWindowTests
     private static readonly string[] _toFullPage = ["view:all", "select-pull-request:4821", "open-file:/src/Export/RetryBudget.cs", "full-page-diff"];
 
     private static readonly string[] _pages = ["home", "sprints", "releases", "deployments", "mergequeue", "pipelines", "pullrequests", "wiki"];
+
+    private static readonly string[] _profileViews = ["profile:back", "profile:edit:environments", "profile:edit:deployments", "profile:json"];
 
     // Their row begins with "All".
     private static readonly string[] _pagesOfAll = ["home", "pipelines", "pullrequests"];
@@ -90,6 +93,82 @@ public class ProjectRowWindowTests
         });
 
         await Assert.That(found).IsEmpty();
+    }
+
+    [Test]
+    public async Task Team_profile_has_its_own_row_over_the_summary_the_forms_and_the_JSON()
+    {
+        var found = await HeadlessApp.RunAsync(async () =>
+        {
+            var found = new List<string>();
+            using var app = new CopiedProjects(3);
+            var (shell, window) = ShellWindow.Create(app.Test);
+            shell.Start("settings");
+            window.Show();
+            try
+            {
+                await Layouts.SettleAsync(window);
+                if (Row(window) is { Bounds.Height: > 0 } && IsShown(Row(window)!))
+                {
+                    found.Add("a row on General");
+                }
+
+                shell.StartAction("tab:profile");
+                await Layouts.SettleAsync(window);
+                Pills(Row(window)!)[0].Focus();
+                foreach (var view in _profileViews)
+                {
+                    shell.StartAction(view);
+                    foreach (var width in new[] { 1440d, 900 })
+                    {
+                        Layouts.ToWidth(window, width);
+                        await Layouts.SettleAsync(window);
+                        if (Row(window) is not { } row || !IsShown(row) || Pills(row).Count != 3)
+                        {
+                            found.Add($"{view} at {width}: no row of three");
+                            continue;
+                        }
+
+                        var within = Boxes.Of(row, window);
+                        found.AddRange(Pills(row).Where(p => !within.Contains(Boxes.Of(p, window))).Select(p => $"{view} at {width}: {AutomationProperties.GetName(p)} is cut off"));
+                    }
+                }
+
+                // The keys work as on the pages, also when the button pressed last went away with the focus; the pages keep their project.
+                var back = window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Command == ((SettingsViewModel)shell.CurrentPage!).Profile.BackCommand);
+                back.Focus();
+                back.Command!.Execute(null);
+                await Layouts.SettleAsync(window);
+                Keys.Press(window, Key.D3, RawInputModifiers.Alt);
+                await Layouts.SettleAsync(window);
+                Expect(found, "Alt+3", shell, "settings", "Copy 2");
+                if (app.Test.Services.Shown.Connection?.Project != "Sample Project")
+                {
+                    found.Add("the pages show another project");
+                }
+
+                shell.StartAction("profile:remove:versioning");
+                await Layouts.SettleAsync(window);
+                if (Pills(Row(window)!).Count(p => p.IsEffectivelyEnabled) != 1)
+                {
+                    found.Add("with changes that are not applied the others can be chosen");
+                }
+
+                Keys.Press(window, Key.D4, RawInputModifiers.Alt);
+                await Layouts.SettleAsync(window);
+                Expect(found, "Alt+4 with changes", shell, "settings", "Copy 2");
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            return found;
+        });
+
+        await Assert.That(found).IsEmpty();
+
+        static bool IsShown(Control row) => row.IsEffectivelyVisible && row.Bounds.Height > 0;
     }
 
     [Test]

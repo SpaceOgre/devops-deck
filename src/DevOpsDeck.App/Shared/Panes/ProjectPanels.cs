@@ -259,7 +259,7 @@ public sealed class ProjectPanels<TPanel> : ObservableObject, IDisposable
         SelectionChanged?.Invoke(this, e);
     }
 
-    private void OnProjectsChanged(object? sender, ActiveConnection? removed) => Follow();
+    private void OnProjectsChanged(object? sender, ProjectsChange change) => Follow();
 
     // What Azure DevOps refuses may have changed.
     private void OnSettingsChanged(object? sender, AppSettings settings) => Follow();

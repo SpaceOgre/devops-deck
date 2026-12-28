@@ -466,7 +466,8 @@ public sealed class NotificationService : IDisposable
     }
 
     // A project was added, or shows more: its first check of each kind is silent. Or removed, or shows less: its feeds stop.
-    private void OnProjectsChanged(object? sender, ActiveConnection? removed)
+    // One with another profile gets new feeds, which remember what was notified.
+    private void OnProjectsChanged(object? sender, ProjectsChange change)
     {
         Reconcile();
         StatusChanged?.Invoke(this, EventArgs.Empty);

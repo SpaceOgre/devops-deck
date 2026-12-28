@@ -60,16 +60,18 @@ internal sealed class ProjectPages
             yield break;
         }
 
-        var isOfOne = page.Projects is not null;
+        // The row's last choices are the projects, "All" before them where the page has it. My work marks none.
+        var row = page.Projects;
+        var projects = Services.Connection.Projects;
         var isOfAll = Shown is { } definition && _open.IsOfAll(definition);
-        if (!isOfOne || Shown?.CreateForAll is not null)
+        if (row is null || Shown?.CreateForAll is not null)
         {
             yield return Command("all projects", 1) with { Detail = isOfAll ? "shown now" : null };
         }
 
-        foreach (var (i, project) in Services.Connection.Projects.Index())
+        foreach (var (i, project) in projects.Index())
         {
-            var shown = isOfOne && !isOfAll && ReferenceEquals(project, Services.Shown.Connection);
+            var shown = row?.Choices.ElementAtOrDefault(row.Choices.Count - projects.Count + i)?.IsSelected == true;
             yield return Command(project.Project, i + ProjectSwitch.FirstProject) with { Detail = shown ? "shown now" : null };
         }
 

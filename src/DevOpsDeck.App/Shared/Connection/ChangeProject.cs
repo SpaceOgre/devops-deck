@@ -115,7 +115,7 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
     public SearchPickerItems<ConnectOption> Teams { get; } = new(o => o.Name);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAnotherProject), nameof(AsksAboutProfile))]
+    [NotifyPropertyChangedFor(nameof(IsAnotherProject), nameof(AsksAboutProfile), nameof(LostChangesNote))]
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
     public partial ConnectOption? SelectedProject { get; set; }
 
@@ -167,8 +167,16 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
     public string ProfileNote => KeepsProfile
         ? "Its pipelines, repositories and environments stay as they are. Change them in Settings › Team profile."
         : $"{WordText.Capital(_profile.InWords ?? "the team profile")} is removed from this computer"
-            + (_profile.HasUnapplied ? ", and so are your changes to it that are not applied" : string.Empty)
+            + (_connection.Projects.Count == 1 && _profile.HasUnappliedOf(_current.Key) ? ", and so are your changes to it that are not applied" : string.Empty)
             + ". There is no Undo.";
+
+    /// <summary>
+    /// With several projects, changes in Settings › Team profile that are not applied stay with their project, so they go when the
+    /// first is changed to one that is not beside it. Null when nothing is lost.
+    /// </summary>
+    public string? LostChangesNote => IsAnotherProject && _connection.Projects.Count > 1 && _connection.Listed(SelectedProject!.Id) is null && _profile.HasUnappliedOf(_current.Key)
+        ? $"{WordText.Capital(_profile.UnappliedInWords!)} are dropped. Apply them first to keep them."
+        : null;
 
     internal Task<bool> Completed => _completed.Task;
 

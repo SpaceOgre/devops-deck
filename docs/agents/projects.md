@@ -27,20 +27,20 @@ now, null once the app no longer works with it.
 - **`AddProject`** saves the project and puts it on the session there is. It sends nothing. **`RemoveProjectAsync`** takes it
   out of the settings with its hidden runs, ends its connection, stops its sources (`SyncEngine.StopProjectAsync`) and then
   deletes its lists and what was notified (`ISnapshotStore.DeleteProjectAsync`); `ProjectKey.Owns` says which are its. Both
-  raise `ProjectsChanged` and never `Changed`, which drops every page and tab. The other projects' connections stay the same
+  raise `ProjectsChanged`, which says what happened to which project (`ProjectsChange`), and never `Changed`, which drops every page and tab. The other projects' connections stay the same
   objects. The first project is not removed this way.
 - **A deletion ends the connections first** (Disconnect, Clear stored lists, a removal, another organisation): every one the
   project had since the last deletion, as they share one `StoredLifetime`. One replaced by a token, a team, a profile or
   another project may still be reading, perhaps for the person before. What is read outside a sync
   source gives `Ended` to the store with what it writes (`DailyList`, `WorkItemStatesCache`): a write is before the deletion or not at all, and who asked still gets the answer.
-- **What is open of a removed project closes** (`RemovedProjects`, on `ProjectsChanged`): its tabs, also in the main area, its rows
+- **What is open of a removed project closes** (`ChangedProjects`, on `ProjectsChanged`): its tabs, also in the main area, its rows
   in the palette's Recent, and an open palette. It would go on reading, and store again what was deleted. A dialog on it
   closes; a comment typed in its text field is saved as a draft where a draft can hold it, else the dialog stays to copy from
   and sends nothing (`RemovedProject`). **A dialog with a form closes with what was filled in**, unasked: Run new's branch and
   values, and a work item's fields being edited.
 - **What the removal of one project leaves**: its comment drafts and viewed marks, which Disconnect does delete; and what the
   token was seen to do, and the choices kept for the project in the settings, as Disconnect does. Disconnect removes every project.
-- **A new session takes every project along**: a profile applied and Clear stored lists make all connections again on one
+- **A new session takes every project along**: the first project's profile applied and Clear stored lists make all connections again on one
   session, because the transport tells only the last session about people. A new token or team does it on a new transport.
 - **Saved** as `SavedConnection.MoreProjects` (`SavedProject`: project, team, `Follow`, profile) beside the first project's
   fields, which are as before; with one project it is not written. A version from before it reads the file and works with
@@ -48,11 +48,11 @@ now, null once the app no longer works with it.
   stored lists stay until Disconnect or Clear stored lists. No project has a token of its own.
 - **Reading them forgives**: an entry this version cannot read costs that entry only, and an unknown `Follow` reads as
   `Everything` (`MoreProjectsConverter`). A file that cannot be read is replaced by the defaults, connection and all.
-- **Connecting to one of the others** (Change project, a profile file, Connect) changes places: it becomes the first with its
+- **Connecting to one of the others** (Change project, Connect) changes places: it becomes the first with its
   own profile, unless one was given (also one without sections), and the one before is listed in its place with its own. Undo
   puts both back. Open: Connect without a saved token says of a listed project too that the first one's profile is removed.
 - **How much of one is shown** (`Follow`: everything, or only what needs me) is changed by `SetFollow`: the connection stays the
-  same object, `ProjectsChanged` is raised without a removed project, and who reads `ActiveConnection.Follow` reads it again.
+  same object, `ProjectsChange.FollowChanged` is raised, and who reads `ActiveConnection.Follow` reads it again.
 - **Refused access** is known per project (`AccessKeeper`): the first one's in `AppSettings.Access`, the others' in
   `MoreAccess`. `AccessSettings.Of` with a project's key gives that project's, and a removal takes it along.
 
@@ -62,7 +62,7 @@ now, null once the app no longer works with it.
 - **A page of one project at a time** is made with `FeatureContext.RequireConnection()`, the [project shown](#the-project-a-page-shows),
   and keeps it for good: another project is another view model. Nothing that is sent asks which project is shown: it may
   have changed since the dialog opened.
-- **`ConnectionService.Primary`** is for the app itself: Settings. Code that has a row
+- **`ConnectionService.Primary`** is for the app itself: Settings › Connection. Team profile has [a project of its own](#each-projects-own-profile). Code that has a row
   and asks `Primary`, or `ShownProject`, would act on another project once there are two.
 - **A dialog that asks for the connection as it is now** asks `ConnectionService.Now` with its own. It sends only while that
   has the transport (and for a deploy the profile) it was opened with, so a project added meanwhile stops nothing, and a
@@ -70,14 +70,36 @@ now, null once the app no longer works with it.
 - A project's profile and its id stay on one object and are not passed apart, so a deploy cannot offer another project's
   targets.
 
+## Each project's own profile
+
+A profile is applied to the project it was written for, never to another. `ProfileEditorProjectsTests` has every case, over the settings file.
+
+- **Settings › Team profile holds one project** (`EditedProject`), by its id: the draft, its pick lists, Apply, Import, Export and
+  every text ask it, and none asks `Primary`. It starts with the project the other pages show and follows them until one is
+  chosen in its own row or it has a draft; what is chosen there leaves the pages alone. With changes that are not applied the
+  row's other projects are greyed. The view takes the focus when a pressed button goes away with it, so Alt and a number go on working.
+- **`ConnectionService.ApplyProfile(project, …)`**: the first project's as with one project (`Changed`). Another's changes its own
+  entry of `MoreProjects` and nothing else in the file, makes only its connection again on the same session, and raises
+  `ProjectsChange.Replaced`. Who holds something per project swaps that project's: its kept pages and side tabs close
+  (`ChangedProjects`), a page of all projects and My work make its panel again in its place, its notification leases are taken again.
+- **Apply changes nothing and says so** when the profile kept is no longer the one the draft began with (an import meanwhile);
+  Discard then shows the new one. A project that is gone takes its draft along.
+- **A draft stays with its project** when projects are added, removed, renamed, made the first or connected again. Only where there is
+  one project before and after does it go along to another, kept profile, as it always did.
+- **A file** (`ConnectionSwitcher.ImportAsync`) for the project shown, or naming none, goes to it. For another connected project it
+  asks, naming both, applies it there and shows it. For one that is not here nothing changes, and the notice says where to
+  add it. Connect's own import shows no project, so it always asks. No import changes which project is first or a project's team, and the notice names the
+  file's other team. With one project it is `ApplyAsync`, as before.
+- **What asks before a profile is lost** (`KeptProfile`) names the project whose changes are not applied, and Disconnect every project with a profile.
+
 ## The project a page shows
 
-Every page but My work and Settings shows one project at a time (`PageDefinition.IsOfOneProject`), and two of them [all](#a-page-over-all-projects) too:
+Every page but My work and Settings (whose Team profile has [its own](#each-projects-own-profile)) shows one project at a time (`PageDefinition.IsOfOneProject`), and two of them [all](#a-page-over-all-projects) too:
 
 - **A new one** sets that, takes `RequireConnection()`, gives its `Projects` and has a `ProjectRow` under its toolbar.
 - **The row** is My work's (`ProjectRow`, a `CountPill` each), bound to the window's one `ProjectSwitch`,
   without All on a page that has none, so Alt+2 is the first project on every page. Alt+1 changes nothing there and the footer says which keys choose. The
-  palette has "Show Billing Engine" for each, and `--action only-project:1|2|3|4`, or an id, works on every page with the row. With
+  palette has "Show Billing Engine" for each, and `--action only-project:1|2|3|4`, or an id, works on every page with the row, also Team profile. With
   one project there is no row, key or command, and nothing is saved. The keys go to the new list's selected row from any pane, also
   the side pane; over an item in the main area or under a full-page diff they do nothing and say why. The footer names them once, first to give way.
 - **Which one** is `AppServices.Shown` (`ShownProject`), one for all these pages, saved as `shownProject` by its own id while there
@@ -215,7 +237,6 @@ project's rules. The notice then says where it is and offers **Add this project*
   still sent when the project is removed meanwhile.
 - **What an action opens afterwards** (the run it started) names its project by `ActiveConnection.ProjectId`, never by
   `ItemProject`: another project may have become the first since. Opening accepts the first project's id too.
-- **Still for the first project only**: the profile editor in Settings, whose commands name it.
 
 ## The load of several projects
 

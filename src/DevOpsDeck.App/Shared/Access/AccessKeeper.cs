@@ -301,9 +301,9 @@ public sealed partial class AccessKeeper : ObservableObject
     }
 
     // What a removed project's lists said must not leave a block of it out when it is added again.
-    private void OnProjectsChanged(object? sender, ActiveConnection? removed)
+    private void OnProjectsChanged(object? sender, ProjectsChange change)
     {
-        if (removed is not null)
+        if (change is ProjectsChange.Removed { Project: var removed })
         {
             _refusals.Remove(removed.Key);
             _waiting.RemoveWhere(w => w.Project == removed.Key);

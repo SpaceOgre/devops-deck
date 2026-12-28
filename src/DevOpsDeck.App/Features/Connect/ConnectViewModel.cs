@@ -300,7 +300,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
     {
         get
         {
-            var unapplied = Kept.HasUnapplied ? "your changes to the team profile that are not applied, " : string.Empty;
+            var unapplied = Kept.UnappliedInWords is { } changes ? $"{changes}, " : string.Empty;
             if (_current is { } current)
             {
                 return $"{current.Organization.Name} is then removed from this computer: its token, {Profile(", ")}{unapplied}the stored lists, which pipeline runs you hid and which wiki you chose.";
@@ -331,12 +331,12 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
 
             return gone.Count == 0 ? null : string.Join(' ', gone);
 
-            string Profile(string after) => Kept.InWords is { } profile ? profile + after : string.Empty;
+            string Profile(string after) => Kept.AllInWords is { } profile ? profile + after : string.Empty;
         }
     }
 
     /// <summary>Whether a team profile is removed, which can be exported first.</summary>
-    public bool OffersExport => LosesProfile && Kept.Exists;
+    public bool OffersExport => LosesProfile && Kept.AllInWords is not null;
 
     private bool LosesProfile => HasConnection || (_withoutToken is not null && Organization is not null && (!IsAgain || LosesOwnProfile));
 
@@ -352,7 +352,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
     public string SaveLabel => HasConnection ? $"Switch to {Organization?.Name}" : "Open DevOpsDeck";
 
     [RelayCommand]
-    private Task<bool> ExportProfileAsync() => Kept.ExportAsync();
+    private Task<bool> ExportProfileAsync() => !HasConnection && LosesOwnProfile ? Kept.ExportAsync() : Kept.ExportAllAsync();
 
     // The one wanted by a profile file or a connection before, else the only one there is: never just the first of many.
     private void PickProject(IReadOnlyList<ConnectOption> projects)
