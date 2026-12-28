@@ -56,12 +56,7 @@ internal sealed class AnswerSheets
     // The page says why too; this is over whatever is on the screen by now.
     private void Ended(PhoneSession session, AnswerQuestion question, SendResult result)
     {
-        if (_app.Session != session)
-        {
-            return;
-        }
-
-        if (_app.IsDisconnecting)
+        if (_app.Session == session && _app.IsDisconnecting)
         {
             // It waited for this. What became of it is said where it connects again.
             var answer = question.Approves ? "approval" : "rejection";
@@ -74,7 +69,7 @@ internal sealed class AnswerSheets
             return;
         }
 
-        var isOnTop = _app.Navigation.Top is ApprovalScreen { Id: var id } && id == question.Page.Id;
+        var isOnTop = _app.Session == session && _app.Navigation.Top is ApprovalScreen { Id: var id } && id == question.Page.Id;
         var stage = question.Approval.StageOf;
         var words = result.Outcome switch
         {
@@ -85,6 +80,12 @@ internal sealed class AnswerSheets
             SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.TokenRefused =>
                 isOnTop ? null : $"{stage} was not answered. {result.Text}",
         };
+        if (_app.Session != session)
+        {
+            _app.Projects.Heard(session, result.Outcome, words ?? string.Empty);
+            return;
+        }
+
         if (words is not null)
         {
             _app.Say(words, result.Outcome == SendOutcome.MayHaveBeenSent ? () => session.Answers.Said(question.Page.Id) : null);

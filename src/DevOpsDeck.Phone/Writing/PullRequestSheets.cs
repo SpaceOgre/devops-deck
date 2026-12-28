@@ -77,6 +77,10 @@ internal sealed class PullRequestSheets<TQuestion, TChange>
         {
             _app.Navigation.Push(new StoppedWriteSheet(stop));
         }
+        else if (_app.Projects.IsOfOther(session))
+        {
+            _app.Projects.Heard(session, SendOutcome.NotSent, $"{_of(session).NotSentWordsOf(change, stop.Id)} {stop.Text}");
+        }
         else if (_app.Session is not null)
         {
             _app.Say($"{_of(session).NotSentWordsOf(change, stop.Id)} {stop.Text}");
@@ -105,9 +109,10 @@ internal sealed class PullRequestSheets<TQuestion, TChange>
             return;
         }
 
-        if (current != session)
+        var isOfOther = _app.Projects.IsOfOther(session);
+        if (current != session && !isOfOther)
         {
-            // Another token or project was chosen meanwhile, and that session may have taken it for one without an answer.
+            // Another token was chosen meanwhile, and that session may have taken it for one without an answer.
             if (result.Outcome == SendOutcome.MayHaveBeenSent)
             {
                 _of(current).TakeLate(write, id, question.Change);
@@ -129,12 +134,19 @@ internal sealed class PullRequestSheets<TQuestion, TChange>
             SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.TokenRefused =>
                 isOnTop ? null : $"{write.NotSentWordsOf(question.Change, id)} {result.Text}",
         };
+        if (isOfOther)
+        {
+            // Never told to the session of now: the same number is another pull request there.
+            _app.Projects.Heard(session, result.Outcome, words ?? string.Empty);
+            return;
+        }
+
         if (words is not null)
         {
             _app.Say(words, result.Outcome != SendOutcome.MayHaveBeenSent ? null : () =>
             {
                 write.Said(id);
-                if (_app.Session is { } now)
+                if (_app.Session is { } now && !_app.Projects.IsOfOther(session))
                 {
                     _of(now).Said(id);
                 }

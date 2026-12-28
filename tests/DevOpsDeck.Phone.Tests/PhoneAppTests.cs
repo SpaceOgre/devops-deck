@@ -270,18 +270,20 @@ public sealed class PhoneAppTests
     }
 
     [Test]
-    public async Task Another_project_needs_no_new_token_and_forgets_the_lists_of_the_one_before()
+    public async Task Another_project_needs_no_new_token_and_comes_beside_the_one_there_is()
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
         await phone.App.Session!.Lists.RefreshAsync(Place.PullRequests, pulled: false);
-        phone.App.ChooseProject();
+        phone.App.Projects.Add();
         var flow = phone.App.Connecting!;
         await WaitAsync(() => !flow.IsChecking);
-        await flow.ChooseAsync(flow.Report!.Projects.First(p => p != flow.Report.Project));
+        await Assert.That(flow.Offered.Select(p => p.Id)).DoesNotContain(phone.Invented.Connection.ProjectId);
+        await flow.ChooseAsync(flow.Offered[0]);
         await flow.FinishAsync();
         await Assert.That(phone.App.Session!.Saved.Project).IsNotEqualTo(phone.Invented.Connection.Project);
         await Assert.That(phone.App.Session.Lists.Created.Value).IsNull();
+        await Assert.That(phone.App.Projects.All.Select(p => p.IsShown)).IsEquivalentTo([false, true]);
     }
 
     [Test]
@@ -372,7 +374,7 @@ public sealed class PhoneAppTests
         await Assert.That(next.Connecting!.Reason!).StartsWith("The app could not read its settings");
         next.Set(s => s with { Theme = ThemeChoice.Dark });
         await Assert.That(phone.HasToken).IsTrue();
-        await Assert.That(Directory.GetFiles(Path.Combine(phone.Folder, "lists"))).IsNotEmpty();
+        await Assert.That(Directory.GetFiles(Path.Combine(phone.Folder, "lists"), "*", SearchOption.AllDirectories)).IsNotEmpty();
         await Assert.That(await File.ReadAllBytesAsync(file)).IsEquivalentTo(good[..^5]);
 
         await File.WriteAllBytesAsync(file, good);
@@ -416,7 +418,7 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
-        phone.App.Set(s => s with { ChangePullRequests = true, RememberLists = false, Theme = ThemeChoice.Dark });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }) with { RememberLists = false, Theme = ThemeChoice.Dark });
         var file = Path.Combine(phone.Folder, "settings.json");
         var text = await File.ReadAllTextAsync(file);
         await Assert.That(text).Contains("\"ChangePullRequests\"");
@@ -424,7 +426,8 @@ public sealed class PhoneAppTests
         var before = phone.App.Settings;
         var next = phone.Again();
         await next.StartAsync();
-        await Assert.That(next.Settings).IsEqualTo(before with { ChangePullRequests = false });
+        await Assert.That((next.Settings.Theme, next.Settings.RememberLists)).IsEqualTo((ThemeChoice.Dark, false));
+        await Assert.That(next.Settings.Shown).IsEqualTo(before.Shown! with { ChangePullRequests = false });
     }
 
     /// <summary>Connecting after that is for another person perhaps: the lists of before do not stay.</summary>
@@ -533,7 +536,7 @@ public sealed class PhoneAppTests
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
         await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
-        await Assert.That(Directory.GetFiles(Path.Combine(phone.Folder, "lists"))).IsNotEmpty();
+        await Assert.That(Directory.GetFiles(Path.Combine(phone.Folder, "lists"), "*", SearchOption.AllDirectories)).IsNotEmpty();
         phone.App.Set(s => s with { RememberLists = false });
         await Assert.That(Directory.Exists(Path.Combine(phone.Folder, "lists"))).IsFalse();
         await phone.App.Session.Lists.RefreshAsync(Place.MyWork, pulled: true);

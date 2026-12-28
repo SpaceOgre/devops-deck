@@ -5,18 +5,18 @@ What a team profile adds to the phone app: two more tabs in Pipelines, and a pag
 
 ## The team profile
 
-A file exported on the computer (Settings › Team profile there), chosen under Settings on the phone. `TeamProfile` and
-`PhoneApp.ChooseProfile` have the rules, `MainActivity` the picker.
+A file exported on the computer (Settings › Team profile there), chosen on the page of its [project](android-projects.md) in Settings. `TeamProfile` and
+`TeamProfiles` have the rules, `MainActivity` the picker.
 
 - **Android's own list of files** opens (`ACTION_OPEN_DOCUMENT`): it gives the app that one file, and no permission is
   needed. The file is read once, off the UI thread, and never more than 512 KB of it. It is sent nowhere and is in no log.
 - **The desktop's reader and checks** (`ProfileReader`) say what is wrong, with the line. A profile for another
-  organisation, project or team is refused, and so is a file with the phone's token in it. A refused file changes nothing.
+  organisation, project or team is refused (one for [another of the phone's projects](android-projects.md#adding-changing-and-removing) is offered to that), and so is a file with the phone's token in it. A refused file changes nothing.
 - **A file chosen while the app is locked** waits until it is open: the picker is another app, so the app may ask when it
   is back.
-- **Kept** in the app's private files as `team-profile.json`, with the file's name and the date. It holds no secret, so it is not encrypted.
+- **Kept** in the app's private files, one for each project by its id (`profiles/`), with the file's name and the date. It holds no secret, so it is not encrypted.
   "Remove the profile", Disconnect, and a start without a connection delete it.
-- After "Change" to another project or team it is kept and not used, and Settings says why.
+- After "Change" to another team it is kept and not used, and Settings says why.
 - **What was stored before the profile was chosen** was read for another one, and is not shown (`TeamPages.ShowStoredAsync`).
 - **The two tabs alone use it.** They have an `ActiveConnection` of their own (`PhoneSession.Use`), so every other screen
   reads and says the same with a profile as without one (`TeamPagesTests`): sprints have no phase, a work item no environments.
@@ -77,6 +77,6 @@ request build has every deploy stage pending, and would be "queued" for producti
 ## Trying it
 
 A fixture build has no profile at its start. Push `fixtures/default/team.profile.json` to the emulator's Download folder and
-choose it in Settings. `-p:PhoneFixtureFolder=<folder>` makes a fixture build of another set, which has to be complete in
-itself: the tests follow a manifest's `basedOn`, the build does not. `fixtures/runs-on-their-way` has the unfinished runs that
+choose it in Settings. `-p:PhoneFixtureFolder=<folder>` makes a fixture build of another set: `fixtures/two-projects` when left out. A set
+may name `fixtures/default` and `fixtures/other-team` (`basedOn`, more projects), which are in the build beside it. `fixtures/runs-on-their-way` has the unfinished runs that
 the default set lacks ([its runs](running-and-screenshots.md#another-teams-fixtures)).

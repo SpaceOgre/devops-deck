@@ -15,7 +15,7 @@ using DevOpsDeck.Phone.Fixtures;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>Links from other apps, the connection, how the app is protected, the theme, what the phone keeps, and leaving.</summary>
+/// <summary>The projects, the token, links from other apps, how the app is protected, the theme, what the phone keeps, and leaving.</summary>
 internal sealed class SettingsView : ScreenView
 {
     private static readonly (ThemeChoice Theme, string Name)[] _themes =
@@ -59,22 +59,25 @@ internal sealed class SettingsView : ScreenView
     {
         var settings = _app.Settings;
         var links = LinkState.Now();
+        var changes = settings.Shown?.ChangePullRequests == true;
+        var here = _app.Projects.HasSeveral ? $"What you can do in {_session.Saved.Project}" : "What you can do from here";
+        var token = _session.Saved.UserName is { } person ? $"as {person}. {_app.Checking.Row}" : _app.Checking.Row;
         List<Control> rows =
         [
-            Part("links heading", [], () => Ui.Section("Links")),
-            Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
-            Part("connection heading", [], () => Ui.Section("Connection")),
-            Part("connection", [], Connection),
-            Part("check", [_app.Checking.Row], () => Ui.Setting(
-                "Check the token", _app.Checking.Row, Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), $"Check the token, {_app.Checking.Row}", () => _ = _app.CheckTokenAsync())),
+            Part("projects heading", [], () => Ui.Section("Projects")),
+            .. _app.Projects.All.Select(p => Part($"project {p.Id}", [p], () => Project(p))),
+            .. _app.Profiles.Waiting is { } waiting ? [Part("waiting profile", [waiting], () => Waiting(waiting))] : Array.Empty<Control>(),
+            Part("add", [_app.Projects.CanAdd], () => ProjectSign.Add(_app)),
+            Part("token heading", [], () => Ui.Section(_session.OrganisationName)),
+            Part("check", [token], () => Ui.Setting("The token", token, Ui.Text("Check", colour: "Text.Accent"), $"The token, {token}. Check it", () => _ = _app.CheckTokenAsync())),
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
             Part("writing", [], () => Ui.Setting(
                 "To comment, change a status or text, or approve", $"optional: {WriteScopes.WorkItems}, for comments on pull requests {WriteScopes.Threads}, and to approve or reject deployments {WriteScopes.Approvals} on the token. {WriteScopes.NotSeen}", null, "To comment, change a status or text, or approve", null)),
-            Part("do heading", [], () => Ui.Section("What you can do from here")),
-            Part("vote", [settings.ChangePullRequests], () => Voting(settings.ChangePullRequests)),
-            Part("profile heading", [], () => Ui.Section("Team profile")),
-            Part("profile", [_app.Profile, _app.ProfileRefusal], Profile),
-            Part("app heading", [], () => Ui.Section("This app")),
+            Part("do heading", [here], () => Ui.Section(here)),
+            Part("vote", [changes], () => Voting(changes)),
+            Part("links heading", [], () => Ui.Section("Links")),
+            Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
+            Part("app heading", [], () => Ui.Section("This phone")),
             Part("fingerprint", [settings.AskFingerprint], () => Protection.Fingerprint(_shell, _app)),
             Part("explained", [], () => new LockExplained(_shell, _app)),
             Part("hide", [settings.HideContent], () => Ui.Switch(
@@ -107,55 +110,25 @@ internal sealed class SettingsView : ScreenView
             $"About {AboutWords.Name}, {version}", () => _shell.Navigation.Push(new AboutScreen()));
     }
 
-    private Control Connection()
-    {
-        var saved = _session.Saved;
-        return Ui.Setting(
-            $"{saved.Project}, {saved.Team}",
-            saved.UserName is { } person ? $"{_session.OrganisationName}, as {person}" : _session.OrganisationName,
-            Ui.Text("Change", colour: "Text.Accent"),
-            "Change the project and team",
-            _app.ChooseProject);
-    }
-
     private StackPanel Voting(bool isOn)
     {
         var block = new StackPanel();
-        block.Children.Add(Ui.Switch(WriteScopes.ChangePullRequests, WriteScopes.ChangePullRequestsUnder, isOn, () => _app.Set(s => s with { ChangePullRequests = !s.ChangePullRequests })));
+        block.Children.Add(Ui.Switch(WriteScopes.ChangePullRequests, WriteScopes.ChangePullRequestsUnder, isOn, () => _app.Set(s => s.WithShown(p => p with { ChangePullRequests = !p.ChangePullRequests }))));
         block.Children.Add(isOn
             ? RunRows.Box($"Needs {WriteScopes.Code} on the token", [Ui.Small(WriteScopes.CodeWarning, "Text.Secondary")], StatusKind.Waiting)
             : Line("Off, nothing of this shows, and the token does not need it."));
         return block;
     }
 
-    // A file exported on the computer, read once: Android's own list of files opens, and nothing is sent.
-    private StackPanel Profile()
+    private Control Project(ProjectRow project) => ProjectSign.Row(
+        project, [project.Team, project.Profile], Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"),
+        $"{project.Name}, {project.Team}, {project.Profile}{(project.IsShown ? ", shown" : null)}", () => _shell.Navigation.Push(new ProjectScreen(project.Id)));
+
+    // Of a version with one project, which showed it as not used.
+    private Control Waiting(WaitingProfile profile)
     {
-        var block = new StackPanel();
-        if (_app.ProfileRefusal is { } refusal)
-        {
-            var banner = Ui.Banner(refusal, "Failed");
-            AutomationProperties.SetLiveSetting(banner, AutomationLiveSetting.Polite);
-            block.Children.Add(banner);
-        }
-
-        if (_app.Profile is not { } profile)
-        {
-            block.Children.Add(Ui.Setting("No profile", TeamProfile.Offer, Ui.Text("Choose", colour: "Text.Accent"), "Choose a team profile", Choose));
-            return block;
-        }
-
-        if (profile.Problem is { } problem)
-        {
-            block.Children.Add(Ui.Banner($"{problem} It is not used.", "Waiting"));
-        }
-
-        var under = string.Join('\n', new[] { profile.Has, profile.From(_session.Time) }.OfType<string>());
-        block.Children.Add(Ui.Setting(profile.Name, under, Ui.Text("Replace", colour: "Text.Accent"), $"{profile.Name}, {under}. Replace the team profile", Choose));
-        block.Children.Add(Ui.Setting("Remove the profile", "from this phone only", null, "Remove the team profile", _app.RemoveProfile));
-        return block;
-
-        static void Choose() => MainActivity.Current?.ChooseProfile();
+        var under = $"a team profile for {profile.Project}, which is not on this phone. It is used when you add that project";
+        return Ui.Setting(profile.Name, under, Ui.Text("Remove", colour: "Text.Accent"), $"{profile.Name}, {under}. Remove the profile", _app.Profiles.RemoveWaiting);
     }
 
     private Control ThemeRow(ThemeChoice chosen) => Ui.Setting(

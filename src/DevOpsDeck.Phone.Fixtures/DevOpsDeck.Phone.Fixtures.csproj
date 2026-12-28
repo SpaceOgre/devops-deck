@@ -12,6 +12,7 @@
     <Compile Include="..\DevOpsDeck.App\Shell\Fixtures\FixtureHandler.cs" Link="Desktop\FixtureHandler.cs" />
     <Compile Include="..\DevOpsDeck.App\Shell\Fixtures\FixtureWiki.cs" Link="Desktop\FixtureWiki.cs" />
     <Compile Include="..\DevOpsDeck.App\Shell\Fixtures\FixtureManifest.cs" Link="Desktop\FixtureManifest.cs" />
+    <Compile Include="..\DevOpsDeck.App\Shell\Fixtures\FixtureProjects.cs" Link="Desktop\FixtureProjects.cs" />
     <Compile Include="..\DevOpsDeck.App\Shell\Fixtures\FixtureClock.cs" Link="Desktop\FixtureClock.cs" />
   </ItemGroup>
   <ItemGroup>

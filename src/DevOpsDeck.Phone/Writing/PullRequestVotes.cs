@@ -81,7 +81,7 @@ public sealed class PullRequestVotes : PullRequestWrite<VoteQuestion, PullReques
 
     internal override string RefusedWords(PullRequestVote change, int id) => $"Azure DevOps refused your vote on !{id}: the token may not vote, or you may not.";
 
-    private protected override string SendingWords(PullRequestVote change) => "Your vote is being sent";
+    private protected override string SendingWords(PullRequestVote change, int? id = null) => $"Your vote{(id is null ? null : $" on !{id}")} is being sent";
 
     private protected override string NotThereWords(PullRequestSnapshot pr, PullRequestVote change) => "It was read again, and your last vote is not there. It may yet arrive.";
 

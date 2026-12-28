@@ -1,3 +1,5 @@
+using DevOpsDeck.Phone.Connection;
+
 namespace DevOpsDeck.Phone.Links;
 
 /// <summary>What is done with a link from another app.</summary>
@@ -18,6 +20,7 @@ public sealed class PhoneLinks
     private (Screen Screen, Guid Project, bool StartsApp)? _waiting;
     private string? _words;
     private bool _saidWaits;
+    private bool _isGoing;
     private (Uri Address, long At)? _toBrowser;
     private int _onTheWay;
 
@@ -31,14 +34,14 @@ public sealed class PhoneLinks
     {
         var addresses = isShared ? LinkText.Shared(text) : LinkText.Tapped(text);
         var connection = _app.ConnectedTo;
-        if (addresses.Select(a => LinkScreens.For(a, connection, _app.Profile?.Used?.Versioning)).FirstOrDefault(s => s is not null && _app.Session?.IsRefused(s) != true) is { } screen)
+        if (connection is null && addresses.Any(a => LinkScreens.For(a, null) is not null))
         {
-            if (connection is null)
-            {
-                return Say(_app.CouldNotReadSettings ? LinkWords.NotKnown : LinkWords.NotConnected);
-            }
+            return Say(_app.CouldNotReadSettings ? LinkWords.NotKnown : LinkWords.NotConnected);
+        }
 
-            (_waiting, _words, _saidWaits) = ((screen, connection.ProjectId, !_app.WasOpened), null, false);
+        if (addresses.Select(FirstOf).FirstOrDefault(f => f is not null) is var (screen, project))
+        {
+            (_waiting, _words, _saidWaits) = ((screen, project, !_app.WasOpened), null, false);
             _onTheWay++;
             _app.RaiseChanged();
             return new(OpensApp: true);
@@ -114,14 +117,70 @@ public sealed class PhoneLinks
             return;
         }
 
-        _waiting = null;
         if (session.Saved.ProjectId != link.Project)
         {
-            _words = LinkWords.OtherProject;
+            if (_app.Settings.Find(link.Project) is null)
+            {
+                (_waiting, _words) = (null, LinkWords.OtherProject);
+            }
+            else if (!_isGoing && !_app.Projects.IsSwitching)
+            {
+                _ = GoAsync(session, link.Project);
+            }
+
             return;
         }
 
+        _waiting = null;
         _app.Navigation.Arrive(session.Find(link.Screen) ?? link.Screen, link.StartsApp);
+    }
+
+    // To the project of the link, once nothing is on its way in the one that is shown. It is tried again when that has ended.
+    private async Task GoAsync(PhoneSession session, Guid project)
+    {
+        if (_app.Projects.WaitsFor(session) is { } write)
+        {
+            if (!_saidWaits)
+            {
+                (_words, _saidWaits) = (LinkWords.WaitsFor(write), true);
+            }
+
+            return;
+        }
+
+        _isGoing = true;
+        bool isThere;
+        try
+        {
+            isThere = await _app.Projects.SwitchAsync(project);
+        }
+        finally
+        {
+            _isGoing = false;
+        }
+
+        if (!isThere && _waiting is { } still && still.Project == project && _app.Session == session && _app.Projects.WaitsFor(session) is null)
+        {
+            (_waiting, _words) = (null, _app.Projects.Problem ?? LinkWords.OtherProject);
+            _app.Projects.Forget();
+            _app.RaiseChanged();
+        }
+    }
+
+    // In the project that is shown before any other: an address without a project's name can be of each.
+    private (Screen Screen, Guid Project)? FirstOf(Uri address)
+    {
+        var shown = _app.ConnectedTo;
+        foreach (var project in _app.Settings.Projects.Select(p => p.Connection).Where(p => p != shown).Prepend(shown).OfType<PhoneConnection>())
+        {
+            if (LinkScreens.For(address, project, _app.Profiles.Of(project.ProjectId)?.Used?.Versioning) is { } screen
+                && !(_app.Session is { } session && session.Saved.ProjectId == project.ProjectId && session.IsRefused(screen)))
+            {
+                return (screen, project.ProjectId);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The connection was removed, and what waited for it.</summary>

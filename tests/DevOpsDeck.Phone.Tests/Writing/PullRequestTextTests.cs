@@ -234,11 +234,11 @@ public sealed partial class PullRequestTextTests
         await Assert.That(session.OwnComments.TextsNotInSight(_comment, [])).IsEmpty();
 
         // What was typed shows again when it is on.
-        phone.App.Set(s => s with { ChangePullRequests = true });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         await Assert.That(session.OwnComments.Of(pullRequest) is OwnEdit { IsBegun: true }).IsTrue();
         await Assert.That(session.OwnComments.TextsNotInSight(_comment, [])).HasSingleItem();
         phone.App.Disconnect();
-        phone.App.Set(s => s with { ChangePullRequests = true });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         await SendsNothingAsync(session.Send);
         await Assert.That(wire.Written).IsEmpty();
     }
@@ -252,7 +252,7 @@ public sealed partial class PullRequestTextTests
         var page = await PageAsync(phone, _comment);
         page.Write("Look:");
         await AddAsync(phone, page, _comment);
-        phone.App.Set(s => s with { ChangePullRequests = false });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = false }));
         await Assert.That((page.TakesImages, page.ShowsImages, page.CanSend)).IsEqualTo((false, true, false));
         await Assert.That(page.Waits).EndsWith("cannot be uploaded: Change pull requests is off in Settings. Turn it on, or remove the image.");
         await page.SendAsync();
@@ -497,7 +497,7 @@ public sealed partial class PullRequestTextTests
     {
         var phone = new InventedApp(startsConnected: true, network: wire.Around);
         await phone.App.StartAsync();
-        phone.App.Set(s => s with { ChangePullRequests = isOn });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = isOn }));
         Push(phone, screen);
         return phone;
     }

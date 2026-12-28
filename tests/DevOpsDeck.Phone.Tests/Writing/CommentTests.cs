@@ -443,7 +443,7 @@ public sealed class CommentTests
         phone.App.Left();
         phone.Keys.AreClosed = true;
         var texts = new KeptTexts(Path.Combine(phone.Folder, "comments"), phone.Keys, TimeProvider.System, isOn: true);
-        using var session = PhoneSession.Open(phone.Invented.Connection, InventedAzureDevOps.Token, wire.Around(phone.Invented.Network), phone.App.Lists, TimeProvider.System, texts);
+        using var session = PhoneSession.Open(phone.Invented.Connection, InventedAzureDevOps.Token, wire.Around(phone.Invented.Network), phone.App.Lists.Of(phone.Invented.Connection.ProjectId), TimeProvider.System, texts);
         var page = session.Comment(_onPullRequest);
         await page.OpenAsync();
         page.Write(Text);

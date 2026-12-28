@@ -11,7 +11,7 @@ first, then [core.md](core.md).
 |---|---|---|
 | `src/DevOpsDeck.Core` | Loaders, models and rules shared with the desktop app | yes |
 | `src/DevOpsDeck.Phone` | The app without its screens: the connection, what each screen reads and when, storage, the back stack, errors in words, and the list of every request. No Avalonia, no Android | yes |
-| `src/DevOpsDeck.Phone.Fixtures` | The invented Azure DevOps behind a fixture build and the tests, from `fixtures/default` | yes |
+| `src/DevOpsDeck.Phone.Fixtures` | The invented Azure DevOps behind a fixture build and the tests, from `fixtures/default` or `two-projects` | yes |
 | `src/DevOpsDeck.Android` | Screens (Avalonia, written in C#), and what only Android has | **no**: the desktop app builds and tests without the Android workload |
 | `tests/DevOpsDeck.Phone.Tests` | Tests of `DevOpsDeck.Phone`, and of the Android project's text | yes, in the fast set |
 
@@ -71,7 +71,7 @@ Measured on the fixtures. None in the background.
 
 | Screen | Requests | When |
 |---|---|---|
-| Connecting: Check it | 11: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name, one run, one test run, the wikis. | The button; also "Change" in Settings |
+| Connecting: Check it | 11: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name, one run, one test run, the wikis. | The button; also in Settings |
 | Connecting: another project | 2: its teams, and the ones you are in | Chosen |
 | Settings | None | |
 | My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36. And [what waits and what failed](#what-my-work-has-of-them): 15, then 2 at each refresh | Opened or come back to when what is shown is older than 2 minutes; pulled down |
@@ -240,7 +240,7 @@ them.
   [no pipelines or no test results](#a-token-without-the-scopes-and-a-person-without-access). It cannot see whether a token can
   also write, says so, and names the two [optional permissions](android-writing.md#the-permissions).
 - **Nothing is chosen for the person**: with several projects and none in the link, the project is theirs to choose.
-- **A new token** keeps the settings and the screens that were open. **Another project** uses the stored token. The
+- **A new token** keeps the settings and the screens that were open. [Another project](android-projects.md) comes beside. The
   connection there was stays until the last button, and the token until the new one is stored.
 - Whatever fails in a step is a line on the screen, and its button works again: each step ends in a last catch.
 
@@ -356,7 +356,7 @@ so this is a narrow door.
   with one more part or that is none, over 8,000 characters) is not given to the browser either, since it may be made to
   mislead. The app says that it was not opened.
 - **It waits** in memory (`PhoneLinks.Open`): until the app is in front, behind the lock, and while a token is asked for or a project chosen, which it
-  neither ends nor changes; the app says that it waits. When another project is chosen, it does not open. Without a connection
+  neither ends nor changes; the app says that it waits. One to [another project](android-projects.md#switching) switches. Without a connection
   the app says so and keeps nothing.
 - **Back** goes to what was open (`Navigation.Arrive`). A link that started the app has nothing under it: back leaves to the mail,
   and My work is not made, so not read (`Shell.ShowTop`). Once the person opens the app by its icon, back goes to My work.
@@ -367,7 +367,7 @@ so this is a narrow door.
 - **Settings, Links** says what Android says (`LinkState`, from `DomainVerificationManager`): "Open supported links" ("In the app" on Android 16), and which of
   the two addresses are ticked. The app cannot turn them on: these are Microsoft's addresses, so Android wants the person's
   choice. Its button opens Android's page.
-- To try it on the emulator without that page: `adb shell pm set-app-links-user-selection --user 0 --package <id> true
+- On the emulator, without that page: `adb shell pm set-app-links-user-selection --user 0 --package <id> true
   dev.azure.com "*.visualstudio.com"`, then `adb shell am start -a android.intent.action.VIEW -c
   android.intent.category.BROWSABLE -d '<address>'`.
 
@@ -379,9 +379,9 @@ need no button (pull down).
 
 ## What is stored
 
-- **The token**, encrypted ([The token](#the-token)), and `settings.json`: the organisation, project and team, your id and
+- **The token**, encrypted ([The token](#the-token)), and `settings.json`: the organisation, [projects](android-projects.md) and teams, your id and
   name, and the switches.
-- **The lists** (`ListStore`, one file per list): ids, titles, states, names and dates, so the app starts with something to
+- **The lists** (`ListStore`, one file per list and project): ids, titles, states, names and dates, so the app starts with something to
   see. Of the sprints only the current ones, without their items' descriptions and people's sign-in names
   (`SprintItems.ToStore`). A pull request's row also has what stops it, and a work item's whether it is started; a list
   stored before had neither, reads all the same, and My work says nothing of it until it is read again. In `NoBackupFilesDir`.
@@ -391,7 +391,7 @@ need no button (pull down).
 - **Of the wiki** whether there is one, and [which was chosen](android-wiki.md#what-is-stored).
 - **An enum read back** that this build does not know counts as not stored. A new stored enum needs a converter
   (`StoredEnums`, `StoredEnumTests`).
-- **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's, folder's or wiki page's path
+- **Where you were** (`PhoneApp.SaveScreens`, in Android's saved state): the stack of screens as kinds, ids, a file's, folder's or wiki page's path
   and its branch, never search text or a diagram.
   It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.
 - **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not

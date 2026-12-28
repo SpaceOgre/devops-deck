@@ -30,8 +30,12 @@ internal sealed class PlaceLineView : Panel
 
             // A longer text in the width of the one before is as wide as that was, which tells nobody to measure again.
             InvalidateMeasure();
+            (Parent as FitTitle)?.InvalidateMeasure();
         }
     }
+
+    /// <summary>What it needs without the time, which goes first; the time when that is all there is.</summary>
+    internal double Needed { get; private set; }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new SpokenPeer(this);
 
@@ -39,6 +43,7 @@ internal sealed class PlaceLineView : Panel
     {
         _about.Measure(Size.Infinity);
         _read.Measure(Size.Infinity);
+        Needed = _about.DesiredSize.Width > 0 ? _about.DesiredSize.Width : _read.DesiredSize.Width;
         var height = Math.Max(_about.DesiredSize.Height, _read.DesiredSize.Height);
         var (about, read) = PlaceLine.Share(availableSize.Width, _about.DesiredSize.Width, _read.DesiredSize.Width);
         _about.Measure(new Size(about, double.PositiveInfinity));

@@ -98,6 +98,7 @@ internal sealed class SendStep
     private readonly GitClient _git;
     private readonly WorkItemsClient _workItems;
     private readonly ApprovalsClient _approvals;
+    private bool _isStopped;
 
     internal SendStep(AdoHttp http, WritePermit permit, string project, Guid projectId, TimeProvider time)
     {
@@ -125,6 +126,9 @@ internal sealed class SendStep
 
     /// <summary>A write is on its way: no other goes beside it.</summary>
     internal bool IsBusy { get; private set; }
+
+    /// <summary>The session is over: whatever is offered from now on, also by a write that has more than one step, does not go.</summary>
+    internal void Stop() => _isStopped = true;
 
     /// <summary>A comment on a work item, as Markdown; null when another write is on its way.</summary>
     internal Task<SendResult?> CommentOnWorkItemAsync(int id, string text) => SendAsync(
@@ -500,6 +504,11 @@ internal sealed class SendStep
 
     private async Task<SendResult?> SendOnceAsync(string method, Uri to, byte[] body, Func<Task> write, string unsentWords, Func<AdoApiException, SendResult> resultOf)
     {
+        if (_isStopped)
+        {
+            return new SendResult(SendOutcome.NotSent, "It was not sent: the app has gone on to another project or token.");
+        }
+
         if (IsBusy)
         {
             return null;

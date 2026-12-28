@@ -108,7 +108,7 @@ public sealed class PullRequestFootTests
         var wire = new Wire();
         using var phone = await OpenAsync(wire, id, isOn: false);
         await Assert.That(Foot(phone, id)).IsNull();
-        phone.App.Set(s => s with { ChangePullRequests = true });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         await Assert.That(Foot(phone, id)).IsNotNull();
         await Assert.That(Foot(phone, Own)).IsNull();
         Change(wire, "closed", id);

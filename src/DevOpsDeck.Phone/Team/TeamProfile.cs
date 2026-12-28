@@ -29,9 +29,12 @@ public sealed record TeamProfile
 
     public const string TooLarge = "The file is too large for a team profile. Nothing was changed.";
 
-    private TeamProfile(string name, DateTimeOffset added, ConnectionProfile? used, string? problem)
+    private readonly string _fileName;
+
+    private TeamProfile(string name, string fileName, DateTimeOffset added, ConnectionProfile? used, string? problem)
     {
         Name = name;
+        _fileName = fileName;
         Added = added;
         Used = used;
         Problem = problem;
@@ -56,18 +59,18 @@ public sealed record TeamProfile
         used.HasVersioning ? null : "It does not say how versions are tagged, so there is no Releases tab.",
     }.OfType<string>());
 
-    /// <summary><c>From a file, 24 Dec</c>.</summary>
+    /// <summary><c>From web.profile.json, 24 Dec 09:12</c>.</summary>
     public string From(TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(time);
-        return $"From a file, {TimeZoneInfo.ConvertTime(Added, time.LocalTimeZone).ToString("d MMM", CultureInfo.InvariantCulture)}";
+        return $"From {_fileName}, {Trouble.Clock(Added, time)}";
     }
 
     /// <summary>What was kept, for the connection of now; one that does not fit it any more is kept and not used.</summary>
     internal static TeamProfile Of(KeptProfile kept, PhoneConnection connection) =>
         TryRead(kept.Text, kept.FileName, out var profile, out var error)
-            ? new(NameOf(profile, kept.FileName), kept.Added, Mismatch(profile, connection) is null ? profile.ConnectionProfile : null, Mismatch(profile, connection))
-            : new(kept.FileName, kept.Added, null, error);
+            ? new(NameOf(profile, kept.FileName), kept.FileName, kept.Added, Mismatch(profile, connection) is null ? profile.ConnectionProfile : null, Mismatch(profile, connection))
+            : new(kept.FileName, kept.FileName, kept.Added, null, error);
 
     /// <summary>The text of a file that was chosen, when it is a profile for <paramref name="connection"/>.</summary>
     /// <param name="fileName">What the file is called.</param>
@@ -85,9 +88,7 @@ public sealed record TeamProfile
             return false;
         }
 
-        // As the desktop reads it: by its byte order mark, else UTF-8.
-        using var reader = new StreamReader(new MemoryStream(content), Encoding.UTF8);
-        var read = reader.ReadToEnd();
+        var read = TextOf(content);
         if (!TryRead(read, fileName, out var profile, out error))
         {
             return false;
@@ -96,6 +97,27 @@ public sealed record TeamProfile
         error = holdsToken(read) ? $"{fileName} has your token in it. Take it out on the computer: a profile never holds the token." : Mismatch(profile, connection);
         text = error is null ? read : null;
         return error is null;
+    }
+
+    /// <summary>
+    /// Which of the phone's projects a profile names, with its organisation; null when it names none of them, or cannot be read. Whether it
+    /// also fits that project's team is not looked at.
+    /// </summary>
+    internal static PhoneConnection? NamedIn(string text, string fileName, IEnumerable<PhoneConnection> projects) =>
+        TryRead(text, fileName, out var profile, out _) && profile.Project is { Length: > 0 } project
+            ? projects.FirstOrDefault(p => string.Equals(p.Project, project, StringComparison.OrdinalIgnoreCase) && OtherOrganisation(profile, p) is null)
+            : null;
+
+    /// <summary>A profile that names a project of the phone's organisation that the phone does not have can wait for it; else null.</summary>
+    internal static WaitingProfile? WaitingIn(string text, string fileName, IReadOnlyList<PhoneConnection> projects) =>
+        TryRead(text, fileName, out var profile, out _) && profile.Project is { Length: > 0 } project
+            && projects.All(p => OtherOrganisation(profile, p) is null && !string.Equals(p.Project, project, StringComparison.OrdinalIgnoreCase)) ? new(NameOf(profile, fileName), project) : null;
+
+    /// <summary>A file as the desktop reads it: by its byte order mark, else UTF-8.</summary>
+    internal static string TextOf(byte[] content)
+    {
+        using var reader = new StreamReader(new MemoryStream(content), Encoding.UTF8);
+        return reader.ReadToEnd();
     }
 
     /// <summary>A file's name as it may be shown: one line, not too long.</summary>
@@ -125,11 +147,9 @@ public sealed record TeamProfile
     // The same three as the desktop's editor: a profile of another team would say wrong things about this one.
     private static string? Mismatch(Profile profile, PhoneConnection connection)
     {
-        if (AdoOrganization.TryParse(profile.OrganizationUrl, out var organisation, out _)
-            && AdoOrganization.TryParse(connection.Organisation, out var connected, out _)
-            && !string.Equals(organisation.Name, connected.Name, StringComparison.OrdinalIgnoreCase))
+        if (OtherOrganisation(profile, connection) is { } other)
         {
-            return $"This profile is for the organisation {organisation.Name}, and the phone is connected to {connected.Name}.";
+            return other;
         }
 
         if (profile.Project is { Length: > 0 } project && !string.Equals(project, connection.Project, StringComparison.OrdinalIgnoreCase))
@@ -141,9 +161,16 @@ public sealed record TeamProfile
             ? $"This profile is for the team {team}, and the phone is connected to {connection.Team}."
             : null;
     }
+
+    private static string? OtherOrganisation(Profile profile, PhoneConnection connection) =>
+        AdoOrganization.TryParse(profile.OrganizationUrl, out var organisation, out _)
+            && AdoOrganization.TryParse(connection.Organisation, out var connected, out _)
+            && !string.Equals(organisation.Name, connected.Name, StringComparison.OrdinalIgnoreCase)
+            ? $"This profile is for the organisation {organisation.Name}, and the phone is connected to {connected.Name}."
+            : null;
 }
 
-/// <summary>The chosen profile as one small file in the app's private folder that no backup takes.</summary>
+/// <summary>A project's profile as one small file in the app's private folder that no backup takes.</summary>
 internal sealed class ProfileFile(string file)
 {
     /// <summary>What was kept; null when there is none, or it cannot be read.</summary>

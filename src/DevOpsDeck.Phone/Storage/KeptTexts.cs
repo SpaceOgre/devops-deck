@@ -177,6 +177,15 @@ public sealed class KeptTexts
         }
     }
 
+    /// <summary>How many there are in a project, of whatever kind.</summary>
+    public int CountIn(Guid projectId)
+    {
+        lock (_gate)
+        {
+            return _texts.Count(t => t.Value is not null && t.Key.ProjectId == projectId);
+        }
+    }
+
     /// <summary>How much the images of all of them take.</summary>
     public long ImageBytes
     {

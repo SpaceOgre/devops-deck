@@ -41,7 +41,7 @@ public sealed partial class ConnectionService : ObservableObject
     private IReadOnlyList<ActiveConnection> _others = [];
 
     /// <summary>How many projects of the organisation the app works with at most.</summary>
-    public const int MaxProjects = 4;
+    public const int MaxProjects = ProjectLimit.Most;
 
     public ConnectionService(SettingsStore settings, ISecretStore secrets, SyncEngine sync, HttpClient httpClient, AdoHttpOptions? options = null, IAppLog? log = null)
     {

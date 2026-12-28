@@ -262,7 +262,7 @@ public sealed partial class ApprovalAnswerTests
                     phone.App.Disconnect();
                     break;
                 default:
-                    phone.App.RemoveProfile();
+                    phone.App.Profiles.Remove(phone.App.Settings.Connection!.ProjectId);
                     break;
             }
 
@@ -900,7 +900,7 @@ public sealed partial class ApprovalAnswerTests
         await phone.App.StartAsync();
         if (profile is not null)
         {
-            phone.App.ChooseProfile("team.json", Encoding.UTF8.GetBytes(profile));
+            phone.App.Profiles.Choose("team.json", Encoding.UTF8.GetBytes(profile));
         }
 
         await OpenPageAsync(phone, which);

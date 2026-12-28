@@ -58,6 +58,8 @@ public enum CommentOn
 [JsonDerivedType(typeof(WikiSheet), "wikis")]
 [JsonDerivedType(typeof(WikiSearchScreen), "wikiSearch")]
 [JsonDerivedType(typeof(SettingsScreen), "settings")]
+[JsonDerivedType(typeof(ProjectSheet), "projects")]
+[JsonDerivedType(typeof(ProjectScreen), "project")]
 [JsonDerivedType(typeof(TokenCheckScreen), "tokenCheck")]
 [JsonDerivedType(typeof(AboutScreen), "about")]
 [JsonDerivedType(typeof(LicencesScreen), "licences")]
@@ -286,6 +288,30 @@ public sealed record WikiSearchScreen : Screen;
 
 public sealed record SettingsScreen : Screen;
 
+/// <summary>The choice of another of the phone's projects.</summary>
+public sealed record ProjectSheet : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>What Settings has of one of the phone's projects, shown or not.</summary>
+/// <param name="Project">Its id.</param>
+public sealed record ProjectScreen(Guid Project) : Screen;
+
+/// <summary>The question before a project is removed from the phone. Never saved: after a restart nobody has just tapped anything.</summary>
+/// <param name="Project">Its id.</param>
+public sealed record RemoveProjectSheet(Guid Project) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>A chosen team profile names another of the phone's projects than the one it was chosen for. Never saved.</summary>
+/// <param name="Project">The one it names.</param>
+public sealed record ProfileForSheet(Guid Project) : Screen
+{
+    public override bool IsSheet => true;
+}
+
 /// <summary>What the app is, opened from the last row of Settings.</summary>
 public sealed record AboutScreen : Screen;
 
@@ -510,11 +536,15 @@ public sealed class Navigation
         return true;
     }
 
-    /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun, nor a diagram, which is its text.</summary>
-    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or StoppedWriteSheet or DiagramScreen))], NavigationJsonContext.Default.ListScreen);
+    /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change that was begun, nor a diagram, which is its text.</summary>
+    /// <param name="project">The project whose screens they are: the same number is another item in another one.</param>
+    internal string Save(Guid? project) => JsonSerializer.Serialize(new SavedScreens(project, [.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or StoppedWriteSheet or RemoveProjectSheet or ProfileForSheet or DiagramScreen))]), NavigationJsonContext.Default.SavedScreens);
 
-    /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
-    public void Restore(string? saved)
+    /// <summary>
+    /// Shows a saved stack again, or its place only when it is of another project than <paramref name="project"/>; a text it cannot read
+    /// leaves things as they are.
+    /// </summary>
+    internal void Restore(string? saved, Guid? project)
     {
         if (string.IsNullOrEmpty(saved))
         {
@@ -523,13 +553,17 @@ public sealed class Navigation
 
         try
         {
-            if (JsonSerializer.Deserialize(saved, NavigationJsonContext.Default.ListScreen) is [PlaceScreen first, .. var rest]
+            // A version with one project (up to 0.9.4) saved the screens alone: they are of the one there is.
+            var (of, screens) = saved.StartsWith('[')
+                ? new SavedScreens(project, JsonSerializer.Deserialize(saved, NavigationJsonContext.Default.ListScreen) ?? [])
+                : JsonSerializer.Deserialize(saved, NavigationJsonContext.Default.SavedScreens) ?? new SavedScreens(project, []);
+            if (screens is [PlaceScreen first, .. var rest]
                 && Enum.IsDefined(first.Place) && rest.TrueForAll(s => s is not (null or PlaceScreen)))
             {
                 _isEntry = false;
                 _stack.Clear();
                 _stack.Add(first);
-                _stack.AddRange(rest);
+                _stack.AddRange(of == project ? rest : []);
                 Changed?.Invoke();
             }
         }
@@ -550,4 +584,10 @@ public sealed class Navigation
         typeof(Storage.StoredNumber<CommentOn>),
     ])]
 [JsonSerializable(typeof(List<Screen>))]
+[JsonSerializable(typeof(SavedScreens))]
 internal sealed partial class NavigationJsonContext : JsonSerializerContext;
+
+/// <summary>The screens of one project, as Android keeps them.</summary>
+/// <param name="Project">The project's id; null before the phone was connected.</param>
+/// <param name="Screens">The stack.</param>
+internal sealed record SavedScreens(Guid? Project, List<Screen> Screens);

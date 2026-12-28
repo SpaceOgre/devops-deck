@@ -9,7 +9,7 @@ using DevOpsDeck.App.Shared.Sync;
 namespace DevOpsDeck.Phone.Storage;
 
 /// <summary>
-/// What the phone keeps of Azure DevOps between two starts: the lists as rows (ids, titles, states, names, dates) and the
+/// What the phone keeps of one project between two starts: the lists as rows (ids, titles, states, names, dates) and the
 /// states a work item type has, one small file each in the app's private folder that no backup takes. Never a
 /// description, a comment, a change or a file. Off, it keeps nothing and what it had is deleted.
 /// </summary>
@@ -80,7 +80,7 @@ public sealed class ListStore : ISnapshotStore
         return Task.CompletedTask;
     }
 
-    /// <summary>Everything: the phone app has one project.</summary>
+    /// <summary>Everything: it is one project's (<see cref="ProjectLists"/>).</summary>
     public Task DeleteProjectAsync(ProjectKey project, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(project);

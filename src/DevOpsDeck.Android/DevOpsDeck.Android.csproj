@@ -11,9 +11,9 @@
     <OutputType>Exe</OutputType>
     <!-- Not the assembly's name: inside a namespace that ends in Android, Android's own cannot be written. -->
     <RootNamespace>DevOpsDeck.PhoneUi</RootNamespace>
-    <!-- -p:PhoneFixtures=true: the invented data of fixtures/default (or of -p:PhoneFixtureFolder), and no permission to use the network. -->
+    <!-- -p:PhoneFixtures=true: the invented data of fixtures/two-projects (or of -p:PhoneFixtureFolder), and no permission to use the network. -->
     <PhoneFixtures Condition="'$(PhoneFixtures)' == ''">false</PhoneFixtures>
-    <PhoneFixtureFolder Condition="'$(PhoneFixtureFolder)' == ''">../../fixtures/default</PhoneFixtureFolder>
+    <PhoneFixtureFolder Condition="'$(PhoneFixtureFolder)' == ''">../../fixtures/two-projects</PhoneFixtureFolder>
     <!-- -p:PhoneAbi=android-x64 for the emulator. -->
     <PhoneAbi Condition="'$(PhoneAbi)' == ''">android-arm64</PhoneAbi>
     <RuntimeIdentifier>$(PhoneAbi)</RuntimeIdentifier>
@@ -75,7 +75,10 @@
     <ProjectReference Include="../DevOpsDeck.Core/DevOpsDeck.Core.csproj" />
     <ProjectReference Include="../DevOpsDeck.Phone/DevOpsDeck.Phone.csproj" />
     <ProjectReference Include="../DevOpsDeck.Phone.Fixtures/DevOpsDeck.Phone.Fixtures.csproj" Condition="'$(PhoneFixtures)' == 'true'" />
-    <AndroidAsset Include="$(PhoneFixtureFolder)/**/*" Link="fixtures/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PhoneFixtures)' == 'true'" />
+    <AndroidAsset Include="$(PhoneFixtureFolder)/**/*" Link="fixtures/start/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PhoneFixtures)' == 'true'" />
+    <!-- What a set can take answers from. -->
+    <AndroidAsset Include="../../fixtures/default/**/*" Link="fixtures/default/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PhoneFixtures)' == 'true'" />
+    <AndroidAsset Include="../../fixtures/other-team/**/*" Link="fixtures/other-team/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PhoneFixtures)' == 'true'" />
   </ItemGroup>
 
   <!-- The licences as About shows them (Shared/About/LicenceText in Core); the APK has no other copy of them. -->

@@ -523,7 +523,7 @@ public sealed class EditCommentTests
         }
 
         await Assert.That(wire.Written).IsEmpty();
-        await Assert.That(phone.App.Settings.AboutToken?.Writes ?? []).IsEmpty();
+        await Assert.That(phone.App.Settings.Shown?.AboutToken?.Writes ?? []).IsEmpty();
 
         wire.OnRead = null;
         wire.Answer = _ => Wire.Answered(403);
@@ -533,7 +533,7 @@ public sealed class EditCommentTests
         await page.SendAsync();
         await Assert.That(Noted()).IsEqualTo((LineOf(screen), true));
 
-        (string, bool) Noted() => phone.App.Settings.AboutToken!.Writes.Single() is var write ? (write.Line, write.Worked) : default;
+        (string, bool) Noted() => phone.App.Settings.Shown!.AboutToken!.Writes.Single() is var write ? (write.Line, write.Worked) : default;
         static string LineOf(CommentScreen screen) => screen.On == CommentOn.WorkItem ? "the text of an own comment on a work item" : "the text of an own comment on a pull request";
     }
 

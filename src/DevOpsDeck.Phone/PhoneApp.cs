@@ -78,11 +78,6 @@ public enum PhoneFront
 public sealed partial class PhoneApp : IDisposable
 {
     private readonly SettingsFile _file;
-    private readonly ProfileFile _profileFile;
-    private KeptProfile? _kept;
-
-    // A file that was chosen while the app was locked: its check reads the token, which waits for the lock.
-    private (string Name, byte[] Content)? _chosen;
     private SettingsState _state;
     private bool _isStarted;
     private string? _goOnWith;
@@ -106,10 +101,10 @@ public sealed partial class PhoneApp : IDisposable
         Environment = environment ?? throw new ArgumentNullException(nameof(environment));
         _file = new SettingsFile(Path.Combine(environment.Folder, "settings.json"));
         (Settings, _state) = _file.Read();
-        _profileFile = new ProfileFile(Path.Combine(environment.Folder, "team-profile.json"));
-        _kept = _profileFile.Read();
-        Follow();
-        Lists = new ListStore(Path.Combine(environment.Folder, "lists"), Settings.RememberLists);
+        Lists = new ProjectLists(Path.Combine(environment.Folder, "lists"), Settings.RememberLists);
+        Projects = new PhoneProjects(this);
+        Profiles = new TeamProfiles(this, environment.Folder);
+        FollowProjects();
         Texts = new KeptTexts(Path.Combine(environment.Folder, "comments"), environment.Keys, environment.Time, Settings.RememberLists);
         Unsure = new UnsureChanges(Path.Combine(environment.Folder, "changes"), environment.Keys, Settings.RememberLists);
         IsLocked = Settings.AskFingerprint;
@@ -143,7 +138,13 @@ public sealed partial class PhoneApp : IDisposable
     public PhoneLinks Links { get; }
 
     /// <summary>What the phone keeps of the lists.</summary>
-    public ListStore Lists { get; }
+    public ProjectLists Lists { get; }
+
+    /// <summary>The projects the phone has, and going from one to another.</summary>
+    public PhoneProjects Projects { get; }
+
+    /// <summary>Their team profiles.</summary>
+    public TeamProfiles Profiles { get; }
 
     /// <summary>The comments that were begun and not sent.</summary>
     public KeptTexts Texts { get; }
@@ -153,12 +154,6 @@ public sealed partial class PhoneApp : IDisposable
 
     /// <summary>The connection, or null while there is none.</summary>
     public PhoneSession? Session { get; private set; }
-
-    /// <summary>The team profile that was chosen, or null.</summary>
-    public TeamProfile? Profile { get; private set; }
-
-    /// <summary>Why the last chosen file was refused, in words, or null. The profile from before is still there.</summary>
-    public string? ProfileRefusal { get; private set; }
 
     /// <summary>The steps of connecting while the person is in them, else null.</summary>
     public ConnectFlow? Connecting { get; private set; }
@@ -231,7 +226,7 @@ public sealed partial class PhoneApp : IDisposable
             Lists.Turn(Settings.RememberLists);
             _ = Try(() => Texts.Turn(Settings.RememberLists));
             _ = Try(() => Unsure.Turn(Settings.RememberLists));
-            Follow();
+            FollowProjects();
         }
 
         if (Settings is { Connection: not null, LeftUnheard: true })
@@ -252,7 +247,7 @@ public sealed partial class PhoneApp : IDisposable
                 var flow = ConnectFlow.New(this, _state switch
                 {
                     // It says that there is no connection: what is left of one has no other way to be removed.
-                    SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile()), Settings.LeftUnheard ? NotHeard : null),
+                    SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll()), Settings.LeftUnheard ? NotHeard : null),
                     SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
                         + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
                     SettingsState.None => null,
@@ -410,21 +405,20 @@ public sealed partial class PhoneApp : IDisposable
         }
     }
 
-    /// <summary>Another project or team, with the token the phone has.</summary>
-    public void ChooseProject()
+    /// <summary>Another project beside those the phone has, or another team of one of them, with the token the phone has.</summary>
+    /// <param name="saved">The project it is about, or that the check of the token starts with.</param>
+    /// <param name="choice">Which of the two.</param>
+    internal void Choose(PhoneConnection saved, ProjectChoice choice)
     {
-        if (Settings.Connection is { } saved)
+        StayConnected();
+        var (token, problem, mayPass) = StoredToken(saved);
+        if (token is null)
         {
-            StayConnected();
-            var (token, problem, mayPass) = StoredToken(saved);
-            if (token is null)
-            {
-                AskForToken(saved, problem, mayPass);
-            }
-            else
-            {
-                Begin(ConnectFlow.AnotherProject(this, saved, token));
-            }
+            AskForToken(saved, problem, mayPass);
+        }
+        else
+        {
+            Begin(ConnectFlow.Another(this, saved, token, choice));
         }
     }
 
@@ -439,14 +433,7 @@ public sealed partial class PhoneApp : IDisposable
     public void Set(Func<PhoneSettings, PhoneSettings> change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        Settings = change(Settings);
-
-        // The file that could not be read may still say more than is known here: only a new connection replaces it.
-        if (_state != SettingsState.Unreadable)
-        {
-            Write(Settings);
-        }
-
+        SetQuietly(change);
         if (Lists.IsOn != Settings.RememberLists)
         {
             Lists.Turn(Settings.RememberLists);
@@ -457,25 +444,27 @@ public sealed partial class PhoneApp : IDisposable
         RaiseChanged();
     }
 
-    /// <summary>
-    /// A file was chosen as the team profile. It is checked before anything is replaced, and stays on the phone: it is not
-    /// sent anywhere. While the app is locked it waits.
-    /// </summary>
-    /// <param name="fileName">What Android calls it.</param>
-    /// <param name="content">The file, or its first <see cref="TeamProfile.MaxBytes"/> and one more; null when it could not be opened.</param>
-    public void ChooseProfile(string? fileName, byte[]? content)
+    /// <summary>Changes what no screen shows. When the phone cannot keep it, nothing is changed.</summary>
+    internal void SetQuietly(Func<PhoneSettings, PhoneSettings> change)
     {
-        _chosen = content is null ? null : (TeamProfile.Plain(fileName), content);
-        ProfileRefusal = content is null ? TeamProfile.NotReadable : null;
-        RaiseChanged();
+        var settings = change(Settings);
+
+        // The file that could not be read may still say more than is known here: only a new connection replaces it.
+        if (_state != SettingsState.Unreadable)
+        {
+            Write(settings);
+        }
+
+        Settings = settings;
     }
 
-    /// <summary>Removes the team profile from the phone.</summary>
-    public void RemoveProfile()
+    /// <summary>The same for what has happened, whether the phone can keep it or not: then it holds until the app is stopped.</summary>
+    internal void SetAnyway(Func<PhoneSettings, PhoneSettings> change)
     {
-        ProfileRefusal = ForgetProfile() ? null : "Android could not remove the file. Try again.";
-        Session?.Use(null);
-        RaiseChanged();
+        if (!Try(() => SetQuietly(change)))
+        {
+            Settings = change(Settings);
+        }
     }
 
     /// <summary>Nothing of the app may be in a screenshot: as chosen in Settings, and while a token is typed or pasted.</summary>
@@ -496,11 +485,13 @@ public sealed partial class PhoneApp : IDisposable
 
     private bool _isDisposed;
 
-    /// <summary>Keeps a checked token and what it is for, and opens the app with them.</summary>
+    /// <summary>
+    /// Keeps a checked token and what it is for, and opens the app with them. A project of the same organisation comes beside those the phone
+    /// has, or takes the place of itself; another organisation takes the place of all.
+    /// </summary>
     internal async Task SaveAsync(PhoneConnection connection, string token)
     {
         StayConnected();
-        var before = Settings.Connection;
         var wasUnknown = _state == SettingsState.Unreadable;
         if (_state == SettingsState.None)
         {
@@ -509,46 +500,105 @@ public sealed partial class PhoneApp : IDisposable
         }
 
         // What was found out about the token goes with it, so the one there was is read before it is replaced.
-        var notes = NotesFor(connection, token);
+        var before = Settings.Connection;
+        var isSameToken = before is not null && KeyOf(before.Organisation) == KeyOf(connection.Organisation) && StoredToken(before).Token == token;
+        var known = Settings.Find(connection.ProjectId)?.Connection;
         Checking.Leave();
 
         // The token first: a connection without one asks for it. The phone's store has room for one and keeps the one it has
         // until the new one is in its place, so nothing is deleted here, also not for another organisation.
         Environment.Secrets.Write(KeyOf(connection.Organisation), token);
 
-        // Another person, project or team: other lists, and what was open is of the one before.
-        if (wasUnknown || before is not null && before with { UserName = null } != connection with { UserName = null })
+        var isOtherOrganisation = before is not null && KeyOf(before.Organisation) != KeyOf(connection.Organisation);
+        var isSamePerson = before is not null && !isOtherOrganisation && before.UserId == connection.UserId;
+        var left = isSamePerson && Session is { } session && session.Saved.ProjectId != connection.ProjectId ? session : null;
+
+        // Another person, or another team: other lists.
+        if (wasUnknown || before is not null && !isSamePerson)
         {
             Lists.DeleteAll();
-            ForgetImage();
-            Navigation.Go(Place.MyWork);
+        }
+        else if (known is not null && known with { UserName = null } != connection with { UserName = null })
+        {
+            Lists.Delete(connection.ProjectId);
+        }
+
+        // It was on this phone before, and could not be deleted then.
+        if (known is null && !wasUnknown)
+        {
+            _ = Try(() => Lists.Delete(connection.ProjectId));
+            _ = Profiles.Forget(connection.ProjectId);
+        }
+
+        if (isOtherOrganisation)
+        {
+            _ = Profiles.ForgetAll();
         }
 
         // What was begun stays with a new token and in another project, but only for the person who wrote it.
         Texts.KeepOnlyOf(connection.Organisation, connection.UserId);
         Unsure.KeepOnlyOf(connection.Organisation, connection.UserId);
 
-        var settings = Settings with { Connection = connection, LeftUnheard = false, AboutToken = notes, ChangePullRequests = Settings.ChangePullRequests && IsForTheSame(before, connection) };
+        var settings = Settings with
+        {
+            Projects = WithIt(isOtherOrganisation ? [] : Settings.Projects, connection, isSamePerson, isSameToken),
+            ShownProject = connection.ProjectId,
+            LetGo = !isSamePerson ? [] : left is null ? Settings.LetGo : PhoneProjects.Leaving(Settings, left).LetGo,
+            LeftUnheard = false,
+        };
         Write(settings);
         Settings = settings;
-        Follow();
+        if (left is not null)
+        {
+            Projects.Left(left);
+        }
+
+        // What was open is of the one before.
+        if (wasUnknown || before is not null && before with { UserName = null } != connection with { UserName = null })
+        {
+            ForgetImage();
+            Navigation.Go(Place.MyWork);
+        }
+
+        FollowProjects();
         await OpenAsync(connection, token);
     }
 
-    // What was turned on was turned on for one person in one project. A new token or another team is still that.
-    private static bool IsForTheSame(PhoneConnection? before, PhoneConnection now) =>
-        before is not null && KeyOf(before.Organisation) == KeyOf(now.Organisation) && before.UserId == now.UserId && before.ProjectId == now.ProjectId;
-
-    // The same token in the same organisation keeps what its writes showed; what it reads was asked of one project and team.
-    private TokenNotes? NotesFor(PhoneConnection next, string token)
+    /// <summary>Another team of a project that is not on screen: what is on screen stays.</summary>
+    internal void SaveBeside(PhoneConnection connection)
     {
-        if (Settings.Connection is not { } before || Settings.AboutToken is not { } notes
-            || KeyOf(before.Organisation) != KeyOf(next.Organisation) || StoredToken(before).Token != token)
+        Lists.Delete(connection.ProjectId);
+        SetQuietly(s => s with { Projects = WithIt(s.Projects, connection, isSamePerson: true, isSameToken: true) });
+        Profiles.Follow();
+        LeaveConnecting();
+    }
+
+    // What was turned on was turned on for one person in one project. A new token or another team is still that. The same token keeps what its
+    // writes showed; what it reads was asked of one team.
+    private static List<PhoneProject> WithIt(IReadOnlyList<PhoneProject> before, PhoneConnection connection, bool isSamePerson, bool isSameToken)
+    {
+        List<PhoneProject> projects =
+        [
+            .. before.Select(p => p with
+            {
+                Connection = p.Connection with { UserId = connection.UserId, UserName = connection.UserName },
+                ChangePullRequests = p.ChangePullRequests && isSamePerson,
+                AboutToken = isSameToken ? p.AboutToken : null,
+            }),
+        ];
+        var place = projects.FindIndex(p => p.Connection.ProjectId == connection.ProjectId);
+        if (place >= 0)
         {
-            return null;
+            var it = projects[place];
+            var about = it.Connection.TeamId == connection.TeamId ? it.AboutToken : it.AboutToken is { } notes ? notes with { Check = null } : null;
+            projects[place] = it with { Connection = connection, AboutToken = about };
+        }
+        else
+        {
+            projects.Add(new PhoneProject(connection) { Letters = ProjectLetters.Of(connection.Project, [.. projects.Select(p => p.Letters)]) });
         }
 
-        return before.ProjectId == next.ProjectId && before.TeamId == next.TeamId ? notes : notes with { Check = null };
+        return projects;
     }
 
     /// <summary>
@@ -578,7 +628,7 @@ public sealed partial class PhoneApp : IDisposable
     private static string KeyOf(string? organisation) =>
         AdoOrganization.TryParse(organisation, out var parsed, out _) ? "token " + parsed.BaseUri.AbsoluteUri.ToUpperInvariant() : "token";
 
-    private static bool Try(Action remove)
+    internal static bool Try(Action remove)
     {
         try
         {
@@ -631,10 +681,38 @@ public sealed partial class PhoneApp : IDisposable
     private async Task OpenAsync(PhoneConnection connection, string token)
     {
         Session?.Dispose();
-        var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time, Texts, Unsure);
+        var session = Session = Make(connection, token);
+        await ShowStoredAsync(session);
+
+        // Disconnected meanwhile: connecting is on screen, and stays.
+        if (ReferenceEquals(Session, session))
+        {
+            Begin(null);
+        }
+    }
+
+    /// <summary>Shows a session that is ready, and that the settings name already, in place of another one: the same place of it, and nothing of what was open.</summary>
+    internal void Show(PhoneSession session, PhoneSession before)
+    {
+        Checking.Leave();
+        Session = session;
+        ForgetImage();
+        Navigation.Go(Navigation.Place);
+        before.Dispose();
+        _ = Texts.Flush();
+        RaiseChanged();
+    }
+
+    /// <summary>A session, which is not shown yet. Whatever it does is of its own project only.</summary>
+    internal PhoneSession Make(PhoneConnection connection, string token)
+    {
+        var id = connection.ProjectId;
+        var session = PhoneSession.Open(connection, token, Environment.Network(), Lists.Of(id), Environment.Time, Texts, Unsure);
         session.CommentEnded += (page, result) => Ended(session, page, result);
         session.Send.Ended = (write, outcome) =>
         {
+            Projects.Wrote(id);
+
             // One of a connection that is gone says nothing about the token of now.
             if (ReferenceEquals(Session, session))
             {
@@ -645,12 +723,18 @@ public sealed partial class PhoneApp : IDisposable
         session.States.Changed += () => CloseQuestion(session);
         session.States.Ended += (move, result, now) => Ended(session, move, result, now);
         // Only of the connection there is, and of the switch as it is at that moment.
-        session.Send.MayChangePullRequests = () => ReferenceEquals(Session, session) && !IsDisconnecting && Settings.ChangePullRequests;
+        session.Send.MayChangePullRequests = () => ReferenceEquals(Session, session) && !IsDisconnecting && Settings.Find(id) is { ChangePullRequests: true };
         _answers.Follow(session);
         _votes.Follow(session);
         _autoComplete.Follow(session);
         _publishing.Follow(session);
-        session.Use(Profile?.Used, Profile?.Added ?? default);
+        UseProfile(session);
+        return session;
+    }
+
+    /// <summary>Shows what the phone kept for a session's project.</summary>
+    internal async Task ShowStoredAsync(PhoneSession session)
+    {
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
         await session.Code.ShowStoredAsync();
@@ -668,13 +752,13 @@ public sealed partial class PhoneApp : IDisposable
         await session.ShowStoredTeamAsync();
         await Texts.LoadAsync();
         await session.ReadUnsureAsync();
-
-        // Disconnected meanwhile: connecting is on screen, and stays.
-        if (ReferenceEquals(Session, session))
-        {
-            Begin(null);
-        }
     }
+
+    /// <summary>The stack of screens as text for Android's saved state, with the project it is of.</summary>
+    public string SaveScreens() => Navigation.Save(Settings.Connection?.ProjectId);
+
+    /// <summary>Shows a saved stack again. One of another project than the one on screen gives the place only.</summary>
+    public void RestoreScreens(string? saved) => Navigation.Restore(saved, Settings.Connection?.ProjectId);
 
     /// <summary>
     /// From the screen of a comment that may have been sent to the comments of its item, all of them, which are read again: whether
@@ -709,7 +793,7 @@ public sealed partial class PhoneApp : IDisposable
         if (_words is not var (text, said))
         {
             // Not in place of a line that offers Undo: it waits.
-            return Session?.States is { Undo: null } states ? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() ?? Session.PullRequestWrites.Select(w => w.TakeUnsaid()).FirstOrDefault(w => w is not null) : null;
+            return Session?.States is { Undo: null } states ? Projects.TakeLetGo() ?? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() ?? Session.PullRequestWrites.Select(w => w.TakeUnsaid()).FirstOrDefault(w => w is not null) : null;
         }
 
         _words = null;
@@ -727,18 +811,19 @@ public sealed partial class PhoneApp : IDisposable
         _words = (words, said);
     }
 
+    /// <summary>What waits to be said is of a project that is left now: it is said with the project's name.</summary>
+    internal void NameWords(string project)
+    {
+        if (_words is var (text, said))
+        {
+            _words = ($"{project}: {text}", said);
+        }
+    }
+
     // The person may have gone on meanwhile. The screen under theirs is never changed: only words come.
     private void Ended(PhoneSession session, CommentPage page, SendResult result)
     {
-        if (Session != session)
-        {
-            // Disconnected, or another project, meanwhile. A text that is still kept says how it stands.
-            return;
-        }
-
-        // The next result takes the place of the one that could be undone.
-        session.States.DropUndo();
-        var isOnTop = Navigation.Top == page.Screen;
+        var isOnTop = Session == session && Navigation.Top == page.Screen;
         var words = page.Edit is { Words: var edited } ? EndOfEdit(page, edited, result, isOnTop) : result.Outcome != SendOutcome.Sent && isOnTop ? null : result.Outcome switch
         {
             SendOutcome.Sent => $"Commented on {page.Name}.",
@@ -749,6 +834,15 @@ public sealed partial class PhoneApp : IDisposable
             SendOutcome.TokenRefused => $"The comment on {page.Name} was not sent: Azure DevOps no longer accepts the token. The text is kept.",
             SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected => $"The comment on {page.Name} was not sent. The text is kept.",
         };
+        if (Session != session)
+        {
+            // Disconnected meanwhile, or connected anew: a text that is still kept says how it stands. Another project does not show it.
+            Projects.Heard(session, result.Outcome, words ?? string.Empty);
+            return;
+        }
+
+        // The next result takes the place of the one that could be undone.
+        session.States.DropUndo();
         _words = words is null ? null : (words, null);
         if (isOnTop && result.Outcome == SendOutcome.Sent)
         {
@@ -812,12 +906,7 @@ public sealed partial class PhoneApp : IDisposable
     // Said over whatever is on the screen: the item's own page says why too, but at its top, which may be out of sight.
     private void Ended(PhoneSession session, StateMove move, SendResult result, string? now)
     {
-        if (Session != session)
-        {
-            return;
-        }
-
-        var isOnTop = Navigation.Top is WorkItemScreen shown && shown.Id == move.Id;
+        var isOnTop = Session == session && Navigation.Top is WorkItemScreen shown && shown.Id == move.Id;
         var words = result.Outcome switch
         {
             SendOutcome.Sent when now is null => $"{move.Id} was changed. Azure DevOps did not say its new revision, so there is no Undo.",
@@ -827,6 +916,12 @@ public sealed partial class PhoneApp : IDisposable
             SendOutcome.Refused => $"Azure DevOps refused to change {move.Id}: the token may only read, or you may not change it.",
             SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.TokenRefused => $"{move.Id} is not changed to {move.Target.Name}. {result.Text}",
         };
+        if (Session != session)
+        {
+            Projects.Heard(session, result.Outcome, words ?? string.Empty);
+            return;
+        }
+
         _words = words is null ? null : (words, result.Outcome == SendOutcome.MayHaveBeenSent ? () => session.States.Said(move.Id) : null);
         if (isOnTop && result.Outcome == SendOutcome.Refused)
         {
@@ -836,45 +931,38 @@ public sealed partial class PhoneApp : IDisposable
         RaiseChanged();
     }
 
-    // Whether the profile is for what the phone is connected to can change with each of them.
-    private void Follow() =>
-        Profile = _kept is { } kept && Settings.Connection is { } connection ? TeamProfile.Of(kept, connection) : null;
-
-    private bool ForgetProfile()
+    // The projects are known, or are others: what is kept beside the settings is theirs.
+    private void FollowProjects()
     {
-        (_kept, _chosen, Profile, ProfileRefusal) = (null, null, null, null);
-        return Try(_profileFile.Delete);
+        if (Settings.Projects is [var first, ..])
+        {
+            Lists.TakeOld(first.Connection.ProjectId);
+        }
+
+        Profiles.Follow();
+
+        // Android stopped the app while it removed a project. Only when the settings say which there are; what was written stays.
+        if (_state == SettingsState.Read && Settings.Projects.Count > 0)
+        {
+            HashSet<Guid> projects = [.. Settings.Projects.Select(p => p.Connection.ProjectId)];
+            _ = Try(() => Lists.KeepOnly(projects));
+            _ = Try(() => Profiles.KeepOnly(projects));
+        }
     }
 
-    private void TakeProfile()
+    /// <summary>A project has another team profile, or none.</summary>
+    internal void ProfileChanged(Guid project)
     {
-        if (IsLocked || _isAway || _chosen is not var (name, content))
+        if (Session is { } session && session.Saved.ProjectId == project)
         {
-            return;
+            UseProfile(session);
         }
+    }
 
-        _chosen = null;
-        if (Settings.Connection is not { } connection)
-        {
-            return;
-        }
-
-        if (!TeamProfile.TryAccept(name, content, connection, text => StoredToken(connection).Token is { Length: >= 4 } token && text.Contains(token, StringComparison.Ordinal), out var text, out var error))
-        {
-            ProfileRefusal = error;
-            return;
-        }
-
-        var kept = new KeptProfile(name, Environment.Time.GetUtcNow(), text);
-        if (!Try(() => _profileFile.Write(kept)))
-        {
-            ProfileRefusal = "Android could not keep the file. The phone may be full.";
-            return;
-        }
-
-        _kept = kept;
-        Follow();
-        Session?.Use(Profile?.Used, Profile?.Added ?? default);
+    private void UseProfile(PhoneSession session)
+    {
+        var profile = Profiles.Of(session.Saved.ProjectId);
+        session.Use(profile?.Used, profile?.Added ?? default);
     }
 
     private void Begin(ConnectFlow? connecting)
@@ -897,7 +985,8 @@ public sealed partial class PhoneApp : IDisposable
     // A link that waits first: the screen under it is not made, so nothing is read for it.
     internal void RaiseChanged()
     {
-        TakeProfile();
+        Projects.ForgetEnded();
+        Profiles.Take();
         TakeImages(Session);
         Links.Open();
         Changed?.Invoke();

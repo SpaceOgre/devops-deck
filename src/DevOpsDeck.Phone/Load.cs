@@ -2,11 +2,25 @@ using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.Phone;
 
+/// <summary>What a session does with a <see cref="Load{T}"/>, whatever it reads, when the person comes from another project.</summary>
+internal interface ILoad
+{
+    Trouble? Trouble { get; }
+
+    /// <summary>Azure DevOps said this to another project's read: it is about whatever is asked next, too.</summary>
+    void Hold(Trouble trouble);
+
+    /// <summary>What is stored counts as read by this session when it was read after <paramref name="since"/>, and as outdated when it was read before <paramref name="wrote"/>.</summary>
+    /// <param name="since">From when on it is new enough.</param>
+    /// <param name="wrote">When the app last wrote something to the project; null: not since it started.</param>
+    void Settle(DateTimeOffset since, DateTimeOffset? wrote);
+}
+
 /// <summary>
 /// One thing a screen reads: its value, whether it is being read, and what went wrong. A failure keeps the value from
 /// before. A new read stops the one before it. Used from the UI thread; the reading itself is not on it.
 /// </summary>
-public sealed class Load<T>(ReadSubject subject, TimeProvider time)
+public sealed class Load<T>(ReadSubject subject, TimeProvider time) : ILoad
     where T : class
 {
     /// <summary>After this long without an answer the screen says that Azure DevOps is slow.</summary>
@@ -192,6 +206,22 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
             IsOutdated = true;
             Value = change?.Invoke(value) ?? value;
             Changed?.Invoke();
+        }
+    }
+
+    void ILoad.Hold(Trouble trouble)
+    {
+        Trouble = trouble;
+        _failedAt = time.GetUtcNow();
+        Changed?.Invoke();
+    }
+
+    void ILoad.Settle(DateTimeOffset since, DateTimeOffset? wrote)
+    {
+        if (IsStored && ReadAt is { } read)
+        {
+            IsOutdated |= read <= wrote;
+            IsStored = IsOutdated || read < since;
         }
     }
 
