@@ -178,7 +178,8 @@ public sealed partial class VersionTagForm : TagForm
                 : null)
             .OfType<VersionTag>());
         Commit.ShowTags(tags);
-        ShowEarlier(read.All, read.AreAll);
+        // Where the list of all tags was cut, it may lack versions that their own list has.
+        ShowEarlier([.. read.All.Concat(tags).DistinctBy(t => t.Name, StringComparer.Ordinal)], read.AreAll);
         Offer();
         Count();
     }

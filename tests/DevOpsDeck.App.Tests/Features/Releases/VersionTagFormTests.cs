@@ -539,6 +539,16 @@ public class VersionTagFormTests
     }
 
     [Test]
+    public async Task A_list_of_all_tags_that_was_cut_never_hides_what_the_newest_version_started()
+    {
+        // All tags are more than are read, and the ones that are lack the highest versions; the versions' own list has them.
+        var many = $$"""{"value":[{{string.Join(',', Enumerable.Range(0, DevOpsDeck.AzureDevOps.GitClient.MaxTags).Select(i => $$"""{"name":"refs/tags/v1.{{i}}.0","objectId":"{{i + 1:x40}}"}"""))}}]}""";
+        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.AtOnce = uri => uri.Contains("filter=tags%2F&", StringComparison.Ordinal) ? many : null);
+        await Assert.That(open.Form.StartsText).Contains("v2.8.0 started orders-api Deploy and orders-api CI, which may deploy it to:");
+        await Assert.That(open.Form.DeployLines.Any(l => l.StartsWith("orders-api · Prod", StringComparison.Ordinal))).IsTrue();
+    }
+
+    [Test]
     public async Task A_typed_name_is_compared_with_the_tags_of_its_own_kind()
     {
         // The first of its kind, over versions that started nothing.

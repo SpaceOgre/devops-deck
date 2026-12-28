@@ -392,7 +392,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
             read =>
             {
                 _startedRuns = read.Starts;
-                _notShown = TagTyping.WhyNotShown(read.Runs, areAll, read.Made, Time.GetUtcNow());
+                _notShown = TagTyping.WhyNotShown(read.Runs, areAll, read.Made, choice.Alike.Count, Time.GetUtcNow());
                 ReadDeploys();
                 Shown();
             },

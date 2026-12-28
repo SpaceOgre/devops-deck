@@ -99,7 +99,9 @@ The name of production is not typed when **all** of this holds:
 - there are three of them or more (`TagReads.EarlierTags`);
 - none of them has a run that was not started by hand. A run of the reason `manual` or `userCreated` is not something the
   tag started: many teams deploy by hand from a version's tag. Any other reason, an unknown or a missing one keeps the guard;
-- the newest of them was made less than 14 days ago, so its runs cannot have been cleaned away.
+- the newest of those **named like it** was made less than 14 days ago, so their runs cannot have been cleaned away; tags
+  of another kind never make up for old ones of its own. Only when none is named like it (the first of its kind) does the
+  newest of all that are looked at count.
 
 What the dialog **says** an earlier tag started, and which targets it lists, goes by the tags named like it only; the others
 only decide the typing. A tag with a message says when it was made. One without has only its commit's date, which it cannot

@@ -148,6 +148,24 @@ public class GitTagFormTests
     }
 
     [Test]
+    public async Task Tags_of_another_kind_never_make_up_for_old_ones_of_its_own()
+    {
+        // deploy-1 is a year old and its runs are gone; the versions that fill up to three were made lately.
+        using var open = await Opened.EmptyAsync(f =>
+        {
+            RunsOfTags.Are(f, _ => RunsOfTags.None, "deploy-1");
+            var others = f.Capture.AtOnce!;
+            f.Capture.AtOnce = uri => uri.Contains($"/repositories/orders-api/commits/{MainTip}?", StringComparison.Ordinal)
+                ? $$$"""{"commitId":"{{{MainTip}}}","comment":"One","committer":{"name":"Alex Example","date":"2025-12-10T06:00:00Z"}}"""
+                : others(uri);
+        });
+        await open.FillAsync("repository:orders-api");
+        await open.FillAsync("name:deploy-2");
+        await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+            ("Prod", "Asked because it is not known what it deploys: the newest tag like it is two weeks old or more, so its runs may be gone."));
+    }
+
+    [Test]
     public async Task A_hotfix_is_compared_with_its_own_line_too()
     {
         foreach (var (reason, asks) in new[] { ("individualCI", true), (RunsOfTags.None, false) })

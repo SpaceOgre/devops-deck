@@ -10,8 +10,8 @@ public sealed class TagTypingTests
 
     private static IReadOnlyList<DateTimeOffset?> Ago(params double?[] days) => [.. days.Select(d => d is { } ago ? _now.AddDays(-ago) : (DateTimeOffset?)null)];
 
-    private static string? Why(EarlierRuns? runs, bool areAllTagsRead = true, IReadOnlyList<DateTimeOffset?>? made = null) =>
-        TagTyping.WhyNotShown(runs, areAllTagsRead, made ?? Ago(2, 40, 90), _now);
+    private static string? Why(EarlierRuns? runs, bool areAllTagsRead = true, IReadOnlyList<DateTimeOffset?>? made = null, int alike = 0) =>
+        TagTyping.WhyNotShown(runs, areAllTagsRead, made ?? Ago(2, 40, 90), alike, _now);
 
     [Test]
     public async Task Three_tags_that_started_nothing_the_newest_lately_show_it()
@@ -47,6 +47,14 @@ public sealed class TagTypingTests
         {
             await Assert.That(Why(_nothing, made: made)).IsEqualTo("the newest earlier tag is two weeks old or more, so its runs may be gone");
         }
+    }
+
+    [Test]
+    public async Task Where_tags_are_named_like_it_the_newest_of_those_has_to_be_new()
+    {
+        await Assert.That(Why(_nothing, made: Ago(365, 1, 2), alike: 1)).IsEqualTo("the newest tag like it is two weeks old or more, so its runs may be gone");
+        await Assert.That(Why(_nothing, made: Ago(40, 2, 90), alike: 2)).IsNull();
+        await Assert.That(Why(_nothing, made: Ago(40, 90, 2), alike: 2)).IsNotNull();
     }
 
     [Test]
