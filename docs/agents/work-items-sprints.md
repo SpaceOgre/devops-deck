@@ -50,9 +50,7 @@ every work item of the team in the relevant sprints, so the team's work is one l
 (`TeamWorkItemLists`, `WorkItemRules.Group`, `WorkItemRowViewModel` and `WorkItemRow` in the team style,
 `WorkItemDetailViewModel` and `WorkItemDetailView`, `WorkItemKeyboard`, `IWorkItemPage`): the page is about sprints,
 and the Work items slice already reads the Sprints slice's contract for its phases, so each slice uses only the other's
-public types. The page is built from the shared list pieces as the Pull requests page is (toolbar with "Updated" and
-Refresh, `ErrorBanner`, `ListPaneSplitter` with the shared `ListPaneWidth`, `ListSelection`, `ListKeyboard` through the
-key router with the right-click menu and Copy id / Copy link, `PaneFrame`s, the footer's `PaneChip` and keys).
+public types. The page is built from the shared list pieces ([adding a list slice](../../AGENTS.md#adding-a-list-slice)).
 
 What it shows:
 
@@ -344,7 +342,8 @@ The request (`ReorderBacklogStory.Request` and `SendAsync`, used by the plan's s
 | Backlog | `PATCH {project}/{team}/_apis/work/workitemsorder` | `ids` (the story), `parentId` (its own parent, 0 for none), `previousId`, `nextId` (0 at an end) |
 | A sprint | `PATCH {project}/{team}/_apis/work/iterations/{id}/workitemsorder` | the same and `iterationPath` |
 
-The drag is `Shared/Design/RowDrag` (`IRowDragHandler`; lists and drop line are the page's). `--action
+The drag is `Shared/Design/RowDrag` (`IRowDragHandler`, also Plan's; lists and drop line are the page's): a `DragCard`
+follows the pointer, the cursor says what a drop would do (`RowDropKind`). `--action
 move-up|move-down|move-top|move-bottom` moves the selected story (sent at once by the screenshot's wait; fixture mode
 only) and `drop-line:<id>` shows the drop line above that story and sends nothing.
 
@@ -384,6 +383,7 @@ stories are moved into a **draft** that one review sends.
   (held over the chooser button, it opens; an open chooser covers its rows for a drop, `IRowDragHandler.Covers`). Stories
   only; a task or bug is not ticked, moved or ordered on its own. After S the row beside the moved one is selected; a held
   S, Space or Delete acts once; a drop-down that has the focus keeps every key.
+- **Mouse**: a double click opens a row beside; the row's menu, Ctrl+C and O copy and open.
 - **The draft** (`PlanDraft`, kept in `PlanStore` for the run): one for all sprints, never written to disk. **Nothing is
   sent while planning**, the order included: here a move is not the direct action of the Backlog view. It stays over the
   views, pages and a page made again.

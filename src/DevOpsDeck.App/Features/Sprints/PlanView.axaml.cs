@@ -1,7 +1,10 @@
+using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Panes;
 
@@ -26,6 +29,7 @@ public partial class PlanView : UserControl, IRowDragHandler
         InitializeComponent();
         RowDrag.Attach(this, [LeftSide.Stories, RightSide.Stories], this);
         AddHandler(Button.ClickEvent, OnClick);
+        AddHandler(DoubleTappedEvent, OnDoubleTapped);
         Sides.SizeChanged += (_, _) => ShowSides();
     }
 
@@ -79,7 +83,9 @@ public partial class PlanView : UserControl, IRowDragHandler
         }
 
         // A held S, Space or Delete acts once, as the other action keys do.
-        if (e.Key is Key.S or Key.Space or Key.Delete && e.KeyModifiers == KeyModifiers.None && e.Source is not Button && KeyRepeat.IsRepeat(this, e))
+        if (((e.Key is Key.S or Key.Space or Key.Delete && e.KeyModifiers == KeyModifiers.None && e.Source is not Button)
+                || (e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Control)))
+            && KeyRepeat.IsRepeat(this, e))
         {
             e.Handled = true;
             return;
@@ -148,6 +154,13 @@ public partial class PlanView : UserControl, IRowDragHandler
             case (Key.O, KeyModifiers.None):
                 handled = board.OpenSelected(inBrowser: true);
                 break;
+            // Text selected in the last send's report copies itself.
+            case (Key.C, KeyModifiers.Control) when e.Source is not SelectableTextBlock:
+                handled = board.CopySelected(link: false);
+                break;
+            case (Key.C, KeyModifiers.Control | KeyModifiers.Shift):
+                handled = board.CopySelected(link: true);
+                break;
             case (Key.Enter, KeyModifiers.Control):
                 _ = board.ReviewAsync();
                 break;
@@ -185,11 +198,11 @@ public partial class PlanView : UserControl, IRowDragHandler
         }
     }
 
-    bool IRowDragHandler.Start(object item)
+    RowDragCard? IRowDragHandler.Start(object item)
     {
         if (Board is not { } board || item is not PlanRow row || board.SideOf(row) is not { } side)
         {
-            return false;
+            return null;
         }
 
         _page!.Panes.Notice = null;
@@ -197,31 +210,52 @@ public partial class PlanView : UserControl, IRowDragHandler
         board.Activate(side);
         _from = side;
         _dragged = board.Dragged(row);
-        return true;
+        return _dragged.Count > 1
+            ? new RowDragCard($"{_dragged.Count.ToString(CultureInfo.InvariantCulture)} stories")
+            : new RowDragCard(row.Item.Title, row.Item.IconKey, row.Item.TypeColour);
     }
 
-    void IRowDragHandler.Over(ListBox list, object overItem, bool lowerHalf)
+    RowDropKind IRowDragHandler.Over(ListBox list, object overItem, bool lowerHalf)
     {
         ClearTargets();
-        if (Board is { } board && _from is { } from && overItem is PlanRow row && board.DropAt(_dragged, from, row, lowerHalf) is { } drop)
+        if (Board is not { } board || _from is not { } from || overItem is not PlanRow row)
         {
-            _drop = drop;
-            (drop.Side.IsLeft ? LeftSide : RightSide).Drop = drop;
+            return RowDropKind.None;
         }
+
+        if (board.DropAt(_dragged, from, row, lowerHalf) is not { } drop)
+        {
+            return board.LeavesAsIs(_dragged, from, row) ? RowDropKind.Unchanged : RowDropKind.None;
+        }
+
+        _drop = drop;
+        var view = drop.Side.IsLeft ? LeftSide : RightSide;
+        view.Drop = drop;
+        if (ReferenceEquals(drop.Side, from))
+        {
+            return RowDropKind.Reorder;
+        }
+
+        view.SetDropTarget(true);
+        return RowDropKind.Move;
     }
 
-    void IRowDragHandler.Outside() => ClearTargets();
+    RowDropKind IRowDragHandler.Outside()
+    {
+        ClearTargets();
+        return RowDropKind.None;
+    }
 
     // An open chooser lies over its side's rows: only its names take a drop there.
     bool IRowDragHandler.Covers(PointerEventArgs at) =>
         new[] { LeftSide, RightSide }.Any(v => v.Side is { IsChooserOpen: true } && v.IsOver(at));
 
-    void IRowDragHandler.OutsideAt(PointerEventArgs at)
+    RowDropKind IRowDragHandler.OutsideAt(PointerEventArgs at)
     {
         ClearTargets();
         if (_from is not { } from)
         {
-            return;
+            return RowDropKind.None;
         }
 
         foreach (var view in new[] { LeftSide, RightSide })
@@ -233,22 +267,38 @@ public partial class PlanView : UserControl, IRowDragHandler
 
             if (view.ChoiceUnder(at) is { } choice)
             {
-                if (!choice.Place.IsFinished && choice.Place.Key != from.Place?.Key)
+                if (choice.Place.IsFinished || choice.Place.Key == from.Place?.Key)
                 {
-                    _choice = choice;
-                    choice.IsDropTarget = true;
+                    return RowDropKind.None;
                 }
+
+                _choice = choice;
+                choice.IsDropTarget = true;
+                return RowDropKind.Move;
             }
-            else if (view.IsOverChooserButton(at))
+
+            if (view.IsOverChooserButton(at))
             {
                 side.IsChooserOpen = true;
+                return RowDropKind.Unchanged;
             }
-            else if (!side.IsChooserOpen && !ReferenceEquals(side, from) && side.Place is { IsFinished: false })
+
+            if (ReferenceEquals(side, from))
+            {
+                return RowDropKind.Unchanged;
+            }
+
+            if (!side.IsChooserOpen && side.Place is { IsFinished: false })
             {
                 _area = view;
                 view.SetDropTarget(true);
+                return RowDropKind.Move;
             }
+
+            return RowDropKind.None;
         }
+
+        return RowDropKind.None;
     }
 
     void IRowDragHandler.Drop()
@@ -330,6 +380,22 @@ public partial class PlanView : UserControl, IRowDragHandler
             view.Drop = null;
             view.SetDropTarget(false);
         }
+    }
+
+    // A double click on a row opens it beside, as Enter does; not on its tick box or chevron.
+    private void OnDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (Board is not { } board || e.Source is not Visual source
+            || source.GetSelfAndVisualAncestors().TakeWhile(v => v is not ListBoxItem).Any(v => v is Button)
+            || source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is not PlanRow row
+            || board.SideOf(row) is not { } side)
+        {
+            return;
+        }
+
+        side.Selection.SelectRow(row);
+        board.Activate(side);
+        e.Handled = board.OpenSelected(inBrowser: false);
     }
 
     // The Clear and move buttons of the sides: their commands are the board's, which a side does not know.

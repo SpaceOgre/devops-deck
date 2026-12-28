@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.UiTests.Support;
 
@@ -186,6 +187,105 @@ public class BacklogDragWindowTests
         await Assert.That(problems).IsEmpty();
     }
 
+    [Test]
+    public async Task A_card_follows_the_pointer_and_the_cursor_says_what_a_drop_does()
+    {
+        var problems = await OnBacklog(async (window, page, _, found) =>
+        {
+            var view = window.GetVisualDescendants().OfType<SprintsView>().Single();
+            var target = Row(window, 4160);
+            var above = target.TranslatePoint(new Point(target.Bounds.Width / 2, 3), window)!.Value;
+            var own = Centre(window, Row(window, 4165));
+            var title = page.Detail.Selected!.Title;
+            var sprint = page.Backlog.Groups.First(g => g.Rows.Count > 0 && g.Rows.All(r => r.Id != 4165)).Rows[0].Id;
+
+            window.MouseDown(own, MouseButton.Left, RawInputModifiers.None);
+            foreach (var (where, at, cursor) in new[]
+            {
+                ("own row", own + new Point(6, 0), "Arrow"),
+                ("another place in the group", above, "SizeNorthSouth"),
+                ("a story of another group", Centre(window, Row(window, sprint)), "No"),
+                ("the toolbar", new Point(window.Bounds.Width / 2, 4), "No"),
+                ("the corner", new Point(window.Bounds.Width - 2, window.Bounds.Height - 2), "No"),
+            })
+            {
+                window.MouseMove(at, RawInputModifiers.LeftMouseButton);
+                await Layouts.SettleAsync(window);
+                if (view.Cursor?.ToString() != cursor)
+                {
+                    found.Add($"{where}: cursor {view.Cursor}, not {cursor}");
+                }
+
+                var card = Cards(window).SingleOrDefault();
+                var box = card is null ? default : Boxes.OrEmpty(card, window);
+                if (card is null || card.Text != title || card.Data is null || card.IsHitTestVisible || box.Width < 1
+                    || box.X < 0 || box.Y < 0 || box.Right > window.Bounds.Width + 0.5 || box.Bottom > window.Bounds.Height + 0.5)
+                {
+                    found.Add($"{where}: card {card?.Text} {box}");
+                }
+            }
+
+            window.MouseUp(new Point(window.Bounds.Width / 2, 4), MouseButton.Left, RawInputModifiers.None);
+            await Layouts.SettleAsync(window);
+            if (Cards(window).Any() || view.Cursor is not null || page.HasUnsent)
+            {
+                found.Add($"after a drop nowhere: {Cards(window).Count()} cards, cursor {view.Cursor}");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("drop")]
+    [Arguments("esc")]
+    [Arguments("capture")]
+    [Arguments("page")]
+    public async Task The_card_is_gone_when_the_drag_ends(string how)
+    {
+        var problems = await OnBacklog(async (window, page, _, found) =>
+        {
+            IPointer? pointer = null;
+            window.AddHandler(InputElement.PointerMovedEvent, (_, e) => pointer = e.Pointer, handledEventsToo: true);
+            var target = Row(window, 4160);
+            var above = target.TranslatePoint(new Point(target.Bounds.Width / 2, 3), window)!.Value;
+            window.MouseDown(Centre(window, Row(window, 4165)), MouseButton.Left, RawInputModifiers.None);
+            window.MouseMove(above, RawInputModifiers.LeftMouseButton);
+            window.MouseMove(above, RawInputModifiers.LeftMouseButton);
+            await Layouts.SettleAsync(window);
+            if (Cards(window).Count() != 1)
+            {
+                found.Add($"{Cards(window).Count()} cards while dragging");
+            }
+
+            switch (how)
+            {
+                case "drop":
+                    window.MouseUp(above, MouseButton.Left, RawInputModifiers.None);
+                    break;
+                case "esc":
+                    window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                    window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                    break;
+                case "capture":
+                    pointer!.Capture(null);
+                    break;
+                default:
+                    page.StartAction("view:sprints");
+                    break;
+            }
+
+            await Layouts.UntilAsync(window, () => !Cards(window).Any(), $"the card to go after {how}");
+            await page.Backlog.WhenMovesSettledAsync();
+            if (how != "drop" && (page.HasUnsent || page.Backlog.Drop is not null))
+            {
+                found.Add($"{how}: unsent {page.HasUnsent}, drop {page.Backlog.Drop}");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
     private static Task<List<string>> OnBacklog(Func<MainWindow, SprintsViewModel, Tests.Support.TestServices, List<string>, Task> body) =>
         ShellWindow.RunAsync(async (window, shell, test, found) =>
         {
@@ -209,4 +309,6 @@ public class BacklogDragWindowTests
 
     private static Point Centre(Window window, Control target) =>
         target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+
+    private static IEnumerable<DragCard> Cards(Window window) => window.GetVisualDescendants().OfType<DragCard>();
 }
