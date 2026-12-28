@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using DevOpsDeck.Phone.PullRequests;
 
 namespace DevOpsDeck.PhoneUi.Controls;
@@ -93,6 +94,35 @@ internal sealed class RowsPanel : Panel
         }
     }
 
+    /// <summary>How far down the screen is.</summary>
+    internal double Offset => _scroll.Offset.Y;
+
+    /// <summary>Where the row at <paramref name="index"/> begins.</summary>
+    internal double TopOf(int index) => _items[index].Top;
+
+    /// <summary>The first line of code on the screen, and how far under its top it begins (negative: it began above).</summary>
+    internal (int Row, double Y)? TopLine()
+    {
+        for (var i = 0; i < _items.Count; i++)
+        {
+            if (_items[i] is { Row: CodeRow } item && item.Top + item.Height > _scroll.Offset.Y)
+            {
+                return (i, item.Top - _scroll.Offset.Y);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Scrolls to <paramref name="offset"/>, as far as there is something; returns where it came to.</summary>
+    internal double MoveTo(double offset)
+    {
+        _scroll.UpdateLayout();
+        _scroll.Offset = new Vector(0, Math.Max(0, offset));
+        _scroll.UpdateLayout();
+        return _scroll.Offset.Y;
+    }
+
     /// <summary>Scrolls to the first row that <paramref name="wanted"/> accepts, with some of what is above it.</summary>
     /// <param name="wanted">Which row.</param>
     /// <param name="onlyWhenOut">Stay when the whole row is on the screen.</param>
@@ -110,6 +140,19 @@ internal sealed class RowsPanel : Panel
     {
         if (_width != availableSize.Width)
         {
+            // Turning the phone changes how wrapped lines and comments break: the line at the top stays there.
+            if (_width > 0 && _scroll.Offset.Y > 0 && TopLine() is { } top)
+            {
+                var line = _items[top.Row];
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (_items.Contains(line))
+                    {
+                        MoveTo(line.Top - top.Y);
+                    }
+                }, DispatcherPriority.Background);
+            }
+
             _width = availableSize.Width;
             foreach (var item in _items.Where(i => i.Row is CodeRow))
             {

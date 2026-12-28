@@ -15,8 +15,10 @@ public sealed class FilePage
     private readonly TimeProvider _time;
     private Task? _reading;
     private bool _isClosed;
-    private bool _openAll;
+    private bool _soughtAll;
     private (LoadedFileDiff From, IReadOnlyList<PullRequestThread> Threads, int Opened, bool OpenAll, IReadOnlyList<FileRow> Rows)? _built;
+
+    private bool OpensAll => IsWhole || _soughtAll;
 
     // The version shown, and the comments that were read with it: newer comments have other line numbers than an older file.
     private FileVersions? _versions;
@@ -43,6 +45,9 @@ public sealed class FilePage
     public ChangedFile? File => PullRequest.File(Path);
 
     public Load<LoadedFileDiff> Diff { get; }
+
+    /// <summary>Every unchanged line shows, as chosen for all files.</summary>
+    public bool IsWhole { get; private set; }
 
     /// <summary>Find in this file. Once it is opened every unchanged line shows, so that it misses none.</summary>
     public FindInFile Find { get; } = new();
@@ -79,9 +84,9 @@ public sealed class FilePage
             }
 
             if (_built is not { } built || !ReferenceEquals(built.From, loaded) || !ReferenceEquals(built.Threads, _threads)
-                || built.Opened != _opened.Count || built.OpenAll != _openAll)
+                || built.Opened != _opened.Count || built.OpenAll != OpensAll)
             {
-                _built = built = (loaded, _threads, _opened.Count, _openAll, FileRows.Build(loaded, _threads, _versions?.IterationId ?? 0, _opened, _openAll));
+                _built = built = (loaded, _threads, _opened.Count, OpensAll, FileRows.Build(loaded, _threads, _versions?.IterationId ?? 0, _opened, OpensAll));
             }
 
             return built.Rows;
@@ -93,6 +98,21 @@ public sealed class FilePage
     {
         if (_opened.Add(key))
         {
+            OnChanged();
+        }
+    }
+
+    /// <summary>
+    /// Shows every unchanged line, or only those beside a change and in the gaps that were opened by hand. It reads nothing.
+    /// </summary>
+    public void ShowWhole(bool whole)
+    {
+        if (whole != IsWhole)
+        {
+            IsWhole = whole;
+
+            // What finding opened closes with it, so that turning it off shows.
+            _soughtAll &= whole || Find.IsOpen;
             OnChanged();
         }
     }
@@ -113,7 +133,7 @@ public sealed class FilePage
 
     private void OnChanged()
     {
-        _openAll |= Find.IsOpen;
+        _soughtAll |= Find.IsOpen;
         Find.Look(Rows);
         Changed?.Invoke();
     }

@@ -200,32 +200,6 @@ names a release phase or an environment.
   code search still finds work items. The rest of the app goes on: a 401 there says nothing about
   the token elsewhere.
 
-## Code
-
-- **`RepositoriesPage`**: "Opened recently" (at most 5, only without a filter), then all by name. A disabled repository is left
-  out. One without a default branch is empty, and says so without a request.
-- **`FolderPage`**: folders before files, and the folder's README under them, through `MarkdownView` with
-  [its rules](markdown.md#markdown). `CodePaths` turns its relative links into the web's addresses, which `PhoneSession.ScreenFor`
-  opens here when they name this project's repository and a branch. A commit, a tag, another project, a repository that is not
-  known, and what leads out of the repository are never guessed. A README over 256 KB is not shown under the folder.
-- **A branch chosen** (`BranchSheet`, `Navigation.Switch`) moves the folders under it on the stack as well, so back stays on it. A path
-  that is not on the branch says so and keeps the button. The shown branch is second in the chooser, after the default one.
-- **`CodeFilePage`** gives the same rows as a pull request's file (`FileRows`), without changes. A file that is binary, larger than 1 MB, empty or
-  not on the branch says so.
-- **The search icon** in a folder's header searches that repository ([Search](#sprints-work-items-and-search)); in an open
-  file it finds in that file.
-- **Find in file and Wrap** (`FindInFile`, `CodeTools`) are the same in both kinds of file. In a pull request's file, finding opens the lines
-  that were left out.
-- **A hit of the code search** opens the file on the hit's branch at its line. The line comes from what the answer says, else from
-  the place it names when the word stands there, else it is the first line with the word. Its
-  branch is named on its row when it is not the default one.
-- Left as it is: a symlink shows its target's path as text, and a repository without a default branch in the answer is taken as empty.
-- **What it rests on.** Documented (REST 7.1): Items - List (`scopePath`, `recursionLevel=oneLevel`) and Items - Get, both with a
-  branch as `versionDescriptor`; `isDisabled`; the code search's `repository.id`, `includeSnippet`, and `matches` with `charOffset`
-  and `length`. Assumed: a file's path as `scopePath` answers that file alone, a submodule is `commit`, what is not there is a
-  404, an empty repository has no `defaultBranch`, a match has `line` and `codeSnippet`, and the offset counts characters
-  (`SearchCode` manages without these three).
-
 ## Connecting
 
 `ConnectFlow` (the steps) and `TokenCheck` (what the token gives) are in `DevOpsDeck.Phone/Connection`; `ConnectView` draws
@@ -380,7 +354,7 @@ need no button (pull down).
 ## What is stored
 
 - **The token**, encrypted ([The token](#the-token)), and `settings.json`: the organisation, [projects](android-projects.md) and teams, your id and
-  name, and the switches.
+  name, and the switches (whether a changed file shows whole is one).
 - **The lists** (`ListStore`, one file per list and project): ids, titles, states, names and dates, so the app starts with something to
   see. Of the sprints only the current ones, without their items' descriptions and people's sign-in names
   (`SprintItems.ToStore`). A pull request's row also has what stops it, and a work item's whether it is started; a list
@@ -401,15 +375,6 @@ need no button (pull down).
 - **Nothing else**: descriptions, read comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,
   work item, folder, file or run closes; search text goes with the search.
 - Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.
-
-## Comments and long lines in a file
-
-- `FileRows` places comments by the desktop's rules (`DiffThreads` in Core; [what they are and
-  why](diff-viewer.md#comments-in-the-diff)): those on the file, on its old name or on a line this version does not have
-  are above the first line, and one whose line may have moved says so. The phone reads comments without asking Azure DevOps
-  to track them to the latest version, so it says that more often than the desktop does.
-- `FilePage` shows a file with the comments read with that version of it, never newer comments on an older file.
-- One line shows at most 3,000 characters, and a row under it says how many more there are: a minified file is one line.
 
 ## Screens
 

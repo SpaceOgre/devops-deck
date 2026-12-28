@@ -5,8 +5,8 @@ Built with .NET 11 and Avalonia 12 (Fluent theme, no Electron or web views), Win
 
 ## How to read these guides
 
-This file is the root guide: read it fully. Before writing code, read every guide the table below names for your
-change (a change that touches two areas reads both).
+This file is the root guide: read it fully. Before writing code, read the guides named below for your
+change (two: both).
 
 | Guide | What it covers | Read it when you touch… |
 |---|---|---|
@@ -22,6 +22,7 @@ change (a change that touches two areas reads both).
 | [android-my-work.md](docs/agents/android-my-work.md) | My work | `MyWork`, `My*View` |
 | [android-tests.md](docs/agents/android-tests.md) | Tests | `TestsPage`, `TestWords`, `TestViews` |
 | [android-team.md](docs/agents/android-team.md) | Profile, deployments, versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
+| [android-code.md](docs/agents/android-code.md) | Code | `FileView`, `CodeBar` |
 | [android-wiki.md](docs/agents/android-wiki.md) | Wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
 | [android-projects.md](docs/agents/android-projects.md) | Projects | **anything the phone stores** |
 | [android-token-check.md](docs/agents/android-token-check.md) | Token check | `TokenCheck*` |

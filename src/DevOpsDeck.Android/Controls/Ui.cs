@@ -505,6 +505,9 @@ internal static class Ui
     /// <summary>How wide a text of the normal size is on one line.</summary>
     internal static double BaseWidth(string text) => WidthOf(text, TextSize.Base, FontWeight.Normal);
 
+    /// <summary>How wide "1 of 45" is between two arrows.</summary>
+    internal static double NumberWidth(string text) => WidthOf(text, TextSize.Number, FontWeight.Normal);
+
     private static double WidthOf(string text, string key, FontWeight weight) => new FormattedText(
         text, English, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: weight),
         Application.Current!.TryGetResource(key, null, out var size) && size is double points ? points : 13, Brushes.Black).Width;

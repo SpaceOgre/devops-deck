@@ -40,6 +40,9 @@ internal static class Sizes
     internal const double Icon = 18;
     internal const double SmallIcon = 14;
     internal const double BarIcon = 20;
+
+    /// <summary>The square behind the icon of a switch that is on.</summary>
+    internal const double Lit = 40;
     internal const double Avatar = 22;
 
     /// <summary>The square with a project's two letters.</summary>

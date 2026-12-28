@@ -771,7 +771,7 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   builds from a result's names (never a URL from the answer): `{project}/_git/{repository}?path=…&version=GB{branch}`,
   `{project}/_wiki/wikis/{wiki}?pagePath=…&wikiVersion=GB{branch}` (the path from the file's: [Wiki](wiki.md#the-text)) and `{project}/_search?text=…&type=workitem|code|wiki`
   for all of them. A repository that is not Git has no file address: its row opens the search page.
-- [The phone's code](android.md#code).
+- [The phone's code](android-code.md).
 - An `infoCode` that explains an empty answer (still indexing, a prefix wildcard, items not accessible) replaces the
   group's "No results".
 

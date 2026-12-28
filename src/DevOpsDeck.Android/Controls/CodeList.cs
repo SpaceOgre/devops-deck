@@ -28,6 +28,10 @@ internal sealed class CodeList : Panel
     private double _numberWidth;
     private double _textWidth;
     private IReadOnlyDictionary<LineKey, FoundInLine> _found = new Dictionary<LineKey, FoundInLine>();
+    private IReadOnlyList<FileRow> _shown = [];
+
+    // Where "Next change" went last, to go on from there while nobody has moved the screen.
+    private (IReadOnlyList<FileRow> Rows, double Offset, int Block)? _jump;
 
     /// <param name="between">Draws every row that is not a line of code.</param>
     internal CodeList(Func<FileRow, Control> between)
@@ -90,8 +94,48 @@ internal sealed class CodeList : Panel
             _rows.RedrawLines();
         }
 
+        _shown = rows;
         _rows.Show(rows);
         Fit();
+    }
+
+    internal bool HasCode => _shown.Any(r => r is CodeRow);
+
+    internal bool HasChanges => ChangedBlocks.In(_shown).Count > 0;
+
+    /// <summary>
+    /// Goes to the next block of changed lines below the top, with a little above it. True when that began over from the
+    /// first one.
+    /// </summary>
+    internal bool NextChange()
+    {
+        var blocks = ChangedBlocks.In(_shown);
+        if (blocks.Count == 0)
+        {
+            return false;
+        }
+
+        var context = 3 * (LineHeight + (2 * LinePadding));
+        var last = _jump is { } jump && ReferenceEquals(jump.Rows, _shown) && Math.Abs(_rows.Offset - jump.Offset) < LineHeight ? jump.Block : (int?)null;
+        var (block, beganOver) = ChangedBlocks.Next([.. blocks.Select(_rows.TopOf)], _rows.Offset, last);
+
+        // Twice: wrapped lines that are built on the way may be higher than was guessed.
+        _rows.MoveTo(_rows.TopOf(blocks[block]) - context);
+        _jump = (_shown, _rows.MoveTo(_rows.TopOf(blocks[block]) - context), block);
+        return beganOver;
+    }
+
+    /// <summary>Does <paramref name="change"/>, which shows other rows, and leaves the line at the top where it was.</summary>
+    internal void KeepPlace(Action change)
+    {
+        var before = _shown;
+        var top = _rows.TopLine();
+        change();
+        if (top is { } at && _rows.Offset > 0 && ChangedBlocks.Kept(before, at.Row, _shown) is { } kept)
+        {
+            // A line further on than the one at the top comes to the top itself.
+            _rows.MoveTo(_rows.TopOf(kept.Row) - (kept.From == at.Row ? at.Y : 0));
+        }
     }
 
     /// <summary>Scrolls to the first row that <paramref name="wanted"/> accepts.</summary>
