@@ -57,7 +57,7 @@ public sealed partial class LeftOutLine : ObservableObject, IDisposable
         _services.Connection.ProjectsChanged -= OnProjectsChanged;
     }
 
-    private void OnProjectsChanged(object? sender, ActiveConnection? removed) => Read(_services.Settings.Current);
+    private void OnProjectsChanged(object? sender, ProjectsChange change) => Read(_services.Settings.Current);
 
     private void OnSettingsChanged(object? sender, AppSettings settings) => Read(settings);
 

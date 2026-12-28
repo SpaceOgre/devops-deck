@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using DevOpsDeck.App.Shared.Design;
 
@@ -19,6 +20,7 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         ListKeyboard.AttachPage(this, () => DataContext as SettingsViewModel, PageFrame);
+        AddHandler(LostFocusEvent, OnFocusLost, RoutingStrategies.Bubble, handledEventsToo: true);
         MenuButton.Flyout!.Opened += (_, _) => Dispatcher.UIThread.Post(() => FoldedMenu.Selected?.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
     }
 
@@ -66,6 +68,24 @@ public partial class SettingsView : UserControl
         else if (e.PropertyName is nameof(SettingsViewModel.Tab))
         {
             MenuButton.Flyout!.Hide();
+        }
+    }
+
+    // On Team profile's row of projects Alt and a number choose one, and a key needs something with the focus to reach the page.
+    // "Edit…", back, Discard and Apply go away as they are pressed, and take the focus with them.
+    private void OnFocusLost(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel?.Projects is not null)
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (_viewModel?.Projects is not null && TopLevel.GetTopLevel(this)?.FocusManager is { } focus && focus.GetFocusedElement() is null)
+                    {
+                        PageFrame.Focus(NavigationMethod.Pointer);
+                    }
+                },
+                DispatcherPriority.Loaded);
         }
     }
 

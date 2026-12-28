@@ -6,6 +6,7 @@ using DevOpsDeck.App.Features.Help;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Logging;
+using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shell;
 
@@ -25,8 +26,8 @@ public enum ProfileEditorMode
 }
 
 /// <summary>
-/// Settings › Team profile, for the active connection: the profile the connection keeps (<see cref="ConnectionService.ProfileDocument"/>,
-/// or one written from its sections when it was imported before the text was kept), edited as a draft
+/// Settings › Team profile, for one of the app's projects (<see cref="EditedProject"/>): the profile kept for it
+/// (<see cref="KeptProfile.TextOf(ActiveConnection)"/>), edited as a draft
 /// (<see cref="ProfileDraft"/>) through forms or as JSON, applied as an import applies it
 /// (<see cref="ConnectionService.ApplyProfile"/>), and exported to a file. A profile is local configuration: nothing here is
 /// sent to Azure DevOps, so none of it goes through the action pipeline's confirmation (the toasts are its only part used).
@@ -42,24 +43,67 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     private ProfileDraft? _draft;
     private bool _applying;
     private bool _askedAboutDraft;
-    private (string Project, string Team)? _loadedFor;
+    private readonly PaneFocus? _panes;
+    private readonly EditedProject _project;
     private ProfileLookups? _lookups;
     private ProfileSectionForm? _opened;
     private bool _isLeft;
 
-    public ProfileEditorViewModel(AppServices services, INavigator navigator)
+    /// <param name="services">The app's services.</param>
+    /// <param name="navigator">Connect, and a help topic opened beside.</param>
+    /// <param name="panes">Whose footer says why another project is not shown; null where there is none (tests).</param>
+    public ProfileEditorViewModel(AppServices services, INavigator navigator, PaneFocus? panes = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(navigator);
         _services = services;
         _navigator = navigator;
+        _panes = panes;
+        _project = new EditedProject(services);
+        _project.Row.Chosen = (number, _) => Choose(number);
         services.Connection.Changed += OnConnectionChanged;
+        services.Connection.ProjectsChanged += OnProjectsChanged;
         services.Connection.PropertyChanged += OnConnectionPropertyChanged;
-        services.KeptProfile.Unapplied = HasUnapplied;
-        Load();
+        services.KeptProfile.Unapplied = Unapplied;
+        Load(_project.Wanted);
     }
 
-    /// <summary>The draft, or null while the connection has no profile and none was started.</summary>
+    /// <summary>The project whose profile is shown and edited, as it is now; null without a connection.</summary>
+    public ActiveConnection? Project => _project.Now;
+
+    /// <summary>The tab's own row of projects: which one's profile it shows, whatever project the other pages show.</summary>
+    public ProjectSwitch Projects => _project.Row;
+
+    /// <summary>
+    /// Shows the profile of the project with choice <paramref name="number"/> in the row, and stays with it. Not while the one
+    /// shown has changes that are not applied: the footer says why, and it returns false, as for a number without a project.
+    /// </summary>
+    public bool Choose(int number)
+    {
+        if (_project.At(number) is not { } project)
+        {
+            _panes?.Notice = Projects.Count > 0
+                ? $"Settings › Team profile shows one project at a time: Alt+{ProjectSwitch.FirstProject} to Alt+{Projects.Count} choose which."
+                : null;
+            return false;
+        }
+
+        if (project.Key != _project.Key)
+        {
+            if (IsDirty)
+            {
+                _panes?.Notice = _project.Locked;
+                return false;
+            }
+
+            Load(project);
+        }
+
+        _project.Keep();
+        return true;
+    }
+
+    /// <summary>The draft, or null while the project has no profile and none was started.</summary>
     public ProfileDraft? Draft
     {
         get => _draft;
@@ -80,7 +124,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             if (value is not null)
             {
                 value.Changed += OnDraftChanged;
-                var lookups = _lookups = _services.Connection.Primary is { } now ? ProfileLookups.For(now, _services.Sync, _services.Time, _lookups) : null;
+                var lookups = _lookups = _project.Now is { } now ? ProfileLookups.For(now, _services.Sync, _services.Time, _lookups) : null;
                 Environments = new EnvironmentsForm(value, lookups);
                 Versioning = new VersioningForm(value, lookups);
                 Deployments = new DeploymentsForm(value, lookups);
@@ -109,7 +153,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     /// <summary>Whether there is a profile to show (applied, or started and not yet applied).</summary>
     public bool HasProfile => _draft is not null;
 
-    /// <summary>Whether the connection has no profile: the tab explains what one adds and how to start.</summary>
+    /// <summary>Whether the project has no profile: the tab explains what one adds and how to start.</summary>
     public bool HasNoProfile => IsConnected && _draft is null;
 
     /// <summary>What the tab shows.</summary>
@@ -200,6 +244,14 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     /// <summary>Whether the draft differs from the applied profile: the unsaved-changes bar shows.</summary>
     public bool IsDirty => _draft?.IsDirty == true;
 
+    /// <summary>The unsaved-changes bar's title, which names the project when there are several.</summary>
+    public string UnsavedTitle => $"Unsaved changes{_project.Named(" for ")}";
+
+    /// <summary>What Import does with a file, while the project has no profile.</summary>
+    public string ImportNote => _project.IsOneOfSeveral
+        ? "From a colleague. One for this project is applied at once. One for another of your projects asks, and goes to that one."
+        : "From a colleague. One for this organisation is applied at once, one for another opens Connect.";
+
     /// <summary>What applying would change, in plain words ("Deployments page appears · 2 environments changed").</summary>
     public string ChangesText => _draft is { IsDirty: true } draft
         ? string.Join(" · ", ProfileChanges.Describe(draft.IsApplied ? draft.AppliedText : null, draft.Text, draft.Renames.Pairs))
@@ -213,7 +265,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         ? draft.Problems.Count == 1 ? "Fix 1 problem before applying." : $"Fix {draft.Problems.Count} problems before applying: the summary shows which sections have them."
         : null;
 
-    /// <summary>Whether Export is on: the connection has an applied profile.</summary>
+    /// <summary>Whether Export is on: the project has an applied profile.</summary>
     public bool CanExport => _draft is { IsApplied: true };
 
     /// <summary>Why Import waits, and what Export leaves out, while there are changes; or null.</summary>
@@ -234,11 +286,11 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
     // --- Commands ------------------------------------------------------------------------------------------------
 
-    /// <summary>Starts a profile with only the connection's organisation, project and team, as a draft to apply.</summary>
+    /// <summary>Starts a profile with only the organisation, project and team, as a draft to apply.</summary>
     [RelayCommand]
     public void StartEmpty()
     {
-        if (_services.Connection.Primary is not { } connection || _draft is not null)
+        if (_project.Now is not { } connection || _draft is not null)
         {
             return;
         }
@@ -252,8 +304,9 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     public const string ImportActionName = "import-profile";
 
     /// <summary>
-    /// Picks a profile file. For this organisation it is applied, asking first when it replaces one (<see cref="ConnectionSwitcher.ApplyAsync"/>);
-    /// for another one Connect opens, filled in with it, and nothing changes until that connection is saved.
+    /// Picks a profile file. For this organisation it is applied to the project it is for, asking first when it replaces a profile
+    /// or is for another project than the one shown, which then shows (<see cref="ConnectionSwitcher.ImportAsync"/>);
+    /// for another organisation Connect opens, filled in with it, and nothing changes until that connection is saved.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanImport))]
     public async Task ImportAsync()
@@ -274,7 +327,13 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
         if (_services.Switcher.IsForCurrent(profile!))
         {
-            await _services.Switcher.ApplyAsync(profile!, text, profile!.Name ?? Path.GetFileName(path));
+            var applied = await _services.Switcher.ImportAsync(profile!, text, profile!.Name ?? Path.GetFileName(path), _project.Now);
+            if (applied is not null && applied != _project.Key && !IsDirty && _services.Connection.Projects.FirstOrDefault(p => p.Key == applied) is { } other)
+            {
+                Load(other);
+                _project.Keep();
+            }
+
             return;
         }
 
@@ -348,8 +407,9 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
     /// <summary>
     /// Applies the draft, as an import for the same organisation applies a profile: checked once more as a whole, saved
-    /// with the connection where an import saves it (its sections and its text), and in effect at once (pages appear or
-    /// go, the pages tied to the connection load again), with no restart. A toast says what changed.
+    /// with the draft's own project where an import saves it (its sections and its text), and in effect at once (pages appear or
+    /// go, that project's pages load again), with no restart. A toast says what changed. When the app no longer works with that
+    /// project, or something else changed its profile since the draft was made, nothing is applied and the toast says so.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanApply))]
     public void Apply()
@@ -359,13 +419,27 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             return;
         }
 
+        if (_project.Now is not { } project)
+        {
+            _services.Actions.ReportFailure(IsConnected
+                ? $"The profile was not applied: {_project.Read?.Project} is no longer one of your projects here."
+                : "The profile was not applied: there is no connection.");
+            return;
+        }
+
+        if (IsChangedMeanwhile(draft, project))
+        {
+            _services.Actions.ReportFailure($"Nothing was applied: the profile{_project.Of} was changed meanwhile, by an import for example. Discard shows it as it is now.");
+            return;
+        }
+
         var text = draft.Text;
         var changes = ProfileChanges.Describe(draft.IsApplied ? draft.AppliedText : null, text, draft.Renames.Pairs);
         _applying = true;
         bool applied;
         try
         {
-            applied = _services.Connection.ApplyProfile(profile.ConnectionProfile, text);
+            applied = _services.Connection.ApplyProfile(project.Key, profile.ConnectionProfile, text);
         }
         finally
         {
@@ -374,17 +448,18 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
         if (!applied)
         {
-            _services.Actions.ReportFailure("The profile was not applied: there is no connection.");
+            _services.Actions.ReportFailure($"The profile{_project.Of} was not applied: your projects changed meanwhile.");
             return;
         }
 
         draft.Reset(text);
+        ShowProjects();
         _askedAboutDraft = false;
         _services.Log.Info("profile", $"Applied a profile in Settings: {changes.Count} change(s).");
-        _services.Actions.ReportSuccess(changes.Count == 0 ? "Profile applied." : $"Profile applied. {string.Join(". ", changes)}.");
+        _services.Actions.ReportSuccess($"Profile{_project.Of} applied.{(changes.Count == 0 ? string.Empty : $" {string.Join(". ", changes)}.")}");
     }
 
-    /// <summary>Drops the draft's changes: back to the applied profile, or to none when it was never applied.</summary>
+    /// <summary>Drops the draft's changes: back to the project's profile as it is now, or to none when it has none.</summary>
     [RelayCommand]
     public void Discard()
     {
@@ -393,10 +468,9 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             return;
         }
 
-        if (!draft.IsApplied)
+        if (!draft.IsApplied || (_project.Now is { } project && IsChangedMeanwhile(draft, project)))
         {
-            Draft = null;
-            Mode = ProfileEditorMode.Summary;
+            Load(_project.Now);
             return;
         }
 
@@ -404,14 +478,19 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         _askedAboutDraft = false;
     }
 
-    /// <summary>Writes the applied profile to a file the user picks (<see cref="KeptProfile.ExportAsync"/>), never the draft's changes.</summary>
+    /// <summary>Writes the applied profile to a file the user picks (<see cref="KeptProfile.ExportAsync(ActiveConnection)"/>), never the draft's changes.</summary>
     [RelayCommand]
-    public Task ExportAsync() => _services.KeptProfile.ExportAsync();
+    public Task ExportAsync() => _project.Now is { } project ? _services.KeptProfile.ExportAsync(project) : _services.KeptProfile.ExportAsync();
 
-    /// <summary>The tab is shown, also again.</summary>
+    /// <summary>The tab is shown, also again: with the project the other pages show, until one is chosen here or has a draft.</summary>
     public void OnShown()
     {
         _isLeft = false;
+        if (!IsDirty && _project.Wanted is { } project && project.Key != _project.Key)
+        {
+            Load(project);
+        }
+
         ShowForm();
     }
 
@@ -428,24 +507,23 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             return;
         }
 
+        // The toast may still be there when another project's profile is being changed: its Discard is for this one's.
+        var of = _project.Key;
         _askedAboutDraft = true;
         _services.Actions.ReportSuccess(
-            "Your profile changes are kept as a draft and are not applied: apply them in Settings › Team profile.",
-            new ActionFollowUp("Discard", Discard));
+            $"Your profile changes{_project.Named(" for ")} are kept as a draft and are not applied: apply them in Settings › Team profile.",
+            new ActionFollowUp("Discard", () =>
+            {
+                if (of == _project.Key)
+                {
+                    Discard();
+                }
+            }));
     }
 
     /// <summary>What the draft would change, for the question before exiting; null when there is nothing unsaved.</summary>
-    public string? UnsavedChanges => IsDirty ? ChangesText : null;
+    public string? UnsavedChanges => IsDirty ? _project.IsOneOfSeveral ? $"{_project.Read?.Project}: {ChangesText}" : ChangesText : null;
 
-    /// <summary>
-    /// The <c>--action</c> names on Settings › Team profile: <c>profile:edit:&lt;section&gt;</c> (<c>environments</c>,
-    /// <c>versioning</c>, <c>merge-queue</c>, <c>pull-requests</c>; another section opens the JSON view there),
-    /// <c>profile:json</c>, <c>profile:back</c>, <c>profile:start-empty</c>, <c>profile:apply</c>, <c>profile:discard</c>,
-    /// <c>profile:export</c>, <c>profile:leave</c> (as leaving the tab), <c>profile:set:&lt;path&gt;=&lt;value&gt;</c> and
-    /// <c>profile:remove:&lt;path&gt;</c> (change the draft, for screenshots: <c>profile:set:environments[0].name=</c>),
-    /// <c>profile:rename-environment:&lt;from&gt;=&lt;to&gt;</c> (as typed in the Environments form: what names it follows),
-    /// <c>profile:deployments:targets|deploy|redeploy|app:&lt;name&gt;|mode:&lt;name&gt;</c> and <c>profile:pick:&lt;field&gt;</c> (see <see cref="Pick"/>).
-    /// </summary>
     /// <summary>
     /// Why <c>profile:edit:&lt;section&gt;</c> would not open its form now, for a link that leads here (a help topic's):
     /// no connection, no profile yet, or Edit as JSON open with text that does not read (a form could not show it, and
@@ -466,7 +544,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
         if (_draft is null)
         {
-            return "There is no team profile yet: import one, or start an empty one, in Settings › Team profile.";
+            return $"{(_project.IsOneOfSeveral ? $"{_project.Read?.Project} has" : "There is")} no team profile yet: import one, or start an empty one, in Settings › Team profile.";
         }
 
         return Mode == ProfileEditorMode.Json && _draft.IsUnreadable
@@ -475,215 +553,18 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             : null;
     }
 
-    public bool StartAction(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        if (string.Equals(name, ImportActionName, StringComparison.OrdinalIgnoreCase))
-        {
-            if (!CanImport)
-            {
-                return false;
-            }
-
-            ImportCommand.Execute(null);
-            return true;
-        }
-
-        const string prefix = "profile:";
-        if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        var rest = name[prefix.Length..];
-        if (rest.StartsWith("edit:", StringComparison.OrdinalIgnoreCase))
-        {
-            if (_draft is null || ProfileSections.Parse(rest["edit:".Length..]) is not { } section)
-            {
-                return false;
-            }
-
-            Edit(section);
-            return true;
-        }
-
-        if (rest.StartsWith("deployments:", StringComparison.OrdinalIgnoreCase))
-        {
-            return DeploymentsAction(rest["deployments:".Length..]);
-        }
-
-        if (rest.StartsWith("pick:", StringComparison.OrdinalIgnoreCase))
-        {
-            return Pick(rest["pick:".Length..]);
-        }
-
-        if (rest.StartsWith("rename-environment:", StringComparison.OrdinalIgnoreCase))
-        {
-            return RenameEnvironment(rest["rename-environment:".Length..]);
-        }
-
-        if (rest.StartsWith("set:", StringComparison.OrdinalIgnoreCase))
-        {
-            var assignment = rest["set:".Length..];
-            var equals = assignment.IndexOf('=', StringComparison.Ordinal);
-            return equals > 0 && _draft is { } draft
-                && draft.Edit(null, root => ProfileNodes.SetPath(root, assignment[..equals], assignment[(equals + 1)..]));
-        }
-
-        if (rest.StartsWith("remove:", StringComparison.OrdinalIgnoreCase))
-        {
-            var path = rest["remove:".Length..];
-            return _draft is { } draft && draft.Edit(null, root => ProfileNodes.RemovePath(root, path));
-        }
-
-        switch (rest.ToUpperInvariant())
-        {
-            case "JSON":
-                EditJson();
-                return _draft is not null;
-            case "BACK":
-                Back();
-                return true;
-            case "START-EMPTY":
-                StartEmpty();
-                return _draft is not null;
-            case "APPLY":
-                Apply();
-                return true;
-            case "DISCARD":
-                Discard();
-                return true;
-            case "EXPORT":
-                _ = ExportAsync();
-                return true;
-            case "LEAVE":
-                Left();
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    // profile:rename-environment:<from>=<to>: renames an environment as typing in the Environments form would, so the
-    // targets and deploy modes that name it follow (profile:set changes only the path it names).
-    private bool RenameEnvironment(string assignment)
-    {
-        var equals = assignment.IndexOf('=', StringComparison.Ordinal);
-        if (equals <= 0 || _draft is null)
-        {
-            return false;
-        }
-
-        Edit(ProfileSection.Environments);
-        var row = Environments?.Rows.FirstOrDefault(r => string.Equals(r.Name, assignment[..equals], StringComparison.OrdinalIgnoreCase));
-        if (row is null)
-        {
-            return false;
-        }
-
-        row.Name = assignment[(equals + 1)..];
-        return true;
-    }
-
-    // profile:deployments:targets|deploy|redeploy|app:<name>|mode:<name>: the Deployments form at that page, app or mode.
-    private bool DeploymentsAction(string what)
-    {
-        if (_draft is null || Deployments is not { } form)
-        {
-            return false;
-        }
-
-        Edit(ProfileSection.Deployments);
-        if (what.StartsWith("app:", StringComparison.OrdinalIgnoreCase))
-        {
-            return form.SelectApp(what["app:".Length..]);
-        }
-
-        if (what.StartsWith("mode:", StringComparison.OrdinalIgnoreCase))
-        {
-            return form.Deploy.SelectMode(what["mode:".Length..]);
-        }
-
-        switch (what.ToUpperInvariant())
-        {
-            case "TARGETS":
-                form.Page = DeploymentsPage.Targets;
-                return true;
-            case "DEPLOY":
-                form.Page = DeploymentsPage.Deploy;
-                return true;
-            case "REDEPLOY":
-                form.Page = DeploymentsPage.Redeploy;
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    /// <summary>
-    /// <c>profile:pick:&lt;field&gt;</c>: opens a pick list's drop-down for a screenshot, on the form that shows it (opened
-    /// when another is shown): <c>repository</c> (Versioning), <c>check</c> (Merge queue), <c>field</c> (the first environment's work item field),
-    /// <c>pipeline</c> (the chosen app's first target's first pipeline), <c>stage</c> (its stage), <c>deploy-pipeline</c>
-    /// and <c>redeploy-pipeline</c>.
-    /// </summary>
-    private bool Pick(string field)
-    {
-        if (_draft is null)
-        {
-            return false;
-        }
-
-        PickField? picker;
-        switch (field.ToUpperInvariant())
-        {
-            case "REPOSITORY":
-                Edit(ProfileSection.Versioning);
-                picker = Versioning?.RepositoryField;
-                break;
-            case "CHECK":
-                Edit(ProfileSection.MergeQueue);
-                picker = MergeQueue?.StatusContextField;
-                break;
-            case "FIELD":
-                Edit(ProfileSection.Environments);
-                picker = Environments?.Rows.FirstOrDefault()?.Field;
-                break;
-            case "PIPELINE" or "STAGE":
-                if (!IsDeploymentsForm)
-                {
-                    Edit(ProfileSection.Deployments);
-                }
-
-                Deployments!.Page = DeploymentsPage.Targets;
-                var target = Deployments.Slots.Select(s => s.Target).FirstOrDefault(t => t is not null);
-                picker = field.Equals("stage", StringComparison.OrdinalIgnoreCase) ? target?.Stage : target?.Pipelines.FirstOrDefault()?.Field;
-                break;
-            case "DEPLOY-PIPELINE":
-                Edit(ProfileSection.Deployments);
-                Deployments!.Page = DeploymentsPage.Deploy;
-                picker = Deployments.Deploy.Pipeline;
-                break;
-            case "REDEPLOY-PIPELINE":
-                Edit(ProfileSection.Deployments);
-                Deployments!.Page = DeploymentsPage.Redeploy;
-                picker = Deployments.Redeploy.Pipeline;
-                break;
-            default:
-                return false;
-        }
-
-        picker?.Open();
-        return picker is not null;
-    }
+    /// <summary>The tab's <c>--action</c> names (<see cref="ProfileEditorActions"/>).</summary>
+    public bool StartAction(string name) => ProfileEditorActions.Start(this, name);
 
     public void Dispose()
     {
-        if (_services.KeptProfile.Unapplied == HasUnapplied)
+        if (_services.KeptProfile.Unapplied == Unapplied)
         {
             _services.KeptProfile.Unapplied = null;
         }
 
         _services.Connection.Changed -= OnConnectionChanged;
+        _services.Connection.ProjectsChanged -= OnProjectsChanged;
         _services.Connection.PropertyChanged -= OnConnectionPropertyChanged;
         if (_draft is not null)
         {
@@ -693,71 +574,21 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         DisposeForms();
     }
 
-    private bool HasUnapplied() => IsDirty;
+    private ProjectKey? Unapplied() => IsDirty ? _project.Key : null;
 
     // --- Loading -------------------------------------------------------------------------------------------------
 
-    // The connection's profile as text: what it kept, else written from its sections; none without either. The
-    // organisation, project and team are the connection's (a project switched on Settings › Connection is written in).
-    private void Load()
+    // The profile of project as text: what was kept of it, else written from its sections; none without either. The
+    // organisation, project and team are the project's (one switched on Settings › Connection is written in).
+    private void Load(ActiveConnection? project)
     {
-        if (_services.Connection.Primary is not { } connection)
+        _project.Use(project);
+        CaretLine = null;
+        var text = project is null ? null : _services.KeptProfile.TextOf(project);
+        Draft = text is null ? null : new ProfileDraft(text, Context(project!));
+        if (project is null)
         {
-            _loadedFor = null;
-            Draft = null;
             _lookups = null;
-            return;
-        }
-
-        _loadedFor = (connection.Project, connection.Team);
-        var text = _services.KeptProfile.Text;
-        Draft = text is null ? null : new ProfileDraft(text, Context(connection));
-        if (_draft is null)
-        {
-            Mode = ProfileEditorMode.Summary;
-        }
-    }
-
-    private ProfileDraftContext Context(ActiveConnection connection) =>
-        new(connection.Organization, connection.Project, connection.Team, _services.Connection.ContainsSavedToken);
-
-    private static string OrganizationUrl(ActiveConnection connection) => connection.Organization.BaseUri.AbsoluteUri.TrimEnd('/');
-
-    private void OnConnectionChanged(object? sender, EventArgs e)
-    {
-        if (_applying)
-        {
-            return;
-        }
-
-        // Another connection, or the same one put in place again (Clear stored lists, another project): read its profile
-        // again, keeping a draft with changes when it is still the same organisation. The draft follows the project and team,
-        // so it can still be applied; changes to a profile that was removed with its project go with it.
-        var previous = _draft;
-        var before = _loadedFor;
-        var keep = previous is { IsDirty: true } && _services.Connection.Primary is { } now
-            && ProfileDocument.TryParse(previous.Text) is { } root
-            && AzureDevOps.AdoOrganization.TryParse(ProfileNodes.Text(root, ProfileDocument.OrganizationUrlKey), out var organization, out _)
-            && ConnectionService.IsSameOrganization(organization, now.Organization)
-                ? previous.Text
-                : null;
-        Load();
-        if (_draft is null && previous is { IsApplied: true })
-        {
-            keep = null;
-        }
-
-        if (keep is not null)
-        {
-            keep = Follow(keep, before);
-            if (_draft is null && _services.Connection.Primary is { } connection)
-            {
-                Draft = new ProfileDraft(keep, Context(connection), isApplied: false);
-            }
-            else
-            {
-                _draft?.SetText(keep);
-            }
         }
 
         if (_draft is null)
@@ -765,14 +596,103 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             Back();
         }
 
+        ShowProjects();
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(HasNoProfile));
     }
 
-    // The project and team the draft still has from before become the connection's; what was typed instead stays.
-    private string Follow(string text, (string Project, string Team)? before)
+    private ProfileDraftContext Context(ActiveConnection connection) =>
+        new(connection.Organization, connection.Project, connection.Team, _services.Connection.ContainsSavedToken);
+
+    private static string OrganizationUrl(ActiveConnection connection) => connection.Organization.BaseUri.AbsoluteUri.TrimEnd('/');
+
+    // Whether the project's profile is another than the one the draft was made from: something else than this tab changed it.
+    private bool IsChangedMeanwhile(ProfileDraft draft, ActiveConnection project) =>
+        _services.KeptProfile.TextOf(project) is { } kept
+            ? !draft.IsApplied || !ProfileDocument.SameContent(kept, draft.AppliedText)
+            : draft.IsApplied;
+
+    // The row of projects, and what names the project.
+    private void ShowProjects()
     {
-        if (before is not { } old || _loadedFor is not { } now || ProfileDocument.TryParse(text) is not { } root)
+        var count = Projects.Count;
+        _project.ShowRow(IsDirty);
+        if (Projects.Count != count)
+        {
+            OnPropertyChanged(nameof(Projects));
+        }
+
+        OnPropertyChanged(nameof(UnsavedTitle));
+        OnPropertyChanged(nameof(ImportNote));
+        OnPropertyChanged(nameof(UnsavedChanges));
+    }
+
+    private void OnConnectionChanged(object? sender, EventArgs e)
+    {
+        if (!_applying)
+        {
+            FollowProject();
+        }
+    }
+
+    private void OnProjectsChanged(object? sender, ProjectsChange change)
+    {
+        var concerns = change switch
+        {
+            ProjectsChange.Removed(var removed) => removed.Key == _project.Key,
+            ProjectsChange.Replaced(_, var now) => !_applying && now.Key == _project.Key,
+            ProjectsChange.Added or ProjectsChange.FollowChanged => false,
+        };
+        if (concerns)
+        {
+            FollowProject();
+            return;
+        }
+
+        _project.CountProjects();
+        ShowProjects();
+    }
+
+    // The project is on another connection (Clear stored lists, another team, an import), or gone: its profile is read again. A
+    // draft with changes stays with its project, found by its id whatever place it has now, and goes with it. Only when the
+    // app works with one project, before and after, does it follow to another one of the organisation, so it can still be
+    // applied; changes to a profile that was removed with that project go with it.
+    private void FollowProject()
+    {
+        var previous = _draft is { IsDirty: true } dirty ? dirty : null;
+        var before = _project.Read;
+        var again = _project.Again;
+        var next = again is null && _project.WasOnlyOne && previous is not null && before is not null
+            && _services.Connection.Projects is [var only] && ConnectionService.IsSameOrganization(only.Organization, before.Organization)
+                ? only
+                : null;
+        Load(again ?? next ?? _services.Shown.Connection);
+        if (previous is null || before is null || (again ?? next) is not { } project || (next is not null && _draft is null && previous.IsApplied))
+        {
+            return;
+        }
+
+        // What it was made from stays its base: when that is not the project's profile any more, Apply says so.
+        var text = Follow(previous.Text, before, project);
+        if (!previous.IsApplied)
+        {
+            Draft = new ProfileDraft(text, Context(project), isApplied: false);
+            return;
+        }
+
+        var applied = Follow(previous.AppliedText, before, project);
+        if (_draft is null || IsChangedMeanwhile(new ProfileDraft(applied, Context(project)), project))
+        {
+            Draft = new ProfileDraft(applied, Context(project));
+        }
+
+        _draft!.SetText(text);
+    }
+
+    // The project and team the draft still has from before become the connection's; what was typed instead stays.
+    private static string Follow(string text, ActiveConnection old, ActiveConnection now)
+    {
+        if (ProfileDocument.TryParse(text) is not { } root)
         {
             return text;
         }
@@ -803,7 +723,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
     private void Refresh()
     {
-        Summary = _draft is { } draft && _services.Connection.Primary is { } connection
+        Summary = _draft is { } draft && _project.Now is { } connection
             ? ProfileSections.Describe(draft, connection.Organization.Name, connection.Project, connection.Team)
             : null;
         OnPropertyChanged(nameof(JsonText));
@@ -817,7 +737,8 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(CanExport));
         OnPropertyChanged(nameof(FileNote));
         OnPropertyChanged(nameof(IsJson));
-        OnPropertyChanged(nameof(UnsavedChanges));
+        ShowProjects();
+        ImportCommand.NotifyCanExecuteChanged();
         ApplyCommand.NotifyCanExecuteChanged();
     }
 

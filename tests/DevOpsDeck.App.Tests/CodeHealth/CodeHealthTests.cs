@@ -41,7 +41,6 @@ public sealed partial class CodeHealthTests
         ["FileDiffViewModel"] = 1050,
         ["HtmlMarkdown"] = 950,
         ["ActionPipeline"] = 925,
-        ["ProfileEditorViewModel"] = 850,
         ["WorkItemEnvironmentsRule"] = 875,
     };
 

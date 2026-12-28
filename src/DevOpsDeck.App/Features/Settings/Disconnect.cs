@@ -23,7 +23,7 @@ public static class Disconnect
     }
 
     /// <param name="secretStore">Where the token is.</param>
-    /// <param name="profile">The team profile in words, or null without one.</param>
+    /// <param name="profile">The team profiles in words, or null without one.</param>
     public static string Description(string secretStore, string? profile = null) =>
         $"The token is removed from {secretStore}. The saved organisation, project and team, "
         + (profile is null ? string.Empty : $"{profile}, ")
@@ -43,9 +43,9 @@ public static class Disconnect
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(current);
-        var profile = kept?.InWords;
+        var profile = kept?.AllInWords;
         var description = Description(connection.SecretStoreDescription, profile)
-            + (kept?.HasUnapplied == true ? " Your changes to the team profile that are not applied go too." : string.Empty)
+            + (kept?.UnappliedInWords is { } changes ? $" {WordText.Capital(changes)} go too." : string.Empty)
             + (InWords(drafts) is { } comments ? $" {char.ToUpperInvariant(comments[0])}{comments[1..]} on pull requests, never published, go too: this computer has the only copy." : string.Empty)
             + (InWords(pages) is { } texts ? $" {char.ToUpperInvariant(texts[0])}{texts[1..]}, never saved to the wiki, go too: this computer has the only copy." : string.Empty);
         return ActionRequest.ForLocalChoice(
@@ -70,7 +70,7 @@ public static class Disconnect
         {
             IsDestructive = true,
             StartsOnCancel = true,
-            Offer = profile is null || kept is null ? null : new ActionOffer(KeptProfile.OfferText, kept.ExportAsync),
+            Offer = profile is null || kept is null ? null : new ActionOffer(KeptProfile.OfferText, kept.ExportAllAsync),
         };
     }
 

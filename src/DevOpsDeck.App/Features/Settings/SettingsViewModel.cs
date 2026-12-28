@@ -77,7 +77,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         General = new GeneralSettingsViewModel(services, navigator);
         Notifications = new NotificationSettingsViewModel(services, navigator, notifications);
         Connection = new ConnectionSettingsViewModel(services, navigator);
-        Profile = new ProfileEditorViewModel(services, navigator);
+        Profile = new ProfileEditorViewModel(services, navigator, Panes);
         LocalFolders = new LocalFoldersViewModel(services);
         Claude = new ClaudeSettingsViewModel(services.Settings);
         About = new AboutSettingsViewModel(services, navigator);
@@ -122,6 +122,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
     /// <inheritdoc />
     public bool HasList => false;
 
+    /// <summary>Team profile's own row of projects (<see cref="ProfileEditorViewModel.Projects"/>); null on the other tabs, and with one project.</summary>
+    public ProjectSwitch? Projects => IsProfileTab && Profile.Projects.Count > 0 ? Profile.Projects : null;
+
+    /// <summary>Shows the profile of another project on Team profile; false when it cannot (its changes are not applied) or there is none.</summary>
+    public bool ChooseProject(int number) => Projects is not null && Profile.Choose(number);
+
     /// <summary>
     /// Whether the page draws the pane focus and the footer: only while something is open beside (the side pane has a tab),
     /// so Settings alone looks as it always did.
@@ -147,7 +153,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
     [ObservableProperty]
     [NotifyPropertyChangedFor(
         nameof(IsGeneralTab), nameof(IsPagesTab), nameof(IsNotificationsTab), nameof(IsConnectionTab), nameof(IsProfileTab),
-        nameof(IsLocalFoldersTab), nameof(IsClaudeTab), nameof(IsAboutTab), nameof(IsWidePage))]
+        nameof(IsLocalFoldersTab), nameof(IsClaudeTab), nameof(IsAboutTab), nameof(IsWidePage), nameof(Projects))]
     public partial SettingsTab Tab { get; set; }
 
     public bool IsGeneralTab => Tab == SettingsTab.General;
@@ -347,7 +353,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
 
         if (After(name, MergeQueuePageActionPrefix) is { } queue)
         {
-            return !string.IsNullOrWhiteSpace(_services.Connection.Primary?.Profile.MergeQueue?.StatusContext)
+            return _services.Connection.Projects.Any(p => !string.IsNullOrWhiteSpace(p.Profile.MergeQueue?.StatusContext))
                 && OnOff(queue, on => _ = _services.Settings.Update(s => s with { MergeQueue = s.MergeQueueOptions with { ShowPage = on } }));
         }
 
@@ -398,7 +404,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
     }
 
     // What another project refuses is named with it.
-    private void OnProjectsChanged(object? sender, ActiveConnection? removed)
+    private void OnProjectsChanged(object? sender, ProjectsChange change)
     {
         Pages?.Read();
         FollowFolders();
@@ -524,6 +530,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         if (e.PropertyName is nameof(ProfileEditorViewModel.IsWide))
         {
             OnPropertyChanged(nameof(IsWidePage));
+        }
+        else if (e.PropertyName is nameof(ProfileEditorViewModel.Projects))
+        {
+            OnPropertyChanged(nameof(Projects));
         }
     }
 
