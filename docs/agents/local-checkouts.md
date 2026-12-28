@@ -122,9 +122,12 @@ it as a workspace. A file that differs from the version shown is said to in the 
 - **The "Link a folder" dialog** opens the first time a file is opened in an unlinked repository, or when the linked
   folder cannot be used: type, Choose or Search your folders; the folder is checked as it changes; "Link and open" links it and
   goes on. Another repository's clone warns and offers "Link it anyway". While it is open the palette and F5 do nothing.
-- **Settings › Folders and editor**: the project's repositories (`ProjectRepositories`, at most one request, made only while
-  the page is shown, once per connection) with folder and state, Change / Link, Remove, Search your folders with a check box per
-  match, and what opens files.
+- **Settings › Folders and editor**: the repositories of every connected project (`ProjectRepositories`, at most one request a
+  project, side by side, only while the page is shown; a project that was read is not read again) with folder and state, Change /
+  Link, Remove, Search your folders with a check box per match, and what opens files. With several projects each has a heading,
+  in the app's order, and a repository in a button's name or a found clone says its project. A project that fails or is refused
+  says so under its own heading and is asked again when the page is shown again. A link is to a repository's id, which is of one
+  project, so two of one name never share one; a link whose repository is in no list stays in the file (`LocalFoldersTests`).
 
 Search your folders looks only when pressed and only under folders the user names: at most 3 levels deep, stopping at a folder
 with `.git`, skipping `node_modules`, `bin`, `obj`, hidden folders and links, at most 5,000 folders (waiting ones counted), cancellable; Cancel returns at once, also while a drive hangs, and a search gives up
