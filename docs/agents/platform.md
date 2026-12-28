@@ -22,7 +22,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
   (`SelectionLoad`) is read again by F5, not by a poll ([Shell](shell-and-panes.md#shell)). It shows the
   cached snapshot at once, then fetches (stale-while-revalidate), polls on `VisibleInterval` while its page is
   shown and on `BackgroundInterval` otherwise, and backs off on `Retry-After` or a low `X-RateLimit-Remaining` from
-  `AdoHttp.LastRateLimit`. The rules are in `SyncSchedule`.
+  `AdoHttp.LastRateLimit`. The rules are in `SyncSchedule`. [Rate limits](rate-limits.md).
 - **While the window cannot be seen** (hidden to the tray or minimised: `AppVisibility.IsWindowVisible` false) a source
   pauses, except one a notification kind leases (`SyncSource.PollsWhileHidden`: a `ConnectionShared<T>` lease with
   `IPollingLease.PollSourceWhileHidden`, which `NotificationFeed.FromSource` calls for the source that kind needs).

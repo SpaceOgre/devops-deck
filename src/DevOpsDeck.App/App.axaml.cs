@@ -127,12 +127,13 @@ public partial class App : Application
         var visibility = new AppVisibility { BatterySaver = PowerStatus.IsBatterySaverOn };
         var time = fixtures?.Time ?? TimeProvider.System;
         var sync = new SyncEngine(snapshots, time, visibility) { Log = log };
+        var slowdown = new Slowdown(time, log, action => Dispatcher.UIThread.Post(action));
         var connection = new ConnectionService(
             settings,
             secrets,
             sync,
             httpClient,
-            new AdoHttpOptions { OnFailure = ex => log.Warning("ado", LogText.Failure(ex)) },
+            new AdoHttpOptions { OnFailure = ex => log.Warning("ado", LogText.Failure(ex)), OnRateLimit = slowdown.Record, Sent = slowdown.Sent },
             log);
         // Toasts and their registration on Windows (not in fixture mode); a click arrives on a COM thread and is handed to
         // the UI thread, which brings the window forward and opens the item.
@@ -172,6 +173,7 @@ public partial class App : Application
             Connection = connection,
             Avatars = avatars,
             Sync = sync,
+            Slowdown = slowdown,
             Dialogs = dialogs,
             Checkouts = new LocalCheckouts(
                 new CheckoutService(settings, checkoutFiles, time, log) { Seed = fixtures is null ? null : fixtures.CheckoutSettings }, editor, dialogs),
@@ -194,6 +196,7 @@ public partial class App : Application
             // The tray icon goes first, so nothing is left in the notification area however the rest goes.
             tray?.Dispose();
             services.Updates.Dispose();
+            slowdown.Dispose();
             snapshots.Dispose();
             avatars.Dispose();
             httpClient.Dispose();

@@ -122,6 +122,9 @@ the other team's set: a connection and answers of its own come before that set's
 taken, before the set's: under its name or id, and batch reads of work items whose first number starts as `"workItems"` says.
 Every page but Settings has the [row that chooses the project](projects.md#the-project-a-page-shows).
 
+`fixtures/slowed-down` is the default set while Azure DevOps holds requests back: one answer (the first check's) carries
+the rate limit's headers (`"headers"` of an entry), so the footer says it ([Slowed down](rate-limits.md#slowed-down)).
+
 `fixtures/runs-on-their-way` (`make_runs_on_their_way.py`) is the default set with four unfinished runs of a build-and-deploy
 pipeline that the app did not start: a CI build and a pull request's, which go nowhere, one just queued with an empty
 timeline, and one that two deploy modes fit ("may go to Prod").

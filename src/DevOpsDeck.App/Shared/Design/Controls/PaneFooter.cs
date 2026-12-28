@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Panes;
 
 namespace DevOpsDeck.App.Shared.Design.Controls;
@@ -9,7 +10,8 @@ namespace DevOpsDeck.App.Shared.Design.Controls;
 /// so it stays while the list is hidden: the router's notice, then one line of hints that give way in a stated order
 /// when it is narrow (<see cref="PaneFooterHints"/>, <see cref="PaneFooterGiveWay"/>): the chip (the focused pane and
 /// what its keys act on), that pane's keys, the side pane's tab keys, O, the selection's kind keys (the page's own,
-/// given as <see cref="ContentControl.Content"/>), the hide keys and Ctrl+K.
+/// given as <see cref="ContentControl.Content"/>), the hide keys and Ctrl+K; left of it, "Azure DevOps is slowing you down"
+/// while <see cref="Connection.Slowdown"/> says so.
 /// </summary>
 public class PaneFooter : ContentControl
 {
@@ -28,8 +30,27 @@ public class PaneFooter : ContentControl
     public static readonly StyledProperty<PaneLinkWords?> LinkWordsProperty =
         AvaloniaProperty.Register<PaneFooter, PaneLinkWords?>(nameof(LinkWords));
 
+    /// <summary>Set on the window, for every footer in it.</summary>
+    public static readonly AttachedProperty<Slowdown?> SlowdownProperty =
+        AvaloniaProperty.RegisterAttached<PaneFooter, Control, Slowdown?>("Slowdown", inherits: true);
+
     public static readonly DirectProperty<PaneFooter, PaneFooterHints?> HintsProperty =
         AvaloniaProperty.RegisterDirect<PaneFooter, PaneFooterHints?>(nameof(Hints), f => f.Hints);
+
+    public static Slowdown? GetSlowdown(Control control)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        return control.GetValue(SlowdownProperty);
+    }
+
+    public static void SetSlowdown(Control control, Slowdown? value)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        control.SetValue(SlowdownProperty, value);
+    }
+
+    /// <summary>Whether Azure DevOps is slowing the user down, which the footer says.</summary>
+    public Slowdown? Slowdown => GetValue(SlowdownProperty);
 
     /// <summary>The window's pane focus.</summary>
     public PaneFocus? Panes

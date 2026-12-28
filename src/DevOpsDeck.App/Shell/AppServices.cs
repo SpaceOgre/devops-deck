@@ -198,6 +198,9 @@ public sealed class AppServices
     /// <summary>The confirm-then-send pipeline every write goes through; the window draws its dialog.</summary>
     public ActionPipeline Actions { get; } = new();
 
+    /// <summary>Whether Azure DevOps is holding the user's requests back; the transport tells it, the footer says it.</summary>
+    public Slowdown Slowdown { get => field ??= new Slowdown(Time, Log); init; }
+
     /// <summary>
     /// The app's log (<see cref="FileAppLog"/>, <c>logs/devopsdeck.log</c> in the data folder); setting it also gives it to
     /// <see cref="Actions"/>. Nothing is kept by default (tests).
