@@ -20,6 +20,8 @@ public class TokenContrastTests
 
     private static readonly string[] _environments = ["Orange", "Green", "Teal", "Slate"];
 
+    private static readonly string[] _phases = ["Development", "Test", "Release", "Running"];
+
     private static readonly string[] _syntax =
         ["Keyword", "String", "Comment", "Number", "Type", "Function", "Punctuation", "Added", "Removed"];
 
@@ -59,6 +61,21 @@ public class TokenContrastTests
                 yield return ($"{tone}.Foreground", surface);
             }
         }
+
+        // The Releases calendar: a phase's word on its tint and on the panel, and the words on a solid bar.
+        foreach (var phase in _phases)
+        {
+            yield return ($"Phase.{phase}.Foreground", $"Phase.{phase}.Background");
+            yield return ($"Phase.{phase}.Foreground", "Surface.Panel");
+        }
+
+        foreach (var fill in _phases.Select(p => $"Phase.{p}").Concat(_environments.Select(e => $"Environment.{e}")).Append("Status.Neutral"))
+        {
+            yield return ("Text.OnSolid", $"{fill}.Foreground");
+        }
+
+        // The calendar's "today" chip: the panel's colour on the text colour.
+        yield return ("Surface.Panel", "Text.Primary");
 
         // A file's icon (FileIcon) sits on whatever surface its row has: the tree, the palette.
         foreach (var token in FileType.All.Select(type => type.Token).Distinct())

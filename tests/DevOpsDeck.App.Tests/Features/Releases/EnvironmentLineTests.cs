@@ -227,7 +227,7 @@ public class EnvironmentLineTests
         var cells = page.Board.VisibleRows().Single(r => r.Name == "v2.7.1").Cells;
         await Assert.That(cells.Select(c => (c.ToolTip, c.Status))).IsEquivalentTo(
             [
-                ("Test: v2.7.1 deployed", StatusKind.Succeeded), ("Prod: v2.7.1 failed on site, deployed on api", StatusKind.Failed),
+                ("Test: v2.7.1 deployed, runs now", StatusKind.Succeeded), ("Prod: v2.7.1 failed on site, deployed on api", StatusKind.Failed),
                 ("Demo: v2.7.1 rejected", StatusKind.Neutral),
             ], CollectionOrdering.Matching);
         await Assert.That(page.StartAction("select-version:v2.7.1")).IsTrue();
@@ -258,6 +258,11 @@ public class EnvironmentLineTests
         using var page = new ReleasesViewModel(fixtures.Connection, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
+
+        foreach (var group in page.Board.Groups.Where(g => g.QuietText is not null).ToList())
+        {
+            group.ToggleQuietCommand.Execute(null);
+        }
 
         // Everything was read: a real "not deployed" and "skipped".
         await Assert.That((Metadata("v2.6.7"), States("v2.6.7"))).IsEqualTo(("tagged Thu 10 Dec · no deploy run", "NotRun NotRun NotRun"));

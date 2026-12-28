@@ -12,12 +12,68 @@
              x:Class="DevOpsDeck.App.Features.Releases.ReleaseRow"
              x:DataType="rel:ReleaseRowViewModel"
              Height="{StaticResource Size.Row}"
+             ClipToBounds="False"
              ToolTip.Tip="{Binding ToolTip}">
+    <UserControl.Styles>
+        <!-- "now": the environment runs this version, filled with its colour. -->
+        <Style Selector="Border.now">
+            <Setter Property="Background" Value="{DynamicResource Status.Neutral.Foreground}" />
+        </Style>
+        <Style Selector="Border.now.orange">
+            <Setter Property="Background" Value="{DynamicResource Environment.Orange.Foreground}" />
+        </Style>
+        <Style Selector="Border.now.green">
+            <Setter Property="Background" Value="{DynamicResource Environment.Green.Foreground}" />
+        </Style>
+        <Style Selector="Border.now.teal">
+            <Setter Property="Background" Value="{DynamicResource Environment.Teal.Foreground}" />
+        </Style>
+        <Style Selector="Border.now.slate">
+            <Setter Property="Background" Value="{DynamicResource Environment.Slate.Foreground}" />
+        </Style>
+        <Style Selector="Border.now TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Text.OnSolid}" />
+        </Style>
+        <Style Selector="Border.now c|GlyphIcon">
+            <Setter Property="Foreground" Value="{DynamicResource Text.OnSolid}" />
+        </Style>
+        <!-- A version on its way: an edge and its icon in its sprint's phase colour. -->
+        <Style Selector="Border.edge.development">
+            <Setter Property="BorderBrush" Value="{DynamicResource Phase.Development.Foreground}" />
+        </Style>
+        <Style Selector="Border.edge.test">
+            <Setter Property="BorderBrush" Value="{DynamicResource Phase.Test.Foreground}" />
+        </Style>
+        <Style Selector="Border.edge.release">
+            <Setter Property="BorderBrush" Value="{DynamicResource Phase.Release.Foreground}" />
+        </Style>
+        <Style Selector="Border.edge.running">
+            <Setter Property="BorderBrush" Value="{DynamicResource Phase.Running.Foreground}" />
+        </Style>
+        <Style Selector="c|GlyphIcon.version">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        </Style>
+        <Style Selector="c|GlyphIcon.version.development">
+            <Setter Property="Foreground" Value="{DynamicResource Phase.Development.Foreground}" />
+        </Style>
+        <Style Selector="c|GlyphIcon.version.test">
+            <Setter Property="Foreground" Value="{DynamicResource Phase.Test.Foreground}" />
+        </Style>
+        <Style Selector="c|GlyphIcon.version.release">
+            <Setter Property="Foreground" Value="{DynamicResource Phase.Release.Foreground}" />
+        </Style>
+    </UserControl.Styles>
+    <Panel>
+    <Border Classes="edge" Classes.development="{Binding IsDevelopmentEdge}" Classes.test="{Binding IsTestEdge}" Classes.release="{Binding IsReleaseEdge}"
+            Classes.running="{Binding IsRunningEdge}" IsVisible="{Binding HasEdge}" HorizontalAlignment="Left" Margin="{StaticResource Inset.RowEdge}"
+            BorderThickness="{StaticResource Edge.Attention}" IsHitTestVisible="False" />
     <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
-        <c:GlyphIcon c:TitleFirstRowPanel.Role="Leading" Data="{StaticResource Icon.Release}" Foreground="{DynamicResource Text.Secondary}" />
+        <c:GlyphIcon c:TitleFirstRowPanel.Role="Leading" Classes="version" Classes.development="{Binding IsDevelopmentEdge}" Classes.test="{Binding IsTestEdge}"
+                     Classes.release="{Binding IsReleaseEdge}" Data="{StaticResource Icon.Release}" />
         <TextBlock c:TitleFirstRowPanel.Role="Title" Classes="mono" Classes.muted="{Binding IsNext}" Text="{Binding Name}"
                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Metadata}"
+        <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small" Classes.muted="{Binding !HasEdge}" Classes.secondary="{Binding HasEdge}"
+                   Text="{Binding Metadata}"
                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         <ItemsControl c:TitleFirstRowPanel.Role="Badges" ItemsSource="{Binding Cells}" VerticalAlignment="Center">
             <ItemsControl.ItemsPanel>
@@ -29,7 +85,15 @@
                 <DataTemplate x:DataType="rel:ReleaseCellViewModel">
                     <Panel Width="{StaticResource Size.ReleaseCell}" Background="Transparent" ToolTip.Tip="{Binding ToolTip}"
                            AutomationProperties.Name="{Binding ToolTip}">
-                        <c:StatusDot Status="{Binding Status}" ShowGlyph="True" HorizontalAlignment="Center" IsVisible="{Binding Ran}" />
+                        <c:StatusDot Status="{Binding Status}" ShowGlyph="True" HorizontalAlignment="Center" IsVisible="{Binding ShowsDot}" />
+                        <Border Classes="now" Classes.orange="{Binding IsOrange}" Classes.green="{Binding IsGreen}" Classes.teal="{Binding IsTeal}"
+                                Classes.slate="{Binding IsSlate}" CornerRadius="{StaticResource Radius.Small}" Padding="{StaticResource Inset.Now}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsNow}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Check}" />
+                                <TextBlock Classes="small" FontWeight="SemiBold" Text="now" />
+                            </StackPanel>
+                        </Border>
                         <TextBlock Classes="small muted" Text="–" HorizontalAlignment="Center" VerticalAlignment="Center"
                                    IsVisible="{Binding ShowsDash}" />
                         <TextBlock Classes="small muted" Text="skipped" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -39,4 +103,5 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
     </c:TitleFirstRowPanel>
+    </Panel>
 </UserControl>

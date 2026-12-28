@@ -1,0 +1,77 @@
+<!--
+  The head of the Releases page, over the list and scrolled with it: the version of what comes next, large, with what
+  happens to it and when; a line on the version in test; and the calendar, a row per sprint and, under a space, a row per
+  environment, their labels in a column of their own. The button folds it to its first line. Nothing here takes the focus
+  but the button.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:rel="using:DevOpsDeck.App.Features.Releases"
+             x:Class="DevOpsDeck.App.Features.Releases.ReleaseHeadView"
+             x:DataType="rel:ReleaseHeadViewModel">
+    <Border Padding="{StaticResource Inset.CalendarHead}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Bottom}">
+        <StackPanel Spacing="{StaticResource Space.1}">
+            <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                <Button x:Name="FoldButton" DockPanel.Dock="Right" Classes="ghost icon" VerticalAlignment="Top" Command="{Binding ToggleFoldCommand}"
+                        ToolTip.Tip="{Binding FoldText}" AutomationProperties.Name="{Binding FoldText}">
+                    <Panel>
+                        <c:GlyphIcon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding ShowsCalendar}" />
+                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsFolded}" />
+                    </Panel>
+                </Button>
+                <c:PriorityRowPanel x:Name="HeadLine" Spacing="{StaticResource Space.2}">
+                    <TextBlock c:PriorityRowPanel.GiveWay="0" Text="{Binding Words.Version}" FontSize="{StaticResource FontSize.Heading}" FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                    <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False" Text="{Binding Words.Event}"
+                               FontSize="{StaticResource FontSize.Large}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                               ToolTip.Tip="{Binding Words.Event}" />
+                    <TextBlock c:PriorityRowPanel.GiveWay="1" Classes="small muted" Text="{Binding Words.Date}" VerticalAlignment="Center" />
+                </c:PriorityRowPanel>
+            </DockPanel>
+            <TextBlock Classes="small secondary" Text="{Binding Words.Then}" TextWrapping="Wrap" IsVisible="{Binding ShowsThen}" />
+
+            <Grid Margin="{StaticResource Inset.CalendarBody}" IsVisible="{Binding ShowsCalendar}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="{StaticResource Size.Calendar.Label.Min}" MaxWidth="{StaticResource Size.Calendar.Label.Max}" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <!-- The rows' labels, as tall as the calendar's rows. -->
+                <StackPanel MaxWidth="{StaticResource Size.Calendar.Label.Max}">
+                    <Panel Height="{StaticResource Size.Calendar.Axis}" />
+                    <ItemsControl ItemsSource="{Binding Calendar.Sprints}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="rel:CalendarSprint">
+                                <DockPanel Height="{StaticResource Size.Calendar.Row}" HorizontalSpacing="{StaticResource Space.2}" Background="Transparent"
+                                           ToolTip.Tip="{Binding Said}">
+                                    <TextBlock DockPanel.Dock="Left" Classes="mono small" FontWeight="SemiBold" Text="{Binding Line}" VerticalAlignment="Center"
+                                               IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <TextBlock Classes="small muted" Text="{Binding Sprint}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Panel Height="{StaticResource Size.Calendar.Gap}" IsVisible="{Binding HasEnvironments}" />
+                    <ItemsControl ItemsSource="{Binding Labels}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="rel:CalendarEnvironmentLabel">
+                                <DockPanel Height="{StaticResource Size.Calendar.Row}" HorizontalSpacing="{StaticResource Space.2}" Background="Transparent">
+                                    <TextBlock DockPanel.Dock="Right" Classes="mono small" FontWeight="SemiBold" Text="{Binding Runs}" TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" MaxWidth="{StaticResource Size.ReleaseCell}" Margin="{StaticResource Inset.CalendarLabel}"
+                                               ToolTip.Tip="{Binding Runs}" />
+                                    <c:ColourDot DockPanel.Dock="Left" Status="Neutral" IsVisible="{Binding Header.HasColour}" VerticalAlignment="Center"
+                                                 Colour="{Binding Header.Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+                                    <c:Badge Text="{Binding Header.Name}" Tone="{Binding Header.Tone}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left"
+                                             VerticalAlignment="Center" ToolTip.Tip="{Binding Header.Name}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <rel:ReleaseCalendarPanel x:Name="Calendar" Grid.Column="1" VerticalAlignment="Top" Calendar="{Binding Calendar}"
+                                          Environments="{Binding Environments}" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -62,6 +62,21 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
     [ObservableProperty]
     public partial StatusKind Status { get; private set; }
 
+    /// <summary>The phase whose colour marks the row's edge: a version on its way (<see cref="ReleaseRowMarks.Edge"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEdge), nameof(IsDevelopmentEdge), nameof(IsTestEdge), nameof(IsReleaseEdge), nameof(IsRunningEdge))]
+    public partial CalendarPhase? Edge { get; private set; }
+
+    public bool HasEdge => Edge is not null;
+
+    public bool IsDevelopmentEdge => Edge == CalendarPhase.Development;
+
+    public bool IsTestEdge => Edge == CalendarPhase.Test;
+
+    public bool IsReleaseEdge => Edge == CalendarPhase.Release;
+
+    public bool IsRunningEdge => Edge == CalendarPhase.Running;
+
     /// <summary>One cell per environment, in promotion order; none for the next version, or without deploy targets.</summary>
     public ObservableCollection<ReleaseCellViewModel> Cells { get; } = [];
 
@@ -80,7 +95,8 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
 
     public HexColour? IconColour => null;
 
-    public void Update(ReleaseEntry entry, string sprintName, VersioningSettings versioning)
+    /// <summary>Takes the entry's state; without a <paramref name="context"/> the row has no edge and no tone for "now".</summary>
+    public void Update(ReleaseEntry entry, string sprintName, VersioningSettings versioning, ReleaseRowContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(versioning);
@@ -91,16 +107,18 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
         SprintName = sprintName;
         OlderLine = entry.OlderLine;
         RunNews = entry.RunNews;
-        Metadata = entry.Tag is { } tag
-            ? (tag.Day is { } day ? $"tagged {ReleaseGroups.Day(day)}" : "tagged") + ReleaseWords.RunNewsText(entry.RunNews)
-            : ReleaseWords.NextText(entry.Next!);
+        Edge = context?.Edge;
+        Metadata = context?.Metadata
+            ?? (entry.Tag is { } tag
+                ? (tag.Day is { } day ? $"tagged {ReleaseGroups.Day(day)}" : "tagged") + ReleaseWords.RunNewsText(entry.RunNews)
+                : ReleaseWords.NextText(entry.Next!));
         KeyedListDiffer.Apply(
             Cells,
             entry.Cells,
             cell => cell.Environment,
             cell => cell.Environment,
-            cell => new ReleaseCellViewModel(cell, Name),
-            (vm, cell) => vm.Update(cell, Name));
+            cell => new ReleaseCellViewModel(cell, Name, context?.Headers.FirstOrDefault(h => h.Name == cell.Environment)),
+            (vm, cell) => vm.Update(cell, Name, context?.Headers.FirstOrDefault(h => h.Name == cell.Environment)));
         Status = ReleaseWords.StatusOf(entry.Cells);
         ToolTip = entry.Tag is null
             ? entry.Next!.Range is { } range
@@ -130,16 +148,16 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
 /// <summary>A version's state on one environment, as its cell shows it: a status dot with its glyph, or a dash when nothing ran.</summary>
 public sealed partial class ReleaseCellViewModel : ObservableObject
 {
-    public ReleaseCellViewModel(EnvironmentLine line, string version)
+    public ReleaseCellViewModel(EnvironmentLine line, string version, EnvironmentHeader? header = null)
     {
         ArgumentNullException.ThrowIfNull(line);
         Line = line;
-        Update(line, version);
+        Update(line, version, header);
     }
 
     /// <summary>What became of the version there: the pane's fact, too.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(State), nameof(Status), nameof(Ran), nameof(Text), nameof(IsSkipped), nameof(ShowsDash))]
+    [NotifyPropertyChangedFor(nameof(State), nameof(Status), nameof(Ran), nameof(Text), nameof(IsSkipped), nameof(ShowsDash), nameof(IsNow), nameof(ShowsDot))]
     public partial EnvironmentLine Line { get; private set; }
 
     /// <summary>The environment's name.</summary>
@@ -153,6 +171,25 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
     /// <summary>Whether anything deployed the version there (a dot; else a dash, or "skipped").</summary>
     public bool Ran => State is not (ReleaseCellState.NotRun or ReleaseCellState.Skipped or ReleaseCellState.NotInRunsRead);
 
+    /// <summary>Whether the environment runs this version now: the cell says "now" in the environment's colour.</summary>
+    public bool IsNow => State == ReleaseCellState.Succeeded && Line.RunsNow;
+
+    /// <summary>Whether the state is a status dot (not "now").</summary>
+    public bool ShowsDot => Ran && !IsNow;
+
+    /// <summary>The environment's tone, which "now" is filled with (neutral for a colour of the profile's own).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOrange), nameof(IsGreen), nameof(IsTeal), nameof(IsSlate))]
+    public partial BadgeTone Tone { get; private set; }
+
+    public bool IsOrange => Tone == BadgeTone.Orange;
+
+    public bool IsGreen => Tone == BadgeTone.Green;
+
+    public bool IsTeal => Tone == BadgeTone.Teal;
+
+    public bool IsSlate => Tone == BadgeTone.Slate;
+
     /// <summary>Whether the environment went past it to a higher patch of its line (the cell says "skipped").</summary>
     public bool IsSkipped => State == ReleaseCellState.Skipped;
 
@@ -165,10 +202,11 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
     /// <summary>The state in words.</summary>
     public string Text => Line.Word;
 
-    public void Update(EnvironmentLine line, string version)
+    public void Update(EnvironmentLine line, string version, EnvironmentHeader? header = null)
     {
         ArgumentNullException.ThrowIfNull(line);
         Line = line;
-        ToolTip = $"{Environment}: {version} {line.Sentence}";
+        Tone = header?.Tone ?? BadgeTone.Neutral;
+        ToolTip = $"{Environment}: {version} {line.Sentence}{(IsNow ? ", runs now" : string.Empty)}";
     }
 }
