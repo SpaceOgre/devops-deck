@@ -102,6 +102,11 @@ internal sealed class Shell : Grid
 
     internal Navigation Navigation => _app.Navigation;
 
+    /// <summary>Changed files show all their lines.</summary>
+    internal bool WholeFile => _app.Settings.WholeFile;
+
+    internal void ShowWholeFiles(bool whole) => _app.ShowWholeFiles(whole);
+
     internal Phone.Updates.PhoneUpdates Updates => _app.Updates;
 
     /// <summary>Something is there to see: the lock, connecting or a screen.</summary>
@@ -444,6 +449,7 @@ internal sealed class Shell : Grid
         LicencesScreen => new LicencesView(this),
         LicenceScreen licence => new LicenceTextView(this, licence.Title),
         FileScreen changed => new FileView(this, session, changed),
+        FileMenuSheet menu => new FileMenuSheetView(this, menu.Menu),
     };
 
     private ScreenView PlaceOf(Phone.Connection.PhoneSession session, Place place) => place switch

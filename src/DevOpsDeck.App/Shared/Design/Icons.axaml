@@ -87,6 +87,9 @@
     <!-- File kinds (FileType, FileIcon): one shape per kind, so colour (FileKind.*) is never the only difference. -->
     <!-- Any other file: a page. Other program code (Python, Go, C++, …): a page with angle brackets. -->
     <StreamGeometry x:Key="Icon.File">M3,1.75 L9.5,1.75 L13,5.25 L13,14.25 L3,14.25 Z M9.5,1.75 L9.5,5.25 L13,5.25</StreamGeometry>
+    <!-- The phone's file page: a plus-minus over a chevron (the next change), a page with lines (the whole file). -->
+    <StreamGeometry x:Key="Icon.NextChange">M8,2 L8,7 M5.5,4.5 L10.5,4.5 M5.5,9 L10.5,9 M5,11.25 L8,14 L11,11.25</StreamGeometry>
+    <StreamGeometry x:Key="Icon.WholeFile">M3.5,1.75 L12.5,1.75 L12.5,14.25 L3.5,14.25 Z M5.75,5 L10.25,5 M5.75,8 L10.25,8 M5.75,11 L10.25,11</StreamGeometry>
     <StreamGeometry x:Key="Icon.FileCode">M3,1.75 L9.5,1.75 L13,5.25 L13,14.25 L3,14.25 Z M9.5,1.75 L9.5,5.25 L13,5.25 M6.5,7.5 L5,9.25 L6.5,11 M9.5,7.5 L11,9.25 L9.5,11</StreamGeometry>
     <!-- C#: the plain letters. -->
     <StreamGeometry x:Key="Icon.FileCSharp">M7,5 C6.4,4.25 5.6,3.75 4.75,3.75 C3,3.75 1.75,5.5 1.75,8 C1.75,10.5 3,12.25 4.75,12.25 C5.6,12.25 6.4,11.75 7,11 M11,4.25 L10.25,11.75 M13.75,4.25 L13,11.75 M9.25,6.5 L14.5,6.5 M9,9.5 L14.25,9.5</StreamGeometry>
