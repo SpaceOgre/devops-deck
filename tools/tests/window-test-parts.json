@@ -124,6 +124,7 @@
     "SettingsPaneKeysTests",
     "TagPickerTests",
     "TallDialogTests",
-    "ThreadOrderViewTests"
+    "ThreadOrderViewTests",
+    "SlowdownWindowTests"
   ]
 ]

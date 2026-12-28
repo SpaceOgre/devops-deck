@@ -6,14 +6,14 @@ Built with .NET 11 and Avalonia 12 (Fluent theme, no Electron or web views), Win
 ## How to read these guides
 
 This file is the root guide: read it fully. Before writing code, read every guide the table below names for your
-change (a change that touches two areas reads both). [quirks.md](docs/agents/quirks.md) says what is and is not verified
-against Azure DevOps: read it if unsure.
+change (a change that touches two areas reads both).
 
 | Guide | What it covers | Read it when you touch… |
 |---|---|---|
 | [shell-and-panes.md](docs/agents/shell-and-panes.md) | The window: rail, page registration (`ShellBuilder`), palette, `FeatureContext`, pane focus and keys, the side pane and its layout, the footer, Copy, the settings file | `src/DevOpsDeck.App/Shell/`, `Shared/Panes/`, `Shared/Items/`, `Shared/Settings/`; a new page, palette command or key; anything opened beside; a pane page's layout or footer; `tests/…/Shell/`, `PaneKeysTests`, `NarrowLayoutTests` |
 | [main-area.md](docs/agents/main-area.md) | A side tab's item in the main area and back: the ways in, the steps back, the selection's tab, its keys, "Show in …", the layout | `Shared/Items/MainItemViewModel`, `Shell/SidePane/MainItemView`, `PaneLayout.Place`, `IItemListPage`; the side pane's tabs or the window's layout |
 | [platform.md](docs/agents/platform.md) | Sync, secrets, the connection and profiles, logging, the start-up path and its budget, the Azure DevOps client (adding an endpoint, errors, the token rule and its exceptions) | `Shared/Sync/`, `Shared/Secrets/`, `Shared/Connection/`, `Shared/Profiles/` (and how one edited in Settings is applied and exported), `Shared/Logging/`, `src/DevOpsDeck.AzureDevOps/`; a new endpoint or DTO; a new list or `SyncSource`; what a cached value holds; a profile field; a new log line; `Program.cs`, `App.axaml.cs` or anything that runs before the first frame; `tools/startup/` |
+| [rate-limits.md](docs/agents/rate-limits.md) | Being slowed down | `Slowdown` |
 | [projects.md](docs/agents/projects.md) | A session, its projects, their items, writes, load, stored keys | `Shared/Connection/`; `ProjectPace`; **anything stored under a key**; **an `ItemRef`** |
 | [core.md](docs/agents/core.md) | `DevOpsDeck.Core`, the code without a UI, shared with the phone app: what belongs in it, moving a file into it | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
 | [android.md](docs/agents/android.md) | The phone app: projects, building, requests, connecting, token, lock, links, Settings, storage | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a Core loader's request |
@@ -146,6 +146,7 @@ fixtures/other-team/            a second project whose team works in another way
 fixtures/five-environments/     that team with a profile of five environments with long names (generated)
 fixtures/two-projects/          the default set with that team's project as a second one of the organisation
 fixtures/runs-on-their-way/     the default set with unfinished runs that the app did not start (generated)
+fixtures/slowed-down/           the default set while Azure DevOps holds requests back (the rate limit's headers)
 fixtures/stress/                three invented pull requests with many threads and files, for --timing-probe (generated)
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")

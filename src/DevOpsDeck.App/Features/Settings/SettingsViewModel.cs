@@ -85,6 +85,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         services.Settings.Changed += OnSettingsChanged;
         services.Connection.ProjectsChanged += OnProjectsChanged;
         services.Connection.PropertyChanged += OnConnectionChanged;
+        services.Slowdown.PropertyChanged += OnSlowdownChanged;
     }
 
     public GeneralSettingsViewModel General { get; }
@@ -127,8 +128,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
     /// </summary>
     public bool ShowsPanes => Panes.SideSubject is not null;
 
-    /// <summary>The footer shows with something beside, and for a notice (a notification's click that opens no page).</summary>
-    public bool ShowsFooter => ShowsPanes || Panes.HasNotice;
+    /// <summary>
+    /// The footer shows with something beside, for a notice (a notification's click that opens no page), and while Azure
+    /// DevOps is slowing the user down.
+    /// </summary>
+    public bool ShowsFooter => ShowsPanes || Panes.HasNotice || _services.Slowdown.IsSlowed;
 
     /// <summary>The page's frame shows the focus: the keys go to the page, and the side pane is beside it.</summary>
     public bool IsPaneActive => ShowsPanes && Panes.IsDetailFocused;
@@ -390,6 +394,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         _services.Settings.Changed -= OnSettingsChanged;
         _services.Connection.ProjectsChanged -= OnProjectsChanged;
         _services.Connection.PropertyChanged -= OnConnectionChanged;
+        _services.Slowdown.PropertyChanged -= OnSlowdownChanged;
     }
 
     // What another project refuses is named with it.
@@ -484,6 +489,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         set(Is(value, "on"));
         return true;
     }
+
+    private void OnSlowdownChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(ShowsFooter));
 
     private void OnPanesChanged(object? sender, PropertyChangedEventArgs e)
     {
