@@ -9,6 +9,11 @@ public static class ScrollHandleRules
     /// <summary>How long it stays after the last movement.</summary>
     public static readonly TimeSpan Linger = TimeSpan.FromSeconds(1.5);
 
+    /// <summary>A lower page than this has no way for it to go: with the keyboard up and the phone on its side.</summary>
+    public const double Room = 168;
+
+    public static bool HasRoom(double viewport) => viewport >= Room;
+
     public static bool IsLongEnough(double extent, double viewport) => viewport > 0 && extent > Screens * viewport;
 
     /// <summary>How far down the page is, from 0 to 1.</summary>

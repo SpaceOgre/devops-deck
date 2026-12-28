@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -6,8 +7,11 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Support;
+using DevOpsDeck.Phone;
+using DevOpsDeck.Phone.PullRequests;
 using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.App.UiTests.Shared.Design;
@@ -137,6 +141,39 @@ public class ScrollHandleTests
         });
 
         static IEnumerable<int> Drawn(Panel list) => list.Children.Select(c => (int)c.Tag!);
+    }
+
+    [Test]
+    public async Task In_a_file_it_says_the_line_at_the_top_and_goes_where_there_is_no_room()
+    {
+        await HeadlessApp.RunAsync(async () =>
+        {
+            var page = Page.Of(new StackPanel());
+            var list = new RowsPanel(page.Scroll, _ => new Border { Height = 20 }, (_, _) => 20);
+            // Line 100 was removed; a comment stands above line 301.
+            list.Show([.. Enumerable.Range(1, 3000).SelectMany(i =>
+            {
+                var line = new CodeRow(i.ToString(CultureInfo.InvariantCulture), i == 100 ? LineChange.Removed : LineChange.None, "x", [], []);
+                return i == 301 ? [new NoteRow("A comment"), (FileRow)line] : new FileRow[] { line };
+            })]);
+            page.Scroll.Content = list;
+            page.Settle();
+
+            page.ScrollTo(99 * 20);
+            await Assert.That(list.LineAtTop).IsEqualTo("Line 100");
+            page.ScrollTo(300 * 20);
+            await Assert.That(list.LineAtTop).IsEqualTo("Line 301");
+            await Assert.That(page.Handle.IsShown).IsTrue();
+
+            // The keyboard comes up over a phone on its side.
+            page.Window.Height = ScrollHandleRules.Room - 20;
+            page.Settle();
+            await Assert.That(page.Handle.IsShown).IsFalse();
+            page.ScrollTo(400 * 20);
+            await Assert.That(page.Handle.IsShown).IsFalse();
+            page.Window.Close();
+            return true;
+        });
     }
 
     [Test]

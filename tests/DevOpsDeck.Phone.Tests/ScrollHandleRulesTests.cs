@@ -8,6 +8,8 @@ public class ScrollHandleRulesTests
         await Assert.That(ScrollHandleRules.IsLongEnough(3000, 1000)).IsFalse();
         await Assert.That(ScrollHandleRules.IsLongEnough(3001, 1000)).IsTrue();
         await Assert.That(ScrollHandleRules.IsLongEnough(3001, 0)).IsFalse();
+        await Assert.That(ScrollHandleRules.HasRoom(ScrollHandleRules.Room)).IsTrue();
+        await Assert.That(ScrollHandleRules.HasRoom(ScrollHandleRules.Room - 1)).IsFalse();
     }
 
     [Test]

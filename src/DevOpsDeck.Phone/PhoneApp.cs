@@ -429,6 +429,9 @@ public sealed partial class PhoneApp : IDisposable
         return Checking.CheckAsync();
     }
 
+    /// <summary>Chooses whether changed files show all their lines, for every file from now on.</summary>
+    public void ShowWholeFiles(bool whole) => SetAnyway(s => s with { WholeFile = whole });
+
     /// <summary>Changes the settings, and what depends on them.</summary>
     public void Set(Func<PhoneSettings, PhoneSettings> change)
     {

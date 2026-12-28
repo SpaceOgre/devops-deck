@@ -323,25 +323,25 @@ public sealed class LockTests
     {
         Dictionary<string, string> named = new()
         {
-            ["a comment on a work item"] = "they can also comment",
-            ["a comment on a pull request itself"] = "they can also comment",
+            ["a comment on a work item"] = "they can also, in your name:\n• comment",
+            ["a comment on a pull request itself"] = "they can also, in your name:\n• comment",
             ["an image for a comment or a long text of a work item"] = "add images",
             ["the text of an own comment on a work item"] = "change your comments",
             ["the text of an own comment on a pull request"] = "change your comments",
             ["a work item's state, and nothing else of it"] = "change the status and the texts of work items",
             ["one long text of a work item that is Markdown already"] = "the texts of work items, which are the whole team's",
-            ["the answer to one approval that waits for the person"] = "Approving or rejecting a deployment, approving a pull request or publishing a draft that can merge by it, and setting auto-complete ask for your finger, face or PIN every time",
-            ["the person's own vote on a pull request"] = "They can also vote on pull requests, change their descriptions, add images to them, cancel auto-complete and publish your drafts, if you turned that on.",
-            ["the end of auto-complete on a pull request"] = "They can also vote on pull requests, change their descriptions, add images to them, cancel auto-complete and publish your drafts, if you turned that on.",
-            ["the end of a draft, which publishes it"] = "approving a pull request or publishing a draft that can merge by it",
+            ["the answer to one approval that waits for the person"] = "• approving or rejecting a deployment",
+            ["the person's own vote on a pull request"] = "vote on pull requests, change their descriptions, add images to them, cancel auto-complete and publish your drafts, if you turned that on",
+            ["the end of auto-complete on a pull request"] = "vote on pull requests, change their descriptions, add images to them, cancel auto-complete and publish your drafts, if you turned that on",
+            ["the end of a draft, which publishes it"] = "• approving a pull request, or publishing a draft, that can merge by it",
             ["the description of a pull request, and nothing else of it"] = "change their descriptions",
             ["an image for a comment on a pull request or its description"] = "add images to them",
-            ["auto-complete on a pull request, as the person"] = "and setting auto-complete ask for your finger, face or PIN every time",
+            ["auto-complete on a pull request, as the person"] = "• setting auto-complete",
         };
         await Assert.That(named.Keys).IsEquivalentTo(PhoneWrites.All.Select(w => w.Request.For));
         foreach (var words in named.Values)
         {
-            await Assert.That(LockWords.Why).Contains(words);
+            await Assert.That(string.Join('\n', LockWords.Explained)).Contains(words);
         }
     }
 
@@ -350,9 +350,9 @@ public sealed class LockTests
     public async Task The_words_are_what_it_does()
     {
         await Assert.That(LockRule.Wait).IsEqualTo(TimeSpan.FromMinutes(1));
-        await Assert.That(LockWords.Why).Contains("when you open the app, and when you have been away from it for more than a minute");
-        await Assert.That(LockWords.Under(isOn: true)).IsEqualTo(LockWords.Why);
-        await Assert.That(LockWords.Under(isOn: false)).StartsWith("Off: the app opens without asking").And.EndsWith(LockWords.Why);
+        await Assert.That(LockWords.Under(isOn: true)).IsEqualTo("When you open the app, and when you have been away for more than a minute.");
+        await Assert.That(LockWords.Under(isOn: false)).IsEqualTo("Off: anyone who holds your unlocked phone can read and change things in your name.");
+        await Assert.That(LockWords.Explained[1]).StartsWith("These ask for your finger, face or PIN every time, also with the lock off:");
 
         using var phone = await OpenAsync();
         await Assert.That(phone.App.TokenPage!.AbsoluteUri).IsEqualTo($"{InventedApp.Address}/_usersSettings/tokens");

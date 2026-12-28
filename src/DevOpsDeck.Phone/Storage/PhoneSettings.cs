@@ -66,6 +66,9 @@ public sealed record PhoneSettings
     /// <summary>Keep the lists between two starts (<see cref="ListStore"/>).</summary>
     public bool RememberLists { get; init; } = true;
 
+    /// <summary>A changed file shows all its lines, not only those beside a change.</summary>
+    public bool WholeFile { get; init; }
+
     /// <summary>
     /// Everything was to be removed while an answer to an approval was on its way, and nobody has heard what became of it. With a
     /// connection the removing is not done yet: the next start does it. Without one it is said, until the phone is connected again.

@@ -195,7 +195,7 @@ internal sealed class ScrollHandle : Panel
 
     private void OnScrolled(object? sender, ScrollChangedEventArgs e)
     {
-        var isLong = ScrollHandleRules.IsLongEnough(_scroll.Extent.Height, _scroll.Viewport.Height);
+        var isWanted = ScrollHandleRules.IsLongEnough(_scroll.Extent.Height, _scroll.Viewport.Height) && ScrollHandleRules.HasRoom(_scroll.Viewport.Height);
         if (IsHeld)
         {
             // The ends stay the ends while the heights that were guessed are measured.
@@ -204,7 +204,7 @@ internal sealed class ScrollHandle : Panel
                 Go(_drag.OffsetAt(_place, Max));
             }
         }
-        else if (!isLong)
+        else if (!isWanted)
         {
             Hide();
         }
