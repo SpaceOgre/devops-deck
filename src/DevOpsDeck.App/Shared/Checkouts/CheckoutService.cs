@@ -89,7 +89,7 @@ public enum LocalFileState
 /// <summary>A file looked for in a folder.</summary>
 public sealed record LocalFile(LocalFileState State, string? FullPath = null);
 
-/// <summary>A clone found for a repository (Find clones).</summary>
+/// <summary>A clone found for a repository by searching folders.</summary>
 public sealed record CloneMatch(RepositoryRef Repository, string Folder, string? Branch);
 
 /// <summary>What a search over several repositories found.</summary>
@@ -134,7 +134,7 @@ public sealed class CheckoutService
     /// <summary>How long a folder may take to answer.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>How long "Find clones" may take before it gives up.</summary>
+    /// <summary>How long "Search your folders" may take before it gives up.</summary>
     public TimeSpan FindTimeout { get; init; } = TimeSpan.FromMinutes(1);
 
     public ICheckoutFiles Files => _files;

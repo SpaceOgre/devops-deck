@@ -964,7 +964,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="panes:ProjectChoice">
                                 <c:CountPill Text="{Binding Name}" Count="{Binding Count}" IsIncomplete="{Binding IsIncomplete}" IsSelected="{Binding IsSelected}" Command="{Binding Command}"
-                                             MaxWidth="{StaticResource Size.Mention.Title}" ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />
+                                             IsEnabled="{Binding IsAvailable}" MaxWidth="{StaticResource Size.Mention.Title}" ToolTip.Tip="{Binding ToolTip}" ToolTip.ShowOnDisabled="True"
+                                             AutomationProperties.Name="{Binding ToolTip}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -1016,6 +1017,12 @@
             <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
             <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Accent.Hover}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="Cursor" Value="Arrow" />
         </Style>
         <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
             <Setter Property="IsVisible" Value="True" />
@@ -2207,6 +2214,8 @@
                             <StackPanel Spacing="{StaticResource Space.1}"
                                         IsVisible="{TemplateBinding TypedNameLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                 <TextBlock Classes="small secondary" Text="{TemplateBinding TypedNameLabel}" />
+                                <TextBlock Classes="small muted" Text="{TemplateBinding TypedNameWhy}" TextWrapping="Wrap"
+                                           IsVisible="{TemplateBinding TypedNameWhy, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <TextBox Name="PART_TypedName"
                                          Text="{Binding TypedName, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
                                          AcceptsReturn="False"

@@ -1,4 +1,4 @@
-<!-- Settings › Folders and editor: repositories and their folders, Find clones, and what opens a file. -->
+<!-- Settings › Folders and editor: repositories and their folders, Search your folders, and what opens a file. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
@@ -46,9 +46,10 @@
                     </ItemsControl>
                 </c:SettingCard>
 
-                <c:SettingCard Title="Find clones">
-                    <c:SettingRow Title="Look for clones on this computer" Description="Looks only in folders you name, and links nothing without asking">
-                        <Button Content="Find clones…" Command="{Binding FindClonesCommand}" />
+                <c:SettingCard Title="Search your folders">
+                    <c:SettingRow Title="Search for copies on this computer" Description="Looks only in folders you name, and links nothing without asking">
+                        <Button Content="Search your folders…" Command="{Binding FindClonesCommand}"
+                                ToolTip.Tip="Looks in folders you name for copies of these repositories that are already on this computer. Links nothing without asking." />
                     </c:SettingRow>
                     <c:SettingRow Title="Looks under" IsVisible="{Binding HasSearchFolders}">
                         <Button Content="Add a folder…" Command="{Binding AddSearchFolderCommand}" />

@@ -32,6 +32,19 @@ public closed record TagStarts(string? Tag, IReadOnlyList<Build> Runs, bool SawD
     public sealed record Unread(string? Tag, string Why) : TagStarts(Tag, [], false);
 }
 
+/// <summary>Whether the judged tags (<see cref="EarlierTagChoice.Judged"/>) started anything, as far as their runs show.</summary>
+public closed record EarlierRuns
+{
+    /// <summary>None of them has a run, or only runs that were started by hand.</summary>
+    public sealed record Quiet : EarlierRuns;
+
+    /// <summary><paramref name="Tag"/> has a run that was not started by hand.</summary>
+    public sealed record Started(string Tag) : EarlierRuns;
+
+    /// <summary>The runs of <paramref name="Tag"/> could not be read, or not all of them.</summary>
+    public sealed record Unread(string Tag) : EarlierRuns;
+}
+
 /// <summary>Why a commit looked up cannot be tagged on the branch.</summary>
 public sealed record CommitRefused(string Why);
 
@@ -150,15 +163,75 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
         (await TagsAsync(name, cancellationToken)).FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.Ordinal));
 
     /// <summary>
+    /// When each of <paramref name="tags"/> was made: a tag with a message says it, one without is taken to be as old as its
+    /// commit, which it cannot be older than. One request each; null for a tag whose date cannot be read.
+    /// </summary>
+    public async Task<IReadOnlyList<DateTimeOffset?>> MadeAsync(IReadOnlyList<RepositoryTag> tags, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        var made = new List<DateTimeOffset?>(tags.Count);
+        foreach (var tag in tags)
+        {
+            try
+            {
+                made.Add(tag.IsAnnotated
+                    ? (await Connection.Git.GetAnnotatedTagAsync(Connection.Project, Repository, tag.ObjectId, cancellationToken)).TaggedBy?.Date
+                    : TagCommit.Of(await Connection.Git.FindCommitAsync(Connection.Project, Repository, tag.CommitId, cancellationToken))?.At);
+            }
+            catch (AdoApiException)
+            {
+                made.Add(null);
+            }
+        }
+
+        return made;
+    }
+
+    /// <summary>
     /// What the first of <paramref name="tags"/> that shows it started, directly or through another pipeline. A tag that
     /// started no pipeline that deploys tags (too new, or its runs are deleted) gives way to the next, at most
     /// <see cref="EarlierTags"/> of them. Never throws for a failed read.
     /// </summary>
-    public async Task<TagStarts> StartedByAsync(IReadOnlyList<string> tags, CancellationToken cancellationToken)
+    public Task<TagStarts> StartedByAsync(IReadOnlyList<string> tags, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(tags);
+        return StartedByAsync(tags, tag => RunsAsync(GitRefs.TagsPrefix + tag, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// What the tags named like the new one started (<see cref="StartedByAsync(IReadOnlyList{string}, CancellationToken)"/>),
+    /// and whether the judged ones started anything. A tag's runs are asked for once. Never throws for a failed read.
+    /// </summary>
+    public async Task<(TagStarts Starts, EarlierRuns Runs)> EarlierAsync(EarlierTagChoice choice, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        var read = new Dictionary<string, (IReadOnlyList<Build>? Runs, string? Problem)>(StringComparer.Ordinal);
+        async Task<(IReadOnlyList<Build>? Runs, string? Problem)> Once(string tag) =>
+            read.TryGetValue(tag, out var kept) ? kept : read[tag] = await RunsAsync(GitRefs.TagsPrefix + tag, cancellationToken);
+
+        var starts = await StartedByAsync(choice.Alike, Once, cancellationToken);
+        foreach (var tag in choice.Judged)
+        {
+            var (runs, _) = await Once(tag);
+            // One queued by hand is not something the tag started. Where more runs may be behind those read, it is not known.
+            if (runs is not null && runs.Any(r => r.Reason is not (BuildReason.Manual or BuildReason.UserCreated)))
+            {
+                return (starts, new EarlierRuns.Started(tag));
+            }
+
+            if (runs is null || runs.Count >= BranchRuns.Top)
+            {
+                return (starts, new EarlierRuns.Unread(tag));
+            }
+        }
+
+        return (starts, new EarlierRuns.Quiet());
+    }
+
+    private async Task<TagStarts> StartedByAsync(IReadOnlyList<string> tags, Func<string, Task<(IReadOnlyList<Build>? Runs, string? Problem)>> runsOf, CancellationToken cancellationToken)
+    {
         var elsewhere = await DeploysElsewhereAsync(cancellationToken);
-        return await StartedByFirstAsync(tags, cancellationToken) with { DeploysElsewhere = elsewhere };
+        return await StartedByFirstAsync(tags, runsOf) with { DeploysElsewhere = elsewhere };
     }
 
     // One request for each pipeline that deploys tags, until one builds this repository. Only what is known counts: a pipeline
@@ -195,12 +268,12 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
         return (_deploysElsewhere = true).Value;
     }
 
-    private async Task<TagStarts> StartedByFirstAsync(IReadOnlyList<string> tags, CancellationToken cancellationToken)
+    private async Task<TagStarts> StartedByFirstAsync(IReadOnlyList<string> tags, Func<string, Task<(IReadOnlyList<Build>? Runs, string? Problem)>> runsOf)
     {
         TagStarts? first = null;
         foreach (var tag in tags.Take(EarlierTags))
         {
-            var (runs, problem) = await RunsAsync(GitRefs.TagsPrefix + tag, cancellationToken);
+            var (runs, problem) = await runsOf(tag);
             if (runs is null)
             {
                 return new TagStarts.Unread(tag, problem!);

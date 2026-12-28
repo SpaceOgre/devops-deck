@@ -7,7 +7,7 @@ public sealed record FoundClone(GitFolder Folder);
 public sealed record CloneSearch(IReadOnlyList<FoundClone> Clones, bool HitLimit);
 
 /// <summary>
-/// "Find clones": looks only under the folders the user names, at most <see cref="MaxDepth"/> levels deep, stops at a
+/// "Search your folders": looks only under the folders the user names, at most <see cref="MaxDepth"/> levels deep, stops at a
 /// folder with <c>.git</c>, skips <c>node_modules</c>, <c>bin</c>, <c>obj</c>, hidden folders and links, and visits at
 /// most <see cref="MaxFolders"/> folders. Run it off the UI thread; it can be cancelled.
 /// </summary>

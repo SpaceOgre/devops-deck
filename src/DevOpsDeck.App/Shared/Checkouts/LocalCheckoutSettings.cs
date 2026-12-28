@@ -5,7 +5,7 @@ namespace DevOpsDeck.App.Shared.Checkouts;
 /// profile or its export, and never sent anywhere.
 /// </summary>
 /// <param name="Links">The repositories linked to folders.</param>
-/// <param name="SearchFolders">The folders "Find clones" looks under, named by the user.</param>
+/// <param name="SearchFolders">The folders "Search your folders" looks under, named by the user.</param>
 /// <param name="Editor">How files open; null: Visual Studio Code.</param>
 public sealed record LocalCheckoutSettings(
     IReadOnlyList<RepositoryLink>? Links = null,

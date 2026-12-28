@@ -97,6 +97,138 @@ public class GitTagFormTests
     }
 
     [Test]
+    public async Task Fewer_than_three_tags_of_its_kind_are_filled_up_with_the_versions()
+    {
+        // No tag is named like it: the versions are looked at, and the newest of them started a deploy.
+        using var open = await Opened.EmptyAsync();
+        await open.FillAsync("repository:orders-api");
+        await open.FillAsync("name:nightly");
+        await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+            ("Prod", "Asked because it is not known what it deploys: v2.8.0 has a run that was not started by hand."));
+
+        // Fewer than three other tags in the repository at all.
+        using var few = await Opened.EmptyAsync(f =>
+        {
+            f.Capture.EmptyList = uri => uri.Contains("branchName=refs%2Ftags%2F", StringComparison.Ordinal);
+            f.Capture.AtOnce = uri => uri.Contains("/repositories/orders-api/refs?filter=tags%2F&", StringComparison.Ordinal)
+                ? $$"""{"value":[{"name":"refs/tags/one","objectId":"{{MainTip}}"},{"name":"refs/tags/two","objectId":"{{MainTip}}"}]}""" : null;
+        });
+        await few.FillAsync("repository:orders-api");
+        await few.FillAsync("name:nightly");
+        await Assert.That((few.Actions.PendingRequiredName, few.Form.RequiredNameWhy)).IsEqualTo(
+            ("Prod", "Asked because it is not known what it deploys: there are not three earlier tags to go by."));
+    }
+
+    [Test]
+    public async Task The_first_tag_of_its_kind_over_quiet_versions_asks_for_no_name()
+    {
+        using var open = await Opened.EmptyAsync(f => RunsOfTags.Are(f, _ => RunsOfTags.None));
+        await open.FillAsync("repository:orders-api");
+        await open.FillAsync("name:Test");
+        await Assert.That((open.Actions.PendingRequiredName, open.Actions.PendingIsDestructive, open.Form.Problem)).IsEqualTo(((string?)null, true, null));
+        await Assert.That(open.Form.StartsText).Contains("v2.8.0, v2.7.1 and v2.7.0 started nothing.");
+        await Assert.That(open.Actions.PendingWarning).Contains("v2.8.0, v2.7.1 and v2.7.0 started nothing, so no name is asked for.");
+    }
+
+    [Test]
+    public async Task A_name_of_another_kind_asks_when_the_one_tag_like_it_started_something()
+    {
+        foreach (var (reason, asks) in new[] { ("individualCI", true), (RunsOfTags.None, false) })
+        {
+            using var open = await Opened.EmptyAsync(f => RunsOfTags.Are(f, tag => tag == "deploy-1" ? reason : RunsOfTags.None, "deploy-1"));
+            await open.FillAsync("repository:orders-api");
+            await open.FillAsync("name:deploy-2");
+            await Assert.That((reason, open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                asks ? (reason, "Prod", (string?)"Asked because it is not known what it deploys: deploy-1 has a run that was not started by hand.") : (reason, (string?)null, (string?)null));
+            if (!asks)
+            {
+                await Assert.That(open.Form.StartsText).Contains("deploy-1, v2.8.0 and v2.7.1 started nothing.");
+            }
+        }
+    }
+
+    [Test]
+    public async Task Tags_of_another_kind_never_make_up_for_old_ones_of_its_own()
+    {
+        // deploy-1 is a year old and its runs are gone; the versions that fill up to three were made lately.
+        using var open = await Opened.EmptyAsync(f =>
+        {
+            RunsOfTags.Are(f, _ => RunsOfTags.None, "deploy-1");
+            var others = f.Capture.AtOnce!;
+            f.Capture.AtOnce = uri => uri.Contains($"/repositories/orders-api/commits/{MainTip}?", StringComparison.Ordinal)
+                ? $$$"""{"commitId":"{{{MainTip}}}","comment":"One","committer":{"name":"Alex Example","date":"2025-12-10T06:00:00Z"}}"""
+                : others(uri);
+        });
+        await open.FillAsync("repository:orders-api");
+        await open.FillAsync("name:deploy-2");
+        await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+            ("Prod", "Asked because it is not known what it deploys: the newest tag like it is two weeks old or more, so its runs may be gone."));
+    }
+
+    [Test]
+    public async Task A_hotfix_is_compared_with_its_own_line_too()
+    {
+        foreach (var (reason, asks) in new[] { ("individualCI", true), (RunsOfTags.None, false) })
+        {
+            using var open = await Opened.EmptyAsync(f => RunsOfTags.Are(f, tag => tag == "v2.6.8" ? reason : RunsOfTags.None));
+            await open.FillAsync("repository:orders-api");
+            await open.FillAsync("name:v2.6.9");
+            await Assert.That((reason, open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                asks ? (reason, "Prod", (string?)"Asked because it is not known what it deploys: v2.6.8 has a run that was not started by hand.") : (reason, (string?)null, (string?)null));
+            if (!asks)
+            {
+                await Assert.That(open.Actions.PendingWarning).Contains("v2.8.0, v2.7.1, v2.7.0 and v2.6.8 started nothing, so no name is asked for.");
+            }
+        }
+    }
+
+    [Test]
+    public async Task Only_a_run_that_was_started_by_hand_leaves_the_name_out()
+    {
+        // "" is a run without a reason.
+        foreach (var (reason, asks) in new[]
+        {
+            ("manual", false), ("userCreated", false),
+            ("schedule", true), ("scheduleForced", true), ("pullRequest", true), ("somethingNew", true), ("none", true), ("", true),
+        })
+        {
+            using var open = await Opened.EmptyAsync(f => RunsOfTags.Are(f, tag => tag == "v2.7.1" ? reason : RunsOfTags.None));
+            await open.FillAsync("repository:orders-api");
+            await open.FillAsync("name:v2.9.0");
+            await open.FillAsync("name:v2.0.0");
+            await Assert.That((reason, open.Actions.PendingRequiredName)).IsEqualTo((reason, asks ? "Prod" : null));
+        }
+    }
+
+    [Test]
+    public async Task One_kind_and_then_another_typed_quickly_never_skips_on_the_old_answer()
+    {
+        using var open = await Opened.EmptyAsync(f => RunsOfTags.Are(f, tag => tag == "web-1.0.0" ? "individualCI" : RunsOfTags.None, "docs-1", "web-1.0.0"));
+        await open.FillAsync("repository:orders-api");
+        await open.FillAsync("name:docs-2");
+        await Assert.That(open.Actions.PendingRequiredName).IsNull();
+
+        open.Form.Name = "web-2";
+        await Assert.That((open.Form.Problem, open.Actions.CanConfirm)).IsEqualTo(("Reading what the tag may start…", false));
+
+        // Back and forth before anything is read.
+        foreach (var name in new[] { "docs-2", "web-2" })
+        {
+            open.Form.Name = name;
+            await Assert.That((open.Form.Problem, open.Actions.CanConfirm)).IsEqualTo(("Reading what the tag may start…", false));
+        }
+
+        await open.SettleAsync();
+        await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+            ("Prod", "Asked because it is not known what it deploys: web-1.0.0 has a run that was not started by hand."));
+
+        open.Form.Name = "docs-2";
+        await Assert.That(open.Form.Problem).IsEqualTo("Reading what the tag may start…");
+        await open.SettleAsync();
+        await Assert.That((open.Actions.PendingRequiredName, open.Form.Problem)).IsEqualTo(((string?)null, null));
+    }
+
+    [Test]
     public async Task A_deploy_pipeline_that_cannot_be_read_may_be_this_repositorys()
     {
         foreach (var pipeline in new[] { 51, 53 })
