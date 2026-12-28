@@ -57,14 +57,11 @@ internal sealed class LicencesView : ScreenView
     internal override bool IsOf(Screen screen) => screen is LicencesScreen;
 }
 
-/// <summary>One part's packages and texts. Pieces are drawn as far as they are scrolled to: the longest is very long.</summary>
+/// <summary>One part's packages and texts. Only the texts near the screen are drawn: the longest part is very long.</summary>
 internal sealed class LicenceTextView : ScreenView
 {
-    private const int Drawn = 6;
-
     private readonly string _title;
     private readonly StackPanel _body = new() { MaxWidth = Sizes.Reading };
-    private int _drawn;
 
     internal LicenceTextView(Shell shell, string title)
     {
@@ -80,35 +77,20 @@ internal sealed class LicenceTextView : ScreenView
         }
 
         var scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        More(section);
-        scroll.ScrollChanged += (_, _) =>
-        {
-            if (_drawn < section.Texts.Count && scroll.Offset.Y + (2 * scroll.Viewport.Height) > scroll.Extent.Height)
-            {
-                More(section);
-            }
-        };
-        var handle = ScrollHandle.Over(scroll);
-        handle.Taken = () =>
-        {
-            while (_drawn < section.Texts.Count)
-            {
-                More(section);
-            }
-        };
-        Children.Add(handle.At(row: 1));
+        var texts = new RowsPanel<(int At, string Text)>(scroll, t => Ui.Padded(TextSelection.In(Ui.Small(t.Text, "Text.Secondary")), Sizes.Gap), (t, width) => About(t.Text, width));
+        texts.Show([.. section.Texts.Select((text, at) => (at, text))]);
+        _body.Children.Add(texts);
+        Children.Add(ScrollHandle.Over(scroll).At(row: 1));
     }
 
     internal override bool ShowsPlaces => false;
 
     internal override bool IsOf(Screen screen) => screen is LicenceScreen licence && licence.Title == _title;
 
-    private void More(LicenceSection section)
+    // About how high a text is: its lines, the long ones broken at about a small letter's width.
+    private static double About(string text, double width)
     {
-        foreach (var text in section.Texts.Skip(_drawn).Take(Drawn))
-        {
-            _body.Children.Add(Ui.Padded(TextSelection.In(Ui.Small(text, "Text.Secondary")), Sizes.Gap));
-            _drawn++;
-        }
+        var letters = Math.Max(20, (int)(width / 7));
+        return 18.0 * text.Split('\n').Sum(line => 1 + (line.Length / letters));
     }
 }

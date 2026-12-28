@@ -14,8 +14,8 @@ namespace DevOpsDeck.PhoneUi.Screens;
 /// <summary>The Pipelines place, or its Runs tab: the runs of the last week, those that run first.</summary>
 internal sealed class PipelinesView : ScreenView
 {
-    // Rows are drawn as far as they are scrolled to: a week can have hundreds.
-    private const int Drawn = 50;
+    // About a row's height: a week can have hundreds, and only those near the screen are drawn.
+    private const double RowHeight = 76;
 
     private readonly Shell _shell;
     private readonly PhoneSession _session;
@@ -25,7 +25,8 @@ internal sealed class PipelinesView : ScreenView
     private readonly StackPanel _says = new();
     private readonly StackPanel _body;
     private readonly ScrollViewer _scroll;
-    private int _drawn = Drawn;
+    private readonly RowsPanel<LazyPart> _running;
+    private readonly RowsPanel<LazyPart> _finished;
     private object?[] _of = [];
 
     internal PipelinesView(Shell shell, PhoneSession session)
@@ -35,20 +36,9 @@ internal sealed class PipelinesView : ScreenView
         _team = session.Team;
         _page = session.Pipelines;
         Children.Add(PipelinesTop.Build(shell, session, _line, _says));
-        (var whole, _body) = Scrolled(_page.RefreshAsync, ScrollWords.Heading, () =>
-        {
-            _drawn = int.MaxValue;
-            Draw();
-        });
+        (var whole, _body) = Scrolled(_page.RefreshAsync, ScrollWords.Heading);
         _scroll = (ScrollViewer)_body.Parent!;
-        _scroll.ScrollChanged += (_, _) =>
-        {
-            if (_drawn < _page.Running.Count + _page.Finished.Count && _scroll.Offset.Y + (2 * _scroll.Viewport.Height) > _scroll.Extent.Height)
-            {
-                _drawn += Drawn;
-                Draw();
-            }
-        };
+        (_running, _finished) = (LazyRows(_scroll, RowHeight), LazyRows(_scroll, RowHeight));
         Children.Add(whole.At(row: 1));
         _page.Changed += Draw;
         Draw();
@@ -67,7 +57,7 @@ internal sealed class PipelinesView : ScreenView
         object?[] of = [_page.Scope, _page.Pipeline?.Id];
         if (!of.SequenceEqual(_of))
         {
-            (_of, _drawn, _scroll.Offset) = (of, Drawn, default);
+            (_of, _scroll.Offset) = (of, default);
         }
 
         var load = _page.Runs;
@@ -112,16 +102,18 @@ internal sealed class PipelinesView : ScreenView
             if (running.Count > 0)
             {
                 parts.Add(Part("running", [running.Count], () => Ui.Section("Running", Ui.Count(running.Count))));
-                parts.AddRange(running.Take(_drawn).Select(Row));
+                _running.Show([.. running.Select(Row)]);
+                parts.Add(_running);
             }
 
-            if (finished.Count > 0 && running.Count < _drawn)
+            if (finished.Count > 0)
             {
                 parts.Add(Part("finished", [], () => Ui.Section("Finished")));
-                parts.AddRange(finished.Take(_drawn - running.Count).Select(Row));
+                _finished.Show([.. finished.Select(Row)]);
+                parts.Add(_finished);
             }
 
-            if (_page.Cut is { } cut && _drawn >= running.Count + finished.Count)
+            if (_page.Cut is { } cut)
             {
                 parts.Add(Part("cut", [cut], () => Line(cut)));
             }
@@ -130,7 +122,7 @@ internal sealed class PipelinesView : ScreenView
         Fill(_body, parts);
     }
 
-    private Control Row(RunRow run) => Part($"run {run.Id}", [run], () => RunRows.Run(_shell, _session, run));
+    private LazyPart Row(RunRow run) => new($"run {run.Id}", [run], () => RunRows.Run(_shell, _session, run));
 
     // One quiet line: it says what is left out, and the sheet brings it back.
     private Control HiddenLine(string words)

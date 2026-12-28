@@ -36,6 +36,9 @@ public class ScrollHandleTests
             page.ScrollTo(300);
             await Wait.UntilAsync(() => !page.Handle.IsShown, "the handle to go", Layouts.SettleWithRenderTick);
             await Assert.That(page.HitsHandle()).IsFalse();
+            // Another filter puts a list at its top: the handle stays away.
+            page.ScrollTo(0);
+            await Assert.That(page.Handle.IsShown).IsFalse();
 
             page.Window.Content = null;
             var shortPage = Page.Of(Rows(30));
@@ -87,25 +90,53 @@ public class ScrollHandleTests
     }
 
     [Test]
-    public async Task A_list_that_draws_all_its_rows_when_taken_does_not_jump()
+    public async Task It_stands_for_a_whole_list_of_which_only_the_rows_in_sight_are_drawn()
     {
         await HeadlessApp.RunAsync(async () =>
         {
-            var page = Page.Of(Rows(60));
-            page.Handle.Taken = () => page.Content.Children.AddRange(Rows(240).Children.ToList().Select(Detached));
-            page.ScrollTo(0.5 * page.Max);
-            var before = page.Scroll.Offset.Y;
-            var at = page.Centre();
+            const int count = 500;
+            // Under a line of its own, as a sprint's rows are under its tabs; every other row is higher than said.
+            var content = new StackPanel { Background = Brushes.Transparent, Children = { new Border { Height = 100 } } };
+            var page = Page.Of(content);
+            var list = new RowsPanel<int>(page.Scroll, i => new Border { Height = i % 2 == 0 ? 40 : 60, Tag = i }, (_, _) => 40);
+            // Given its rows before it is on the screen, as when a read ends before the list was ever shown.
+            list.Show([.. Enumerable.Range(0, count)]);
+            content.Children.Add(list);
+            page.Settle();
 
+            // About as high as all of them, long before they are drawn.
+            await Assert.That(page.Scroll.Extent.Height).IsBetween((count * 40) + 100, (count * 60) + 100);
+            await Assert.That(list.Children.Count).IsBetween(1, 60);
+            await Assert.That(list.IndexAtTop()).IsEqualTo(-1);
+
+            page.ScrollTo(200);
+            var at = page.Centre();
             page.Window.MouseDown(at, MouseButton.Left);
             page.Settle();
-            await Assert.That(page.Scroll.Offset.Y).IsEqualTo(before).Within(1);
-            await Assert.That(page.Centre().Y).IsEqualTo(at.Y).Within(1);
-            page.Move(at.WithY(at.Y + 2000));
+            var track = Height - ScrollHandle.TouchHeight - 8;
+            page.Move(at.WithY(at.Y + (0.5 * track)));
+            await Assert.That(list.IndexAtTop()).IsBetween(230, 280);
+            await Assert.That(page.Centre().Y).IsEqualTo(at.Y + (0.5 * track)).Within(1);
+
+            // One drag from there to the bottom reaches the last row, and it is on the screen.
+            page.Move(at.WithY(2000));
             await Assert.That(page.Scroll.Offset.Y).IsEqualTo(page.Max).Within(1);
+            await Assert.That(Drawn(list)).Contains(count - 1);
+            await Assert.That(list.Children.Count).IsLessThan(100);
+            page.Window.MouseUp(at.WithY(2000), MouseButton.Left);
+            page.Settle();
+            await Assert.That(page.Scroll.Offset.Y).IsEqualTo(page.Max).Within(1);
+
+            // Read again, the same rows: what is on the screen stays.
+            var left = page.Scroll.Offset.Y;
+            list.Show([.. Enumerable.Range(0, count)]);
+            page.Settle();
+            await Assert.That(page.Scroll.Offset.Y).IsEqualTo(left);
             page.Window.Close();
             return true;
         });
+
+        static IEnumerable<int> Drawn(Panel list) => list.Children.Select(c => (int)c.Tag!);
     }
 
     [Test]

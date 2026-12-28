@@ -418,11 +418,10 @@ need no button (pull down).
 - **The start**: Android's own start picture (`Resources/values/styles.xml`, `drawable/start.xml`), then `Cover` with the same
   logo in the same place and the name under it, until the first screen has been drawn. No least time. `LockView` has them in
   that place too. Android is told a theme chosen in Settings (`SetApplicationNightMode`), so its picture has it as well.
-- Long pages: `ScrollHandle`.
 - `ScreenView.Part` draws a part again only when what it is drawn from is another object or value. Without it every answer
   would load pictures again and fold an opened description.
-- `RowsPanel` draws a file: Avalonia's own list guesses the height of rows that are not built, and with comments between
-  lines the screen jumped while scrolling. A line has a fixed height here, and comments and gaps are always built.
+- `RowsPanel` draws files and long lists, only near the screen, so `ScrollHandle` stands for all of it: Avalonia's own
+  list guesses heights and jumps. A file's comments and gaps are always built.
 - **A part of a text is selected** by holding a word: titles (`Ui.Title`), descriptions, comments and wiki pages, each made with
   `TextSelection.In` ([Selecting on the phone](markdown.md#selecting-on-the-phone)).
 - A finger that moves scrolls, it does not select (`TextSelectionStarter`). Sideways in files, tables and code

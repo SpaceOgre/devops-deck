@@ -129,9 +129,6 @@ internal sealed class ScrollHandle : Panel
     /// <summary>What it says beside it while held: a word about what is at the top of the page, or null.</summary>
     internal Func<ScrollViewer, string?>? Word { get; set; }
 
-    /// <summary>Before a drag: a list that draws its rows as they are scrolled to draws them all, so that its end is the end.</summary>
-    internal Action? Taken { get; set; }
-
     internal TimeSpan Linger
     {
         get => _linger.Interval;
@@ -211,7 +208,8 @@ internal sealed class ScrollHandle : Panel
         {
             Hide();
         }
-        else if (e.OffsetDelta.Y != 0)
+        // A handle that has gone does not come back for a list that was put at its top, as another filter does.
+        else if (e.OffsetDelta.Y != 0 && (IsShown || _scroll.Offset.Y > 0))
         {
             Show();
         }
@@ -281,7 +279,6 @@ internal sealed class ScrollHandle : Panel
         _linger.Stop();
         Colour();
         Tick?.Invoke();
-        Taken?.Invoke();
         Say();
     }
 

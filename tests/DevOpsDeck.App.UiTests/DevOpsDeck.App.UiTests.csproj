@@ -22,6 +22,7 @@
     <!-- The phone's scroll handle, which has nothing of Android's in it. -->
     <Compile Include="..\..\src\DevOpsDeck.Android\Controls\ScrollHandle.cs" Link="Shared\Design\Phone\ScrollHandle.cs" />
     <Compile Include="..\..\src\DevOpsDeck.Android\Controls\ScrollWords.cs" Link="Shared\Design\Phone\ScrollWords.cs" />
+    <Compile Include="..\..\src\DevOpsDeck.Android\Controls\RowsPanel.cs" Link="Shared\Design\Phone\RowsPanel.cs" />
     <Compile Include="..\..\src\DevOpsDeck.Android\Controls\Sizes.cs" Link="Shared\Design\Phone\Sizes.cs" />
     <!-- IconTests read the icon keys and the gallery's rail row from the source. -->
     <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Icons.axaml" Link="Shared\Design\Icons.axaml" CopyToOutputDirectory="PreserveNewest" />
