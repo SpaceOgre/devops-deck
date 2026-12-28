@@ -599,15 +599,13 @@ beside it (`IPanePage`).
 
 What it shows:
 
-- **The head and calendar** (`ReleaseHead`, `ReleaseCalendar`, drawn by `ReleaseCalendarPanel`): inside the list's
-  scroll viewer, so it never keeps the list off the page, from the sprints shown by themselves, reading nothing.
-  It folds (kept as `releases.headFolded`; folded by default with more than
-  `ReleaseHeadViewModel.UnfoldedEnvironments` environments). Phases are in `Phase.*`, filled for the phase now.
-  **No bar where nothing is known**: history reaches back to the runs read. A word that does not fit is left out, and
-  tooltips and accessible text have it all.
+- **The head and calendar** (`ReleaseHead`, `ReleaseCalendar`, `ReleaseCalendarPanel`): scrolls with the list, reads
+  nothing, folds (`releases.headFolded`; folded by default above `ReleaseHeadViewModel.UnfoldedEnvironments`
+  environments). Phases are in `Phase.*`. **Nothing is claimed that is not known** (`EnvironmentHistory` and its tests,
+  `DeploymentList.ReachedSince`): a stage run again keeps only its latest time, so what ran between is left empty.
 - **One group per shown sprint** (`ReleaseSprints.Shown`, under Release rules), headed on one line: sprint and line
-  (`v2.9 expected` for a derived one), phase, days left and, over rows with cells, the environments. Its dates line
-  (`ReleaseGroups.DatesLine`, with ISO weeks) shows **only where the calendar does not draw the sprint**: opened by the
+  (`v2.9 expected` for a derived one), phase, days left and the environments. Its dates line
+  (`ReleaseGroups.DatesLine`) shows **only where the calendar does not draw the sprint**: opened by the
   user, or the head folded. A slipped sprint adds a note saying which environment it has not reached.
 - **Show an earlier sprint / Show a later sprint**: a button above the first group and one below the last
   (`ReleaseBoard.ShowEarlier`, `ShowLater`, shown while `MoreEarlier`, `MoreLater`), the nearest sprint not shown each

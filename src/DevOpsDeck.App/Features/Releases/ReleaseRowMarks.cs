@@ -44,8 +44,16 @@ public static class ReleaseRowMarks
             return null;
         }
 
+        return IsOnProduction(entry, isProduction) ? null : colour;
+    }
+
+    /// <summary>Whether every production environment has <paramref name="entry"/>'s version, or went past it.</summary>
+    public static bool IsOnProduction(ReleaseEntry entry, Func<string, bool> isProduction)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(isProduction);
         var production = entry.Cells.Where(c => isProduction(c.Environment)).ToList();
-        return production.Count > 0 && production.All(c => c.State is ReleaseCellState.Succeeded or ReleaseCellState.Skipped) ? null : colour;
+        return production.Count > 0 && production.All(c => c.State is ReleaseCellState.Succeeded or ReleaseCellState.Skipped);
     }
 
     /// <summary>
@@ -77,4 +85,6 @@ public static class ReleaseRowMarks
 /// <param name="Edge">Its edge's colour (<see cref="ReleaseRowMarks.Edge"/>).</param>
 /// <param name="Metadata">The line after its name.</param>
 /// <param name="Headers">The environments, for the tone of "now".</param>
-public sealed record ReleaseRowContext(CalendarPhase? Edge, string Metadata, IReadOnlyList<EnvironmentHeader> Headers);
+/// <param name="NowUnknown">The environments where "now" is not said (<see cref="EnvironmentHistory.IsNowUnknown"/>).</param>
+public sealed record ReleaseRowContext(
+    CalendarPhase? Edge, string Metadata, IReadOnlyList<EnvironmentHeader> Headers, IReadOnlySet<string> NowUnknown);

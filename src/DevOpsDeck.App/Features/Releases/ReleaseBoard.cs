@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -78,6 +79,9 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
 
     /// <summary>The relevant sprints, in order releasing, test, development.</summary>
     public ObservableCollection<ReleaseGroup> Groups { get; } = [];
+
+    /// <summary>The environments where "now" is not said (<see cref="EnvironmentHistory.IsNowUnknown"/>).</summary>
+    public IReadOnlySet<string> NowUnknown { get; private set; } = FrozenSet<string>.Empty;
 
     /// <summary>The environments a row has a cell for, in promotion order (none without deploy targets).</summary>
     public IReadOnlyList<string> Environments { get; }
@@ -447,10 +451,11 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
             own.Sprints, lists.SprintVersions, data.Tags, Environments, Deployments, versioning, deploymentsRead, production, now);
         var counted = ReleaseAttempts.Counted(Connection.Profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _drawn = [.. ownSections.Select(s => s.Sprint.Sprint.Id)];
+        List<TargetDeployments> targets = [.. (TargetLists?.Targets ?? []).Where(t => counted.Contains(t.Target.Key))];
+        NowUnknown = targets.Where(EnvironmentHistory.IsNowUnknown).Select(t => t.Target.Environment).ToHashSet(StringComparer.OrdinalIgnoreCase);
         Head.Update(
-            ReleaseHead.Of(ownSections, versioning, today),
-            ReleaseCalendar.Of(
-                ownSections, Environments, [.. (TargetLists?.Targets ?? []).Where(t => counted.Contains(t.Target.Key))], versioning, now, _sync.Time.LocalTimeZone));
+            ReleaseHead.Of(ownSections, versioning, today, Connection.Profile.IsProduction),
+            ReleaseCalendar.Of(ownSections, Environments, targets, versioning, now, _sync.Time.LocalTimeZone));
         MoreEarlier = shown.MoreEarlier;
         MoreLater = shown.MoreLater;
         HideEarlierText = shown.HideEarlierText;
@@ -741,6 +746,7 @@ public sealed partial class ReleaseGroup(Guid sprintId, ReleaseDetailViewModel d
             (row, entry) =>
             {
                 var edge = ReleaseRowMarks.Edge(entry, section, entry.Key == newest, environment => board?.Connection.Profile.IsProduction(environment) == true);
-                row.Update(entry, section.Sprint.Sprint.Name, versioning, new ReleaseRowContext(edge, ReleaseRowMarks.Metadata(entry, edge, section, _today), Headers));
+                row.Update(entry, section.Sprint.Sprint.Name, versioning, new ReleaseRowContext(
+                    edge, ReleaseRowMarks.Metadata(entry, edge, section, _today), Headers, board?.NowUnknown ?? FrozenSet<string>.Empty));
             });
 }

@@ -98,11 +98,11 @@ public sealed record ReleaseCalendar(
             last.DayNumber - first.DayNumber + 1,
             scale.At(now),
             $"today, {today.ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture)}",
-            [.. sections.Select(s => SprintOf(s, versioning, scale))],
-            [.. environments.Select(e => CalendarEnvironment.Of(e, [.. targets.Where(t => string.Equals(t.Target.Environment, e, StringComparison.OrdinalIgnoreCase))], scale, scale.At(now)))]);
+            [.. sections.Select(s => SprintOf(s, versioning, scale, today))],
+            [.. environments.Select(e => CalendarEnvironment.Of(e, [.. targets.Where(t => string.Equals(t.Target.Environment, e, StringComparison.OrdinalIgnoreCase))], scale, now))]);
     }
 
-    private static CalendarSprint SprintOf(ReleaseSection section, VersioningSettings versioning, Scale scale)
+    private static CalendarSprint SprintOf(ReleaseSection section, VersioningSettings versioning, Scale scale, DateOnly today)
     {
         var sprint = section.Sprint;
         var dates = sprint.Dates;
@@ -111,13 +111,15 @@ public sealed record ReleaseCalendar(
         var parts = new List<CalendarPart>(3);
         var said = new List<string>(4);
 
-        void Part(CalendarPhase phase, string word, DateOnly from, DateOnly to, bool isNow, params string[] words)
+        void Part(CalendarPhase phase, string word, DateOnly from, DateOnly to, params string[] words)
         {
             if (to < from)
             {
                 return;
             }
 
+            // By its own days: a sprint is releasing before its release part starts.
+            var isNow = from <= today && today <= to;
             var days = from == to ? ReleaseGroups.DayWithWeek(from) : $"{ReleaseGroups.DayWithWeek(from)} to {ReleaseGroups.DayWithWeek(to)}";
             var text = $"{word}{(isNow ? " (now)" : string.Empty)} {days}";
             said.Add(text);
@@ -126,16 +128,16 @@ public sealed record ReleaseCalendar(
 
         if (dates is { KnownFreeze: { } freeze, KnownProd: { } prod })
         {
-            Part(CalendarPhase.Development, "development", dates.Start, freeze.AddDays(-1), sprint.Phase == ReleasePhase.Development, "Development", "Dev");
-            Part(CalendarPhase.Test, "test", freeze, dates.Finish, sprint.Phase == ReleasePhase.Test, "Test");
-            Part(CalendarPhase.Release, "release", dates.Finish.AddDays(1), prod, sprint.Phase == ReleasePhase.Releasing, "Release", "Rel.");
+            Part(CalendarPhase.Development, "development", dates.Start, freeze.AddDays(-1), "Development", "Dev");
+            Part(CalendarPhase.Test, "test", freeze, dates.Finish, "Test");
+            Part(CalendarPhase.Release, "release", dates.Finish.AddDays(1), prod, "Release", "Rel.");
             said.Add($"freeze {ReleaseGroups.DayWithWeek(freeze)}");
             said.Add($"Prod expected {ReleaseGroups.DayWithWeek(prod)}");
         }
         else
         {
             var left = sprint.DaysLeftText;
-            Part(CalendarPhase.Running, "sprint", dates.Start, dates.Finish, sprint.Phase == ReleasePhase.Running, left is null ? [] : [left]);
+            Part(CalendarPhase.Running, "sprint", dates.Start, dates.Finish, left is null ? [] : [left]);
             if (left is not null)
             {
                 said.Add(left);
@@ -243,13 +245,13 @@ public sealed record CalendarEnvironment(
     CalendarNote? Note,
     string Said)
 {
-    internal static CalendarEnvironment Of(string environment, IReadOnlyList<TargetDeployments> targets, ReleaseCalendar.Scale scale, double today)
+    internal static CalendarEnvironment Of(string environment, IReadOnlyList<TargetDeployments> targets, ReleaseCalendar.Scale scale, DateTimeOffset now)
     {
         // A run that could not be read may have deployed anything: no history is claimed then.
         var known = targets.Count > 0 && targets.All(t => t.UnknownRuns.Count == 0);
-        var spans = known ? SpansOf(environment, targets, scale, today) : [];
+        var spans = known ? SpansOf(environment, targets, scale, now) : [];
         var current = spans.Count > 0 && spans[^1].Span.IsNow ? spans[^1] : null;
-        var since = current is not null ? $"since {ReleaseGroups.Day(scale.DayOf(current.Since)).Split(' ', 2)[1]}" : null;
+        var since = current is { IsSinceKnown: true } ? $"since {ReleaseGroups.Day(scale.DayOf(current.Since)).Split(' ', 2)[1]}" : null;
         var failures = targets
             .Where(t => t.Failed is { State: DeployStageState.Failed } failed && !failed.IsRejected)
             .Select(t => (t, Failed: t.Failed!))
@@ -257,11 +259,11 @@ public sealed record CalendarEnvironment(
             .Select(f => new CalendarMark(
                 scale.At(f.Failed.Time),
                 DeploymentPresenter.FailedStatus(f.Failed),
-                $"{Word(f.Failed)} {DeploymentPresenter.FailedWord(f.Failed)}{On(f.t, targets)}, {ReleaseWords.TimeOf(f.Failed.Time)}"))
+                $"{f.Failed.Label} {DeploymentPresenter.FailedWord(f.Failed)}{On(f.t, targets)}, {ReleaseWords.TimeOf(f.Failed.Time)}"))
             .ToList();
         var note = NoteOf(targets);
         var said = new List<string>();
-        said.Add(current is { } now && now.Span.Word is { } runs ? $"runs {runs} {since}" : "what runs there is not known");
+        said.Add(current is null ? "what runs there is not known" : since is null ? $"runs {current.State}" : $"runs {current.State} {since}");
         if (note is not null)
         {
             said.Add(note.Text);
@@ -291,67 +293,70 @@ public sealed record CalendarEnvironment(
 
     private static string On(TargetDeployments target, IReadOnlyList<TargetDeployments> all) => all.Count > 1 ? $" on {target.Target.App}" : string.Empty;
 
-    private sealed record Told(CalendarSpan Span, string State, DateTimeOffset Since);
+    private sealed record Told(CalendarSpan Span, string State, DateTimeOffset Since, bool IsSinceKnown);
 
-    // What every target ran, moment by moment. A moment at which one target's version is not known is left out, and so is
-    // the time up to now when what a target runs now is not known.
-    private static List<Told> SpansOf(string environment, IReadOnlyList<TargetDeployments> targets, ReleaseCalendar.Scale scale, double today)
+    private sealed record Run(DateTimeOffset From, DateTimeOffset To, string State, string? Word, bool IsVersion, DateTimeOffset Since, bool IsSinceKnown);
+
+    // What every target ran, moment by moment (EnvironmentHistory). A time at which one target's is not known is left out,
+    // and so is the time up to now when what a target runs now is not known.
+    private static List<Told> SpansOf(string environment, IReadOnlyList<TargetDeployments> targets, ReleaseCalendar.Scale scale, DateTimeOffset now)
     {
-        var successes = targets
-            .Select(t => (Target: t, Ran: t.Deployments
-                .Where(d => d.State == DeployStageState.Succeeded && (!d.IsOutsideTheLists || ReferenceEquals(d, t.Current)))
-                .OrderBy(d => d.Time)
-                .ToList()))
-            .ToList();
-        var moments = successes.SelectMany(s => s.Ran.Select(d => d.Time)).Distinct().Order().ToList();
+        var histories = targets.Select(t => (Target: t, Held: EnvironmentHistory.Of(t, now))).ToList();
+        var bounds = histories.SelectMany(h => h.Held.SelectMany(x => new[] { x.From, x.To })).Distinct().Order().ToList();
         var isNowKnown = targets.All(t => t.Current is not null);
-        var spans = new List<Told>();
-        for (var i = 0; i < moments.Count; i++)
+        var runs = new List<Run>();
+        for (var i = 0; i + 1 < bounds.Count; i++)
         {
-            var from = scale.At(moments[i]);
-            var reachesNow = i + 1 == moments.Count;
-            var to = reachesNow ? today : scale.At(moments[i + 1]);
-            if ((reachesNow && !isNowKnown) || to <= 0 || to <= from)
-            {
-                continue;
-            }
-
-            var states = successes
-                .Select(s => (s.Target, Run: s.Ran.LastOrDefault(d => d.Time <= moments[i])))
+            var (from, to) = (bounds[i], bounds[i + 1]);
+            var states = histories
+                .Select(h => (h.Target, Held: h.Held.FirstOrDefault(x => x.From <= from && x.To >= to)))
                 .ToList();
-            if (states.Any(s => s.Run is null))
+            if ((to == now && !isNowKnown) || states.Any(s => s.Held is null))
             {
                 continue;
             }
 
-            var labels = states.Select(s => (s.Target, s.Run, Label: LabelOf(s.Target, s.Run!))).ToList();
-            var state = string.Join(", ", labels.Select(l => targets.Count > 1 ? $"{l.Target.Target.App}: {l.Label}" : l.Label));
+            var labels = states.Select(s => (s.Target, s.Held!.Run, Label: LabelOf(s.Target, s.Held.Run, s.Held.Run.Label))).ToList();
             var same = labels.Select(l => l.Label).Distinct(StringComparer.Ordinal).Count() == 1;
-            var word = same ? labels[0].Label : null;
-            var isVersion = same && labels[0].Run!.Version is not null;
-            var since = moments[i];
-            var start = Math.Max(0, from);
-            if (spans.Count > 0 && spans[^1].State == (word ?? state) && spans[^1].Span.To >= start)
+            var state = same ? labels[0].Label : string.Join(", ", labels.Select(l => $"{l.Target.Target.App}: {l.Label}"));
+            var word = same ? LabelOf(labels[0].Target, labels[0].Run, Word(labels[0].Run)) : null;
+            var follows = runs.Count > 0 && runs[^1].To == from;
+            if (follows && runs[^1].State == state)
             {
-                // The same again (a rerun): one bar, since when it first was there.
-                since = spans[^1].Since;
-                start = spans[^1].Span.From;
-                spans.RemoveAt(spans.Count - 1);
+                // The same again (a rerun, or another target's change): one bar, since when it first was there.
+                runs[^1] = runs[^1] with { To = to };
+                continue;
             }
 
-            var until = reachesNow ? "now" : ReleaseGroups.Day(scale.DayOf(moments[i + 1]));
-            var tip = $"{word ?? state} on {environment}, {ReleaseGroups.Day(scale.DayOf(since))} to {until}";
-            spans.Add(new Told(new CalendarSpan(start, to, word, reachesNow, isVersion, tip), word ?? state, since));
+            var isSinceKnown = follows || states.Where(s => s.Held!.From == from).All(s => s.Held!.IsSinceKnown);
+            runs.Add(new Run(from, to, state, word, same && labels[0].Run.Version is not null, from, isSinceKnown));
+        }
+
+        // Cut to the calendar's days only now: a time before them still says since when.
+        var spans = new List<Told>();
+        foreach (var run in runs)
+        {
+            var (start, end) = (Math.Max(0, scale.At(run.From)), scale.At(run.To));
+            if (end <= 0 || end <= start)
+            {
+                continue;
+            }
+
+            var isNow = run.To == now;
+            var since = ReleaseGroups.Day(scale.DayOf(run.Since));
+            var until = isNow ? "now" : ReleaseGroups.Day(scale.DayOf(run.To));
+            var tip = $"{run.State} on {environment}, {(run.IsSinceKnown ? string.Empty : "at least from ")}{since} to {until}";
+            spans.Add(new Told(new CalendarSpan(start, end, run.Word, isNow, run.IsVersion, tip), run.State, run.Since, run.IsSinceKnown));
         }
 
         return spans;
     }
 
-    // What a success left on its target: the version, or "v2.8.0 (API only)" when it took parts of one not there before.
-    private static string LabelOf(TargetDeployments target, Deployment success) =>
+    // What a success left on its target: the version or build, or "v2.8.0 (API only)" when it took parts of one not there before.
+    private static string LabelOf(TargetDeployments target, Deployment success, string name) =>
         success.PartsNote is { } parts && ReleaseAttempts.WholeOf(success, target.Deployments) is null
-            ? $"{Word(success)} ({parts})"
-            : Word(success);
+            ? $"{name} ({parts})"
+            : name;
 
     // What matters most next: something waiting or deploying that is newer than the last failure, else the failure, else
     // what is queued. A superseded deployment and one that only may come here are left out.

@@ -384,6 +384,25 @@ public class LoadDeploymentsTests
         await Assert.That(fixtures.Requests.Single()).StartsWith("GET Sample Project/_apis/pipelines/approvals?");
     }
 
+    // Two lists for one target (an untagged one with two pipelines), each cut off at a run of its own age.
+    [Test]
+    [Arguments(1)]
+    [Arguments(500)]
+    public async Task A_target_of_several_lists_reaches_back_only_as_far_as_its_full_ones(int runs)
+    {
+        using var fixtures = new DefaultFixtures();
+        var profile = fixtures.Connection.Profile;
+        var target = profile.Targets.Single(t => t.Key == "web/Test") with { Pipelines = [50, 54], Runs = runs };
+        var connection = new ActiveConnection(fixtures.Connection.Http, "Sample Project", fixtures.Connection.ProjectId, "Sample Project Team", fixtures.Connection.TeamId, DefaultFixtures.Me,
+            profile with { Deployments = profile.Deployments! with { Targets = [target] } });
+
+        var list = await LoadDeployments.RunAsync(connection, null, CancellationToken.None);
+        var reached = DeploymentRules.StateOfAll(list, connection.Profile).Single().ReachedSince;
+
+        // With one run a list, pipeline 50's full list holds only its run of 08:30: the older one it left out.
+        await Assert.That(reached).IsEqualTo(runs == 1 ? new DateTimeOffset(2026, 12, 14, 8, 30, 0, TimeSpan.Zero) : null);
+    }
+
     [Test]
     public async Task A_connection_without_targets_reads_nothing()
     {

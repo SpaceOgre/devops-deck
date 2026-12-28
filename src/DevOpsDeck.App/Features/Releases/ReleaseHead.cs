@@ -14,8 +14,10 @@ namespace DevOpsDeck.App.Features.Releases;
 public sealed record ReleaseHead(string Version, string Event, string? Date, string? Then)
 {
     /// <summary>The head of <paramref name="sections"/>, or null without any.</summary>
-    public static ReleaseHead? Of(IReadOnlyList<ReleaseSection> sections, VersioningSettings versioning, DateOnly today)
+    public static ReleaseHead? Of(
+        IReadOnlyList<ReleaseSection> sections, VersioningSettings versioning, DateOnly today, Func<string, bool> isProduction)
     {
+        ArgumentNullException.ThrowIfNull(isProduction);
         ArgumentNullException.ThrowIfNull(sections);
         ArgumentNullException.ThrowIfNull(versioning);
         if (sections.Count == 0)
@@ -28,6 +30,9 @@ public sealed record ReleaseHead(string Version, string Event, string? Date, str
             ?? (section.Entries.FirstOrDefault(e => e.Next is not null) is { Next: { } next } ? VersionNames.TagName(versioning.Tag, next.Version) : null)
             ?? (section.Version?.Line is { } line ? ReleaseGroups.LineName(versioning, line) : section.Sprint.Sprint.Name);
 
+        ReleaseEntry? Newest(ReleaseSection section) => section.Entries.FirstOrDefault(e => e.Tag is not null);
+        bool IsOnProduction(ReleaseSection section) => Newest(section) is { } newest && ReleaseRowMarks.IsOnProduction(newest, isProduction);
+
         var freeze = sections
             .Where(s => s.Sprint.Phase == ReleasePhase.Development && s.Dates.KnownFreeze > today)
             .MinBy(s => s.Dates.KnownFreeze);
@@ -37,7 +42,7 @@ public sealed record ReleaseHead(string Version, string Event, string? Date, str
         }
 
         var coming = sections
-            .Where(s => s.Sprint.Phase is ReleasePhase.Test or ReleasePhase.Releasing && s.Dates.KnownProd >= today)
+            .Where(s => s.Sprint.Phase is ReleasePhase.Test or ReleasePhase.Releasing && s.Dates.KnownProd >= today && !IsOnProduction(s))
             .MinBy(s => s.Dates.KnownProd);
         if (coming?.Dates.KnownProd is { } prod)
         {
@@ -63,8 +68,13 @@ public sealed record ReleaseHead(string Version, string Event, string? Date, str
                 return null;
             }
 
-            var said = $"{VersionOf(other)} is {(other.Sprint.Phase == ReleasePhase.Test ? "in test" : "releasing")}.";
-            return other.Dates.KnownProd is { } expected && expected >= today
+            // A version is in test or releasing only once it is tagged and until it is on production; else only its sprint is.
+            var onProduction = IsOnProduction(other);
+            var inTest = other.Sprint.Phase == ReleasePhase.Test;
+            var said = !onProduction && Newest(other) is not null
+                ? $"{VersionOf(other)} is {(inTest ? "in test" : "releasing")}."
+                : $"{other.Sprint.Sprint.Name} is {(inTest ? "in its test phase" : "releasing")}.";
+            return !onProduction && other.Dates.KnownProd is { } expected && expected >= today
                 ? $"{said} Prod expected {In(expected, today)}, {ReleaseGroups.DayWithWeek(expected)}"
                 : said;
         }

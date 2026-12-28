@@ -143,6 +143,127 @@ public class ReleaseCalendarTests
         await Assert.That(span.Tip).StartsWith("api: v2.7.0, web: v2.7.1 on Test, ");
     }
 
+    [Test]
+    public async Task A_rerun_leaves_the_time_its_earlier_attempts_could_have_run_empty()
+    {
+        // v2.7.0 queued and deployed on 3 Dec, v2.7.1 on 8 Dec, v2.7.0's stage run again on 10 Dec: its 3 Dec is gone.
+        var environment = Environment(
+            [
+                Sample.Ran("Test", "v2.6.0", 1, DeployStageState.Succeeded, 1),
+                Rerun(Sample.Ran("Test", "v2.7.0", 2, DeployStageState.Succeeded, 10), queued: 3),
+                Sample.Ran("Test", "v2.7.1", 3, DeployStageState.Succeeded, 8),
+            ]);
+
+        await Assert.That(environment.Spans.Select(s => (s.Word!, s.From, s.To))).IsEquivalentTo(
+            [("v2.6.0", 1.375, 3 + (8d / 24)), ("v2.7.1", 8.375, 10.375), ("v2.7.0", 10.375, 14.5)], CollectionOrdering.Matching);
+        await Assert.That(environment.Since).IsEqualTo("since 10 Dec");
+    }
+
+    [Test]
+    public async Task A_rerun_of_what_may_already_have_run_says_no_since()
+    {
+        var environment = Environment(
+            [
+                Sample.Ran("Test", "v2.6.0", 1, DeployStageState.Succeeded, 1),
+                Rerun(Sample.Ran("Test", "v2.7.0", 2, DeployStageState.Succeeded, 10), queued: 3),
+            ]);
+
+        await Assert.That((environment.Runs, environment.Since)).IsEqualTo(("v2.7.0", (string?)null));
+        await Assert.That(environment.Said).StartsWith("Test: runs v2.7.0.");
+    }
+
+    [Test]
+    [Arguments(DeployStageState.Running)]
+    [Arguments(DeployStageState.Failed)]
+    public async Task A_rerun_that_has_not_succeeded_leaves_what_runs_not_known(DeployStageState state)
+    {
+        var environment = Environment(
+            [
+                Sample.Ran("Test", "v2.6.0", 1, DeployStageState.Succeeded, 1),
+                Rerun(Sample.Ran("Test", "v2.7.0", 2, state, 10), queued: 3),
+            ]);
+
+        await Assert.That((environment.Runs, environment.Since)).IsEqualTo(((string?)null, (string?)null));
+        await Assert.That(environment.Spans.Single().To).IsLessThan(3.5);
+        await Assert.That(environment.Said).Contains("what runs there is not known");
+    }
+
+    [Test]
+    public async Task A_cell_does_not_say_now_where_what_runs_is_not_known()
+    {
+        var targets = Targets([Rerun(Sample.Ran("Test", "v2.7.0", 2, DeployStageState.Running, 10), queued: 3)]);
+        var line = new EnvironmentLine("Test", ReleaseCellState.Succeeded) { RunsNow = true };
+
+        var cell = new ReleaseCellViewModel(line, "v2.6.0", isNowUnknown: EnvironmentHistory.IsNowUnknown(targets.Single()));
+
+        await Assert.That((cell.IsNow, cell.ShowsDot)).IsEqualTo((false, true));
+        await Assert.That(cell.ToolTip).DoesNotContain("runs now");
+    }
+
+    [Test]
+    public async Task Two_builds_of_a_branch_are_two_things_and_both_say_their_commit()
+    {
+        var environment = Environment(
+            [Branch("main @ aaaaaaa", 1, 2), Branch("main @ bbbbbbb", 2, 9)]);
+
+        await Assert.That(environment.Spans.Select(s => s.Word!)).IsEquivalentTo(["main", "main"], CollectionOrdering.Matching);
+        await Assert.That(environment.Since).IsEqualTo("since 9 Dec");
+        await Assert.That(environment.Spans[0].Tip).StartsWith("main @ aaaaaaa on Test, ");
+        await Assert.That(environment.Said).StartsWith("Test: runs main @ bbbbbbb since 9 Dec.");
+    }
+
+    [Test]
+    public async Task Targets_on_different_versions_are_named_as_what_runs()
+    {
+        var environment = Environment(
+            [
+                Sample.Ran("Test", "v2.7.0", 1, DeployStageState.Succeeded, 2, app: "api"),
+                Sample.Ran("Test", "v2.7.1", 2, DeployStageState.Succeeded, 3, app: "web"),
+            ]);
+
+        await Assert.That(environment.Said).StartsWith("Test: runs api: v2.7.0, web: v2.7.1 since 3 Dec.");
+    }
+
+    [Test]
+    public async Task Since_is_the_first_deploy_also_when_it_is_before_the_calendar()
+    {
+        var environment = Environment(
+            [Sample.Ran("Test", "v2.6.0", 1, DeployStageState.Succeeded, -40), Sample.Ran("Test", "v2.6.0", 2, DeployStageState.Succeeded, 9)]);
+
+        await Assert.That(environment.Since).IsEqualTo("since 21 Oct");
+    }
+
+    [Test]
+    public async Task The_bars_begin_where_all_the_lists_of_a_target_reach()
+    {
+        var targets = Targets([Sample.Ran("Test", "v2.6.0", 1, DeployStageState.Succeeded, 1), Sample.Ran("Test", "v2.7.0", 2, DeployStageState.Succeeded, 9)]);
+        var reached = targets.Select(t => t with { ReachedSince = new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.Zero) }).ToList();
+
+        var environment = Of([Section("Sprint 23", "2026-11-30", "2026-12-18", "2026-12-14", "2026-12-21", ReleasePhase.Test)], ["Test"], reached).Environments.Single();
+
+        await Assert.That(environment.Spans.Select(s => (s.Word!, s.From))).IsEquivalentTo([("v2.6.0", 7d), ("v2.7.0", 9.375)], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_part_is_now_only_when_today_is_in_it()
+    {
+        // Releasing by the sprint's end (Friday), today Monday of that week: the part after the last day is still to come.
+        var sprint = Of([Section("Sprint 23", "2026-12-07", "2026-12-18", "2026-12-10", "2026-12-21", ReleasePhase.Releasing)]).Sprints.Single();
+
+        await Assert.That(sprint.Parts.Where(p => p.IsNow).Select(p => p.Phase)).IsEquivalentTo([CalendarPhase.Test]);
+        await Assert.That(sprint.Said).DoesNotContain("release (now)");
+    }
+
+    // A stage run again: attempt 2 of a run queued on an earlier day of December.
+    private static VersionDeployment Rerun(VersionDeployment given, int queued) =>
+        given with { Deployment = given.Deployment with { Attempt = 2, QueuedAt = new DateTimeOffset(2026, 12, queued, 8, 0, 0, TimeSpan.Zero) } };
+
+    private static VersionDeployment Branch(string label, int run, int day)
+    {
+        var given = Sample.Ran("Test", "v2.7.0", run, DeployStageState.Succeeded, day);
+        return given with { Deployment = given.Deployment with { Label = label, Version = null } };
+    }
+
     private static CalendarEnvironment Environment(IReadOnlyList<VersionDeployment> given) =>
         Of([Section("Sprint 23", "2026-11-30", "2026-12-18", "2026-12-14", "2026-12-21", ReleasePhase.Test)], ["Test"], Targets(given)).Environments.Single();
 
