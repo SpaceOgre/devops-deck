@@ -40,7 +40,7 @@ through [the reads](android.md#what-a-screen-reads) ([Links](android.md#links)).
 there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rules)).
 
 **A new write** is a decision in review, never a line added in passing: its line in `PhoneWrites` with a check of its body, its method in
-`SendStep`, the number in `PhoneRequestsTests`, its name in `TokenCheckPage`, its part of the words about the lock (`LockWords.Why`, `LockTests`), what a token needs for it, and this guide.
+`SendStep`, the number in `PhoneRequestsTests`, its name in `TokenCheckPage`, its part of the words about the lock (`LockWords.Explained`, `LockTests`), what a token needs for it, and this guide.
 
 ## The send step
 
