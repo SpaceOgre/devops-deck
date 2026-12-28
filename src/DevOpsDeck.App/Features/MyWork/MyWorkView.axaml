@@ -32,7 +32,8 @@
                     </Grid>
                     <ScrollViewer>
                         <Panel>
-                        <StackPanel x:Name="SeveralProjects" Margin="{StaticResource Inset.1}" Spacing="{StaticResource Space.2}" IsVisible="{Binding HasSeveralProjects}">
+                        <StackPanel x:Name="SeveralProjects" Margin="{StaticResource Inset.1}" Spacing="{StaticResource Space.2}" IsVisible="{Binding HasSeveralProjects}"
+                                    c:ProjectChip.Hidden="{Binding ShowsOneProject}">
                             <c:Badge Tone="Running" Text="Checking" IsVisible="{Binding IsChecking}" Margin="{StaticResource Inset.Row}" />
                             <c:ErrorBanner Text="{Binding ConnectionError}" Margin="{StaticResource Inset.Row}" />
                             <m:HomeGroupsView x:Name="GroupsView" DataContext="{Binding Groups}" />

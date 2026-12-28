@@ -108,6 +108,8 @@ them together, or one:
   Under the rows a `ProjectNote` says what a list has to say: it failed, or waits to be read. A group never looks empty while one waits.
 - **A row says its project** with a `ProjectChip`, only with several: first on line 2 of a pull request and a work item;
   approvals and runs have two lines then (`ApprovalProjectRow`, `PipelineRunProjectRow`). It gives way before the title does.
+  With one project chosen no chip shows, on rows, headings or notes (`ProjectChip.Hidden` over the groups, from
+  `MyWorkViewModel.ShowsOneProject`); the rows keep their project and their two lines.
 - **The row of projects** (`ProjectRow` with a `HomeProjectChoice` each; [the other pages](projects.md#the-project-a-page-shows) have it too): All, then each project, with how much needs me there
   (approvals, reviews and failed runs, by kind in the tooltip); "…" until something is read. When a list failed or is refused the
   number is the known one, a sign beside it says that it is not complete, and the tooltip names what is missing of which project. Choosing one hides the others'

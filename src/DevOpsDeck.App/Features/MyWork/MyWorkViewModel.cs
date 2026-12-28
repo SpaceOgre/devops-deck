@@ -167,6 +167,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         // Another project may have none of them for another reason.
         OnPropertyChanged(nameof(AllLeftOut));
         OnPropertyChanged(nameof(OnlyWhatNeedsMeText));
+        OnPropertyChanged(nameof(ShowsOneProject));
         if (!HasSeveralProjects)
         {
             Groups.All.Clear();
@@ -183,6 +184,9 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     /// <summary>Whether the page shows more than one project: then with the row of <see cref="Choices"/>, and each row says its project.</summary>
     public bool HasSeveralProjects => _projects.Count > 1;
+
+    /// <summary>Whether one of several projects is chosen: every row shown is of it, so no chip says which.</summary>
+    public bool ShowsOneProject => _chosen is not null;
 
     /// <summary>The page while it shows one project, for the blocks that are its alone; null with several.</summary>
     public MyWorkViewModel? OneProject => HasSeveralProjects ? null : this;
