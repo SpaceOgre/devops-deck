@@ -27,6 +27,8 @@ internal interface IActionRowItem
 /// not fit goes to More, never to a second line, so every action is in the row or in More. The keys go first, then each
 /// button gives way at the step the view states for it (<see cref="ShortensProperty"/>, <see cref="DropsTextProperty"/>,
 /// <see cref="LeavesProperty"/>; <see cref="ActionRowLayout"/> is the rule). The first button and More stay.
+/// <para>One with <c>ActionRow.IsAtEnd="True"</c> stands at the row's right end, after More on screen, and Tab reaches it after
+/// More.</para>
 /// <para>A button that does not apply is left out with <c>ActionRow.IsOffered="False"</c>, never with <c>IsVisible</c>: the
 /// row hides and shows its buttons itself.</para>
 /// </summary>
@@ -50,6 +52,10 @@ public class ActionRow : Panel
     /// <summary>Whether the button applies now; false leaves it out of the row and of More.</summary>
     public static readonly AttachedProperty<bool> IsOfferedProperty =
         AvaloniaProperty.RegisterAttached<ActionRow, Control, bool>("IsOffered", true);
+
+    /// <summary>Whether the button stands at the row's right end, after More (a quiet choice of how the pane looks).</summary>
+    public static readonly AttachedProperty<bool> IsAtEndProperty =
+        AvaloniaProperty.RegisterAttached<ActionRow, Control, bool>("IsAtEnd");
 
     /// <summary>The step at which the button takes its short text (1 first); 0: before anything without a step leaves.</summary>
     public static readonly AttachedProperty<int> ShortensProperty =
@@ -76,6 +82,7 @@ public class ActionRow : Panel
     {
         AffectsMeasure<ActionRow>(SpacingProperty, LineSpacingProperty, MoreProperty);
         AffectsParentMeasure<ActionRow>(IsOfferedProperty, ShortensProperty, DropsTextProperty, LeavesProperty);
+        AffectsParentArrange<ActionRow>(IsAtEndProperty);
         NoteProperty.Changed.AddClassHandler<ActionRow>((row, _) => SetLine(row._note, row.Note));
         ReasonProperty.Changed.AddClassHandler<ActionRow>((row, _) => SetLine(row._reason, row.Reason));
         SubjectProperty.Changed.AddClassHandler<ActionRow>((row, _) =>
@@ -172,6 +179,10 @@ public class ActionRow : Panel
 
     public static void SetIsOffered(Control control, bool value) => Checked(control).SetValue(IsOfferedProperty, value);
 
+    public static bool GetIsAtEnd(Control control) => Checked(control).GetValue(IsAtEndProperty);
+
+    public static void SetIsAtEnd(Control control, bool value) => Checked(control).SetValue(IsAtEndProperty, value);
+
     public static int GetShortens(Control control) => Checked(control).GetValue(ShortensProperty);
 
     public static void SetShortens(Control control, int value) => Checked(control).SetValue(ShortensProperty, value);
@@ -189,6 +200,7 @@ public class ActionRow : Panel
         // The parts are placed again after every measure (see TitleFirstRowPanel).
         InvalidateArrange();
 
+        PutMoreBeforeTheEnd();
         var width = availableSize.Width;
         var focused = Children.FirstOrDefault(c => c.IsKeyboardFocusWithin);
         var offered = Offered().ToList();
@@ -243,17 +255,29 @@ public class ActionRow : Panel
     {
         var height = RowSize().Height;
         var x = 0.0;
-        foreach (var part in Parts())
+        foreach (var part in Parts().Where(p => !GetIsAtEnd(p)))
         {
             var size = part.DesiredSize;
             part.Arrange(new Rect(x, 0, size.Width, height));
             x += size.Width + Spacing;
         }
 
+        var right = finalSize.Width;
         if (_noteIsBeside)
         {
             var size = _note.DesiredSize;
-            _note.Arrange(new Rect(finalSize.Width - size.Width, (height - size.Height) / 2, size.Width, size.Height));
+            right -= size.Width;
+            _note.Arrange(new Rect(right, (height - size.Height) / 2, size.Width, size.Height));
+            right -= 2 * Spacing;
+        }
+
+        var atEnd = Parts().Where(GetIsAtEnd).ToList();
+        x = Math.Max(x, right - atEnd.Sum(p => p.DesiredSize.Width) - (Math.Max(0, atEnd.Count - 1) * Spacing));
+        foreach (var part in atEnd)
+        {
+            var size = part.DesiredSize;
+            part.Arrange(new Rect(x, 0, size.Width, height));
+            x += size.Width + Spacing;
         }
 
         var y = height;
@@ -265,6 +289,15 @@ public class ActionRow : Panel
         }
 
         return finalSize;
+    }
+
+    // Tab goes by the order of the visual children, and More stands before the buttons at the row's end.
+    private void PutMoreBeforeTheEnd()
+    {
+        if (Children.FirstOrDefault(GetIsAtEnd) is { } first && VisualChildren.IndexOf(first) is var at && at >= 0 && VisualChildren.IndexOf(_more) is var more && more > at)
+        {
+            VisualChildren.Move(more, at);
+        }
     }
 
     private IEnumerable<Control> Offered() => Children.Where(GetIsOffered);

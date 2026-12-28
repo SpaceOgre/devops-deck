@@ -1,6 +1,7 @@
 <!--
   A wiki page being read: where it is, its title, who changed it last, Copy link and More, then its text. In a pane with
-  the room "On this page" stands beside the text and stays while it scrolls; a click on a line goes to that heading.
+  the room "On this page" stands beside the text and stays while it scrolls; a click on a line goes to that heading. The two
+  buttons at the row's end choose full or readable width, and hide or show "On this page".
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -14,7 +15,7 @@
                    Text="Select a page to read it." />
 
         <DockPanel IsVisible="{Binding HasPage}">
-            <c:ReadableWidth DockPanel.Dock="Top">
+            <c:ReadableWidth x:Name="Head" DockPanel.Dock="Top">
                 <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.3}">
                     <c:PaneHeader Place="{Binding Where}" Title="{Binding Title}" ReadAt="{Binding ReadAt}" IsReadOld="{Binding PageLoad.Failed}">
                         <c:PaneHeader.Leading>
@@ -25,8 +26,12 @@
                     </c:PaneHeader>
                     <c:ActionRow Subject="{Binding Title}" More="{Binding More}">
                         <c:ActionButton Classes="primary" For="{Binding EditAction}" />
-                        <c:ActionButton For="{Binding NewSubPageAction}" c:ActionRow.Leaves="2" />
-                        <c:ActionButton For="{Binding CopyLinkAction}" c:ActionRow.Leaves="1" />
+                        <c:ActionButton For="{Binding NewSubPageAction}" c:ActionRow.Leaves="4" />
+                        <c:ActionButton For="{Binding CopyLinkAction}" c:ActionRow.Leaves="3" />
+                        <c:ActionButton Classes="ghost" Text="{Binding WidthText}" Keys="W" Command="{Binding ToggleWidthCommand}"
+                                        c:ActionRow.IsOffered="{Binding OffersWidth}" c:ActionRow.IsAtEnd="True" c:ActionRow.Leaves="1" />
+                        <c:ActionButton Classes="ghost" Text="{Binding OutlineText}" Keys="T" Command="{Binding ToggleOutlineCommand}"
+                                        c:ActionRow.IsOffered="{Binding OffersOutline}" c:ActionRow.IsAtEnd="True" c:ActionRow.Leaves="2" />
                     </c:ActionRow>
                     <c:AttentionBox Status="Waiting" Title="{Binding UnsavedTitle}" Detail="{Binding UnsavedDetail}">
                         <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
@@ -40,7 +45,7 @@
 
             <Panel>
                 <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
-                    <c:ReadableWidth>
+                    <c:ReadableWidth x:Name="BodyWidth">
                         <Grid x:Name="Body" ColumnDefinitions="*,Auto" Margin="{StaticResource Inset.PaneBody}">
                             <StackPanel Spacing="{StaticResource Space.3}">
                                 <TextBlock Classes="small muted" Text="Loading the page…" IsVisible="{Binding PageLoad.IsLoading}" />
@@ -67,7 +72,7 @@
                     </c:ReadableWidth>
                 </ScrollViewer>
 
-                <c:ReadableWidth>
+                <c:ReadableWidth x:Name="OutlineWidth">
                     <Border x:Name="Outline" HorizontalAlignment="Right" Margin="{StaticResource Inset.PaneBody}" Width="{StaticResource Size.PageOutline}" IsVisible="False">
                         <DockPanel>
                             <Border DockPanel.Dock="Left" Margin="{StaticResource Inset.Row}" Width="1" Background="{DynamicResource Border.Subtle}" />

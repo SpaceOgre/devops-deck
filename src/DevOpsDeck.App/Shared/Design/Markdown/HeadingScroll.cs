@@ -29,6 +29,58 @@ internal static partial class HeadingScroll
         }
     }
 
+    /// <summary>
+    /// Keeps what is at the top of the pane there through a change of the text's width: called before the change, it gives what
+    /// is to be called after it. A pane at its top stays there.
+    /// </summary>
+    public static Action KeepPlace(MarkdownViewer viewer)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        if (viewer.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault() is not { Offset.Y: > 0 } pane
+            || (viewer.Content as Panel)?.Children.OfType<Panel>().MaxBy(p => p.Children.Count) is not { } text)
+        {
+            return static () => { };
+        }
+
+        foreach (var block in text.Children)
+        {
+            if (IsDrawn(block) && block.TranslatePoint(default, pane) is { } top && top.Y + block.Bounds.Height > 0)
+            {
+                var part = top.Y < 0 ? -top.Y / block.Bounds.Height : 0;
+                var gap = Math.Max(0, top.Y);
+                return () => Dispatcher.UIThread.Post(() => Hold(pane, text, block, part, gap, null, MaxSteps), DispatcherPriority.Background);
+            }
+        }
+
+        return static () => { };
+    }
+
+    // A block the control took away at the new width keeps the place it had: where it is now is guessed until it is drawn.
+    // Those around it are measured only once they are near, so it is put back until it stays.
+    private static void Hold(ScrollViewer pane, Panel text, Control block, double part, double gap, double? left, int steps)
+    {
+        if (steps == 0 || !text.IsAttachedToVisualTree() || (left is { } at && Math.Abs(pane.Offset.Y - at) > 1))
+        {
+            return;
+        }
+
+        var isDrawn = IsDrawn(block);
+        if ((isDrawn ? block.TranslatePoint(default, pane)?.Y : Guess(block, text, pane)) is not { } place)
+        {
+            return;
+        }
+
+        var last = Math.Max(0, pane.Extent.Height - pane.Viewport.Height);
+        var wanted = Math.Clamp(pane.Offset.Y + place - (part > 0 ? -part * block.Bounds.Height : gap), 0, last);
+        if (left is not null && isDrawn && Math.Abs(wanted - pane.Offset.Y) <= 1)
+        {
+            return;
+        }
+
+        pane.Offset = pane.Offset.WithY(wanted);
+        Dispatcher.UIThread.Post(() => Hold(pane, text, block, part, gap, pane.Offset.Y, steps - 1), DispatcherPriority.Background);
+    }
+
     // A pane the user scrolls meanwhile stays where they put it.
     private static void Step(MarkdownViewer viewer, ScrollViewer pane, int index, double? left, int steps)
     {
