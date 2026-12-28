@@ -33,7 +33,11 @@ internal sealed class FolderView : ScreenView
         _screen = screen;
         _page = session.Folder(screen);
         Children.Add(_header);
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        (var whole, _body) = Scrolled(_page.RefreshAsync, taken: () =>
+        {
+            _drawn = int.MaxValue;
+            Draw();
+        });
         var scroll = (ScrollViewer)_body.Parent!;
         scroll.ScrollChanged += (_, _) =>
         {

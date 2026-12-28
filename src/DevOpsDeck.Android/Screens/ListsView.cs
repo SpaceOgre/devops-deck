@@ -22,7 +22,7 @@ internal sealed class ListsView : ScreenView
         var header = Ui.Column(0, PlaceHeader.Build(shell, Place.PullRequests, _line), _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        var (whole, rows) = Scrolled(() => session.RefreshAsync(Place.PullRequests, pulled: true));
+        var (whole, rows) = Scrolled(() => session.RefreshAsync(Place.PullRequests, pulled: true), ScrollWords.Heading);
         _rows = rows;
         Children.Add(whole.At(row: 1));
         session.Lists.Changed += Draw;

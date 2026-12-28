@@ -49,7 +49,7 @@ internal sealed class LicencesView : ScreenView
                 () => shell.Navigation.Push(new LicenceScreen(title))));
         }
 
-        Children.Add(new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }.At(row: 1));
+        Children.Add(ScrollHandle.Over(new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }).At(row: 1));
     }
 
     internal override bool ShowsPlaces => false;
@@ -88,7 +88,15 @@ internal sealed class LicenceTextView : ScreenView
                 More(section);
             }
         };
-        Children.Add(scroll.At(row: 1));
+        var handle = ScrollHandle.Over(scroll);
+        handle.Taken = () =>
+        {
+            while (_drawn < section.Texts.Count)
+            {
+                More(section);
+            }
+        };
+        Children.Add(handle.At(row: 1));
     }
 
     internal override bool ShowsPlaces => false;

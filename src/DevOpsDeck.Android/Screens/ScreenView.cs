@@ -84,7 +84,10 @@ internal abstract class ScreenView : Grid
     }
 
     /// <summary>A column that scrolls and reads again when it is pulled down, with lines no longer than a page's.</summary>
-    protected static (Control Whole, StackPanel Content) Scrolled(Func<Task> refresh)
+    /// <param name="refresh">What pulling it down reads.</param>
+    /// <param name="word">What its <see cref="ScrollHandle"/> says while held.</param>
+    /// <param name="taken">What it does before a drag of the handle.</param>
+    protected static (Control Whole, StackPanel Content) Scrolled(Func<Task> refresh, Func<ScrollViewer, string?>? word = null, Action? taken = null)
     {
         // With a background a finger hits it where nothing is drawn: a screen with nothing on it is pulled down too.
         var content = new StackPanel { MaxWidth = Sizes.Reading, Background = Brushes.Transparent };
@@ -97,7 +100,11 @@ internal abstract class ScreenView : Grid
         content.AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(() => isTouched = false), RoutingStrategies.Tunnel);
         content.AddHandler(PointerCaptureLostEvent, (_, _) => isTouched = false, RoutingStrategies.Direct | RoutingStrategies.Bubble);
         content.AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled |= isTouched);
-        return (Pulled(scroll, refresh), content);
+        // The handle is beside what is pulled down, not in it: a drag of the handle is never a pull.
+        var pulled = Pulled(content: scroll, refresh);
+        var handle = ScrollHandle.Over(pulled, scroll);
+        (handle.Word, handle.Taken) = (word, taken);
+        return (handle, content);
     }
 
     /// <summary>What stands under the screen, above each other, or null for nothing. A part may be in the panel before.</summary>

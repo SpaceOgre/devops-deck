@@ -55,7 +55,7 @@ internal sealed class DeploymentsView : ScreenView
     {
         (_shell, _session, _team, _page) = (shell, session, team, team.Deployments!);
         Children.Add(PipelinesTop.Build(shell, session, _line, _says));
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        (var whole, _body) = Scrolled(_page.RefreshAsync, ScrollWords.Heading);
         Children.Add(whole.At(row: 1));
         _page.Changed += Draw;
         AgeText.Moved += _page.Tell;
@@ -150,7 +150,7 @@ internal sealed class ReleasesView : ScreenView
     {
         (_shell, _session, _team, _page) = (shell, session, team, team.Releases!);
         Children.Add(PipelinesTop.Build(shell, session, _line, _says));
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        (var whole, _body) = Scrolled(_page.RefreshAsync, ScrollWords.Heading);
         Children.Add(whole.At(row: 1));
         _body.SizeChanged += (_, e) =>
         {

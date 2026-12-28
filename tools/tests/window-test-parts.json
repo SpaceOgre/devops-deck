@@ -126,6 +126,7 @@
     "TagPickerTests",
     "TallDialogTests",
     "ThreadOrderViewTests",
-    "SlowdownWindowTests"
+    "SlowdownWindowTests",
+    "ScrollHandleTests"
   ]
 ]

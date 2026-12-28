@@ -42,7 +42,11 @@ internal sealed class SprintsView : ScreenView
         var header = Ui.Column(0, PlaceHeader.Around(shell, new Panel { Children = { _choose, words } }), _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        (var whole, _body) = Scrolled(_page.RefreshAsync, taken: () =>
+        {
+            _drawn = int.MaxValue;
+            Draw();
+        });
         _scroll = (ScrollViewer)_body.Parent!;
         _scroll.ScrollChanged += (_, _) =>
         {

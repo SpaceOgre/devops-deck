@@ -240,6 +240,12 @@ public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
         }
     }
 
+    /// <summary>
+    /// The words of the last heading that begins at or above the top of <paramref name="pane"/>, which the text is in; null
+    /// before the first.
+    /// </summary>
+    public string? HeadingAt(ScrollViewer pane) => _viewer is { } viewer ? HeadingScroll.At(viewer, pane) : null;
+
     /// <summary>Draws the same text once more, so its pictures are asked for again: <see cref="Images"/> loads them anew.</summary>
     public void RenderAgain()
     {

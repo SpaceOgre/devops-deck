@@ -72,7 +72,11 @@ internal sealed class WikiView : ScreenView
         var header = Ui.Column(0, PlaceHeader.Around(shell, new Panel { Children = { _choose, words } }, new WikiSearchScreen()), _tabs, _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        (var whole, _body) = Scrolled(session.CodePlace.RefreshAsync);
+        (var whole, _body) = Scrolled(session.CodePlace.RefreshAsync, taken: () =>
+        {
+            _drawn = int.MaxValue;
+            Draw();
+        });
         _scroll = (ScrollViewer)_body.Parent!;
         _scroll.ScrollChanged += (_, _) =>
         {
@@ -283,7 +287,8 @@ internal sealed class WikiPageView : ScreenView
         _screen = screen;
         _page = session.WikiPage(screen);
         Children.Add(_header);
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        // Before the first heading, and in a text without any, it says the page's title.
+        (var whole, _body) = Scrolled(_page.RefreshAsync, scroll => _text?.HeadingAt(scroll) ?? _page.Title);
         Children.Add(whole.At(row: 1));
         _page.Changed += Draw;
         Draw();
@@ -557,7 +562,7 @@ internal sealed class WikiSearchView : ScreenView
         var header = Ui.Column(0, ItemHeader.Build(shell, title, string.Empty, null), Ui.Padded(_box));
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        Children.Add(new ScrollViewer { Content = _rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }.At(row: 1));
+        Children.Add(ScrollHandle.Over(new ScrollViewer { Content = _rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }).At(row: 1));
         _page.Changed += Draw;
         Draw();
     }

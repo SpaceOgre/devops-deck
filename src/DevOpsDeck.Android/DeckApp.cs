@@ -18,6 +18,7 @@ public sealed partial class DeckApp : Application
 
         // A text's height is known when it is laid out, not some frames later: nothing under it moves.
         MarkdownView.BuildsEverything = true;
+        ScrollHandlePhone.Register();
         SetFontScale(Android.App.Application.Context.Resources!.Configuration!.FontScale);
     }
 

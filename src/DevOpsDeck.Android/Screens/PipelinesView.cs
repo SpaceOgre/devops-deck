@@ -35,7 +35,11 @@ internal sealed class PipelinesView : ScreenView
         _team = session.Team;
         _page = session.Pipelines;
         Children.Add(PipelinesTop.Build(shell, session, _line, _says));
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        (var whole, _body) = Scrolled(_page.RefreshAsync, ScrollWords.Heading, () =>
+        {
+            _drawn = int.MaxValue;
+            Draw();
+        });
         _scroll = (ScrollViewer)_body.Parent!;
         _scroll.ScrollChanged += (_, _) =>
         {

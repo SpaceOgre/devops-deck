@@ -418,6 +418,7 @@ need no button (pull down).
 - **The start**: Android's own start picture (`Resources/values/styles.xml`, `drawable/start.xml`), then `Cover` with the same
   logo in the same place and the name under it, until the first screen has been drawn. No least time. `LockView` has them in
   that place too. Android is told a theme chosen in Settings (`SetApplicationNightMode`), so its picture has it as well.
+- Long pages: `ScrollHandle`.
 - `ScreenView.Part` draws a part again only when what it is drawn from is another object or value. Without it every answer
   would load pictures again and fold an opened description.
 - `RowsPanel` draws a file: Avalonia's own list guesses the height of rows that are not built, and with comments between
