@@ -50,34 +50,42 @@ public partial class SprintsView : UserControl, IRowDragHandler
         }
     }
 
-    bool IRowDragHandler.Start(object item)
+    RowDragCard? IRowDragHandler.Start(object item)
     {
         _dragged = null;
         if (Page is not { IsBacklogView: true } page || item is not WorkItemRowViewModel row)
         {
-            return false;
+            return null;
         }
 
         page.Panes.Notice = null;
         _dragged = row.Id;
         page.Detail.Selection.SelectRow(row);
-        return true;
+        return new RowDragCard(row.Title, row.IconKey, row.TypeColour);
     }
 
-    void IRowDragHandler.Over(ListBox list, object overItem, bool lowerHalf)
+    RowDropKind IRowDragHandler.Over(ListBox list, object overItem, bool lowerHalf)
     {
-        if (Page is { } page && _dragged is { } dragged)
+        if (Page is not { } page || _dragged is not { } dragged)
         {
-            page.Backlog.Drop = overItem is WorkItemRowViewModel row ? page.Backlog.DropAt(dragged, row.Id, lowerHalf) : null;
+            return RowDropKind.None;
         }
+
+        var row = overItem as WorkItemRowViewModel;
+        page.Backlog.Drop = row is null ? null : page.Backlog.DropAt(dragged, row.Id, lowerHalf);
+        return page.Backlog.Drop is not null ? RowDropKind.Reorder
+            : row is not null && page.Backlog.IsInGroupOf(dragged, row.Id) ? RowDropKind.Unchanged
+            : RowDropKind.None;
     }
 
-    void IRowDragHandler.Outside()
+    RowDropKind IRowDragHandler.Outside()
     {
         if (Page is { } page)
         {
             page.Backlog.Drop = null;
         }
+
+        return RowDropKind.None;
     }
 
     void IRowDragHandler.Drop()

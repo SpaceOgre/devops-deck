@@ -3,11 +3,14 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shell;
+using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Support;
 
 namespace DevOpsDeck.App.UiTests.Features.Sprints;
@@ -18,6 +21,8 @@ namespace DevOpsDeck.App.UiTests.Features.Sprints;
 /// </summary>
 public class PlanWindowTests
 {
+    private static readonly string[] _menuEntries = ["Copy id", "Copy link", "Open in browser"];
+
     [Test]
     public async Task Space_ticks_S_moves_H_and_L_switch_side_and_Alt_up_orders()
     {
@@ -338,6 +343,226 @@ public class PlanWindowTests
         await Assert.That(string.Join('\n', problems)).IsEqualTo(string.Empty);
     }
 
+    [Test]
+    public async Task A_plan_drag_says_what_a_drop_does_and_marks_where_it_goes()
+    {
+        var problems = await OnPlan(async (window, page, found) =>
+        {
+            var board = page.Plan;
+            var view = window.GetVisualDescendants().OfType<PlanView>().Single();
+            var sides = view.GetVisualDescendants().OfType<PlanSideView>().ToList();
+            Border Marked(int side) => sides[side].FindControl<Border>("DropFrame")!;
+            var own = Centre(window, Row(window, 4165));
+            var first = board.Left.Rows.First(r => !r.IsChild && r.Id != 4165).Id;
+            var above = Row(window, first).TranslatePoint(new Point(40, 3), window)!.Value;
+            var other = Centre(window, Row(window, 4170));
+
+            window.MouseDown(own, MouseButton.Left, RawInputModifiers.None);
+            foreach (var (where, at, cursor, marked) in new[]
+            {
+                ("own row", own + new Point(6, 0), "Arrow", false),
+                ("own side, another place", above, "SizeNorthSouth", false),
+                ("the other side", other, "DragMove", true),
+                ("outside", new Point(window.Bounds.Width / 2, 4), "No", false),
+            })
+            {
+                window.MouseMove(at, RawInputModifiers.LeftMouseButton);
+                await Layouts.SettleAsync(window);
+                if (view.Cursor?.ToString() != cursor || Marked(1).IsVisible != marked || Marked(0).IsVisible || Cards(window).Count() != 1)
+                {
+                    found.Add($"{where}: cursor {view.Cursor}, marked {Marked(0).IsVisible}/{Marked(1).IsVisible}, {Cards(window).Count()} cards");
+                }
+            }
+
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            window.MouseUp(other, MouseButton.Left, RawInputModifiers.None);
+            await Layouts.SettleAsync(window);
+            if (Cards(window).Any() || view.Cursor is not null || Marked(1).IsVisible || board.Draft.Count != 0)
+            {
+                found.Add($"after Esc: {Cards(window).Count()} cards, cursor {view.Cursor}, draft {board.Draft.Count}");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_drag_of_ticked_stories_says_how_many_and_marks_the_name_it_goes_to()
+    {
+        var problems = await OnPlan(async (window, page, found) =>
+        {
+            var board = page.Plan;
+            var view = window.GetVisualDescendants().OfType<PlanView>().Single();
+            await Press(window, Key.Space, PhysicalKey.Space);
+            await Press(window, Key.J, PhysicalKey.J);
+            await Press(window, Key.Space, PhysicalKey.Space);
+            board.Right.IsChooserOpen = true;
+            await Layouts.SettleAsync(window);
+            var choice = window.GetVisualDescendants().OfType<Button>()
+                .Single(b => b.IsEffectivelyVisible && b.DataContext is PlanChoice { Name: "Sprint 24", IsEnabled: true });
+
+            window.MouseDown(Centre(window, Row(window, board.Left.Ticked.First())), MouseButton.Left, RawInputModifiers.None);
+            window.MouseMove(Centre(window, choice), RawInputModifiers.LeftMouseButton);
+            window.MouseMove(Centre(window, choice), RawInputModifiers.LeftMouseButton);
+            await Layouts.SettleAsync(window);
+            var card = Cards(window).SingleOrDefault();
+            if (card is not { Text: "2 stories", Data: null } || view.Cursor?.ToString() != "DragMove" || !choice.Classes.Contains("plan-drop"))
+            {
+                found.Add($"card {card?.Text}, cursor {view.Cursor}, marked {choice.Classes.Contains("plan-drop")}");
+            }
+
+            window.MouseUp(Centre(window, choice), MouseButton.Left, RawInputModifiers.None);
+            await Layouts.SettleAsync(window);
+            if (Cards(window).Any() || view.Cursor is not null || board.Draft.Count != 2)
+            {
+                found.Add($"after the drop: {Cards(window).Count()} cards, draft {board.Draft.Count}");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_plan_drag_whose_capture_is_taken_is_cancelled()
+    {
+        var problems = await OnPlan(async (window, page, found) =>
+        {
+            IPointer? pointer = null;
+            window.AddHandler(InputElement.PointerMovedEvent, (_, e) => pointer = e.Pointer, handledEventsToo: true);
+            var other = Centre(window, Row(window, 4170));
+            window.MouseDown(Centre(window, Row(window, 4165)), MouseButton.Left, RawInputModifiers.None);
+            window.MouseMove(other, RawInputModifiers.LeftMouseButton);
+            window.MouseMove(other, RawInputModifiers.LeftMouseButton);
+            await Layouts.SettleAsync(window);
+            pointer!.Capture(null);
+            await Layouts.SettleAsync(window);
+            window.MouseUp(other, MouseButton.Left, RawInputModifiers.None);
+            await Layouts.SettleAsync(window);
+            if (Cards(window).Any() || page.Plan.Draft.Count != 0)
+            {
+                found.Add($"{Cards(window).Count()} cards, draft {page.Plan.Draft.Count}");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_double_click_opens_the_story_beside_but_not_on_its_tick_box_or_chevron()
+    {
+        var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>
+        {
+            await Open(window, shell);
+            var page = (SprintsViewModel)shell.CurrentPage!;
+            var story = page.Plan.Left.Rows.First(r => r.CanFold).Id;
+
+            foreach (var part in new[] { typeof(CheckBox), typeof(Button) })
+            {
+                var control = Row(window, story).GetVisualDescendants().OfType<Button>()
+                    .First(b => b.IsEffectivelyVisible && b.GetType() == part);
+                await DoubleClick(window, Centre(window, control));
+                if (shell.SidePane.ActiveTab is not null)
+                {
+                    found.Add($"a double click on the {part.Name} opened {shell.SidePane.ActiveTab.Title}");
+                }
+            }
+
+            var title = page.Plan.Left.Rows.Single(r => r.Id == story).Item.Title;
+            var row = Row(window, story);
+            var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
+            window.MouseUp(at, MouseButton.Left, RawInputModifiers.None);
+            window.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
+            window.MouseMove(at + new Point(0, 40), RawInputModifiers.LeftMouseButton);
+            await Layouts.SettleAsync(window);
+            if (Cards(window).Any())
+            {
+                found.Add("the second press of a double click started a drag");
+            }
+
+            window.MouseUp(at + new Point(0, 40), MouseButton.Left, RawInputModifiers.None);
+            await Layouts.SettleAsync(window);
+            if (shell.SidePane.ActiveTab?.Title != title)
+            {
+                found.Add($"a double click on the row opened {shell.SidePane.ActiveTab?.Title ?? "nothing"}");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task The_rows_menu_and_its_keys_copy_and_open_the_row_it_was_opened_on()
+    {
+        var problems = await ShellWindow.RunAsync(async (window, shell, test, found) =>
+        {
+            await Open(window, shell);
+            var page = (SprintsViewModel)shell.CurrentPage!;
+
+            // A row of the other side, so the menu also has to move the keys there.
+            Row(window, 4170).RaiseEvent(new ContextRequestedEventArgs());
+            await Layouts.SettleAsync(window);
+            var menu = MenuKeys.MenuOf(window.FocusManager?.GetFocusedElement())
+                ?? window.GetVisualDescendants().OfType<ContextMenu>().FirstOrDefault();
+            if (menu is null || !page.Plan.Right.IsActive)
+            {
+                found.Add($"menu {menu is not null}, right side active {page.Plan.Right.IsActive}");
+                return;
+            }
+
+            var entries = menu.Items.OfType<MenuItem>().ToDictionary(i => (string)i.Header!);
+            foreach (var header in _menuEntries)
+            {
+                entries[header].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                await Layouts.SettleAsync(window);
+            }
+
+            menu.Close();
+            await Layouts.SettleAsync(window);
+            Check("the menu", "4170", opened: 1);
+
+            test.Clipboard.Copied.Clear();
+            test.Launcher.Opened.Clear();
+            await Press(window, Key.C, PhysicalKey.C, RawInputModifiers.Control);
+            await Press(window, Key.C, PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+            await Press(window, Key.O, PhysicalKey.O);
+            Check("the keys", "4170", opened: 1);
+
+            test.Clipboard.Copied.Clear();
+            test.Launcher.Opened.Clear();
+            var context = new FeatureContext(test.Services, new RecordingNavigator { CurrentPage = page });
+            var commands = SprintsFeature.Commands(context)
+                .Where(c => c.Title is "Work item: copy id" or "Work item: copy link" or "Work item: open in browser")
+                .OrderBy(c => c.Title, StringComparer.Ordinal)
+                .ToList();
+            foreach (var command in commands)
+            {
+                command.Run();
+                await Layouts.SettleAsync(window);
+            }
+
+            if (commands.Count != 3)
+            {
+                found.Add($"{commands.Count} palette commands");
+            }
+
+            Check("the palette", "4170", opened: 1);
+
+            void Check(string how, string id, int opened)
+            {
+                var copied = test.Clipboard.Copied;
+                if (copied.Count != 2 || copied[0] != id || !copied[1].EndsWith("/" + id, StringComparison.Ordinal) || test.Launcher.Opened.Count != opened
+                    || !test.Launcher.Opened[0].AbsoluteUri.EndsWith("/" + id, StringComparison.Ordinal))
+                {
+                    found.Add($"{how}: copied [{string.Join(", ", copied)}], opened [{string.Join(", ", test.Launcher.Opened)}]");
+                }
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
     private static Task<List<string>> OnPlan(Func<MainWindow, SprintsViewModel, List<string>, Task> body) =>
         ShellWindow.RunAsync(async (window, shell, _, found) =>
         {
@@ -380,4 +605,17 @@ public class PlanWindowTests
 
     private static Point Centre(Window window, Control target) =>
         target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+
+    private static IEnumerable<DragCard> Cards(Window window) => window.GetVisualDescendants().OfType<DragCard>();
+
+    private static async Task DoubleClick(Window window, Point at)
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            window.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
+            window.MouseUp(at, MouseButton.Left, RawInputModifiers.None);
+        }
+
+        await Layouts.SettleAsync(window);
+    }
 }

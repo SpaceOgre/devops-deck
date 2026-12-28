@@ -703,6 +703,11 @@
     <x:Double x:Key="Size.ScrollBar">8</x:Double>
     <!-- The line that shows where a dragged row lands. -->
     <x:Double x:Key="Size.DropLine">2</x:Double>
+    <!-- The dragged row's card: the widest its title is, and how far from the pointer it stands. -->
+    <x:Double x:Key="Size.DragCard.Max">280</x:Double>
+    <x:Double x:Key="Size.DragCard.Offset">12</x:Double>
+    <!-- The frame of the side or name a dragged story would go to, unlike the 1 px of the side the keys are on. -->
+    <Thickness x:Key="Size.DropTarget">3</Thickness>
     <Thickness x:Key="Size.FocusRing">2</Thickness>
     <!-- The focused pane's frame (PaneFrame, in FocusRing): 1 px, 2 px on top. -->
     <Thickness x:Key="Size.PaneFrame">1,2,1,1</Thickness>

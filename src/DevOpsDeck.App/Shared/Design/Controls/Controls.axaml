@@ -1277,6 +1277,25 @@
         </Style>
     </ControlTheme>
 
+    <!-- DragCard: what follows the pointer while a row is dragged; an overlay, so it casts a shadow. -->
+    <ControlTheme x:Key="{x:Type c:DragCard}" TargetType="c:DragCard">
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{DynamicResource Surface.Raised}" BorderBrush="{DynamicResource Border.Default}"
+                        BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Large}"
+                        BoxShadow="{StaticResource Shadow.Overlay}" Padding="{StaticResource Inset.2}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:ColourIcon Data="{TemplateBinding Data}" Colour="{TemplateBinding Colour}" VerticalAlignment="Center"
+                                      IsVisible="{Binding Data, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Text="{TemplateBinding Text}" MaxWidth="{StaticResource Size.DragCard.Max}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
     <!-- FilterChip: an active filter; the whole chip removes it (IsRemovable false: it opens what it says, no close
          mark). Neutral, with the focus ring of a button. -->
     <ControlTheme x:Key="{x:Type c:FilterChip}" TargetType="c:FilterChip">

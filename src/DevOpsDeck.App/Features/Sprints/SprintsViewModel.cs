@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
@@ -527,6 +528,12 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
                 }
 
                 return true;
+            case CopyActions.IdName:
+                return Plan.CopySelected(link: false);
+            case CopyActions.LinkName:
+                return Plan.CopySelected(link: true);
+            case MenuEntry.OpenAction:
+                return Plan.OpenSelected(inBrowser: true);
             case "plan-review" when side is not null:
                 _ = Plan.ReviewAsync();
                 return true;

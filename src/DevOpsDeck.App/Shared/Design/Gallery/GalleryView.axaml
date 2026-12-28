@@ -1126,6 +1126,12 @@
                             <c:TabBarItem Title="Commits" Count="4" Shortcut="4" />
                         </c:TabBar>
                         <Separator />
+                        <c:SectionHeader Title="DragCard" Count="follows the pointer while a row is dragged; one row, or several" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}" HorizontalAlignment="Left">
+                            <c:DragCard Data="{StaticResource Icon.Story}" Text="Export invoices as files that accounting can import" />
+                            <c:DragCard Text="3 stories" />
+                        </StackPanel>
+
                         <c:SectionHeader Title="FilterChip" Count="an active filter; a click removes it; hover, focus; not removable (opens what it says)" />
                         <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}">
                             <c:FilterChip Text="Repository: orders-api" />
