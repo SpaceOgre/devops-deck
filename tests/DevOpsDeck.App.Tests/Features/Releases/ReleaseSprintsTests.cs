@@ -263,11 +263,6 @@ public class ReleaseSprintsTests
             ["ended Fri 11 Dec · w50", "last day Fri 18 Dec · w51", "last day Fri 1 Jan · w53", "starts Mon 28 Dec · w53"], CollectionOrdering.Matching);
         await Assert.That(sections.SelectMany(s => s.Entries).Any(e => e.Next?.ExpectedOn is not null)).IsFalse();
 
-        var days = ReleaseGroups.Timeline(sections[1].Dates, today);
-        await Assert.That(days[^1].Day).IsEqualTo(Sample.Day("2026-12-18"));
-        await Assert.That(days.All(d => d.Part == TimelinePart.None)).IsTrue();
-        await Assert.That(days.Count(d => d.IsMark)).IsEqualTo(2);
-
         // A change merged now waits for no freeze: only the versions say what comes next.
         await Assert.That(SprintVersions.NextFreezeAfter(versions, today)).IsNull();
 

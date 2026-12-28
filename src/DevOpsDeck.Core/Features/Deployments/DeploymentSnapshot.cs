@@ -53,6 +53,12 @@ public sealed record DeploymentList(
     public IReadOnlyList<string>? Missed { get; init; }
 
     /// <summary>
+    /// For a target read from several runs lists (an untagged one with several pipelines) of which one came back full: the
+    /// time from which every one of them holds the target's runs, by the target's key.
+    /// </summary>
+    public IReadOnlyDictionary<string, DateTimeOffset>? ReachedSince { get; init; }
+
+    /// <summary>
     /// A part of this read failed and was left out (the unfinished runs, the pending approvals, runs by id, a redeploy's source):
     /// a page shows what there is, and the phone answers no approval on it. A run's own failure is <see cref="DeployRunSnapshot.TimelineError"/>.
     /// </summary>

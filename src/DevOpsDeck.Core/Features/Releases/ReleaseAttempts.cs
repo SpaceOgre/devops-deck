@@ -129,7 +129,7 @@ public static class ReleaseAttempts
     /// </summary>
     /// <param name="success">A deployment to the target.</param>
     /// <param name="all">Every deployment to the target, newest first.</param>
-    private static Deployment? WholeOf(Deployment success, IReadOnlyList<Deployment> all) =>
+    public static Deployment? WholeOf(Deployment success, IReadOnlyList<Deployment> all) =>
         success.State != DeployStageState.Succeeded ? null
         : all.SkipWhile(d => !ReferenceEquals(d, success))
             .Where(d => d.State == DeployStageState.Succeeded)

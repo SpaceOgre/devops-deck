@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -23,8 +24,10 @@ namespace DevOpsDeck.App.Features.Releases;
 /// key and keeps the selection. Earlier and later sprints open on demand (<see cref="ShowEarlier"/>,
 /// <see cref="ShowLater"/>) from the data already read, and are put away again together (<see cref="HideEarlier"/>,
 /// <see cref="HideLater"/>): neither reads anything. What was opened, and which groups show
-/// all their versions, is kept by sprint id for the page's life. Everything one refresh works out (the relevant sprints,
-/// phases, days left, the timeline, slipped releases, "not yet") comes from one reading of the clock. With deploy
+/// all their versions (or the hotfixes without a deploy run), is kept by sprint id for the page's life. The head over the
+/// list (<see cref="Head"/>) is worked out from the sprints shown by themselves, so what is opened never changes it.
+/// Everything one refresh works out (the relevant sprints, phases, days left, the calendar, slipped releases, "not yet")
+/// comes from one reading of the clock. With deploy
 /// targets, no group is shown until they are read too (or failed), so a slipped release never pops in above the rows and
 /// moves the selection. No Avalonia types.
 /// </summary>
@@ -33,6 +36,8 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     private readonly SyncEngine _sync;
     private readonly HashSet<Guid> _opened = [];
     private readonly HashSet<Guid> _expanded = [];
+    private readonly HashSet<Guid> _quiet = [];
+    private HashSet<Guid> _drawn = [];
     private ShownSprints _shown = new([], 0, 0);
     private ConnectionShared<ReleaseLists>.Lease? _lease;
     private ConnectionShared<DeploymentLists>.Lease? _deployments;
@@ -56,6 +61,8 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
             services.Actions, services.Launcher, services.DeployTargets, () => services.Connection.Now(connection), services.Connection.TokenAccess, services.Sync.Time,
             opening => services.DialogOpening = opening);
         Detail = new ReleaseDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, VisibleRows, _tagging);
+        Head = new ReleaseHeadViewModel(services.Settings, Headers);
+        Head.PropertyChanged += OnHeadPropertyChanged;
     }
 
     /// <summary>Raised after the groups' rows changed and the selection was kept.</summary>
@@ -67,8 +74,14 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
 
     public ReleaseDetailViewModel Detail { get; }
 
+    /// <summary>What stands over the list: what comes next, and the calendar.</summary>
+    public ReleaseHeadViewModel Head { get; }
+
     /// <summary>The relevant sprints, in order releasing, test, development.</summary>
     public ObservableCollection<ReleaseGroup> Groups { get; } = [];
+
+    /// <summary>The environments where "now" is not said (<see cref="EnvironmentHistory.IsNowUnknown"/>).</summary>
+    public IReadOnlySet<string> NowUnknown { get; private set; } = FrozenSet<string>.Empty;
 
     /// <summary>The environments a row has a cell for, in promotion order (none without deploy targets).</summary>
     public IReadOnlyList<string> Environments { get; }
@@ -289,6 +302,20 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         }
     }
 
+    /// <summary>Shows a sprint's hotfixes without a deploy run, or folds them into their one line again.</summary>
+    public void ToggleQuietOf(Guid sprintId)
+    {
+        if (!_quiet.Remove(sprintId))
+        {
+            _quiet.Add(sprintId);
+        }
+
+        Apply(contents: false);
+    }
+
+    /// <summary>Whether a sprint's group shows its hotfixes without a deploy run.</summary>
+    public bool ShowsQuiet(Guid sprintId) => _quiet.Contains(sprintId);
+
     /// <summary>
     /// Shows the group that holds a version behind its "Show N older" (so <c>select-version</c> and a link can select it);
     /// false when no group holds it.
@@ -299,6 +326,12 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         if (Groups.FirstOrDefault(g => g.Holds(name)) is not { } group)
         {
             return false;
+        }
+
+        if (group.HoldsQuiet(name))
+        {
+            _quiet.Add(group.SprintId);
+            Apply(contents: false);
         }
 
         ShowAllOf(group.SprintId);
@@ -405,6 +438,25 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
             today,
             rhythm.ReleasingDays ?? 0,
             _opened);
+        // The head is drawn from the sprints the page shows by itself.
+        var own = _opened.Count == 0 ? shown : ReleaseSprints.Shown(
+            lists.SprintDates,
+            SprintPhaseRules.Relevant(data.Sprints, today, rhythm),
+            lists.SprintVersions,
+            data.Tags,
+            production,
+            today,
+            rhythm.ReleasingDays ?? 0);
+        var ownSections = ReleaseGroups.Build(
+            own.Sprints, lists.SprintVersions, data.Tags, Environments, Deployments, versioning, deploymentsRead, production, now);
+        var counted = ReleaseAttempts.Counted(Connection.Profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _drawn = [.. ownSections.Select(s => s.Sprint.Sprint.Id)];
+        List<TargetDeployments> targets = [.. (TargetLists?.Targets ?? []).Where(t => counted.Contains(t.Target.Key))];
+        NowUnknown = targets.Where(EnvironmentHistory.IsNowUnknown).Select(t => t.Target.Environment).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Head.Update(
+            ReleaseHead.Of(
+                ownSections, versioning, today, Connection.Profile.IsProduction, Connection.Profile.EnvironmentList.Any(e => e.Production)),
+            ReleaseCalendar.Of(ownSections, Environments, targets, versioning, now, _sync.Time.LocalTimeZone));
         MoreEarlier = shown.MoreEarlier;
         MoreLater = shown.MoreLater;
         HideEarlierText = shown.HideEarlierText;
@@ -418,6 +470,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
             section => section.Sprint.Sprint.Id,
             id => new ReleaseGroup(id, Detail, Headers, this),
             (group, section) => group.Update(section, versioning, today));
+        ShowDates();
         foreach (var row in VisibleRows())
         {
             row.RecordFetch(lists.Source.LastUpdated);
@@ -439,6 +492,23 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
 
         SelectTagged(data);
         RowsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // A sprint's dates are on its group only where the calendar over the list does not draw them.
+    private void ShowDates()
+    {
+        foreach (var group in Groups)
+        {
+            group.ShowsDates = Head.IsFolded || !_drawn.Contains(group.SprintId);
+        }
+    }
+
+    private void OnHeadPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ReleaseHeadViewModel.IsFolded))
+        {
+            ShowDates();
+        }
     }
 
     private void OnListsChanged(object? sender, EventArgs e) => Apply(contents: true);
@@ -469,16 +539,18 @@ public sealed record EnvironmentHeader(string Name, BadgeTone Tone, HexColour? C
 }
 
 /// <summary>
-/// One shown sprint on the Releases page: its header (<c>Sprint 23 · test · 5 days left · v2.8</c>), the line under it
-/// (freeze and expected Prod, with ISO weeks), its timeline, the cells' column headers, a slipped release's note, its
-/// version rows and its hotfixes on older lines, each diffed in place by key, the newest
-/// <see cref="ReleaseGroups.ShownTags"/> of each until "Show N older".
+/// One shown sprint on the Releases page: its header (<c>Sprint 23 · v2.8</c>, its phase, days left and the cells'
+/// environments), the line under it where the calendar does not draw the sprint (freeze and expected Prod, with ISO
+/// weeks), a slipped release's note, its version rows and its hotfixes on older lines, each diffed in place by key, the
+/// newest <see cref="ReleaseGroups.ShownTags"/> of each until "Show N older". Hotfixes on older lines that no deploy run
+/// went out from are folded into one line.
 /// </summary>
 public sealed partial class ReleaseGroup(Guid sprintId, ReleaseDetailViewModel detail, IReadOnlyList<EnvironmentHeader> headers, ReleaseBoard? board = null) : ObservableObject
 {
     private ReleaseSection? _section;
     private Shared.Profiles.VersioningSettings? _versioning;
     private bool _showsAll;
+    private DateOnly _today;
 
     public Guid SprintId { get; } = sprintId;
 
@@ -487,7 +559,9 @@ public sealed partial class ReleaseGroup(Guid sprintId, ReleaseDetailViewModel d
 
     public IReadOnlyList<EnvironmentHeader> Headers { get; } = headers;
 
-    public bool HasHeaders => Headers.Count > 0;
+    /// <summary>Whether the header names the environments: only over rows with cells.</summary>
+    [ObservableProperty]
+    public partial bool HasHeaders { get; private set; }
 
     /// <summary>The line's tags (the newest <see cref="ReleaseGroups.ShownTags"/> until all are shown), then the next version.</summary>
     public ObservableCollection<ReleaseRowViewModel> Rows { get; } = [];
@@ -498,12 +572,34 @@ public sealed partial class ReleaseGroup(Guid sprintId, ReleaseDetailViewModel d
     [ObservableProperty]
     public partial string Title { get; private set; } = string.Empty;
 
+    /// <summary>The header's words: <c>Sprint 24 · v2.9 expected</c>.</summary>
+    [ObservableProperty]
+    public partial string Heading { get; private set; } = string.Empty;
+
+    /// <summary>The phase, in its colour; null without one.</summary>
+    [ObservableProperty]
+    public partial string? PhaseText { get; private set; }
+
+    /// <summary>Which colour <see cref="PhaseText"/> has; null: none (ended and planned).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDevelopment), nameof(IsTest), nameof(IsRelease))]
+    public partial CalendarPhase? Phase { get; private set; }
+
+    public bool IsDevelopment => Phase == CalendarPhase.Development;
+
+    public bool IsTest => Phase == CalendarPhase.Test;
+
+    public bool IsRelease => Phase == CalendarPhase.Release;
+
+    [ObservableProperty]
+    public partial string? DaysLeftText { get; private set; }
+
     [ObservableProperty]
     public partial string? DatesLine { get; private set; }
 
-    /// <summary>The header's count: the tagged versions of its line.</summary>
+    /// <summary>Whether <see cref="DatesLine"/> shows: the calendar does not draw the sprint, or is folded away.</summary>
     [ObservableProperty]
-    public partial string Count { get; private set; } = "0";
+    public partial bool ShowsDates { get; set; }
 
     [ObservableProperty]
     public partial string? EmptyText { get; private set; }
@@ -512,15 +608,12 @@ public sealed partial class ReleaseGroup(Guid sprintId, ReleaseDetailViewModel d
     [ObservableProperty]
     public partial string? Note { get; private set; }
 
-    /// <summary>The sprint's days, start to expected Prod.</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<TimelineDay> Timeline { get; private set; } = [];
+    public partial bool HasHotfixes { get; private set; }
 
+    /// <summary>The line that opens or folds the hotfixes without a deploy run; null without any.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasHotfixes))]
-    public partial int HotfixCount { get; private set; }
-
-    public bool HasHotfixes => HotfixCount > 0;
+    public partial string? QuietText { get; private set; }
 
     /// <summary>How many rows "Show N older" would add (0: nothing hidden).</summary>
     [ObservableProperty]
@@ -568,6 +661,15 @@ public sealed partial class ReleaseGroup(Guid sprintId, ReleaseDetailViewModel d
         }
     }
 
+    /// <summary>Opens the hotfixes without a deploy run, or folds them again.</summary>
+    [RelayCommand]
+    public void ToggleQuiet() => board?.ToggleQuietOf(SprintId);
+
+    /// <summary>Whether <paramref name="name"/> is a hotfix without a deploy run that is folded away.</summary>
+    public bool HoldsQuiet(string name) =>
+        _section is { } section && board?.ShowsQuiet(SprintId) != true
+        && section.Hotfixes.Any(e => IsQuiet(e) && string.Equals(e.Tag!.Name, name, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Whether a row of the group, shown or behind "Show N older", is the version <paramref name="name"/>.</summary>
     public bool Holds(string name) =>
         _section is { } section && section.Entries.Concat(section.Hotfixes).Any(e =>
@@ -580,10 +682,22 @@ public sealed partial class ReleaseGroup(Guid sprintId, ReleaseDetailViewModel d
         _versioning = versioning;
         Title = ReleaseGroups.Title(section, versioning);
         DatesLine = ReleaseGroups.DatesLine(section);
+        Heading = section.Version?.Line is { } line
+            ? $"{section.Sprint.Sprint.Name} · {ReleaseGroups.LineName(versioning, line)}{(section.Version.IsExpected ? " expected" : string.Empty)}"
+            : section.Sprint.Sprint.Name;
+        PhaseText = section.Sprint.PhaseName;
+        Phase = section.Sprint.Phase switch
+        {
+            ReleasePhase.Development => CalendarPhase.Development,
+            ReleasePhase.Test or ReleasePhase.NotOnProduction => CalendarPhase.Test,
+            ReleasePhase.Releasing => CalendarPhase.Release,
+            ReleasePhase.Running or ReleasePhase.Ended or ReleasePhase.Planned => null,
+        };
+        DaysLeftText = section.Sprint.DaysLeftText;
         Note = section.Note;
-        Timeline = ReleaseGroups.Timeline(section.Dates, today);
+        _today = today;
         ApplyRows(section, versioning);
-        Count = section.Entries.Count(e => e.Tag is not null).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        HasHeaders = Headers.Count > 0 && section.Entries.Concat(section.Hotfixes).Any(e => e.Cells.Count > 0);
         EmptyText = ReleaseGroups.EmptyText(section, versioning);
     }
 
@@ -594,24 +708,46 @@ public sealed partial class ReleaseGroup(Guid sprintId, ReleaseDetailViewModel d
         var next = section.Entries.Where(e => e.Tag is null);
         var selected = Detail.Selected?.Key;
         var shownTags = ShowsAll ? tags : Newest(tags, selected);
-        var shownHotfixes = ShowsAll ? section.Hotfixes : Newest(section.Hotfixes, selected);
-        Hidden = tags.Count - shownTags.Count + section.Hotfixes.Count - shownHotfixes.Count;
-        HasFewer = ShowsAll && ReleaseGroups.HasOlder(section);
-        Diff(Rows, [.. shownTags, .. next], sprint, versioning);
-        Diff(HotfixRows, shownHotfixes, sprint, versioning);
-        HotfixCount = section.Hotfixes.Count;
+        var loud = section.Hotfixes.Where(e => !IsQuiet(e)).ToList();
+        var quiet = section.Hotfixes.Where(IsQuiet).ToList();
+        var shownLoud = ShowsAll ? loud : Newest(loud, selected);
+        var showsQuiet = board?.ShowsQuiet(SprintId) == true;
+        var shownHotfixes = section.Hotfixes.Where(e => IsQuiet(e) ? showsQuiet || e.Key == selected : shownLoud.Contains(e)).ToList();
+        Hidden = tags.Count - shownTags.Count + loud.Count - shownLoud.Count;
+        HasFewer = ShowsAll && (tags.Count > ReleaseGroups.ShownTags || loud.Count > ReleaseGroups.ShownTags);
+        var newest = tags.Count > 0 ? tags[0].Key : null;
+        Diff(Rows, [.. shownTags, .. next], section, versioning, newest);
+        Diff(HotfixRows, shownHotfixes, section, versioning, null);
+        HasHotfixes = HotfixRows.Count > 0;
+        QuietText = quiet.Count switch
+        {
+            0 => null,
+            1 when showsQuiet => "Hide the hotfix without a deploy run",
+            _ when showsQuiet => "Hide the hotfixes without a deploy run",
+            1 => $"Show {quiet[0].Tag!.Name}, no deploy run",
+            var count => $"Show {count} hotfixes on older lines, no deploy run",
+        };
     }
+
+    // A hotfix on an older line that the runs read say no deploy run went out from.
+    private static bool IsQuiet(ReleaseEntry entry) => entry is { Tag: not null, RunNews: RunNews.Never };
 
     // The newest ShownTags, and the selected row when it is older (a new tag never pushes the selection out of sight).
     private static List<ReleaseEntry> Newest(IReadOnlyList<ReleaseEntry> entries, string? selected) =>
         [.. entries.Where((e, i) => i < ReleaseGroups.ShownTags || e.Key == selected)];
 
-    private static void Diff(ObservableCollection<ReleaseRowViewModel> rows, IReadOnlyList<ReleaseEntry> entries, string sprint, Shared.Profiles.VersioningSettings versioning) =>
+    private void Diff(
+        ObservableCollection<ReleaseRowViewModel> rows, IReadOnlyList<ReleaseEntry> entries, ReleaseSection section, Shared.Profiles.VersioningSettings versioning, string? newest) =>
         KeyedListDiffer.ApplyRows(
             rows,
             entries,
             row => row.Key,
             entry => entry.Key,
             key => new ReleaseRowViewModel(key),
-            (row, entry) => row.Update(entry, sprint, versioning));
+            (row, entry) =>
+            {
+                var edge = ReleaseRowMarks.Edge(entry, section, entry.Key == newest, environment => board?.Connection.Profile.IsProduction(environment) == true);
+                row.Update(entry, section.Sprint.Sprint.Name, versioning, new ReleaseRowContext(
+                    edge, ReleaseRowMarks.Metadata(entry, edge, section, _today), Headers, board?.NowUnknown ?? FrozenSet<string>.Empty));
+            });
 }

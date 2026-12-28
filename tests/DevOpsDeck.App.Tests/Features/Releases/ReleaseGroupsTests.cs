@@ -226,25 +226,6 @@ public class ReleaseGroupsTests
     }
 
     [Test]
-    public async Task The_timeline_runs_from_the_start_to_the_expected_Prod_day_with_its_parts_marks_and_today()
-    {
-        var sprint = new Sprint(Guid.NewGuid(), "Sprint 23", @"Sample\Sprint 23", null, null);
-        var dates = new SprintDates(sprint, new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 18), new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 21));
-
-        var days = ReleaseGroups.Timeline(dates, new DateOnly(2026, 12, 16));
-
-        await Assert.That(days.Count).IsEqualTo(22);
-        await Assert.That(days.Count(d => d.Part == TimelinePart.Development)).IsEqualTo(14);
-        await Assert.That(days.Count(d => d.Part == TimelinePart.Test)).IsEqualTo(5);
-        await Assert.That(days.Count(d => d.Part == TimelinePart.Release)).IsEqualTo(3);
-        await Assert.That(days.Where(d => d.IsMark).Select(d => d.Day.Day)).IsEquivalentTo([30, 14, 18, 21], CollectionOrdering.Matching);
-        await Assert.That(days.Single(d => d.IsToday).ToolTip).IsEqualTo("Wed 16 Dec · w51: today");
-        await Assert.That(days.Single(d => d.Day.Day == 14).ToolTip).IsEqualTo("Mon 14 Dec · w51: freeze");
-        // A today outside the sprint's days marks none.
-        await Assert.That(ReleaseGroups.Timeline(dates, new DateOnly(2027, 1, 5)).Any(d => d.IsToday)).IsFalse();
-    }
-
-    [Test]
     public async Task Days_carry_their_ISO_week()
     {
         await Assert.That(ReleaseGroups.DayWithWeek(new DateOnly(2026, 12, 28))).IsEqualTo("Mon 28 Dec · w53");

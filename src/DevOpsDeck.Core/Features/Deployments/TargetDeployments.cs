@@ -177,6 +177,12 @@ public sealed record TargetDeployments(
     /// </summary>
     public Deployment? LastKnown { get; init; }
 
+    /// <summary>
+    /// From when all the runs lists the target is read from hold its runs, when it is read from several and one came back
+    /// full (<see cref="DeploymentList.ReachedSince"/>): before it another list's deployments may be missing. Else null.
+    /// </summary>
+    public DateTimeOffset? ReachedSince { get; init; }
+
     /// <summary>The target's key, <c>{app}/{environment}</c>.</summary>
     public string Key => Target.Key;
 

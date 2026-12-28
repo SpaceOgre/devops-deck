@@ -36,12 +36,18 @@ public class ReleasesPageTests
         await Assert.That(groups[1].DatesLine).IsEqualTo("freeze Mon 14 Dec · w51 · Prod expected Mon 21 Dec · w52");
         await Assert.That(groups.Select(g => string.Join(" ", g.Rows.Select(r => r.Name)))).IsEquivalentTo(
             ["v2.7.1 v2.7.0 v2.7.2", "v2.8.0 v2.8.1", "v2.9.0"], CollectionOrdering.Matching);
-        await Assert.That(groups.Select(g => g.Count)).IsEquivalentTo(["2", "1", "0"], CollectionOrdering.Matching);
-        // Sprint 23's timeline: 30 Nov to Prod expected 21 Dec, today the 14th (its freeze).
-        await Assert.That(groups[1].Timeline.Count).IsEqualTo(22);
-        await Assert.That(groups[1].Timeline.Single(d => d.IsToday).ToolTip).IsEqualTo("Mon 14 Dec · w51: freeze, today");
+        await Assert.That(groups.Select(g => g.Heading)).IsEquivalentTo(["Sprint 22 · v2.7", "Sprint 23 · v2.8", "Sprint 24 · v2.9 expected"], CollectionOrdering.Matching);
+        await Assert.That(groups.Select(g => g.PhaseText!)).IsEquivalentTo(["releasing", "test", "development"], CollectionOrdering.Matching);
+        // The calendar draws these three sprints, so their dates are not repeated on the groups.
+        await Assert.That(groups.Any(g => g.ShowsDates)).IsFalse();
 
-        // The hotfixes on line 2.6 (Sprint 21's, not shown): under the shown sprint they were tagged in, newest first.
+        // The hotfixes on line 2.6 (Sprint 21's, not shown): under the shown sprint they were tagged in, newest first;
+        // those no deploy run went out from are folded into one line.
+        await Assert.That(groups.Select(g => g.QuietText ?? "")).IsEquivalentTo(
+            ["Show v2.6.3, no deploy run", "Show 4 hotfixes on older lines, no deploy run", ""], CollectionOrdering.Matching);
+        await Assert.That(groups.Select(g => string.Join(" ", g.HotfixRows.Select(r => r.Name)))).IsEquivalentTo(
+            ["v2.6.4 v2.6.2 v2.6.1", "", ""], CollectionOrdering.Matching);
+        ShowQuiet(page);
         await Assert.That(groups.Select(g => string.Join(" ", g.HotfixRows.Select(r => r.Name)))).IsEquivalentTo(
             ["v2.6.4 v2.6.3 v2.6.2 v2.6.1", "v2.6.8 v2.6.7 v2.6.6 v2.6.5", ""], CollectionOrdering.Matching);
         await Assert.That(groups.Select(g => g.HasMore)).IsEquivalentTo([false, false, false], CollectionOrdering.Matching);
@@ -54,7 +60,7 @@ public class ReleasesPageTests
         await Assert.That(next.Cells).IsEmpty();
 
         // The next version on main: expected at Sprint 24's freeze.
-        await Assert.That(next.Metadata).IsEqualTo("next · main since v2.8.0 · expected Mon 28 Dec · w53");
+        await Assert.That(next.Metadata).IsEqualTo("next · main since v2.8.0 · freeze Mon 28 Dec · w53");
 
         // The first row is selected; the page's subject is it.
         await Assert.That(page.Board.Detail.Selected).IsSameReferenceAs(groups[0].Rows[0]);
@@ -69,6 +75,7 @@ public class ReleasesPageTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
 
+        ShowQuiet(page);
         await Assert.That(page.Board.Environments).IsEquivalentTo(["Test", "Prod", "Demo"], CollectionOrdering.Matching);
         await Assert.That(page.Board.Headers.Select(h => h.Tone)).IsEquivalentTo(
             [DevOpsDeck.App.Shared.Design.BadgeTone.Orange, DevOpsDeck.App.Shared.Design.BadgeTone.Green, DevOpsDeck.App.Shared.Design.BadgeTone.Teal], CollectionOrdering.Matching);
@@ -229,8 +236,8 @@ public class ReleasesPageTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
 
-        // Sprint 22's three rows and its four hotfixes, then Sprint 23's first.
-        await Assert.That(page.MoveSelection(7)).IsSameReferenceAs(page.Board.Groups[1].Rows[0]);
+        // Sprint 22's three rows and its three hotfixes with a deploy run, then Sprint 23's first.
+        await Assert.That(page.MoveSelection(6)).IsSameReferenceAs(page.Board.Groups[1].Rows[0]);
         await Assert.That(page.SubjectName).IsEqualTo("v2.8.0");
 
         page.Panes.Focus(Pane.Detail);
@@ -314,7 +321,6 @@ public class ReleasesPageTests
         // Nine tags: the newest five, the next patch, and "Show 4 older versions".
         await Assert.That(string.Join(" ", groups[0].Rows.Select(r => r.Name))).IsEqualTo("v2.6.8 v2.6.7 v2.6.6 v2.6.5 v2.6.4 v2.6.9");
         await Assert.That(groups[0].MoreText).IsEqualTo("Show 4 older versions");
-        await Assert.That(groups[0].Count).IsEqualTo("9");
         groups[0].ShowMoreOrFewerCommand.Execute(null);
         await Assert.That(groups[0].Rows.Count).IsEqualTo(10);
         await Assert.That(groups[0].HasMore).IsFalse();
@@ -382,7 +388,8 @@ public class ReleasesPageTests
             ["Sprint 23 · not on production yet · v2.8", "Sprint 24 · development · 4 days left · v2.9 expected"], CollectionOrdering.Matching);
         await Assert.That(groups[0].Note).StartsWith("v2.8 has not reached Prod: no deployment of v2.8.0 or a later version succeeded there");
         // The older lines' patches of its days (Sprint 22 is no longer shown): v2.7.1 and line 2.6's hotfixes.
-        await Assert.That(string.Join(" ", groups[0].HotfixRows.Select(r => r.Name))).IsEqualTo("v2.7.1 v2.6.8 v2.6.7 v2.6.6 v2.6.5");
+        await Assert.That(string.Join(" ", groups[0].HotfixRows.Select(r => r.Name))).IsEqualTo("v2.7.1");
+        await Assert.That(groups[0].QuietText).IsEqualTo("Show 4 hotfixes on older lines, no deploy run");
         await Assert.That(page.SubjectName).IsEqualTo("v2.8.0");
     }
 
@@ -493,6 +500,15 @@ public class ReleasesPageTests
 
     private static string Cells(IReadOnlyList<ReleaseRowViewModel> rows, string name) =>
         string.Join(" ", rows.Single(r => r.Name == name).Cells.Select(c => c.Text));
+
+    // Opens every group's hotfixes without a deploy run.
+    private static void ShowQuiet(ReleasesViewModel page)
+    {
+        foreach (var group in page.Board.Groups.Where(g => g.QuietText is not null).ToList())
+        {
+            group.ToggleQuietCommand.Execute(null);
+        }
+    }
 
     // The same connection with another profile (only the profile is read).
     private static ActiveConnection WithProfile(ActiveConnection connection, DevOpsDeck.App.Shared.Profiles.ConnectionProfile profile) =>
