@@ -404,7 +404,19 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
     }
 
     // What another project refuses is named with it.
-    private void OnProjectsChanged(object? sender, ProjectsChange change) => Pages?.Read();
+    private void OnProjectsChanged(object? sender, ProjectsChange change)
+    {
+        Pages?.Read();
+        FollowFolders();
+    }
+
+    private void FollowFolders()
+    {
+        if (LocalFolders.Follow() && IsLocalFoldersTab)
+        {
+            _ = LocalFolders.ShowAsync();
+        }
+    }
 
     private bool StartConnectionAction(string name)
     {
@@ -538,13 +550,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         OnPropertyChanged(nameof(CanGoBack));
         Pages?.Read();
         Notifications.ShowStatus();
-        if (LocalFolders.ConnectionChanged())
-        {
-            LocalFolders.Reset();
-            if (IsLocalFoldersTab)
-            {
-                _ = LocalFolders.ShowAsync();
-            }
-        }
+        FollowFolders();
     }
 }
