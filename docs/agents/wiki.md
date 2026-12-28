@@ -23,7 +23,15 @@ read, kept per connection), `WikiTree`, `WikiText`, `WikiContent`, `WikiPageName
 - **Reading** (`WikiPageViewModel`, `WikiPageView`): where the page is, its title, who changed it and when, Edit, New subpage, Copy
   link, and in More the path, the browser and Rename, move or delete there (the app does none of the three). "On this page" stands beside the text from two headings and a pane of
   `Size.PageOutline.PaneMin`; below that it is left out.
-- **Keys**: the router's, with ← → for the tree `E` to edit, `N` for a new subpage and `O` for the browser (`WikiKeyboard`).
+- **Width and "On this page"** (W, T): two quiet buttons at the right end of the button row, saying what a press does. Full
+  width takes the header, the text and the outline to the pane's edges; the readable width is the default. One choice for
+  every wiki page and project (`WikiPageSettings.FullWidth`, `HideOutline`), in effect at once in every open one, page and side
+  pane. The width button is there when the pane is wider than the readable width or full width is chosen; the other only where
+  "On this page" has the room and headings. Where they are not there, W and T do nothing. In a narrow row they go to More
+  first; the palette has them for the wiki page; the Wiki page's footer only where there is room (`PaneFooter.Extra`). The
+  heading or line at the top stays where it was (`HeadingScroll.KeepPlace`). The editor has neither.
+- **Keys**: the router's, with ← → for the tree, `E` to edit, `N` for a new subpage, `O` for the browser, `W` for the width
+  and `T` for "On this page" (`WikiKeyboard`).
 - **No wiki, no pages, no access** is said in words. Refused twice, the page is [left out](limited-access.md) (`AccessArea.Wiki`);
   a token without the scope gets the error that names it.
 
@@ -220,7 +228,7 @@ one, and an upload can be read back. The first save of "/Orders/Order states" fi
 and the handbook's branch release/2.8 refuses one as a branch policy may.
 
 `--view wiki` with `open-page:<path>`, `wiki:<name>`, `find:<text>`, `toggle-page`, `copy-link`, `copy-path`, `open`,
-`edit-wiki-page`, `new-wiki-subpage`, `new-wiki-page`, `put-wiki-text-elsewhere`, `discard-wiki-text` (each opens the editor or its dialog), and while a page is
+`wiki-width`, `wiki-outline`, `edit-wiki-page`, `new-wiki-subpage`, `new-wiki-page`, `put-wiki-text-elsewhere`, `discard-wiki-text` (each opens the editor or its dialog), and while a page is
 written `write:<text>` (added at its end, `\n` for a line break), `save-wiki-page`, `see-wiki-changes`, `close-wiki-editor`;
 `rearrange-wiki-page` opens the browser. `edit-page:<item id>` and `new-below:<item id>` are what a page beside starts.
 

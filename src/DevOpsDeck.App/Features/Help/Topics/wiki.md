@@ -4,6 +4,8 @@ The Wiki page reads the project's wikis, and writes pages in them. It needs **Wi
 
 **/** finds a page by its title or the titles above it. It does not search the text of pages; the palette (Ctrl+K) does.
 
+**W** switches between the readable width and the full width of the pane, and **T** hides or shows **On this page**. The choice is the same for every page.
+
 Formulas, videos and queries are shown as text, with **Open in browser**. A Mermaid diagram is drawn, here and in pull requests, comments and work items; click it to see it large. One that cannot be drawn whole is shown as its text, with the reason.
 
 ## Writing

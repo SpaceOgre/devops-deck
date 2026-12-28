@@ -352,6 +352,8 @@ What a detail pane is made of, from the top. The panes take them over one after 
     the step the view states (1 first): `ActionRow.Shortens` (to its `ShortText`), `ActionRow.DropsText` (to its icon),
     `ActionRow.Leaves` (to More). What states no step shortens, then leaves, from the right. The first button and More never go.
     The rule is `ActionRowLayout`.
+  - `ActionRow.IsAtEnd="True"` puts a button at the row's right end, after More (a quiet choice of how the pane looks: the
+    wiki page's width and "On this page"); it gives way like any other.
   - **Every action is in the row or in More, with the same key.** Leave out a button that does not apply with
     `ActionRow.IsOffered="False"`, never with `IsVisible`: the row sets that itself. In More a button keeps its words, its
     parameter and whether the view turned it off, and a menu button is a line to read over its own lines, between two rules.
@@ -410,7 +412,7 @@ headers and tab bars, and a centred column would move with every divider drag.
   so nothing changes there) and Commits; the work item pane's Overview (texts, children, Environments) and Discussion;
   the run pane's stages and jobs; the approval pane; a deploy target; a release version.
 - **Not capped**: an open diff (`FileDiffView` with its tree column) and an open job log (`LogView` and the job's step
-  list above it), which need the width; the section tab bars and their rule (a divider of the pane, like the focus
+  list above it), which need the width; a wiki page where the person chose [full width](wiki.md#the-page); the section tab bars and their rule (a divider of the pane, like the focus
   frame); Settings and Connect (already at `Size.ListPane`). `PaneLayout` is unchanged: the columns are as wide as
   before, only what the detail column shows stops.
 - `PaneContentWidthTests` sweeps every pane kind and tab from 2400 to 400 px (`LayoutWidths.Named` has the token and the
