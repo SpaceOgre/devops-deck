@@ -25,6 +25,9 @@ public sealed class Slowdown : ObservableObject, IDisposable
     /// <summary>A request held back less than this is logged, and not said in the window.</summary>
     public static readonly TimeSpan Noticeable = TimeSpan.FromSeconds(1);
 
+    // A header's wait is another's number: far ahead it would overflow the date, or be more than a timer takes.
+    private static readonly TimeSpan _longestShown = TimeSpan.FromHours(1);
+
     private static readonly TimeSpan _betweenLines = TimeSpan.FromMinutes(1);
 
     private readonly TimeProvider _time;
@@ -82,7 +85,8 @@ public sealed class Slowdown : ObservableObject, IDisposable
             {
                 var wait = status.RetryAfter is { } asked ? $"asks to wait {Seconds(asked)}" : "does not say how long";
                 _log.Warning("ratelimit", $"Azure DevOps refused a request for now (HTTP {(int)code}) and {wait}; {SentWords()}.");
-                Show(now + (status.RetryAfter is { } longer && longer > Quiet ? longer : Quiet));
+                var shown = status.RetryAfter is { } longer && longer > Quiet ? longer : Quiet;
+                Show(now + (shown < _longestShown ? shown : _longestShown));
             }
 
             if (held is { } time)

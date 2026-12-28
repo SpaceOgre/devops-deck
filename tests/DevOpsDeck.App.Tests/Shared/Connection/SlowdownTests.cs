@@ -89,6 +89,20 @@ public class SlowdownTests
     }
 
     [Test]
+    public async Task A_wait_far_ahead_is_shown_for_an_hour_at_most()
+    {
+        using var slowdown = Create();
+
+        slowdown.Record(Status(null, TimeSpan.FromDays(100)), HttpStatusCode.TooManyRequests);
+        slowdown.Record(Status(null, TimeSpan.MaxValue), HttpStatusCode.TooManyRequests);
+        _time.Advance(TimeSpan.FromMinutes(59));
+        await Assert.That(slowdown.IsSlowed).IsTrue();
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await Assert.That(slowdown.IsSlowed).IsFalse();
+    }
+
+    [Test]
     public async Task What_holds_nothing_back_and_refuses_nothing_is_left_alone()
     {
         using var slowdown = Create();

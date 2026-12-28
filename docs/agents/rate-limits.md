@@ -19,7 +19,7 @@ The desktop app's `Shared/Connection/Slowdown` (`AppServices.Slowdown`) gets the
   for. The lines say how many requests the app sent in the last five minutes (`AdoRequestCount`, counted in the
   transport, retries too; not in the window). Never `X-RateLimit-Resource`: it is free text of the service.
 - **The window**: `IsSlowed` while a request was held back one second or more (`Noticeable`) or refused in the last five
-  minutes, or for as long as a longer `Retry-After`. The footer says it, left of Ctrl+K, with a tooltip that says what it means: no toast, no dialog, no
+  minutes, or for as long as a longer `Retry-After`, an hour at most. The footer says it, left of Ctrl+K, with a tooltip that says what it means: no toast, no dialog, no
   focus. It gives way after every key and trims, never goes. The window sets it (`PaneFooter.SetSlowdown`), so every
   footer has it, the main area's too; Settings shows its footer for it also with nothing beside. The Connect page has no
   footer and does not say it.
