@@ -16,7 +16,8 @@ The desktop app's `Shared/Connection/Slowdown` (`AppServices.Slowdown`) gets the
 - **Log** (area `ratelimit`): a line when requests begin to be held back (this one's delay, limit, remaining); while it
   goes on at most one a minute, with how many since the line before, the longest and the total; one with the totals when
   none has been for five minutes (`Slowdown.Quiet`). One line for each 429, or 503 with `Retry-After`, with the wait asked
-  for. Never `X-RateLimit-Resource`: it is free text of the service.
+  for. The lines say how many requests the app sent in the last five minutes (`AdoRequestCount`, counted in the
+  transport, retries too; not in the window). Never `X-RateLimit-Resource`: it is free text of the service.
 - **The window**: `IsSlowed` while a request was held back one second or more (`Noticeable`) or refused in the last five
   minutes, or for as long as a longer `Retry-After`. The footer says it, left of Ctrl+K, with a tooltip that says what it means: no toast, no dialog, no
   focus. It gives way after every key and trims, never goes. The window sets it (`PaneFooter.SetSlowdown`), so every

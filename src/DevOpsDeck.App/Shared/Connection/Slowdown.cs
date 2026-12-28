@@ -46,6 +46,7 @@ public sealed class Slowdown : ObservableObject, IDisposable
         _time = time ?? throw new ArgumentNullException(nameof(time));
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _post = post ?? (action => action());
+        Sent = new AdoRequestCount(time);
         _timer = time.CreateTimer(_ => _post(Check), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
@@ -55,6 +56,12 @@ public sealed class Slowdown : ObservableObject, IDisposable
         get => _isSlowed;
         private set => SetProperty(ref _isSlowed, value);
     }
+
+    /// <summary>
+    /// The app's own requests, for the lines: the limit counts everything done with the person's account, so without the
+    /// number the log cannot tell the app from another tool. The transports count into it (<see cref="AdoHttpOptions.Sent"/>).
+    /// </summary>
+    public AdoRequestCount Sent { get; }
 
     /// <summary>An answer about the rate limit, as <see cref="AdoHttpOptions.OnRateLimit"/> gives it.</summary>
     public void Record(AdoRateLimitStatus status, HttpStatusCode code)
@@ -74,7 +81,7 @@ public sealed class Slowdown : ObservableObject, IDisposable
             if (refused)
             {
                 var wait = status.RetryAfter is { } asked ? $"asks to wait {Seconds(asked)}" : "does not say how long";
-                _log.Warning("ratelimit", $"Azure DevOps refused a request for now (HTTP {(int)code}) and {wait}.");
+                _log.Warning("ratelimit", $"Azure DevOps refused a request for now (HTTP {(int)code}) and {wait}; {SentWords()}.");
                 Show(now + (status.RetryAfter is { } longer && longer > Quiet ? longer : Quiet));
             }
 
@@ -101,7 +108,7 @@ public sealed class Slowdown : ObservableObject, IDisposable
         {
             _episode = new Episode { LineAt = now, Last = now };
             _episode.All.Add(held);
-            _log.Warning("ratelimit", $"Azure DevOps is holding requests back: this one {Seconds(held)}{Usage(status)}.");
+            _log.Warning("ratelimit", $"Azure DevOps is holding requests back: this one {Seconds(held)}{Usage(status)}; {SentWords()}.");
             return;
         }
 
@@ -110,7 +117,7 @@ public sealed class Slowdown : ObservableObject, IDisposable
         episode.Since.Add(held);
         if (now - episode.LineAt >= _betweenLines)
         {
-            _log.Warning("ratelimit", $"Azure DevOps still holds requests back: {episode.Since.Words()} since the line before{Usage(status)}.");
+            _log.Warning("ratelimit", $"Azure DevOps still holds requests back: {episode.Since.Words()} since the line before{Usage(status)}; {SentWords()}.");
             episode.LineAt = now;
             episode.Since = new Tally();
         }
@@ -145,6 +152,8 @@ public sealed class Slowdown : ObservableObject, IDisposable
 
         IsSlowed = slowed;
     }
+
+    private string SentWords() => $"the app sent {Sent.Lately} requests in the last 5 minutes";
 
     private static string Usage(AdoRateLimitStatus status)
     {

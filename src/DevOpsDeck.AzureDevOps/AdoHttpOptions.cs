@@ -38,6 +38,9 @@ public sealed class AdoHttpOptions
     /// </summary>
     public Action<AdoRateLimitStatus, HttpStatusCode>? OnRateLimit { get; init; }
 
+    /// <summary>Counts every request sent to Azure DevOps, each retry too. Null: none are counted.</summary>
+    public AdoRequestCount? Sent { get; init; }
+
     /// <summary>These settings with no retry of a throttled request.</summary>
     internal AdoHttpOptions WithoutRetries() => new()
     {
@@ -48,6 +51,7 @@ public sealed class AdoHttpOptions
         Delay = Delay,
         OnFailure = OnFailure,
         OnRateLimit = OnRateLimit,
+        Sent = Sent,
         TimeProvider = TimeProvider,
     };
 

@@ -40,7 +40,7 @@ public class LogSafetyTests
             client,
             AdoOrganization.Parse("https://dev.azure.com/sample-org"),
             new PatCredential(Token),
-            new AdoHttpOptions { MaxRateLimitRetries = 0, OnRateLimit = test.Services.Slowdown.Record });
+            new AdoHttpOptions { MaxRateLimitRetries = 0, OnRateLimit = test.Services.Slowdown.Record, Sent = test.Services.Slowdown.Sent });
 
         var query = new AdoQuery();
         query.Add("searchText", QueryValue);
@@ -48,8 +48,8 @@ public class LogSafetyTests
             .Throws<AdoApiException>();
         var text = test.ReadLog();
 
-        await Assert.That(text).Contains("Azure DevOps refused a request for now (HTTP 429) and asks to wait 30 s.");
-        await Assert.That(text).Contains("Azure DevOps is holding requests back: this one 4.5 s.");
+        await Assert.That(text).Contains("Azure DevOps refused a request for now (HTTP 429) and asks to wait 30 s; the app sent 1 requests in the last 5 minutes.");
+        await Assert.That(text).Contains("Azure DevOps is holding requests back: this one 4.5 s; the app sent 1 requests in the last 5 minutes.");
         await Assert.That(text).DoesNotContain("Sample Person");
         await Assert.That(text).DoesNotContain(QueryValue);
         await Assert.That(text).DoesNotContain(Token);

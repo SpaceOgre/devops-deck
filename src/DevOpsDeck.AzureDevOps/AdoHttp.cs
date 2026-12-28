@@ -772,6 +772,7 @@ public sealed class AdoHttp
         HttpResponseMessage response;
         try
         {
+            _options.Sent?.Add();
             response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
@@ -997,6 +998,7 @@ public sealed class AdoHttp
         HttpResponseMessage response;
         try
         {
+            _options.Sent?.Add();
             response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
@@ -1236,6 +1238,7 @@ public sealed class AdoHttp
             HttpResponseMessage response;
             try
             {
+                _options.Sent?.Add();
                 response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)

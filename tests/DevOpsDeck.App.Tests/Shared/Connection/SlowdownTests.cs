@@ -39,8 +39,8 @@ public class SlowdownTests
         _time.Advance(TimeSpan.FromSeconds(1));
         await Assert.That(_log.Lines).IsEquivalentTo(
         [
-            "Warning ratelimit: Azure DevOps is holding requests back: this one 0.2 s (limit 200, remaining 0).",
-            "Warning ratelimit: Azure DevOps still holds requests back: 3 held back, longest 3 s, 6 s together since the line before (limit 200).",
+            "Warning ratelimit: Azure DevOps is holding requests back: this one 0.2 s (limit 200, remaining 0); the app sent 0 requests in the last 5 minutes.",
+            "Warning ratelimit: Azure DevOps still holds requests back: 3 held back, longest 3 s, 6 s together since the line before (limit 200); the app sent 0 requests in the last 5 minutes.",
             "Info ratelimit: Azure DevOps no longer holds requests back: 5 held back, longest 3 s, 6.7 s together in all.",
         ]);
     }
@@ -83,8 +83,8 @@ public class SlowdownTests
         await Assert.That(slowdown.IsSlowed).IsFalse();
         await Assert.That(_log.Lines).IsEquivalentTo(
         [
-            "Warning ratelimit: Azure DevOps refused a request for now (HTTP 429) and does not say how long.",
-            "Warning ratelimit: Azure DevOps refused a request for now (HTTP 503) and asks to wait 720 s.",
+            "Warning ratelimit: Azure DevOps refused a request for now (HTTP 429) and does not say how long; the app sent 0 requests in the last 5 minutes.",
+            "Warning ratelimit: Azure DevOps refused a request for now (HTTP 503) and asks to wait 720 s; the app sent 0 requests in the last 5 minutes.",
         ]);
     }
 

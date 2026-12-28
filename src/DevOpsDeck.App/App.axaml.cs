@@ -133,7 +133,7 @@ public partial class App : Application
             secrets,
             sync,
             httpClient,
-            new AdoHttpOptions { OnFailure = ex => log.Warning("ado", LogText.Failure(ex)), OnRateLimit = slowdown.Record },
+            new AdoHttpOptions { OnFailure = ex => log.Warning("ado", LogText.Failure(ex)), OnRateLimit = slowdown.Record, Sent = slowdown.Sent },
             log);
         // Toasts and their registration on Windows (not in fixture mode); a click arrives on a COM thread and is handed to
         // the UI thread, which brings the window forward and opens the item.

@@ -315,6 +315,34 @@ public class RateLimitTests
         await Assert.That(http.LastRateLimit).IsNull();
     }
 
+    [Test]
+    public async Task Every_request_sent_is_counted_retries_too_and_leaves_the_count_after_five_minutes()
+    {
+        var time = new Clock();
+        var sent = new AdoRequestCount(time);
+        var handler = new FakeHandler()
+            .Respond(HttpStatusCode.TooManyRequests)
+            .RespondJson(EmptyList)
+            .RespondJson(EmptyList);
+        using var client = new HttpClient(handler);
+        var http = new AdoHttp(client, AdoOrganization.Parse("https://dev.azure.com/sample-org"), new PatCredential("token"),
+            new AdoHttpOptions { Delay = (_, _) => Task.CompletedTask, Sent = sent });
+
+        await http.GetAsync("_apis/projects", AdoJsonContext.Default.AdoListTeamProjectReference);
+        await Assert.That(sent.Lately).IsEqualTo(2);
+
+        time.Advance(TimeSpan.FromSeconds(100));
+        await http.WithoutRetries().GetAsync("_apis/projects", AdoJsonContext.Default.AdoListTeamProjectReference);
+        time.Advance(TimeSpan.FromSeconds(199));
+        await Assert.That(sent.Lately).IsEqualTo(3);
+
+        time.Advance(TimeSpan.FromSeconds(1));
+        await Assert.That(sent.Lately).IsEqualTo(1);
+
+        time.Advance(TimeSpan.FromSeconds(100));
+        await Assert.That(sent.Lately).IsEqualTo(0);
+    }
+
     private static AdoHttp Told(FakeHandler handler, List<(AdoRateLimitStatus, HttpStatusCode)> told, bool fails = false) => new(
         new HttpClient(handler),
         AdoOrganization.Parse("https://dev.azure.com/sample-org"),
@@ -331,4 +359,13 @@ public class RateLimitTests
                 }
             },
         });
+
+    private sealed class Clock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 12, 14, 9, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan by) => _now += by;
+    }
 }
