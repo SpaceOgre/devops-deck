@@ -246,14 +246,14 @@ public class DeployFromBranchTests
 
         // Also where nothing is known to run: the rule is the branch's, not what it replaces.
         var other = page.Targets.Lists!.Target("orders-api/Test")!;
-        var prod = page.Targets.Lists!.Target("orders-api/Prod")! with { Current = null, History = [] };
+        var prod = page.Targets.Lists!.Target("orders-api/Prod")! with { Now = new NoSuccessRead(), History = [] };
         using var alone = new DeployForm(test.Services.Connection.Primary!, other, [other, prod], [], () => null);
         await alone.WhenCheckedAsync();
         await Assert.That(alone.RequiredName).IsEqualTo("Prod");
         await Assert.That(alone.Warning!).StartsWith("Prod is production. What it runs now is not known, so the branch main may be older.");
 
         // And over the very same commit, which is the one case that is not unknown.
-        var same = prod with { Current = other.Deployments[0] with { RunId = 9300, Label = "main @ 5d1e7a2", Version = null, SourceRef = "refs/heads/main", Commit = Main } };
+        var same = prod with { Now = new RunsThere(other.Deployments[0] with { RunId = 9300, Label = "main @ 5d1e7a2", Version = null, SourceRef = "refs/heads/main", Commit = Main }) };
         using var again = new DeployForm(test.Services.Connection.Primary!, other, [other, same], [], () => null);
         await again.WhenCheckedAsync();
         await Assert.That(again.RequiredName).IsEqualTo("Prod");
@@ -496,7 +496,7 @@ public class DeployFromBranchTests
         var prod = lists.Target("orders-api/Prod")!;
         DeployForm OpenOn(TargetDeployments shown, DeployVersion? version = null) => new(
             test.Services.Connection.Primary!, testTarget, [testTarget, shown], [version ?? new DeployVersion("v2.8.0", new VersionNumber(2, 8, 0))], () => null);
-        DeployForm Open(Deployment? current) => OpenOn(prod with { Current = current });
+        DeployForm Open(Deployment? current) => OpenOn(prod with { Now = RunsNowOf.Known(current) });
 
         using var versioned = Open(prod.Current);
         await Assert.That(versioned.RequiredName).IsNull();

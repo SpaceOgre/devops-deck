@@ -154,7 +154,7 @@ public class DeploymentCardTests
 
         var older = target.Superseded[0].Deployment with { Label = "v2.7.0", Version = new VersionNumber(2, 7, 0) };
         var newer = target.Current! with { Label = "v2.8.0", Version = new VersionNumber(2, 8, 0) };
-        var versions = target with { Current = newer, Superseded = [new SupersededDeployment(older, newer)] };
+        var versions = target with { Now = new RunsThere(newer), Superseded = [new SupersededDeployment(older, newer)] };
         await Assert.That(Lines(Card(versions, ApprovalWaitsFor.Me))).IsEquivalentTo(["v2.7.0 waits for you", "older, superseded by v2.8.0"], CollectionOrdering.Matching);
 
         // Beside something on its way it is counted, never as the next one.

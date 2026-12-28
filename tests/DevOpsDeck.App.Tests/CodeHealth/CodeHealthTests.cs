@@ -41,7 +41,7 @@ public sealed partial class CodeHealthTests
         ["FileDiffViewModel"] = 1050,
         ["HtmlMarkdown"] = 950,
         ["ActionPipeline"] = 925,
-        ["WorkItemEnvironmentsRule"] = 875,
+        ["WorkItemEnvironmentsRule"] = 850,
     };
 
     // Rule 6. Text that is meant to wrap or be cut with an ellipsis, and does neither in a horizontal stack, per view.

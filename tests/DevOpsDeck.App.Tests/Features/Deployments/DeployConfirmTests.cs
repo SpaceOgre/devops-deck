@@ -98,7 +98,7 @@ public class DeployConfirmTests
         var newer = second.Runs.Single(r => r.Id == 9131);
         await Assert.That(DeployGuards.AgeOf(newer, target, second, fixtures.Connection.Profile)).IsEqualTo(RunDeployAge.Unknown);
         // A second target of the environment that is known does not make it known.
-        var other = target with { Current = target.History[^1], LastKnown = null };
+        var other = target with { Now = new RunsThere(target.History[^1]) };
         await Assert.That(WorkItemEnvironmentsRule.Runs(fixtures.Connection.Profile, [other], second).Single(r => r.Environment == "Prod").Current).IsNotNull();
         await Assert.That(WorkItemEnvironmentsRule.Runs(fixtures.Connection.Profile, [target, other], second).Single(r => r.Environment == "Prod").Current).IsNull();
 

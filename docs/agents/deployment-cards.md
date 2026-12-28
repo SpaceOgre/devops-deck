@@ -24,7 +24,7 @@ The [Deployments page](deployments-releases.md#deployments-page) shows each depl
   superseded by v2.8.0" (without versions only "superseded by …", `DeploymentPresenter.OlderNote`), else it is counted as "1
   superseded waits for you".
 - **Not known is said**: "not known" with "1 run could not be read", "not read yet" (a list stored by an older version),
-  "v2.7.1 ran there before", or "no deployment among the runs read"; never "not deployed".
+  "v2.7.1 ran there before", "since v2.7.1 was run again" ([why](ways-to-deploy.md#a-stage-that-was-run-again)), or "no deployment among the runs read"; never "not deployed".
 - **The bar** is the share of the running run's stages that are over (`RunStagesDone` of `RunStages`), said in its tooltip;
   without a running deployment there is none.
 - **The app's word** beside its name (`DeploymentCard.Doing`): where it deploys, else how many environments wait, else where

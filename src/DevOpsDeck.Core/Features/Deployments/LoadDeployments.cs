@@ -18,6 +18,7 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// were on their way to one; then the timeline of each run that counts for a target, at most <see cref="RequestGate.PerRefresh"/> at a time, except a completed run whose
 /// stages the previous list holds with the same last change and finish time (and of <see cref="DeploymentList.CurrentVersion"/>);
 /// then, for a failed deploy stage stopped by an approval check, that approval (rejected or timed out?);
+/// then, only where what a target runs is not known because a stage was run again, that run's timeline with the attempt before, once (<see cref="RerunRules"/>);
 /// then one runs-by-id call for the runs a redeploy deployed again that no list found and no earlier refresh read. A
 /// connection without deploy targets reads nothing.
 /// Beside those lists, one runs list reads the targets' pipelines' unfinished runs without a tag (a run is tagged by its
@@ -119,13 +120,14 @@ public static class LoadDeployments
 
         var current = previous is { IsCurrent: true } ? previous : null;
         var read = (current?.Runs ?? [])
-            .Where(r => r is { IsCompleted: true, Stages: not null })
+            .Where(r => r.Stages is not null)
             .ToDictionary(r => r.Id);
         IReadOnlyCollection<string> stages = [.. profile.Targets.Select(t => t.Stage).Distinct(StringComparer.OrdinalIgnoreCase)];
         using var gate = new RequestGate(RequestGate.PerRefresh);
         var runs = await Task.WhenAll(found.Select(async run =>
         {
-            if (run.IsCompleted && read.TryGetValue(run.Id, out var before)
+            var before = read.GetValueOrDefault(run.Id);
+            if (run.IsCompleted && before is { IsCompleted: true }
                 && before.LastChangedAt == run.LastChangedAt && before.FinishedAt == run.FinishedAt
                 && !before.Stages!.Any(s => s.CheckUnread))
             {
@@ -136,7 +138,14 @@ public static class LoadDeployments
             {
                 var timeline = await gate.RunAsync(ct => round.TimelineAsync(run.Id, run.IsCompleted, ct), cancellationToken);
                 var approvals = await StoppingApprovalsAsync(connection, gate, timeline.Records, stages, cancellationToken);
-                return run with { Stages = DeploymentRules.Stages(timeline.Records, run.IsCompleted, approvals) };
+                return run with
+                {
+                    Stages =
+                    [
+                        .. DeploymentRules.Stages(timeline.Records, run.IsCompleted, approvals)
+                            .Select(s => RerunRules.Remember(s, before?.Stages!.FirstOrDefault(b => string.Equals(b.Identifier, s.Identifier, StringComparison.OrdinalIgnoreCase)))),
+                    ],
+                };
             }
             catch (AdoApiException e)
             {
@@ -147,6 +156,7 @@ public static class LoadDeployments
 
         var (sources, areAllSources) = await SourcesAsync(connection, runs, current?.Sources ?? [], cancellationToken);
         var list = new DeploymentList(runs, sources, DeploymentList.CurrentVersion);
+        list = await WithEarlierAttemptsAsync(connection, gate, list, cancellationToken);
         List<(RunsQuery Query, IReadOnlyList<Build> Runs)> answered = [.. queries.Select((q, i) => (q, lists[i] ?? []))];
         running = RunningOf(list, running, profile);
         return list with
@@ -158,6 +168,52 @@ public static class LoadDeployments
             IsPartial = lists[^1] is null || !isAll || !areAllSources,
         };
     }
+
+    // What a target runs is not known since a stage of a run was run again (RerunRules): how the attempt before it ended is
+    // read, one timeline a run, and kept for good. One Azure DevOps no longer has is not asked for again; any other failure
+    // tries again with the next refresh.
+    private static async Task<DeploymentList> WithEarlierAttemptsAsync(
+        ActiveConnection connection, RequestGate gate, DeploymentList list, CancellationToken cancellationToken)
+    {
+        var wanted = Unsettled(list, connection.Profile)
+            .Select(u => (u.RunId, Before: list.Runs.First(r => r.Id == u.RunId).Stages!
+                .FirstOrDefault(s => string.Equals(s.Identifier, u.Stage, StringComparison.OrdinalIgnoreCase))?.Before))
+            .Where(u => u.Before is { IsUnreadable: false })
+            .DistinctBy(u => u.RunId)
+            .ToDictionary(u => u.RunId, u => u.Before!.TimelineId);
+        if (wanted.Count == 0)
+        {
+            return list;
+        }
+
+        var runs = await Task.WhenAll(list.Runs.Select(async run =>
+        {
+            if (!wanted.TryGetValue(run.Id, out var timelineId))
+            {
+                return run;
+            }
+
+            try
+            {
+                var timeline = await gate.RunAsync(ct => connection.Builds.GetEarlierTimelineAsync(connection.Project, run.Id, timelineId, ct), cancellationToken);
+                return RerunRules.WithTimeline(run, timelineId, timeline.Records);
+            }
+            catch (AdoApiException e) when (e.Kind == AdoErrorKind.NotFound)
+            {
+                return RerunRules.WithTimeline(run, timelineId, null);
+            }
+            catch (AdoApiException)
+            {
+                return run;
+            }
+        }));
+        return list with { Runs = runs };
+    }
+
+    // The runs whose stage was run again, for which what a target runs is not known, each with that stage.
+    private static IEnumerable<(int RunId, string Stage)> Unsettled(DeploymentList list, ConnectionProfile profile) =>
+        DeploymentRules.StateOfAll(list, profile)
+            .SelectMany(t => (t.Now is NotKnownSinceRerun { Reruns: var reruns } ? reruns : []).Select(d => (d.RunId, t.Target.Stage)));
 
     // A cache written before the time was kept: by its newest run.
     private static DateTimeOffset? ReadUntilOf(DeploymentList? list) => list?.ReadUntil ?? list?.Runs.Max(r => r.QueuedAt);
@@ -345,7 +401,7 @@ public static class LoadDeployments
     }
 
     // The runs no list found that still count: those pending approvals wait in (one list of the project's pending approvals),
-    // the run each target ran at the last read and the runs that were on their way to one, all in one runs-by-id call. When
+    // the run each target ran at the last read, those that were run again and leave that not known, and the runs that were on their way to one, all in one runs-by-id call. When
     // that fails, a run a target runs stays as it was read before and the others are left out until the next refresh. One
     // Azure DevOps no longer has (its retention deleted it) stays as it was read too: it is what runs there.
     private static async Task<(IReadOnlyList<Build> Read, IReadOnlyList<DeployRunSnapshot> Kept, IReadOnlyDictionary<string, int> Running, bool IsAll)> RunsNoListFoundAsync(
@@ -364,8 +420,11 @@ public static class LoadDeployments
         var onTheirWay = (known?.Runs ?? [])
             .Where(r => !found.Contains(r.Id) && !following.Contains(r.Id) && DeploymentOverlay.IsOnItsWay(r, profile))
             .Select(r => r.Id);
+
+        // While what a target runs is not known for a run that was run again, that run is why: without it an older one would be said to.
+        var rerun = (known is null ? [] : Unsettled(known, profile)).Select(u => u.RunId).Where(id => !found.Contains(id)).Distinct().ToList();
         var waiting = approvalsRefused ? new WaitingRunsNotRead() : await WaitingIdsAsync(connection, round, found, cancellationToken);
-        List<int> ids = [.. (waiting is WaitingRunsRead { Ids: var held } ? held : []).Concat(missing).Concat(onTheirWay).Distinct().Order()];
+        List<int> ids = [.. (waiting is WaitingRunsRead { Ids: var held } ? held : []).Concat(missing).Concat(rerun).Concat(onTheirWay).Distinct().Order()];
         if (ids.Count == 0)
         {
             return ([], [], running, waiting is WaitingRunsRead);
@@ -381,7 +440,7 @@ public static class LoadDeployments
             // Tried again with the next refresh.
         }
 
-        var kept = missing
+        var kept = missing.Union(rerun)
             .Where(id => read?.Any(b => b.Id == id) != true)
             .Select(id => known?.Runs.FirstOrDefault(r => r.Id == id))
             .OfType<DeployRunSnapshot>()

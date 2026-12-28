@@ -16,9 +16,14 @@ public static class OpenDeployTarget
     public static ActionAvailability Check(TargetDeployments target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return target.Current is null
-            ? ActionAvailability.Unavailable($"What {DeploymentPresenter.KeyText(target.Key)} runs now is not known: {(target.LastKnown is null ? "no deployment in the runs read succeeded" : "later runs were not all read")}.")
-            : ActionAvailability.Available;
+        var what = $"What {DeploymentPresenter.KeyText(target.Key)} runs now is {DeploymentPresenter.NotKnownText(target)}";
+        return target.Now switch
+        {
+            RunsThere => ActionAvailability.Available,
+            NotKnownSinceRerun => ActionAvailability.Unavailable($"{what}."),
+            NotKnownRunsMissed => ActionAvailability.Unavailable($"{what}: later runs were not all read."),
+            NoSuccessRead => ActionAvailability.Unavailable($"{what}: no deployment in the runs read succeeded."),
+        };
     }
 
     /// <summary>The results page of <paramref name="deployment"/>'s run: the link Azure DevOps gave, else one built from its id.</summary>

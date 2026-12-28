@@ -144,7 +144,7 @@ public sealed class RedeployForm : QueuedRunForm
 
             if (MayBeOlder)
             {
-                lines.Add($"What {Target.Target.Environment} runs now is not known: {Chosen?.Deployment.Label ?? "this"} may be older.");
+                lines.Add($"What {Target.Target.Environment} runs now is {DeploymentPresenter.NotKnownText(Target)}: {Chosen?.Deployment.Label ?? "this"} may be older.");
             }
 
             lines.AddRange(QueuedAsWell);

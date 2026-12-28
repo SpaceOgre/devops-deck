@@ -147,6 +147,7 @@ fixtures/other-team/            a second project whose team works in another way
 fixtures/five-environments/     that team with a profile of five environments with long names (generated)
 fixtures/two-projects/          the default set with that team's project as a second one of the organisation
 fixtures/runs-on-their-way/     the default set with unfinished runs that the app did not start (generated)
+fixtures/run-again/             the default set where a deploy stage was run again (generated)
 fixtures/slowed-down/           the default set while Azure DevOps holds requests back (the rate limit's headers)
 fixtures/stress/                three invented pull requests with many threads and files, for --timing-probe (generated)
 profiles/                       example.profile.json (invented)
@@ -173,6 +174,7 @@ tools/
                                 make_other_team.py: writes fixtures/other-team;
                                 make_five_environments.py: writes fixtures/five-environments;
                                 make_runs_on_their_way.py: writes fixtures/runs-on-their-way;
+                                make_run_again.py: writes fixtures/run-again;
                                 make_workitem_details.py: the work item pane's texts, relations and comments;
                                 make_workitem_environments.py: the work items' environment fields and links;
                                 make_diff_4821.py: !4821's file contents for the diff viewer;

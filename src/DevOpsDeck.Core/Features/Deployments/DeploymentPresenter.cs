@@ -54,12 +54,24 @@ public static class DeploymentPresenter
 
     /// <summary>
     /// What an environment's target runs now: <c>v2.7.1 (run 9119)</c>, or <c>not known</c> (no success among the runs read),
-    /// with what it ran before runs were missed.
+    /// with what it ran before runs were missed, or <c>not known since v2.7.1 was run again</c>.
     /// </summary>
-    public static string NowText(TargetDeployments? target) =>
-        target?.Current is { } current ? $"{current.Label} (run {Number(current.RunId)}{(current.IsRunDeleted ? $", {DeletedText}" : string.Empty)})"
-        : target?.LastKnown is { } last ? $"not known ({last.Label} on {PipelineRunRules.At(last.Time)}, later runs not all read)"
-        : "not known";
+    public static string NowText(TargetDeployments? target) => target?.Now switch
+    {
+        RunsThere { Deployment: var current } => $"{current.Label} (run {Number(current.RunId)}{(current.IsRunDeleted ? $", {DeletedText}" : string.Empty)})",
+        NotKnownRunsMissed { Last: var last } => $"not known ({last.Label} on {PipelineRunRules.At(last.Time)}, later runs not all read)",
+        NotKnownSinceRerun or NoSuccessRead or null => NotKnownText(target),
+    };
+
+    /// <summary>That what a target runs is not known, in the fewest words: <c>not known since v2.7.1 was run again</c>, else <c>not known</c>.</summary>
+    public static string NotKnownText(TargetDeployments? target) => NotKnownSince(target) is { } since ? $"not known {since}" : "not known";
+
+    /// <summary>From when it is not known: <c>since v2.7.1 was run again</c>; null when it is known, or not known for another reason.</summary>
+    public static string? NotKnownSince(TargetDeployments? target) => target?.Now switch
+    {
+        NotKnownSinceRerun { Rerun: var rerun } => $"since {rerun.Label} was run again",
+        NotKnownRunsMissed or NoSuccessRead or RunsThere or null => null,
+    };
 
     /// <summary>
     /// <see cref="InFlightText"/> and <see cref="FailedWord"/> as the verb after a deployment's label on its card:
@@ -263,16 +275,20 @@ public static class DeploymentPresenter
     /// <summary>Said of a run that Azure DevOps' retention deleted.</summary>
     public const string DeletedText = "the run is no longer in Azure DevOps";
 
-    /// <summary>The detail pane's line without a current deployment: what it ran before runs were missed, else the empty line when nothing was found, else that no deployment succeeded; what runs there is not known either way.</summary>
+    /// <summary>The detail pane's line without a current deployment: that a stage was run again or what it ran before runs were missed, else the empty line when nothing was found, else that no deployment succeeded; what runs there is not known either way.</summary>
     public static string EmptyLineOrNone(TargetDeployments target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        if (target.LastKnown is { } last)
+        return target.Now switch
         {
-            return $"What runs there now is not known: {last.Label} was deployed {PipelineRunRules.At(last.Time)}, and later runs were not all read.";
-        }
-
-        return $"{(target.IsEmpty ? EmptyLine(target) : "No deployment in the runs read succeeded.")} What runs there now is not known.";
+            NotKnownSinceRerun since =>
+                $"What runs there now is {NotKnownText(target)} (run {Number(since.Rerun.RunId)}): it may have been deployed before that."
+                + (since.Last is { } last ? $" Last known: {last.Label}, deployed {PipelineRunRules.At(last.Time)}." : string.Empty),
+            NotKnownRunsMissed { Last: var last } =>
+                $"What runs there now is not known: {last.Label} was deployed {PipelineRunRules.At(last.Time)}, and later runs were not all read.",
+            NoSuccessRead or RunsThere =>
+                $"{(target.IsEmpty ? EmptyLine(target) : "No deployment in the runs read succeeded.")} What runs there now is not known.",
+        };
     }
 
     /// <summary>
@@ -309,12 +325,13 @@ public static class DeploymentPresenter
     public static string RollbackLine(TargetDeployments target)
     {
         ArgumentNullException.ThrowIfNull(target);
+        var earlier = target.History.Count(d => d.RunId != target.Current?.RunId);
         return target.Rollback switch
         {
-            RollbackPolicy.Allowed when target.History.Count == 2 =>
+            RollbackPolicy.Allowed when earlier == 1 =>
                 "Roll back: allowed, to the earlier successful deployment under History.",
-            RollbackPolicy.Allowed when target.History.Count > 2 =>
-                $"Roll back: allowed, to any of the {Number(target.History.Count - 1)} earlier successful deployments under History.",
+            RollbackPolicy.Allowed when earlier > 1 =>
+                $"Roll back: allowed, to any of the {Number(earlier)} earlier successful deployments under History.",
             RollbackPolicy.Allowed => "Roll back: allowed, but there is no earlier successful deployment to go back to.",
             RollbackPolicy.RefusedByProfile => "Roll back: not offered; the profile says rollback: false for this target.",
             RollbackPolicy.RefusedSharedStage => $"Roll back: not offered, because another target shares {(IsImplicitStage(target.Target.Stage) ? "the pipeline's jobs" : "the stage")} and the profile does not allow it (rollback: true would).",

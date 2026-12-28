@@ -99,10 +99,31 @@ What must change together: `BranchPatterns`, `ProfileValidation`, the Deploy for
   read)" in dialogs. It stays so until a success is in a list of the target. A run queued after that oldest one (its tag
   is not there yet) is behind no gap.
 - **Not known, never "nothing deployed"**: a target without a success among the runs read shows "not known"
-  (`TargetDeployments.Current` null; the work item pane too), and so does one with runs missed. An older version cannot be
+  (`TargetDeployments.Current` null; the work item pane too), and so does one with runs missed or a stage run again. `RunsNow` keeps the reasons apart. An older version cannot be
   told from a newer one then, so on production the environment's name is typed (Deploy, Redeploy, a rerun, Approve).
 - **A pull request's run** among the unfinished ones costs its timeline at each refresh while it runs, as every run that
   `Counts` does, and nothing once it has finished without reaching a target. Its queue time counts for `ReadUntil`.
+
+### A stage that was run again
+
+A run's timeline has a stage's latest attempt alone. While v2.7.1's rerun runs, waits, failed, was cancelled or was
+skipped, v2.7.1 may still be what runs there, by the attempt before, so the version before it is never said to. One
+rule (`RerunRules`), for the targets, every guard and the Releases page's calendar:
+
+- **Not known** from the time that run was queued until the rerun succeeds or a run queued later does: "not known since v2.7.1
+  was run again" everywhere, with the last known version where there is room. The guards treat it as every "not known".
+- **Known after all** by how the attempts before ended (`DeployStageSnapshot.Earlier`): a success is what runs there (its
+  `Attempt`, and `LatestAttempt` for a retry), and when none succeeded, what ran before does.
+- **How they are known**: what the list held when the stage was run again (also for a rerun sent from here), at no request.
+  Else the timeline of the attempt before, which the stage names (`previousAttempts`): one request a run and refresh, only
+  while a target is not known without it, and kept for good. A 404, or a record that does not say how it ended, is not
+  asked for again (`AttemptBefore.IsUnreadable`); any other failure is, with the next refresh. An attempt further back is not
+  read: when the one before failed and an earlier one is not known, it stays not known.
+- The run is read by id once no list holds it, so that it stays the reason.
+- **Documented** (REST 7.1): a record's `previousAttempts` (`attempt`, `timelineId`, `recordId`) and Timeline - Get with a
+  `timelineId`. **Assumed, never seen**: that they lead to how a stage's earlier attempt ended. If they do not, it stays not known.
+
+`fixtures/run-again` shows it.
 
 ## What is assumed
 
@@ -144,7 +165,7 @@ Prod-US"); the line under the box says to type it exactly as written.
 
 - Both have a version: the lower one is older.
 - The same commit of the same ref: not older.
-- Anything else cannot be compared, and is never called newer: what runs there not known (no success in the runs read, or runs missed since), a version over a branch,
+- Anything else cannot be compared, and is never called newer: what runs there not known (no success in the runs read, runs missed since, or a stage run again), a version over a branch,
   another branch, and **another commit of the same branch**. A run can be queued at any commit (Deploy from a branch names
   one, and so can the web), so the run queued later may have the older code; its queue time is not used.
 - In words: a run is "newer" only by a higher version (`SupersededDeployment.IsByVersion`, `NewerRunSnapshot.IsByVersion`);

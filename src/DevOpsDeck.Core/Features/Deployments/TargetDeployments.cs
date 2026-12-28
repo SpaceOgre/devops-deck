@@ -73,6 +73,16 @@ public sealed record Deployment(
     /// <summary>A rerun of the stage (attempt 2 and up): how a rollback shows.</summary>
     public bool IsRerun => Attempt > 1;
 
+    /// <summary>The stage's latest attempt: <see cref="Attempt"/>, or a later one when this is an earlier attempt's success (<see cref="EarlierDeployed"/>).</summary>
+    public int LatestAttempt
+    {
+        get => Math.Max(field, Attempt);
+        init;
+    }
+
+    /// <summary>For a rerun, what the stage's earlier attempts did.</summary>
+    public BeforeRerun BeforeRerun { get; init; } = new EarlierNotKnown();
+
     /// <summary>
     /// Whether it was asked for on purpose over whatever runs now (a rerun stage, or a run this app sent), so a newer
     /// success does not take it out of what is on its way.
@@ -148,7 +158,7 @@ public enum RollbackPolicy
 /// <param name="Target">The target, as the profile names it.</param>
 /// <param name="Environment">The profile's environment of that name (colour, production), or null when it lists none.</param>
 /// <param name="Deployments">Every deployment found, newest first (by <see cref="Deployment.Time"/>).</param>
-/// <param name="Current">The newest successful deployment, or null: not known (no success among the runs read, or runs were missed since: <see cref="LastKnown"/>), never "nothing there".</param>
+/// <param name="Now">What runs there now, or why that is not known (<see cref="RerunRules.NowOf"/>).</param>
 /// <param name="Incoming">Running, queued and waiting deployments no successful one is newer than, newest queued first; those that only may go there (<see cref="Deployment.MayGoTo"/>) last.</param>
 /// <param name="Failed">The newest finished deployment when it failed or was cancelled (it is then not the current one), or null.</param>
 /// <param name="History">The successful deployments, newest first, one per run: what Redeploy and Roll back can go back to.</param>
@@ -161,7 +171,7 @@ public sealed record TargetDeployments(
     DeployTarget Target,
     EnvironmentSettings? Environment,
     IReadOnlyList<Deployment> Deployments,
-    Deployment? Current,
+    RunsNow Now,
     IReadOnlyList<Deployment> Incoming,
     Deployment? Failed,
     IReadOnlyList<Deployment> History,
@@ -171,11 +181,23 @@ public sealed record TargetDeployments(
     int RunsRead,
     IReadOnlyList<UnknownRun> UnknownRuns)
 {
-    /// <summary>
-    /// What it ran when that was last known, while runs were missed since (<see cref="DeploymentList.Missed"/>), so
-    /// <see cref="Current"/> is null; else null.
-    /// </summary>
-    public Deployment? LastKnown { get; init; }
+    /// <summary>The deployment known to run there now; null when that is not known, never "nothing there": <see cref="Now"/> says why.</summary>
+    public Deployment? Current => Now switch
+    {
+        RunsThere there => there.Deployment,
+        NotKnownSinceRerun or NotKnownRunsMissed or NoSuccessRead => null,
+    };
+
+    /// <summary>What it ran when that was last known, while <see cref="Now"/> is not known; null when nothing is.</summary>
+    public Deployment? LastKnown => Now switch
+    {
+        NotKnownSinceRerun since => since.Last,
+        NotKnownRunsMissed missed => missed.Last,
+        RunsThere or NoSuccessRead => null,
+    };
+
+    /// <summary>Its stages that were asked to run again and have not run: not deployments, yet their earlier attempts may have been.</summary>
+    public IReadOnlyList<Deployment> RerunsNotRun { get; init; } = [];
 
     /// <summary>
     /// From when all the runs lists the target is read from hold its runs, when it is read from several and one came back

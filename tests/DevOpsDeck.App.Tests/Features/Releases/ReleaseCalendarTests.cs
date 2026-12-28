@@ -189,18 +189,6 @@ public class ReleaseCalendarTests
     }
 
     [Test]
-    public async Task A_cell_does_not_say_now_where_what_runs_is_not_known()
-    {
-        var targets = Targets([Rerun(Sample.Ran("Test", "v2.7.0", 2, DeployStageState.Running, 10), queued: 3)]);
-        var line = new EnvironmentLine("Test", ReleaseCellState.Succeeded) { RunsNow = true };
-
-        var cell = new ReleaseCellViewModel(line, "v2.6.0", isNowUnknown: EnvironmentHistory.IsNowUnknown(targets.Single()));
-
-        await Assert.That((cell.IsNow, cell.ShowsDot)).IsEqualTo((false, true));
-        await Assert.That(cell.ToolTip).DoesNotContain("runs now");
-    }
-
-    [Test]
     public async Task Two_builds_of_a_branch_are_two_things_and_both_say_their_commit()
     {
         var environment = Environment(

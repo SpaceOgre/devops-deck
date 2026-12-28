@@ -55,9 +55,9 @@ environments, pipelines, stages, run tags, parameters; nothing is hardcoded.
   targets (`HasDeployments` false) reads nothing: `LoadDeployments.RunAsync` returns `DeploymentList.Empty` without a
   request.
 - **Keep what cannot change**: a completed run's stages are kept while its `lastChangedDate` and finish time are the same
-  and the previous list's `Version` equals `DeploymentList.CurrentVersion` (2: each run's stages with their state, a
-  waiting stage's approval id, and a failed stage's `StoppedBy` and `CheckUnread`; 1 had no `StoppedBy`) and none of its
-  stages has `CheckUnread`; a run not completed is read every time; a redeploy's source run is kept for good. A list
+  and the previous list's `Version` equals `DeploymentList.CurrentVersion` (3: each run's stages with their state, a
+  waiting stage's approval id, a failed stage's `StoppedBy` and `CheckUnread`, and what is known of the attempts before a rerun;
+  2 had none of those) and none of its stages has `CheckUnread`; a run not completed is read every time; a redeploy's source run is kept for good. A list
   of another version is not shown (the targets show empty until the refresh) and nothing of it is kept but `Running`,
   `ReadUntil` and `Missed`.
 - **What runs now** is kept by its run, and may be not known: [What is known to run now](ways-to-deploy.md#what-is-known-to-run-now).
@@ -75,6 +75,7 @@ environments, pipelines, stages, run tags, parameters; nothing is hardcoded.
 | Timelines | `GET {project}/_apis/build/builds/{id}/timeline` | each run that counts for a target (pipeline, `when`); kept as above; 6 at a time (`RequestGate`) |
 | Redeploy sources | `GET {project}/_apis/build/builds?buildIds={ids}` | one call for the sources no list found and no earlier refresh read |
 | Stopping approvals | `GET {project}/_apis/pipelines/approvals/{id}` | `7.1`; each approval check (`Checkpoint.Approval`) that did not pass on a failed target stage of a timeline just read (`DeploymentRules.ApprovalChecksToRead`), through the same gate; kept with the stage |
+| The attempt before a rerun | `GET {project}/_apis/build/builds/{id}/timeline/{timelineId}` | only while what a target runs is not known without it: [A stage that was run again](ways-to-deploy.md#a-stage-that-was-run-again) |
 | What runs now, and runs on their way | the same by-id call as the runs waiting for an approval | the ids of `Running` and the runs last seen on their way (`DeploymentOverlay.IsOnItsWay`) that no list found; at most 1 by-id call for all three |
 | Unfinished runs | `GET {project}/_apis/build/builds?definitions={ids}&statusFilter=notStarted,inProgress&queryOrder=queueTimeDescending&$top=50` | every target's pipelines, without a tag filter, merged with the lists by id; a refusal leaves the tagged lists and reads the ones found before by id (see [quirks](quirks.md)) |
 | A run sent from here | `GET {project}/_apis/build/builds/{id}` | only while no list holds it (`StartedRuns.Sent`), one each; 404 drops it |
@@ -115,8 +116,8 @@ approvals: a124 timed out, a125 and a123 rejected), then 14 (the 5 lists, the un
 the 6 runs not completed). A run sent from here costs one more per refresh while no list holds it. In
 general: one list per run tag and per untagged pipeline, the pending approvals and 0 or 1 call for the runs they wait
 in, then one timeline per counting run not kept (and one per approval that stopped a target stage of it), then 0 or 1
-for the sources. The report's budget for a realistic team is about 75
-the first time (the timelines dominate) and 7 to 9 a refresh, now 8 to 11; `runs` per target is the knob. With
+for the sources. A realistic team takes about 75
+the first time (mostly timelines) and 8 to 11 a refresh; `runs` per target is the knob. With
 the approvals' list running, what both read is [read once](deploy-approvals.md#what-is-read-and-when).
 
 Rules (`DeploymentRules`), each a pure function tested in `DeploymentRulesTests`:
@@ -144,8 +145,8 @@ Rules (`DeploymentRules`), each a pure function tested in `DeploymentRulesTests`
   label and version (`DeploymentRules.SourceRunOf`; `Deployment.RedeployOf`).
 - **Newer** (`IsNewer`): a higher version; with equal versions, or when either has none, the run queued later (the higher
   id on equal times).
-- **Per target** (`StateOf`, a `TargetDeployments`): current is the newest successful deployment by time (a rollback, a
-  rerun finishing last, counts); incoming the running, queued and waiting deployments no successful one is newer than,
+- **Per target** (`StateOf`, a `TargetDeployments`): `Now` (a `RunsNow`) is the newest successful deployment by time (a rollback, a
+  rerun finishing last, counts), or why it is not known; incoming the running, queued and waiting deployments no successful one is newer than,
   newest queued first; failed the newest finished deployment when it failed or was cancelled; the history the successful
   ones, newest first, one per run; superseded the in-flight deployments a newer success supersedes (left out of
   incoming), and each waiting one that a newer in-flight one supersedes (`SupersededBy`, still incoming: approving it
@@ -191,8 +192,7 @@ shows the newer forms without changing what the older fixtures answer: the docs 
 part's own default there too) and the Docs mode has its own parts (one, "API reference"). Their manifest lines are one block at the end of the manifest; they name more
 parameters than the approvals' newer-run entries, which they never match. For the Deployments page's links beside, there is each
 deploy run by id (`buildIds={id}`, answered by the list file that holds it: the tab keeps the run with its id) and
-approval a131 by id. `LoadDeploymentsTests` checks every target
-against them, what a refresh keeps, the version rule and the failures.
+approval a131 by id.
 
 What must change together: what a cached run or stage holds or means (`DeployRunSnapshot`, `DeployStageSnapshot`,
 `DeploymentRules.Stages`): bump `DeploymentList.CurrentVersion` and say what the new number means; a rule:
@@ -602,7 +602,7 @@ What it shows:
 - **The head and calendar** (`ReleaseHead`, `ReleaseCalendar`, `ReleaseCalendarPanel`): scrolls with the list, reads
   nothing, folds (`releases.headFolded`; folded by default above `ReleaseHeadViewModel.UnfoldedEnvironments`
   environments). Phases are in `Phase.*`. **Nothing is claimed that is not known** (`EnvironmentHistory` and its tests,
-  `DeploymentList.ReachedSince`): a stage run again keeps only its latest time, so what ran between is left empty.
+  `DeploymentList.ReachedSince`): a stage run again keeps only its latest time, so what ran between is left empty (the same `RerunRules`).
   A version is "in test" only when an environment that is not production has it (`ReleaseHead`).
 - **One group per shown sprint** (`ReleaseSprints.Shown`, under Release rules), headed on one line: sprint and line
   (`v2.9 expected` for a derived one), phase, days left and the environments. Its dates line

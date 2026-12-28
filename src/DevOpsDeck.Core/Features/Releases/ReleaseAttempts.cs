@@ -52,7 +52,7 @@ public static class ReleaseAttempts
             .Where(t => counted.Contains(t.Key))
             .SelectMany(t => t.Deployments
                 .Where(d => d.Version is not null && StateOf(d.State) is not null)
-                .Select(d => new VersionDeployment(t.Target, d.Version!.Value, d.MayGoTo is null ? StateOf(d.State)!.Value : DeployAttemptState.MayCome, d) { Whole = WholeOf(d, t.Deployments) }))];
+                .Select(d => new VersionDeployment(t.Target, d.Version!.Value, d.MayGoTo is null ? StateOf(d.State)!.Value : DeployAttemptState.MayCome, d) { Whole = WholeOf(d, t.History) }))];
     }
 
     /// <summary>
@@ -128,11 +128,10 @@ public static class ReleaseAttempts
     /// them. Null when the target has only those parts of it, or it did not succeed.
     /// </summary>
     /// <param name="success">A deployment to the target.</param>
-    /// <param name="all">Every deployment to the target, newest first.</param>
+    /// <param name="all">The successful deployments to the target, newest first (<see cref="TargetDeployments.History"/>).</param>
     public static Deployment? WholeOf(Deployment success, IReadOnlyList<Deployment> all) =>
         success.State != DeployStageState.Succeeded ? null
         : all.SkipWhile(d => !ReferenceEquals(d, success))
-            .Where(d => d.State == DeployStageState.Succeeded)
             .TakeWhile(d => d.Version == success.Version)
             .FirstOrDefault(d => d.PartsNote is null);
 
@@ -160,7 +159,7 @@ public static class ReleaseAttempts
     /// <summary>
     /// The version each environment runs now, by its targets' newest successful deployment (<see cref="TargetDeployments.Current"/>):
     /// only where every counted target of it runs the whole of the same one. Not in it: an environment that runs something
-    /// else or has only some parts of it, or where it is not known (no success read, runs missed since, or a run whose stages could
+    /// else or has only some parts of it, or where it is not known (no success read, runs missed or a stage run again since, or a run whose stages could
     /// not be read: whatever its number, it may have deployed last, as <see cref="DeployGuards"/> has it).
     /// </summary>
     public static IReadOnlyDictionary<string, VersionNumber> RunningNow(IEnumerable<TargetDeployments> targets, ConnectionProfile profile)
@@ -170,7 +169,7 @@ public static class ReleaseAttempts
         var running = new Dictionary<string, VersionNumber>(StringComparer.OrdinalIgnoreCase);
         foreach (var environment in targets.Where(t => counted.Contains(t.Key)).GroupBy(t => t.Target.Environment, StringComparer.OrdinalIgnoreCase))
         {
-            if (environment.Select(t => t.UnknownRuns.Count == 0 && t.Current is { } current ? WholeOf(current, t.Deployments)?.Version : null).Distinct().ToList() is [{ } version])
+            if (environment.Select(t => t.UnknownRuns.Count == 0 && t.Current is { } current ? WholeOf(current, t.History)?.Version : null).Distinct().ToList() is [{ } version])
             {
                 running[environment.Key] = version;
             }

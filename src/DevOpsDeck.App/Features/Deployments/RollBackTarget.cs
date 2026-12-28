@@ -184,7 +184,7 @@ public sealed class RollBackForm : DeploymentForm
             var sharing = Target.SharesStageWith
                 .Select(key => Connection.Profile.Targets.FirstOrDefault(t => t.Key == key)?.Environment)
                 .OfType<string>();
-            StartedRuns.For(Connection).AddRetry(held, Target.Target.Stage, run.Attempt, [Target.Target.Environment, .. sharing]);
+            StartedRuns.For(Connection).AddRetry(held, Target.Target.Stage, run.LatestAttempt, [Target.Target.Environment, .. sharing]);
             DeploymentLists.Peek(Connection)?.ShowStarted();
         }
 
