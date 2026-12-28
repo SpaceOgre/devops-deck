@@ -71,6 +71,21 @@ public sealed class WriteSwitchTests
         }
     }
 
+    /// <summary>Also when the person goes to a project that they add.</summary>
+    [Test]
+    public async Task One_that_is_let_go_by_adding_a_project_is_told()
+    {
+        var until = new TaskCompletionSource();
+        var wire = new Wire { Until = until.Task };
+        using var both = await TwoProjects.OpenAsync(wire, Clock());
+        var sending = await BeginAsync(both, "comment");
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        await both.App.SaveAsync(both.Phone.Invented.Connection with { Project = "Platform", ProjectId = Guid.NewGuid() }, Fixtures.InventedAzureDevOps.Token);
+        await sending;
+        await Assert.That(both.App.TakeWords()).IsEqualTo("Sample Project: The comment on 4101 may have been sent. Look in the discussion before you send it again.");
+        await Assert.That((both.App.TakeWords(), both.App.Settings.LetGo.Count)).IsEqualTo((null, 0));
+    }
+
     /// <summary>One that ends in time is told as always, and then the person can go.</summary>
     [Test]
     public async Task One_that_ends_holds_nobody()
@@ -88,6 +103,57 @@ public sealed class WriteSwitchTests
         // Not read before the person went: with the name of its project.
         await Assert.That(both.App.TakeWords()).IsEqualTo("Sample Project: Commented on 4101.");
         await Assert.That(both.App.Settings.LetGo).IsEmpty();
+    }
+
+    /// <summary>The minute and a half are of one write: the next one that says the same begins its own, whichever way the person goes.</summary>
+    [Test]
+    [MatrixDataSource]
+    public async Task A_new_write_is_waited_for_anew(
+        [Matrix("comment", "edit", "state", "approval", "vote", "auto-complete", "publish")] string kind, [Matrix("switch", "link", "add", "remove")] string way)
+    {
+        // The first is not taken, so that the same can be sent once more.
+        var until = new TaskCompletionSource();
+        var wire = new Wire { Until = until.Task, Answer = _ => Wire.Answered(404) };
+        var time = Clock();
+        using var both = await TwoProjects.OpenAsync(wire, time);
+        var first = await BeginAsync(both, kind);
+        var said = both.Session.OnItsWay!.Now;
+        await Assert.That(await both.App.Projects.SwitchAsync(TwoProjects.Twin)).IsFalse();
+        until.SetResult();
+        await first;
+        time.Advance(TimeSpan.FromSeconds(100));
+
+        var again = new TaskCompletionSource();
+        wire.Until = again.Task;
+        both.App.Navigation.Go(Place.MyWork);
+        var second = await BeginAsync(both, kind);
+        await Assert.That(both.Session.OnItsWay?.Now).IsEqualTo(said);
+        switch (way)
+        {
+            case "switch":
+                await Assert.That(await both.App.Projects.SwitchAsync(TwoProjects.Twin)).IsFalse();
+                break;
+            case "link":
+                both.App.Links.Receive(LinkTo(TwoProjects.Twins), isShared: false);
+                await Assert.That(both.App.Links.TakeWords()).IsEqualTo($"{said} The link opens when that is done.");
+                break;
+            case "add":
+                both.App.Projects.Add();
+                var flow = both.App.Connecting!;
+                await ProjectSettingsTests.CheckedAsync(flow);
+                await flow.ChooseAsync(flow.Offered.Single(p => p.Name == "Platform"));
+                flow.ChooseTeam(new Choice(Guid.NewGuid(), "Platform Team"));
+                await flow.FinishAsync();
+                await Assert.That(flow.Trouble?.Text).IsEqualTo($"{said} You can go to another project when that is done.");
+                break;
+            case "remove":
+                await Assert.That(await both.App.Projects.RemoveAsync(TwoProjects.Sample)).IsFalse();
+                break;
+        }
+
+        await Assert.That((both.Session.Saved.ProjectId, both.Session.OnItsWay?.Now, both.App.Settings.LetGo.Count)).IsEqualTo((TwoProjects.Sample, said, 0));
+        again.SetResult();
+        await second;
     }
 
     /// <summary>A begun text waits in its project, and the same number of the other one has none.</summary>
@@ -273,6 +339,7 @@ public sealed class WriteSwitchTests
                 await session.WorkItem(Item).OpenAsync();
                 return session.States.TapAsync(session.States.ChoicesOf(session.WorkItem(Item)).Single(c => c.State.Name == "Active").Move!);
             case "approval":
+                app.Profiles.ChoosingFor = TwoProjects.Sample;
                 app.Profiles.Choose("team.json", _profile);
                 app.Navigation.Push(new ApprovalScreen(_approval));
                 await session.Approval(_approval).OpenAsync();

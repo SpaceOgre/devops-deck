@@ -444,15 +444,26 @@ public sealed partial class PhoneApp : IDisposable
         RaiseChanged();
     }
 
-    /// <summary>Changes what no screen shows.</summary>
+    /// <summary>Changes what no screen shows. When the phone cannot keep it, nothing is changed.</summary>
     internal void SetQuietly(Func<PhoneSettings, PhoneSettings> change)
     {
-        Settings = change(Settings);
+        var settings = change(Settings);
 
         // The file that could not be read may still say more than is known here: only a new connection replaces it.
         if (_state != SettingsState.Unreadable)
         {
-            Write(Settings);
+            Write(settings);
+        }
+
+        Settings = settings;
+    }
+
+    /// <summary>The same for what has happened, whether the phone can keep it or not: then it holds until the app is stopped.</summary>
+    internal void SetAnyway(Func<PhoneSettings, PhoneSettings> change)
+    {
+        if (!Try(() => SetQuietly(change)))
+        {
+            Settings = change(Settings);
         }
     }
 
@@ -500,10 +511,7 @@ public sealed partial class PhoneApp : IDisposable
 
         var isOtherOrganisation = before is not null && KeyOf(before.Organisation) != KeyOf(connection.Organisation);
         var isSamePerson = before is not null && !isOtherOrganisation && before.UserId == connection.UserId;
-        if (isSamePerson && Session is { } left && left.Saved.ProjectId != connection.ProjectId)
-        {
-            Projects.Leave(left);
-        }
+        var left = isSamePerson && Session is { } session && session.Saved.ProjectId != connection.ProjectId ? session : null;
 
         // Another person, or another team: other lists.
         if (wasUnknown || before is not null && !isSamePerson)
@@ -515,11 +523,11 @@ public sealed partial class PhoneApp : IDisposable
             Lists.Delete(connection.ProjectId);
         }
 
-        // What was open is of the one before.
-        if (wasUnknown || before is not null && before with { UserName = null } != connection with { UserName = null })
+        // It was on this phone before, and could not be deleted then.
+        if (known is null && !wasUnknown)
         {
-            ForgetImage();
-            Navigation.Go(Place.MyWork);
+            _ = Try(() => Lists.Delete(connection.ProjectId));
+            _ = Profiles.Forget(connection.ProjectId);
         }
 
         if (isOtherOrganisation)
@@ -535,11 +543,23 @@ public sealed partial class PhoneApp : IDisposable
         {
             Projects = WithIt(isOtherOrganisation ? [] : Settings.Projects, connection, isSamePerson, isSameToken),
             ShownProject = connection.ProjectId,
-            LetGo = isSamePerson ? Settings.LetGo : [],
+            LetGo = !isSamePerson ? [] : left is null ? Settings.LetGo : PhoneProjects.Leaving(Settings, left).LetGo,
             LeftUnheard = false,
         };
         Write(settings);
         Settings = settings;
+        if (left is not null)
+        {
+            Projects.Left(left);
+        }
+
+        // What was open is of the one before.
+        if (wasUnknown || before is not null && before with { UserName = null } != connection with { UserName = null })
+        {
+            ForgetImage();
+            Navigation.Go(Place.MyWork);
+        }
+
         FollowProjects();
         await OpenAsync(connection, token);
     }
@@ -671,11 +691,10 @@ public sealed partial class PhoneApp : IDisposable
         }
     }
 
-    /// <summary>Shows a session that is ready in place of another one: the same place of it, and nothing of what was open.</summary>
+    /// <summary>Shows a session that is ready, and that the settings name already, in place of another one: the same place of it, and nothing of what was open.</summary>
     internal void Show(PhoneSession session, PhoneSession before)
     {
         Checking.Leave();
-        SetQuietly(s => s with { ShownProject = session.Saved.ProjectId });
         Session = session;
         ForgetImage();
         Navigation.Go(Navigation.Place);
@@ -921,6 +940,14 @@ public sealed partial class PhoneApp : IDisposable
         }
 
         Profiles.Follow();
+
+        // Android stopped the app while it removed a project. Only when the settings say which there are; what was written stays.
+        if (_state == SettingsState.Read && Settings.Projects.Count > 0)
+        {
+            HashSet<Guid> projects = [.. Settings.Projects.Select(p => p.Connection.ProjectId)];
+            _ = Try(() => Lists.KeepOnly(projects));
+            _ = Try(() => Profiles.KeepOnly(projects));
+        }
     }
 
     /// <summary>A project has another team profile, or none.</summary>
@@ -958,6 +985,7 @@ public sealed partial class PhoneApp : IDisposable
     // A link that waits first: the screen under it is not made, so nothing is read for it.
     internal void RaiseChanged()
     {
+        Projects.ForgetEnded();
         Profiles.Take();
         TakeImages(Session);
         Links.Open();

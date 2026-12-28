@@ -108,10 +108,10 @@ public sealed record TeamProfile
             ? projects.FirstOrDefault(p => string.Equals(p.Project, project, StringComparison.OrdinalIgnoreCase) && OtherOrganisation(profile, p) is null)
             : null;
 
-    /// <summary>A profile names a project of the phone's organisation that the phone does not have: it can wait for it.</summary>
-    internal static bool NamesAbsent(string text, string fileName, IReadOnlyList<PhoneConnection> projects) =>
+    /// <summary>A profile that names a project of the phone's organisation that the phone does not have can wait for it; else null.</summary>
+    internal static WaitingProfile? WaitingIn(string text, string fileName, IReadOnlyList<PhoneConnection> projects) =>
         TryRead(text, fileName, out var profile, out _) && profile.Project is { Length: > 0 } project
-            && projects.All(p => OtherOrganisation(profile, p) is null && !string.Equals(p.Project, project, StringComparison.OrdinalIgnoreCase));
+            && projects.All(p => OtherOrganisation(profile, p) is null && !string.Equals(p.Project, project, StringComparison.OrdinalIgnoreCase)) ? new(NameOf(profile, fileName), project) : null;
 
     /// <summary>A file as the desktop reads it: by its byte order mark, else UTF-8.</summary>
     internal static string TextOf(byte[] content)

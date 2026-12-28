@@ -30,8 +30,8 @@ public sealed class PhoneProjects
     // When the app last wrote something to a project: a list of before is old, however new it is.
     private readonly Dictionary<Guid, DateTimeOffset> _wrote = [];
 
-    // The write that the person waits for before they can go, and since when.
-    private (PhoneSession Session, string Now, long Since)? _waited;
+    // The write that the person waits for before they can go, and since when: that one, not the next that says the same.
+    private (PhoneSession Session, object Write, long Since)? _waited;
 
     internal PhoneProjects(PhoneApp app) => _app = app;
 
@@ -108,7 +108,14 @@ public sealed class PhoneProjects
             return Stay(begun is null ? null : WaitWords(begun));
         }
 
-        Leave(before);
+        // First, and all of it at once: when the phone cannot keep it nothing has changed.
+        if (!PhoneApp.Try(() => _app.SetQuietly(s => Leaving(s, before) with { ShownProject = project })))
+        {
+            session.Dispose();
+            return Stay("The phone could not keep which project is shown, so it stays. Its storage may be full.");
+        }
+
+        Left(before);
         session.ComeFrom(before, _app.Environment.Time.GetUtcNow() - JustRead, _wrote.TryGetValue(project, out var wrote) ? wrote : null);
         _app.Show(session, before);
         return true;
@@ -170,11 +177,17 @@ public sealed class PhoneProjects
         var hidden = _app.Settings.Find(project) is { Connection: var gone } && KeyOf(gone) is { } key
             ? new PipelineRunSettings(Hidden: _app.Settings.HiddenPipelines).WithHidden(key, []).Hidden
             : _app.Settings.HiddenPipelines;
-        _app.Set(s => s with
+        if (!PhoneApp.Try(() => _app.Set(s => s with
         {
             Projects = [.. s.Projects.Where(p => p.Connection.ProjectId != project)],
             HiddenPipelines = hidden,
-        });
+            LetGo = [.. s.LetGo.Where(l => l.ProjectId != project)],
+        })))
+        {
+            return Stay("The phone could not remove the project. Its storage may be full. Try again.");
+        }
+
+        // What is not deleted now is at the next start (PhoneApp.FollowProjects).
         _ = PhoneApp.Try(() => _app.Lists.Delete(project));
         _ = _app.Profiles.Forget(project);
         _wrote.Remove(project);
@@ -193,14 +206,14 @@ public sealed class PhoneProjects
     /// </summary>
     internal string? WaitsFor(PhoneSession session)
     {
-        if (session.OnItsWay is not { Now: var write })
+        if (session.OnItsWay is not { Write: var write, Now: var words })
         {
             _waited = null;
             return null;
         }
 
         var time = _app.Environment.Time;
-        if (_waited is not var (waited, now, since) || waited != session || now != write)
+        if (_waited is not var (waited, sent, since) || waited != session || sent != write)
         {
             _waited = (session, write, time.GetTimestamp());
             _ = GoOnAsync(_waited.Value);
@@ -210,23 +223,35 @@ public sealed class PhoneProjects
             return null;
         }
 
-        return write;
+        return words;
+    }
+
+    /// <summary>The one that was waited for has ended: the next one is waited for from its own beginning.</summary>
+    internal void ForgetEnded()
+    {
+        if (_waited is var (session, write, _) && session.OnItsWay?.Write != write)
+        {
+            _waited = null;
+        }
     }
 
     internal static string WaitWords(string write) => $"{write} You can go to another project when that is done.";
 
     /// <summary>
-    /// The person leaves this session's project. What is still on its way in it is noted, to be said once, also after a restart; what was to
-    /// be said of it is said with its name.
+    /// The settings when the person leaves this session's project: what is still on its way in it is noted, to be said once, also after a
+    /// restart. Written together with where they go, and then comes <see cref="Left"/>.
     /// </summary>
-    internal void Leave(PhoneSession session)
+    internal static PhoneSettings Leaving(PhoneSettings settings, PhoneSession session) => session.OnItsWay is not { IfLeft: var words } ? settings
+        : settings with { LetGo = [.. settings.LetGo, new LetGoWrite(session.Saved.ProjectId, $"{session.Saved.Project}: {words}")] };
+
+    /// <summary>This session's project was left: what was to be said of it is said with its name.</summary>
+    internal void Left(PhoneSession session)
     {
         _waited = null;
         _app.NameWords(session.Saved.Project);
-        if (session.OnItsWay is { } write)
+        if (session.OnItsWay is not null)
         {
             Wrote(session.Saved.ProjectId);
-            _app.SetQuietly(s => s with { LetGo = [.. s.LetGo, new LetGoWrite(session.Saved.ProjectId, $"{session.Saved.Project}: {write.IfLeft}")] });
         }
     }
 
@@ -238,7 +263,7 @@ public sealed class PhoneProjects
             return null;
         }
 
-        _app.SetQuietly(s => s with { LetGo = [.. s.LetGo.Skip(1)] });
+        _app.SetAnyway(s => s with { LetGo = [.. s.LetGo.Skip(1)] });
         _app.Unsure.SaidIn(first.ProjectId);
         _ = Task.Run(_app.Unsure.Flush);
         return first.Words;
@@ -256,7 +281,7 @@ public sealed class PhoneProjects
             return;
         }
 
-        _app.SetQuietly(s => s with { LetGo = [.. s.LetGo.Where(l => l.ProjectId != project)] });
+        _app.SetAnyway(s => s with { LetGo = [.. s.LetGo.Where(l => l.ProjectId != project)] });
         _app.Say($"{session.Saved.Project}: {words}");
         _app.RaiseChanged();
     }
@@ -278,7 +303,7 @@ public sealed class PhoneProjects
     }
 
     // A link that waits for the same is looked at again then.
-    private async Task GoOnAsync((PhoneSession Session, string Now, long Since) waited)
+    private async Task GoOnAsync((PhoneSession Session, object Write, long Since) waited)
     {
         await Task.Delay(_app.WaitsAtMost, _app.Environment.Time);
         if (_waited == waited)

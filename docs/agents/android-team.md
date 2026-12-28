@@ -14,7 +14,7 @@ A file exported on the computer (Settings › Team profile there), chosen on the
   organisation, project or team is refused (one for [another of the phone's projects](android-projects.md#adding-changing-and-removing) is offered to that), and so is a file with the phone's token in it. A refused file changes nothing.
 - **A file chosen while the app is locked** waits until it is open: the picker is another app, so the app may ask when it
   is back.
-- **Kept** in the app's private files as `team-profile.json`, with the file's name and the date. It holds no secret, so it is not encrypted.
+- **Kept** in the app's private files, one for each project by its id (`profiles/`), with the file's name and the date. It holds no secret, so it is not encrypted.
   "Remove the profile", Disconnect, and a start without a connection delete it.
 - After "Change" to another team it is kept and not used, and Settings says why.
 - **What was stored before the profile was chosen** was read for another one, and is not shown (`TeamPages.ShowStoredAsync`).

@@ -27,6 +27,7 @@ public sealed class MainActivity : AvaloniaMainActivity
 {
     private const string ScreensKey = "screens";
     private const string AddressKey = "address";
+    private const string ProfileKey = "profileFor";
 
     // Android makes the activity anew by itself, for another font size: nobody opened the app.
     private static bool _isMadeAnew;
@@ -60,6 +61,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         {
             Host.App.RestoreScreens(savedInstanceState.GetString(ScreensKey));
             Host.App.AddressToGoOnWith = savedInstanceState.GetString(AddressKey);
+            Host.App.Profiles.ChoosingFor = Guid.TryParse(savedInstanceState.GetString(ProfileKey), out var project) ? project : null;
         }
 
         if (Host.WasStarted && !_isMadeAnew)
@@ -125,6 +127,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         base.OnSaveInstanceState(outState);
         outState.PutString(ScreensKey, Host.App.SaveScreens());
         outState.PutString(AddressKey, Host.App.AddressToGoOnWith);
+        outState.PutString(ProfileKey, Host.App.Profiles.ChoosingFor?.ToString());
     }
 
     protected override void OnNewIntent(Intent? intent)
@@ -259,7 +262,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     /// <summary>Android's own list of files, for a team profile: it gives the app that one file to read, and needs no permission.</summary>
     internal void ChooseProfile(Guid project)
     {
-        Host.App.Profiles.BeginChoosing(project);
+        Host.App.Profiles.ChoosingFor = project;
         var choose = new Intent(Intent.ActionOpenDocument);
         choose.AddCategory(Intent.CategoryOpenable);
 

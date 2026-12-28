@@ -130,10 +130,13 @@ public sealed partial class CommentPage
     /// <summary>It is on its way.</summary>
     public bool IsSending { get; private set; }
 
+    // Another one for each time it is sent.
+    private object _write = new();
+
     /// <summary>What to say of it while it is on its way; else null.</summary>
     internal OnItsWay? OnItsWay => !IsSending ? null
-        : Edit is { Words.Change: var change } ? new($"{change} is being saved.", $"It is not known whether y{change[1..]} was saved. The text is kept.")
-        : new($"The comment on {Name} is being sent.", $"The comment on {Name} may have been sent. Look in the discussion before you send it again.");
+        : Edit is { Words.Change: var change } ? new(_write, $"{change} is being saved.", $"It is not known whether y{change[1..]} was saved. The text is kept.")
+        : new(_write, $"The comment on {Name} is being sent.", $"The comment on {Name} may have been sent. Look in the discussion before you send it again.");
 
     /// <summary>Why it was not sent the last time; null when it was not tried since the text was changed.</summary>
     public SendResult? NotSent { get; private set; }
@@ -343,7 +346,7 @@ public sealed partial class CommentPage
 
         // Now, while it is known: the pull request may be read again meanwhile.
         var repository = _pullRequest?.Shown?.RepositoryId;
-        (IsSending, NotSent, WasImageRefused) = (true, null, false);
+        (IsSending, _write, NotSent, WasImageRefused) = (true, new object(), null, false);
         RaiseChanged();
 
         SendResult result;

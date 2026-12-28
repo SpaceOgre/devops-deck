@@ -6,6 +6,7 @@ using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Storage;
+using DevOpsDeck.Phone.Team;
 using DevOpsDeck.Phone.Writing;
 using DevOpsDeck.PhoneUi.Controls;
 #if FIXTURES
@@ -65,6 +66,7 @@ internal sealed class SettingsView : ScreenView
         [
             Part("projects heading", [], () => Ui.Section("Projects")),
             .. _app.Projects.All.Select(p => Part($"project {p.Id}", [p], () => Project(p))),
+            .. _app.Profiles.Waiting is { } waiting ? [Part("waiting profile", [waiting], () => Waiting(waiting))] : Array.Empty<Control>(),
             Part("add", [_app.Projects.CanAdd], () => ProjectSign.Add(_app)),
             Part("token heading", [], () => Ui.Section(_session.OrganisationName)),
             Part("check", [token], () => Ui.Setting("The token", token, Ui.Text("Check", colour: "Text.Accent"), $"The token, {token}. Check it", () => _ = _app.CheckTokenAsync())),
@@ -121,6 +123,13 @@ internal sealed class SettingsView : ScreenView
     private Control Project(ProjectRow project) => ProjectSign.Row(
         project, [project.Team, project.Profile], Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"),
         $"{project.Name}, {project.Team}, {project.Profile}{(project.IsShown ? ", shown" : null)}", () => _shell.Navigation.Push(new ProjectScreen(project.Id)));
+
+    // Of a version with one project, which showed it as not used.
+    private Control Waiting(WaitingProfile profile)
+    {
+        var under = $"a team profile for {profile.Project}, which is not on this phone. It is used when you add that project";
+        return Ui.Setting(profile.Name, under, Ui.Text("Remove", colour: "Text.Accent"), $"{profile.Name}, {under}. Remove the profile", _app.Profiles.RemoveWaiting);
+    }
 
     private Control ThemeRow(ThemeChoice chosen) => Ui.Setting(
         "Theme", null, Ui.Picker("Theme", _themes, _themes.First(t => t.Theme == chosen), t => t.Name, t => _app.Set(s => s with { Theme = t.Theme })), "Theme", null);

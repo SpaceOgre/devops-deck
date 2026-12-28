@@ -57,6 +57,18 @@ public sealed class ProjectLists
         _stores.Remove(project);
     }
 
+    /// <summary>Removes the lists of every project but these.</summary>
+    internal void KeepOnly(IReadOnlySet<Guid> projects)
+    {
+        foreach (var folder in Directory.Exists(_folder) ? Directory.GetDirectories(_folder) : [])
+        {
+            if (Guid.TryParseExact(Path.GetFileName(folder), "N", out var project) && !projects.Contains(project))
+            {
+                Delete(project);
+            }
+        }
+    }
+
     public void DeleteAll()
     {
         foreach (var store in _stores.Values)

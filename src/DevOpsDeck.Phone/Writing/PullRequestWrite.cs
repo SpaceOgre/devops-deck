@@ -84,7 +84,7 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
     string? IPullRequestWrite.LeftWords => _permission is { WasUsed: true } ? NotHeardWords : _confirmed is not null && Asking is null ? NotSentWords : null;
 
     OnItsWay? IPullRequestWrite.OnItsWay => _confirmed is not { PullRequest.Id: var id, Change: var change } || Asking is not null ? null
-        : new($"{SendingWords(change, id)}.", _permission is { WasUsed: true } ? $"{MayBeWords(change, id)}: the app did not hear from Azure DevOps." : NotSentWordsOf(change, id));
+        : new(_confirmed, $"{SendingWords(change, id)}.", _permission is { WasUsed: true } ? $"{MayBeWords(change, id)}: the app did not hear from Azure DevOps." : NotSentWordsOf(change, id));
 
     /// <inheritdoc/>
     public bool IsOnItsWay(int id) => _preparing == id || _confirmed?.PullRequest.Id == id;

@@ -87,6 +87,7 @@ public sealed class ProjectSettingsTests
     public async Task Another_organisation_replaces_them_all()
     {
         using var both = await TwoProjects.OpenAsync();
+        both.App.Profiles.ChoosingFor = TwoProjects.Sample;
         both.App.Profiles.Choose("good.json", Bytes(_good));
         await both.App.SaveAsync(both.App.Settings.Connection! with { Organisation = "https://dev.azure.com/adatum-sample/" }, InventedAzureDevOps.Token);
         await Assert.That(both.App.Settings.Projects.Count).IsEqualTo(1);
@@ -102,6 +103,7 @@ public sealed class ProjectSettingsTests
     public async Task Removing_takes_what_is_the_projects_and_leaves_what_was_written(bool isShown)
     {
         using var both = await TwoProjects.OpenAsync();
+        both.App.Profiles.ChoosingFor = TwoProjects.Sample;
         both.App.Profiles.Choose("good.json", Bytes(_good));
         await both.Session.RefreshAsync(Place.PullRequests, pulled: false);
         var page = both.Session.Comment(_onItem);
@@ -139,10 +141,11 @@ public sealed class ProjectSettingsTests
     public async Task Each_project_has_a_profile_of_its_own()
     {
         using var both = await TwoProjects.OpenAsync();
+        both.App.Profiles.ChoosingFor = TwoProjects.Sample;
         both.App.Profiles.Choose("first.json", Bytes(_good));
         await both.ToAsync(TwoProjects.Twin);
         await Assert.That((both.Session.Team, both.App.Profiles.Of(TwoProjects.Twin))).IsEqualTo((null, null));
-        both.App.Profiles.BeginChoosing(TwoProjects.Twin);
+        both.App.Profiles.ChoosingFor = TwoProjects.Twin;
         both.App.Profiles.Choose("second.json", Bytes(OfTwin("The twin's team")));
         await Assert.That(both.Session.Team).IsNotNull();
         await both.Phone.Again().StartAsync();
@@ -158,9 +161,9 @@ public sealed class ProjectSettingsTests
     public async Task A_file_of_the_other_project_is_asked_about(bool uses)
     {
         using var both = await TwoProjects.OpenAsync();
-        both.App.Profiles.BeginChoosing(TwoProjects.Sample);
+        both.App.Profiles.ChoosingFor = TwoProjects.Sample;
         both.App.Profiles.Choose("first.json", Bytes(_good));
-        both.App.Profiles.BeginChoosing(TwoProjects.Sample);
+        both.App.Profiles.ChoosingFor = TwoProjects.Sample;
         both.App.Profiles.Choose("second.json", Bytes(OfTwin("The twin's team")));
         await Assert.That(both.App.Navigation.Top).IsEqualTo(new ProfileForSheet(TwoProjects.Twin));
         await Assert.That((both.App.Profiles.Of(TwoProjects.Sample)!.Name, both.App.Profiles.Of(TwoProjects.Twin))).IsEqualTo(("Fabrikam sample team", null));
@@ -292,7 +295,7 @@ public sealed class ProjectSettingsTests
         await Assert.That(taken.Distinct().Count()).IsEqualTo(4);
     }
 
-    private static async Task CheckedAsync(ConnectFlow flow)
+    internal static async Task CheckedAsync(ConnectFlow flow)
     {
         var done = new TaskCompletionSource();
         void Look()
