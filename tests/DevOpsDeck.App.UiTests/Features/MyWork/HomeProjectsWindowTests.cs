@@ -1,8 +1,12 @@
+using System.Net;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.MyWork;
+using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Settings;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Controls;
@@ -23,6 +27,9 @@ public class HomeProjectsWindowTests
             var found = new List<string>();
             using var two = new TwoProjects();
             using var test = two.Services();
+
+            // One list of the second project fails, so that the page has a note line too.
+            two.SecondCapture.Status = (_, uri) => uri.Contains("/_apis/pipelines/approvals", StringComparison.Ordinal) ? HttpStatusCode.BadGateway : null;
             var (shell, window) = ShellWindow.Create(test);
             shell.Start(MainWindowViewModel.HomePage);
             window.Show();
@@ -32,11 +39,6 @@ public class HomeProjectsWindowTests
                 await Layouts.SettleAsync(window);
                 var home = (MyWorkViewModel)shell.CurrentPage!;
                 var view = window.GetVisualDescendants().OfType<MyWorkView>().Single();
-                if (view.GetVisualDescendants().OfType<ProjectChip>().Count(c => c.IsEffectivelyVisible) < 2)
-                {
-                    found.Add("no chips with all projects");
-                }
-
                 void Choose(Key key, RawInputModifiers modifiers, int selected)
                 {
                     Keys.Press(window, key, modifiers);
@@ -46,6 +48,50 @@ public class HomeProjectsWindowTests
                         found.Add($"{modifiers}+{key}: choice {now}, not {selected}; the keyboard is on {Keys.Describe(window.FocusManager?.GetFocusedElement())}");
                     }
                 }
+
+                // Chips with all projects, on every kind of row and line; none with one chosen, and there again with all.
+                string[] every = ["approval", "note", "pull request", "run", "sprint", "work item"];
+                async Task Chips(Key key, int selected, string when, params string[] expected)
+                {
+                    Choose(key, RawInputModifiers.Alt, selected);
+                    await Layouts.SettleAsync(window);
+                    var shown = view.GetVisualDescendants().OfType<ProjectChip>().Where(c => c.IsEffectivelyVisible).Select(KindOf).Distinct().Order(StringComparer.Ordinal);
+                    if (!shown.SequenceEqual(expected))
+                    {
+                        found.Add($"{when}: chips on {string.Join(", ", shown)}");
+                    }
+
+                    // Each second line starts where the title does, chip or not, and no row changes its height.
+                    foreach (var chip in view.GetVisualDescendants().OfType<ProjectChip>().Where(c => c.Parent is PriorityRowPanel && ((Control)c.Parent).IsEffectivelyVisible))
+                    {
+                        var line = (PriorityRowPanel)chip.Parent!;
+                        var row = line.GetVisualAncestors().OfType<UserControl>().First();
+                        if (KindOf(chip) == "sprint")
+                        {
+                            continue;
+                        }
+
+                        var start = line.Children.First(c => c.IsVisible && line.WidthOf(c) > 0).Bounds.X;
+                        if (Math.Abs(start) > 0.5 || row.Bounds.Height != 48)
+                        {
+                            found.Add($"{when}: a {KindOf(chip)} row {row.Bounds.Height:0} high, line 2 starts at {start:0}");
+                        }
+                    }
+                }
+
+                List<Control> Rows() => [.. view.GetVisualDescendants().OfType<PullRequestRow>().Where(r => r.IsEffectivelyVisible)];
+
+                await Chips(Key.D1, 1, "all projects", every);
+                var before = Rows();
+                await Chips(Key.D2, 2, "the first project");
+                var kept = Rows().Count(before.Contains);
+                if (kept == 0 || kept != Rows().Count)
+                {
+                    found.Add($"the list was filled again: {kept} of {Rows().Count} rows are the same");
+                }
+
+                await Chips(Key.D3, 3, "the second project");
+                await Chips(Key.D1, 1, "all projects again", every);
 
                 Choose(Key.D3, RawInputModifiers.Alt, 3);
                 Choose(Key.D1, RawInputModifiers.Control | RawInputModifiers.Alt, 3);
@@ -129,6 +175,16 @@ public class HomeProjectsWindowTests
                 }
 
                 found.AddRange(Outside(settings.GetVisualDescendants().OfType<Button>().Concat<Control>(tabs), window, 900).Select(o => $"Settings: {o}"));
+
+                // Another page over all projects keeps its chips.
+                shell.NavigateTo(PullRequestsFeature.PageKey);
+                shell.StartAction("only-project:all");
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                if (!window.GetVisualDescendants().OfType<ProjectChip>().Any(c => c.IsEffectivelyVisible))
+                {
+                    found.Add("Pull requests with all projects has no chips");
+                }
             }
             finally
             {
@@ -140,6 +196,15 @@ public class HomeProjectsWindowTests
 
         await Assert.That(found).IsEmpty();
     }
+
+    private static string KindOf(ProjectChip chip) => chip.GetVisualAncestors().OfType<UserControl>().First() switch
+    {
+        ApprovalProjectRow => "approval",
+        PipelineRunProjectRow => "run",
+        PullRequestRow => "pull request",
+        WorkItemRow => "work item",
+        _ => chip.Parent is DockPanel ? "note" : "sprint",
+    };
 
     private static IEnumerable<string> Outside(IEnumerable<Control> controls, Window window, double right) =>
         controls.Where(c => c.IsEffectivelyVisible && Boxes.Of(c, window).Right > right + 0.5).Select(c => $"{Keys.Describe(c)} ends at {Boxes.Of(c, window).Right:0} of {right:0}");
