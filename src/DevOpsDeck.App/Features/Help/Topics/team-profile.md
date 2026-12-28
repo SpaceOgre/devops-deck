@@ -31,7 +31,7 @@ The profile is shared configuration, not a secret. Your personal access token st
 **Import…** in [Settings › Team profile](place:settings-profile) reads a file:
 
 - For the organisation you are connected to, it is applied here. If you have a profile already, you are asked before it is replaced, and can export it first. With one project, if the project and team differ, they switch to the profile's. When its project is not found or cannot be read, nothing changes, and a message says why.
-- With several projects, a file for another of them than the one shown asks first, and is then applied to the project it names. A file for a project that is not in the app changes nothing: add the project in Settings › Connection first.
+- With several projects, a file for another of them than the one shown asks first, and is then applied to the project it names. Each project keeps its team, also when the file names another, and the message says so. A file for a project that is not in the app changes nothing: add the project in Settings › Connection first.
 - For another organisation, it opens Connect with the organisation, project and team filled in. Only the token is left, and the profile is applied in the last step.
 
 When you connect for the first time, the first step has it too: **Use a profile file…**. While you have changes that are not applied, Import waits: apply or discard them first.

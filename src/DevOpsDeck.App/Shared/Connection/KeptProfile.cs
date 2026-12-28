@@ -106,7 +106,7 @@ public sealed class KeptProfile(
     public string? AllInWords => All switch
     {
         [] => null,
-        [_] when Exists => InWords,
+        [_] when Exists && !HasSeveralProjects => InWords,
         [var only] => $"the team profile of {only.Project}",
         var several => $"the team profiles of {WordText.Join([.. several.Select(p => p.Project)])}",
     };
@@ -180,7 +180,7 @@ public sealed class KeptProfile(
         }
 
         var profile = of is null ? "the profile" : $"the profile of {of}";
-        var path = await askWhere($"Export {profile}", FileName(kept), ImportProfile.FilterName, ImportProfile.Patterns);
+        var path = await askWhere($"Export {profile}", FileName(kept, of), ImportProfile.FilterName, ImportProfile.Patterns);
         if (path is null)
         {
             return false;
@@ -227,11 +227,13 @@ public sealed class KeptProfile(
 
     private static Profile? Read(string text) => ProfileReader.Check(text, "Profile").Profile;
 
-    // The profile's name (or the team's), as name.profile.json.
-    private static string FileName(string text)
+    // The profile's name (or the team's), as name.profile.json. With the project where there are several: two of the same name
+    // would be offered the same file, and the second would take the first one's place.
+    private static string FileName(string text, string? of)
     {
         var reading = Read(text);
         var name = reading?.Name is { Length: > 0 } n ? n : reading?.Team is { Length: > 0 } t ? t : "team";
+        name = of is null ? name : $"{name} {of}";
         var slug = new string([.. name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-')]).Trim('-');
         while (slug.Contains("--", StringComparison.Ordinal))
         {

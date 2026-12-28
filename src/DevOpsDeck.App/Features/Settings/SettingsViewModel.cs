@@ -353,7 +353,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
 
         if (After(name, MergeQueuePageActionPrefix) is { } queue)
         {
-            return !string.IsNullOrWhiteSpace(_services.Connection.Primary?.Profile.MergeQueue?.StatusContext)
+            return _services.Connection.Projects.Any(p => !string.IsNullOrWhiteSpace(p.Profile.MergeQueue?.StatusContext))
                 && OnOff(queue, on => _ = _services.Settings.Update(s => s with { MergeQueue = s.MergeQueueOptions with { ShowPage = on } }));
         }
 

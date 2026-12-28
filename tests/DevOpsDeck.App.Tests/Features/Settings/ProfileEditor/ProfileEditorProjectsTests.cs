@@ -278,17 +278,62 @@ public class ProfileEditorProjectsTests
     }
 
     [Test]
-    public async Task A_file_for_another_team_of_a_project_beside_the_first_leaves_its_team_and_says_so()
+    [Arguments(First, 2, "Sample Project Team")]
+    [Arguments(Second, 3, "Tailspin Team")]
+    public async Task With_several_projects_a_file_for_another_team_leaves_each_ones_team_and_says_so(string project, int shown, string team)
     {
-        using var test = Connected(Profile(First, "One"), null);
+        using var test = Connected(null, null);
+        test.Handler.Json("_apis/projects/0a1b2c3d-0000-4000-8000-000000000101/teams", Teams);
         using var editor = Editor(test);
-        editor.Choose(3);
-        await editor.ImportAsync(await FileAsync(test, Profile(Second, "From the file", team: "Another Team")));
+        editor.Choose(shown);
+        await editor.ImportAsync(await FileAsync(test, Profile(project, "From the file", team: "Another Team")));
 
-        await Assert.That(test.Services.Connection.Projects[1].Team).IsEqualTo("Tailspin Team");
-        await Assert.That(test.Services.Actions.LastResult!.Message).EndsWith("The file is for the team Another Team; Tailspin Portal stays with Tailspin Team.");
-        await Assert.That(editor.JsonText).Contains("\"team\": \"Tailspin Team\"");
+        await Assert.That(test.Services.Connection.Projects[shown - 2].Team).IsEqualTo(team);
+        await Assert.That(test.Services.Connection.Projects[shown - 2].Profile.EnvironmentList.Single().Name).IsEqualTo("From the file");
+        await Assert.That(test.Services.Actions.LastResult!.Message).EndsWith($"The file is for the team Another Team; {project} stays with {team}.");
+        await Assert.That(editor.JsonText).Contains($"\"team\": \"{team}\"");
         await Assert.That(editor.ErrorText).IsNull();
+        await Assert.That(test.Handler.Requests).IsEmpty();
+    }
+
+    [Test]
+    public async Task With_one_project_a_file_for_another_team_changes_to_that_team()
+    {
+        using var test = Connected(null, null, count: 1);
+        test.Handler.Json("_apis/projects/0a1b2c3d-0000-4000-8000-000000000101/teams", Teams);
+        using var editor = Editor(test);
+        await editor.ImportAsync(await FileAsync(test, Profile(First, "From the file", team: "Another Team")));
+
+        await Assert.That(test.Services.Connection.Primary!.Team).IsEqualTo("Another Team");
+        await Assert.That(test.Services.Actions.LastResult!.Message).StartsWith("Applied Sample team. Now Sample Project, Another Team.");
+    }
+
+    [Test]
+    public async Task Exporting_all_before_a_disconnect_gives_each_project_a_file_of_its_own_also_with_one_name()
+    {
+        using var test = Connected(Profile(First, "One"), Profile(Second, "Two"));
+        var folder = test.Dialogs.SaveIn = Directory.CreateDirectory(Path.Combine(test.DataDirectory, "out")).FullName;
+
+        await Assert.That(await test.Services.KeptProfile.ExportAllAsync()).IsTrue();
+
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(folder, "sample-team-sample-project.profile.json"))).IsEqualTo(Profile(First, "One") + "\n");
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(folder, "sample-team-tailspin-portal.profile.json"))).IsEqualTo(Profile(Second, "Two") + "\n");
+    }
+
+    [Test]
+    [Arguments(true, true, "the team profiles of Sample Project and Tailspin Portal")]
+    [Arguments(true, false, "the team profile of Sample Project")]
+    [Arguments(false, true, "the team profile of Tailspin Portal")]
+    [Arguments(false, false, null)]
+    public async Task Disconnect_names_the_profiles_there_are(bool first, bool second, string? named)
+    {
+        using var test = Connected(first ? Profile(First, "One") : null, second ? Profile(Second, "Two") : null);
+        using var settings = new SettingsViewModel(test.Services, new RecordingNavigator());
+
+        await Assert.That(settings.Connection.DisconnectNote).IsEqualTo(named is null
+            ? "Removes the token and all that was read from this computer"
+            : $"Removes the token, {named} and all that was read from this computer");
+        await Assert.That(test.Services.KeptProfile.AllInWords).IsEqualTo(named);
     }
 
     [Test]
@@ -520,6 +565,10 @@ public class ProfileEditorProjectsTests
     }
 
     // --- Helpers ---------------------------------------------------------------------------------------------------
+
+    private const string Teams = """
+        { "count": 1, "value": [ { "id": "0a1b2c3d-0000-4000-8000-000000000399", "name": "Another Team" } ] }
+        """;
 
     private static string Repositories(string name) => $$"""{ "count": 1, "value": [ { "id": "{{Guid.NewGuid()}}", "name": "{{name}}" } ] }""";
 

@@ -184,7 +184,40 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
     /// changes nothing, and the notice says why: the profile is made for it. A team profile there already is replaced only
     /// after a question, which offers its export. False when nothing was changed.
     /// </summary>
-    public Task<bool> ApplyAsync(Profile profile, string? text, string name) => ApplyAsync(profile, text, name, ImportTarget.OnlyOne);
+    public async Task<bool> ApplyAsync(Profile profile, string? text, string name)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (_connection.Primary is not { } current)
+        {
+            return false;
+        }
+
+        var (target, problem) = await FindAsync(current, profile);
+        if (target is not var (project, team, note))
+        {
+            _actions.ReportFailure($"{name} was not applied, and nothing was changed. {problem}");
+            return false;
+        }
+
+        // One of the others brings its own profile, which is then the one replaced; the current one stays with its project.
+        var listed = _connection.Listed(project.Id);
+        if (!ReferenceEquals(current, _connection.Primary) || !await MayReplaceAsync(name, project, team, listed, ImportTarget.OnlyOne))
+        {
+            return false;
+        }
+
+        var lost = LostDrafts(current.Organization.BaseUri, project.Id, team.Id);
+        if (!await MayDropAsync(lost, losesProfile: listed is null ? _kept.Exists : HasProfile(listed)) || !ReferenceEquals(current, _connection.Primary)
+            || !await SaveAsync(current, project, team, profile.ConnectionProfile, text))
+        {
+            return false;
+        }
+
+        lost.Discard();
+        var switched = project.Id != current.ProjectId || team.Id != current.TeamId ? $" Now {project.Name}, {team.Name}." : string.Empty;
+        _actions.ReportSuccess($"Applied {name}.{switched} {ConnectionProfileText.Summary(profile.ConnectionProfile)}{(note is null ? string.Empty : $" {note}")}");
+        return true;
+    }
 
     /// <summary>
     /// Applies a profile file to the project it is for, among those the app works with: <paramref name="shown"/> when it names
@@ -219,11 +252,12 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
         }
 
         ImportTarget asked = target.Key == shown?.Key ? new ImportTarget.Shown(target) : new ImportTarget.Another(target, shown);
-        return await (target.Key == first.Key ? ApplyAsync(profile, text, name, asked) : ApplyBesideAsync(profile, text, name, target, asked)) ? target.Key : null;
+        return await ApplyToAsync(profile, text, name, target, asked) ? target.Key : null;
     }
 
-    // To a project beside the first: only its profile changes, so what is open of the others stays, and its team stays too.
-    private async Task<bool> ApplyBesideAsync(Profile profile, string? text, string name, ActiveConnection target, ImportTarget asked)
+    // To one of several projects, the first too: only its profile changes. Its team stays (Settings › Connection
+    // changes it), and the notice says so.
+    private async Task<bool> ApplyToAsync(Profile profile, string? text, string name, ActiveConnection target, ImportTarget asked)
     {
         if (!await MayReplaceAsync(name, new ConnectOption(target.ProjectId, target.Project), new ConnectOption(target.TeamId, target.Team), _connection.Listed(target.ProjectId), asked))
         {
@@ -238,42 +272,6 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
 
         var team = IsOther(profile.Team, target.Team) ? $" The file is for the team {profile.Team}; {target.Project} stays with {target.Team}." : string.Empty;
         _actions.ReportSuccess($"Applied {name} to {target.Project}. {ConnectionProfileText.Summary(profile.ConnectionProfile)}{team}");
-        return true;
-    }
-
-    private async Task<bool> ApplyAsync(Profile profile, string? text, string name, ImportTarget asked)
-    {
-        ArgumentNullException.ThrowIfNull(profile);
-        if (_connection.Primary is not { } current)
-        {
-            return false;
-        }
-
-        var (target, problem) = await FindAsync(current, profile);
-        if (target is not var (project, team, note))
-        {
-            _actions.ReportFailure($"{name} was not applied, and nothing was changed. {problem}");
-            return false;
-        }
-
-        // One of the others brings its own profile, which is then the one replaced; the current one stays with its project.
-        var listed = _connection.Listed(project.Id);
-        if (!ReferenceEquals(current, _connection.Primary) || !await MayReplaceAsync(name, project, team, listed, asked))
-        {
-            return false;
-        }
-
-        var lost = LostDrafts(current.Organization.BaseUri, project.Id, team.Id);
-        if (!await MayDropAsync(lost, losesProfile: listed is null ? _kept.Exists : HasProfile(listed)) || !ReferenceEquals(current, _connection.Primary)
-            || !await SaveAsync(current, project, team, profile.ConnectionProfile, text))
-        {
-            return false;
-        }
-
-        lost.Discard();
-        var switched = project.Id != current.ProjectId || team.Id != current.TeamId ? $" Now {project.Name}, {team.Name}." : string.Empty;
-        var to = asked is ImportTarget.One ? string.Empty : $" to {project.Name}";
-        _actions.ReportSuccess($"Applied {name}{to}.{switched} {ConnectionProfileText.Summary(profile.ConnectionProfile)}{(note is null ? string.Empty : $" {note}")}");
         return true;
     }
 

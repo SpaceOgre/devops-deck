@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.MergeQueue;
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Settings;
@@ -13,6 +14,8 @@ namespace DevOpsDeck.App.Tests.Shell;
 /// </summary>
 public class ProjectProfileTests
 {
+    private static readonly string[] _mergeQueueSwitches = ["page:mergequeue:", "merge-queue-page:"];
+
     [Test]
     public Task What_is_open_of_the_other_projects_stays() => OneThread.RunAsync(async () =>
     {
@@ -85,6 +88,43 @@ public class ProjectProfileTests
         await Assert.That(app.Marked).IsEqualTo("All");
         await Assert.That(app.Sent.Skip(sent).All(r => r.Uri.Contains("Copy", StringComparison.Ordinal) || r.Uri.Contains(app.Projects[1].ProjectId.ToString(), StringComparison.OrdinalIgnoreCase)))
             .IsTrue().Because(string.Join('\n', app.Sent.Skip(sent).Select(r => r.Uri)));
+    });
+
+    [Test]
+    public Task A_merge_queue_that_only_the_second_project_has_is_switched_and_chosen_like_the_firsts() => OneThread.RunAsync(async () =>
+    {
+        using var app = new CopiedProjects(3);
+        app.Shell.Start("settings");
+        var connection = app.Test.Services.Connection;
+        connection.ApplyProfile(app.Projects[0].Key, ConnectionProfile.None, null);
+        connection.ApplyProfile(app.Projects[2].Key, ConnectionProfile.None, null);
+        await app.SettleAsync();
+        await Assert.That(string.Join("|", connection.Projects.Where(MergeQueueFeature.IsAvailable).Select(p => p.Project))).IsEqualTo("Copy 2");
+
+        // By its row in Settings › Pages and by the app argument.
+        foreach (var action in _mergeQueueSwitches)
+        {
+            await Assert.That(app.Shell.StartAction(action + "off")).IsTrue().Because(action);
+            await Assert.That(app.Shell.RailTop.Any(r => r.Key == MergeQueueFeature.PageKey)).IsFalse().Because(action);
+            await Assert.That(app.Shell.StartAction(action + "on")).IsTrue().Because(action);
+            await Assert.That(app.Shell.RailTop.Any(r => r.Key == MergeQueueFeature.PageKey)).IsTrue().Because(action);
+        }
+
+        app.Shell.NavigateTo(MergeQueueFeature.PageKey);
+        await app.SettleAsync();
+        await Assert.That(app.Marked).IsEqualTo("Copy 2");
+        var page = (MergeQueueViewModel)app.Shell.CurrentPage!;
+        var queue = page.Panel.Queues[1];
+        await Assert.That(page.StartAction(MergeQueueViewModel.QueueAction + queue.Key)).IsTrue();
+
+        var options = app.Test.Services.Settings.Current.MergeQueueOptions;
+        await Assert.That(options.Chosen!.Single().Project).IsEqualTo(connection.Projects[1].Key.ToString());
+        await Assert.That(options.ChosenIn(connection.Projects[1].Key.ToString())!.Repository).IsEqualTo(queue.Name!.Repository);
+
+        connection.ApplyProfile(connection.Projects[1].Key, ConnectionProfile.None, null);
+        app.Shell.NavigateTo("settings");
+        await Assert.That(app.Shell.StartAction("merge-queue-page:off")).IsFalse();
+        await app.SettleAsync();
     });
 
     [Test]

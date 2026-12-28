@@ -88,8 +88,8 @@ A profile is applied to the project it was written for, never to another. `Profi
   one project before and after does it go along to another, kept profile, as it always did.
 - **A file** (`ConnectionSwitcher.ImportAsync`) for the project shown, or naming none, goes to it. For another connected project it
   asks, naming both, applies it there and shows it. For one that is not here nothing changes, and the notice says where to
-  add it. Connect's own import shows no project, so it always asks. No import changes which project is first, and one beside
-  the first keeps its team. With one project it is `ApplyAsync`, as before.
+  add it. Connect's own import shows no project, so it always asks. No import changes which project is first or a project's team, and the notice names the
+  file's other team. With one project it is `ApplyAsync`, as before.
 - **What asks before a profile is lost** (`KeptProfile`) names the project whose changes are not applied, and Disconnect every project with a profile.
 
 ## The project a page shows

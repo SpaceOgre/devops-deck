@@ -50,9 +50,9 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
     public ProjectsCard Projects { get; }
 
     /// <summary>What Disconnect removes, in one line.</summary>
-    public string DisconnectNote => _services.KeptProfile.AllInWords is null
+    public string DisconnectNote => _services.KeptProfile.AllInWords is not { } profiles
         ? "Removes the token and all that was read from this computer"
-        : _services.Connection.Projects.Count > 1 ? "Removes the token, your projects' team profiles and all that was read from this computer"
+        : _services.Connection.Projects.Count > 1 ? $"Removes the token, {profiles} and all that was read from this computer"
         : "Removes the token, the team profile and all that was read from this computer";
 
     public bool IsConnected => _services.Connection.Primary is not null;
