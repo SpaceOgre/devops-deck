@@ -228,6 +228,9 @@ public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
     /// </summary>
     public bool HasTextSelection => _viewer?.HasSelection == true;
 
+    /// <summary>Called before the text's width changes, what keeps the place read when called after it (<see cref="HeadingScroll.KeepPlace"/>).</summary>
+    public Action KeepPlace() => _viewer is { } viewer ? HeadingScroll.KeepPlace(viewer) : static () => { };
+
     /// <summary>Scrolls the pane the text is in to its heading at <paramref name="index"/>, counted from the first.</summary>
     public void ScrollToHeading(int index)
     {
