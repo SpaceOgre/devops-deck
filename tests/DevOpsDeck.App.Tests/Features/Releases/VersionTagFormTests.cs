@@ -495,7 +495,7 @@ public class VersionTagFormTests
         {
             await open.PickAsync("version:v2.0.0");
             await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
-                ("Prod", "Asked because it is not known what it deploys: the newest earlier tag is two weeks old or more, so its runs may be gone."));
+                ("Prod", "Asked because it is not known what it deploys: the newest tag like it is two weeks old or more, so its runs may be gone."));
         }
 
         // The date of one of them cannot be read.
