@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Settings;
@@ -258,6 +259,58 @@ public class ReplaceTokenTests
         await Assert.That(await asked).IsTrue();
         await Assert.That(test.Secrets.Read(Key)).IsEqualTo(NewToken + "2");
         await Assert.That(await HasStoredListsAsync(test)).IsFalse();
+    }
+
+    [Test]
+    [Arguments("in order")]
+    [Arguments("a project missing")]
+    [Arguments("another person")]
+    [Arguments("refused")]
+    public async Task A_token_changed_while_it_is_checked_is_not_saved_and_the_next_press_checks_the_new_one(string answer)
+    {
+        const string Other = NewToken + "2";
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = SampleJson.Organisation().Delay("_apis/connectionData", release.Task).Delay("_apis/projects", release.Task);
+        if (answer == "refused")
+        {
+            handler.Status("_apis/connectionData", HttpStatusCode.Unauthorized);
+        }
+
+        using var test = await ConnectedAsync(handler, signedInAs: answer == "another person" ? "Someone Else" : "Test User");
+        if (answer == "a project missing")
+        {
+            Add(test, "Billing");
+        }
+
+        var asked = test.Services.ReplaceToken.AskAsync();
+        var dialog = test.Services.ReplaceToken.Current!;
+        dialog.Token = NewToken;
+        var check = dialog.CheckCommand.ExecuteAsync(null);
+        await Wait.UntilAsync(() => handler.Requests.Count == 2, "both requests are sent");
+
+        dialog.Token = Other;
+        release.SetResult();
+        await check;
+
+        await Assert.That(test.Secrets.Read(Key)).IsEqualTo(SampleJson.Token);
+        await Assert.That(asked.IsCompleted).IsFalse();
+        await Assert.That(dialog.Notice).IsNull();
+        await Assert.That(dialog.Error).IsNull();
+        await Assert.That(dialog.PrimaryText).IsEqualTo("Check and replace");
+        await Assert.That(dialog.Token).IsEqualTo(Other);
+
+        await dialog.CheckCommand.ExecuteAsync(null);
+        await test.Services.Connection.TokenAccess.Started;
+
+        // Two new requests, with the new token.
+        var again = handler.Requests.Skip(2).Take(2).ToList();
+        await Assert.That(again.Select(r => r.RequestUri!.AbsolutePath)).IsEquivalentTo(["/sample-org/_apis/connectionData", "/sample-org/_apis/projects"]);
+        await Assert.That(again.Select(r => r.Headers.Authorization!.Parameter!).Distinct())
+            .IsEquivalentTo([Convert.ToBase64String(Encoding.ASCII.GetBytes(":" + Other))]);
+        await Assert.That(test.Secrets.Read(Key)).IsEqualTo(answer == "in order" ? Other : SampleJson.Token);
+        await Assert.That(dialog.Notice is not null).IsEqualTo(answer is "a project missing" or "another person");
+        await Assert.That(test.ReadLog()).Contains("token changed.");
+        dialog.Cancel();
     }
 
     [Test]

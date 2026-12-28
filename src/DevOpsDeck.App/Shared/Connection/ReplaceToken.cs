@@ -56,6 +56,8 @@ public sealed partial class ReplaceTokenPrompt(
 /// </summary>
 public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposable
 {
+    private const string TokenChanged = "token changed";
+
     private readonly ConnectionService _connection;
     private readonly ActiveConnection _current;
     private readonly ActionPipeline _actions;
@@ -150,6 +152,12 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
                 return "cancelled";
             }
 
+            // Changed while it was asked about: what was answered says nothing of what is in the box now.
+            if (Token.Trim() != token)
+            {
+                return TokenChanged;
+            }
+
             bool Sees(ActiveConnection project) =>
                 projects.Any(p => project.ProjectId == Guid.Empty ? p.Name == project.Project : p.Id == project.ProjectId);
 
@@ -184,6 +192,10 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
             }
 
             return await SaveAsync(token, me.Id, name, isOtherPerson: false, times);
+        }
+        catch (AdoApiException) when (Token.Trim() != token)
+        {
+            return TokenChanged;
         }
         catch (AdoApiException ex)
         {

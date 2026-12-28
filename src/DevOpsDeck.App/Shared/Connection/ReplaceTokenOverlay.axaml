@@ -36,7 +36,8 @@
                                     <StackPanel Spacing="{StaticResource Space.1}">
                                         <TextBlock Classes="small secondary" Text="Paste it here" />
                                         <TextBox x:Name="TokenBox" Text="{Binding Token, Mode=TwoWay}" PasswordChar="•"
-                                                 PlaceholderText="The new token" AutomationProperties.Name="The new token">
+                                                 PlaceholderText="The new token" AutomationProperties.Name="The new token"
+                                                 IsReadOnly="{Binding IsChecking}">
                                             <TextBox.KeyBindings>
                                                 <KeyBinding Gesture="Enter" Command="{Binding CheckCommand}" />
                                             </TextBox.KeyBindings>

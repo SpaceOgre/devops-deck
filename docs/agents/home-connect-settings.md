@@ -220,6 +220,7 @@ this computer, and leaving. Opening the page sends nothing.
   stored lists are untouched (`ReplaceTokenTests`). Another person's token (by id, or by name for a connection saved without
   one) says whose it is and needs a second press, one for both notices; only then are the stored lists, which are the first
   person's, cleared and read again. The typed token is in the dialog's masked field only, and emptied when it closes.
+  The field is read-only while the token is checked, and an answer for a token that is no longer in it saves and says nothing.
   Afterwards what the new token can do is checked by itself. Each press writes one line to the [log](platform.md#logging):
   the milliseconds of each request and of the save, and how it ended.
 - **What it can do**: see below.
