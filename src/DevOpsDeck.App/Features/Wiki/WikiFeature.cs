@@ -57,6 +57,7 @@ public static class WikiFeature
             ? WikiActions.Editing.Select(a => new PaletteCommand(a.Title, () => editor.StartAction(a.Name)) { Detail = editor.Title, Shortcut = a.Shortcut }.For(a, canRun: true))
             : content is WikiPageViewModel { Shown: { } shown } page
             ? WikiActions.All.Select(a => new PaletteCommand(a.Title, () => page.StartAction(a.Name)) { Detail = shown.Page.Title, Shortcut = a.Shortcut }.For(a, page.CanStart(a.Name)))
+                .Concat(page.LayoutActions.Select(a => new PaletteCommand(a.Title, () => page.StartAction(a.Name)) { Detail = shown.Page.Title, Shortcut = a.Shortcut }))
             : [];
 
     internal static IEnumerable<PaletteCommand> PageCommands(FeatureContext context)

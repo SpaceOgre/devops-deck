@@ -445,6 +445,8 @@
                         </StackPanel>
                         <ContentPresenter Content="{TemplateBinding Content}" IsVisible="{Binding Hints.ShowsKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
                                           c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.KindKeys}" />
+                        <ContentPresenter Content="{TemplateBinding Extra}" IsVisible="{Binding Hints.ShowsKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
+                                          c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Extra}" />
                         <ItemsControl ItemsSource="{Binding Hints.SideKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
                                       IsVisible="{Binding Hints.ShowsSideKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
                                       c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.KindKeys}">
