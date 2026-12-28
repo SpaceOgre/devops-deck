@@ -36,7 +36,8 @@
                                     <StackPanel Spacing="{StaticResource Space.1}">
                                         <TextBlock Classes="small secondary" Text="Paste it here" />
                                         <TextBox x:Name="TokenBox" Text="{Binding Token, Mode=TwoWay}" PasswordChar="•"
-                                                 PlaceholderText="The new token" AutomationProperties.Name="The new token">
+                                                 PlaceholderText="The new token" AutomationProperties.Name="The new token"
+                                                 IsReadOnly="{Binding IsChecking}">
                                             <TextBox.KeyBindings>
                                                 <KeyBinding Gesture="Enter" Command="{Binding CheckCommand}" />
                                             </TextBox.KeyBindings>
@@ -47,7 +48,7 @@
                                         <TextBlock Classes="small secondary" Text="Checking…" VerticalAlignment="Center" />
                                     </StackPanel>
                                     <c:ErrorBanner Text="{Binding Error}" />
-                                    <Border IsVisible="{Binding OtherPerson, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    <Border IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
                                             Background="{DynamicResource Surface.App}"
                                             BorderBrush="{DynamicResource Status.Waiting.Foreground}"
                                             BorderThickness="{StaticResource Edge.All}"
@@ -55,7 +56,7 @@
                                             Padding="{StaticResource Inset.3}">
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
                                             <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
-                                            <TextBlock Grid.Column="1" Text="{Binding OtherPerson}" TextWrapping="Wrap"
+                                            <TextBlock Grid.Column="1" Text="{Binding Notice}" TextWrapping="Wrap"
                                                        AutomationProperties.LiveSetting="Assertive" />
                                         </Grid>
                                     </Border>

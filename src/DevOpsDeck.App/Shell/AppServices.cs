@@ -117,7 +117,7 @@ public sealed class AppServices
     public AddLinkedProject LinkedProjects => field ??= new AddLinkedProject(Connection, Actions, Drafts);
 
     /// <summary>The "Replace the token" dialog.</summary>
-    public ReplaceTokenPrompt ReplaceToken => field ??= new ReplaceTokenPrompt(Connection, Actions, Launcher.OpenAsync, Avatars.ClearAsync, Drafts);
+    public ReplaceTokenPrompt ReplaceToken => field ??= new ReplaceTokenPrompt(Connection, Actions, Launcher.OpenAsync, Avatars.ClearAsync, Drafts, Log);
 
     /// <summary>The team profile kept with the connection, and its export.</summary>
     public KeptProfile KeptProfile => field ??= new KeptProfile(Connection, Dialogs.SaveFileAsync, Actions, Log);
