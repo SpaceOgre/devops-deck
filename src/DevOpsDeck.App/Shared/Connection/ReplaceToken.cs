@@ -1,15 +1,20 @@
+using System.Diagnostics;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Shared.Connection;
 
 /// <summary>The "Replace the token" dialog while it is open (<see cref="Current"/>); the window draws it.</summary>
 public sealed partial class ReplaceTokenPrompt(
     ConnectionService connection, ActionPipeline actions, Func<Uri, Task<bool>> openLink, Func<string, Task> clearPictures,
-    IReadOnlyList<IUnsentDraft> drafts) : ObservableObject
+    IReadOnlyList<IUnsentDraft> drafts, IAppLog log) : ObservableObject
 {
     /// <summary>The dialog shown, or null.</summary>
     [ObservableProperty]
@@ -26,7 +31,7 @@ public sealed partial class ReplaceTokenPrompt(
             return false;
         }
 
-        using var dialog = new ReplaceTokenViewModel(connection, current, actions, openLink, clearPictures, drafts);
+        using var dialog = new ReplaceTokenViewModel(connection, current, actions, openLink, clearPictures, drafts, log);
         Current = dialog;
         try
         {
@@ -44,12 +49,15 @@ public sealed partial class ReplaceTokenPrompt(
 
 /// <summary>
 /// Replaces the current organisation's token. The new one is checked first, by itself: Azure DevOps accepts it, and it
-/// can see the current project. Only then is the old one overwritten. A token of another person is said so and needs a
-/// second press; the stored lists, which are the first person's, are then read again. Closed before that, nothing
-/// changed. The token is in its field only: never in a message, a log or this class after it was used.
+/// can see the first project. Only then is the old one overwritten. A token of another person, or one that cannot see
+/// another of the projects, is said so and needs a second press; another person's stored lists, which are the first
+/// person's, are then read again. Closed before that, nothing changed. The token is in its field only: never in a
+/// message, a log or this class after it was used. The log gets one line for each press: times and how it ended.
 /// </summary>
 public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposable
 {
+    private const string TokenChanged = "token changed";
+
     private readonly ConnectionService _connection;
     private readonly ActiveConnection _current;
     private readonly ActionPipeline _actions;
@@ -57,18 +65,22 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     private readonly IReadOnlyList<IUnsentDraft> _drafts;
     private readonly TaskCompletionSource<bool> _completed = new();
     private readonly CancellationTokenSource _closed = new();
-    private (Guid Id, string Name)? _otherPerson;
+    private readonly IAppLog _log;
+
+    // What the notice asked about: a second press saves the token of this person.
+    private (Guid Id, string Name, bool IsOtherPerson)? _confirmed;
     private bool _saving;
 
     public ReplaceTokenViewModel(
         ConnectionService connection, ActiveConnection current, ActionPipeline actions, Func<Uri, Task<bool>> openLink, Func<string, Task> clearPictures,
-        IReadOnlyList<IUnsentDraft> drafts)
+        IReadOnlyList<IUnsentDraft> drafts, IAppLog log)
     {
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
         _current = current ?? throw new ArgumentNullException(nameof(current));
         _actions = actions ?? throw new ArgumentNullException(nameof(actions));
         _clearPictures = clearPictures ?? throw new ArgumentNullException(nameof(clearPictures));
         _drafts = drafts ?? throw new ArgumentNullException(nameof(drafts));
+        _log = log ?? throw new ArgumentNullException(nameof(log));
         Guide = new TokenGuide(() => _current.Organization, actions, openLink);
     }
 
@@ -91,12 +103,15 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial string? Error { get; private set; }
 
-    /// <summary>The new token is another person's: whose, and what then happens; null otherwise.</summary>
+    /// <summary>
+    /// What to know before the new token is used, asking for a second press: it is another person's (whose, and what then
+    /// happens), or it cannot see one of the other projects; null otherwise.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PrimaryText))]
-    public partial string? OtherPerson { get; private set; }
+    public partial string? Notice { get; private set; }
 
-    public string PrimaryText => OtherPerson is null ? "Check and replace" : "Replace it anyway";
+    public string PrimaryText => Notice is null ? "Check and replace" : "Replace it anyway";
 
     internal Task<bool> Completed => _completed.Task;
 
@@ -108,56 +123,146 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     {
         var token = Token.Trim();
         Error = null;
-        if (_otherPerson is { } other)
-        {
-            await SaveAsync(token, other.Id, other.Name, isOtherPerson: true);
-            return;
-        }
 
+        // What the log says of this press: the times and a fixed word, never a name, an address or the token.
+        List<string> times = [];
+        var ending = "failed";
+        try
+        {
+            ending = _confirmed is { } confirmed
+                ? await SaveAsync(token, confirmed.Id, confirmed.Name, confirmed.IsOtherPerson, times)
+                : await CheckThenSaveAsync(token, times);
+        }
+        finally
+        {
+            _log.Info("connection", $"Replace the token: {string.Concat(times.Select(t => $"{t}, "))}{ending}.");
+        }
+    }
+
+    private async Task<string> CheckThenSaveAsync(string token, List<string> times)
+    {
         var closed = _closed.Token;
         IsChecking = true;
         try
         {
             var core = new CoreClient(_connection.CreateHttp(_current.Organization, token));
-            var me = (await core.GetConnectionDataAsync(closed)).AuthenticatedUser;
-            var projects = await ConnectionSwitcher.ListProjectsAsync(core, closed);
+            var (me, projects) = await AskBothAsync(core, times, closed);
             if (closed.IsCancellationRequested)
             {
-                return;
+                return "cancelled";
             }
 
-            if (!projects.Any(p => _current.ProjectId == Guid.Empty ? p.Name == _current.Project : p.Id == _current.ProjectId))
+            // Changed while it was asked about: what was answered says nothing of what is in the box now.
+            if (Token.Trim() != token)
+            {
+                return TokenChanged;
+            }
+
+            bool Sees(ActiveConnection project) =>
+                projects.Any(p => project.ProjectId == Guid.Empty ? p.Name == project.Project : p.Id == project.ProjectId);
+
+            if (!Sees(_current))
             {
                 Error = $"This token cannot see {_current.Project}. The old token is still in use.";
-                return;
+                return "project not seen";
             }
 
             var name = me.DisplayName ?? me.UniqueName ?? "someone else";
             // By id; a connection saved without one goes by the name.
-            if (_current.UserId is { } before ? before != me.Id : _connection.SignedInAs is { } was && was != name)
+            var isOtherPerson = _current.UserId is { } before ? before != me.Id : _connection.SignedInAs is { } was && was != name;
+            List<string> notice = [];
+            if (isOtherPerson)
             {
-                _otherPerson = (me.Id, name);
-                OtherPerson = $"This is {name}'s token, and you are signed in as {_connection.SignedInAs ?? "someone else"}. "
+                notice.Add($"This is {name}'s token, and you are signed in as {_connection.SignedInAs ?? "someone else"}. "
                     + $"With it the app works as {name}: the stored lists are removed and read again, and pipeline runs you hid show again."
-                    + (TypedHere() is { Any: true } typed ? $" Your {typed.Noun} {typed.Is} dropped ({typed.Unsent}); Cancel keeps {typed.It}." : string.Empty);
-                return;
+                    + (TypedHere() is { Any: true } typed ? $" Your {typed.Noun} {typed.Is} dropped ({typed.Unsent}); Cancel keeps {typed.It}." : string.Empty));
             }
 
-            await SaveAsync(token, me.Id, name, isOtherPerson: false);
+            string[] unseen = [.. _connection.Projects.Where(p => p.Key != _current.Key && !Sees(p)).Select(p => p.Project)];
+            if (unseen.Length > 0)
+            {
+                notice.Add($"This token cannot see {WordText.Join(unseen)}. {(unseen.Length == 1 ? "Its" : "Their")} lists will not load until a token can.");
+            }
+
+            if (notice.Count > 0)
+            {
+                _confirmed = (me.Id, name, isOtherPerson);
+                Notice = string.Join(" ", notice);
+                return "asked to confirm";
+            }
+
+            return await SaveAsync(token, me.Id, name, isOtherPerson: false, times);
+        }
+        catch (AdoApiException) when (Token.Trim() != token)
+        {
+            return TokenChanged;
         }
         catch (AdoApiException ex)
         {
             Error = $"{ConnectionErrors.Describe(ex)} The old token is still in use.";
+            return "failed";
         }
         catch (OperationCanceledException) when (closed.IsCancellationRequested)
         {
             // Closed while it was checked: nothing was replaced.
+            return "cancelled";
         }
         finally
         {
             IsChecking = false;
         }
     }
+
+    // Both at once. The one that fails stops the other, and both have ended on return. Of two failures the first
+    // request's is told (a task that failed comes before one that was stopped).
+    private static async Task<(ConnectionIdentity Me, IReadOnlyList<ConnectOption> Projects)> AskBothAsync(
+        CoreClient core, List<string> times, CancellationToken closed)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(closed);
+
+        async Task<T> TimedAsync<T>(Func<CancellationToken, Task<T>> ask, Action<string> took)
+        {
+            var from = Stopwatch.GetTimestamp();
+            var how = string.Empty;
+            try
+            {
+                return await ask(stop.Token);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                how = " (stopped)";
+                throw;
+            }
+            catch
+            {
+                how = " (failed)";
+                await stop.CancelAsync();
+                throw;
+            }
+            finally
+            {
+                took(Milliseconds(from) + how);
+            }
+        }
+
+        var (whoTook, listTook) = (string.Empty, string.Empty);
+        var who = TimedAsync(core.GetConnectionDataAsync, t => whoTook = t);
+        var list = TimedAsync(stopped => ConnectionSwitcher.ListProjectsAsync(core, stopped), t => listTook = t);
+        try
+        {
+            await Task.WhenAll(who, list);
+        }
+        finally
+        {
+            times.Add($"connectionData {whoTook}");
+            times.Add($"projects {listTook}");
+        }
+
+        return ((await who).AuthenticatedUser, await list);
+    }
+
+    private static string Milliseconds(long from) =>
+        string.Create(CultureInfo.InvariantCulture, $"{(long)Stopwatch.GetElapsedTime(from).TotalMilliseconds} ms");
 
     [RelayCommand]
     public void Cancel()
@@ -172,14 +277,14 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     public void Dispose()
     {
         Token = string.Empty;
-        _otherPerson = null;
+        _confirmed = null;
         _closed.Dispose();
     }
 
     partial void OnTokenChanged(string value)
     {
         Error = null;
-        (_otherPerson, OtherPerson) = (null, null);
+        (_confirmed, Notice) = (null, null);
     }
 
     // What the person signed in now typed and did not send: never the next person's.
@@ -187,16 +292,18 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
 
     private bool CanCheck() => !IsChecking && !string.IsNullOrWhiteSpace(Token);
 
-    private async Task SaveAsync(string token, Guid userId, string name, bool isOtherPerson)
+    // How it ended, as the log's word.
+    private async Task<string> SaveAsync(string token, Guid userId, string name, bool isOtherPerson, List<string> times)
     {
         if (!ReferenceEquals(_current, _connection.Primary))
         {
             Cancel();
-            return;
+            return "cancelled";
         }
 
         // From here it is replaced: the window closes the dialog when the connection changes, which must not count as Cancel.
         _saving = true;
+        var from = Stopwatch.GetTimestamp();
         try
         {
             await _connection.SaveAsync(
@@ -212,7 +319,7 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
             {
                 _actions.ReportFailure($"The token is replaced and you are signed in as {name}, but the stored lists could not be removed. Clear stored lists tries again.");
                 Close(true);
-                return;
+                return "replaced, lists kept";
             }
 
             if (isOtherPerson)
@@ -225,11 +332,16 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         {
             _saving = false;
             Error = ex.Message;
-            return;
+            return "not saved";
+        }
+        finally
+        {
+            times.Add($"save {Milliseconds(from)}");
         }
 
         _actions.ReportSuccess(isOtherPerson ? $"The token is replaced. You are signed in as {name}." : "The token is replaced.");
         Close(true);
+        return "replaced";
     }
 
     private async Task<bool> ClearListsAsync()
