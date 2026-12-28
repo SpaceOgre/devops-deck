@@ -445,6 +445,7 @@ public static class DeploymentRules
             unknown)
         {
             LastKnown = isMissed ? newest : null,
+            ReachedSince = list.ReachedSince?.TryGetValue(target.Key, out var reached) == true ? reached : null,
         };
     }
 

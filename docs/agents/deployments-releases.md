@@ -589,7 +589,7 @@ means), `LoadVersionTags` and `LoadVersionTagsTests`; the fixtures: the manifest
 The "Releases" page (key `releases`, `Icon.Release`, on the rail after Sprints, `RequiresConnection`,
 `IsAvailable` on `HasVersioning`, `Needs` "a profile with a versioning section") shows each relevant sprint's version and
 where its versions are deployed. It lives in `Features/Releases/` (`ReleasesFeature`, `ReleasesViewModel`, `ReleaseBoard`,
-`ReleaseGroup`, `ReleaseGroups`, `ReleaseRowViewModel`, `ReleaseCellViewModel`, `ReleaseAttempts`,
+`ReleaseGroup`, `ReleaseGroups`, `ReleaseHead`, `ReleaseCalendar`, `ReleaseRowViewModel`, `ReleaseCellViewModel`, `ReleaseAttempts`,
 `ReleaseDetailViewModel`, `ReleaseActions`, `OpenVersion`, `ReleasesKeyboard`, the views `ReleasesView`, `ReleaseRow`,
 `ReleaseDetailView`), over the release rules above and the Deployments core's public contract (`DeploymentLists`,
 `TargetDeployments`, `Deployment`). It is built from the shared list pieces as the Sprints page is: `PageToolbar` (Refresh,
@@ -599,17 +599,15 @@ beside it (`IPanePage`).
 
 What it shows:
 
-- **One group per shown sprint** (`ReleaseSprints.Shown`, under Release rules: the relevant ones, a slipped one, and any
-  opened): headed `Sprint 23 · test · 5 days left · v2.8` (`v2.9 expected` for a derived line; the sprint, phase and days
-  alone without `perSprint`; an ended, planned or slipped sprint has no days left) with the number of tagged versions.
-  Under it a **timeline** (`ReleaseGroups.Timeline`, one small `Border` per day from the sprint's start to its expected
-  Prod day: the sprint's days, the freeze-to-end days and the days after its end in their own tones, larger marks on the
-  start, freeze, last day and expected Prod, today outlined; each day's tooltip says what it is, "Mon 14 Dec · w51:
-  freeze, today"), then `freeze Mon 14 Dec · w51 · Prod expected Mon 21 Dec · w52` (`ReleaseGroups.DatesLine`; "ended …"
-  or "starts …" before it for an ended or planned sprint; days invariant, `ddd d MMM`, with the ISO week, `DayWithWeek`)
-  and the environments' column headers at the right. A slipped sprint adds a note: "v2.8 has not reached Prod: no
-  deployment of v2.8.0 or a later version succeeded there in the runs read, though it was expected Mon 21 Dec · w52. It
-  stays here until one does."
+- **The head and calendar** (`ReleaseHead`, `ReleaseCalendar`, `ReleaseCalendarPanel`): scrolls with the list, reads
+  nothing, folds (`releases.headFolded`; folded by default above `ReleaseHeadViewModel.UnfoldedEnvironments`
+  environments). Phases are in `Phase.*`. **Nothing is claimed that is not known** (`EnvironmentHistory` and its tests,
+  `DeploymentList.ReachedSince`): a stage run again keeps only its latest time, so what ran between is left empty.
+  A version is "in test" only when an environment that is not production has it (`ReleaseHead`).
+- **One group per shown sprint** (`ReleaseSprints.Shown`, under Release rules), headed on one line: sprint and line
+  (`v2.9 expected` for a derived one), phase, days left and the environments. Its dates line
+  (`ReleaseGroups.DatesLine`) shows **only where the calendar does not draw the sprint**: opened by the
+  user, or the head folded. A slipped sprint adds a note saying which environment it has not reached.
 - **Show an earlier sprint / Show a later sprint**: a button above the first group and one below the last
   (`ReleaseBoard.ShowEarlier`, `ShowLater`, shown while `MoreEarlier`, `MoreLater`), the nearest sprint not shown each
   click, by the clock at the click. Under each, **Hide earlier sprints / Hide later sprints** puts all that was opened at
@@ -618,7 +616,7 @@ What it shows:
 - **Rows are versions** (`ReleaseGroups.Build`): with `perSprint`, the line's tags newest patch first
   (`VersionRules.OfLine`), then one row for what is not tagged yet: the next patch on the line's release branch
   (`release/2.7` since v2.7.1, only when `releaseBranch` is set), or, for the line right after the newest `x.y.0`, the
-  coming `x.y.0` on `mainBranch` since that tag, expected at its sprint's freeze ("next · main since v2.8.0 · expected
+  coming `x.y.0` on `mainBranch` since that tag, expected at its sprint's freeze ("next · main since v2.8.0 · freeze
   Mon 28 Dec · w53"), or, for an expected line further ahead, its `x.y.0` with the expected day and no range ("next ·
   expected Mon 11 Jan · w2, after v2.9.0"; its pane says there is nothing to read until the line before is tagged). Without
   `perSprint`, the tags dated within the sprint, newest first. A next row is muted, has no cells, and its key is
@@ -626,7 +624,7 @@ What it shows:
 - **How many** (decided): a group shows its newest `ReleaseGroups.ShownTags` (5) tags, and the selected one when it is
   older (a new tag never pushes the selection out of sight), then the next row, then "Show 4 older versions"
   (`ReleaseGroup.ShowMoreOrFewer`; kept by sprint id, `ReleaseBoard.ShowAllOf`, until the page closes or "Show fewer
-  versions" in its place); the count in the header is all its tags. `select-version` (and
+  versions" in its place). `select-version` (and
   `ReleaseBoard.Reveal`) shows the group's older versions first when the version is behind them.
 - **Hotfixes on older lines** (`ReleaseGroups.OlderLineHotfixes`, decided): a patch of a line no shown sprint has, below
   the sprint's own line, is listed under the shown sprint whose line's window holds it (`ReleaseGroups.WindowOf`: the
@@ -634,16 +632,19 @@ What it shows:
   so a patch is never under one sprint and checked against another's version), in its own small list headed "Hotfixes
   on older lines", newest first, after the sprint's own rows. A patch whose window's sprint is not shown is under none. Its row reads "v2.6.5 · hotfix on v2.6"; its pane's context "Sprint 23 · hotfix on v2.6".
   Opening the line's own sprint moves them back to it. The selection runs through them after the sprint's own rows.
+  Those no deploy run went out from (`RunNews.Never`) fold into one line that opens them; the selected one stays.
 - **A row** (`ReleaseRow`, a `TitleFirstRowPanel`, 32 px): the tag icon, the version (mono, the title), when it was tagged
   ("tagged Mon 14 Dec", metadata; "tagged Sat 28 Nov · no deploy run" when no run of the deploy targets went out from it
   and the runs read reach back to its tag on every environment, `RunNews.Never`; "· no deploy run yet" when tagged less
   than a day ago; nothing when the runs read do not reach back to it; a next row "next · release/2.8 since v2.8.0, not tagged yet") and one cell per
   environment (`Size.ReleaseCell`, 64 px each, as wide as its column header). The date trims then goes; the cells and the
-  version stay (`ReleaseRowLayoutTests` sweeps 1600 to 300 px).
-- **Environment colour** (decided): the column headers are `Badge`s in the tone of the profile's colour, with a
+  version stay (`ReleaseRowLayoutTests` sweeps 1600 to 300 px). A version **on its way** has an edge and its icon in its
+  sprint's phase colour (`ReleaseRowMarks.Edge`), never a tinted row.
+- **Environment colour** (decided): the names over the cells are `Badge`s in the tone of the profile's colour, with a
   `ColourDot` beside a neutral one, as the Deployments page shows it (`EnvironmentTone.Of` and `ColourOf` in
   `Shared/Profiles/`); a cell is a
-  `StatusDot` with its glyph in the version's state there (`Status.*`), or a muted "–" where nothing deployed it.
+  `StatusDot` with its glyph in the version's state there (`Status.*`), or a muted "–" where nothing deployed it. The
+  version an environment runs now says "✓ now" there, filled with the environment's colour.
 - **Cells** (`ReleaseAttempts`): only targets deployed from tags count, and of those the ones whose `app` is
   `versioning.repository` (ignoring case); when no target's app is the repository, every tag target counts. Each counted target's deployments with a
   version become `EnvironmentAttempt`s (a stage state's `NotRun` is none). **A cell is the pane's fact** (one
@@ -677,7 +678,7 @@ What it shows:
 - **Waiting for the deployments**: with deploy targets, no group shows until they are read (or their read failed), so a
   slipped release never pops in above the rows and moves the first row, the selection and the scroll
   (`ReleaseBoard.IsWaitingForDeployments`; a cached snapshot counts as read). **One clock**: each apply reads the clock
-  once and works out the relevant sprints, phases, days left, timeline, slips and "not yet" from it.
+  once and works out the relevant sprints, phases, days left, calendar, slips and "not yet" from it.
 - **Selection**: the first row until the user picks one; a refresh of either source keeps the selected version (by key) and
   its contents (a range between two tags is not read again; one ending at a branch is read again on each release data
   refresh); with nothing selected the focus goes back to the list. `--view releases`, `--action select-version[:<name>]`,
@@ -697,11 +698,11 @@ leases them). With `fixtures/default` (`RequestCountTests.The_releases_page_take
 | Window hidden | 0 (`The_releases_page_reads_nothing_while_the_window_is_hidden`) |
 | Without deploy targets | the tags' and the contents' only: no build request |
 
-The Deployments core costs nothing extra when the Deployments page holds the same lease: one `DeploymentLists`
-per connection.
+The Deployments page's lease is the same one: `DeploymentLists` per connection.
 
 What must change together: which sprints and their phases: `ReleaseSprints` and `ReleaseSprintsTests`; the groups and rows: `ReleaseGroups`, `ReleaseRowViewModel`, `ReleaseRow`, `ReleaseGroupsTests`,
-`ReleasesPageTests` and `ReleaseRowLayoutTests`; which targets count: `ReleaseAttempts` and `ReleaseGroupsTests`; the pane:
-`ReleaseDetailViewModel`, `ReleasePaneTop`, `ReleaseDetailView`, `EnvironmentLineTests`, `ReleasePaneTopTests` and `ReleasePaneTopViewTests`; an action: `ReleaseActions`, `OpenVersion`,
+`ReleasesPageTests` and `ReleaseRowLayoutTests`; the head and calendar: `ReleaseHead`, `ReleaseCalendar`,
+`ReleaseCalendarPanel`, `ReleaseHeadTests`, `ReleaseCalendarTests` and `ReleaseCalendarViewTests`; which targets count: `ReleaseAttempts` and `ReleaseGroupsTests`; the pane:
+`ReleaseDetailViewModel`, `ReleasePaneTop`, `ReleaseDetailView` and their tests; an action: `ReleaseActions`, `OpenVersion`,
 `ReleasesKeyboard`, the palette in `ReleasesFeature` and `ReleasesPageTests`; the key: `ReleasesKeyboard` and
 `PaneKeysTests`; what is read: `RequestCountTests`; the look: `docs/design/releases-{dark,light}.png`.

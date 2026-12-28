@@ -88,8 +88,8 @@ Gallery/                the style gallery (--gallery) and the three-pane composi
   window); an open diff, an open job log and anything that scrolls sideways by design keep the whole pane. See
   "Readable width".
 - The Sprints page's Plan view shows its two lists while each gets `Size.PlanSide.Min`, else the one the keys are on.
-- Colour is for status (`Status.*`), environments (`Environment.*`, the profile's choice) and a file's kind
-  (`FileKind.*`, only its icon: see [File kind icons](#file-kind-icons)); everything else is neutral surfaces and text. Actions, selection and focus use `Accent`; destructive actions `Danger`.
+- Colour is for status (`Status.*`), environments (`Environment.*`, the profile's choice), a sprint's phase (`Phase.*`) and a file's kind
+  (`FileKind.*`, only its icon: see [File kind icons](#file-kind-icons)); the rest is neutral. Actions, selection and focus use `Accent`; destructive actions `Danger`.
 - `Accent` is soft cyan. In the dark theme it is a light colour, so what
   sits on it is dark: always `Text.OnAccent`, never `Text.Primary` or white. In the light theme it is a deep cyan with
   white on it. `Status.Running` is a deeper blue than cyan so that the two stay apart; a new status or file kind colour

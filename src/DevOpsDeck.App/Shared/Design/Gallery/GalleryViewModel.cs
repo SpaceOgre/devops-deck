@@ -331,6 +331,14 @@ Any other tag, or one with another attribute, shows as text: <u>not underlined</
         new("Environment.Green.Foreground", "Environment.Green.Background"),
         new("Environment.Teal.Foreground", "Environment.Teal.Background"),
         new("Environment.Slate.Foreground", "Environment.Slate.Background"),
+        new("Phase.Development.Foreground", "Phase.Development.Background"),
+        new("Text.OnSolid", "Phase.Development.Foreground"),
+        new("Phase.Test.Foreground", "Phase.Test.Background"),
+        new("Text.OnSolid", "Phase.Test.Foreground"),
+        new("Phase.Release.Foreground", "Phase.Release.Background"),
+        new("Text.OnSolid", "Phase.Release.Foreground"),
+        new("Phase.Running.Foreground", "Phase.Running.Background"),
+        new("Text.OnSolid", "Phase.Running.Foreground"),
     ];
 
     /// <summary>Each file kind's colour on the panel a file row sits on (several kinds share the neutral one).</summary>

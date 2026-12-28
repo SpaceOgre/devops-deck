@@ -147,12 +147,14 @@ public static class LoadDeployments
 
         var (sources, areAllSources) = await SourcesAsync(connection, runs, current?.Sources ?? [], cancellationToken);
         var list = new DeploymentList(runs, sources, DeploymentList.CurrentVersion);
+        List<(RunsQuery Query, IReadOnlyList<Build> Runs)> answered = [.. queries.Select((q, i) => (q, lists[i] ?? []))];
         running = RunningOf(list, running, profile);
         return list with
         {
             Running = running,
             ReadUntil = new[] { ReadUntilOf(previous) }.Concat(listed.Select(b => b.QueueTime)).Max(),
-            Missed = MissedOf(list, running, previous, [.. queries.Select((q, i) => (q, lists[i] ?? []))], profile),
+            Missed = MissedOf(list, running, previous, answered, profile),
+            ReachedSince = ReachedOf(answered, profile),
             IsPartial = lists[^1] is null || !isAll || !areAllSources,
         };
     }
@@ -188,10 +190,27 @@ public static class LoadDeployments
                            && (until is null ? previous?.Running is not null : oldest > until)))
                select target.Key,
         ];
+    }
 
-        static bool IsOf(RunsQuery query, DeployTarget target) => string.IsNullOrWhiteSpace(target.RunTag)
-            ? query.Tag is null && query.Pipelines.Any(target.Pipelines.Contains)
-            : string.Equals(query.Tag, target.RunTag, StringComparison.OrdinalIgnoreCase);
+    private static bool IsOf(RunsQuery query, DeployTarget target) => string.IsNullOrWhiteSpace(target.RunTag)
+        ? query.Tag is null && query.Pipelines.Any(target.Pipelines.Contains)
+        : string.Equals(query.Tag, target.RunTag, StringComparison.OrdinalIgnoreCase);
+
+    // A full list reaches back to its oldest run; one that is not full holds everything.
+    private static Dictionary<string, DateTimeOffset> ReachedOf(
+        IReadOnlyList<(RunsQuery Query, IReadOnlyList<Build> Runs)> read, ConnectionProfile profile)
+    {
+        var reached = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+        foreach (var target in profile.Targets)
+        {
+            var own = read.Where(r => IsOf(r.Query, target)).ToList();
+            if (own.Count > 1 && own.Where(r => r.Runs.Count >= r.Query.Top).Max(r => r.Runs.Min(b => b.QueueTime)) is { } since)
+            {
+                reached[target.Key] = since;
+            }
+        }
+
+        return reached;
     }
 
     /// <summary>
