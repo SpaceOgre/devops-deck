@@ -22,7 +22,8 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
   (`SelectionLoad`) is read again by F5, not by a poll ([Shell](shell-and-panes.md#shell)). It shows the
   cached snapshot at once, then fetches (stale-while-revalidate), polls on `VisibleInterval` while its page is
   shown and on `BackgroundInterval` otherwise, and backs off on `Retry-After` or a low `X-RateLimit-Remaining` from
-  `AdoHttp.LastRateLimit`. The rules are in `SyncSchedule`.
+  `AdoHttp.LastRateLimit`. The rules are in `SyncSchedule`. A held-back request (`X-RateLimit-Delay`) changes none of
+  them; it is said, see [Slowed down](#slowed-down).
 - **While the window cannot be seen** (hidden to the tray or minimised: `AppVisibility.IsWindowVisible` false) a source
   pauses, except one a notification kind leases (`SyncSource.PollsWhileHidden`: a `ConnectionShared<T>` lease with
   `IPollingLease.PollSourceWhileHidden`, which `NotificationFeed.FromSource` calls for the source that kind needs).
@@ -239,7 +240,8 @@ written by one background task from a bounded queue (a full queue drops new line
 characters and takes out anything that looks like a `Basic`/`Bearer` credential or an address's query string, as a
 second line of defence.
 
-What is logged: start-up (version, fixture mode, OS) and exit; each connection check's result (host, and the failure's
+What is logged: start-up (version, fixture mode, OS) and exit; requests held back or refused for their rate
+([Slowed down](#slowed-down)); each connection check's result (host, and the failure's
 facts); every failed Azure DevOps request, through one hook in the UI-free client (`AdoHttpOptions.OnFailure`, called
 from an exception filter in `AdoHttp`, so the exception is thrown on unchanged) as `LogText.Failure`: method, path
 without query (the identity service's without the descriptor), HTTP status, `AdoErrorKind` and Azure DevOps's type key;
@@ -584,6 +586,29 @@ Throttled requests are retried up to 3 times, waiting `Retry-After` (or 2 s, dou
 approval, a comment, a re-queued check (`PostOnceAsync`, `PatchOnceAsync`, `PatchOnceWithoutBodyAsync`) and a created work item (`PostJsonPatchOnceAsync`) are not resent:
 they may be done; after a 429 they are, but not an edited text (`PatchOverReadAsync`, see [Editing a text](pull-request-threads.md#editing-a-text)). `AdoHttp.LastRateLimit` holds the latest `X-RateLimit-*` / `Retry-After`
 headers for the sync engine.
+
+### Slowed down
+
+Azure DevOps holds a user's requests back before it refuses any, and says how long in `X-RateLimit-Delay` (seconds, with
+decimals). `AdoRateLimitStatus.Delay` has it. `AdoHttpOptions.OnRateLimit` is called with every answer that has a
+rate-limit header or is a 429, retried ones too. An answer with only the delay does **not** replace `LastRateLimit`: it
+says nothing about what is left or how long to wait, and would end a `Retry-After` that `AvatarSource` still keeps. The
+phone app sets no `OnRateLimit`.
+
+The desktop app's `Shared/Connection/Slowdown` (`AppServices.Slowdown`) gets them. It sends nothing and changes no wait.
+
+- **Log** (area `ratelimit`): a line when requests begin to be held back (this one's delay, limit, remaining); while it
+  goes on at most one a minute, with how many since the line before, the longest and the total; one with the totals when
+  none has been for five minutes (`Slowdown.Quiet`). One line for each 429, or 503 with `Retry-After`, with the wait asked
+  for. Never `X-RateLimit-Resource`: it is free text of the service.
+- **The window**: `IsSlowed` while a request was held back one second or more (`Noticeable`) or refused in the last five
+  minutes, or for as long as a longer `Retry-After`. The footer says it ([Shell](shell-and-panes.md#side-pane)).
+  A change of connection leaves it until it runs out.
+
+`fixtures/slowed-down` answers with the headers ([running](running-and-screenshots.md#another-teams-fixtures)). What must
+change together: a header read: `AdoHttp.RecordRateLimit`, `AdoRateLimitStatus`, `RateLimitTests`; a rule or a line:
+`Slowdown`, `SlowdownTests`, `LogSafetyTests`; the line's place: `PaneFooter`'s theme, `SlowdownWindowTests`,
+`SettingsViewModel.ShowsFooter`.
 
 What the client and the slices rest on that is not checked against Azure DevOps, by area, is in
 [quirks.md](quirks.md#quirks-found).

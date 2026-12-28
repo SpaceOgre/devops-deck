@@ -1,0 +1,13 @@
+{
+  // Fixture mode (--fixtures fixtures/slowed-down): the default set while Azure DevOps holds the user's requests back:
+  // the first check's answer carries the rate limit's headers, so the footer says "Azure DevOps is slowing you down" and
+  // the log gets its line. Nothing else differs.
+  "basedOn": "../default",
+  "responses": [
+    {
+      "path": "_apis/connectionData",
+      "file": "../default/connectionData.json",
+      "headers": { "X-RateLimit-Delay": "2.5", "X-RateLimit-Limit": "200", "X-RateLimit-Remaining": "0" }
+    }
+  ]
+}

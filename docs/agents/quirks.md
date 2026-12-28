@@ -18,6 +18,11 @@ so a concurrent edit after the last read can race the PATCH.
 what a team's own pipelines or extensions may do, which Azure DevOps does not promise. The first group, and what is marked
 **Seen** further down, is confirmed against Azure DevOps; nothing else is.
 
+**Held-back requests** (assumed, not tried): [Rate and usage limits](https://learn.microsoft.com/en-us/azure/devops/integrate/concepts/rate-limits)
+documents `X-RateLimit-Delay`, seconds with decimals, on a request that was delayed. No real answer with it has been seen,
+so neither is when it comes, with which other headers, nor whether it arrives on a successful answer only. The app reads 0
+to 3600 ([Slowed down](platform.md#slowed-down)).
+
 **Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed). [Wiki](wiki.md); whether equal texts have equal page versions is unknown. [Library](library.md#what-is-documented-and-assumed): sharing projects.
 
 **Confirmed**:

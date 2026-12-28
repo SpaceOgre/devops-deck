@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace DevOpsDeck.AzureDevOps;
 
 /// <summary>Settings for <see cref="AdoHttp"/>. The defaults suit the app; tests replace <see cref="Delay"/>.</summary>
@@ -29,6 +31,13 @@ public sealed class AdoHttpOptions
     /// </summary>
     public Action<AdoApiException>? OnFailure { get; init; }
 
+    /// <summary>
+    /// Called with every answer that carries a rate-limit header (<c>X-RateLimit-Delay</c> alone too) or is a 429, with the
+    /// answer's status; also for one that is then retried. Called on whatever thread reads the answer. Whatever this throws
+    /// is ignored. Null: nothing is called.
+    /// </summary>
+    public Action<AdoRateLimitStatus, HttpStatusCode>? OnRateLimit { get; init; }
+
     /// <summary>These settings with no retry of a throttled request.</summary>
     internal AdoHttpOptions WithoutRetries() => new()
     {
@@ -38,6 +47,7 @@ public sealed class AdoHttpOptions
         DefaultRetryDelay = DefaultRetryDelay,
         Delay = Delay,
         OnFailure = OnFailure,
+        OnRateLimit = OnRateLimit,
         TimeProvider = TimeProvider,
     };
 

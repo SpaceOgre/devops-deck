@@ -79,7 +79,9 @@ public sealed class AdoHttp
 
     /// <summary>
     /// The rate-limit headers of the latest response that had any, or <see langword="null"/> if none has yet.
-    /// The sync engine reads it to slow down before Azure DevOps starts rejecting requests.
+    /// The sync engine reads it to slow down before Azure DevOps starts rejecting requests. A response with only
+    /// <c>X-RateLimit-Delay</c> says nothing about what is left or how long to wait, so it does not replace this
+    /// (<see cref="AdoHttpOptions.OnRateLimit"/> is told of it).
     /// </summary>
     public AdoRateLimitStatus? LastRateLimit => Volatile.Read(ref _lastRateLimit);
 
@@ -1568,13 +1570,30 @@ public sealed class AdoHttp
         var limit = Number(Header(response, "X-RateLimit-Limit"));
         var remaining = Number(Header(response, "X-RateLimit-Remaining"));
         var resetSeconds = Number(Header(response, "X-RateLimit-Reset"));
-        if (retryAfter is null && resource is null && limit is null && remaining is null && resetSeconds is null)
+        // Azure DevOps holds a request back for up to 30 seconds; anything far above that is not read.
+        TimeSpan? delay = Number(Header(response, "X-RateLimit-Delay")) is >= 0 and <= 3600 and var held ? TimeSpan.FromSeconds(held) : null;
+        var saysUsage = retryAfter is not null || resource is not null || limit is not null || remaining is not null || resetSeconds is not null;
+        if (!saysUsage && delay is null && response.StatusCode != HttpStatusCode.TooManyRequests)
         {
             return null;
         }
 
         DateTimeOffset? reset = resetSeconds is { } seconds ? DateTimeOffset.FromUnixTimeSeconds((long)seconds) : null;
-        Volatile.Write(ref _lastRateLimit, new AdoRateLimitStatus(resource, limit, remaining, reset, retryAfter, now));
+        var status = new AdoRateLimitStatus(resource, limit, remaining, reset, retryAfter, now, delay);
+        if (saysUsage)
+        {
+            Volatile.Write(ref _lastRateLimit, status);
+        }
+
+        try
+        {
+            _options.OnRateLimit?.Invoke(status, response.StatusCode);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // A failing observer never changes what the caller sees.
+        }
+
         return retryAfter;
 
         static string? Header(HttpResponseMessage response, string name) =>

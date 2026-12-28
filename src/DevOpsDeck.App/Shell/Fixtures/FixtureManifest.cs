@@ -101,6 +101,7 @@ public sealed record FixtureConnection(
 /// else changes meanwhile. Left out: none.
 /// </param>
 /// <param name="Echo">Whether the request's own body is the answer, as for an item that is replaced whole; <paramref name="File"/> is then not read.</param>
+/// <param name="Headers">Headers the answer carries too, such as those of the rate limit. Left out: none.</param>
 public sealed record FixtureResponse(
     string? Method,
     string Path,
@@ -111,7 +112,8 @@ public sealed record FixtureResponse(
     IReadOnlyList<string>? Body = null,
     int? Delay = null,
     int? After = null,
-    bool Echo = false);
+    bool Echo = false,
+    IReadOnlyDictionary<string, string>? Headers = null);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

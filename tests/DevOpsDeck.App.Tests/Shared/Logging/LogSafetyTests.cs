@@ -12,6 +12,7 @@ using DevOpsDeck.App.Tests.Features.Deployments;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Auth;
+using DevOpsDeck.AzureDevOps.Json;
 using TUnit.Core.Executors;
 using Pipelines = DevOpsDeck.App.Features.Pipelines;
 
@@ -24,6 +25,36 @@ namespace DevOpsDeck.App.Tests.Shared.Logging;
 /// </summary>
 public class LogSafetyTests
 {
+    // The resource header is free text of the service, so it could hold a name: it stays out, as does the query.
+    [Test]
+    public async Task A_held_back_and_a_refused_request_are_logged_without_the_resource_or_the_query()
+    {
+        using var test = new TestServices();
+        var held = new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Content = new StringContent("{}") };
+        held.Headers.Add("X-RateLimit-Resource", "Build/Sample Person");
+        held.Headers.Add("X-RateLimit-Delay", "4.5");
+        held.Headers.RetryAfter = new(TimeSpan.FromSeconds(30));
+        test.Handler.Respond("_apis/projects", () => held);
+        using var client = new HttpClient(test.Handler, disposeHandler: false);
+        var http = new AdoHttp(
+            client,
+            AdoOrganization.Parse("https://dev.azure.com/sample-org"),
+            new PatCredential(Token),
+            new AdoHttpOptions { MaxRateLimitRetries = 0, OnRateLimit = test.Services.Slowdown.Record });
+
+        var query = new AdoQuery();
+        query.Add("searchText", QueryValue);
+        await Assert.That(() => http.GetAsync("_apis/projects", AdoJsonContext.Default.AdoListTeamProjectReference, query))
+            .Throws<AdoApiException>();
+        var text = test.ReadLog();
+
+        await Assert.That(text).Contains("Azure DevOps refused a request for now (HTTP 429) and asks to wait 30 s.");
+        await Assert.That(text).Contains("Azure DevOps is holding requests back: this one 4.5 s.");
+        await Assert.That(text).DoesNotContain("Sample Person");
+        await Assert.That(text).DoesNotContain(QueryValue);
+        await Assert.That(text).DoesNotContain(Token);
+    }
+
     private const string Token = "log-test-pat-0123456789abcdefghijklmnopqrstuv";
     private const string CommentText = "Secret plan for the tenant budget, do not log me";
     private const string QueryValue = "query-value-that-must-not-be-logged";

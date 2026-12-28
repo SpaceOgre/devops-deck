@@ -246,4 +246,89 @@ public class RateLimitTests
 
         await Assert.That(ado.Http.LastRateLimit!.Remaining).IsEqualTo(5);
     }
+
+    [Test]
+    public async Task The_delay_is_read_in_seconds_and_told()
+    {
+        var told = new List<(AdoRateLimitStatus Status, HttpStatusCode Code)>();
+        var handler = new FakeHandler().RespondJson(EmptyList, r =>
+        {
+            r.Headers.Add("X-RateLimit-Delay", "2.75");
+            r.Headers.Add("X-RateLimit-Remaining", "0");
+        });
+        var http = Told(handler, told);
+
+        await http.GetAsync("_apis/projects", AdoJsonContext.Default.AdoListTeamProjectReference);
+
+        await Assert.That(http.LastRateLimit!.Delay).IsEqualTo(TimeSpan.FromSeconds(2.75));
+        await Assert.That(told.Single().Status).IsEqualTo(http.LastRateLimit);
+        await Assert.That(told.Single().Code).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task An_answer_with_only_the_delay_is_told_and_replaces_nothing_the_waits_go_by()
+    {
+        var told = new List<(AdoRateLimitStatus Status, HttpStatusCode Code)>();
+        var handler = new FakeHandler()
+            .RespondJson(EmptyList, r => Throttle(r, TimeSpan.FromSeconds(60)))
+            .RespondJson(EmptyList, r => r.Headers.Add("X-RateLimit-Delay", "1.5"));
+        var http = Told(handler, told);
+
+        await http.GetAsync("_apis/projects", AdoJsonContext.Default.AdoListTeamProjectReference);
+        var asked = http.LastRateLimit;
+        await http.GetAsync("_apis/projects", AdoJsonContext.Default.AdoListTeamProjectReference);
+
+        await Assert.That(http.LastRateLimit).IsSameReferenceAs(asked);
+        await Assert.That(told.Count).IsEqualTo(2);
+        await Assert.That(told[1].Status.Delay).IsEqualTo(TimeSpan.FromSeconds(1.5));
+    }
+
+    [Test]
+    [Arguments("soon")]
+    [Arguments("-1")]
+    [Arguments("NaN")]
+    [Arguments("1e40")]
+    public async Task A_delay_that_is_no_number_of_seconds_is_not_read(string value)
+    {
+        var told = new List<(AdoRateLimitStatus Status, HttpStatusCode Code)>();
+        var handler = new FakeHandler().RespondJson(EmptyList, r => r.Headers.TryAddWithoutValidation("X-RateLimit-Delay", value));
+        var http = Told(handler, told);
+
+        await http.GetAsync("_apis/projects", AdoJsonContext.Default.AdoListTeamProjectReference);
+
+        await Assert.That(told).IsEmpty();
+    }
+
+    [Test]
+    public async Task Every_429_is_told_headers_or_not_also_one_that_is_retried_and_a_failing_listener_changes_nothing()
+    {
+        var told = new List<(AdoRateLimitStatus Status, HttpStatusCode Code)>();
+        var handler = new FakeHandler()
+            .Respond(HttpStatusCode.TooManyRequests)
+            .RespondJson(EmptyList);
+        var http = Told(handler, told, fails: true);
+
+        var result = await http.GetAsync("_apis/projects", AdoJsonContext.Default.AdoListTeamProjectReference);
+
+        await Assert.That(result.Count).IsEqualTo(0);
+        await Assert.That(told.Single().Code).IsEqualTo(HttpStatusCode.TooManyRequests);
+        await Assert.That(http.LastRateLimit).IsNull();
+    }
+
+    private static AdoHttp Told(FakeHandler handler, List<(AdoRateLimitStatus, HttpStatusCode)> told, bool fails = false) => new(
+        new HttpClient(handler),
+        AdoOrganization.Parse("https://dev.azure.com/sample-org"),
+        new PatCredential("token"),
+        new AdoHttpOptions
+        {
+            Delay = (_, _) => Task.CompletedTask,
+            OnRateLimit = (status, code) =>
+            {
+                told.Add((status, code));
+                if (fails)
+                {
+                    throw new InvalidOperationException("listener");
+                }
+            },
+        });
 }

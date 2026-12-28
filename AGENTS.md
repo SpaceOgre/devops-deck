@@ -146,6 +146,7 @@ fixtures/other-team/            a second project whose team works in another way
 fixtures/five-environments/     that team with a profile of five environments with long names (generated)
 fixtures/two-projects/          the default set with that team's project as a second one of the organisation
 fixtures/runs-on-their-way/     the default set with unfinished runs that the app did not start (generated)
+fixtures/slowed-down/           the default set while Azure DevOps holds requests back (the rate limit's headers)
 fixtures/stress/                three invented pull requests with many threads and files, for --timing-probe (generated)
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
