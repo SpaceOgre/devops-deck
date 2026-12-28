@@ -19,7 +19,10 @@ public sealed partial class CloneChoice : ObservableObject
 
     public string Text => Match.Branch is { } branch ? $"{Match.Folder} (on {branch})" : Match.Folder;
 
-    public string Repository => Match.Repository.Name;
+    /// <summary>The project, to tell two repositories of one name apart; null when it need not be named.</summary>
+    public string? Project { get; init; }
+
+    public string Repository => Project is null ? Match.Repository.Name : $"{Match.Repository.Name} in {Project}";
 
     [ObservableProperty]
     public partial bool IsChecked { get; set; }
