@@ -21,7 +21,7 @@ internal sealed class Shell : Grid
         [Place.MyWork] = "Icon.Home",
         [Place.Sprints] = "Icon.Sprint",
         [Place.PullRequests] = "Icon.PullRequest",
-        [Place.Pipelines] = "Icon.Phone.Pipelines",
+        [Place.Pipelines] = "Icon.Pipelines",
         [Place.Code] = "Icon.FileCode",
     };
 
