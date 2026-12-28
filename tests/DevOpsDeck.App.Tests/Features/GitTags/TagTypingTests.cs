@@ -1,5 +1,4 @@
 using DevOpsDeck.App.Features.GitTags;
-using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Tests.Features.GitTags;
 
@@ -7,12 +6,12 @@ public sealed class TagTypingTests
 {
     private static readonly DateTimeOffset _now = new(2026, 7, 20, 12, 0, 0, TimeSpan.Zero);
 
-    private static readonly TagStarts _nothing = new TagStarts.Looked(null, [], false);
+    private static readonly EarlierRuns _nothing = new EarlierRuns.Quiet();
 
     private static IReadOnlyList<DateTimeOffset?> Ago(params double?[] days) => [.. days.Select(d => d is { } ago ? _now.AddDays(-ago) : (DateTimeOffset?)null)];
 
-    private static string? Why(TagStarts? starts, bool areAllTagsRead = true, IReadOnlyList<DateTimeOffset?>? made = null) =>
-        TagTyping.WhyNotShown(starts, areAllTagsRead, made ?? Ago(2, 40, 90), _now);
+    private static string? Why(EarlierRuns? runs, bool areAllTagsRead = true, IReadOnlyList<DateTimeOffset?>? made = null) =>
+        TagTyping.WhyNotShown(runs, areAllTagsRead, made ?? Ago(2, 40, 90), _now);
 
     [Test]
     public async Task Three_tags_that_started_nothing_the_newest_lately_show_it()
@@ -37,7 +36,7 @@ public sealed class TagTypingTests
     public async Task A_read_that_failed_or_is_not_finished_does_not()
     {
         await Assert.That(Why(null)).IsEqualTo("what earlier tags started is not read yet");
-        await Assert.That(Why(new TagStarts.Unread("v1", "No answer."))).IsEqualTo("what earlier tags started could not be read");
+        await Assert.That(Why(new EarlierRuns.Unread("v1"))).IsEqualTo("what earlier tags started could not be read");
         await Assert.That(Why(_nothing, areAllTagsRead: false)).IsEqualTo("there are more tags than were read");
     }
 
@@ -60,18 +59,14 @@ public sealed class TagTypingTests
     }
 
     [Test]
-    public async Task Any_run_that_was_started_does_not()
+    public async Task A_run_that_was_not_started_by_hand_does_not_and_the_tag_is_named()
     {
-        var run = new Build(1, "1", default, default, null, null, null, null, null, default, null, null, null, null);
-        foreach (var starts in new TagStarts[]
-        {
-            // One that deploys, one that does not, and one that somebody started by hand, which leaves no runs to show.
-            new TagStarts.Looked("v1", [run], true) { SawRun = true },
-            new TagStarts.Looked("v1", [run], false) { SawRun = true },
-            new TagStarts.Looked(null, [], false) { SawRun = true },
-        })
-        {
-            await Assert.That(Why(starts)).IsEqualTo("an earlier tag like it has a run");
-        }
+        await Assert.That(Why(new EarlierRuns.Started("v2.7.2"))).IsEqualTo("v2.7.2 has a run that was not started by hand");
+    }
+
+    [Test]
+    public async Task Four_tags_that_started_nothing_show_it_too()
+    {
+        await Assert.That(Why(_nothing, made: Ago(40, 90, 120, 2))).IsNull();
     }
 }

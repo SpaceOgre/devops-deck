@@ -52,7 +52,7 @@ public sealed partial class VersionTagForm : TagForm
         _startBranch = branch;
         _tagsLoad.PropertyChanged += (_, _) => Shown();
         _contentsLoad.PropertyChanged += (_, _) => Shown();
-        _tagsLoad.Start(ct => Reads.AllTagsAsync(VersionNames.LiteralPrefix(versioning.Tag), ct), ApplyTags, "Could not read the versions");
+        _tagsLoad.Start(ReadTagsAsync, ApplyTags, "Could not read the versions");
         Begin();
     }
 
@@ -152,10 +152,25 @@ public sealed partial class VersionTagForm : TagForm
         NameChanged(TypingPause);
     }
 
-    private void ApplyTags((IReadOnlyList<RepositoryTag> Tags, bool IsAll) read)
+    // All tags, since a typed name of another kind is compared with its own. In a repository with more than are read, the
+    // versions are read by what they begin with too.
+    private async Task<(IReadOnlyList<RepositoryTag> All, bool AreAll, IReadOnlyList<RepositoryTag> Versions, bool AreAllVersions)> ReadTagsAsync(CancellationToken cancellationToken)
     {
-        var tags = read.Tags;
-        (_tags, _hasAllTags) = read;
+        var (all, areAll) = await Reads.AllTagsAsync(null, cancellationToken);
+        var prefix = VersionNames.LiteralPrefix(_versioning.Tag);
+        if (areAll || prefix.Length == 0)
+        {
+            return (all, areAll, [.. all.Where(t => t.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))], areAll);
+        }
+
+        var (versions, areAllVersions) = await Reads.AllTagsAsync(prefix, cancellationToken);
+        return (all, false, versions, areAllVersions);
+    }
+
+    private void ApplyTags((IReadOnlyList<RepositoryTag> All, bool AreAll, IReadOnlyList<RepositoryTag> Versions, bool AreAllVersions) read)
+    {
+        var tags = read.Versions;
+        (_tags, _hasAllTags) = (tags, read.AreAllVersions);
         var dates = _data.Tags.GroupBy(t => t.ObjectId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Date, StringComparer.Ordinal);
         _versions = VersionRules.NewestFirst(tags
             .Select(t => VersionNames.TryParseTag(_versioning.Tag, t.Name) is { } version
@@ -163,8 +178,8 @@ public sealed partial class VersionTagForm : TagForm
                 : null)
             .OfType<VersionTag>());
         Commit.ShowTags(tags);
+        ShowEarlier(read.All, read.AreAll);
         Offer();
-        ReadStartedBy([.. _versions.Select(v => tags.First(t => t.Name == v.Name))], _hasAllTags);
         Count();
     }
 
@@ -184,7 +199,10 @@ public sealed partial class VersionTagForm : TagForm
             if (_wanted is not null && !_isPicked && Branch.IsMissing(_startBranch))
             {
                 (_isPicked, _isOther) = (true, true);
+                // Not typed: nothing more of it is waited for.
+                IsFilling = true;
                 OtherName = _wanted;
+                IsFilling = false;
             }
 
             Show([]);

@@ -43,7 +43,10 @@ public abstract partial class TagForm : ActionForm, IDisposable
     private readonly ITagDeploys _targets;
     private readonly SelectionLoad _started = new();
     private readonly SelectionLoad _deploys = new();
-    private IReadOnlyList<string> _earlier = [];
+    private IReadOnlyList<RepositoryTag>? _tagsThere;
+    private bool _areAllTagsRead;
+    // The earlier tags of the name as it is now, and what was read of them, or is being read.
+    private EarlierTagChoice? _earlier;
     private TagStarts? _startedRuns;
     // Why the earlier tags do not show that a tag like this starts nothing; null when they do. Read with _startedRuns.
     private string? _notShown;
@@ -124,11 +127,11 @@ public abstract partial class TagForm : ActionForm, IDisposable
             var pipelines = WordText.Join([.. started.Runs.Select(r => r.Definition!.Name ?? "a pipeline").Distinct(StringComparer.Ordinal)]);
             var text = started is TagStarts.Unread ? $"What {started.Tag} started could not be read."
                 : pipelines.Length > 0 ? $"{started.Tag} started {pipelines}"
-                : _earlier.Count == 0 ? "There is no earlier tag to tell which."
-                : $"{WordText.Join([.. _earlier.Take(TagReads.EarlierTags)])} started none that Azure DevOps still has.";
+                : _earlier!.Alike.Count == 0 ? "There is no earlier tag to tell which."
+                : $"{WordText.Join(_earlier.Alike)} started none that Azure DevOps still has.";
             if (StartsNothing)
             {
-                text = $"The last three tags, {WordText.Join([.. _earlier.Take(TagReads.EarlierTags)])}, started nothing.";
+                text = $"{WordText.Join(_earlier!.Judged)} started nothing.";
             }
 
             var isOpen = pipelines.Length > 0;
@@ -241,7 +244,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
             if (StartsNothing && Doubtful.Any())
             {
-                lines.Add("The last three tags started nothing, so no name is asked for.");
+                lines.Add($"{WordText.Join(_earlier!.Judged)} started nothing, so no name is asked for.");
             }
 
             var said = lines.OfType<string>().ToList();
@@ -290,6 +293,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         _isBuilt = true;
         SuggestMessage();
+        ReadEarlier(TimeSpan.Zero);
         Branch.Load();
     }
 
@@ -308,7 +312,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
         _started.Stop();
         _deploys.Stop();
         (Reads, RepositoryName) = (reads, name);
-        (_earlier, _startedRuns, _deploysNow, _deploysOf) = ([], null, [], null);
+        (_tagsThere, _earlier, _startedRuns, _deploysNow, _deploysOf) = (null, null, null, [], null);
         (_movedTo, _movedText, _deploysText, _messageRefusal) = (null, null, null, null);
         (Branch, Commit) = FieldsOf(startBranch);
         Commit.Want(commit);
@@ -334,27 +338,42 @@ public abstract partial class TagForm : ActionForm, IDisposable
         if (_isBuilt)
         {
             SuggestMessage();
+            ReadEarlier(pause);
             ReadDeploys(pause);
             Shown();
         }
     }
 
-    /// <summary>
-    /// Reads what <paramref name="earlier"/>, the last tags of its kind, the newest first, started: most likely what the new one
-    /// starts. After <paramref name="pause"/>, while a name is typed. When they started nothing it also reads when they were
-    /// made (<see cref="TagTyping"/>), and the answer counts only with that.
-    /// </summary>
-    /// <param name="areAllTagsRead">Whether all of the repository's tags were read, so that these are its last ones.</param>
-    protected void ReadStartedBy(IReadOnlyList<RepositoryTag> earlier, bool areAllTagsRead, TimeSpan pause = default)
+    /// <summary>The repository's tags, once they are read: the new one is compared with some of them.</summary>
+    /// <param name="areAllTagsRead">Whether these are all of the repository's tags.</param>
+    protected void ShowEarlier(IReadOnlyList<RepositoryTag> tags, bool areAllTagsRead)
     {
-        ArgumentNullException.ThrowIfNull(earlier);
-        var reads = Reads;
-        var looked = earlier.Take(TagReads.EarlierTags).ToList();
-        _earlier = [.. earlier.Select(t => t.Name)];
-        var names = _earlier;
+        ArgumentNullException.ThrowIfNull(tags);
+        (_tagsThere, _areAllTagsRead, _earlier) = (tags, areAllTagsRead, null);
+        ReadEarlier(TimeSpan.Zero);
+    }
+
+    // What the tags that the name is compared with started: most likely what the new one starts. Read again when another
+    // name is compared with others, after the pause while it is typed. When they started nothing it also reads when they
+    // were made (TagTyping), and the answer counts only with that. Until then nothing is known of the name.
+    private void ReadEarlier(TimeSpan pause)
+    {
+        if (_tagsThere is not { } tags || GitTagNames.Problem(TagName) is not null)
+        {
+            return;
+        }
+
+        var choice = EarlierTagChoice.Of(TagName, tags.Select(t => t.Name), Reads.Connection.Profile.Versioning?.Tag);
+        if (choice.Same(_earlier))
+        {
+            return;
+        }
+
+        var (reads, areAll) = (Reads, _areAllTagsRead);
+        var judged = choice.Judged.Select(name => tags.First(t => t.Name == name)).ToList();
 
         // What the tags before started says nothing of a name of another kind, nor does where that deploys.
-        _startedRuns = null;
+        (_earlier, _startedRuns) = (choice, null);
         ReadDeploys();
         _started.Start(
             async ct =>
@@ -364,16 +383,16 @@ public abstract partial class TagForm : ActionForm, IDisposable
                     await Task.Delay(pause, Time, ct);
                 }
 
-                var started = await reads.StartedByAsync(names, ct);
-                IReadOnlyList<DateTimeOffset?> made = started is TagStarts.Looked { SawRun: false } && areAllTagsRead && looked.Count == TagReads.EarlierTags
-                    ? await reads.MadeAsync(looked, ct)
-                    : new DateTimeOffset?[looked.Count];
-                return (Started: started, Made: made);
+                var (starts, runs) = await reads.EarlierAsync(choice, ct);
+                IReadOnlyList<DateTimeOffset?> made = runs is EarlierRuns.Quiet && areAll && judged.Count >= TagReads.EarlierTags
+                    ? await reads.MadeAsync(judged, ct)
+                    : new DateTimeOffset?[judged.Count];
+                return (Starts: starts, Runs: runs, Made: made);
             },
             read =>
             {
-                _startedRuns = read.Started;
-                _notShown = TagTyping.WhyNotShown(read.Started, areAllTagsRead, read.Made, Time.GetUtcNow());
+                _startedRuns = read.Starts;
+                _notShown = TagTyping.WhyNotShown(read.Runs, areAll, read.Made, Time.GetUtcNow());
                 ReadDeploys();
                 Shown();
             },
@@ -583,7 +602,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     private async Task RequireSameDeploysAsync(NewTag tag, CancellationToken cancellationToken)
     {
         var started = _startedRuns!;
-        if (started is TagStarts.Unread && await Reads.StartedByAsync(_earlier, cancellationToken) is TagStarts.Looked read)
+        if (started is TagStarts.Unread && await Reads.StartedByAsync(_earlier!.Alike, cancellationToken) is TagStarts.Looked read)
         {
             _startedRuns = started = read;
         }
