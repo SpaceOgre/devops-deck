@@ -113,6 +113,12 @@ public sealed record CommentScreen(CommentOn On, int Id, OwnComment? Edit = null
 /// <param name="Thread">Its thread on a pull request; 0 on a work item, which has none.</param>
 public sealed record OwnComment(int Id, int Thread = 0);
 
+/// <summary>What the dots over a file or a log offer. Never saved: it is what is on the screen under it.</summary>
+public sealed record FileMenuSheet(PullRequests.FileMenu Menu) : Screen
+{
+    public override bool IsSheet => true;
+}
+
 /// <summary>Azure DevOps refused a write: what the token needs for one.</summary>
 /// <param name="NeedsCode">It was one of those that need Change pull requests, and Code: Read &amp; write.</param>
 public sealed record WriteRefusedSheet(bool NeedsCode = false) : Screen
@@ -538,7 +544,7 @@ public sealed class Navigation
 
     /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change that was begun, nor a diagram, which is its text.</summary>
     /// <param name="project">The project whose screens they are: the same number is another item in another one.</param>
-    internal string Save(Guid? project) => JsonSerializer.Serialize(new SavedScreens(project, [.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or StoppedWriteSheet or RemoveProjectSheet or ProfileForSheet or DiagramScreen))]), NavigationJsonContext.Default.SavedScreens);
+    internal string Save(Guid? project) => JsonSerializer.Serialize(new SavedScreens(project, [.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or StoppedWriteSheet or RemoveProjectSheet or ProfileForSheet or DiagramScreen or FileMenuSheet))]), NavigationJsonContext.Default.SavedScreens);
 
     /// <summary>
     /// Shows a saved stack again, or its place only when it is of another project than <paramref name="project"/>; a text it cannot read
