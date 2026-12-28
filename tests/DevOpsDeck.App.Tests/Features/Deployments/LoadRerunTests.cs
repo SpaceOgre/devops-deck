@@ -4,12 +4,13 @@ using System.Text.Json.Nodes;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Tests.Support;
+using TUnit.Assertions.Enums;
 using TUnit.Core.Executors;
 
 namespace DevOpsDeck.App.Tests.Features.Deployments;
 
 /// <summary>
-/// What is read about a stage that was run again: the attempt before it, with one request a run, only while what a target runs
+/// What is read about a stage that was run again: the attempts before it, with one request a run and refresh, only while what a target runs
 /// is not known without it, and never again once it is known.
 /// </summary>
 [TestExecutor<DedicatedThreadExecutor>]
@@ -130,6 +131,160 @@ public class LoadRerunTests
     }
 
     [Test]
+    [Arguments("succeeded", "v2.7.1")]
+    [Arguments("failed", "v2.7.0")]
+    public async Task Each_attempt_before_is_read_once_one_a_refresh_the_newest_first(string first, string runs)
+    {
+        using var fixtures = new DefaultFixtures();
+        RunAgain(fixtures, attempts: 3);
+        fixtures.Capture.AtOnce = uri => IsAttempt(uri, 2) ? Timeline("completed", "failed", 2) : IsAttempt(uri, 1) ? Timeline("completed", first, 1) : null;
+
+        DeploymentList? list = null;
+        var reads = new List<(int Second, int First)>();
+        for (var i = 0; i < 3; i++)
+        {
+            list = await LoadDeployments.RunAsync(fixtures.Connection, list, CancellationToken.None);
+            reads.Add((Reads(fixtures, 2), Reads(fixtures, 1)));
+            await Assert.That(StateOf(fixtures, list).Current?.Label).IsEqualTo(i == 0 ? null : runs);
+        }
+
+        await Assert.That(reads).IsEquivalentTo([(1, 0), (1, 1), (1, 1)], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Two_stages_of_a_run_both_get_their_turn_also_when_the_first_gets_no_answer()
+    {
+        const string demo = "5a3c1e00-0000-4000-8000-0000000eb119";
+        using var fixtures = new DefaultFixtures(runAgain: true);
+        int DemoReads() => fixtures.Capture.Sent.Count(r => r.Uri.Contains($"/builds/9119/timeline/{demo}?", StringComparison.Ordinal));
+        fixtures.Capture.MapBody = (uri, text) =>
+        {
+            if (!uri.Contains("/builds/9119/timeline?", StringComparison.Ordinal))
+            {
+                return text;
+            }
+
+            var root = JsonNode.Parse(text)!;
+            var stage = root["records"]!.AsArray().Single(r => (string?)r!["identifier"] == "deploy_demo")!;
+            (stage["attempt"], stage["result"], stage["startTime"], stage["finishTime"]) = (2, "failed", "2026-12-14T08:20:00Z", "2026-12-14T08:30:00Z");
+            stage["previousAttempts"] = new JsonArray(new JsonObject { ["attempt"] = 1, ["timelineId"] = demo, ["recordId"] = Record });
+            return root.ToJsonString();
+        };
+        fixtures.Capture.AtOnce = uri => uri.Contains($"/builds/9119/timeline/{demo}?", StringComparison.Ordinal) ? Timeline("completed", "succeeded", 1) : null;
+        fixtures.Capture.Status = (_, uri) => IsEarlier(uri) ? HttpStatusCode.Forbidden : null;
+
+        // Prod's comes first and gets no answer, so Demo's goes before it the next time.
+        var first = await LoadDeployments.RunAsync(fixtures.Connection, null, CancellationToken.None);
+        await Assert.That((EarlierReads(fixtures), DemoReads())).IsEqualTo((1, 0));
+        var second = await LoadDeployments.RunAsync(fixtures.Connection, first, CancellationToken.None);
+        await Assert.That((EarlierReads(fixtures), DemoReads())).IsEqualTo((1, 1));
+        await Assert.That(DeploymentRules.StateOfAll(second, fixtures.Connection.Profile).Single(t => t.Key == "orders-api/Demo").Current!.Label).IsEqualTo("v2.7.1");
+
+        await LoadDeployments.RunAsync(fixtures.Connection, second, CancellationToken.None);
+        await Assert.That((EarlierReads(fixtures), DemoReads())).IsEqualTo((2, 1));
+    }
+
+    [Test]
+    public async Task The_fixtures_have_both_ends_one_not_known_and_one_known_after_all()
+    {
+        using var fixtures = new DefaultFixtures(runAgain: true);
+
+        var list = await LoadDeployments.RunAsync(fixtures.Connection, null, CancellationToken.None);
+
+        await Assert.That(StateOf(fixtures, list).Now is NotKnownSinceRerun { Rerun.RunId: Again }).IsTrue();
+        var demo = DeploymentRules.StateOfAll(list, fixtures.Connection.Profile).Single(t => t.Key == "orders-api/Demo");
+        await Assert.That((demo.Current!.Label, demo.Failed!.Label, demo.Failed.Attempt)).IsEqualTo(("v2.7.0", "v2.7.0", 2));
+    }
+
+    [Test]
+    public async Task Redeploy_chooses_nothing_while_what_runs_is_not_known_and_says_why()
+    {
+        using var fixtures = new DefaultFixtures(runAgain: true);
+        var list = await LoadDeployments.RunAsync(fixtures.Connection, null, CancellationToken.None);
+        var prod = StateOf(fixtures, list);
+        var test = DeploymentRules.StateOfAll(list, fixtures.Connection.Profile).Single(t => t.Key == "orders-api/Test") with { Now = prod.Now, History = prod.History };
+
+        foreach (var (target, name) in new[] { (prod, "Prod"), (test, (string?)null) })
+        {
+            var environment = target.Target.Environment;
+            var form = new RedeployForm(fixtures.Connection, target, _ => null, () => null);
+            await Assert.That((form.Source.Selected, form.Body)).IsEqualTo(((FormChoice?)null, (DevOpsDeck.AzureDevOps.Dtos.RunPipelineParameters?)null));
+            await Assert.That(form.Problem).IsEqualTo(
+                $"Pick the run to deploy again: none is chosen for you, as what {environment} runs now is not known since v2.7.1 was run again.");
+
+            form.Source.Selected = form.Source.Options[0];
+            await Assert.That((form.Problem, form.IsDestructive, form.RequiredName)).IsEqualTo(((string?)null, true, name));
+            await Assert.That(form.Warning!).Contains($"What {environment} runs now is not known since v2.7.1 was run again: v2.7.0 may be older.");
+        }
+
+        // A success of the run that was run again is among the choices once one is known, also while a later attempt is not.
+        var runs = list.Runs.Select(r => r.Id != Again ? r : r with
+        {
+            Stages = [.. r.Stages!.Select(s => s.Identifier != "deploy_prod" ? s : s with { Attempt = 3, Earlier = [new EarlierAttempt(1, DeployStageState.Succeeded, s.StartedAt)] })],
+        });
+        var known = StateOf(fixtures, list with { Runs = [.. runs] });
+        await Assert.That(known.Now is NotKnownSinceRerun).IsTrue();
+        await Assert.That(DeploymentActionRules.Sources(known).Select(s => s.RunId)).Contains(Again);
+    }
+
+    [Test]
+    public async Task A_rerun_that_was_skipped_is_said_once_and_its_run_opens()
+    {
+        using var fixtures = new DefaultFixtures(runAgain: true);
+        using var test = fixtures.Services();
+        using var page = await DeploymentActionsTests.OpenAsync(test);
+        var lists = page.Targets.Lists!;
+        var prod = lists.Target(Prod)!;
+        var skipped = ((NotKnownSinceRerun)prod.Now.Value!).Rerun with { State = DeployStageState.NotRun };
+        var target = prod with { Deployments = [], Incoming = [], Failed = null, History = [], Superseded = [], Unsure = [skipped], Now = new NotKnownSinceRerun([skipped], null) };
+
+        await Assert.That(target.IsEmpty).IsFalse();
+        await Assert.That(DeploymentPresenter.EmptyLineOrNone(target)).DoesNotContain("No run reached");
+        await Assert.That(DeploymentCard.Of(target, skipped.Time, _ => ApprovalWaitsFor.NotKnown).RunId).IsEqualTo(Again);
+        var link = page.Targets.Detail.LinksOf(target).Single();
+        await Assert.That((link.Header, link.Link.Note)).IsEqualTo(("Run again", $"was asked for again and did not run · {skipped.RequestedFor}"));
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_rerun_whose_own_timeline_got_no_answer_is_read_again_until_it_is(bool isHidden)
+    {
+        using var fixtures = new DefaultFixtures();
+        var known = await LoadDeployments.RunAsync(fixtures.Connection, null, CancellationToken.None);
+        RunAgain(fixtures);
+        if (isHidden)
+        {
+            // No newest list has it any more: only its id finds it.
+            var again = fixtures.Capture.MapBody!;
+            DeployConfirmTests.Hide(fixtures);
+            DeployConfirmTests.AnswerById(fixtures);
+            var byId = fixtures.Capture.MapBody!;
+            fixtures.Capture.MapBody = (uri, text) => byId(uri, again(uri, text));
+        }
+
+        int OwnReads() => fixtures.Capture.Sent.Count(r => r.Uri.Contains("/builds/9119/timeline?", StringComparison.Ordinal));
+        fixtures.Capture.NoAnswer = (_, uri) => uri.Contains("/builds/9119/timeline?", StringComparison.Ordinal);
+        var before = OwnReads();
+        var lost = await LoadDeployments.RunAsync(fixtures.Connection, known, CancellationToken.None);
+        await Assert.That(StateOf(fixtures, lost).Now is NotKnownRunUnread { Unread.RunId: Again, Last.Label: "v2.7.1" }).IsTrue();
+        await Assert.That(StateOf(fixtures, lost).UnknownRuns.Any(r => r.RunId == Again)).IsTrue();
+
+        // Kept in the stored list too, and through a second time without an answer.
+        var stored = JsonSerializer.Deserialize(
+            JsonSerializer.Serialize(lost, DeploymentsJsonContext.Default.DeploymentList), DeploymentsJsonContext.Default.DeploymentList)!;
+        var still = await LoadDeployments.RunAsync(fixtures.Connection, stored, CancellationToken.None);
+        await Assert.That(StateOf(fixtures, still).Now is NotKnownRunUnread { Unread.RunId: Again, Last.Label: "v2.7.1" }).IsTrue();
+        await Assert.That(OwnReads() - before).IsEqualTo(2);
+
+        fixtures.Capture.NoAnswer = null;
+        var read = await LoadDeployments.RunAsync(fixtures.Connection, still, CancellationToken.None);
+        await Assert.That(StateOf(fixtures, read).Current!.Label).IsEqualTo("v2.7.1");
+        await Assert.That(StateOf(fixtures, read).UnknownRuns.Any(r => r.RunId == Again)).IsFalse();
+        await Assert.That(EarlierReads(fixtures)).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task A_rerun_that_the_app_sent_loses_nothing_of_what_was_known()
     {
         using var fixtures = new DefaultFixtures();
@@ -154,13 +309,20 @@ public class LoadRerunTests
 
     private static bool IsEarlier(string uri) => uri.Contains($"/builds/9119/timeline/{Earlier}?", StringComparison.Ordinal);
 
+    // Attempt 1's timeline is Earlier, attempt 2's has its own.
+    private static string TimelineOf(int attempt) => attempt == 1 ? Earlier : "5a3c1e00-0000-4000-8000-0000000ec119";
+
+    private static bool IsAttempt(string uri, int attempt) => uri.Contains($"/builds/9119/timeline/{TimelineOf(attempt)}?", StringComparison.Ordinal);
+
+    private static int Reads(DefaultFixtures fixtures, int attempt) => fixtures.Capture.Sent.Count(r => IsAttempt(r.Uri, attempt));
+
     private static int EarlierReads(DefaultFixtures fixtures) => fixtures.Capture.Sent.Count(r => IsEarlier(r.Uri));
 
     private static TargetDeployments StateOf(DefaultFixtures fixtures, DeploymentList list) =>
         DeploymentRules.StateOfAll(list, fixtures.Connection.Profile).Single(t => t.Key == Prod);
 
     // v2.7.1's Prod stage, run again and failed; the run changed since.
-    private static void RunAgain(DefaultFixtures fixtures, bool hasPrevious = true) => fixtures.Capture.MapBody = (uri, text) =>
+    private static void RunAgain(DefaultFixtures fixtures, bool hasPrevious = true, int attempts = 2) => fixtures.Capture.MapBody = (uri, text) =>
     {
         if (!uri.Contains("/builds/9119/timeline?", StringComparison.Ordinal))
         {
@@ -169,10 +331,10 @@ public class LoadRerunTests
 
         var root = JsonNode.Parse(text)!;
         var stage = root["records"]!.AsArray().Single(r => (string?)r!["identifier"] == "deploy_prod")!;
-        (stage["attempt"], stage["result"], stage["startTime"], stage["finishTime"]) = (2, "failed", "2026-12-13T09:50:00Z", "2026-12-13T10:00:00Z");
+        (stage["attempt"], stage["result"], stage["startTime"], stage["finishTime"]) = (attempts, "failed", "2026-12-13T09:50:00Z", "2026-12-13T10:00:00Z");
         if (hasPrevious)
         {
-            stage["previousAttempts"] = new JsonArray(new JsonObject { ["attempt"] = 1, ["timelineId"] = Earlier, ["recordId"] = Record });
+            stage["previousAttempts"] = new JsonArray([.. Enumerable.Range(1, attempts - 1).Select(a => new JsonObject { ["attempt"] = a, ["timelineId"] = TimelineOf(a), ["recordId"] = Record })]);
         }
 
         return root.ToJsonString();

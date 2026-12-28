@@ -31,7 +31,7 @@ public sealed record DeploymentList(
     /// timed-out approval, another check) and whether an approval of it could not be read
     /// (<see cref="DeployStageSnapshot.CheckUnread"/>).
     /// 3: a stage that was run again also carries how its earlier attempts ended, as far as that is known
-    /// (<see cref="DeployStageSnapshot.Earlier"/>), and where the one before it is (<see cref="DeployStageSnapshot.Before"/>).
+    /// (<see cref="DeployStageSnapshot.Earlier"/>), and where they are (<see cref="DeployStageSnapshot.Before"/>).
     /// Bump it whenever what a cached run or stage holds or means changes, and say here what the new number means.
     /// </summary>
     public const int CurrentVersion = 3;
@@ -121,6 +121,12 @@ public sealed record DeployRunSnapshot(
     public bool IsCompleted => Status == RunState.Completed;
 
     /// <summary>
+    /// While its timeline could not be read (<see cref="Stages"/> null), its stages as they were last read; null when they never
+    /// were. What they say may have changed since.
+    /// </summary>
+    public IReadOnlyList<DeployStageSnapshot>? StagesBefore { get; init; }
+
+    /// <summary>
     /// The environments this app sent it to, when it queued it or reran a stage of it (<see cref="StartedRuns"/>), else
     /// null; never cached.
     /// </summary>
@@ -177,8 +183,8 @@ public sealed record DeployStageSnapshot(
     /// <summary>How its earlier attempts ended, those that are known: seen by an earlier refresh, or read afterwards. Null for none.</summary>
     public IReadOnlyList<EarlierAttempt>? Earlier { get; init; }
 
-    /// <summary>Where the attempt before this one can be read; null for a first attempt, or when Azure DevOps does not say.</summary>
-    public AttemptBefore? Before { get; init; }
+    /// <summary>Where each attempt before this one can be read; null for a first attempt, or when Azure DevOps does not say.</summary>
+    public IReadOnlyList<AttemptBefore>? Before { get; init; }
 }
 
 /// <summary>How an earlier attempt of a stage ended. It never changes, so it is kept for good.</summary>
@@ -187,12 +193,13 @@ public sealed record DeployStageSnapshot(
 /// <param name="FinishedAt">When it finished, or null.</param>
 public sealed record EarlierAttempt(int Attempt, DeployStageState State, DateTimeOffset? FinishedAt);
 
-/// <summary>The attempt before a stage's latest one: which record of which timeline of the run.</summary>
+/// <summary>An attempt before a stage's latest one: which record of which timeline of the run.</summary>
 /// <param name="Attempt">The attempt's number.</param>
 /// <param name="TimelineId">The timeline that holds it.</param>
 /// <param name="RecordId">Its record there.</param>
 /// <param name="IsUnreadable">Whether Azure DevOps answered without it: it is not asked for again.</param>
-public sealed record AttemptBefore(int Attempt, Guid TimelineId, Guid RecordId, bool IsUnreadable = false);
+/// <param name="Tries">How often it was asked for without an answer: one asked for less often goes first.</param>
+public sealed record AttemptBefore(int Attempt, Guid TimelineId, Guid RecordId, bool IsUnreadable = false, int Tries = 0);
 
 /// <summary>What stopped a failed deploy stage before its jobs ran.</summary>
 public enum DeployStop

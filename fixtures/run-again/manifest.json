@@ -6,6 +6,14 @@
       "file": "timeline-9119.json"
     },
     {
+      "path": "Sample Project/_apis/build/builds/9109/timeline",
+      "file": "timeline-9109.json"
+    },
+    {
+      "path": "Sample Project/_apis/build/builds/9109/timeline/5a3c1e00-0000-4000-8000-0000000eb109",
+      "file": "timeline-9109-before.json"
+    },
+    {
       "path": "Sample Project/_apis/build/builds/9119/timeline/5a3c1e00-0000-4000-8000-0000000ea119",
       "file": "timeline-gone.json",
       "status": 404

@@ -19,13 +19,15 @@ internal static class EnvironmentHistory
     /// <summary>The times <paramref name="target"/>'s deployments are known for, oldest first.</summary>
     public static IReadOnlyList<Held> Of(TargetDeployments target, DateTimeOffset now)
     {
-        var ran = target.History
+        var all = target.Deployments.Concat(target.Unsure).ToList();
+        var successes = all.SelectMany(d => d.State == DeployStageState.Succeeded ? d.EarlierSuccesses.Prepend(d) : d.EarlierSuccesses).ToList();
+        var ran = successes
             .Where(d => !d.IsOutsideTheLists || ReferenceEquals(d, target.Current))
             .OrderBy(d => d.Time)
             .ToList();
-        var unknown = target.Deployments.Concat(target.RerunsNotRun)
-            .Where(d => d.IsRerun && (d.State == DeployStageState.Succeeded || d.BeforeRerun is EarlierNotKnown))
-            .Select(d => (From: d.QueuedAt, To: RerunRules.KnownAgainAt(d, target.History) ?? now))
+        var unknown = all
+            .Where(d => d is { IsRerun: true, AreEarlierKnown: false })
+            .Select(d => (From: d.QueuedAt, To: d.BeforeRerun is EarlierDeployed { Deployment: var earlier } ? earlier.Time : RerunRules.KnownAgainAt(d, successes) ?? now))
             .OrderBy(w => w.From)
             .ToList();
         var held = new List<Held>();

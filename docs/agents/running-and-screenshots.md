@@ -130,7 +130,8 @@ pipeline that the app did not start: a CI build and a pull request's, which go n
 timeline, and one that two deploy modes fit ("may go to Prod").
 
 `fixtures/run-again` (`make_run_again.py`) is the default set where v2.7.1's stage for Prod was run again and failed, and the
-attempt before it cannot be read: [what runs there is not known](ways-to-deploy.md#a-stage-that-was-run-again).
+attempt before it cannot be read: [what runs there is not known](ways-to-deploy.md#a-stage-that-was-run-again). v2.7.0's for Demo
+was too, and there it can: Demo still runs it.
 
 ### Action names
 

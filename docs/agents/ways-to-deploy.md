@@ -107,23 +107,34 @@ What must change together: `BranchPatterns`, `ProfileValidation`, the Deploy for
 ### A stage that was run again
 
 A run's timeline has a stage's latest attempt alone. While v2.7.1's rerun runs, waits, failed, was cancelled or was
-skipped, v2.7.1 may still be what runs there, by the attempt before, so the version before it is never said to. One
+skipped, v2.7.1 may still be what runs there, by an earlier attempt, so the version before it is never said to. One
 rule (`RerunRules`), for the targets, every guard and the Releases page's calendar:
 
-- **Not known** from the time that run was queued until the rerun succeeds or a run queued later does: "not known since v2.7.1
-  was run again" everywhere, with the last known version where there is room. The guards treat it as every "not known".
+- **Not known** from the time that run was queued until the rerun succeeds, or another run does that
+  finished after the rerun began (`Deployment.BeganBy`; not known when it began: not settled): "not known since v2.7.1 was run
+  again" everywhere, with the last known version where there is room. A run that was only queued later settles nothing: the
+  earlier attempt may have been approved, and have deployed, after it. The guards treat it as every "not known".
 - **Known after all** by how the attempts before ended (`DeployStageSnapshot.Earlier`): a success is what runs there (its
   `Attempt`, and `LatestAttempt` for a retry), and when none succeeded, what ran before does.
 - **How they are known**: what the list held when the stage was run again (also for a rerun sent from here), at no request.
-  Else the timeline of the attempt before, which the stage names (`previousAttempts`): one request a run and refresh, only
-  while a target is not known without it, and kept for good. A 404, or a record that does not say how it ended, is not
-  asked for again (`AttemptBefore.IsUnreadable`); any other failure is, with the next refresh. An attempt further back is not
-  read: when the one before failed and an earlier one is not known, it stays not known.
+  Else the timelines of the attempts before, which the stage names (`previousAttempts`), the newest that is not known first, back
+  to a success or the first (`RerunRules.NextToRead`): one request a run and refresh, only while a target is not known without
+  it, and kept for good. A 404, or a record that does not say how it ended, is not asked for again
+  (`AttemptBefore.IsUnreadable`), and nothing before it is: it would settle nothing. Any other failure is asked for again, after
+  what the run's other stages need (`AttemptBefore.Tries`).
+- **The run's own timeline got no answer**: its stages as last read are kept (`DeployRunSnapshot.StagesBefore`). Was it what ran
+  there, or a rerun, what runs is "not known since v2.7.1's run could not be read" (`NotKnownRunUnread`), never the version
+  before, and the run is read again until it answers. "1 run could not be read" stays too.
+- **Run again where it runs** (an earlier success is known): the card, the version's cell ("now") and its page all say it runs
+  there, and the page and the cell's tooltip what the later attempt does (`EnvironmentLine.RunAgainText`).
+- **Redeploy** chooses no run while it is not known, on any environment, and says why; the rerun's own run is among the choices
+  once a success of it is known.
+- **A rerun that was skipped** is in no other part of the details, so it has its own ("Run again"), and the card opens it.
 - The run is read by id once no list holds it, so that it stays the reason.
 - **Documented** (REST 7.1): a record's `previousAttempts` (`attempt`, `timelineId`, `recordId`) and Timeline - Get with a
   `timelineId`. **Assumed, never seen**: that they lead to how a stage's earlier attempt ended. If they do not, it stays not known.
 
-`fixtures/run-again` shows it.
+`fixtures/run-again` shows both ends: Prod is not known, Demo is known by its earlier attempt.
 
 ## What is assumed
 

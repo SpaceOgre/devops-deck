@@ -146,7 +146,8 @@ public class ReleaseCalendarTests
     [Test]
     public async Task A_rerun_leaves_the_time_its_earlier_attempts_could_have_run_empty()
     {
-        // v2.7.0 queued and deployed on 3 Dec, v2.7.1 on 8 Dec, v2.7.0's stage run again on 10 Dec: its 3 Dec is gone.
+        // v2.7.0 queued and deployed on 3 Dec, v2.7.1 on 8 Dec, v2.7.0's stage run again on 10 Dec: when it was there before is gone,
+        // and that may have been after v2.7.1 too, had it been approved late.
         var environment = Environment(
             [
                 Sample.Ran("Test", "v2.6.0", 1, DeployStageState.Succeeded, 1),
@@ -155,8 +156,8 @@ public class ReleaseCalendarTests
             ]);
 
         await Assert.That(environment.Spans.Select(s => (s.Word!, s.From, s.To))).IsEquivalentTo(
-            [("v2.6.0", 1.375, 3 + (8d / 24)), ("v2.7.1", 8.375, 10.375), ("v2.7.0", 10.375, 14.5)], CollectionOrdering.Matching);
-        await Assert.That(environment.Since).IsEqualTo("since 10 Dec");
+            [("v2.6.0", 1.375, 3 + (8d / 24)), ("v2.7.0", 10.375, 14.5)], CollectionOrdering.Matching);
+        await Assert.That(environment.Since).IsNull();
     }
 
     [Test]
@@ -244,7 +245,7 @@ public class ReleaseCalendarTests
 
     // A stage run again: attempt 2 of a run queued on an earlier day of December.
     private static VersionDeployment Rerun(VersionDeployment given, int queued) =>
-        given with { Deployment = given.Deployment with { Attempt = 2, QueuedAt = new DateTimeOffset(2026, 12, queued, 8, 0, 0, TimeSpan.Zero) } };
+        given with { Deployment = given.Deployment with { Attempt = 2, BeganBy = given.Deployment.Time, QueuedAt = new DateTimeOffset(2026, 12, queued, 8, 0, 0, TimeSpan.Zero) } };
 
     private static VersionDeployment Branch(string label, int run, int day)
     {

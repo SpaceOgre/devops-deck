@@ -20,7 +20,7 @@ public static class OpenDeployTarget
         return target.Now switch
         {
             RunsThere => ActionAvailability.Available,
-            NotKnownSinceRerun => ActionAvailability.Unavailable($"{what}."),
+            NotKnownSinceRerun or NotKnownRunUnread => ActionAvailability.Unavailable($"{what}."),
             NotKnownRunsMissed => ActionAvailability.Unavailable($"{what}: later runs were not all read."),
             NoSuccessRead => ActionAvailability.Unavailable($"{what}: no deployment in the runs read succeeded."),
         };

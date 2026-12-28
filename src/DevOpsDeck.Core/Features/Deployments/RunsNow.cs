@@ -1,7 +1,7 @@
 namespace DevOpsDeck.App.Features.Deployments;
 
 /// <summary>What runs on a target now, as far as the runs read tell.</summary>
-public union RunsNow(RunsThere, NotKnownSinceRerun, NotKnownRunsMissed, NoSuccessRead);
+public union RunsNow(RunsThere, NotKnownSinceRerun, NotKnownRunUnread, NotKnownRunsMissed, NoSuccessRead);
 
 /// <summary>The newest successful deployment: it runs there.</summary>
 public sealed record RunsThere(Deployment Deployment);
@@ -17,6 +17,11 @@ public sealed record NotKnownSinceRerun(IReadOnlyList<Deployment> Reruns, Deploy
     /// <summary>The one to name.</summary>
     public Deployment Rerun => Reruns[0];
 }
+
+/// <summary>Not known while a run that was known to have deployed there, or was run again, changed and cannot be read.</summary>
+/// <param name="Unread">The deployment as it was last read.</param>
+/// <param name="Last">The newest success that is known, which may be gone; null for none.</param>
+public sealed record NotKnownRunUnread(Deployment Unread, Deployment? Last);
 
 /// <summary>Not known since runs were missed (<see cref="DeploymentList.Missed"/>).</summary>
 /// <param name="Last">The newest success that is known, which may be gone.</param>

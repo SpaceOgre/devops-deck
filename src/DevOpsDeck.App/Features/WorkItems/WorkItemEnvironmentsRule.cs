@@ -245,7 +245,7 @@ public static class WorkItemEnvironmentsRule
                 .Where(t => keys.Contains(t.Key) && string.Equals(t.Target.Environment, environment, StringComparison.OrdinalIgnoreCase))
                 .ToList();
             // Runs missed on one target, or a stage run again, may have put something newer there than the others' runs.
-            var unknown = here.OrderBy(t => t.Now is not NotKnownSinceRerun).FirstOrDefault(t => t.Now is NotKnownSinceRerun or NotKnownRunsMissed);
+            var unknown = here.OrderBy(t => t.Cause is null).FirstOrDefault(t => t.Now is NotKnownSinceRerun or NotKnownRunUnread or NotKnownRunsMissed);
             var current = unknown is not null ? null : here.Select(t => t.Current).OfType<Deployment>().MaxBy(d => d.Time);
             var incoming = here.SelectMany(t => t.Incoming)
                 .OrderBy(d => d.MayGoTo is not null)

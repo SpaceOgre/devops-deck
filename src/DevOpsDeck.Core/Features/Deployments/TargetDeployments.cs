@@ -83,6 +83,18 @@ public sealed record Deployment(
     /// <summary>For a rerun, what the stage's earlier attempts did.</summary>
     public BeforeRerun BeforeRerun { get; init; } = new EarlierNotKnown();
 
+    /// <summary>For a rerun, each success of an earlier attempt that is known, newest first.</summary>
+    public IReadOnlyList<Deployment> EarlierSuccesses { get; init; } = [];
+
+    /// <summary>For a rerun, whether the result of every earlier attempt is known.</summary>
+    public bool AreEarlierKnown { get; init; }
+
+    /// <summary>For a rerun, the earliest time known by which it had begun; null when none is.</summary>
+    public DateTimeOffset? BeganBy { get; init; }
+
+    /// <summary>Whether it is as it was last read: its run's timeline could not be read since (<see cref="DeployRunSnapshot.StagesBefore"/>).</summary>
+    public bool IsUnread { get; init; }
+
     /// <summary>
     /// Whether it was asked for on purpose over whatever runs now (a rerun stage, or a run this app sent), so a newer
     /// success does not take it out of what is on its way.
@@ -185,19 +197,23 @@ public sealed record TargetDeployments(
     public Deployment? Current => Now switch
     {
         RunsThere there => there.Deployment,
-        NotKnownSinceRerun or NotKnownRunsMissed or NoSuccessRead => null,
+        NotKnownSinceRerun or NotKnownRunUnread or NotKnownRunsMissed or NoSuccessRead => null,
     };
 
     /// <summary>What it ran when that was last known, while <see cref="Now"/> is not known; null when nothing is.</summary>
     public Deployment? LastKnown => Now switch
     {
         NotKnownSinceRerun since => since.Last,
+        NotKnownRunUnread unread => unread.Last,
         NotKnownRunsMissed missed => missed.Last,
         RunsThere or NoSuccessRead => null,
     };
 
-    /// <summary>Its stages that were asked to run again and have not run: not deployments, yet their earlier attempts may have been.</summary>
-    public IReadOnlyList<Deployment> RerunsNotRun { get; init; } = [];
+    /// <summary>
+    /// What is not among <see cref="Deployments"/> but may have changed what runs there: stages asked to run again that have not
+    /// run, whose earlier attempts may have, and those of runs that could not be read since (<see cref="Deployment.IsUnread"/>).
+    /// </summary>
+    public IReadOnlyList<Deployment> Unsure { get; init; } = [];
 
     /// <summary>
     /// From when all the runs lists the target is read from hold its runs, when it is read from several and one came back
@@ -212,7 +228,15 @@ public sealed record TargetDeployments(
     public IReadOnlyList<Deployment> Waiting => [.. Incoming.Where(d => d.State == DeployStageState.Waiting)];
 
     /// <summary>Whether no deployment was found at all.</summary>
-    public bool IsEmpty => Deployments.Count == 0;
+    public bool IsEmpty => Deployments.Count == 0 && Unsure.Count == 0;
+
+    /// <summary>The run because of which what the target runs is not known: run again, or not read since; null when it is known, or not known for another reason.</summary>
+    public Deployment? Cause => Now switch
+    {
+        NotKnownSinceRerun since => since.Rerun,
+        NotKnownRunUnread unread => unread.Unread,
+        NotKnownRunsMissed or NoSuccessRead or RunsThere => null,
+    };
 }
 
 /// <summary>A run of a target whose timeline could not be read: whether it deployed the target is unknown.</summary>

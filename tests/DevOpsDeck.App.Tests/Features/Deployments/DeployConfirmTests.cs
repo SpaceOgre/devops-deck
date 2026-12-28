@@ -151,6 +151,12 @@ public class DeployConfirmTests
         await page.Targets.Lists!.Source.RefreshNowAsync();
 
         var form = await DeploymentActionsTests.StartAsync<ActionForm>(test, page, "orders-api/Prod", action);
+        if (form is RedeployForm redeploy)
+        {
+            // What it goes back to is for the user to say.
+            await Assert.That(redeploy.Source.Selected).IsNull();
+            redeploy.Source.Selected = redeploy.Source.Options[0];
+        }
 
         await Assert.That(form.RequiredName).IsEqualTo("Prod");
         await Assert.That(form.IsDestructive).IsTrue();
@@ -619,7 +625,7 @@ public class DeployConfirmTests
     }
 
     // The fixtures answer one run by id with the list that holds it: only that run of it.
-    private static void AnswerById(DefaultFixtures fixtures)
+    internal static void AnswerById(DefaultFixtures fixtures)
     {
         var lists = fixtures.Capture.MapBody!;
         fixtures.Capture.MapUri = uri => uri.Replace("buildIds=9119%2C9129", "buildIds=9119", StringComparison.Ordinal);

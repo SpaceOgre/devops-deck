@@ -3,6 +3,7 @@ using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Profiles;
+using DevOpsDeck.App.Tests.Features.Releases;
 using TUnit.Assertions.Enums;
 
 namespace DevOpsDeck.App.Tests.Features.Deployments;
@@ -63,18 +64,88 @@ public class RerunRulesTests
     }
 
     [Test]
-    public async Task It_is_known_again_once_the_rerun_succeeds_or_a_run_queued_later_does()
+    public async Task It_is_known_again_once_the_rerun_succeeds_or_another_run_does_after_it_began()
     {
         var before = Run(1, "v2.7.0", 0);
 
         await Assert.That(State(before, Run(2, "v2.7.1", 24, attempt: 2)).Current!.RunId).IsEqualTo(2);
         await Assert.That(State(before, Run(2, "v2.7.1", 24, DeployStageState.Failed, attempt: 2), Run(3, "v2.7.2", 48)).Current!.RunId).IsEqualTo(3);
 
-        // A rollback under way, or one that failed: what was queued after the run it goes back to runs there.
-        foreach (var state in new[] { DeployStageState.Running, DeployStageState.Failed })
+        // A rollback under way: with its earlier attempt known, what came after that runs there.
+        await Assert.That(State(Run(1, "v2.7.0", 0, DeployStageState.Running, attempt: 2, began: 40, earlier: [Ended(1, DeployStageState.Succeeded, 2)]), Run(2, "v2.7.1", 24)).Current!.RunId).IsEqualTo(2);
+    }
+
+    [Test]
+    [Arguments(DeployStageState.Failed)]
+    [Arguments(DeployStageState.Running)]
+    [Arguments(DeployStageState.Waiting)]
+    public async Task A_run_that_was_only_queued_later_does_not_settle_what_a_late_approval_put_there(DeployStageState again)
+    {
+        // A is queued before B; B is deployed on Monday, A is approved late and deployed on Tuesday, and A's stage is run again.
+        var b = Run(2, "v2.7.0", 10, finished: 24);
+        DeployRunSnapshot A(params EarlierAttempt[] earlier) =>
+            Run(1, "v2.7.1", 0, again, attempt: 2, finished: 73, began: again == DeployStageState.Waiting ? null : 72, earlier: earlier);
+
+        var unknown = State(A(), b);
+        await Assert.That(unknown.Now is NotKnownSinceRerun { Rerun.RunId: 1, Last.RunId: 2 }).IsTrue();
+        await Assert.That(State(A(Ended(1, DeployStageState.Succeeded, 48)), b).Current!.RunId).IsEqualTo(1);
+        await Assert.That(State(A(Ended(1, DeployStageState.Failed, 48)), b).Current!.RunId).IsEqualTo(2);
+
+        // The calendar claims nothing of that time either.
+        await Assert.That(EnvironmentHistory.Of(unknown, _day.AddDays(5))).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_rerun_whose_start_is_not_known_is_settled_by_no_other_run()
+    {
+        var rerun = Run(1, "v2.7.1", 0, DeployStageState.Queued, attempt: 2);
+
+        await Assert.That(State(rerun, Run(2, "v2.7.2", 24)).Now is NotKnownSinceRerun).IsTrue();
+    }
+
+    [Test]
+    public async Task A_run_that_could_not_be_read_since_leaves_no_older_version_there()
+    {
+        DeployRunSnapshot Unread(DeployRunSnapshot run) => run with { Stages = null, StagesBefore = run.Stages, TimelineError = "no answer" };
+        var older = Run(1, "v2.7.0", 0);
+
+        foreach (var (run, last) in new[]
         {
-            await Assert.That(State(Run(1, "v2.7.0", 0, state, attempt: 2), Run(2, "v2.7.1", 24)).Current!.RunId).IsEqualTo(2);
+            (Run(2, "v2.7.1", 24), "v2.7.1"),
+            (Run(2, "v2.7.1", 24, DeployStageState.Failed, attempt: 2, earlier: [Ended(1, DeployStageState.Succeeded, 26)]), "v2.7.1"),
+            (Run(2, "v2.7.1", 24, DeployStageState.Failed, attempt: 2, earlier: [Ended(1, DeployStageState.Failed, 26)]), "v2.7.0"),
+        })
+        {
+            var target = State(older, Unread(run));
+            await Assert.That(target.Now is NotKnownRunUnread { Unread.RunId: 2 }).IsTrue();
+            await Assert.That((target.LastKnown!.Label, target.UnknownRuns.Single().RunId)).IsEqualTo((last, 2));
+            await Assert.That(DeploymentPresenter.NowText(target)).IsEqualTo("not known since v2.7.1's run could not be read");
+            await Assert.That(DeploymentPresenter.EmptyLineOrNone(target)).StartsWith("What runs there now is not known since v2.7.1's run could not be read (run 2)");
+            await Assert.That(OpenDeployTarget.Check(target).Reason).EndsWith("not known since v2.7.1's run could not be read.");
+            var card = DeploymentCard.Of(target, _day.AddDays(3), _ => ApprovalWaitsFor.NotKnown);
+            await Assert.That((card.Version, card.Since, card.RunId)).IsEqualTo(("not known", "since v2.7.1's run could not be read", (int?)2));
+            await Assert.That(card.Lines.Any(l => l.Text == "1 run could not be read")).IsTrue();
         }
+
+        // What another run put there since is not touched by it.
+        await Assert.That(State(Unread(older), Run(2, "v2.7.1", 24)).Current!.RunId).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task The_newest_attempt_that_is_not_known_is_read_next_until_a_success()
+    {
+        var places = Enumerable.Range(1, 3).Select(a => new AttemptBefore(a, Guid.NewGuid(), Guid.NewGuid())).ToList();
+        int? Next(params EarlierAttempt[] earlier) => RerunRules.NextToRead(
+            Run(2, "v2.7.1", 24, DeployStageState.Failed, attempt: 4).Stages![0] with { Before = places, Earlier = earlier })?.Attempt;
+
+        await Assert.That(Next()).IsEqualTo(3);
+        await Assert.That(Next(Ended(3, DeployStageState.Failed, 30))).IsEqualTo(2);
+        await Assert.That(Next(Ended(3, DeployStageState.Failed, 30), Ended(2, DeployStageState.NotRun, 29))).IsEqualTo(1);
+        await Assert.That(Next(Ended(3, DeployStageState.Failed, 30), Ended(2, DeployStageState.Succeeded, 29))).IsNull();
+
+        // One before it settles nothing while a later one cannot be read.
+        places[2] = places[2] with { IsUnreadable = true };
+        await Assert.That(Next()).IsNull();
     }
 
     [Test]
@@ -217,6 +288,60 @@ public class RerunRulesTests
     }
 
     [Test]
+    public async Task A_version_run_again_where_it_runs_is_said_to_run_there_by_the_card_the_cell_and_its_page()
+    {
+        (DeployStageState Again, string Word, string Card)[] cases =
+        [
+            (DeployStageState.Failed, "failed", "failed"), (DeployStageState.Canceled, "cancelled", "was cancelled"),
+            (DeployStageState.Running, "deploying", "is deploying"), (DeployStageState.Queued, "queued", "is queued"),
+            (DeployStageState.Waiting, "waiting for approval", "waits for approval"), (DeployStageState.NotRun, "", ""),
+        ];
+        foreach (var (again, word, said) in cases)
+        {
+            var target = State(Run(1, "v2.7.0", 0), Run(2, "v2.7.1", 24, again, attempt: 2, began: 40, finished: 41, earlier: [Ended(1, DeployStageState.Succeeded, 26)]));
+            var card = DeploymentCard.Of(target, _day.AddDays(3), _ => ApprovalWaitsFor.NotKnown);
+            await Assert.That(card.Version).IsEqualTo("v2.7.1").Because(word);
+
+            var line = EnvironmentLine.Of(new VersionNumber(2, 7, 1), _day, "Prod", VersionDeployments.Of([target], _profile));
+            await Assert.That((line.State, line.RunsNow, line.Word)).IsEqualTo((ReleaseCellState.Succeeded, true, "deployed")).Because(word);
+            var cell = new ReleaseCellViewModel(line, "v2.7.1");
+            await Assert.That(cell.IsNow).IsTrue().Because(word);
+            var older = EnvironmentLine.Of(new VersionNumber(2, 7, 0), _day, "Prod", VersionDeployments.Of([target], _profile));
+            await Assert.That((older.State, older.RunsNow)).IsEqualTo((ReleaseCellState.Succeeded, false)).Because(word);
+            if (word.Length == 0)
+            {
+                await Assert.That(cell.ToolTip).IsEqualTo("Prod: v2.7.1 deployed, runs now");
+                await Assert.That(line.Lines.Count).IsEqualTo(1);
+                continue;
+            }
+
+            await Assert.That(card.Lines.Any(l => l.Text == said)).IsTrue().Because($"{word}: {card.Shown}");
+            await Assert.That(cell.ToolTip).IsEqualTo($"Prod: v2.7.1 deployed, runs now; later attempt: {word}");
+            await Assert.That(line.Lines.Count).IsEqualTo(2);
+            await Assert.That(line.Lines[0].Text).StartsWith("deployed, ");
+            await Assert.That(line.Lines[1].Text).StartsWith($"Later attempt: {word}, ");
+
+            // It counts as reached, and one that waits is still said to.
+            var elsewhere = new EnvironmentLine("Demo", ReleaseCellState.Failed)
+            {
+                Targets = [new TargetFact(null, ReleaseCellState.Failed) { Runs = [new RunLine(null, ReleaseCellState.Failed, Sample.Ran("Demo", "v2.7.1", 9, DeployStageState.Failed, 5))] }],
+            };
+            await Assert.That(ReleaseAttention.Of(null, RunNews.Ran, [elsewhere, line], null)!.Title).StartsWith("In Prod, but failed on Demo");
+            await Assert.That(ReleaseAttention.Waiting([line]).Count).IsEqualTo(again == DeployStageState.Waiting ? 1 : 0);
+        }
+    }
+
+    [Test]
+    public async Task A_rollback_on_its_way_is_not_said_to_run_there()
+    {
+        var target = State(Run(1, "v2.7.0", 0, DeployStageState.Running, attempt: 2, began: 40, earlier: [Ended(1, DeployStageState.Succeeded, 2)]), Run(2, "v2.7.1", 24));
+        var read = VersionDeployments.Of([target], _profile);
+
+        await Assert.That(EnvironmentLine.Of(new VersionNumber(2, 7, 0), _day, "Prod", read).State).IsEqualTo(ReleaseCellState.Running);
+        await Assert.That(EnvironmentLine.Of(new VersionNumber(2, 7, 1), _day, "Prod", read).RunsNow).IsTrue();
+    }
+
+    [Test]
     public async Task Confirm_sends_nothing_when_it_became_not_known_or_not_known_for_another_reason()
     {
         var known = State(Run(1, "v2.7.0", 0));
@@ -278,6 +403,7 @@ public class RerunRulesTests
         DeployStageState state = DeployStageState.Succeeded,
         int attempt = 1,
         int? finished = null,
+        int? began = null,
         string stage = "deploy_prod",
         int pipeline = 11,
         IReadOnlyList<EarlierAttempt>? earlier = null)
@@ -289,7 +415,7 @@ public class RerunRulesTests
             Stages:
             [
                 new DeployStageSnapshot(
-                    stage, stage, state, _day.AddHours(hours + 1), isUnder ? null : _day.AddHours(finished ?? hours + 2), attempt,
+                    stage, stage, state, attempt > 1 && isUnder ? (began is { } b ? _day.AddHours(b) : null) : _day.AddHours(began ?? hours + 1), isUnder ? null : _day.AddHours(finished ?? hours + 2), attempt,
                     state == DeployStageState.Waiting ? _approval : null) { Earlier = earlier },
             ]);
     }

@@ -127,7 +127,7 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
                 : $"{Name}: not tagged yet{(entry.Next.After is { } after ? $", next after {after}" : string.Empty)}."
             : (entry.Cells.Count == 0
                 ? $"{Name}, {Metadata}"
-                : $"{Name}, {Metadata}. " + string.Join("; ", entry.Cells.Select(c => $"{c.Environment}: {c.Sentence}")))
+                : $"{Name}, {Metadata}. " + string.Join("; ", entry.Cells.Select(c => $"{c.Environment}: {c.Sentence}{c.RunAgainText}")))
                 + (entry.RunNews switch
                 {
                     RunNews.Never => ". No deploy run went out from it: the runs read reach back to its tag.",
@@ -207,6 +207,6 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(line);
         Line = line;
         Tone = header?.Tone ?? BadgeTone.Neutral;
-        ToolTip = $"{Environment}: {version} {line.Sentence}{(IsNow ? ", runs now" : string.Empty)}";
+        ToolTip = $"{Environment}: {version} {line.Sentence}{(!IsNow ? string.Empty : line.RunAgainText is { Length: > 0 } again ? again : ", runs now")}";
     }
 }

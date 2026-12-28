@@ -150,7 +150,7 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
             running is null ? null : (double)running.RunStagesDone / running.RunStages,
             running is null ? null : $"{Number(running.RunStagesDone)} of the run's {WordText.Count(running.RunStages, "stage")} done")
         {
-            RunId = (isFailedFirst ? target.Failed : lead ?? target.Failed ?? target.Current ?? target.LastKnown) is { IsRunDeleted: false } first ? first.RunId : null,
+            RunId = (isFailedFirst ? target.Failed : lead ?? target.Failed ?? target.Current ?? target.Cause ?? target.LastKnown) is { IsRunDeleted: false } first ? first.RunId : null,
         };
     }
 
@@ -229,8 +229,9 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
         return target.Now switch
         {
             RunsThere { Deployment: var current } => $"{TimeText.Ago(current.Time, now)}{(current.PartsNote is { } parts ? $" · {parts}" : string.Empty)}",
-            NotKnownSinceRerun or NotKnownRunsMissed or NoSuccessRead when !isRead => "not read yet",
+            NotKnownSinceRerun or NotKnownRunUnread or NotKnownRunsMissed or NoSuccessRead when !isRead => "not read yet",
             NotKnownSinceRerun { Rerun: var rerun } => $"since {Label(rerun, shown, now)} was run again",
+            NotKnownRunUnread { Unread: var run } => $"since {Label(run, shown, now)}'s run could not be read",
             NotKnownRunsMissed { Last: var last } => $"{Label(last, shown, now)} ran there before",
             NoSuccessRead => unread ?? (target.IsEmpty ? "no deployment among the runs read" : "none of the runs read succeeded"),
         };

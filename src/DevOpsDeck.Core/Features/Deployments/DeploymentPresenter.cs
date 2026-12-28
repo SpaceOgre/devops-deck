@@ -60,16 +60,17 @@ public static class DeploymentPresenter
     {
         RunsThere { Deployment: var current } => $"{current.Label} (run {Number(current.RunId)}{(current.IsRunDeleted ? $", {DeletedText}" : string.Empty)})",
         NotKnownRunsMissed { Last: var last } => $"not known ({last.Label} on {PipelineRunRules.At(last.Time)}, later runs not all read)",
-        NotKnownSinceRerun or NoSuccessRead or null => NotKnownText(target),
+        NotKnownSinceRerun or NotKnownRunUnread or NoSuccessRead or null => NotKnownText(target),
     };
 
     /// <summary>That what a target runs is not known, in the fewest words: <c>not known since v2.7.1 was run again</c>, else <c>not known</c>.</summary>
     public static string NotKnownText(TargetDeployments? target) => NotKnownSince(target) is { } since ? $"not known {since}" : "not known";
 
-    /// <summary>From when it is not known: <c>since v2.7.1 was run again</c>; null when it is known, or not known for another reason.</summary>
+    /// <summary>From when it is not known: <c>since v2.7.1 was run again</c>, <c>since v2.7.1's run could not be read</c>; null when it is known, or not known for another reason.</summary>
     public static string? NotKnownSince(TargetDeployments? target) => target?.Now switch
     {
         NotKnownSinceRerun { Rerun: var rerun } => $"since {rerun.Label} was run again",
+        NotKnownRunUnread { Unread: var unread } => $"since {unread.Label}'s run could not be read",
         NotKnownRunsMissed or NoSuccessRead or RunsThere or null => null,
     };
 
@@ -283,13 +284,18 @@ public static class DeploymentPresenter
         {
             NotKnownSinceRerun since =>
                 $"What runs there now is {NotKnownText(target)} (run {Number(since.Rerun.RunId)}): it may have been deployed before that."
-                + (since.Last is { } last ? $" Last known: {last.Label}, deployed {PipelineRunRules.At(last.Time)}." : string.Empty),
+                + LastText(since.Last),
+            NotKnownRunUnread unread =>
+                $"What runs there now is {NotKnownText(target)} (run {Number(unread.Unread.RunId)}): it changed, and is read again with the next refresh." + LastText(unread.Last),
             NotKnownRunsMissed { Last: var last } =>
                 $"What runs there now is not known: {last.Label} was deployed {PipelineRunRules.At(last.Time)}, and later runs were not all read.",
             NoSuccessRead or RunsThere =>
                 $"{(target.IsEmpty ? EmptyLine(target) : "No deployment in the runs read succeeded.")} What runs there now is not known.",
         };
     }
+
+    private static string LastText(Deployment? last) =>
+        last is null ? string.Empty : $" Last known: {last.Label}, deployed {PipelineRunRules.At(last.Time)}.";
 
     /// <summary>
     /// Where the target's deployments come from: <c>Stage deploy_prod of pipeline 51 · runs found by the tag Prod</c>. The

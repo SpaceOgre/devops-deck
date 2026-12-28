@@ -43,17 +43,30 @@ public static class ReleaseAttempts
         return ofRepository.Count > 0 ? ofRepository : tagged;
     }
 
-    /// <summary>Every deployment of a version to a counted target, with its environment.</summary>
+    /// <summary>
+    /// Every deployment of a version to a counted target, with its environment. A stage that was run again has its latest
+    /// attempt alone, so what is known of its earlier ones' successes is added while that one has not succeeded: the version is
+    /// there all the same, and the Deployments page says so.
+    /// </summary>
     public static IReadOnlyList<VersionDeployment> Of(IEnumerable<TargetDeployments> targets, ConnectionProfile profile)
     {
         ArgumentNullException.ThrowIfNull(targets);
         var counted = Counted(profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return [.. targets
             .Where(t => counted.Contains(t.Key))
-            .SelectMany(t => t.Deployments
+            .SelectMany(t => t.Deployments.Concat(t.Unsure.SelectMany(d => d is { IsUnread: true, State: DeployStageState.Succeeded } ? [d] : d.EarlierSuccesses))
+                .Concat(t.Deployments.Where(d => d.State != DeployStageState.Succeeded).SelectMany(d => d.EarlierSuccesses))
                 .Where(d => d.Version is not null && StateOf(d.State) is not null)
-                .Select(d => new VersionDeployment(t.Target, d.Version!.Value, d.MayGoTo is null ? StateOf(d.State)!.Value : DeployAttemptState.MayCome, d) { Whole = WholeOf(d, t.History) }))];
+                .Select(d => new VersionDeployment(t.Target, d.Version!.Value, d.MayGoTo is null ? StateOf(d.State)!.Value : DeployAttemptState.MayCome, d)
+                {
+                    Whole = WholeOf(d, t.History),
+                    IsOverCurrent = t.Current is { } current && d.EarlierSuccesses.Contains(current, ReferenceEqualityComparer.Instance),
+                }))];
     }
+
+    // An attempt that has not started has its run's queue time, which is before what its earlier attempts did.
+    private static DateTimeOffset TimeOf(Deployment deployment) =>
+        deployment.EarlierSuccesses is [{ Time: var earlier }, ..] && earlier > deployment.Time ? earlier : deployment.Time;
 
     /// <summary>
     /// How far back the counted targets' runs read go on each environment (<see cref="RunsCoverage"/>): per target, the
@@ -139,7 +152,7 @@ public static class ReleaseAttempts
     public static IReadOnlyList<EnvironmentAttempt> Attempts(IEnumerable<VersionDeployment> deployments)
     {
         ArgumentNullException.ThrowIfNull(deployments);
-        return [.. deployments.Select(d => new EnvironmentAttempt(d.Environment, d.Version, d.State, d.Deployment.Time))];
+        return [.. deployments.Select(d => new EnvironmentAttempt(d.Environment, d.Version, d.State, TimeOf(d.Deployment)) { Attempt = d.Deployment.Attempt })];
     }
 
     /// <summary>
@@ -152,7 +165,8 @@ public static class ReleaseAttempts
         return deployments
             .Where(d => d.Version == version && string.Equals(d.Environment, environment, StringComparison.OrdinalIgnoreCase))
             .OrderBy(d => d.State == DeployAttemptState.MayCome)
-            .ThenByDescending(d => d.Deployment.Time)
+            .ThenByDescending(d => TimeOf(d.Deployment))
+            .ThenByDescending(d => d.Deployment.Attempt)
             .FirstOrDefault();
     }
 
@@ -233,6 +247,9 @@ public sealed record VersionDeployment(DeployTarget Target, VersionNumber Versio
 {
     /// <summary>The target's environment.</summary>
     public string Environment => Target.Environment;
+
+    /// <summary>Whether it is a stage that was run again, and an earlier attempt of it is known to be what the target runs now.</summary>
+    public bool IsOverCurrent { get; init; }
 
     /// <summary>
     /// The success that put the whole of the version there: this one, or for one of only some parts an earlier one. Null
