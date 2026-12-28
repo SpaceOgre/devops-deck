@@ -119,7 +119,7 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
 
     internal override string RefusedWords(AutoCompleteChange change, int id) => $"Azure DevOps refused it, so auto-complete on !{id} was not {Done(change)}: the token may not do this, or you may not.";
 
-    private protected override string SendingWords(AutoCompleteChange change) => $"Auto-complete is being {Done(change)}";
+    private protected override string SendingWords(AutoCompleteChange change, int? id = null) => $"Auto-complete{(id is null ? null : $" on !{id}")} is being {Done(change)}";
 
     private protected override string NotThereWords(PullRequestSnapshot pr, AutoCompleteChange change) => change switch
     {

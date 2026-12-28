@@ -236,11 +236,11 @@ public sealed class PublishTests
         await phone.App.CheckTokenAsync();
         await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).DoesNotContain("Publish your drafts");
 
-        phone.App.Set(s => s with { ChangePullRequests = true });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         await phone.App.CheckTokenAsync();
         await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).Contains("Publish your drafts");
         phone.App.Disconnect();
-        phone.App.Set(s => s with { ChangePullRequests = true });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         await Assert.That(await SendAsync()).IsEqualTo((SendOutcome.NotSent, Off));
         await Assert.That(wire.Written).IsEmpty();
     }
@@ -251,7 +251,7 @@ public sealed class PublishTests
         var wire = new Wire();
         using var phone = await OpenDraftAsync(wire);
         _ = Ask(phone);
-        phone.App.Set(s => s with { ChangePullRequests = false });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = false }));
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).IsEmpty();
     }

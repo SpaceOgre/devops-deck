@@ -79,6 +79,10 @@ public sealed class StateChanges
     /// <summary>The state an item is on its way to, or null.</summary>
     public string? GoingTo(int id) => _sending is { } move && move.Id == id ? move.Target.Name : null;
 
+    /// <summary>The change that has not ended, or null.</summary>
+    internal OnItsWay? OnItsWay => _sending is not { } move ? null
+        : new($"{move.Id} is being changed to {move.Target.Name}.", $"{move.Id} may have been changed to {move.Target.Name}: the app did not hear from Azure DevOps.");
+
     /// <summary>What to say on an item's page of the last change, when it did not happen or nobody knows; else null.</summary>
     public string? WordsOf(int id) => GoingTo(id) is not null ? null
         : _mayBe.TryGetValue(id, out var change) ? $"The app did not hear whether Azure DevOps changed it to {change.State}. What is shown may be from before: it is known when the work item is read again."

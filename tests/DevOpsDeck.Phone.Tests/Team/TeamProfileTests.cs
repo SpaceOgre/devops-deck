@@ -15,12 +15,12 @@ public sealed class TeamProfileTests
     {
         using var invented = await StartedAsync();
         var app = invented.App;
-        await Assert.That((app.Profile, app.Session!.Team)).IsEqualTo((null, null));
-        app.ChooseProfile("web.profile.json", Bytes(_good));
-        await Assert.That(app.ProfileRefusal).IsNull();
-        await Assert.That(app.Profile!.Name).IsEqualTo("Fabrikam sample team");
-        await Assert.That(app.Profile.Has).IsEqualTo("3 environments, 9 deploy targets.");
-        await Assert.That(app.Profile.From(invented.Invented.Time)).IsEqualTo("From a file, 14 Dec");
+        await Assert.That((app.Profiles.Of(app.Settings.Connection!.ProjectId), app.Session!.Team)).IsEqualTo((null, null));
+        app.Profiles.Choose("web.profile.json", Bytes(_good));
+        await Assert.That(app.Profiles.RefusalOf(app.Settings.Connection!.ProjectId)).IsNull();
+        await Assert.That(app.Profiles.Of(app.Settings.Connection!.ProjectId)!.Name).IsEqualTo("Fabrikam sample team");
+        await Assert.That(app.Profiles.Of(app.Settings.Connection!.ProjectId)!.Has).IsEqualTo("3 environments, 9 deploy targets.");
+        await Assert.That(app.Profiles.Of(app.Settings.Connection!.ProjectId)!.From(invented.Invented.Time)).IsEqualTo($"From web.profile.json, {Trouble.Clock(invented.Invented.Time.GetUtcNow(), invented.Invented.Time)}");
         await Assert.That(app.Session!.Team!.Tabs.Count).IsEqualTo(3);
 
         // It is a file on the phone only.
@@ -28,14 +28,14 @@ public sealed class TeamProfileTests
 
         app = invented.Again();
         await app.StartAsync();
-        await Assert.That(app.Profile!.Name).IsEqualTo("Fabrikam sample team");
+        await Assert.That(app.Profiles.Of(app.Settings.Connection!.ProjectId)!.Name).IsEqualTo("Fabrikam sample team");
         await Assert.That(app.Session!.Team!.Tabs.Count).IsEqualTo(3);
 
-        app.RemoveProfile();
-        await Assert.That(app.Profile).IsNull();
+        app.Profiles.Remove(app.Settings.Connection!.ProjectId);
+        await Assert.That(app.Profiles.Of(app.Settings.Connection!.ProjectId)).IsNull();
         await Assert.That(app.Session.Team).IsNull();
         app = invented.Again();
-        await Assert.That(app.Profile).IsNull();
+        await Assert.That(app.Profiles.Of(app.Settings.Connection!.ProjectId)).IsNull();
         await Assert.That(WatchedPhone.TextIn(invented.Folder)).DoesNotContain("orders-api docs");
     }
 
@@ -44,13 +44,13 @@ public sealed class TeamProfileTests
     public async Task What_was_read_for_the_profile_before_is_not_shown_for_this_one()
     {
         using var invented = await StartedAsync();
-        invented.App.ChooseProfile("one.json", Bytes(_good));
+        invented.App.Profiles.Choose("one.json", Bytes(_good));
         await invented.App.Session!.Team!.Releases!.OpenAsync();
         var app = invented.Again();
         await app.StartAsync();
         await Assert.That(app.Session!.Team!.Deployments!.Apps).IsNotEmpty();
 
-        app.ChooseProfile("two.json", Bytes(_good.Replace("Fabrikam sample team", "Another", StringComparison.Ordinal)));
+        app.Profiles.Choose("two.json", Bytes(_good.Replace("Fabrikam sample team", "Another", StringComparison.Ordinal)));
         app = invented.Again();
         await app.StartAsync();
         await Assert.That(app.Session!.Team!.Deployments!.Apps).IsEmpty();
@@ -62,7 +62,7 @@ public sealed class TeamProfileTests
     {
         using var invented = await StartedAsync();
         var app = invented.App;
-        app.ChooseProfile("good.json", Bytes(_good));
+        app.Profiles.Choose("good.json", Bytes(_good));
         (string Text, string Words)[] wrong =
         [
             ("", "x.json is not valid JSON"),
@@ -83,15 +83,15 @@ public sealed class TeamProfileTests
         ];
         foreach (var (text, words) in wrong)
         {
-            app.ChooseProfile("x.json", Bytes(text));
-            await Assert.That(app.ProfileRefusal).Contains(words).Because(text.Length > 200 ? words : text);
-            await Assert.That(app.Profile!.Name).IsEqualTo("Fabrikam sample team");
+            app.Profiles.Choose("x.json", Bytes(text));
+            await Assert.That(app.Profiles.RefusalOf(app.Settings.Connection!.ProjectId)).Contains(words).Because(text.Length > 200 ? words : text);
+            await Assert.That(app.Profiles.Of(app.Settings.Connection!.ProjectId)!.Name).IsEqualTo("Fabrikam sample team");
         }
 
-        app.ChooseProfile(null, null);
-        await Assert.That(app.ProfileRefusal).IsEqualTo(TeamProfile.NotReadable);
-        app.ChooseProfile("good.json", Bytes(_good));
-        await Assert.That(app.ProfileRefusal).IsNull();
+        app.Profiles.Choose(null, null);
+        await Assert.That(app.Profiles.RefusalOf(app.Settings.Connection!.ProjectId)).IsEqualTo(TeamProfile.NotReadable);
+        app.Profiles.Choose("good.json", Bytes(_good));
+        await Assert.That(app.Profiles.RefusalOf(app.Settings.Connection!.ProjectId)).IsNull();
     }
 
     /// <summary>Any file can be chosen: whatever is in it, the app says something and goes on.</summary>
@@ -109,9 +109,9 @@ public sealed class TeamProfileTests
                 bytes[random.Next(bytes.Length)] = (byte)random.Next(256);
             }
 
-            invented.App.ChooseProfile("x.json", i % 4 == 0 ? bytes[..random.Next(bytes.Length)] : bytes);
-            refused += invented.App.ProfileRefusal is null ? 0 : 1;
-            await Assert.That(invented.App.ProfileRefusal is null || invented.App.ProfileRefusal.Length > 5).IsTrue();
+            invented.App.Profiles.Choose("x.json", i % 4 == 0 ? bytes[..random.Next(bytes.Length)] : bytes);
+            refused += invented.App.Profiles.RefusalOf(invented.App.Settings.Connection!.ProjectId) is null ? 0 : 1;
+            await Assert.That(invented.App.Profiles.RefusalOf(invented.App.Settings.Connection!.ProjectId) is null || invented.App.Profiles.RefusalOf(invented.App.Settings.Connection!.ProjectId)!.Length > 5).IsTrue();
         }
 
         await Assert.That(refused).IsGreaterThan(100);
@@ -121,23 +121,23 @@ public sealed class TeamProfileTests
     public async Task A_kept_file_that_is_damaged_is_no_profile()
     {
         using var invented = await StartedAsync();
-        invented.App.ChooseProfile("good.json", Bytes(_good));
-        await File.WriteAllTextAsync(Path.Combine(invented.Folder, "team-profile.json"), "{\"FileName\":");
+        invented.App.Profiles.Choose("good.json", Bytes(_good));
+        await File.WriteAllTextAsync(Path.Combine(invented.Folder, "profiles", $"{invented.Invented.Connection.ProjectId:N}.json"), "{\"FileName\":");
         var app = invented.Again();
         await app.StartAsync();
-        await Assert.That((app.Profile, app.Session!.Team)).IsEqualTo((null, null));
+        await Assert.That((app.Profiles.Of(app.Settings.Connection!.ProjectId), app.Session!.Team)).IsEqualTo((null, null));
     }
 
     [Test]
     public async Task Disconnecting_removes_it()
     {
         using var invented = await StartedAsync();
-        invented.App.ChooseProfile("good.json", Bytes(_good));
+        invented.App.Profiles.Choose("good.json", Bytes(_good));
         await Assert.That(WatchedPhone.TextIn(invented.Folder)).Contains("Fabrikam sample team");
         invented.App.Disconnect();
-        await Assert.That(invented.App.Profile).IsNull();
+        await Assert.That(invented.App.Profiles.Of(invented.Invented.Connection.ProjectId)).IsNull();
         await Assert.That(WatchedPhone.TextIn(invented.Folder)).DoesNotContain("Fabrikam");
-        await Assert.That(File.Exists(Path.Combine(invented.Folder, "team-profile.json"))).IsFalse();
+        await Assert.That(Directory.Exists(Path.Combine(invented.Folder, "profiles"))).IsFalse();
     }
 
     [Test]
@@ -145,10 +145,10 @@ public sealed class TeamProfileTests
     {
         using var invented = await StartedAsync();
         var app = invented.App;
-        app.ChooseProfile("good.json", Bytes(_good));
+        app.Profiles.Choose("good.json", Bytes(_good));
         await app.SaveAsync(app.Settings.Connection! with { Project = "Billing" }, InventedAzureDevOps.Token);
-        await Assert.That(app.Profile!.Problem).IsEqualTo("This profile is for the project Sample Project, and the phone is connected to Billing.");
-        await Assert.That((app.Profile.Used, app.Profile.Has, app.Session!.Team)).IsEqualTo((null, null, null));
+        await Assert.That(app.Profiles.Of(app.Settings.Connection!.ProjectId)!.Problem).IsEqualTo("This profile is for the project Sample Project, and the phone is connected to Billing.");
+        await Assert.That((app.Profiles.Of(app.Settings.Connection!.ProjectId)!.Used, app.Profiles.Of(app.Settings.Connection!.ProjectId)!.Has, app.Session!.Team)).IsEqualTo((null, null, null));
         await app.SaveAsync(app.Settings.Connection! with { Project = "Sample Project" }, InventedAzureDevOps.Token);
         await Assert.That(app.Session!.Team!.Tabs.Count).IsEqualTo(3);
     }
@@ -161,12 +161,12 @@ public sealed class TeamProfileTests
         await app.TurnLockOnAsync(() => Task.FromResult(true));
         app.Left();
         invented.Wait(600);
-        app.ChooseProfile("good.json", Bytes(_good));
-        await Assert.That(app.Profile).IsNull();
+        app.Profiles.Choose("good.json", Bytes(_good));
+        await Assert.That(app.Profiles.Of(app.Settings.Connection!.ProjectId)).IsNull();
         app.Returned();
-        await Assert.That((app.IsLocked, app.Profile)).IsEqualTo((true, null));
+        await Assert.That((app.IsLocked, app.Profiles.Of(app.Settings.Connection!.ProjectId))).IsEqualTo((true, null));
         await app.UnlockAsync();
-        await Assert.That(app.Profile).IsNotNull();
+        await Assert.That(app.Profiles.Of(app.Settings.Connection!.ProjectId)).IsNotNull();
         await Assert.That(app.Session!.Team).IsNotNull();
     }
 
@@ -179,9 +179,9 @@ public sealed class TeamProfileTests
     public async Task A_profile_with_less_says_which_tab_is_not_there()
     {
         using var invented = await StartedAsync();
-        invented.App.ChooseProfile("less.json", Bytes("{\"organizationUrl\":\"https://fabrikam-sample.visualstudio.com\"}"));
-        await Assert.That((invented.App.ProfileRefusal, invented.App.Profile!.Name, invented.App.Session!.Team)).IsEqualTo((null, "less.json", null));
-        await Assert.That(invented.App.Profile.Has).IsEqualTo(
+        invented.App.Profiles.Choose("less.json", Bytes("{\"organizationUrl\":\"https://fabrikam-sample.visualstudio.com\"}"));
+        await Assert.That((invented.App.Profiles.RefusalOf(invented.App.Settings.Connection!.ProjectId), invented.App.Profiles.Of(invented.App.Settings.Connection!.ProjectId)!.Name, invented.App.Session!.Team)).IsEqualTo((null, "less.json", null));
+        await Assert.That(invented.App.Profiles.Of(invented.App.Settings.Connection!.ProjectId)!.Has).IsEqualTo(
             "0 environments, 0 deploy targets. Without deploy targets there is no Deployments tab. It does not say how versions are tagged, so there is no Releases tab.");
     }
 

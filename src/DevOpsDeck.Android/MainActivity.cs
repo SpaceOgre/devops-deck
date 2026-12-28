@@ -16,7 +16,7 @@ namespace DevOpsDeck.PhoneUi;
 /// <summary>
 /// The app's one activity with a screen; links come through <see cref="LinkActivity"/>. It reads nothing from the intent that starts it. A turned phone, a new theme or a split screen is handled here and nothing is made anew; a new
 /// font size makes a new activity, which finds the state in <see cref="Host"/>. When Android stops the whole app, only
-/// which screens were open is saved (<see cref="Phone.Navigation.Save"/>), or the address when a token was asked for: never a token and nothing that was read.
+/// which screens were open is saved (<see cref="Phone.PhoneApp.SaveScreens"/>), or the address when a token was asked for: never a token and nothing that was read.
 /// </summary>
 [Activity(Name = "io.github.spaceogre.devopsdeck.MainActivity", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.ScreenLayout
@@ -58,7 +58,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         // Before the first screen is made. Only a stopped process has lost its screens.
         if (!Host.WasStarted && savedInstanceState is not null)
         {
-            Host.App.Navigation.Restore(savedInstanceState.GetString(ScreensKey));
+            Host.App.RestoreScreens(savedInstanceState.GetString(ScreensKey));
             Host.App.AddressToGoOnWith = savedInstanceState.GetString(AddressKey);
         }
 
@@ -123,7 +123,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnSaveInstanceState(Bundle outState)
     {
         base.OnSaveInstanceState(outState);
-        outState.PutString(ScreensKey, Host.App.Navigation.Save());
+        outState.PutString(ScreensKey, Host.App.SaveScreens());
         outState.PutString(AddressKey, Host.App.AddressToGoOnWith);
     }
 
@@ -257,8 +257,9 @@ public sealed class MainActivity : AvaloniaMainActivity
     }
 
     /// <summary>Android's own list of files, for a team profile: it gives the app that one file to read, and needs no permission.</summary>
-    internal void ChooseProfile()
+    internal void ChooseProfile(Guid project)
     {
+        Host.App.Profiles.BeginChoosing(project);
         var choose = new Intent(Intent.ActionOpenDocument);
         choose.AddCategory(Intent.CategoryOpenable);
 
@@ -270,7 +271,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         }
         catch (ActivityNotFoundException)
         {
-            Host.App.ChooseProfile(null, null);
+            Host.App.Profiles.Choose(null, null);
         }
     }
 
@@ -306,7 +307,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         }
 
         var chosen = await Task.Run(() => Read(files, file, Phone.Team.TeamProfile.MaxBytes + 1, CancellationToken.None));
-        Host.App.ChooseProfile(chosen.Name, chosen.Content?.ToArray());
+        Host.App.Profiles.Choose(chosen.Name, chosen.Content?.ToArray());
     }
 
     // What another app gives can fail in any way it likes, and be of any length.

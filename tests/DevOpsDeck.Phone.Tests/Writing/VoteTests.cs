@@ -60,7 +60,7 @@ public sealed class VoteTests
         using var phone = await OpenAsync(off, Theirs, isOn: false);
         using var other = await OpenAsync(on, Theirs);
         await Assert.That(off.Read.Order()).IsEquivalentTo(on.Read.Order());
-        await Assert.That((new PhoneSettings().ChangePullRequests, phone.App.Settings.ChangePullRequests, Votes(phone).IsOn)).IsEqualTo((false, false, false));
+        await Assert.That((new PhoneProject(phone.App.Settings.Connection!).ChangePullRequests, phone.App.Settings.Shown!.ChangePullRequests, Votes(phone).IsOn)).IsEqualTo((false, false, false));
         var count = off.Read.Count;
         foreach (var vote in Enum.GetValues<PullRequestVote>())
         {
@@ -83,15 +83,15 @@ public sealed class VoteTests
         var wire = new Wire();
         using var phone = await OpenAsync(wire, Theirs);
         _ = await AskAsync(phone, Theirs, PullRequestVote.Approve);
-        phone.App.Set(s => s with { ChangePullRequests = false });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = false }));
         await ConfirmAsync(phone);
         await Assert.That(await SendAsync(phone)).IsEqualTo((SendOutcome.NotSent, "Nothing was sent: Change pull requests is off in Settings."));
 
-        phone.App.Set(s => s with { ChangePullRequests = true });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         var send = phone.App.Session!.Send;
         phone.App.Disconnect();
-        await Assert.That(phone.App.Settings.ChangePullRequests).IsFalse();
-        phone.App.Set(s => s with { ChangePullRequests = true });
+        await Assert.That(phone.App.Settings.Shown).IsNull();
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         await Assert.That(await SendAsync(phone, send)).IsEqualTo((SendOutcome.NotSent, "Nothing was sent: Change pull requests is off in Settings."));
         await Assert.That(wire.Written).IsEmpty();
     }
@@ -114,7 +114,7 @@ public sealed class VoteTests
             _ => saved with { Organisation = "https://dev.azure.com/another-sample" },
         };
         await phone.App.SaveAsync(now, InventedAzureDevOps.Token);
-        await Assert.That(phone.App.Settings.ChangePullRequests).IsEqualTo(isOn);
+        await Assert.That(phone.App.Settings.Shown!.ChangePullRequests).IsEqualTo(isOn);
     }
 
     /// <summary>With auto-complete set, an approval can merge it: that is said, and Android asks who it is.</summary>
@@ -370,7 +370,7 @@ public sealed class VoteTests
 
         using var other = new InventedApp(startsConnected: true);
         await other.App.StartAsync();
-        other.App.Set(s => s with { ChangePullRequests = true });
+        other.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         other.App.Navigation.Push(new PullRequestScreen(Theirs));
         var page = Page(other, Theirs);
         List<string?> shown = [];
@@ -563,7 +563,7 @@ public sealed class VoteTests
         var phone = new InventedApp(startsConnected: true, network: wire.Around);
         phone.Invented.Pretends = pretend;
         await phone.App.StartAsync();
-        phone.App.Set(s => s with { ChangePullRequests = isOn });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = isOn }));
         phone.App.Navigation.Push(new PullRequestScreen(id));
         await Page(phone, id).OpenAsync();
         return phone;

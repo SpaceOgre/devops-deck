@@ -208,7 +208,7 @@ public sealed partial class ApprovalAnswerTests
         var until = new TaskCompletionSource();
         var wire = new Wire { Until = until.Task };
         using var phone = await OpenAsync(wire, Orders);
-        phone.App.Set(s => s with { ChangePullRequests = true });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         var send = phone.App.Session!.Send;
         _ = Ask(phone, Orders);
         var sending = ConfirmAsync(phone);
@@ -324,7 +324,7 @@ public sealed partial class ApprovalAnswerTests
                 phone.App.PasteNewToken();
                 break;
             case "project":
-                phone.App.ChooseProject();
+                phone.App.Projects.ChangeTeam(phone.Invented.Connection.ProjectId);
                 break;
             default:
                 await phone.App.SaveAsync(phone.Invented.Connection, InventedAzureDevOps.Token);

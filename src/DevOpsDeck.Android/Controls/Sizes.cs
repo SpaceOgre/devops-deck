@@ -42,6 +42,9 @@ internal static class Sizes
     internal const double BarIcon = 20;
     internal const double Avatar = 22;
 
+    /// <summary>The square with a project's two letters.</summary>
+    internal const double ProjectSign = 34;
+
     /// <summary>The small picture of an image that goes with a comment.</summary>
     internal const double Picture = 48;
 

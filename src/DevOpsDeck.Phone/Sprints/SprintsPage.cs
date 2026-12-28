@@ -131,6 +131,9 @@ public sealed class SprintsPage
 
     private string StoreKey => $"phone/sprints/{_connection.ProjectId:N}/{_connection.TeamId:N}";
 
+    /// <summary>What is read first when the place is shown.</summary>
+    internal ILoad Now => LoadOf(CurrentKey);
+
     // Whichever sprint was refused or told to wait, the others wait too.
     private Trouble? Stops => _loads.Values.Select(l => l.Trouble).FirstOrDefault(t => t?.StopsReading(_time) == true);
 

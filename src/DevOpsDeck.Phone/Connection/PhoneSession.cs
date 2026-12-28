@@ -109,6 +109,41 @@ public sealed class PhoneSession : IDisposable
     /// </summary>
     internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
 
+    /// <summary>The write that is on its way, or null: the person does not go to another project under it.</summary>
+    internal OnItsWay? OnItsWay => _comments.Values.Select(c => c.OnItsWay).FirstOrDefault(o => o is not null) ?? States.OnItsWay ?? Answers.OnItsWay
+        ?? PullRequestWrites.Select(w => w.OnItsWay).FirstOrDefault(o => o is not null);
+
+    // What a write can change of the lists.
+    private IEnumerable<ILoad> Written => new ILoad?[] { Lists.ToReview, Lists.Created, Lists.WorkItems, MyRuns.Approvals, MyRuns.Failed, Sprints.Now, Pipelines.Runs, Team?.Deployments?.Runs, Team?.Releases?.Versions }.OfType<ILoad>();
+
+    private IEnumerable<ILoad> Places => [.. Written, Code.All, Wiki.Wikis];
+
+    // Any place knows how long to wait. Only My work can tell a refused token from a scope that is missing: it asks for several.
+    private Trouble? Stops => Places.Select(l => l.Trouble).Where(t => t?.Kind == TroubleKind.AskedToWait).Append(Lists.TroubleOf(Place.MyWork)).FirstOrDefault(t => t?.StopsReading(Time) == true);
+
+    /// <summary>
+    /// The person comes here from another project, and what is stored is shown already. What Azure DevOps said to
+    /// <paramref name="before"/> about waiting or the token holds here too, and what is stored counts as read when it is new enough.
+    /// </summary>
+    /// <param name="before">The session of the other project.</param>
+    /// <param name="since">From when on a stored list is not read again by the switch.</param>
+    /// <param name="wrote">When the app last wrote something to this project, or null.</param>
+    internal void ComeFrom(PhoneSession before, DateTimeOffset since, DateTimeOffset? wrote)
+    {
+        foreach (var load in Written)
+        {
+            load.Settle(since, wrote);
+        }
+
+        if (before.Stops is { } stops)
+        {
+            foreach (var load in Places)
+            {
+                load.Hold(stops);
+            }
+        }
+    }
+
     public TimeProvider Time { get; }
 
     public PhoneLists Lists { get; }
@@ -664,6 +699,7 @@ public sealed class PhoneSession : IDisposable
 
     public void Dispose()
     {
+        _send.Stop();
         Lists.Stop();
         Sprints.Stop();
         Code.Stop();

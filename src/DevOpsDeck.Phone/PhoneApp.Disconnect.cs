@@ -67,7 +67,7 @@ public sealed partial class PhoneApp
 
         // Android may stop the app before anybody has seen it.
         Settings = new PhoneSettings { LeftUnheard = answer == NotHeard };
-        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile();
+        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll();
         Lists.Turn(Settings.RememberLists);
         _ = Try(() => Texts.Turn(Settings.RememberLists));
         _ = Try(() => Unsure.Turn(Settings.RememberLists));

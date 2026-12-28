@@ -10,6 +10,7 @@ using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
 using DevOpsDeck.Phone.Updates;
 using DevOpsDeck.Phone.Wiki;
+using DevOpsDeck.Phone.Tests.Support;
 
 namespace DevOpsDeck.Phone.Tests.Storage;
 

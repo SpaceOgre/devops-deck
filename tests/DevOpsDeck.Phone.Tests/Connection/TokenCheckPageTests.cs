@@ -77,7 +77,7 @@ public sealed class TokenCheckPageTests
     {
         using var phone = await ConnectedAsync();
         await phone.App.CheckTokenAsync();
-        var kept = phone.App.Settings.AboutToken!.Check;
+        var kept = phone.App.Settings.Shown!.AboutToken!.Check;
         var reads = phone.App.Checking.Reads;
         phone.Invented.Pretends = pretend;
 
@@ -90,7 +90,7 @@ public sealed class TokenCheckPageTests
         await Assert.That(page.Reads).IsEquivalentTo(reads);
         await Assert.That(page.Writes).IsEmpty();
         await Assert.That(page.CanExtend).IsFalse();
-        await Assert.That(phone.App.Settings.AboutToken!.Check).IsSameReferenceAs(kept);
+        await Assert.That(phone.App.Settings.Shown!.AboutToken!.Check).IsSameReferenceAs(kept);
     }
 
     [Test]
@@ -162,7 +162,7 @@ public sealed class TokenCheckPageTests
         await check;
 
         await Assert.That(phone.App.Checking.IsChecking).IsFalse();
-        await Assert.That(phone.App.Settings.AboutToken).IsNull();
+        await Assert.That(phone.App.Settings.Shown!.AboutToken).IsNull();
         await Assert.That(phone.App.Session).IsSameReferenceAs(session);
     }
 
@@ -178,7 +178,7 @@ public sealed class TokenCheckPageTests
         var found = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         phone.App.Changed += () =>
         {
-            if (phone.App.Settings.AboutToken?.Check is not null && !phone.App.Checking.IsChecking)
+            if (phone.App.Settings.Shown?.AboutToken?.Check is not null && !phone.App.Checking.IsChecking)
             {
                 found.TrySetResult();
             }
@@ -215,7 +215,7 @@ public sealed class TokenCheckPageTests
             SendIsBusy => throw new InvalidOperationException("Busy."),
         };
         await Assert.That(sent).IsEqualTo(SendOutcome.MayHaveBeenSent);
-        await Assert.That(phone.App.Settings.AboutToken).IsNull();
+        await Assert.That(phone.App.Settings.Shown!.AboutToken).IsNull();
     }
 
     [Test]
@@ -233,7 +233,7 @@ public sealed class TokenCheckPageTests
 
         await Assert.That(answer!.Result.Outcome).IsEqualTo(SendOutcome.Refused);
         await Assert.That(phone.Invented.Requests.Where(r => r.StartsWith("PATCH", StringComparison.Ordinal))).IsEmpty();
-        await Assert.That(phone.App.Settings.AboutToken).IsNull();
+        await Assert.That(phone.App.Settings.Shown!.AboutToken).IsNull();
     }
 
     [Test]
@@ -251,7 +251,7 @@ public sealed class TokenCheckPageTests
         await check;
 
         await Assert.That(phone.App.Checking.IsChecking).IsFalse();
-        await Assert.That(phone.App.Settings.AboutToken).IsNull();
+        await Assert.That(phone.App.Settings.Shown!.AboutToken).IsNull();
         await Assert.That(phone.App.Checking.Banner).IsNull();
         await Assert.That(phone.App.Session).IsSameReferenceAs(session);
     }
@@ -284,7 +284,7 @@ public sealed class TokenCheckPageTests
 
         await phone.App.Session!.Send.CommentOnWorkItemAsync(4101, "An invented comment");
 
-        await Assert.That(phone.App.Settings.AboutToken).IsNull();
+        await Assert.That(phone.App.Settings.Shown!.AboutToken).IsNull();
     }
 
     [Test]
@@ -297,16 +297,21 @@ public sealed class TokenCheckPageTests
 
         // The same token again: nothing changes.
         await phone.App.SaveAsync(connection, InventedAzureDevOps.Token);
-        await Assert.That(phone.App.Settings.AboutToken!.Check).IsNotNull();
+        await Assert.That(phone.App.Settings.Shown!.AboutToken!.Check).IsNotNull();
 
-        // Another project: what it reads there is not known, what it may write stays.
+        // Another project: nothing is known of it there, and what is known of this one stays.
         await phone.App.SaveAsync(connection with { Project = "Another", ProjectId = Guid.NewGuid() }, InventedAzureDevOps.Token);
-        await Assert.That(phone.App.Settings.AboutToken!.Check).IsNull();
-        await Assert.That(phone.App.Settings.AboutToken.Writes).Count().IsEqualTo(1);
+        await Assert.That(phone.App.Settings.Shown!.AboutToken).IsNull();
+        await Assert.That(phone.App.Settings.Find(connection.ProjectId)!.AboutToken!.Check).IsNotNull();
+
+        // Another team: what it reads there is not known, what it may write stays.
+        await phone.App.SaveAsync(connection with { Team = "Another", TeamId = Guid.NewGuid() }, InventedAzureDevOps.Token);
+        await Assert.That(phone.App.Settings.Shown!.AboutToken!.Check).IsNull();
+        await Assert.That(phone.App.Settings.Shown.AboutToken.Writes).Count().IsEqualTo(1);
 
         // A new token.
         await phone.App.SaveAsync(connection, "another-invented-token");
-        await Assert.That(phone.App.Settings.AboutToken).IsNull();
+        await Assert.That(phone.App.Settings.Shown!.AboutToken).IsNull();
     }
 
     [Test]
@@ -317,7 +322,7 @@ public sealed class TokenCheckPageTests
 
         phone.App.Disconnect();
 
-        await Assert.That(phone.App.Settings.AboutToken).IsNull();
+        await Assert.That(phone.App.Settings.Projects).IsEmpty();
         await Assert.That(File.ReadAllText(Path.Combine(phone.Folder, "settings.json"))).DoesNotContain("Alex Example");
     }
 

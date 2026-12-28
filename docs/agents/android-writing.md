@@ -132,7 +132,7 @@ second version of one here. One for others stays in the browser, as does everyth
 - **Sent means that the answer has it** (`SendStep.AnswerApprovalAsync`): this approval, with my step and what I answered. A success with anything else in it, or that cannot be read, may have been sent.
 - **Disconnecting waits** while an answer is on its way (`PhoneApp.Disconnect.cs`), since what is noted of it goes too. One that has not gone out goes no more. After 90 seconds it counts as not heard: only the
   start of an answer is under the limit of a request. The screen that connects says what became of it. The settings keep `LeftUnheard`: a start that finds it with a connection removes everything first, and one without says it
-  until the phone is connected again. A new token or another project, chosen while it waits, calls the removing off.
+  until the phone is connected again. A new token, chosen while it waits, calls the removing off.
 - The sheets and the prompt are never saved. After a restart the page is there without them. A link never opens an approval.
 
 | Answer | Said | Then |
@@ -144,8 +144,8 @@ second version of one here. One for others stays in the browser, as does everyth
 
 ## A vote on a pull request
 
-Only while **Change pull requests** is on in Settings (`PhoneSettings.ChangePullRequests`): off at first, and off again after Disconnect and for another organisation, person or
-project; another team or a new token keeps it. Off, there is no button and no other request, and **the send step gives no permit** (`SendStep.MayChangePullRequests`, asked right before each vote, publishing, change of auto-complete or of a [description](#the-description-of-a-pull-request) and [image](#images) on a pull request, and
+Only while **Change pull requests** is on in Settings (`PhoneSettings.ChangePullRequests`): for each [project](android-projects.md), off at first, and again after Disconnect and for another organisation or
+person; another team or token keeps it. Off, there is no button and no other request, and **the send step gives no permit** (`SendStep.MayChangePullRequests`, asked right before each vote, publishing, change of auto-complete or of a [description](#the-description-of-a-pull-request) and [image](#images) on a pull request, and
 true only for the session of now), whatever the screens show. A switch, as the permission lets whoever has the token push code.
 
 When a vote can be given, what it does and whether it counts are the desktop's rules in Core (`VoteRules`, `ApprovalCount`; [Votes and policies](pull-requests.md#whether-my-approval-counts)). What is the phone's own (`PullRequestVotes`):
@@ -165,7 +165,7 @@ When a vote can be given, what it does and whether it counts are the desktop's r
 - **Sent means that the answer has it**: my id, and the vote that was sent.
 - **Stored before it is sent** (`UnsureChanges`): the pull request and the vote, as [a state](#the-state-of-a-work-item) is. So one without an answer is still known as that with a new token, in the next session and after a
   restart, until the pull request is read. A new token ends the wait for an answer that is out.
-- One vote at a time, and none beside [auto-complete](#auto-complete). A page that is left while its vote is out is kept until it has ended. One that was confirmed and does not go any more (another token or project, Disconnect) is said to be not sent; Disconnect
+- One vote at a time, and none beside [auto-complete](#auto-complete). A page that is left while its vote is out is kept until it has ended. One that was confirmed and does not go any more (another token, Disconnect) is said to be not sent; Disconnect
   says of one that is out that nobody heard of it.
 - **How it ended cannot be changed by who hears of it**: what listens to `SendStep.Ended` writes to the phone, which can be full, and may fail.
 
@@ -343,7 +343,7 @@ take at most 50 MB.
 - One file, `comments`, in `NoBackupFilesDir`, encrypted as the token is (`EncryptedFile`) with two keys of its own (`devopsdeck-comments-a`, `-b`).
 - Written 2 seconds after a change, at once when the app is left, and **before a comment is sent**, with the mark that it may have been: when Android
   stops the app in between, the next start does not take it for one that was not sent. When that cannot be written, nothing is sent.
-- It belongs to the organisation, person and project. A new token or another project of the same person keeps it; another person's token
+- It belongs to the organisation, person and project. A new token or [project](android-projects.md) keeps it; another person's token
   removes it. **Disconnect**, and a start without a connection, delete it. **Remember the lists off**: in memory only.
 - A file that cannot be read just now (the phone is locked) is never written over. One whose key is gone is given up.
   Android does not always tell the two apart, and until it is read no comment is sent: the box that says so has "Remove the stored texts", and only that tap gives them up.

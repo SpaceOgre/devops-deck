@@ -23,6 +23,7 @@ change (a change that touches two areas reads both).
 | [android-tests.md](docs/agents/android-tests.md) | Tests | `TestsPage`, `TestWords`, `TestViews` |
 | [android-team.md](docs/agents/android-team.md) | Profile, deployments, versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
 | [android-wiki.md](docs/agents/android-wiki.md) | Wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
+| [android-projects.md](docs/agents/android-projects.md) | Its projects, switching | `PhoneProjects`, `PhoneSettings`, `ProjectViews`; **anything the phone stores** |
 | [android-token-check.md](docs/agents/android-token-check.md) | Token check | `TokenCheck*` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
 | [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form; when in doubt |
