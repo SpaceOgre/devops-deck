@@ -10,7 +10,7 @@ namespace DevOpsDeck.App.Shared.Design.Controls;
 /// so it stays while the list is hidden: the router's notice, then one line of hints that give way in a stated order
 /// when it is narrow (<see cref="PaneFooterHints"/>, <see cref="PaneFooterGiveWay"/>): the chip (the focused pane and
 /// what its keys act on), that pane's keys, the side pane's tab keys, O, the selection's kind keys (the page's own,
-/// given as <see cref="ContentControl.Content"/>), the hide keys and Ctrl+K; left of it, "Azure DevOps is slowing you down"
+/// given as <see cref="ContentControl.Content"/>, then those of <see cref="Extra"/>), the hide keys and Ctrl+K; left of it, "Azure DevOps is slowing you down"
 /// while <see cref="Connection.Slowdown"/> says so.
 /// </summary>
 public class PaneFooter : ContentControl
@@ -29,6 +29,9 @@ public class PaneFooter : ContentControl
 
     public static readonly StyledProperty<PaneLinkWords?> LinkWordsProperty =
         AvaloniaProperty.Register<PaneFooter, PaneLinkWords?>(nameof(LinkWords));
+
+    public static readonly StyledProperty<object?> ExtraProperty =
+        AvaloniaProperty.Register<PaneFooter, object?>(nameof(Extra));
 
     /// <summary>Set on the window, for every footer in it.</summary>
     public static readonly AttachedProperty<Slowdown?> SlowdownProperty =
@@ -85,6 +88,16 @@ public class PaneFooter : ContentControl
     {
         get => GetValue(LinkWordsProperty);
         set => SetValue(LinkWordsProperty, value);
+    }
+
+    /// <summary>
+    /// More of the selection's keys, shown only where there is room: they give way first
+    /// (<see cref="PaneFooterGiveWay.Extra"/>). Shown with the kind's keys, after them.
+    /// </summary>
+    public object? Extra
+    {
+        get => GetValue(ExtraProperty);
+        set => SetValue(ExtraProperty, value);
     }
 
     /// <summary>What the footer shows now, worked out from <see cref="Panes"/> and <see cref="Subject"/>.</summary>

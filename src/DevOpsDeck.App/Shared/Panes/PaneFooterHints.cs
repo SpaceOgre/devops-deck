@@ -14,7 +14,7 @@ public sealed record PaneLinkWords(string Rows, string Enter);
 /// </summary>
 /// <remarks>
 /// When the footer is too narrow for one line, the hints give way in this order (<see cref="PaneFooterGiveWay"/>, the first goes
-/// first): the project keys, the hide keys of the panes shown (Ctrl+Alt+B, then Ctrl+B), Shift+Enter, O, the selection's kind keys, Ctrl+W,
+/// first): a page's extra keys (<c>PaneFooter.Extra</c>), the project keys, the hide keys of the panes shown (Ctrl+Alt+B, then Ctrl+B), Shift+Enter, O, the selection's kind keys, Ctrl+W,
 /// Ctrl+Tab, / (filter), Enter, Ctrl+K, the show keys of a hidden pane, j/k, Esc; the chip trims last and never goes.
 /// </remarks>
 public sealed partial class PaneFooterHints : ObservableObject, IDisposable
@@ -171,6 +171,7 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
 /// <summary>The order in which the footer's hints give way (1 first; see the remarks).</summary>
 public static class PaneFooterGiveWay
 {
+    public const int Extra = 1;
     public const int Projects = 1;
     public const int HideSide = 2;
     public const int HideList = 3;
