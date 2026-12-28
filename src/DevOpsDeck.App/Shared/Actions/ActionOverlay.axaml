@@ -43,6 +43,7 @@
                              CheckRefused="{Binding PendingForm.CheckRefused, FallbackValue=False}"
                              NoCheckNote="{Binding PendingForm.NoDryRunNote, FallbackValue={x:Null}}"
                              TypedNameLabel="{Binding TypedNameLabel}"
+                             TypedNameWhy="{Binding PendingForm.RequiredNameWhy, FallbackValue={x:Null}}"
                              TypedName="{Binding TypedName, Mode=TwoWay}"
                              ReadyText="{Binding PendingReadyText}"
                              PrimaryTakesEnter="{Binding PendingConfirmsOnEnter}"

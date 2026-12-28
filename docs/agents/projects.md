@@ -92,9 +92,11 @@ Every page but My work and Settings shows one project at a time (`PageDefinition
   opened, and nothing for one not opened (`ProjectPagesTests`).
 - **The rail is steady**: it has every page that any of the projects has, whichever is shown (`FeatureRegistry.AvailablePages`), and
   so have "Go to", `go:` and `--view`. A page the project shown does not have (no section in its profile, or refused by Azure
-  DevOps there) opens for the first project that has it, and the row says which (`ProjectPages.Bring`). Choosing in the row a
-  project without the page opens its start page, and the footer says why (`PageDefinition.WhyNotFor`), as at a start whose
-  "Start on" page it lacks. The app's own changes of page never change the project.
+  DevOps there) opens for the first project that has it, and the row says which (`ProjectPages.Bring`). In the row a project
+  without the page shown is greyed (`ProjectChoice.WhyNot`, its tooltip and name for a screen reader, `PageDefinition.WhyNotFor`);
+  its key, palette command and `--action only-project` say the reason in the footer and stay on the page. The row follows what
+  is known without a restart. A start whose "Start on" page the project lacks opens its start page, and the footer says why.
+  The app's own changes of page never change the project.
 - **A project that shows only what needs me** is in the row and its pages open as any other's; none of them is read before that.
 - **The side pane's tabs** stay: each has its own project.
 - **"Show in …", a notification's summary, a kept plan and Edit on a wiki page beside** open the page for their own project (`NavigateTo(page, project)`).

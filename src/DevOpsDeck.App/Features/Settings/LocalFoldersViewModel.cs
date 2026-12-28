@@ -43,7 +43,7 @@ public sealed partial class RepositoryFolderRow(RepositoryRef repository) : Obse
 }
 
 /// <summary>
-/// Settings › Folders and editor: the project's repositories with their linked folders, Find clones under folders the user
+/// Settings › Folders and editor: the project's repositories with their linked folders, a search for copies under folders the user
 /// names, and what opens a file. Kept on this computer only. The repositories are read (one request) when the tab is first
 /// shown; folders are read each time it is.
 /// </summary>
@@ -178,7 +178,7 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     public async Task AddSearchFolderAsync()
     {
-        if (await _local.Dialogs.PickFolderAsync("Folder to look for clones in") is { } folder
+        if (await _local.Dialogs.PickFolderAsync("Folder to search for copies of your repositories in") is { } folder
             && !SearchFolders.Contains(folder, StringComparer.OrdinalIgnoreCase))
         {
             _local.Service.SaveSearchFolders([.. SearchFolders, folder]);
@@ -477,7 +477,7 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
         var search = _find = new CancellationTokenSource();
         ClearClones();
         IsSearching = true;
-        SearchText = "Looking for clones…";
+        SearchText = "Searching your folders…";
         try
         {
             var found = await _local.Service.FindClonesAsync([.. Repositories.Select(r => r.Repository)], [.. SearchFolders], search.Token);
@@ -490,7 +490,7 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
 
             OnPropertyChanged(nameof(HasClones));
             SearchText = found.Failed ? "The search failed."
-                : Clones.Count == 0 ? "No clone found that is not linked already."
+                : Clones.Count == 0 ? "No copy found that is not linked already."
                 : "Tick the folders to link.";
             if (found.HitLimit)
             {

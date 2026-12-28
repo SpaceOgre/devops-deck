@@ -43,16 +43,17 @@
                                 <StackPanel Spacing="{StaticResource Space.3}">
                                     <StackPanel Spacing="{StaticResource Space.1}">
                                         <TextBlock Classes="small secondary" Text="Folder" />
-                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
-                                            <TextBox x:Name="FolderBox" Classes="mono" Text="{Binding Folder, Mode=TwoWay}"
-                                                     AutomationProperties.Name="Folder">
-                                                <TextBox.KeyBindings>
-                                                    <KeyBinding Gesture="Enter" Command="{Binding LinkCommand}" />
-                                                </TextBox.KeyBindings>
-                                            </TextBox>
-                                            <Button Grid.Column="1" Content="Choose..." Command="{Binding ChooseCommand}" />
-                                            <Button Grid.Column="2" Content="Find clones..." Command="{Binding FindClonesCommand}" />
-                                        </Grid>
+                                        <TextBox x:Name="FolderBox" Classes="mono" Text="{Binding Folder, Mode=TwoWay}"
+                                                 AutomationProperties.Name="Folder">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter" Command="{Binding LinkCommand}" />
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                        <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                                            <Button Content="Choose..." Command="{Binding ChooseCommand}" />
+                                            <Button Content="Search your folders..." Command="{Binding FindClonesCommand}"
+                                                    ToolTip.Tip="Looks in folders you name for a copy of this repository that is already on this computer. Links nothing without asking." />
+                                        </WrapPanel>
                                     </StackPanel>
 
                                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsChecking}">

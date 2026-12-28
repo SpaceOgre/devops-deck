@@ -226,24 +226,31 @@ public class ProjectPagesTests
         var rail = Rail(shell).ToList();
         var buttons = shell.RailTop.ToList();
 
+        // The row greys the project without the page and says why; its key says it in the footer and stays.
+        const string Why = "Billing Engine has no Releases page: it needs a profile with a versioning section.";
+        var billing = shell.Panes.Projects.Choices.Single(c => c.Name == "Billing Engine");
+        await Assert.That((billing.IsAvailable, billing.ToolTip)).IsEqualTo((false, Why));
+        await Assert.That(shell.Panes.Projects.Choices.Single(c => c.Name == "Sample Project").IsAvailable).IsTrue();
         await Assert.That(((IPanePage)shell.CurrentPage!).ChooseProject(3)).IsTrue();
 
-        await Assert.That(shell.CurrentPageKey).IsEqualTo("home");
-        await Assert.That(((MyWorkViewModel)shell.CurrentPage!).Choices.Single(c => c.IsSelected).Name).IsEqualTo("All");
-        await Assert.That(test.Services.Shown.Connection!.Project).IsEqualTo("Billing Engine");
-        await Assert.That(shell.Panes.Notice).IsEqualTo("Billing Engine has no Releases page: it needs a profile with a versioning section.");
+        await Assert.That((shell.CurrentPageKey, CopiedProjects.MarkedIn(shell))).IsEqualTo(("releases", "Sample Project"));
+        await Assert.That(test.Services.Shown.Connection!.Project).IsEqualTo("Sample Project");
+        await Assert.That(shell.Panes.Notice).IsEqualTo(Why);
         await Assert.That(Rail(shell)).IsEquivalentTo(rail, CollectionOrdering.Matching);
         await Assert.That(shell.RailTop).IsEquivalentTo(buttons, CollectionOrdering.Matching).Because("the same buttons: nothing moves under the pointer");
         await Assert.That(shell.BuildCommands().Any(c => c.Title == "Go to Releases")).IsTrue();
 
         // A page the project shown has, opens for it; one it has not, for the first that has it, and the row says which.
         shell.NavigateTo("sprints");
+        await Assert.That(((IPanePage)shell.CurrentPage!).ChooseProject(3)).IsTrue();
         await Assert.That(CopiedProjects.MarkedIn(shell)).IsEqualTo("Billing Engine");
         shell.NavigateTo("releases");
         await Assert.That((shell.CurrentPageKey, CopiedProjects.MarkedIn(shell))).IsEqualTo(("releases", "Sample Project"));
 
         // Settings and a refusal never change the project: the app did that, not the user.
+        shell.NavigateTo("sprints");
         await Assert.That(((IPanePage)shell.CurrentPage!).ChooseProject(3)).IsTrue();
+        await Assert.That(test.Services.Shown.Connection!.Project).IsEqualTo("Billing Engine");
         test.Services.Settings.Update(s => s with { Pages = s.PageOptions.WithPage("pipelines", false) });
         await Assert.That(test.Services.Shown.Connection!.Project).IsEqualTo("Billing Engine");
         await shell.WhenIdleAsync();
@@ -367,7 +374,7 @@ public class ProjectPagesTests
         await Assert.That(read).IsEquivalentTo([2]);
 
         await Assert.That(app.Page.ChooseProject(2)).IsTrue();
-        await Assert.That(app.Shell.CurrentPageKey).IsEqualTo("home");
+        await Assert.That((app.Shell.CurrentPageKey, app.Marked)).IsEqualTo(("wiki", "Copy 2"));
         await Assert.That(app.Shell.Panes.Notice).StartsWith("Wiki is left out in Sample Project: Azure DevOps refused to show");
         await app.SettleAsync();
     }
@@ -382,10 +389,20 @@ public class ProjectPagesTests
         await Assert.That(app.Shell.CurrentPageKey).IsEqualTo("sprints");
         await Assert.That(Rail(app.Shell)).Contains("sprints");
 
+        // The row follows what is known, both ways, without a restart.
+        var other = app.Shell.Panes.Projects.Choices.Single(c => c.Name == "Copy 2");
+        await Assert.That(other.IsAvailable).IsFalse();
+        await Assert.That(other.ToolTip).StartsWith("Sprints is left out in Copy 2: Azure DevOps refused to show");
         await Assert.That(app.Page.ChooseProject(3)).IsTrue();
-        await Assert.That(app.Shell.CurrentPageKey).IsEqualTo("home");
+        await Assert.That((app.Shell.CurrentPageKey, app.Marked)).IsEqualTo(("sprints", "Sample Project"));
         await Assert.That(app.Shell.Panes.Notice).StartsWith("Sprints is left out in Copy 2: Azure DevOps refused to show");
         await Assert.That(Rail(app.Shell)).Contains("sprints");
+
+        app.Test.Services.Settings.Update(s => s with { Access = null, MoreAccess = null });
+        var again = app.Shell.Panes.Projects.Choices.Single(c => c.Name == "Copy 2");
+        await Assert.That((again.IsAvailable, again.ToolTip)).IsEqualTo((true, "Copy 2. Alt+3 shows this project."));
+        await Assert.That(app.Page.ChooseProject(3)).IsTrue();
+        await Assert.That((app.Shell.CurrentPageKey, app.Marked)).IsEqualTo(("sprints", "Copy 2"));
     }
 
     [Test]

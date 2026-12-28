@@ -1610,6 +1610,7 @@
     { "path": "Sample Project/_apis/git/repositories/orders-api/commits/b28c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e", "file": "tags/commit-feature.json" },
     { "path": "Sample Project/_apis/git/repositories/orders-api/diffs/commits", "query": "baseVersion=8b68d32acfd13dd0e351ae05583f7d74caf21193&targetVersion=5d1e7a20b3c4d5e6f708192a3b4c5d6e7f8091a2", "file": "tags/common-old.json" },
     { "path": "Sample Project/_apis/git/repositories/orders-api/diffs/commits", "query": "baseVersion=b28c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e&targetVersion=5d1e7a20b3c4d5e6f708192a3b4c5d6e7f8091a2", "file": "tags/common-feature.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/commits/1dcb83f2ebf518fc395954be9cadf2aa2092c221", "file": "tags/commit-v2.7.1.json" },
     { "path": "Sample Project/_apis/git/repositories/orders-api/commits/6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e", "file": "tags/commit-9124.json" },
     { "path": "Sample Project/_apis/git/repositories/orders-api/diffs/commits", "query": "baseVersion=6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e&targetVersion=5d1e7a20b3c4d5e6f708192a3b4c5d6e7f8091a2", "file": "tags/common-9124.json" },
     { "path": "Sample Project/_apis/build/builds", "query": "repositoryId=5a3c1e00-0000-4000-8000-000000000501&repositoryType=TfsGit&queryOrder=queueTimeDescending&$top=200", "file": "tags/runs-none.json" },

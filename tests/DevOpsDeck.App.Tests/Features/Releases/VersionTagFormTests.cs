@@ -2,6 +2,7 @@ using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Tests.Features.GitTags;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Assertions.Enums;
 using TUnit.Core.Executors;
@@ -325,7 +326,7 @@ public class VersionTagFormTests
     [Test]
     public async Task A_version_that_was_tagged_meanwhile_is_said_and_the_next_one_offered()
     {
-        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.MapBody = (uri, body) => uri.Contains(Refs + "filter=tags%2Fv&", StringComparison.Ordinal)
+        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.MapBody = (uri, body) => uri.Contains(Refs + "filter=tags%2F&", StringComparison.Ordinal)
             ? body.Replace("\"value\": [", $"\"value\": [{{\"name\":\"refs/tags/v2.9.0\",\"objectId\":\"{MainTip}\"}},", StringComparison.Ordinal)
             : body);
         await Assert.That(open.Form.TagName).IsEqualTo("v2.10.0");
@@ -438,7 +439,7 @@ public class VersionTagFormTests
         using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.EmptyList = uri => uri.Contains(TagRuns, StringComparison.Ordinal)))
         {
             await Assert.That(open.TagRunReads).IsEqualTo(TagReads.EarlierTags);
-            await Assert.That(open.Form.StartsText).EndsWith("started none that Azure DevOps still has. It is not known what it deploys. By the profile it may be:");
+            await Assert.That(open.Form.StartsText).EndsWith("v2.8.0, v2.7.1 and v2.7.0 started nothing. It is not known what it deploys. By the profile it may be:");
             await Assert.That(open.Form.DeployLines.Select(l => l.Split(':')[0])).IsEquivalentTo(["orders-api · Test", "orders-api · Prod", "orders-api · Demo", "orders-api docs · Test"]);
             await Assert.That((open.Actions.PendingIsDestructive, open.Actions.PendingRequiredName, open.Actions.CanConfirm)).IsEqualTo((true, null, true));
         }
@@ -453,6 +454,127 @@ public class VersionTagFormTests
             await Assert.That(open.TagRunReads).IsGreaterThan(before);
             await Assert.That(open.Asked.Any(r => r.Contains("tagFilters=Prod", StringComparison.Ordinal))).IsTrue();
             await Assert.That((open.Writes.Count, open.Actions.LastResult!.Succeeded)).IsEqualTo((1, true));
+        }
+    }
+
+    [Test]
+    public async Task Tags_that_started_nothing_lately_ask_for_no_name()
+    {
+        // An older version than production runs: a name is asked for unless the earlier tags started nothing.
+        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.EmptyList = uri => uri.Contains(TagRuns, StringComparison.Ordinal));
+        await open.PickAsync("version:v2.0.0");
+        await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy, open.Actions.PendingIsDestructive, open.Actions.CanConfirm))
+            .IsEqualTo(((string?)null, (string?)null, true, true));
+        await Assert.That(open.Actions.PendingWarning).Contains("v2.0.0 is older than what orders-api · Prod runs now");
+        await Assert.That(open.Actions.PendingWarning).Contains("v2.8.0, v2.7.1 and v2.7.0 started nothing, so no name is asked for.");
+
+        // Another branch works it out again, and a commit too: still nothing to type.
+        open.Form.Branch.Text = "release/2.8";
+        await open.SettleAsync();
+        await Assert.That(open.Actions.PendingRequiredName).IsNull();
+
+        // The deployments are read again right before sending, and here they differ: asked again, still without a name.
+        await open.ConfirmAsync();
+        await Assert.That((open.Writes.Count, open.Actions.PendingRequiredName)).IsEqualTo((0, (string?)null));
+        await open.ConfirmAsync();
+        await Assert.That((open.Writes.Count, open.Actions.LastResult!.Succeeded)).IsEqualTo((1, true));
+    }
+
+    [Test]
+    public async Task A_name_is_asked_for_and_why_when_the_earlier_tags_do_not_show_it()
+    {
+        static void NoRuns(DefaultFixtures f) => f.Capture.EmptyList = uri => uri.Contains(TagRuns, StringComparison.Ordinal);
+
+        // The newest of the three is two weeks old.
+        using (var open = await Opened.OnAsync("v2.9.0", f =>
+        {
+            NoRuns(f);
+            f.Capture.MapBody = (uri, body) => uri.Contains("/annotatedtags/", StringComparison.Ordinal) || uri.Contains("/commits/1dcb83f2", StringComparison.Ordinal)
+                ? body.Replace("2026-12", "2026-11", StringComparison.Ordinal) : body;
+        }))
+        {
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                ("Prod", "Asked because it is not known what it deploys: the newest tag like it is two weeks old or more, so its runs may be gone."));
+        }
+
+        // The date of one of them cannot be read.
+        using (var open = await Opened.OnAsync("v2.9.0", f =>
+        {
+            NoRuns(f);
+            f.Capture.Status = (_, uri) => uri.Contains("/commits/1dcb83f2", StringComparison.Ordinal) ? System.Net.HttpStatusCode.InternalServerError : null;
+        }))
+        {
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                ("Prod", "Asked because it is not known what it deploys: when the earlier tags were made is not known."));
+        }
+
+        // Their runs cannot be read.
+        using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.Status = (_, uri) => uri.Contains(TagRuns, StringComparison.Ordinal) ? System.Net.HttpStatusCode.InternalServerError : null))
+        {
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                ("Prod", "Asked because it is not known what it deploys: what earlier tags started could not be read."));
+        }
+
+        // Somebody started a run on one of them by hand: the tag did not start it.
+        using (var open = await Opened.OnAsync("v2.9.0", f =>
+        {
+            f.Capture.MapBody = (uri, body) => uri.Contains(TagRuns + "v2.8.0", StringComparison.Ordinal) ? body.Replace("individualCI", "manual", StringComparison.Ordinal) : body;
+            f.Capture.EmptyList = uri => uri.Contains(TagRuns, StringComparison.Ordinal) && !uri.Contains(TagRuns + "v2.8.0", StringComparison.Ordinal);
+        }))
+        {
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(((string?)null, (string?)null));
+        }
+
+        // Known to deploy.
+        using (var open = await Opened.OnAsync("v2.9.0"))
+        {
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                ("Prod", "Asked because v2.8.0's pipelines may deploy it there."));
+        }
+    }
+
+    [Test]
+    public async Task A_list_of_all_tags_that_was_cut_never_hides_what_the_newest_version_started()
+    {
+        // All tags are more than are read, and the ones that are lack the highest versions; the versions' own list has them.
+        var many = $$"""{"value":[{{string.Join(',', Enumerable.Range(0, DevOpsDeck.AzureDevOps.GitClient.MaxTags).Select(i => $$"""{"name":"refs/tags/v1.{{i}}.0","objectId":"{{i + 1:x40}}"}"""))}}]}""";
+        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.AtOnce = uri => uri.Contains("filter=tags%2F&", StringComparison.Ordinal) ? many : null);
+        await Assert.That(open.Form.StartsText).Contains("v2.8.0 started orders-api Deploy and orders-api CI, which may deploy it to:");
+        await Assert.That(open.Form.DeployLines.Any(l => l.StartsWith("orders-api · Prod", StringComparison.Ordinal))).IsTrue();
+    }
+
+    [Test]
+    public async Task A_typed_name_is_compared_with_the_tags_of_its_own_kind()
+    {
+        // The first of its kind, over versions that started nothing.
+        using (var open = await Opened.OnAsync("v2.9.0", f => RunsOfTags.Are(f, _ => RunsOfTags.None)))
+        {
+            await open.PickAsync("version:Test");
+            await Assert.That((open.Actions.PendingRequiredName, open.Actions.PendingIsDestructive, open.Form.Problem)).IsEqualTo(((string?)null, true, null));
+            await Assert.That(open.Form.StartsText).Contains("v2.8.0, v2.7.1 and v2.7.0 started nothing.");
+        }
+
+        // Another kind that started something, though the versions did not: deploy-1 is not a version, and is still read.
+        foreach (var (reason, asks) in new[] { ("individualCI", true), (RunsOfTags.None, false) })
+        {
+            using var open = await Opened.OnAsync("v2.9.0", f => RunsOfTags.Are(f, tag => tag == "deploy-1" ? reason : RunsOfTags.None, "deploy-1"));
+            await open.PickAsync("version:deploy-2");
+            await Assert.That((reason, open.Actions.PendingRequiredName)).IsEqualTo((reason, asks ? "Prod" : null));
+        }
+
+        // A hotfix, whose own line's last version started something.
+        using (var open = await Opened.OnAsync("v2.9.0", f => RunsOfTags.Are(f, tag => tag == "v2.6.8" ? "individualCI" : RunsOfTags.None)))
+        {
+            await open.PickAsync("version:v2.6.9");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                ("Prod", "Asked because it is not known what it deploys: v2.6.8 has a run that was not started by hand."));
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That(open.Actions.PendingRequiredName).IsNull();
         }
     }
 
@@ -746,7 +868,7 @@ public class VersionTagFormTests
         }
 
         var many = $$"""{"value":[{{string.Join(',', Enumerable.Range(0, DevOpsDeck.AzureDevOps.GitClient.MaxTags).Select(i => $$"""{"name":"refs/tags/v1.{{i}}.0","objectId":"{{i + 1:x40}}"}"""))}}]}""";
-        using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.AtOnce = uri => uri.Contains("filter=tags%2Fv&", StringComparison.Ordinal) ? many : null))
+        using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.AtOnce = uri => uri.Contains("filter=tags%2F&", StringComparison.Ordinal) || uri.Contains("filter=tags%2Fv&", StringComparison.Ordinal) ? many : null))
         {
             await Assert.That(open.Actions.PendingWarning).Contains("Only 2000 tags were read, and there may be more: check that v1.2000.0 is the version that comes next.");
         }
@@ -825,6 +947,12 @@ public class VersionTagFormTests
                 Test.Time.Advance(TagCommitPicker.Pause);
                 await Form.WhenCheckedAsync();
             }
+        }
+
+        public async Task PickAsync(string what)
+        {
+            await Assert.That(Form.Fill(what)).IsTrue();
+            await SettleAsync();
         }
 
         /// <summary>Lets the pause after typing an id pass, and the commit be looked up.</summary>

@@ -187,9 +187,10 @@ public class ProjectRowWindowTests
         (window.FocusManager?.GetFocusedElement() as Visual)?.GetSelfAndVisualAncestors().OfType<TView>().Any() == true;
 
     [Test]
-    public async Task Why_a_page_is_left_out_in_a_project_stays_in_the_footer_once_the_start_page_has_the_focus()
+    public async Task A_project_without_the_page_is_greyed_says_why_and_its_key_leaves_the_page()
     {
-        var notice = await HeadlessApp.RunAsync(async () =>
+        const string why = "Billing Engine has no Deployments page: it needs a profile with a deployments section.";
+        var found = await HeadlessApp.RunAsync(async () =>
         {
             using var two = new TwoProjects();
             using var test = two.Services();
@@ -200,10 +201,13 @@ public class ProjectRowWindowTests
             {
                 await shell.WhenIdleAsync();
                 await Layouts.SettleAsync(window);
+                var pill = Pills(Row(window)!)[1];
+                var peer = ControlAutomationPeer.CreatePeerForElement(pill);
+                var greyed = (pill.IsEffectivelyEnabled, ToolTip.GetShowOnDisabled(pill), ToolTip.GetTip(pill) as string, peer.GetName());
                 Keys.Press(window, Key.D3, RawInputModifiers.Alt);
                 await shell.WhenIdleAsync();
                 await Layouts.SettleAsync(window);
-                return $"{shell.CurrentPageKey}: {shell.Panes.Notice}";
+                return (greyed, After: $"{shell.CurrentPageKey} of {CopiedProjects.MarkedIn(shell)}: {shell.Panes.Notice}");
             }
             finally
             {
@@ -211,7 +215,8 @@ public class ProjectRowWindowTests
             }
         });
 
-        await Assert.That(notice).IsEqualTo("home: Billing Engine has no Deployments page: it needs a profile with a deployments section.");
+        await Assert.That(found.greyed).IsEqualTo((false, true, why, why));
+        await Assert.That(found.After).IsEqualTo($"deployments of Sample Project: {why}");
     }
 
     [Test]

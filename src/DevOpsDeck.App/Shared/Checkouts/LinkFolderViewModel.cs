@@ -294,7 +294,7 @@ public sealed partial class LinkFolderViewModel : ObservableObject, IDisposable
         var folders = _service.Settings.SearchFolders?.ToList() ?? [];
         if (askForFolder)
         {
-            if (await _dialogs.PickFolderAsync("Folder to look for clones in") is not { } picked)
+            if (await _dialogs.PickFolderAsync("Folder to search for a copy of the repository in") is not { } picked)
             {
                 return;
             }
@@ -323,7 +323,7 @@ public sealed partial class LinkFolderViewModel : ObservableObject, IDisposable
             }
 
             SearchText = found.Failed ? "The search failed."
-                : found.Matches.Count == 0 ? $"No clone of {Repository.Name} under {string.Join(", ", folders)}."
+                : found.Matches.Count == 0 ? $"No copy of {Repository.Name} under {string.Join(", ", folders)}."
                 : $"Tick the folders to link, found under {string.Join(", ", folders)}.";
             if (found.HitLimit)
             {
