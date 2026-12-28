@@ -640,13 +640,10 @@ and `IsSideHidden`, `PaneLayout.Compute`'s two hidden flags):
   focus is not), hide or show the list, hide or show the side pane (while it has a tab). Each shows its key.
 - **One footer** (`PaneFooter`, a `ContentControl` across the page's whole width under its panes; its content is the
   kind's keys): the chip, then the focused pane's keys as in the table, Ctrl+B and Ctrl+Alt+B (named "hide list" or
-  "show list"), and Ctrl+K at the right. It lays its hints out with `PriorityRowPanel`; they give way in this order
+  "show list"), and Ctrl+K at the right. It lays its hints out with `PriorityRowPanel`, giving way in this order
   (`PaneFooterGiveWay`): the projects' keys, hide side, hide list, Shift+Enter browser, O open, the kind's keys, Ctrl+W, Ctrl+Tab, `/`
   filter, Enter, Ctrl+K, then show side and show list (a hidden pane's way back stays long), J K, Esc; the chip trims to
-  `Size.FooterChip.Min` and never goes. Left of Ctrl+K, "Azure DevOps is slowing you down" (with a tooltip that says what
-  it means; no toast, no focus) while [Slowdown](platform.md#slowed-down) says so: it gives way after every key and trims,
-  it never goes. The window sets it (`PaneFooter.SetSlowdown`), so every footer has it, the main area's too; Settings shows
-  its footer for it also with nothing beside. The Connect page has no footer and does not say it. `HidePanesWindowTests` checks the six pane pages (home, Pull requests, Sprints, Releases, Pipelines, Deployments) at 900 and 1440 px in each pane:
+  `Size.FooterChip.Min` and never goes. [Slowdown](rate-limits.md#slowed-down). `HidePanesWindowTests` checks the six pane pages (home, Pull requests, Sprints, Releases, Pipelines, Deployments) at 900 and 1440 px in each pane:
   one footer, a chip, no hint over another or out of the footer, and no pane over the footer. It used to sit in the list
   pane and was repeated in four views; it now spans the page so it stays when the list is hidden.
 - **Hiding** (Ctrl+B the list, Ctrl+Alt+B the side pane; the palette; `--action hide-list`, `show-list`, `toggle-list`,
