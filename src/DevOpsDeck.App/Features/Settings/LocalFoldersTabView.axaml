@@ -18,29 +18,45 @@
                 <c:SettingCard Title="Repositories"
                                Note="The app opens files from these folders. The links are kept on this computer only: never in the team profile, and never sent to Azure DevOps.">
                     <TextBlock Classes="secondary" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding HasStatus}" Margin="{StaticResource Inset.Panel}" />
-                    <ItemsControl ItemsSource="{Binding Repositories}">
+                    <ItemsControl ItemsSource="{Binding Projects}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <c:RuledStackPanel />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="s:RepositoryFolderRow">
-                                <c:SettingRow Title="{Binding Name}" Description="{Binding Note}" IsProblem="{Binding IsProblem}">
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
-                                        <Button Content="{Binding ButtonText}" AutomationProperties.Name="{Binding ChangeName}"
-                                                Command="{Binding $parent[s:LocalFoldersTabView].((s:LocalFoldersViewModel)DataContext).ChangeCommand}" CommandParameter="{Binding}" />
-                                        <Button Classes="ghost icon" IsVisible="{Binding IsLinked}"
-                                                Command="{Binding $parent[s:LocalFoldersTabView].((s:LocalFoldersViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}"
-                                                ToolTip.Tip="Remove the link (the folder stays as it is)" AutomationProperties.Name="{Binding RemoveName}">
-                                            <c:GlyphIcon Data="{StaticResource Icon.Close}" />
-                                        </Button>
-                                    </StackPanel>
-                                    <c:SettingRow.Detail>
-                                        <TextBlock Classes="small mono" IsVisible="{Binding IsLinked}" Text="{Binding FolderText}"
-                                                   TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding FolderText}" />
-                                    </c:SettingRow.Detail>
-                                </c:SettingRow>
+                            <DataTemplate x:DataType="s:ProjectFolders">
+                                <c:RuledStackPanel>
+                                    <TextBlock Classes="title secondary" Text="{Binding Name}" TextWrapping="Wrap" IsVisible="{Binding HasHeading}"
+                                               Margin="{StaticResource Inset.Panel}" AutomationProperties.HeadingLevel="3" />
+                                    <TextBlock Classes="secondary" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding HasStatus}" Margin="{StaticResource Inset.Panel}" />
+                                    <ItemsControl ItemsSource="{Binding Repositories}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <c:RuledStackPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="s:RepositoryFolderRow">
+                                                <c:SettingRow Title="{Binding Name}" Description="{Binding Note}" IsProblem="{Binding IsProblem}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                                        <Button Content="{Binding ButtonText}" AutomationProperties.Name="{Binding ChangeName}"
+                                                                Command="{Binding $parent[s:LocalFoldersTabView].((s:LocalFoldersViewModel)DataContext).ChangeCommand}" CommandParameter="{Binding}" />
+                                                        <Button Classes="ghost icon" IsVisible="{Binding IsLinked}"
+                                                                Command="{Binding $parent[s:LocalFoldersTabView].((s:LocalFoldersViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}"
+                                                                ToolTip.Tip="Remove the link (the folder stays as it is)" AutomationProperties.Name="{Binding RemoveName}">
+                                                            <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <c:SettingRow.Detail>
+                                                        <TextBlock Classes="small mono" IsVisible="{Binding IsLinked}" Text="{Binding FolderText}"
+                                                                   TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding FolderText}" />
+                                                    </c:SettingRow.Detail>
+                                                </c:SettingRow>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </c:RuledStackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
