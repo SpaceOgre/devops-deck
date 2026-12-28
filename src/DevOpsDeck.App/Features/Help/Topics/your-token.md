@@ -40,7 +40,7 @@ To change what the token may do, edit it in Azure DevOps (**Add it** opens the p
 
 ## Replace it
 
-**Replace…** checks the new token first. The old one is used until the new one has signed in and sees your project. If the new one belongs to someone else, the app says whose it is and asks once more.
+**Replace…** checks the new token first. The old one is used until the new one has signed in and sees your project. If the new one belongs to someone else, the app says whose it is and asks once more. It does the same when the new one cannot see another of your projects.
 
 ## Where it is sent
 

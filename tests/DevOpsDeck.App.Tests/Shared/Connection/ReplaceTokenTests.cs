@@ -1,14 +1,16 @@
 using System.Net;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Tests.Shared.Sync;
 using DevOpsDeck.App.Tests.Support;
 
 namespace DevOpsDeck.App.Tests.Shared.Connection;
 
 /// <summary>
-/// "Replace the token": the new token is checked by itself before the old one is overwritten. Cancelled, refused or
-/// another person's, the secret store and the stored lists are as they were. The token shows in no text and no log.
+/// "Replace the token": the new token is checked by itself before the old one is overwritten. Cancelled, refused, another
+/// person's or blind to another project, the secret store and the stored lists are as they were until a second press.
+/// The token shows in no text and no log.
 /// </summary>
 public class ReplaceTokenTests
 {
@@ -61,7 +63,7 @@ public class ReplaceTokenTests
         if (when == "other person")
         {
             await check;
-            await Assert.That(dialog.OtherPerson).IsNotNull();
+            await Assert.That(dialog.Notice).IsNotNull();
         }
 
         dialog.Cancel();
@@ -112,6 +114,180 @@ public class ReplaceTokenTests
     }
 
     [Test]
+    public async Task Both_requests_are_on_their_way_before_either_is_answered()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = SampleJson.Organisation().Delay("_apis/connectionData", release.Task).Delay("_apis/projects", release.Task);
+        using var test = await ConnectedAsync(handler);
+        var asked = test.Services.ReplaceToken.AskAsync();
+        var dialog = test.Services.ReplaceToken.Current!;
+        dialog.Token = NewToken;
+
+        var check = dialog.CheckCommand.ExecuteAsync(null);
+
+        await Wait.UntilAsync(() => handler.Requests.Count == 2, "both requests are sent");
+        await Assert.That(handler.Requests.Select(r => r.RequestUri!.AbsolutePath)).IsEquivalentTo(["/sample-org/_apis/connectionData", "/sample-org/_apis/projects"]);
+        await Assert.That(check.IsCompleted).IsFalse();
+        release.SetResult();
+        await check;
+        await Assert.That(await asked).IsTrue();
+    }
+
+    [Test]
+    [Arguments("_apis/connectionData")]
+    [Arguments("_apis/projects")]
+    public async Task A_refused_token_says_the_same_whichever_answer_comes_first_and_stops_the_other(string held)
+    {
+        // The held request is never answered: the check ends only if it is stopped.
+        var handler = SampleJson.Organisation()
+            .Status("_apis/connectionData", HttpStatusCode.Unauthorized)
+            .Status("_apis/projects", HttpStatusCode.Unauthorized)
+            .Delay(held, new TaskCompletionSource().Task);
+        using var test = await ConnectedAsync(handler);
+        _ = test.Services.ReplaceToken.AskAsync();
+        var dialog = test.Services.ReplaceToken.Current!;
+        dialog.Token = NewToken;
+
+        var check = dialog.CheckCommand.ExecuteAsync(null);
+
+        await Wait.UntilAsync(() => check.IsCompleted, "the held request is stopped");
+        await check;
+        await Assert.That(dialog.Error).IsEqualTo(
+            "Azure DevOps did not accept the token: it is wrong, expired or revoked. Create a new one and try again. The old token is still in use.");
+        await Assert.That(test.Secrets.Read(Key)).IsEqualTo(SampleJson.Token);
+        dialog.Cancel();
+    }
+
+    [Test]
+    public async Task Cancel_stops_both_requests()
+    {
+        var never = new TaskCompletionSource().Task;
+        var handler = SampleJson.Organisation().Delay("_apis/connectionData", never).Delay("_apis/projects", never);
+        using var test = await ConnectedAsync(handler);
+        var asked = test.Services.ReplaceToken.AskAsync();
+        var dialog = test.Services.ReplaceToken.Current!;
+        dialog.Token = NewToken;
+        var check = dialog.CheckCommand.ExecuteAsync(null);
+        await Wait.UntilAsync(() => handler.Requests.Count == 2, "both requests are sent");
+
+        dialog.Cancel();
+
+        await Wait.UntilAsync(() => check.IsCompleted, "both requests are stopped");
+        await check;
+        await Assert.That(await asked).IsFalse();
+        await Assert.That(dialog.Error).IsNull();
+        await Assert.That(test.Secrets.Read(Key)).IsEqualTo(SampleJson.Token);
+        await Assert.That(test.ReadLog()).Contains("cancelled.");
+    }
+
+    [Test]
+    [Arguments("Billing", null, "This token cannot see Billing. Its lists will not load until a token can.")]
+    [Arguments("Billing", "Payroll", "This token cannot see Billing and Payroll. Their lists will not load until a token can.")]
+    public async Task A_token_that_cannot_see_another_project_says_which_and_needs_a_second_press(string first, string? second, string notice)
+    {
+        using var test = await ConnectedAsync();
+        Add(test, first);
+        if (second is not null)
+        {
+            Add(test, second);
+        }
+
+        var projects = test.Services.Connection.Projects.Count;
+        var typed = new Draft(true);
+        test.Services.Drafts.Add(typed);
+        var asked = test.Services.ReplaceToken.AskAsync();
+        var dialog = test.Services.ReplaceToken.Current!;
+        dialog.Token = NewToken;
+
+        await dialog.CheckCommand.ExecuteAsync(null);
+
+        await Assert.That(dialog.Notice).IsEqualTo(notice);
+        await Assert.That(dialog.Error).IsNull();
+        await Assert.That(dialog.PrimaryText).IsEqualTo("Replace it anyway");
+        await Assert.That(test.Secrets.Read(Key)).IsEqualTo(SampleJson.Token);
+
+        await dialog.CheckCommand.ExecuteAsync(null);
+
+        await Assert.That(await asked).IsTrue();
+        await Assert.That(test.Secrets.Read(Key)).IsEqualTo(NewToken);
+        await Assert.That(test.Services.Connection.Projects.Count).IsEqualTo(projects);
+        // The same person: nothing is thrown away.
+        await Assert.That(await HasStoredListsAsync(test)).IsTrue();
+        await Assert.That(typed.Unsent).IsNotNull();
+        await Assert.That(test.Services.Actions.LastResult!.Message).IsEqualTo("The token is replaced.");
+    }
+
+    [Test]
+    public async Task A_token_that_cannot_see_the_first_project_is_refused_whatever_else_it_misses()
+    {
+        using var test = await ConnectedAsync(SampleJson.Organisation().Json("_apis/projects", """{ "count": 0, "value": [] }"""));
+        Add(test, "Billing");
+        _ = test.Services.ReplaceToken.AskAsync();
+        var dialog = test.Services.ReplaceToken.Current!;
+        dialog.Token = NewToken;
+
+        await dialog.CheckCommand.ExecuteAsync(null);
+
+        await Assert.That(dialog.Error).IsEqualTo("This token cannot see Sample Project. The old token is still in use.");
+        await Assert.That(dialog.Notice).IsNull();
+        await Assert.That(dialog.PrimaryText).IsEqualTo("Check and replace");
+        await Assert.That(test.Secrets.Read(Key)).IsEqualTo(SampleJson.Token);
+        dialog.Cancel();
+    }
+
+    [Test]
+    public async Task Another_persons_token_and_a_missing_project_are_one_notice_and_one_second_press()
+    {
+        using var test = await ConnectedAsync(signedInAs: "Someone Else");
+        Add(test, "Billing");
+        var asked = test.Services.ReplaceToken.AskAsync();
+        var dialog = test.Services.ReplaceToken.Current!;
+        dialog.Token = NewToken;
+
+        await dialog.CheckCommand.ExecuteAsync(null);
+
+        await Assert.That(dialog.Notice!).Contains("Test User's token");
+        await Assert.That(dialog.Notice!).EndsWith("This token cannot see Billing. Its lists will not load until a token can.");
+        dialog.Token = NewToken + "2";
+        await Assert.That(dialog.Notice).IsNull();
+        await dialog.CheckCommand.ExecuteAsync(null);
+        await Assert.That(test.Secrets.Read(Key)).IsEqualTo(SampleJson.Token);
+
+        await dialog.CheckCommand.ExecuteAsync(null);
+
+        await Assert.That(await asked).IsTrue();
+        await Assert.That(test.Secrets.Read(Key)).IsEqualTo(NewToken + "2");
+        await Assert.That(await HasStoredListsAsync(test)).IsFalse();
+    }
+
+    [Test]
+    public async Task The_log_has_one_line_for_each_press_with_times_and_no_name()
+    {
+        using var test = await ConnectedAsync(signedInAs: "Someone Else");
+        Add(test, "Billing");
+        var asked = test.Services.ReplaceToken.AskAsync();
+        var dialog = test.Services.ReplaceToken.Current!;
+        dialog.Token = NewToken;
+        await dialog.CheckCommand.ExecuteAsync(null);
+        await dialog.CheckCommand.ExecuteAsync(null);
+        await asked;
+        await test.Services.Connection.TokenAccess.Started;
+
+        var log = test.ReadLog();
+        var lines = log.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(l => l.Contains("Replace the token", StringComparison.Ordinal)).Select(l => l.TrimEnd()).ToList();
+
+        await Assert.That(lines.Count).IsEqualTo(2);
+        await Assert.That(lines[0]).Matches(@"connection: Replace the token: connectionData \d+ ms, projects \d+ ms, asked to confirm\.$");
+        await Assert.That(lines[1]).Matches(@"connection: Replace the token: save \d+ ms, replaced\.$");
+        foreach (var name in (string[])["Billing", "Sample Project", "sample-org", "Test User", "Someone Else", NewToken])
+        {
+            await Assert.That(string.Join('\n', lines)).DoesNotContain(name);
+        }
+
+        await Assert.That(log).DoesNotContain(NewToken);
+    }
+
+    [Test]
     public async Task Another_persons_token_says_whose_it_is_and_needs_a_second_press_before_anything_goes()
     {
         using var test = await ConnectedAsync(signedInAs: "Someone Else");
@@ -121,15 +297,15 @@ public class ReplaceTokenTests
 
         await dialog.CheckCommand.ExecuteAsync(null);
 
-        await Assert.That(dialog.OtherPerson!).Contains("Test User's token");
-        await Assert.That(dialog.OtherPerson!).Contains("signed in as Someone Else");
+        await Assert.That(dialog.Notice!).Contains("Test User's token");
+        await Assert.That(dialog.Notice!).Contains("signed in as Someone Else");
         await Assert.That(dialog.PrimaryText).IsEqualTo("Replace it anyway");
         await Assert.That(test.Secrets.Read(Key)).IsEqualTo(SampleJson.Token);
         await Assert.That(await HasStoredListsAsync(test)).IsTrue();
 
         // Another token typed: checked again, from the start.
         dialog.Token = NewToken + "2";
-        await Assert.That(dialog.OtherPerson).IsNull();
+        await Assert.That(dialog.Notice).IsNull();
         await Assert.That(dialog.PrimaryText).IsEqualTo("Check and replace");
         await dialog.CheckCommand.ExecuteAsync(null);
         await Assert.That(test.Secrets.Read(Key)).IsEqualTo(SampleJson.Token);
@@ -158,7 +334,7 @@ public class ReplaceTokenTests
         await dialog.CheckCommand.ExecuteAsync(null);
         if (goes)
         {
-            await Assert.That(dialog.OtherPerson!).Contains("Your edits are dropped (Changes to a story, not saved); Cancel keeps them.");
+            await Assert.That(dialog.Notice!).Contains("Your edits are dropped (Changes to a story, not saved); Cancel keeps them.");
             await Assert.That(typed.Unsent).IsNotNull();
             await dialog.CheckCommand.ExecuteAsync(null);
         }
@@ -218,6 +394,9 @@ public class ReplaceTokenTests
             test.Services.Connection.Primary!.CacheKey, "pull-requests", new ItemList([]), test.Time.GetUtcNow(), SyncTestJsonContext.Default.ItemList);
         return test;
     }
+
+    private static void Add(TestServices test, string project) =>
+        test.Services.Connection.AddProject(SavedProject.Create(project, Guid.NewGuid(), project + " Team", Guid.NewGuid(), ProjectFollow.Everything, null));
 
     private static async Task<bool> HasStoredListsAsync(TestServices test) =>
         await test.Snapshots.GetAsync(test.Services.Connection.Primary!.CacheKey, "pull-requests", SyncTestJsonContext.Default.ItemList) is not null;

@@ -240,7 +240,7 @@ characters and takes out anything that looks like a `Basic`/`Bearer` credential 
 second line of defence.
 
 What is logged: start-up (version, fixture mode, OS) and exit; each connection check's result (host, and the failure's
-facts); every failed Azure DevOps request, through one hook in the UI-free client (`AdoHttpOptions.OnFailure`, called
+facts); Replace the token (times, outcome); every failed Azure DevOps request, through one hook in the UI-free client (`AdoHttpOptions.OnFailure`, called
 from an exception filter in `AdoHttp`, so the exception is thrown on unchanged) as `LogText.Failure`: method, path
 without query (the identity service's without the descriptor), HTTP status, `AdoErrorKind` and Azure DevOps's type key;
 every failed sync refresh (source key and the same facts, or the exception's type); every refused or unusable profile picture

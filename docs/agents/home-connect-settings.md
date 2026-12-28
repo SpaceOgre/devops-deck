@@ -211,10 +211,15 @@ this computer, and leaving. Opening the page sends nothing.
   - The keyboard starts in the project box, and Enter there never presses Change. The buttons stay in view in the least window; what is between them and the title scrolls.
   - Projects that cannot be read, or a project without a team the token can see, say so in the dialog; Change stays off.
 - **Replace…** (`ReplaceTokenPrompt`, `ReplaceTokenViewModel`, `ReplaceTokenOverlay`; `--action token:replace`): the new
-  token is checked by itself (`connectionData`, then the projects: it must see the current one) before the old one is
-  overwritten. Cancelled or refused, the secret store and the stored lists are untouched (`ReplaceTokenTests`). Another
-  person's token (by id, or by name for a connection saved without one) says whose it is and needs a second press; the
-  stored lists, which are the first person's, are then cleared and read again. The typed token is in the dialog's masked field only, and emptied when it closes. Afterwards what the new token can do is checked by itself.
+  token is checked by itself before the old one is overwritten: `connectionData` and the projects, asked at the same
+  time, where the one that fails stops the other. Every project of the connection is looked for in the list, by id (by name
+  where no id is known). The first one missing: refused. Another one missing: the dialog names it, and a second press
+  replaces the token all the same; the project stays in the connection. Cancelled or refused, the secret store and the
+  stored lists are untouched (`ReplaceTokenTests`). Another person's token (by id, or by name for a connection saved without
+  one) says whose it is and needs a second press, one for both notices; only then are the stored lists, which are the first
+  person's, cleared and read again. The typed token is in the dialog's masked field only, and emptied when it closes.
+  Afterwards what the new token can do is checked by itself. Each press writes one line to the [log](platform.md#logging):
+  the milliseconds of each request and of the save, and how it ended.
 - **What it can do**: see below.
 - **Stored on this computer**: **Clear stored lists** (`Features/Settings/ClearCache.cs`, of every project, each named, also the palette's "Settings: clear stored lists" while
   connected; `--action clear-cache` shows its dialog), not destructive: the dialog names what goes (this connection's
