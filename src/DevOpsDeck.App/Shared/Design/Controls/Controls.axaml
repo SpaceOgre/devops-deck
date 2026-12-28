@@ -476,6 +476,14 @@
                             <c:KeyHint Keys="{Binding Hints.ProjectKeys.Last, RelativeSource={RelativeSource TemplatedParent}}" />
                             <TextBlock Classes="small muted" Text="project" VerticalAlignment="Center" />
                         </StackPanel>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" Name="PART_Slowdown"
+                              IsVisible="{Binding Slowdown.IsSlowed, RelativeSource={RelativeSource TemplatedParent}, FallbackValue=False, TargetNullValue=False}"
+                              c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Slowdown}" c:PriorityRowPanel.Minimum="{StaticResource Size.FooterChip.Min}" c:PriorityRowPanel.Drops="False" c:PriorityRowPanel.DockRight="True"
+                              Background="Transparent" AutomationProperties.Name="Azure DevOps is slowing you down"
+                              ToolTip.Tip="Azure DevOps is holding your requests back, or asks the app to wait: too much was asked in your name in a short time, by this app or another tool that uses your account. It passes by itself within some minutes.">
+                            <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="small secondary" Text="Azure DevOps is slowing you down" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </Grid>
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Palette}" c:PriorityRowPanel.DockRight="True">
                             <c:KeyHint Keys="Ctrl+K" />
                             <TextBlock Classes="small muted" Text="all actions" VerticalAlignment="Center" />

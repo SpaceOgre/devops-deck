@@ -181,6 +181,19 @@ public sealed class FixtureHandler : HttpMessageHandler
             await Task.Delay(delay, cancellationToken);
         }
 
+        var answer = await AnswerAsync(request, response, path, query, body, cancellationToken);
+        foreach (var (name, value) in response.Headers ?? new Dictionary<string, string>())
+        {
+            answer.Headers.Add(name, value);
+        }
+
+        return answer;
+    }
+
+    // What the entry answers with, from its file or the request.
+    private async Task<HttpResponseMessage> AnswerAsync(
+        HttpRequestMessage request, FixtureResponse response, string path, Dictionary<string, string> query, string body, CancellationToken cancellationToken)
+    {
         if (response.Echo)
         {
             return Json((HttpStatusCode)(response.Status ?? 200), body);

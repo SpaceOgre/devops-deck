@@ -18,6 +18,8 @@ so a concurrent edit after the last read can race the PATCH.
 what a team's own pipelines or extensions may do, which Azure DevOps does not promise. The first group, and what is marked
 **Seen** further down, is confirmed against Azure DevOps; nothing else is.
 
+[Rate limits](rate-limits.md#what-is-assumed).
+
 **Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed). [Wiki](wiki.md); whether equal texts have equal page versions is unknown. [Library](library.md#what-is-documented-and-assumed): sharing projects.
 
 **Confirmed**:

@@ -160,6 +160,7 @@ public partial class MainWindow : Window
         }
 
         _shell = DataContext as MainWindowViewModel;
+        PaneFooter.SetSlowdown(this, _shell?.Services.Slowdown);
         if (_shell is not null)
         {
             _shell.PropertyChanged += OnShellChanged;

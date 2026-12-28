@@ -186,5 +186,8 @@ public static class PaneFooterGiveWay
     public const int ShowList = 13;
     public const int Move = 14;
     public const int Esc = 15;
+    /// <summary>"Azure DevOps is slowing you down": goes after every key, trims, and stays.</summary>
+    public const int Slowdown = 16;
+
     public const int Chip = 20;
 }
