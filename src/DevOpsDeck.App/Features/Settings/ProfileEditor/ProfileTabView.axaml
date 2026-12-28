@@ -496,6 +496,9 @@
         </Style>
     </UserControl.Styles>
     <DockPanel>
+        <!-- Which project's profile this is; no row with one project. -->
+        <c:ProjectRow DockPanel.Dock="Top" Choices="{Binding Projects.Choices}" />
+
         <!-- The unsaved-changes bar: what Apply would change, why it cannot yet, Discard and Apply. -->
         <Border DockPanel.Dock="Top" IsVisible="{Binding IsDirty}"
                 Background="{DynamicResource Surface.Panel}"
@@ -508,7 +511,7 @@
                         <Button Classes="primary" Content="Apply" Command="{Binding ApplyCommand}" IsEnabled="{Binding CanApply}" />
                     </StackPanel>
                     <StackPanel Spacing="{StaticResource Space.1}">
-                        <TextBlock Classes="title" Text="Unsaved changes" />
+                        <TextBlock Classes="title" Text="{Binding UnsavedTitle}" />
                         <TextBlock Classes="small secondary" TextWrapping="Wrap" Text="{Binding ChangesText}" />
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding ApplyBlockedText, Converter={x:Static ObjectConverters.IsNotNull}}">
                             <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
@@ -533,7 +536,7 @@
                         <TextBlock Classes="heading" Text="Team profile" AutomationProperties.HeadingLevel="1" />
                         <c:SettingCard Title="No profile yet" Note="{x:Static s:ProfileEditorViewModel.NoProfileNote}"
                                        HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static s:ProfileSection.General}" HelpTip="Help: The team profile">
-                            <c:SettingRow Title="Import a file" Description="From a colleague. One for this organisation is applied at once, one for another opens Connect.">
+                            <c:SettingRow Title="Import a file" Description="{Binding ImportNote}">
                                 <Button Classes="primary" Content="Import…" Command="{Binding ImportCommand}" />
                             </c:SettingRow>
                             <c:SettingRow Title="Start an empty profile" Description="With this organisation, project and team. Nothing changes until you apply it.">

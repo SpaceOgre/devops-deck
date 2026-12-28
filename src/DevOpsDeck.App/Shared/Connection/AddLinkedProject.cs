@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.AzureDevOps;
@@ -13,7 +14,7 @@ namespace DevOpsDeck.App.Shared.Connection;
 /// does not work with, opened in the browser. Such an item is never read here with another project's rules; once its project
 /// is added it opens beside. Local settings only: the projects and the project's teams are read, nothing is changed in Azure DevOps.
 /// </summary>
-public sealed class AddLinkedProject(ConnectionService connection, ActionPipeline actions, IReadOnlyList<IUnsentDraft>? drafts = null)
+public sealed class AddLinkedProject(ConnectionService connection, ActionPipeline actions, IReadOnlyList<IUnsentDraft>? drafts = null, KeptProfile? kept = null)
 {
     /// <summary>The button's text.</summary>
     public const string Label = "Add this project";
@@ -172,7 +173,7 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
             return;
         }
 
-        if (UnsentIn(added).Count > 0)
+        if (UnsentIn(added).Count > 0 || kept?.HasUnappliedOf(added.Key) == true)
         {
             // Something was typed in it since: it asks, as any other way to remove it does.
             await RemoveAfterAskingAsync(added);
@@ -234,11 +235,12 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
     {
         ArgumentNullException.ThrowIfNull(added);
         var profile = added.Profile == ConnectionProfile.None ? string.Empty : ", its team profile";
+        var unapplied = kept?.HasUnappliedOf(added.Key) == true ? $"{WordText.Capital(kept.UnappliedInWords!)} go too. " : string.Empty;
         var typed = string.Concat(UnsentIn(added).Select(d => $"What you typed goes too: {d.UnsentIn(added.Organization.BaseUri, added.ProjectId)}. "));
         return _actions.RunAsync(ActionRequest.ForLocalChoice(
             $"Remove {added.Project} from this app?",
             $"Its open tabs close, and what the app keeps of it is deleted from this computer: its stored lists{profile} and which of its runs you hid. "
-                + typed + "Your draft comments stay. Nothing changes in Azure DevOps, and a link to one of its items lets you add it again.",
+                + unapplied + typed + "Your draft comments stay. Nothing changes in Azure DevOps, and a link to one of its items lets you add it again.",
             $"{added.Organization.Name} · {added.Project} · {added.Team}",
             "Remove",
             async _ =>

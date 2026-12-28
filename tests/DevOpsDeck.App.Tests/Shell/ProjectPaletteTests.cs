@@ -201,10 +201,13 @@ public class ProjectPaletteTests
         var commands = app.Shell.BuildCommands().ToList();
         await Assert.That(commands.Where(c => c.Title.StartsWith("New tag", StringComparison.Ordinal)).Select(c => c.Title))
             .IsEquivalentTo(["New tag in Copy 2…", "New tag in Sample Project…", "New tag in Copy 3…"], CollectionOrdering.Matching);
-        foreach (var title in new[] { SettingsFeature.ProfileCommandTitle, SettingsFeature.DeploymentsCommandTitle, SettingsFeature.ExportCommandTitle })
+        foreach (var title in new[] { SettingsFeature.DeploymentsCommandTitle, SettingsFeature.ExportCommandTitle })
         {
-            await Assert.That(commands.Single(c => c.Title == title).Detail).IsEqualTo("Sample Project").Because(title);
+            await Assert.That(commands.Single(c => c.Title == title).Detail).IsEqualTo("Copy 2").Because(title);
         }
+
+        // Its tab has a choice of project of its own.
+        await Assert.That(commands.Single(c => c.Title == SettingsFeature.ProfileCommandTitle).Detail).IsNull();
 
         // It clears what is stored of all of them.
         var clear = ClearCache.Create(app.Test.Services.Connection, app.Projects[0], app.Test.Services.Avatars);

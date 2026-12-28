@@ -30,7 +30,8 @@ The profile is shared configuration, not a secret. Your personal access token st
 
 **Import…** in [Settings › Team profile](place:settings-profile) reads a file:
 
-- For the organisation you are connected to, it is applied here. If you have a profile already, you are asked before it is replaced, and can export it first. If the project and team differ, they switch to the profile's. When its project is not found or cannot be read, nothing changes, and a message says why.
+- For the organisation you are connected to, it is applied here. If you have a profile already, you are asked before it is replaced, and can export it first. With one project, if the project and team differ, they switch to the profile's. When its project is not found or cannot be read, nothing changes, and a message says why.
+- With several projects, a file for another of them than the one shown asks first, and is then applied to the project it names. A file for a project that is not in the app changes nothing: add the project in Settings › Connection first.
 - For another organisation, it opens Connect with the organisation, project and team filled in. Only the token is left, and the profile is applied in the last step.
 
 When you connect for the first time, the first step has it too: **Use a profile file…**. While you have changes that are not applied, Import waits: apply or discard them first.
@@ -39,7 +40,7 @@ When you connect for the first time, the first step has it too: **Use a profile 
 
 [Settings › Team profile](place:settings-profile) shows the applied profile on cards. Each row says what is set, or "Not set" and what is missing without it. Point at a text that is cut to read all of it. With no profile yet, **Start an empty profile** begins one with your organisation, project and team; nothing changes until you apply it.
 
-With several projects, this page shows the first project's profile. Each project keeps its own, and importing a file made for another of them makes that one the first.
+With several projects, each has its own profile. Choose the project in the row at the top (or Alt+2 to Alt+5): it starts with the one your other pages show, and choosing here does not change them. Apply or discard your changes to one project before you choose another.
 
 - **Edit…** opens a form for Environments, Versioning, Merge queue, Pull request defaults and Deployments. It checks what you type and shows a problem under the field it belongs to. For the other sections it opens the file at that section.
 - **Edit as JSON** shows the whole file. It is the same draft as the forms: a change in either shows in the other.

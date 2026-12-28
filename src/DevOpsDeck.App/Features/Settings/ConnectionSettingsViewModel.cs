@@ -40,6 +40,7 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
         Token = new TokenTabViewModel(services);
         Projects = new ProjectsCard(services);
         services.Connection.PropertyChanged += OnConnectionChanged;
+        services.Connection.ProjectsChanged += OnProjectsChanged;
     }
 
     /// <summary>What the token can do.</summary>
@@ -49,8 +50,9 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
     public ProjectsCard Projects { get; }
 
     /// <summary>What Disconnect removes, in one line.</summary>
-    public string DisconnectNote => !_services.KeptProfile.Exists
+    public string DisconnectNote => _services.KeptProfile.AllInWords is null
         ? "Removes the token and all that was read from this computer"
+        : _services.Connection.Projects.Count > 1 ? "Removes the token, your projects' team profiles and all that was read from this computer"
         : "Removes the token, the team profile and all that was read from this computer";
 
     public bool IsConnected => _services.Connection.Primary is not null;
@@ -138,9 +140,12 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
     public void Dispose()
     {
         _services.Connection.PropertyChanged -= OnConnectionChanged;
+        _services.Connection.ProjectsChanged -= OnProjectsChanged;
         Token.Dispose();
         Projects.Dispose();
     }
+
+    private void OnProjectsChanged(object? sender, ProjectsChange change) => OnPropertyChanged(nameof(DisconnectNote));
 
     private void OnConnectionChanged(object? sender, PropertyChangedEventArgs e)
     {

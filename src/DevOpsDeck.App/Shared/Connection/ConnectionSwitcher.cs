@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.App.Shared.Settings;
@@ -183,7 +184,64 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
     /// changes nothing, and the notice says why: the profile is made for it. A team profile there already is replaced only
     /// after a question, which offers its export. False when nothing was changed.
     /// </summary>
-    public async Task<bool> ApplyAsync(Profile profile, string? text, string name)
+    public Task<bool> ApplyAsync(Profile profile, string? text, string name) => ApplyAsync(profile, text, name, ImportTarget.OnlyOne);
+
+    /// <summary>
+    /// Applies a profile file to the project it is for, among those the app works with: <paramref name="shown"/> when it names
+    /// that one or none, asking only when it replaces a profile; another one of them after a question that names it, never
+    /// <paramref name="shown"/> instead; and for a project that is not one of them nothing is changed, and the notice says which it
+    /// is for. With one project it is <see cref="ApplyAsync(Profile, string?, string)"/>, which moves to the file's project.
+    /// Returns the project it was applied to, or null when nothing was changed.
+    /// </summary>
+    /// <param name="profile">The file's profile, for the current organisation (<see cref="IsForCurrent"/>).</param>
+    /// <param name="text">Its text.</param>
+    /// <param name="name">What it is called.</param>
+    /// <param name="shown">The project whose profile is on the screen; null when none is (Connect): then every project is asked about.</param>
+    public async Task<ProjectKey?> ImportAsync(Profile profile, string? text, string name, ActiveConnection? shown)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (_connection.Primary is not { } first)
+        {
+            return null;
+        }
+
+        if (_connection.Projects.Count == 1)
+        {
+            return await ApplyAsync(profile, text, name) ? _connection.Primary?.Key : null;
+        }
+
+        var target = profile.Project is null ? shown ?? first
+            : _connection.Projects.FirstOrDefault(p => string.Equals(p.Project, profile.Project, StringComparison.OrdinalIgnoreCase));
+        if (target is null)
+        {
+            _actions.ReportFailure($"{name} was not applied, and nothing was changed. It is for {profile.Project}, which is not one of your projects here. Add {profile.Project} in Settings › Connection, then import the file again.");
+            return null;
+        }
+
+        ImportTarget asked = target.Key == shown?.Key ? new ImportTarget.Shown(target) : new ImportTarget.Another(target, shown);
+        return await (target.Key == first.Key ? ApplyAsync(profile, text, name, asked) : ApplyBesideAsync(profile, text, name, target, asked)) ? target.Key : null;
+    }
+
+    // To a project beside the first: only its profile changes, so what is open of the others stays, and its team stays too.
+    private async Task<bool> ApplyBesideAsync(Profile profile, string? text, string name, ActiveConnection target, ImportTarget asked)
+    {
+        if (!await MayReplaceAsync(name, new ConnectOption(target.ProjectId, target.Project), new ConnectOption(target.TeamId, target.Team), _connection.Listed(target.ProjectId), asked))
+        {
+            return false;
+        }
+
+        if (!ReferenceEquals(_connection.Now(target), target) || !_connection.ApplyProfile(target.Key, profile.ConnectionProfile, text))
+        {
+            _actions.ReportFailure($"{name} was not applied: {target.Project} changed meanwhile. Import it again.");
+            return false;
+        }
+
+        var team = IsOther(profile.Team, target.Team) ? $" The file is for the team {profile.Team}; {target.Project} stays with {target.Team}." : string.Empty;
+        _actions.ReportSuccess($"Applied {name} to {target.Project}. {ConnectionProfileText.Summary(profile.ConnectionProfile)}{team}");
+        return true;
+    }
+
+    private async Task<bool> ApplyAsync(Profile profile, string? text, string name, ImportTarget asked)
     {
         ArgumentNullException.ThrowIfNull(profile);
         if (_connection.Primary is not { } current)
@@ -200,7 +258,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
 
         // One of the others brings its own profile, which is then the one replaced; the current one stays with its project.
         var listed = _connection.Listed(project.Id);
-        if (!ReferenceEquals(current, _connection.Primary) || !await MayReplaceAsync(name, project, team, listed))
+        if (!ReferenceEquals(current, _connection.Primary) || !await MayReplaceAsync(name, project, team, listed, asked))
         {
             return false;
         }
@@ -214,27 +272,44 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
 
         lost.Discard();
         var switched = project.Id != current.ProjectId || team.Id != current.TeamId ? $" Now {project.Name}, {team.Name}." : string.Empty;
-        _actions.ReportSuccess($"Applied {name}.{switched} {ConnectionProfileText.Summary(profile.ConnectionProfile)}{(note is null ? string.Empty : $" {note}")}");
+        var to = asked is ImportTarget.One ? string.Empty : $" to {project.Name}";
+        _actions.ReportSuccess($"Applied {name}{to}.{switched} {ConnectionProfileText.Summary(profile.ConnectionProfile)}{(note is null ? string.Empty : $" {note}")}");
         return true;
     }
 
-    // The profile there is goes for good: asked first, with its export. True without one.
-    private async Task<bool> MayReplaceAsync(string name, ConnectOption project, ConnectOption team, SavedProject? listed) =>
-        (listed is null ? _kept.InWords : HasProfile(listed) ? $"the team profile of {listed.Project}" : null) is not { } there || await _actions.RunAsync(ActionRequest.ForLocalChoice(
-            $"Replace {there}?",
-            $"It is removed from this computer, and {name} takes its place. There is no Undo. Nothing is changed in Azure DevOps.",
+    // The profile there is goes for good: asked first, with its export. Without one only another project than the one shown is
+    // asked about.
+    private async Task<bool> MayReplaceAsync(string name, ConnectOption project, ConnectOption team, SavedProject? listed, ImportTarget asked)
+    {
+        var there = (listed is null ? _kept.InWords : HasProfile(listed) ? $"the team profile of {listed.Project}" : null) is not { } words ? null
+            : asked is ImportTarget.One ? words : $"the team profile of {project.Name}";
+        if (there is null && asked is not ImportTarget.Another)
+        {
+            return true;
+        }
+
+        var which = asked is ImportTarget.Another { OnScreen: { } shown } ? $"{name} is for {project.Name}, not for {shown.Project}, which is shown now. " : string.Empty;
+        var replaced = there is null ? $"{project.Name} has no team profile yet, and gets this one."
+            : $"{(which.Length > 0 ? WordText.Capital(there) : "It")} is removed from this computer, and {name} takes its place. There is no Undo.";
+        return await _actions.RunAsync(ActionRequest.ForLocalChoice(
+            there is null ? $"Apply {name} to {project.Name}?" : $"Replace {there}?",
+            $"{which}{replaced} Nothing is changed in Azure DevOps.",
             $"{project.Name} · {team.Name}",
-            "Replace",
+            there is null ? "Apply" : "Replace",
             _ => Task.CompletedTask,
-            "Replacing…",
-            "Replaced.") with
+            there is null ? "Applying…" : "Replacing…",
+            there is null ? "Applied." : "Replaced.") with
         {
             Name = "replace-profile",
             IsQuestion = true,
-            IsDestructive = true,
+            IsDestructive = there is not null,
             StartsOnCancel = true,
-            Offer = new ActionOffer(KeptProfile.OfferText, () => _kept.ExportAsync(listed)),
+            Offer = there is null ? null : new ActionOffer(KeptProfile.OfferText, () => ExportAsync(listed)),
         }) == ActionOutcome.Sent;
+    }
+
+    private Task<bool> ExportAsync(SavedProject? listed) =>
+        listed is not null && _connection.Projects.FirstOrDefault(p => p.ProjectId == listed.ProjectId) is { } project ? _kept.ExportAsync(project) : _kept.ExportAsync();
 
     private static bool HasProfile(SavedProject project) => project.ProfileDocument is not null || project.Profile != ConnectionProfile.None;
 
@@ -312,6 +387,21 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
         return DefaultTeam(teams, project.Name, current.Team) is { } picked
             ? (new Target(project, picked, profile.Team is null ? null : $"Team {profile.Team} was not found, so {picked.Name} was picked."), null)
             : (null, $"{project.Name} has no team the token can see.");
+    }
+
+    // Which project a file is applied to, beside the one on the screen: what the question says of it.
+    private closed record ImportTarget
+    {
+        public static ImportTarget OnlyOne { get; } = new One();
+
+        // The app works with one project, which may become the file's.
+        public sealed record One : ImportTarget;
+
+        // One of several: the one shown.
+        public sealed record Shown(ActiveConnection Project) : ImportTarget;
+
+        // One of several that is not shown (null: none is).
+        public sealed record Another(ActiveConnection Project, ActiveConnection? OnScreen) : ImportTarget;
     }
 
     // Where a profile is applied, and what the notice adds about it.

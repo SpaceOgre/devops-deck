@@ -72,6 +72,8 @@
                                         <Button HorizontalAlignment="Left" Content="{x:Static connection:KeptProfile.OfferText}"
                                                 Command="{Binding ExportCommand}" IsVisible="{Binding RemovesProfile}" />
                                     </StackPanel>
+                                    <TextBlock Classes="small secondary" Text="{Binding LostChangesNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                               IsVisible="{Binding LostChangesNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                 </StackPanel>
                             </ScrollViewer>
                             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
