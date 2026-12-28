@@ -64,7 +64,7 @@ Diagrams/               Mermaid diagrams: drawn and shown large; reading and che
 Diff/                   the diff model, no Avalonia types: DiffText (bytes to lines: encoding, line endings, final
                         newline), MyersDiff (lines and words), FileDiff (hunks, word changes, notes), DiffLayout (rows in
                         either mode, gaps, changes, positions)
-RowDrag.cs              dragging a list row: the card that follows the pointer (Controls/DragCard) and the cursor of a drop
+RowDrag.cs              dragging a list row: the card that follows the pointer (Controls/DragCard), the cursor of a drop, no tooltips
 ListKeyboard.cs         the key router's view side (Shared/Panes/PaneKeys): keys, copy, pane focus kept in step with the keyboard focus
 RowContextMenu.cs       a list row's right-click menu: Copy id, Copy link, Open in browser
 ListSelection.cs        shows a page's IRowSelection on each of its ListBoxes, one way (see "Adding a list slice")

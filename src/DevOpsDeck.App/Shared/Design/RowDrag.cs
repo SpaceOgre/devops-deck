@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -64,7 +65,8 @@ public interface IRowDragHandler
 /// Dragging a row with the mouse, within one list or between several: it starts once the pointer moves a few pixels with
 /// the button down on a row, the lists scroll while it is held near their top or bottom edge, and Esc cancels. A card
 /// (<see cref="DragCard"/>) follows the pointer in the window's overlay, and the cursor says what a drop there would do
-/// (<see cref="RowDropKind"/>); both are gone after a drop, Esc, a lost capture, or a page closed or left. The pointer
+/// (<see cref="RowDropKind"/>); both are gone after a drop, Esc, a lost capture, or a page closed or left. No tooltip
+/// shows meanwhile. The pointer
 /// is captured (no system drag and drop), so what a drag may do is all the page's (<see cref="IRowDragHandler"/>).
 /// </summary>
 public sealed class RowDrag
@@ -87,6 +89,7 @@ public sealed class RowDrag
     private readonly Dictionary<RowDropKind, Cursor> _cursors = [];
     private DragCard? _card;
     private OverlayLayer? _layer;
+    private IDisposable? _noToolTips;
 
     private RowDrag(Control root, IReadOnlyList<ListBox> lists, IRowDragHandler handler)
     {
@@ -234,8 +237,25 @@ public sealed class RowDrag
         _layer?.Children.Add(_card);
         _keys = TopLevel.GetTopLevel(_root);
         _keys?.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        ShutToolTips(_keys);
         _scroll = new DispatcherTimer(_scrollEvery, DispatcherPriority.Input, OnScrollTick);
         _scroll.Start();
+    }
+
+    // A tooltip would lie on the card: none opens anywhere in the window while the drag runs (the value is inherited),
+    // and one that is open closes. Disposing puts back what was there.
+    private void ShutToolTips(TopLevel? window)
+    {
+        if (window is null)
+        {
+            return;
+        }
+
+        _noToolTips = window.SetValue(ToolTip.ServiceEnabledProperty, false, BindingPriority.Animation);
+        foreach (var open in window.GetVisualDescendants().OfType<Control>().Where(ToolTip.GetIsOpen).ToList())
+        {
+            ToolTip.SetIsOpen(open, false);
+        }
     }
 
     private void End()
@@ -247,6 +267,8 @@ public sealed class RowDrag
         _keys?.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
         _keys = null;
         _root.Cursor = _cursor;
+        _noToolTips?.Dispose();
+        _noToolTips = null;
         if (_card is { } card)
         {
             _layer?.Children.Remove(card);

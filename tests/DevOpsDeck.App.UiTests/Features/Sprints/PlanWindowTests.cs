@@ -22,6 +22,7 @@ namespace DevOpsDeck.App.UiTests.Features.Sprints;
 public class PlanWindowTests
 {
     private static readonly string[] _menuEntries = ["Copy id", "Copy link", "Open in browser"];
+    private static readonly string[] _ends = ["Esc", "a drop", "a lost capture", "the page left"];
 
     [Test]
     public async Task Space_ticks_S_moves_H_and_L_switch_side_and_Alt_up_orders()
@@ -442,6 +443,97 @@ public class PlanWindowTests
             if (Cards(window).Any() || page.Plan.Draft.Count != 0)
             {
                 found.Add($"{Cards(window).Count()} cards, draft {page.Plan.Draft.Count}");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task No_tooltip_opens_under_a_drag_and_they_open_again_after_it()
+    {
+        var problems = await OnPlan(async (window, page, found) =>
+        {
+            var view = window.GetVisualDescendants().OfType<PlanView>().Single();
+            var own = Centre(window, Row(window, 4165));
+            var other = Centre(window, Row(window, 4170));
+            IPointer? pointer = null;
+            window.AddHandler(InputElement.PointerMovedEvent, (_, e) => pointer = e.Pointer, handledEventsToo: true);
+            IEnumerable<Control> Open() => window.GetVisualDescendants().OfType<Control>().Where(ToolTip.GetIsOpen);
+
+            // No delay, so a tooltip that may open does so as soon as the pointer is on its control.
+            foreach (var tipped in window.GetVisualDescendants().OfType<Control>().Where(c => ToolTip.GetTip(c) is not null))
+            {
+                ToolTip.SetShowDelay(tipped, 0);
+            }
+
+            // Away and onto the row until its tooltip is open: one move can hit the frame drawn before.
+            Task RestOn(Point at, int id) => Wait.UntilAsync(
+                () => Open().Any(c => (c.DataContext as PlanRow)?.Id == id),
+                $"the tooltip of {id}",
+                () =>
+                {
+                    window.MouseMove(new Point(window.Bounds.Width / 2, 4), RawInputModifiers.None);
+                    Layouts.SettleWithRenderTick();
+                    window.MouseMove(at, RawInputModifiers.None);
+                    Layouts.SettleWithRenderTick();
+                });
+
+            // One open before the press.
+            await RestOn(own, 4165);
+
+            foreach (var end in _ends)
+            {
+                window.MouseDown(own, MouseButton.Left, RawInputModifiers.None);
+                window.MouseMove(other, RawInputModifiers.LeftMouseButton);
+                window.MouseMove(other + new Point(2, 0), RawInputModifiers.LeftMouseButton);
+                await Layouts.SettleAsync(window);
+                if (Cards(window).Count() != 1 || Open().Any() || ToolTip.GetServiceEnabled(view))
+                {
+                    found.Add($"during the drag before {end}: {Cards(window).Count()} cards, {Open().Count()} tooltips, enabled {ToolTip.GetServiceEnabled(view)}");
+                }
+
+                if (end == "Esc")
+                {
+                    // Nor one of the window around the page.
+                    var outside = window.GetVisualDescendants().OfType<Control>().First(c => ToolTip.GetTip(c) is not null
+                        && c.IsEffectivelyVisible && c.IsEffectivelyEnabled && c.Bounds.Width > 0 && !view.IsVisualAncestorOf(c));
+                    window.MouseMove(Centre(window, outside), RawInputModifiers.LeftMouseButton);
+                    await Layouts.SettleAsync(window);
+                    if (Open().Any())
+                    {
+                        found.Add("a tooltip outside the page opened during the drag");
+                    }
+
+                    window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                    window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                }
+                else if (end == "a lost capture")
+                {
+                    pointer!.Capture(null);
+                }
+                else if (end == "the page left")
+                {
+                    ((MainWindowViewModel)window.DataContext!).NavigateTo("home");
+                    await Layouts.UntilAsync(window, () => !Cards(window).Any());
+                }
+
+                // A drop back on its own row changes nothing, so the rows stay where they were.
+                window.MouseMove(own, RawInputModifiers.LeftMouseButton);
+                window.MouseUp(own, MouseButton.Left, RawInputModifiers.None);
+                await Layouts.SettleAsync(window);
+                if (!ToolTip.GetServiceEnabled(view) || window.IsSet(ToolTip.ServiceEnabledProperty))
+                {
+                    found.Add($"after {end}: tooltips not put back");
+                }
+
+                if (end == "the page left")
+                {
+                    break;
+                }
+
+                await RestOn(other, 4170);
+                await RestOn(own, 4165);
             }
         });
 
