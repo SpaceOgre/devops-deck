@@ -291,7 +291,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
 `SavedConnection.ProfileDocument`), never a secret. How a change is checked, applied and exported, and the address rule:
 [Profile editor: draft, apply and export](platform.md#profile-editor-draft-apply-and-export).
 
-- **With several projects** a `ProjectRow` on top chooses whose profile it is: [the rules](projects.md#each-projects-own-profile).
+- **With several projects** a row chooses whose: [rules](projects.md#each-projects-own-profile).
 - **No profile** (`HasNoProfile`): a card with what a profile adds (`ProfileEditorViewModel.NoProfileNote`) and two rows:
   **Import…** (`ImportAsync`, `--action import-profile`; also in the summary): a file for this organisation is applied with
   a notice (it asks before it replaces a profile), one for another opens Connect filled in; it waits while the draft has
