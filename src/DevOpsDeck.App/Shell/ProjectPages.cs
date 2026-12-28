@@ -6,7 +6,7 @@ namespace DevOpsDeck.App.Shell;
 
 /// <summary>
 /// The window's part of the switch between projects: it fills the row of the pages that show one project at a time or all of them
-/// (<see cref="PaneFocus.Projects"/>) and shows the page, or the start page when the project has no such page, for the one chosen.
+/// (<see cref="PaneFocus.Projects"/>), where a project without the page shown is greyed, and shows the page for the one chosen.
 /// </summary>
 internal sealed class ProjectPages
 {
@@ -33,9 +33,14 @@ internal sealed class ProjectPages
         _shell.Panes.Projects.Show(
             [.. projects.Select(p => p.Project)],
             page is not null && _open.IsOfAll(page) ? 1 : projects.TakeWhile(p => !ReferenceEquals(p, shown)).Count() + ProjectSwitch.FirstProject,
-            hasAll: page?.CreateForAll is not null);
+            hasAll: page?.CreateForAll is not null,
+            whyNot: page is { IsOfOneProject: true } ? [.. projects.Select(p => WhyNotChoose(page, p))] : null);
         SayKeys();
     }
+
+    // Why the project cannot be chosen in the row of the page, or null when it has the page.
+    private string? WhyNotChoose(PageDefinition page, ActiveConnection project) =>
+        _registry.IsAvailable(page, project) ? null : page.WhyNotFor(project, Services.Settings.Current);
 
     // The page shown.
     private PageDefinition? Shown => _shell.CurrentPageKey is { } key ? _registry.FindPage(key) : null;
@@ -239,6 +244,13 @@ internal sealed class ProjectPages
         {
             if (Shown is { IsOfOneProject: true } page)
             {
+                // The row greys it, and its key says why and stays on the page.
+                if (WhyNotChoose(page, projects[number - ProjectSwitch.FirstProject]) is { } why)
+                {
+                    _shell.Panes.Notice = why;
+                    return;
+                }
+
                 Services.Shown.SetOfAll(page.Key, false);
                 Show(page, projects[number - ProjectSwitch.FirstProject], takesFocus: true);
                 if (_shell.CurrentPageKey == page.Key)

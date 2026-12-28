@@ -19,7 +19,8 @@ rules apply: read it first. What a version is, its pattern and its branches are 
   button itself, for who uses the keyboard. Opened again, the dialog starts in the message box, never on a button.
 - **Nothing is read before it opens**, and nothing is sent that was not looked at again right before (below).
 - **One request is sent, once.** Without a clear answer the tag is read, and the notice says whether it is there.
-- **Not known is never taken for harmless**: when it cannot be told what a tag deploys, it is guarded as production.
+- **Not known is never taken for harmless**: when it cannot be told what a tag deploys, it is guarded as production. One
+  exception, the typed name only: [When no name is typed](#when-no-name-is-typed).
 - **A message is left out only when the user says so**, and never cut. A tag with one needs a wider token
   ([The message](#the-message)).
 - Never in the log: a tag's name, its message, a branch's name, a commit's title.
@@ -77,7 +78,28 @@ with a "v" in the code.
   A target whose `when` names a parameter that the run did not give, and that has no default in the profile, is listed: it may
   have any value (`DeployGuards.TagTargets`). Each target is listed with what runs there now, by the guards of
   [Ways to deploy](ways-to-deploy.md): production makes the button red, and an older version, or one that cannot be compared,
-  needs the environment's name typed.
+  needs the environment's name typed, except as under [When no name is typed](#when-no-name-is-typed). A line under the box's
+  label says why it is asked (`ActionForm.RequiredNameWhy`).
+
+## When no name is typed
+
+The user's decision (2026-12-28). It loosens a guard on the way to production, so it is one pure function, `TagTyping` in Core,
+with a test for each case (`TagTypingTests`). The name of production is not typed when **all** of this holds:
+
+- the earlier tags the dialog looked at were all read, and the repository's tags were all listed;
+- there are three of them (`TagReads.EarlierTags`);
+- none of them has any run, also not one started by hand;
+- the newest of them was made less than 14 days ago, so its runs cannot have been cleaned away.
+
+A tag with a message says when it was made. One without has only its commit's date, which it cannot be older than; a date
+that cannot be read, or lies ahead, is not known. The dates are read with the runs, and nothing is skipped until both are
+there. The targets are still listed, the button stays red, the warnings stay and say that the last three tags started
+nothing. Anything else asks as before, and no other guard is affected (Deploy, Redeploy, Roll back, approvals).
+
+**Assumed, not covered**: that Azure DevOps keeps the runs of two weeks (a project's retention can be set shorter, and a run
+can be deleted by hand); and that a run a tag starts is found among this repository's runs of the tag's ref. A pipeline of
+**another** repository with a tag trigger on this one (a repository resource) is not, so its tags look as if they started
+nothing.
 
 ## The dialog of any tag
 
@@ -143,7 +165,7 @@ A version's dialog:
 | When | Requests |
 |---|---|
 | Before the dialog | none |
-| It opens | tags, branches, commits, the branch's runs, the runs of the newest version's tag (5; one or two more when it has no deploy), then what is in it: the commits in batches, and the work items' link query and titles |
+| It opens | tags, branches, commits, the branch's runs, the runs of the newest version's tag (5; one or two more when it has no deploy; three more, the dates of the last three tags, when none of them has a run), then what is in it: the commits in batches, and the work items' link query and titles |
 | The tag may deploy one of the profile's targets | the deployment lists, when typing pauses and they were last read over a minute ago. The dialog holds them from the first time until it closes (`ITagDeploys`), so they are also polled as for a page that is not shown |
 | Another branch | commits, its runs, what is in it; whether the commit the person picked is on it, when it is not among those read |
 | Another commit | what is in it (none for one that is the version before itself); a pasted id: the commit, and whether it is on the branch |
@@ -155,7 +177,7 @@ The dialog of any tag, where it differs:
 |---|---|
 | It opens from the palette | the project's repositories, unless they were read lately |
 | A repository is chosen, or known from a run or a pull request | branches, commits, the branch's runs, tags (4); whether the commit it was opened for is on the branch, and the commit, when it is not the newest or among those read |
-| A name of another kind is typed | the definition of each pipeline that deploys tags, once for the repository, then the runs of the last tags like it (three, or up to the one that started a pipeline that deploys tags) |
+| A name of another kind is typed | the definition of each pipeline that deploys tags, once for the repository, then the runs of the last tags like it (three, or up to the one that started a pipeline that deploys tags); when none of three has a run, when each was made (three more) |
 
 ## Documented and assumed
 

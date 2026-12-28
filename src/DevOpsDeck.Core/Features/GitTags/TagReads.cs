@@ -22,6 +22,9 @@ public closed record TagStarts(string? Tag, IReadOnlyList<Build> Runs, bool SawD
     /// <summary>Whether every pipeline that the profile deploys tags with builds another repository: this one's tags are not theirs.</summary>
     public bool DeploysElsewhere { get; init; }
 
+    /// <summary>Whether any of the tags that were looked at has a run, also one that somebody started by hand.</summary>
+    public bool SawRun { get; init; }
+
     /// <summary>Whether the runs say all that a tag deploys; not known is never taken for nothing.</summary>
     public bool IsAll => SawDeploy || DeploysElsewhere;
 
@@ -150,6 +153,31 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
         (await TagsAsync(name, cancellationToken)).FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.Ordinal));
 
     /// <summary>
+    /// When each of <paramref name="tags"/> was made: a tag with a message says it, one without is taken to be as old as its
+    /// commit, which it cannot be older than. One request each; null for a tag whose date cannot be read.
+    /// </summary>
+    public async Task<IReadOnlyList<DateTimeOffset?>> MadeAsync(IReadOnlyList<RepositoryTag> tags, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        var made = new List<DateTimeOffset?>(tags.Count);
+        foreach (var tag in tags)
+        {
+            try
+            {
+                made.Add(tag.IsAnnotated
+                    ? (await Connection.Git.GetAnnotatedTagAsync(Connection.Project, Repository, tag.ObjectId, cancellationToken)).TaggedBy?.Date
+                    : TagCommit.Of(await Connection.Git.FindCommitAsync(Connection.Project, Repository, tag.CommitId, cancellationToken))?.At);
+            }
+            catch (AdoApiException)
+            {
+                made.Add(null);
+            }
+        }
+
+        return made;
+    }
+
+    /// <summary>
     /// What the first of <paramref name="tags"/> that shows it started, directly or through another pipeline. A tag that
     /// started no pipeline that deploys tags (too new, or its runs are deleted) gives way to the next, at most
     /// <see cref="EarlierTags"/> of them. Never throws for a failed read.
@@ -198,6 +226,7 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
     private async Task<TagStarts> StartedByFirstAsync(IReadOnlyList<string> tags, CancellationToken cancellationToken)
     {
         TagStarts? first = null;
+        var sawRun = false;
         foreach (var tag in tags.Take(EarlierTags))
         {
             var (runs, problem) = await RunsAsync(GitRefs.TagsPrefix + tag, cancellationToken);
@@ -206,6 +235,7 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
                 return new TagStarts.Unread(tag, problem!);
             }
 
+            sawRun |= runs.Count > 0;
             var started = runs
                 .Where(r => r.Definition is not null
                     && r.Reason is BuildReason.IndividualCI or BuildReason.BatchedCI or BuildReason.BuildCompletion or BuildReason.ResourceTrigger)
@@ -213,13 +243,13 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
             // One started by hand says nothing of what a tag starts: its build may not be done yet.
             if (started.Any(r => _tagPipelines.Contains(r.Definition!.Id)) || (started.Count > 0 && _tagPipelines.Count == 0))
             {
-                return new TagStarts.Looked(tag, started, true);
+                return new TagStarts.Looked(tag, started, true) { SawRun = true };
             }
 
-            first ??= started.Count > 0 ? new TagStarts.Looked(tag, started, false) : null;
+            first ??= started.Count > 0 ? new TagStarts.Looked(tag, started, false) { SawRun = true } : null;
         }
 
-        return first ?? new TagStarts.Looked(null, [], false);
+        return first ?? new TagStarts.Looked(null, [], false) { SawRun = sawRun };
     }
 
     private async Task<(IReadOnlyList<Build>? Runs, string? Problem)> RunsAsync(string refName, CancellationToken cancellationToken)

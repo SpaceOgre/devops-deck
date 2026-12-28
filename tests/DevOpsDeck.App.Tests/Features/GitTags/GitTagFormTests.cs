@@ -97,6 +97,31 @@ public class GitTagFormTests
     }
 
     [Test]
+    public async Task Fewer_than_three_tags_of_its_kind_ask_for_a_name()
+    {
+        using var open = await Opened.EmptyAsync();
+        await open.FillAsync("repository:orders-api");
+        await open.FillAsync("name:nightly");
+        await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+            ("Prod", "Asked because it is not known what it deploys: there are not three earlier tags to go by."));
+
+        // Three of the versions' kind that started nothing, the newest made today: none, and another kind asks again.
+        using var quiet = await Opened.EmptyAsync(f =>
+        {
+            f.Capture.EmptyList = uri => uri.Contains("refs%2Ftags%2Fv", StringComparison.Ordinal);
+            // The candidate has no commit among the fixtures: it is not counted here.
+            f.Capture.MapBody = (uri, body) => uri.Contains("/refs?", StringComparison.Ordinal) ? body.Replace("v2.8.0-rc.1", "x2.8.0-rc.1", StringComparison.Ordinal) : body;
+        });
+        await quiet.FillAsync("repository:orders-api");
+        await quiet.FillAsync("name:v0.1.0");
+        await Assert.That((quiet.Actions.PendingRequiredName, quiet.Actions.PendingIsDestructive)).IsEqualTo(((string?)null, true));
+        await quiet.FillAsync("name:nightly");
+        await Assert.That(quiet.Actions.PendingRequiredName).IsEqualTo("Prod");
+        await quiet.FillAsync("name:v0.1.0");
+        await Assert.That(quiet.Actions.PendingRequiredName).IsNull();
+    }
+
+    [Test]
     public async Task A_deploy_pipeline_that_cannot_be_read_may_be_this_repositorys()
     {
         foreach (var pipeline in new[] { 51, 53 })

@@ -81,6 +81,9 @@ public abstract partial class ActionForm : ObservableObject
     /// <summary>What <see cref="RequiredName"/> names, as <see cref="ActionRequest.RequiredNameOf"/>.</summary>
     public virtual string RequiredNameOf => "environment";
 
+    /// <summary>One line beside the name's box that says why it is asked for, or null.</summary>
+    public virtual string? RequiredNameWhy => null;
+
     /// <summary>What the dialog calls its cancel button, or null for "Cancel" (<c>Back to the plan</c>).</summary>
     public virtual string? CancelText => null;
 
@@ -321,6 +324,7 @@ public abstract partial class ActionForm : ObservableObject
         OnPropertyChanged(nameof(IsDestructive));
         OnPropertyChanged(nameof(ConfirmsOnEnter));
         OnPropertyChanged(nameof(RequiredName));
+        OnPropertyChanged(nameof(RequiredNameWhy));
         OnPropertyChanged(nameof(Problem));
         OnPropertyChanged(nameof(IsReady));
         OnPropertyChanged(nameof(ReadyText));

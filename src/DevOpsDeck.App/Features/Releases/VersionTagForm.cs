@@ -164,7 +164,7 @@ public sealed partial class VersionTagForm : TagForm
             .OfType<VersionTag>());
         Commit.ShowTags(tags);
         Offer();
-        ReadStartedBy([.. _versions.Select(v => v.Name)]);
+        ReadStartedBy([.. _versions.Select(v => tags.First(t => t.Name == v.Name))], _hasAllTags);
         Count();
     }
 

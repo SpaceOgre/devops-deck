@@ -23,6 +23,7 @@ public sealed partial class GitTagForm : TagForm
     private string? _default;
     private IReadOnlyList<RepositoryTag>? _tags;
     private IReadOnlyList<string>? _alike;
+    private bool _hasAllTags;
 
     /// <param name="context">What it reads and sends with; its repository is none yet.</param>
     /// <param name="start">Where it starts, or null: the repository is chosen in it.</param>
@@ -135,14 +136,14 @@ public sealed partial class GitTagForm : TagForm
             return;
         }
 
-        _tagsLoad.Start(ct => reads.TagsAsync(null, ct), ApplyTags, "Could not read the tags");
+        _tagsLoad.Start(ct => reads.AllTagsAsync(null, ct), ApplyTags, "Could not read the tags");
         Begin();
     }
 
-    private void ApplyTags(IReadOnlyList<RepositoryTag> tags)
+    private void ApplyTags((IReadOnlyList<RepositoryTag> Tags, bool IsAll) read)
     {
-        _tags = tags;
-        Commit.ShowTags(tags);
+        (_tags, _hasAllTags) = read;
+        Commit.ShowTags(read.Tags);
         ReadAlike(TimeSpan.Zero);
         Shown();
     }
@@ -159,7 +160,7 @@ public sealed partial class GitTagForm : TagForm
         if (_alike is null || !_alike.SequenceEqual(alike))
         {
             _alike = alike;
-            ReadStartedBy(alike, pause);
+            ReadStartedBy([.. alike.Select(name => _tags.First(t => t.Name == name))], _hasAllTags, pause);
         }
     }
 }

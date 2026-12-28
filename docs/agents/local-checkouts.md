@@ -28,7 +28,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
 | `ICheckoutFiles` | The disk (`DiskCheckoutFiles`, links read by `ReparsePoint`), or invented files in memory. |
 | `GitRemote` | An Azure DevOps remote URL reduced to organisation, project and repository. |
 | `GitFolder` | A clone read from `.git`: folder or `gitdir:` file, `commondir`, remotes, `HEAD`, loose or packed refs, worktrees. |
-| `CloneFinder` | "Find clones". |
+| `CloneFinder` | "Search your folders". |
 | `LocalPaths` | [What someone else wrote](#what-someone-else-wrote): network paths, links, hidden characters. |
 | `RepoPath`, `BlobId` | [Paths and versions](#paths-and-versions). |
 | `CheckoutService` | Links, checking a folder, choosing a folder for a pull request, comparing a file. |
@@ -60,7 +60,7 @@ about such a path (even `Exists`) connects to it and may offer the user's creden
 linked folder is on that same share (`LocalPaths.TryFromGit`): the clone reads as unreadable, a worktree is skipped.
 Links, in `.git` or in the working tree, are followed one hop at a time by their text (`LocalPaths.Follow`), refused at
 the first hop that is not allowed, before anything asks about what it names, and after 40 hops. `ICheckoutFiles.LinkTarget`
-therefore never resolves; "Find clones" only asks whether a folder is a link. `HEAD` is read up to 4 KB, its first line;
+therefore never resolves; "Search your folders" only asks whether a folder is a link. `HEAD` is read up to 4 KB, its first line;
 a branch name with control or direction characters is unknown; at most 100 remotes are kept.
 
 A folder that does not answer within 5 s is "too slow" for a minute and is not asked again in that time; everyone asking
@@ -120,13 +120,13 @@ it as a workspace. A file that differs from the version shown is said to in the 
   button (the row's only in the full-width tree: beside a diff the names keep the room).
 - **Palette**: "Pull request file: open in editor", "Repository: open folder in editor", "Repository: link a folder".
 - **The "Link a folder" dialog** opens the first time a file is opened in an unlinked repository, or when the linked
-  folder cannot be used: type, Choose or Find clones; the folder is checked as it changes; "Link and open" links it and
+  folder cannot be used: type, Choose or Search your folders; the folder is checked as it changes; "Link and open" links it and
   goes on. Another repository's clone warns and offers "Link it anyway". While it is open the palette and F5 do nothing.
 - **Settings › Folders and editor**: the project's repositories (`ProjectRepositories`, at most one request, made only while
-  the page is shown, once per connection) with folder and state, Change / Link, Remove, Find clones with a check box per
+  the page is shown, once per connection) with folder and state, Change / Link, Remove, Search your folders with a check box per
   match, and what opens files.
 
-Find clones looks only when pressed and only under folders the user names: at most 3 levels deep, stopping at a folder
+Search your folders looks only when pressed and only under folders the user names: at most 3 levels deep, stopping at a folder
 with `.git`, skipping `node_modules`, `bin`, `obj`, hidden folders and links, at most 5,000 folders (waiting ones counted), cancellable; Cancel returns at once, also while a drive hangs, and a search gives up
 after a minute.
 

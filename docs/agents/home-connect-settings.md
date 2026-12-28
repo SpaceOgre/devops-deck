@@ -186,7 +186,7 @@ them together, or one:
 
 ## Settings › Folders and editor
 
-The links between repositories and clones on this computer, Find clones and what opens a file:
+The links between repositories and clones on this computer, Search your folders and what opens a file:
 [Local folders](local-checkouts.md#where-it-shows). The repositories are read only while the page is shown.
 
 ## Settings › Claude

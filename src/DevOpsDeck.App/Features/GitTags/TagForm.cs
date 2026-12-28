@@ -45,6 +45,8 @@ public abstract partial class TagForm : ActionForm, IDisposable
     private readonly SelectionLoad _deploys = new();
     private IReadOnlyList<string> _earlier = [];
     private TagStarts? _startedRuns;
+    // Why the earlier tags do not show that a tag like this starts nothing; null when they do. Read with _startedRuns.
+    private string? _notShown;
     private IReadOnlyList<RunDeploy> _deploysNow = [];
     private string? _deploysOf;
     private string? _movedTo;
@@ -124,6 +126,11 @@ public abstract partial class TagForm : ActionForm, IDisposable
                 : pipelines.Length > 0 ? $"{started.Tag} started {pipelines}"
                 : _earlier.Count == 0 ? "There is no earlier tag to tell which."
                 : $"{WordText.Join([.. _earlier.Take(TagReads.EarlierTags)])} started none that Azure DevOps still has.";
+            if (StartsNothing)
+            {
+                text = $"The last three tags, {WordText.Join([.. _earlier.Take(TagReads.EarlierTags)])}, started nothing.";
+            }
+
             var isOpen = pipelines.Length > 0;
             return $"{General} {text}" + (_deploysNow.Count == 0 ? isOpen ? "." : string.Empty
                 : started.IsAll ? ", which may deploy it to:"
@@ -189,11 +196,21 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
     public override bool IsDestructive => !Commit.IsOpen && _deploysNow.Any(d => d.IsProduction);
 
-    private TypedNames? Production => Commit.IsOpen ? null : TypedNames.For(_deploysNow.Where(d => d.IsProduction && d.Age != RunDeployAge.NotOlder).Select(d => d.Environment));
+    // The earlier tags show that one like this starts nothing: what the profile says it may deploy asks for no name.
+    private bool StartsNothing => _startedRuns is not null && _notShown is null;
+
+    private TypedNames? Production => Commit.IsOpen || StartsNothing ? null : TypedNames.For(Doubtful.Select(d => d.Environment));
+
+    // Production that the tag may put something over that is older, or cannot be compared.
+    private IEnumerable<RunDeploy> Doubtful => _deploysNow.Where(d => d.IsProduction && d.Age != RunDeployAge.NotOlder);
 
     public override string? RequiredName => Production?.Text;
 
     public override string RequiredNameOf => Production?.Of ?? "environment";
+
+    public override string? RequiredNameWhy => RequiredName is null ? null
+        : _startedRuns is { SawDeploy: true, Tag: { } tag } ? $"Asked because {tag}'s pipelines may deploy it there."
+        : $"Asked because it is not known what it deploys: {_notShown}.";
 
     public override string? Warning
     {
@@ -215,11 +232,16 @@ public abstract partial class TagForm : ActionForm, IDisposable
                 lines.AddRange(NameNotes);
             }
 
-            foreach (var deploy in _deploysNow.Where(d => d.IsProduction && d.Age != RunDeployAge.NotOlder))
+            foreach (var deploy in Doubtful)
             {
                 lines.Add(deploy.Age == RunDeployAge.Older
                     ? $"{TagName} is older than what {deploy.Target} runs now, {deploy.Now}."
                     : $"{TagName} could not be compared with what {deploy.Target} runs now, {deploy.Now}: it may be older.");
+            }
+
+            if (StartsNothing && Doubtful.Any())
+            {
+                lines.Add("The last three tags started nothing, so no name is asked for.");
             }
 
             var said = lines.OfType<string>().ToList();
@@ -317,11 +339,19 @@ public abstract partial class TagForm : ActionForm, IDisposable
         }
     }
 
-    /// <summary>Reads what <paramref name="earlier"/>, the last tags of its kind, the newest first, started: most likely what the new one starts. After <paramref name="pause"/>, while a name is typed.</summary>
-    protected void ReadStartedBy(IReadOnlyList<string> earlier, TimeSpan pause = default)
+    /// <summary>
+    /// Reads what <paramref name="earlier"/>, the last tags of its kind, the newest first, started: most likely what the new one
+    /// starts. After <paramref name="pause"/>, while a name is typed. When they started nothing it also reads when they were
+    /// made (<see cref="TagTyping"/>), and the answer counts only with that.
+    /// </summary>
+    /// <param name="areAllTagsRead">Whether all of the repository's tags were read, so that these are its last ones.</param>
+    protected void ReadStartedBy(IReadOnlyList<RepositoryTag> earlier, bool areAllTagsRead, TimeSpan pause = default)
     {
+        ArgumentNullException.ThrowIfNull(earlier);
         var reads = Reads;
-        _earlier = earlier;
+        var looked = earlier.Take(TagReads.EarlierTags).ToList();
+        _earlier = [.. earlier.Select(t => t.Name)];
+        var names = _earlier;
 
         // What the tags before started says nothing of a name of another kind, nor does where that deploys.
         _startedRuns = null;
@@ -334,11 +364,16 @@ public abstract partial class TagForm : ActionForm, IDisposable
                     await Task.Delay(pause, Time, ct);
                 }
 
-                return await reads.StartedByAsync(earlier, ct);
+                var started = await reads.StartedByAsync(names, ct);
+                IReadOnlyList<DateTimeOffset?> made = started is TagStarts.Looked { SawRun: false } && areAllTagsRead && looked.Count == TagReads.EarlierTags
+                    ? await reads.MadeAsync(looked, ct)
+                    : new DateTimeOffset?[looked.Count];
+                return (Started: started, Made: made);
             },
-            started =>
+            read =>
             {
-                _startedRuns = started;
+                _startedRuns = read.Started;
+                _notShown = TagTyping.WhyNotShown(read.Started, areAllTagsRead, read.Made, Time.GetUtcNow());
                 ReadDeploys();
                 Shown();
             },

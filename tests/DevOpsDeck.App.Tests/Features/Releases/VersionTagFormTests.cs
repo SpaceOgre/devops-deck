@@ -438,7 +438,7 @@ public class VersionTagFormTests
         using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.EmptyList = uri => uri.Contains(TagRuns, StringComparison.Ordinal)))
         {
             await Assert.That(open.TagRunReads).IsEqualTo(TagReads.EarlierTags);
-            await Assert.That(open.Form.StartsText).EndsWith("started none that Azure DevOps still has. It is not known what it deploys. By the profile it may be:");
+            await Assert.That(open.Form.StartsText).EndsWith("The last three tags, v2.8.0, v2.7.1 and v2.7.0, started nothing. It is not known what it deploys. By the profile it may be:");
             await Assert.That(open.Form.DeployLines.Select(l => l.Split(':')[0])).IsEquivalentTo(["orders-api · Test", "orders-api · Prod", "orders-api · Demo", "orders-api docs · Test"]);
             await Assert.That((open.Actions.PendingIsDestructive, open.Actions.PendingRequiredName, open.Actions.CanConfirm)).IsEqualTo((true, null, true));
         }
@@ -453,6 +453,88 @@ public class VersionTagFormTests
             await Assert.That(open.TagRunReads).IsGreaterThan(before);
             await Assert.That(open.Asked.Any(r => r.Contains("tagFilters=Prod", StringComparison.Ordinal))).IsTrue();
             await Assert.That((open.Writes.Count, open.Actions.LastResult!.Succeeded)).IsEqualTo((1, true));
+        }
+    }
+
+    [Test]
+    public async Task Tags_that_started_nothing_lately_ask_for_no_name()
+    {
+        // An older version than production runs: a name is asked for unless the last three tags started nothing.
+        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.EmptyList = uri => uri.Contains(TagRuns, StringComparison.Ordinal));
+        await open.PickAsync("version:v2.0.0");
+        await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy, open.Actions.PendingIsDestructive, open.Actions.CanConfirm))
+            .IsEqualTo(((string?)null, (string?)null, true, true));
+        await Assert.That(open.Actions.PendingWarning).Contains("v2.0.0 is older than what orders-api · Prod runs now");
+        await Assert.That(open.Actions.PendingWarning).Contains("The last three tags started nothing, so no name is asked for.");
+
+        // Another branch works it out again, and a commit too: still nothing to type.
+        open.Form.Branch.Text = "release/2.8";
+        await open.SettleAsync();
+        await Assert.That(open.Actions.PendingRequiredName).IsNull();
+
+        // The deployments are read again right before sending, and here they differ: asked again, still without a name.
+        await open.ConfirmAsync();
+        await Assert.That((open.Writes.Count, open.Actions.PendingRequiredName)).IsEqualTo((0, (string?)null));
+        await open.ConfirmAsync();
+        await Assert.That((open.Writes.Count, open.Actions.LastResult!.Succeeded)).IsEqualTo((1, true));
+    }
+
+    [Test]
+    public async Task A_name_is_asked_for_and_why_when_the_earlier_tags_do_not_show_it()
+    {
+        static void NoRuns(DefaultFixtures f) => f.Capture.EmptyList = uri => uri.Contains(TagRuns, StringComparison.Ordinal);
+
+        // The newest of the three is two weeks old.
+        using (var open = await Opened.OnAsync("v2.9.0", f =>
+        {
+            NoRuns(f);
+            f.Capture.MapBody = (uri, body) => uri.Contains("/annotatedtags/", StringComparison.Ordinal) || uri.Contains("/commits/1dcb83f2", StringComparison.Ordinal)
+                ? body.Replace("2026-12", "2026-11", StringComparison.Ordinal) : body;
+        }))
+        {
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                ("Prod", "Asked because it is not known what it deploys: the newest earlier tag is two weeks old or more, so its runs may be gone."));
+        }
+
+        // The date of one of them cannot be read.
+        using (var open = await Opened.OnAsync("v2.9.0", f =>
+        {
+            NoRuns(f);
+            f.Capture.Status = (_, uri) => uri.Contains("/commits/1dcb83f2", StringComparison.Ordinal) ? System.Net.HttpStatusCode.InternalServerError : null;
+        }))
+        {
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                ("Prod", "Asked because it is not known what it deploys: when the earlier tags were made is not known."));
+        }
+
+        // Their runs cannot be read.
+        using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.Status = (_, uri) => uri.Contains(TagRuns, StringComparison.Ordinal) ? System.Net.HttpStatusCode.InternalServerError : null))
+        {
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                ("Prod", "Asked because it is not known what it deploys: what earlier tags started could not be read."));
+        }
+
+        // Somebody started a run on one of them by hand.
+        using (var open = await Opened.OnAsync("v2.9.0", f =>
+        {
+            f.Capture.MapBody = (uri, body) => uri.Contains(TagRuns + "v2.8.0", StringComparison.Ordinal) ? body.Replace("individualCI", "manual", StringComparison.Ordinal) : body;
+            f.Capture.EmptyList = uri => uri.Contains(TagRuns, StringComparison.Ordinal) && !uri.Contains(TagRuns + "v2.8.0", StringComparison.Ordinal);
+        }))
+        {
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                ("Prod", "Asked because it is not known what it deploys: an earlier tag like it has a run."));
+        }
+
+        // Known to deploy.
+        using (var open = await Opened.OnAsync("v2.9.0"))
+        {
+            await open.PickAsync("version:v2.0.0");
+            await Assert.That((open.Actions.PendingRequiredName, open.Form.RequiredNameWhy)).IsEqualTo(
+                ("Prod", "Asked because v2.8.0's pipelines may deploy it there."));
         }
     }
 
@@ -825,6 +907,12 @@ public class VersionTagFormTests
                 Test.Time.Advance(TagCommitPicker.Pause);
                 await Form.WhenCheckedAsync();
             }
+        }
+
+        public async Task PickAsync(string what)
+        {
+            await Assert.That(Form.Fill(what)).IsTrue();
+            await SettleAsync();
         }
 
         /// <summary>Lets the pause after typing an id pass, and the commit be looked up.</summary>

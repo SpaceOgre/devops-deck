@@ -10,7 +10,7 @@ namespace DevOpsDeck.App.Shared.Panes;
 /// The row of projects of every page but My work, one per window (<see cref="PaneFocus.Projects"/>): a choice for each
 /// project, before them "All" on a page that can show them together, and which is shown. The window fills it for the page
 /// shown and shows what is chosen. Alt+1 is "All" also where a page has none, so a project has the same key on every page.
-/// Empty with one project. Holds no Avalonia types.
+/// Empty with one project. A project without the page shown is there but greyed, and says why. Holds no Avalonia types.
 /// </summary>
 public sealed class ProjectSwitch
 {
@@ -36,7 +36,8 @@ public sealed class ProjectSwitch
     /// <param name="names">The projects, in order.</param>
     /// <param name="shown">The number of the one shown, 1 for all of them.</param>
     /// <param name="hasAll">Whether the page can show all of them.</param>
-    public void Show(IReadOnlyList<string> names, int shown, bool hasAll)
+    /// <param name="whyNot">For each project, why it has no such page, or null when it has; null: all have.</param>
+    public void Show(IReadOnlyList<string> names, int shown, bool hasAll, IReadOnlyList<string?>? whyNot = null)
     {
         ArgumentNullException.ThrowIfNull(names);
         IReadOnlyList<string> wanted = names.Count < 2 ? [] : hasAll ? [All, .. names] : names;
@@ -56,6 +57,8 @@ public sealed class ProjectSwitch
         foreach (var (i, choice) in Choices.Index())
         {
             choice.IsSelected = i + first == shown;
+            var project = i + first - FirstProject;
+            choice.WhyNot = whyNot is not null && project >= 0 ? whyNot[project] : null;
         }
     }
 
@@ -108,6 +111,13 @@ public partial class ProjectChoice(string name, int number, ICommand choose) : O
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
+    /// <summary>Why the project cannot be chosen on the page shown, or null when it can.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAvailable))]
+    public partial string? WhyNot { get; set; }
+
+    public bool IsAvailable => WhyNot is null;
+
     /// <summary>A number beside the name (what needs me, on My work), or empty.</summary>
     [ObservableProperty]
     public partial string Count { get; protected set; } = string.Empty;
@@ -117,5 +127,10 @@ public partial class ProjectChoice(string name, int number, ICommand choose) : O
     public partial bool IsIncomplete { get; protected set; }
 
     [ObservableProperty]
-    public partial string ToolTip { get; protected set; } = $"{name}. Alt+{number} shows {(number == 1 ? "all your projects" : "this project")}.";
+    public partial string ToolTip { get; protected set; } = UsualToolTip(name, number);
+
+    private static string UsualToolTip(string name, int number) => $"{name}. Alt+{number} shows {(number == 1 ? "all your projects" : "this project")}.";
+
+    // A screen reader reads the tooltip as the choice's name, so the reason is there for it too.
+    partial void OnWhyNotChanged(string? value) => ToolTip = value ?? UsualToolTip(Name, number);
 }
