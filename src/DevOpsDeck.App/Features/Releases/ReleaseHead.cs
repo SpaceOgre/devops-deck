@@ -14,8 +14,13 @@ namespace DevOpsDeck.App.Features.Releases;
 public sealed record ReleaseHead(string Version, string Event, string? Date, string? Then)
 {
     /// <summary>The head of <paramref name="sections"/>, or null without any.</summary>
+    /// <param name="sections">The sprints shown by themselves.</param>
+    /// <param name="versioning">The profile's versioning.</param>
+    /// <param name="today">Today.</param>
+    /// <param name="isProduction">Whether an environment is a production one.</param>
+    /// <param name="marksProduction">Whether the profile marks any: without one, which environments test is not known.</param>
     public static ReleaseHead? Of(
-        IReadOnlyList<ReleaseSection> sections, VersioningSettings versioning, DateOnly today, Func<string, bool> isProduction)
+        IReadOnlyList<ReleaseSection> sections, VersioningSettings versioning, DateOnly today, Func<string, bool> isProduction, bool marksProduction)
     {
         ArgumentNullException.ThrowIfNull(isProduction);
         ArgumentNullException.ThrowIfNull(sections);
@@ -59,6 +64,31 @@ public sealed record ReleaseHead(string Version, string Event, string? Date, str
         var last = sections[^1];
         return new ReleaseHead(VersionOf(last), last.Sprint.PhaseName ?? last.Sprint.Sprint.Name, null, null);
 
+        // What is true of the version of a sprint in test or releasing; else only the sprint's phase is said.
+        string WhereItIs(ReleaseSection section, bool onProduction)
+        {
+            var inTest = section.Sprint.Phase == ReleasePhase.Test;
+            var phase = $"{section.Sprint.Sprint.Name} is {(inTest ? "in its test phase" : "releasing")}.";
+            if (!marksProduction || onProduction || Newest(section) is not { } newest)
+            {
+                return phase;
+            }
+
+            bool Has(ReleaseEntry entry, Func<string, bool> where) =>
+                entry.Cells.Any(c => where(c.Environment) && c.State is ReleaseCellState.Succeeded or ReleaseCellState.Skipped);
+            bool IsComing(Func<string, bool> where) => newest.Cells.Any(c =>
+                where(c.Environment) && c.State is ReleaseCellState.Waiting or ReleaseCellState.Queued or ReleaseCellState.Running);
+            bool Tests(string environment) => !isProduction(environment);
+            if (inTest)
+            {
+                return Has(newest, Tests) ? $"{VersionOf(section)} is in test."
+                    : IsComing(Tests) ? $"{VersionOf(section)} is on its way to test."
+                    : phase;
+            }
+
+            return Has(newest, _ => true) || IsComing(_ => true) ? $"{VersionOf(section)} is releasing." : phase;
+        }
+
         string? ThenOf(IReadOnlyList<ReleaseSection> all, ReleaseSection headline)
         {
             var other = all.FirstOrDefault(s => s != headline && s.Sprint.Phase == ReleasePhase.Test)
@@ -68,12 +98,8 @@ public sealed record ReleaseHead(string Version, string Event, string? Date, str
                 return null;
             }
 
-            // A version is in test or releasing only once it is tagged and until it is on production; else only its sprint is.
             var onProduction = IsOnProduction(other);
-            var inTest = other.Sprint.Phase == ReleasePhase.Test;
-            var said = !onProduction && Newest(other) is not null
-                ? $"{VersionOf(other)} is {(inTest ? "in test" : "releasing")}."
-                : $"{other.Sprint.Sprint.Name} is {(inTest ? "in its test phase" : "releasing")}.";
+            var said = WhereItIs(other, onProduction);
             return !onProduction && other.Dates.KnownProd is { } expected && expected >= today
                 ? $"{said} Prod expected {In(expected, today)}, {ReleaseGroups.DayWithWeek(expected)}"
                 : said;

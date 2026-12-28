@@ -16,11 +16,11 @@ public class ReleaseHeadTests
     {
         var head = ReleaseHead.Of(
             [
-                Section("Sprint 23", ReleasePhase.Test, "2026-12-14", "2026-12-21", "v2.8.0"),
+                Section("Sprint 23", ReleasePhase.Test, "2026-12-14", "2026-12-21", "v2.8.0", cells: [new("Test", ReleaseCellState.Succeeded)]),
                 Section("Sprint 24", ReleasePhase.Development, "2026-12-28", "2027-01-04", line: 9),
             ],
             _versioning,
-            Sample.Day("2026-12-14"), Production);
+            Sample.Day("2026-12-14"), Production, marksProduction: true);
 
         await Assert.That(head).IsEqualTo(new ReleaseHead(
             "v2.9", "code freeze in 14 days", "Mon 28 Dec · w53", "v2.8.0 is in test. Prod expected in 7 days, Mon 21 Dec · w52"));
@@ -29,7 +29,7 @@ public class ReleaseHeadTests
     [Test]
     public async Task Without_a_freeze_ahead_the_expected_Prod_day_is_told()
     {
-        var head = ReleaseHead.Of([Section("Sprint 23", ReleasePhase.Releasing, "2026-12-07", "2026-12-15", "v2.8.0")], _versioning, Sample.Day("2026-12-14"), Production);
+        var head = ReleaseHead.Of([Section("Sprint 23", ReleasePhase.Releasing, "2026-12-07", "2026-12-15", "v2.8.0")], _versioning, Sample.Day("2026-12-14"), Production, marksProduction: true);
 
         await Assert.That(head).IsEqualTo(new ReleaseHead("v2.8.0", "Prod expected tomorrow", "Tue 15 Dec · w51", null));
     }
@@ -39,7 +39,7 @@ public class ReleaseHeadTests
     {
         var section = Section("Sprint 23", ReleasePhase.Running, "2026-12-14", "2026-12-21", "v2.8.0", rhythm: false, daysLeft: 5);
 
-        var head = ReleaseHead.Of([section], _versioning, Sample.Day("2026-12-14"), Production);
+        var head = ReleaseHead.Of([section], _versioning, Sample.Day("2026-12-14"), Production, marksProduction: true);
 
         await Assert.That(head).IsEqualTo(new ReleaseHead("v2.8.0", "5 days left", "last day Fri 18 Dec · w51", null));
     }
@@ -47,10 +47,10 @@ public class ReleaseHeadTests
     [Test]
     public async Task With_nothing_ahead_the_newest_sprint_is_named_and_without_sprints_there_is_no_head()
     {
-        var head = ReleaseHead.Of([Section("Sprint 22", ReleasePhase.Ended, "2026-11-30", "2026-12-07", "v2.7.0")], _versioning, Sample.Day("2026-12-14"), Production);
+        var head = ReleaseHead.Of([Section("Sprint 22", ReleasePhase.Ended, "2026-11-30", "2026-12-07", "v2.7.0")], _versioning, Sample.Day("2026-12-14"), Production, marksProduction: true);
 
         await Assert.That(head).IsEqualTo(new ReleaseHead("v2.7.0", "ended", null, null));
-        await Assert.That(ReleaseHead.Of([], _versioning, Sample.Day("2026-12-14"), Production)).IsNull();
+        await Assert.That(ReleaseHead.Of([], _versioning, Sample.Day("2026-12-14"), Production, marksProduction: true)).IsNull();
     }
 
     [Test]
@@ -58,8 +58,8 @@ public class ReleaseHeadTests
     {
         var onProd = Section("Sprint 23", ReleasePhase.Test, "2026-12-14", "2026-12-21", "v2.8.0", cells: [new("Test", ReleaseCellState.Succeeded), new("Prod", ReleaseCellState.Succeeded)]);
 
-        var under = ReleaseHead.Of([onProd, Section("Sprint 24", ReleasePhase.Development, "2026-12-28", "2027-01-04", line: 9)], _versioning, Sample.Day("2026-12-14"), Production);
-        var alone = ReleaseHead.Of([onProd], _versioning, Sample.Day("2026-12-14"), Production);
+        var under = ReleaseHead.Of([onProd, Section("Sprint 24", ReleasePhase.Development, "2026-12-28", "2027-01-04", line: 9)], _versioning, Sample.Day("2026-12-14"), Production, marksProduction: true);
+        var alone = ReleaseHead.Of([onProd], _versioning, Sample.Day("2026-12-14"), Production, marksProduction: true);
 
         await Assert.That(under!.Then).IsEqualTo("Sprint 23 is in its test phase.");
         await Assert.That(alone!.Event).DoesNotContain("Prod expected");
@@ -71,9 +71,45 @@ public class ReleaseHeadTests
         var head = ReleaseHead.Of(
             [Section("Sprint 23", ReleasePhase.Test, "2026-12-14", "2026-12-21"), Section("Sprint 24", ReleasePhase.Development, "2026-12-28", "2027-01-04", line: 9)],
             _versioning,
-            Sample.Day("2026-12-14"), Production);
+            Sample.Day("2026-12-14"), Production, marksProduction: true);
 
         await Assert.That(head!.Then).IsEqualTo("Sprint 23 is in its test phase. Prod expected in 7 days, Mon 21 Dec · w52");
+    }
+
+    [Test]
+    [Arguments(ReleaseCellState.Succeeded, ReleaseCellState.NotRun, "v2.8.0 is in test.")]
+    [Arguments(ReleaseCellState.Skipped, ReleaseCellState.NotRun, "v2.8.0 is in test.")]
+    [Arguments(ReleaseCellState.Waiting, ReleaseCellState.Queued, "v2.8.0 is on its way to test.")]
+    [Arguments(ReleaseCellState.Queued, ReleaseCellState.NotRun, "v2.8.0 is on its way to test.")]
+    [Arguments(ReleaseCellState.Running, ReleaseCellState.NotRun, "v2.8.0 is on its way to test.")]
+    [Arguments(ReleaseCellState.NotRun, ReleaseCellState.NotRun, "Sprint 23 is in its test phase.")]
+    [Arguments(ReleaseCellState.Failed, ReleaseCellState.Waiting, "Sprint 23 is in its test phase.")]
+    public async Task A_version_is_in_test_only_where_a_test_environment_has_it(ReleaseCellState test, ReleaseCellState prod, string expected)
+    {
+        var then = Then(ReleasePhase.Test, marksProduction: true, ("Test", test), ("Prod", prod));
+
+        await Assert.That(then).IsEqualTo($"{expected} Prod expected in 7 days, Mon 21 Dec · w52");
+    }
+
+    [Test]
+    [Arguments(ReleasePhase.Test, "Sprint 23 is in its test phase.")]
+    [Arguments(ReleasePhase.Releasing, "Sprint 23 is releasing.")]
+    public async Task Without_a_production_environment_in_the_profile_only_the_sprint_is_told(ReleasePhase phase, string expected)
+    {
+        var then = Then(phase, marksProduction: false, ("Test", ReleaseCellState.Succeeded));
+
+        await Assert.That(then).StartsWith(expected);
+    }
+
+    [Test]
+    [Arguments(ReleaseCellState.Succeeded, "v2.8.0 is releasing.")]
+    [Arguments(ReleaseCellState.Waiting, "v2.8.0 is releasing.")]
+    [Arguments(ReleaseCellState.NotRun, "Sprint 23 is releasing.")]
+    public async Task A_version_is_releasing_only_once_it_is_somewhere_or_on_its_way(ReleaseCellState test, string expected)
+    {
+        var then = Then(ReleasePhase.Releasing, marksProduction: true, ("Test", test), ("Prod", ReleaseCellState.NotRun));
+
+        await Assert.That(then).StartsWith(expected);
     }
 
     [Test]
@@ -102,6 +138,18 @@ public class ReleaseHeadTests
     }
 
     private static bool Production(string environment) => environment == "Prod";
+
+    // The line under the words, of Sprint 23's v2.8.0 with these cells.
+    private static string? Then(ReleasePhase phase, bool marksProduction, params (string Environment, ReleaseCellState State)[] cells) =>
+        ReleaseHead.Of(
+            [
+                Section("Sprint 23", phase, "2026-12-14", "2026-12-21", "v2.8.0", cells: [.. cells.Select(c => new EnvironmentLine(c.Environment, c.State))]),
+                Section("Sprint 24", ReleasePhase.Development, "2026-12-28", "2027-01-04", line: 9),
+            ],
+            _versioning,
+            Sample.Day("2026-12-14"),
+            Production,
+            marksProduction)!.Then;
 
     private static ReleaseSection Section(
         string name, ReleasePhase phase, string freeze, string prod, string? tag = null, bool rhythm = true, int? daysLeft = null, int line = 8,

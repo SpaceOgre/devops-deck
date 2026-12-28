@@ -454,7 +454,8 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         List<TargetDeployments> targets = [.. (TargetLists?.Targets ?? []).Where(t => counted.Contains(t.Target.Key))];
         NowUnknown = targets.Where(EnvironmentHistory.IsNowUnknown).Select(t => t.Target.Environment).ToHashSet(StringComparer.OrdinalIgnoreCase);
         Head.Update(
-            ReleaseHead.Of(ownSections, versioning, today, Connection.Profile.IsProduction),
+            ReleaseHead.Of(
+                ownSections, versioning, today, Connection.Profile.IsProduction, Connection.Profile.EnvironmentList.Any(e => e.Production)),
             ReleaseCalendar.Of(ownSections, Environments, targets, versioning, now, _sync.Time.LocalTimeZone));
         MoreEarlier = shown.MoreEarlier;
         MoreLater = shown.MoreLater;

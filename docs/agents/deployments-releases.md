@@ -603,6 +603,7 @@ What it shows:
   nothing, folds (`releases.headFolded`; folded by default above `ReleaseHeadViewModel.UnfoldedEnvironments`
   environments). Phases are in `Phase.*`. **Nothing is claimed that is not known** (`EnvironmentHistory` and its tests,
   `DeploymentList.ReachedSince`): a stage run again keeps only its latest time, so what ran between is left empty.
+  A version is "in test" only when an environment that is not production has it (`ReleaseHead`).
 - **One group per shown sprint** (`ReleaseSprints.Shown`, under Release rules), headed on one line: sprint and line
   (`v2.9 expected` for a derived one), phase, days left and the environments. Its dates line
   (`ReleaseGroups.DatesLine`) shows **only where the calendar does not draw the sprint**: opened by the
