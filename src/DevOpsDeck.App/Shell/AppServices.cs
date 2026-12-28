@@ -114,7 +114,7 @@ public sealed class AppServices
     public ConnectionSwitcher Switcher => field ??= new ConnectionSwitcher(Connection, Actions, Drafts, KeptProfile);
 
     /// <summary>Adding a project beside the first (Settings, or the notice of a link that opened in the browser) and removing it.</summary>
-    public AddLinkedProject LinkedProjects => field ??= new AddLinkedProject(Connection, Actions, Drafts);
+    public AddLinkedProject LinkedProjects => field ??= new AddLinkedProject(Connection, Actions, Drafts, KeptProfile);
 
     /// <summary>The "Replace the token" dialog.</summary>
     public ReplaceTokenPrompt ReplaceToken => field ??= new ReplaceTokenPrompt(Connection, Actions, Launcher.OpenAsync, Avatars.ClearAsync, Drafts, Log);

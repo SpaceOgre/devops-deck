@@ -48,7 +48,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
   last button; its text is kept with the connection (`SavedConnection.ProfileDocument`). With another project than the one
   it names it is not used, and the last step says so (`ConnectViewModel.ImportNotice`). Left before the last button, a
   notice says it is not applied. One for the organisation in use is applied at once, as Settings › Team profile's **Import…** does
-  (`ConnectionSwitcher.ApplyAsync`; that Import… opens Connect with a file for another: `ConnectionSwitcher.Start`, taken once).
+  (`ConnectionSwitcher.ImportAsync`, [with several projects](projects.md#each-projects-own-profile) for the one it names; that Import… opens Connect with a file for another: `ConnectionSwitcher.Start`, taken once).
   A profile is made for its project, so when that project is not found, cannot be read or has no team the token can see,
   `ApplyAsync` changes **nothing** and the notice says why; a team that is not found keeps the one in use (or takes the
   project's own) and is named. A team profile there already is replaced only after "Replace the team profile …?", with its
@@ -238,7 +238,7 @@ this computer, and leaving. Opening the page sends nothing.
   `ConnectionService.DisconnectAsync`; `--action disconnect` shows its dialog) whose text names what goes: the token,
   the saved organisation, project and team, the team profile when there is one, and the connection's stored lists. With a
   profile the dialog offers "Export the team profile first…" (`ActionRequest.Offer`, `KeptProfile.ExportAsync`), and the
-  row says that the profile goes. [Draft comments](draft-comments.md#the-store) are counted in the text and deleted too. Changes to the profile that are not applied are named too (`KeptProfile.HasUnapplied`, which
+  row says that the profile goes. [Draft comments](draft-comments.md#the-store) are counted in the text and deleted too. Changes to the profile that are not applied are named too (`KeptProfile.UnappliedInWords`, which
   Settings › Team profile answers). The keyboard starts on Cancel (`ActionRequest.StartsOnCancel`), so a quick Enter removes
   nothing. Connect says and offers the same before it replaces a connection (`ReplaceNotice`).
 
@@ -291,6 +291,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
 `SavedConnection.ProfileDocument`), never a secret. How a change is checked, applied and exported, and the address rule:
 [Profile editor: draft, apply and export](platform.md#profile-editor-draft-apply-and-export).
 
+- **With several projects** a row chooses whose: [rules](projects.md#each-projects-own-profile).
 - **No profile** (`HasNoProfile`): a card with what a profile adds (`ProfileEditorViewModel.NoProfileNote`) and two rows:
   **Import…** (`ImportAsync`, `--action import-profile`; also in the summary): a file for this organisation is applied with
   a notice (it asks before it replaces a profile), one for another opens Connect filled in; it waits while the draft has

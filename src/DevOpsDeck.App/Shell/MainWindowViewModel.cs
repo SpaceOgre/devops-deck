@@ -139,13 +139,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         News = new UpdateNews(this);
 
         services.Connection.Changed += OnConnectionChanged;
-        services.Connection.ProjectsChanged += (_, removed) =>
+        services.Connection.ProjectsChanged += (_, change) =>
         {
             Services.Shown.Follow();
-            if (removed is not null)
+            if (ChangedProjects.Close(this, _recent, change) is { } closed)
             {
-                RemovedProjects.Close(this, _recent);
-                Leave(page => page.Owner == new PageOwner.OneProject(removed.Key) || (page.Owner is PageOwner.AllProjects && !_open.IsOfAll(page.Page)));
+                Leave(page => page.Owner == new PageOwner.OneProject(closed) || (page.Owner is PageOwner.AllProjects && !_open.IsOfAll(page.Page)));
             }
 
             FollowProjects();
@@ -365,7 +364,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 
     private void OnPageListChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(IPanePage.HasList) && sender is IPanePage page)
+        if (e.PropertyName is nameof(IPanePage.HasList) or nameof(IPanePage.Projects) && sender is IPanePage page)
         {
             Panes.HasList = page.HasList;
             _projects.SayKeys();

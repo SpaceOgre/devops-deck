@@ -196,8 +196,8 @@ does not go through the action pipeline (see [Actions](actions.md#actions)); onl
   and comments are dropped (said under the JSON view, `ProfileEditorViewModel.CommentsNote`). Turning a section off and on
   again in its form brings back what it had.
 - **Apply** (`ProfileEditorViewModel.Apply`, only while `CanApply`): 1. the draft is checked once more as a whole; 2.
-  `ConnectionService.ApplyProfile(profile.ConnectionProfile, text)` saves the sections and the text with the saved
-  connection, where an import saves them (organisation, project, team, signed-in user and token untouched; no request);
+  `ConnectionService.ApplyProfile(project, profile, text)` saves both with the saved
+  connection, as an import does (all else untouched; no request; [several projects](projects.md#each-projects-own-profile));
   3. it puts the connection in place again as a new `ActiveConnection` with the same `AdoHttp` and raises `Changed`, so
   the rail adds or drops Deployments and Releases (`PageDefinition.IsAvailable`), a page that is gone goes home, and the
   pages tied to the connection are recreated and load again, with no restart; 4. the draft becomes the applied text;

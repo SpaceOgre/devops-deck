@@ -17,4 +17,4 @@ The app can hold up to four projects of one organisation. One token and one orga
 - The other pages show one project at a time, chosen in the row at the top. Each project keeps its own place on each page, and a page only some of them have opens for the first that has it.
 - Search (Ctrl+K) asks every project, and each result says its project.
 
-A dialog that changes something says which project it changes. Each project keeps its own team profile; [Settings › Team profile](place:settings-profile) edits the first project's only. See [The team profile](help:team-profile).
+A dialog that changes something says which project it changes. Each project keeps its own team profile; choose which one to see and edit in the row at the top of [Settings › Team profile](place:settings-profile). See [The team profile](help:team-profile).

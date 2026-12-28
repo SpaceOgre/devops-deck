@@ -63,12 +63,11 @@ public sealed partial class ConnectionService : ObservableObject
     public event EventHandler? Changed;
 
     /// <summary>
-    /// Raised when a project was added or removed (<see cref="AddProject"/>, <see cref="RemoveProjectAsync"/>) or shows more or less
-    /// than before (<see cref="SetFollow"/>). The other
+    /// Raised when a project was added or removed (<see cref="AddProject"/>, <see cref="RemoveProjectAsync"/>), shows more or less
+    /// than before (<see cref="SetFollow"/>), or, beside the first, got another profile (<see cref="ApplyProfile"/>). The other
     /// projects' connections are the same objects as before, so their pages and tabs stay; <see cref="Changed"/> is not raised.
-    /// Its argument is the project removed, or null.
     /// </summary>
-    public event EventHandler<ActiveConnection?>? ProjectsChanged;
+    public event EventHandler<ProjectsChange>? ProjectsChanged;
 
     /// <summary>
     /// The connection's project, or null while there is none: for what belongs to the app or to the page shown. What belongs
@@ -347,31 +346,47 @@ public sealed partial class ConnectionService : ObservableObject
     public string? ProfileDocument => Primary is null ? null : _settings.Current.Connection?.ProfileDocument;
 
     /// <summary>
-    /// Applies a profile to the current connection, as an import for the same organisation does but with no project or
-    /// team to switch: its sections and its text are saved with the connection (the organisation, project, team, token
-    /// and cache stay), then the connection is put in place again as a new <see cref="ActiveConnection"/> with them and
-    /// <see cref="Changed"/> is raised, so pages that need a section appear or go and the pages tied to the connection load
-    /// afresh. A profile is local configuration: nothing is sent to Azure DevOps. Without a connection it does nothing
-    /// and returns false.
+    /// Applies a profile to <paramref name="project"/>, one of <see cref="Projects"/>, as an import does but with no project or
+    /// team to switch: its sections and its text are saved with that project alone (its team, how much of it shows, the other
+    /// projects, the token and the cache stay), then it is put in place again as a new <see cref="ActiveConnection"/> with them.
+    /// For the first project <see cref="Changed"/> is raised, so everything tied to the connection loads afresh; for one beside
+    /// it <see cref="ProjectsChanged"/>, and what is open of the others stays. A profile is local configuration: nothing is
+    /// sent to Azure DevOps. For a project the app does not work with (any more) it does nothing and returns false.
     /// </summary>
-    public bool ApplyProfile(ConnectionProfile profile, string? document)
+    public bool ApplyProfile(ProjectKey project, ConnectionProfile profile, string? document)
     {
+        ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(profile);
-        if (Primary is not { } connection || _settings.Current.Connection is not { } saved)
+        if (Primary is not { } first || _settings.Current.Connection is not { } saved || Projects.FirstOrDefault(p => p.Key == project) is not { } before)
         {
             return false;
         }
 
-        _settings.Update(s => s with
+        if (ReferenceEquals(before, first))
         {
-            Connection = SavedConnection.Create(
-                saved.OrganizationUrl, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.SignedInAs, saved.UserId,
-                profile, saved.UserDescriptor, document) with
-            { MoreProjects = saved.MoreProjects },
-        });
-        UseAgain(connection, profile);
+            _settings.Update(s => s with
+            {
+                Connection = SavedConnection.Create(
+                    saved.OrganizationUrl, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.SignedInAs, saved.UserId,
+                    profile, saved.UserDescriptor, document) with
+                { MoreProjects = saved.MoreProjects },
+            });
+            UseAgain(first, profile);
+            return true;
+        }
+
+        ChangeEntry(project, p => SavedProject.Create(p.Project, p.ProjectId, p.Team, p.TeamId, p.Follow, profile, document));
+        var now = Again(before, before.Session, profile);
+        UseOthers([.. _others.Select(p => p.Key == project ? now : p)]);
+        ProjectsChanged?.Invoke(this, new ProjectsChange.Replaced(before, now));
         return true;
     }
+
+    // Changes the saved entry of one project beside the first; the others and the first are written as they were.
+    private void ChangeEntry(ProjectKey project, Func<SavedProject, SavedProject> change) =>
+        _settings.Update(s => s.Connection is { MoreProjects: not null } saved
+            ? s with { Connection = saved with { MoreProjects = [.. (Entries(saved) ?? []).Select(p => p.ProjectId == project.ProjectId ? change(p) : p)] } }
+            : s);
 
     /// <summary>
     /// Works with another project of the organisation too: saved beside the first and put on its <see cref="Session"/>, so
@@ -392,7 +407,7 @@ public sealed partial class ConnectionService : ObservableObject
             ? s with { Connection = saved with { MoreProjects = [.. (Entries(saved) ?? []).Where(p => p.ProjectId != project.ProjectId), project] } }
             : s);
         UseOthers([.. _others, added]);
-        ProjectsChanged?.Invoke(this, null);
+        ProjectsChanged?.Invoke(this, new ProjectsChange.Added(added));
         return added;
     }
 
@@ -408,11 +423,9 @@ public sealed partial class ConnectionService : ObservableObject
             return false;
         }
 
-        _settings.Update(s => s.Connection is { MoreProjects: not null } saved
-            ? s with { Connection = saved with { MoreProjects = [.. (Entries(saved) ?? []).Select(p => p.ProjectId == project.ProjectId ? p with { Follow = follow } : p)] } }
-            : s);
+        ChangeEntry(project, p => p with { Follow = follow });
         changed.Follow = follow;
-        ProjectsChanged?.Invoke(this, null);
+        ProjectsChanged?.Invoke(this, new ProjectsChange.FollowChanged(changed));
         return true;
     }
 
@@ -476,7 +489,7 @@ public sealed partial class ConnectionService : ObservableObject
         UseOthers([.. _others.Where(p => p.Key != project)]);
         removed.Stored.IsRemoved = true;
         End(project);
-        ProjectsChanged?.Invoke(this, removed);
+        ProjectsChanged?.Invoke(this, new ProjectsChange.Removed(removed));
         try
         {
             await _sync.StopProjectAsync(project);
@@ -622,12 +635,13 @@ public sealed partial class ConnectionService : ObservableObject
     private void UseAgain(ActiveConnection first, ConnectionProfile profile)
     {
         var session = new OrganisationSession(first.Http, first.UserId, first.UserDescriptor, first.UserName);
-        Use(Again(first, profile), [.. _others.Select(p => Again(p, p.Profile))]);
+        Use(Again(first, session, profile), [.. _others.Select(p => Again(p, session, p.Profile))]);
         Changed?.Invoke(this, EventArgs.Empty);
-
-        ActiveConnection Again(ActiveConnection of, ConnectionProfile with) =>
-            new(session, of.Project, of.ProjectId, of.Team, of.TeamId, with) { Memory = of.Memory, Follow = of.Follow, IsFirst = of.IsFirst, Stored = StoredOf(session, of.ProjectId) };
     }
+
+    // The project's connection put in place again: what it has learned and stored stays with it.
+    private ActiveConnection Again(ActiveConnection of, OrganisationSession session, ConnectionProfile profile) =>
+        new(session, of.Project, of.ProjectId, of.Team, of.TeamId, profile) { Memory = of.Memory, Follow = of.Follow, IsFirst = of.IsFirst, Stored = StoredOf(session, of.ProjectId) };
 
     // The saved projects beside the first, without what a file written by hand could hold: one without a name or an id, one
     // twice, the first again, or too many.
