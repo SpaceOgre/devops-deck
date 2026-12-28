@@ -484,7 +484,8 @@ public class PlanWindowTests
 
             foreach (var end in _ends)
             {
-                window.MouseDown(own, MouseButton.Left, RawInputModifiers.None);
+                // Each press at its own spot: two at one spot soon after each other are a double click, which opens the story.
+                window.MouseDown(own + new Point(30 * Array.IndexOf(_ends, end), 0), MouseButton.Left, RawInputModifiers.None);
                 window.MouseMove(other, RawInputModifiers.LeftMouseButton);
                 window.MouseMove(other + new Point(2, 0), RawInputModifiers.LeftMouseButton);
                 await Layouts.SettleAsync(window);
