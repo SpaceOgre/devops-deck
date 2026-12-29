@@ -1,6 +1,6 @@
 # Writing on the phone
 
-What may leave the phone app, and how it sends the fourteen things it writes ([the list](android.md#what-it-may-send)). Read [android.md](android.md) first. The desktop's pipeline ([actions.md](actions.md)) is not on the phone:
+What may leave the phone app, and how it sends the sixteen things it writes ([the list](android.md#what-it-may-send)). Read [android.md](android.md) first. The desktop's pipeline ([actions.md](actions.md)) is not on the phone:
 this step takes its place.
 
 ## What leaves the phone
@@ -16,8 +16,8 @@ Three locks, each enough alone:
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
    not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
    commits and the work items linked to them: their question does not fit in an address).
-   **`PhoneWrites.All` is the list of writes**, apart: fourteen lines, each with its method, path, whole query, form and what its body may
-   say. The same tests fail for a fifteenth line, for a write that is called and has no line, and for a write or its permit
+   **`PhoneWrites.All` is the list of writes**, apart: sixteen lines, each with its method, path, whole query, form and what its body may
+   say. The same tests fail for a seventeenth line, for a write that is called and has no line, and for a write or its permit
    named anywhere but in `SendStep`.
 3. **Nothing else leaves the phone.** `RequestGuard` is the outermost part of the only `HttpClient`. A request that is
    not in the list of reads, by host, method and path, or that has a header naming another method, is refused before it is sent. On
@@ -46,7 +46,7 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 
 `SendStep` (`DevOpsDeck.Phone/Writing`) is the one place that sends a write.
 
-- **Only a tap sends.** `CommentPage.SendAsync`, `StateChanges.TapAsync`, `StateChanges.ConfirmAsync`, `ApprovalAnswers.ConfirmAsync`, `PullRequestVotes.TapAsync`, `PullRequestAutoComplete.TapAsync`, `PullRequestPublish.Tap` and the `ConfirmAsync` of the three are called by the screens and by nothing in `DevOpsDeck.Phone`
+- **Only a tap sends.** `CommentPage.SendAsync`, `StateChanges.TapAsync`, `StateChanges.ConfirmAsync`, `ApprovalAnswers.ConfirmAsync`, `PullRequestVotes.TapAsync`, `PullRequestAutoComplete.TapAsync`, `PullRequestPublish.Tap`, `CommentLikes.TapAsync` and the `ConfirmAsync` of the three are called by the screens and by nothing in `DevOpsDeck.Phone`
   (`AndroidProjectTests` names the lines that do): not by opening, coming back, a link, a timer or a start (`PhoneRequestsTests`).
 - **One at a time**, in the whole app. A second tap does nothing.
 - **Never twice by itself.** Its transport has no retries, not even the client's own after a 429, and nothing is queued.
@@ -352,9 +352,9 @@ take at most 50 MB.
 
 ## The permissions
 
-**Work Items: Read & write** (for a comment, its images and its change, for a state and for a long text), **Pull Request Threads: Read & write** and **Pipeline Resources: Use** (for an answer to an approval) (`WriteScopes`), all optional: without them everything else works.
+**Work Items: Read & write** (for a comment, its images and its change, for a state and for a long text), **Pull Request Threads: Read & write** (also for a [like](pull-request-threads.md#likes-on-the-phone)) and **Pipeline Resources: Use** (for an answer to an approval) (`WriteScopes`), all optional: without them everything else works.
 **Code: Read & write**, which lets the token push, is named only while [Change pull requests](#a-vote-on-a-pull-request) is on, with a warning, and is used for the vote, auto-complete, the description and images on a pull request alone. Never Build: Read & execute, which would let it start any pipeline. The token step and Settings name them. The app cannot see whether a
 token has them and never says so; it learns it when a write is refused, and forgets it again.
 
 **What it rests on.** Documented (REST 7.1 and 7.2, read 2026-12-24): `vso.work_write` for a comment on a work item, an image for it, its state and its fields, `vso.threads_full` for a new
-thread, `vso.code_write` for a vote, auto-complete, a description and an image on a pull request. For an approval two scopes are named, and not whether one is enough ([quirks.md](quirks.md)). **Never tried on a real Azure DevOps**, nor with a token that has only these. That includes what Azure DevOps answers when the test of `/rev` fails ([quirks.md](quirks.md)).
+thread and a like, `vso.code_write` for a vote, auto-complete, a description and an image on a pull request. For an approval two scopes are named, and not whether one is enough ([quirks.md](quirks.md)). **Never tried on a real Azure DevOps**, nor with a token that has only these. That includes what Azure DevOps answers when the test of `/rev` fails ([quirks.md](quirks.md)).

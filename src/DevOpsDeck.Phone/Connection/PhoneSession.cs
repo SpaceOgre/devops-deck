@@ -87,6 +87,7 @@ public sealed class PhoneSession : IDisposable
         Publishing = new PullRequestPublish(
             _send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id, IsPullRequest: true, IsPublish: true), _connection, time, Lists.OutdatePullRequests, turn);
         PullRequestWrites = [Votes, AutoComplete, Publishing];
+        Likes = new CommentLikes(_send, _connection);
         OwnComments = new OwnComments(_connection, texts, KeptFor, () => _send.MayChangePullRequests());
         Answers = new ApprovalAnswers(
             _send, unsure, texts, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, id),
@@ -107,10 +108,10 @@ public sealed class PhoneSession : IDisposable
     /// Something is being written, asked about, or can still be undone: the session is not opened anew under it, as its button
     /// would go dead.
     /// </summary>
-    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
+    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || Likes.OnItsWay is not null || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
 
     /// <summary>The write that is on its way, or null: the person does not go to another project under it.</summary>
-    internal OnItsWay? OnItsWay => _comments.Values.Select(c => c.OnItsWay).FirstOrDefault(o => o is not null) ?? States.OnItsWay ?? Answers.OnItsWay
+    internal OnItsWay? OnItsWay => _comments.Values.Select(c => c.OnItsWay).FirstOrDefault(o => o is not null) ?? States.OnItsWay ?? Answers.OnItsWay ?? Likes.OnItsWay
         ?? PullRequestWrites.Select(w => w.OnItsWay).FirstOrDefault(o => o is not null);
 
     // What a write can change of the lists.
@@ -183,6 +184,9 @@ public sealed class PhoneSession : IDisposable
 
     /// <summary>Publishing a draft of mine.</summary>
     public PullRequestPublish Publishing { get; }
+
+    /// <summary>Liking comments of pull requests.</summary>
+    public CommentLikes Likes { get; }
 
     /// <summary>All of them, one at a time.</summary>
     internal IReadOnlyList<IPullRequestWrite> PullRequestWrites { get; }

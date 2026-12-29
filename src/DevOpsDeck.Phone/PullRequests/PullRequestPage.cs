@@ -3,6 +3,7 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Settings;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.Phone.Lists;
 using DevOpsDeck.Phone.WorkItems;
 
@@ -24,6 +25,7 @@ public sealed class PullRequestPage
     private readonly LinkedWorkItems _linked;
     private readonly TimeProvider _time;
     private readonly List<KeptFile> _files = [];
+    private readonly Dictionary<int, PullRequestThread> _cards = [];
     private (IReadOnlyList<LinkedWorkItem> Items, IReadOnlyList<MentionedPullRequest> PullRequests) _mentioned = ([], []);
     private Task? _reading;
 
@@ -103,6 +105,24 @@ public sealed class PullRequestPage
 
     public bool ShowsAll(bool? all) => all ?? OpenThreads == 0;
 
+    /// <summary>
+    /// The thread to draw a card from: the one given before while it says the same but for its likes, so that the card stays
+    /// (an opened part of it, a selected text, the place of a screen reader). The thumbs take the likes from <see cref="Threads"/>.
+    /// </summary>
+    public PullRequestThread CardOf(PullRequestThread thread)
+    {
+        ArgumentNullException.ThrowIfNull(thread);
+        return _cards.TryGetValue(thread.Id, out var card) && SaysTheSame(card, thread) ? card : _cards[thread.Id] = thread;
+    }
+
+    // All that a card and its place in a file come from. Not the likes, and not when it last changed, which a card does not say.
+    private static bool SaysTheSame(PullRequestThread a, PullRequestThread b) =>
+        Bare(a) == Bare(b) && a.Comments.Select(Bare).SequenceEqual(b.Comments.Select(Bare));
+
+    private static PullRequestThread Bare(PullRequestThread thread) => thread with { Comments = [], Identities = [], LastUpdated = null };
+
+    private static ThreadComment Bare(ThreadComment comment) => comment with { Likes = [] };
+
     /// <summary>The changed file at <paramref name="path"/>, or null.</summary>
     public ChangedFile? File(string? path) =>
         Files.Value?.Shown.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.Ordinal))
@@ -145,6 +165,40 @@ public sealed class PullRequestPage
         {
             ShowMentions(_mentioned.Items, _mentioned.PullRequests);
         }
+    }
+
+    /// <summary>
+    /// Reads the comments alone, in one request, after a write to one of them. A failure leaves what is there: the pull request is
+    /// read again when it is next due or pulled down.
+    /// </summary>
+    internal async Task ReadThreadsAsync()
+    {
+        if (_isClosed || Details.Value is not { Snapshot: var pr })
+        {
+            return;
+        }
+
+        var read = ReadMarks.Take();
+        IReadOnlyList<PullRequestThread> threads;
+        try
+        {
+            threads = PullRequestRules.Threads(await _connection.Git.ListThreadsAsync(_connection.Project, pr.RepositoryId, Id));
+        }
+#pragma warning disable CA1031 // Whatever it was, what is shown stays and the next read says why.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return;
+        }
+
+        if (_isClosed)
+        {
+            return;
+        }
+
+        // A read of all of it that was begun later has newer comments than these.
+        Details.Change(d => d.Read > read ? d : d with { Threads = threads, Read = read });
+        ShowMentions(_mentioned.Items, _mentioned.PullRequests);
     }
 
     /// <summary>The comments are being read, or will be when what is read before them is there.</summary>
