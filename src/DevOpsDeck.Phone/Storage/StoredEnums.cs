@@ -65,3 +65,5 @@ internal abstract class StoredSetting<T>(T unset) : JsonConverter<T>
 internal sealed class StoredTheme() : StoredSetting<ThemeChoice>(ThemeChoice.AsThePhone);
 
 internal sealed class StoredPartState() : StoredSetting<PartState>(PartState.Unknown);
+
+internal sealed class StoredPipelinesTab() : StoredSetting<Team.PipelinesTab>(Team.PipelinesTab.Runs);

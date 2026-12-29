@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Team;
 
 namespace DevOpsDeck.Phone.Storage;
 
@@ -27,6 +28,15 @@ public sealed record PhoneProject(PhoneConnection Connection)
 
     /// <summary>The two letters it is known by (<see cref="ProjectLetters"/>), which stay when another project comes.</summary>
     public string Letters { get; init; } = string.Empty;
+
+    /// <summary>The tab the Pipelines place was last on; it opens there, when the team profile still gives that tab.</summary>
+    public PipelinesTab PipelinesTab { get; init; }
+
+    /// <summary>The line in Pipelines that deployments and releases need a team profile was closed by its cross.</summary>
+    public bool ProfileLineHidden { get; init; }
+
+    /// <summary>Whether the calendar over the releases is folded away; null until the person chose.</summary>
+    public bool? CalendarFolded { get; init; }
 }
 
 /// <summary>A write that was still on its way when the person went to another project: to be said once, also after a restart.</summary>
@@ -173,6 +183,7 @@ public sealed class SettingsFile(string file)
     [
         typeof(StoredTheme),
         typeof(StoredPartState),
+        typeof(StoredPipelinesTab),
     ])]
 [JsonSerializable(typeof(PhoneSettings))]
 [JsonSerializable(typeof(PhoneProject))]

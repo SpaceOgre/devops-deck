@@ -169,6 +169,9 @@ public sealed class PhoneSession : IDisposable
     /// <summary>What a team profile adds; null while none is used.</summary>
     public TeamPages? Team { get; private set; }
 
+    /// <summary>A team profile is used, whether or not it gives the Pipelines place more tabs.</summary>
+    public bool HasProfile => _profile is not null;
+
     /// <summary>Changing the state of a work item.</summary>
     public StateChanges States { get; }
 

@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
@@ -102,6 +103,15 @@ public sealed class ReleasesPage
 
     /// <summary>The sprints that matter now, with those that were opened. Null until everything they need was read, or could not be.</summary>
     public IReadOnlyList<ReleaseGroup>? Groups { get; private set; }
+
+    /// <summary>The words over the calendar, from the sprints shown by themselves; null without any.</summary>
+    public ReleaseHead? Head { get; private set; }
+
+    /// <summary>The desktop's calendar of the same sprints; null without any. It reads nothing of its own.</summary>
+    public ReleaseCalendar? Calendar { get; private set; }
+
+    /// <summary>The environments of the calendar's rows, in its order: also while where they are is not known.</summary>
+    public IReadOnlyList<EnvironmentName> CalendarEnvironments => [.. _environments.Select(e => EnvironmentName.Of(Connection.Profile, e))];
 
     /// <summary>The columns: every environment that a version can be deployed to, in the profile's order; none while the deployments are not known.</summary>
     public IReadOnlyList<EnvironmentName> Environments => AreDeploymentsKnown ? [.. _environments.Select(e => EnvironmentName.Of(Connection.Profile, e))] : [];
@@ -307,7 +317,7 @@ public sealed class ReleasesPage
             // A read that takes the place of one that failed leaves the versions in sight.
             if (Versions.Value is null)
             {
-                (Groups, _sections, NotKnown) = (null, [], null);
+                (Groups, _sections, NotKnown, Head, Calendar) = (null, [], null, null, null);
             }
 
             Changed?.Invoke();
@@ -335,6 +345,15 @@ public sealed class ReleasesPage
             dates, SprintPhaseRules.Relevant(data.Sprints, today, rhythm), versions, tags, production, today, rhythm.ReleasingDays ?? 0, _opened);
         _sections = ReleaseGroups.Build(shown.Sprints, versions, tags, environments, Deployed, versioning, isKnown, production, local.ToUniversalTime());
         Groups = [.. _sections.Select(s => GroupOf(s, profile, versioning))];
+
+        // The head is drawn from the sprints the page shows by itself, whatever was opened.
+        var own = _opened.Count == 0 ? _sections : ReleaseGroups.Build(
+            ReleaseSprints.Shown(dates, SprintPhaseRules.Relevant(data.Sprints, today, rhythm), versions, tags, production, today, rhythm.ReleasingDays ?? 0).Sprints,
+            versions, tags, environments, Deployed, versioning, isKnown, production, local.ToUniversalTime());
+        var counted = ReleaseAttempts.Counted(profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        List<TargetDeployments> targets = [.. (isKnown ? Deployments!.Targets : []).Where(t => counted.Contains(t.Target.Key))];
+        Head = ReleaseHead.Of(own, versioning, today, profile.IsProduction, profile.EnvironmentList.Any(e => e.Production));
+        Calendar = ReleaseCalendar.Of(own, _environments, targets, versioning, local.ToUniversalTime(), _time.LocalTimeZone);
         Changed?.Invoke();
     }
 
