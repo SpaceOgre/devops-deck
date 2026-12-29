@@ -45,7 +45,7 @@ public class DeploymentActionsTests
             .IsEqualTo("The profile has no deployments.redeploy section, so the app does not know what to queue.");
         await Assert.That(RedeployTarget.Check(Target("orders-api docs/Test"), profile).Reason)
             .IsEqualTo("The profile's redeploy pipeline (53) is not one of orders-api docs · Test's pipelines (51), so Redeploy does not deploy it.");
-        var empty = Target("orders-api/Demo") with { History = [], Current = null };
+        var empty = Target("orders-api/Demo") with { History = [], Now = new NoSuccessRead() };
         await Assert.That(RedeployTarget.Check(empty, profile).Reason)
             .IsEqualTo("No deployment to orders-api · Demo in the runs read succeeded, so there is none to deploy again.");
 
@@ -350,7 +350,7 @@ public class DeploymentActionsTests
 
         // On production, a branch source that is not the newest needs the name typed.
         var test2 = page.Targets.Lists!.Target("orders-api/Test")!;
-        var prod = page.Targets.Lists!.Target("orders-api/Prod")! with { History = test2.History, Current = test2.Current };
+        var prod = page.Targets.Lists!.Target("orders-api/Prod")! with { History = test2.History, Now = test2.Now };
         var onProd = new RedeployForm(fixtures.Connection, prod, _ => null, () => null);
         await Assert.That(onProd.RequiredName).IsNull();
         await Assert.That(onProd.Fill("source:9123")).IsTrue();

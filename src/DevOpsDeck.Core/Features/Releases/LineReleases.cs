@@ -41,7 +41,7 @@ public static class LineReleases
         ArgumentNullException.ThrowIfNull(environment);
         ArgumentNullException.ThrowIfNull(attempts);
         var here = attempts.Where(a => string.Equals(a.Environment, environment, StringComparison.OrdinalIgnoreCase)).ToList();
-        var mine = here.Where(a => a.Version == version).OrderBy(a => a.Time).ToList();
+        var mine = here.Where(a => a.Version == version).OrderBy(a => a.Time).ThenBy(a => a.Attempt).ToList();
         if (mine.Count == 0)
         {
             if (coverage is not null && !coverage.Covers(environment, tagged))
@@ -208,7 +208,11 @@ public enum DeployAttemptState
 /// <param name="Version">The version it deployed (a redeploy's is its source run's).</param>
 /// <param name="State">What the stage did.</param>
 /// <param name="Time">When: the stage's finish, else its start, else the run's queue time.</param>
-public sealed record EnvironmentAttempt(string Environment, VersionNumber Version, DeployAttemptState State, DateTimeOffset Time);
+public sealed record EnvironmentAttempt(string Environment, VersionNumber Version, DeployAttemptState State, DateTimeOffset Time)
+{
+    /// <summary>Which attempt of its run's stage it is: the later one of two at the same time.</summary>
+    public int Attempt { get; init; } = 1;
+}
 
 /// <summary>A version's state on one environment.</summary>
 public enum ReleaseCellState

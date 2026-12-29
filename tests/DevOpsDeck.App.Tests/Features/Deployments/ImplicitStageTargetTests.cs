@@ -15,7 +15,7 @@ public class ImplicitStageTargetTests
 {
     private static TargetDeployments Target(string stage, RollbackPolicy rollback) => new(
         new DeployTarget("docs-site", "Test", [61], stage, RunTag: "Test"),
-        null, [], null, [], null, [], [], ["docs-api/Test"], rollback, 10, []);
+        null, [], new NoSuccessRead(), [], null, [], [], ["docs-api/Test"], rollback, 10, []);
 
     [Test]
     public async Task A_target_of_a_pipeline_without_stages_says_the_pipelines_jobs()

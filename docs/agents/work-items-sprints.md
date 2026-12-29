@@ -931,8 +931,8 @@ work item is on, in two parts with different costs.
 - **States and notes** (`EnvironmentChangeRow.StateText` and `VersionText`, `LoadWorkItemEnvironments.Notes`): "merged
   into release/2.7", "port to main", "not in main yet · merged into …", "open into release/2.7: not merged yet", "open into feature/x: not counted", "completed, but Azure DevOps sent no merge commit: not
   checked", "in another project: not read", "not in the versioned repository: what is deployed is not built from it",
-  "could not be read: …"; notes for links that are not a pull request or commit, "What runs on Demo is not known: no
-  deployment in the runs read succeeded." (its cells and the overall line say not known, never "not on Demo"), a deployment whose commit is unknown, checks that failed ("its cell says not known; the next selection
+  "could not be read: …"; notes for links that are not a pull request or commit, "What runs on Demo is not known: the
+  runs read do not say." or "… since v2.7.1 was run again." (also its cells, never "not on Demo"), a deployment whose commit is unknown, checks that failed ("its cell says not known; the next selection
   asks again") and the cap ("Stopped after 30 checks, the most one selection makes: the cells not checked say not
   known.", `CommitAncestry.MaxChecksPerSelection`: cells, what is on its way, versions and since when share it, in that
   order, each pass over every change before the next).

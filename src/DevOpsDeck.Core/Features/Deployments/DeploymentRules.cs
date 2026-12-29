@@ -94,6 +94,7 @@ public static class DeploymentRules
                         checks.Any(c => TimelineIndex.IsApprovalCheck(c) && !approvals.ContainsKey(c.Id)))
                     {
                         OtherApprovals = waiting.Count > 1 ? waiting[1..] : null,
+                        Before = RerunRules.BeforeOf(stage),
                     };
                 }),
         ];
@@ -256,7 +257,18 @@ public static class DeploymentRules
     /// the run it deployed again (from <paramref name="list"/>'s runs or its sources); an unknown source labels it
     /// "redeploy of 9071". Runs whose timeline was not read give no deployment.
     /// </summary>
-    public static IReadOnlyList<Deployment> Deployments(DeployTarget target, DeploymentList list, ConnectionProfile profile)
+    public static IReadOnlyList<Deployment> Deployments(DeployTarget target, DeploymentList list, ConnectionProfile profile) =>
+        [.. WithReruns(target, list, profile).Where(IsDeployment)];
+
+    private static bool IsStageOf(DeployStageSnapshot stage, DeployTarget target) =>
+        string.Equals(stage.Identifier, target.Stage, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsDeployment(Deployment read) => read.State != DeployStageState.NotRun && !read.IsUnread;
+
+    // The deployments, and what else bears on what runs there (TargetDeployments.Unsure): the stages asked to run again that
+    // have not run (skipped, or cancelled before they started), whose earlier attempts still count, and the
+    // stage of a run that changed, or had not finished, and could not be read since: it may have deployed meanwhile.
+    private static List<Deployment> WithReruns(DeployTarget target, DeploymentList list, ConnectionProfile profile)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(list);
@@ -264,26 +276,33 @@ public static class DeploymentRules
         var deployments = new List<Deployment>();
         foreach (var run in list.Runs)
         {
-            if (run.Stages is not { } stages || !Counts(target, run, profile.Deployments))
+            if ((run.Stages ?? run.StagesBefore) is not { } stages || !Counts(target, run, profile.Deployments))
             {
                 continue;
             }
 
-            var stage = stages.FirstOrDefault(s => string.Equals(s.Identifier, target.Stage, StringComparison.OrdinalIgnoreCase));
-            if (stage is null || stage.State == DeployStageState.NotRun
-                || (stage is { State: DeployStageState.Canceled, StartedAt: null } && IsPullRequestRun(run)))
+            var stage = stages.FirstOrDefault(s => IsStageOf(s, target));
+            if (stage is null)
+            {
+                continue;
+            }
+
+            var didNothing = stage.State == DeployStageState.NotRun
+                || (stage is { State: DeployStageState.Canceled, StartedAt: null } && IsPullRequestRun(run));
+            var isUnread = run.Stages is null || stage.IsUnread;
+            if (stage.Attempt <= 1 && didNothing && !isUnread)
             {
                 continue;
             }
 
             var source = WhatItDeploys(run, list, profile);
             var queued = run.QueuedAt ?? DateTimeOffset.MinValue;
-            deployments.Add(new Deployment(
+            var deployment = new Deployment(
                 run.Id,
                 run.Name,
                 run.DefinitionId,
                 run.PipelineName,
-                stage.State,
+                didNothing ? DeployStageState.NotRun : stage.State,
                 stage.FinishedAt ?? stage.StartedAt ?? queued,
                 queued,
                 source.Label,
@@ -304,6 +323,11 @@ public static class DeploymentRules
                 OtherApprovals = stage.OtherApprovals,
                 IsOutsideTheLists = run.IsOutsideTheLists,
                 IsRunDeleted = run.IsDeleted,
+                IsUnread = isUnread,
+
+                // One without times of its own had been asked for when its finished run last changed.
+                BeganBy = stage.StartedAt ?? stage.FinishedAt ?? (run.IsCompleted || isUnread ? run.LastChangedAt : null),
+                ChangedAt = run.LastChangedAt,
                 MayGoTo = stage.State == DeployStageState.Queued && run.MayGoTo?.Contains(target.Environment, StringComparer.OrdinalIgnoreCase) == true
                     ? target.Environment
                     : null,
@@ -312,7 +336,8 @@ public static class DeploymentRules
                 BuiltAt = source.BuiltAt,
                 RunStages = stages.Count,
                 RunStagesDone = stages.Count(s => s.State is not (DeployStageState.Queued or DeployStageState.Waiting or DeployStageState.Running)),
-            });
+            };
+            deployments.Add(deployment.IsRerun ? RerunRules.WithEarlierOf(stage, deployment) : deployment);
         }
 
         return [.. deployments.OrderByDescending(d => d.Time).ThenByDescending(d => d.RunId)];
@@ -376,7 +401,8 @@ public static class DeploymentRules
 
     /// <summary>
     /// The state of one target: current is the newest successful deployment by time (a rollback, being a
-    /// rerun that finishes last, counts), but not known while runs were missed since (<see cref="DeploymentList.Missed"/>); incoming are the in-flight deployments no successful one is newer than
+    /// rerun that finishes last, counts), but not known while runs were missed since (<see cref="DeploymentList.Missed"/>) or
+    /// since a stage was run again, or while its run cannot be read (<see cref="RerunRules"/>); incoming are the in-flight deployments no successful one is newer than
     /// (<see cref="IsNewer"/>), newest queued first, those that only may go there (<see cref="Deployment.MayGoTo"/>) after
     /// the rest, so that none of them stands before what is sure; failed is the newest finished deployment when it failed or was
     /// cancelled; the history is the successful deployments, newest first, one per run; superseded are the in-flight
@@ -388,10 +414,17 @@ public static class DeploymentRules
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(profile);
-        var all = Deployments(target, list, profile);
-        var successes = all.Where(d => d.State == DeployStageState.Succeeded).ToList();
-        var newest = successes.FirstOrDefault();
-        var isMissed = list.Missed?.Contains(target.Key) == true;
+        var withReruns = WithReruns(target, list, profile);
+        List<Deployment> all = [.. withReruns.Where(IsDeployment)];
+
+        // A rerun that has not succeeded leaves its earlier attempts' successes, those that are known, where they were.
+        List<Deployment> successes =
+        [
+            .. withReruns
+                .SelectMany(d => d.State == DeployStageState.Succeeded ? [d] : d.EarlierSuccesses)
+                .OrderByDescending(d => d.Time)
+                .ThenByDescending(d => d.RunId),
+        ];
         var inFlight = all.Where(d => d.IsInFlight).OrderByDescending(d => d.QueuedAt).ThenByDescending(d => d.RunId).ToList();
         var superseded = new List<SupersededDeployment>();
         var incoming = new List<Deployment>();
@@ -427,14 +460,14 @@ public static class DeploymentRules
         var lastFinished = all.FirstOrDefault(d => !d.IsInFlight);
         var failed = lastFinished is { State: DeployStageState.Failed or DeployStageState.Canceled } ? lastFinished : null;
         var unknown = list.Runs
-            .Where(r => r.Stages is null && r.TimelineError is not null && Counts(target, r, profile.Deployments))
+            .Where(r => r.TimelineError is not null && (r.Stages is null || r.Stages.Any(s => s.IsUnread && IsStageOf(s, target))) && Counts(target, r, profile.Deployments))
             .Select(r => new UnknownRun(r.Id, r.TimelineError!, r.IsCompleted))
             .ToList();
         return new TargetDeployments(
             target,
             profile.Environment(target.Environment),
             all,
-            isMissed ? null : newest,
+            RerunRules.NowOf(withReruns, successes, list.Missed?.Contains(target.Key) == true),
             [.. incoming.OrderBy(d => d.MayGoTo is not null)],
             failed,
             [.. successes.DistinctBy(d => d.RunId)],
@@ -444,7 +477,7 @@ public static class DeploymentRules
             RunsOf(target),
             unknown)
         {
-            LastKnown = isMissed ? newest : null,
+            Unsure = [.. withReruns.Where(d => !IsDeployment(d))],
             ReachedSince = list.ReachedSince?.TryGetValue(target.Key, out var reached) == true ? reached : null,
         };
     }
@@ -673,6 +706,9 @@ public static class DeploymentRules
 
         return by.State switch
         {
+            // Deployed, but whether it still runs there is not known.
+            DeployStageState.Succeeded when target.Current is null =>
+                $"{by.Label} was deployed to {where} {PipelineRunRules.At(by.Time)} (run {run}). What runs there now is {DeploymentPresenter.NotKnownText(target)}. Approving deploys {older} over it.",
             DeployStageState.Succeeded =>
                 $"{where} runs {by.Label} (deployed {PipelineRunRules.At(by.Time)}, run {run}). Approving deploys {older} over it.",
             DeployStageState.Waiting when !superseded.IsByVersion =>

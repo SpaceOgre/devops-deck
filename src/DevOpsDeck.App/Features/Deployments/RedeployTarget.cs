@@ -62,7 +62,7 @@ public sealed class RedeployForm : QueuedRunForm
                 s,
                 Number(s.RunId)))
             .ToList();
-        Source = new FormChoiceGroup("source", "Source run", options, options.FirstOrDefault(o => ((RedeploySource)o.Value).RunId == running) ?? options.FirstOrDefault(), Changed);
+        Source = new FormChoiceGroup("source", "Source run", options, running is null ? null : options.FirstOrDefault(o => ((RedeploySource)o.Value).RunId == running) ?? options.FirstOrDefault(), Changed);
         Groups = [Source];
         Parts = [.. (_redeploy.Parts ?? []).Select(p => new FormPart(p, p.Default ?? true, Changed))];
         Changed();
@@ -104,7 +104,9 @@ public sealed class RedeployForm : QueuedRunForm
         {
             if (Chosen is not { } source)
             {
-                return "Pick the run to deploy again.";
+                return MayBeOlder
+                    ? $"Pick the run to deploy again: none is chosen for you, as what {Target.Target.Environment} runs now is {DeploymentPresenter.NotKnownText(Target)}."
+                    : "Pick the run to deploy again.";
             }
 
             if (Parts.Count > 0 && !Parts.Any(p => p.IsOn))
@@ -121,14 +123,14 @@ public sealed class RedeployForm : QueuedRunForm
 
     private bool IsOlderSource => DeploymentActionRules.IsOlderSource(Chosen, Target);
 
-    // Production, and what it runs now is not known: any source may be older.
-    private bool MayBeOlder => IsProduction && Target.Current is null;
+    // What it runs now is not known: any source may be older, and none is chosen at first.
+    private bool MayBeOlder => Target.Current is null;
 
     /// <inheritdoc />
     public override bool IsDestructive => IsOlderSource || MayBeOlder;
 
     /// <inheritdoc />
-    public override string? RequiredName => MayBeOlder || (IsProduction && IsOlderSource) ? Target.Target.Environment : null;
+    public override string? RequiredName => IsProduction && (MayBeOlder || IsOlderSource) ? Target.Target.Environment : null;
 
     /// <inheritdoc />
     public override string? Warning
@@ -139,12 +141,12 @@ public sealed class RedeployForm : QueuedRunForm
             if (IsOlderSource)
             {
                 var newest = DeploymentActionRules.Sources(Target)[0];
-                lines.Add($"{Chosen!.Deployment.Label} (run {Number(Chosen.RunId)}) is not the newest run deployed to {Target.Target.Environment}: {newest.Deployment.Label} (run {Number(newest.RunId)}) is. The parts you tick go back to run {Number(Chosen.RunId)}'s.");
+                lines.Add($"{Chosen!.Deployment.Label} (run {Number(Chosen.RunId)}) is not the newest run {(MayBeOlder ? "known to have deployed" : "deployed")} to {Target.Target.Environment}: {newest.Deployment.Label} (run {Number(newest.RunId)}) is. The parts you tick go back to run {Number(Chosen.RunId)}'s.");
             }
 
-            if (MayBeOlder)
+            if (MayBeOlder && Chosen is not null)
             {
-                lines.Add($"What {Target.Target.Environment} runs now is not known: {Chosen?.Deployment.Label ?? "this"} may be older.");
+                lines.Add($"What {Target.Target.Environment} runs now is {DeploymentPresenter.NotKnownText(Target)}: {Chosen.Deployment.Label} may be older.");
             }
 
             lines.AddRange(QueuedAsWell);

@@ -5,6 +5,7 @@ using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Profiles;
+using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -372,7 +373,7 @@ public class WorkItemEnvironmentRulesTests
         new(id, 51, "orders-api Deploy", "x", RunState.Completed, "refs/tags/v2.7.1", commit, null, null, null, [], new Dictionary<string, string>(), "Alex Example");
 
     private static TargetDeployments Target(DeployTarget target, Deployment? current) =>
-        new(target, null, current is null ? [] : [current], current, [], null, current is null ? [] : [current], [], [], RollbackPolicy.Allowed, 10, []);
+        new(target, null, current is null ? [] : [current], RunsNowOf.Known(current), [], null, current is null ? [] : [current], [], [], RollbackPolicy.Allowed, 10, []);
 
     private static IReadOnlyList<DeployedField> Deployed(params (string Environment, string Value)[] values) =>
         [.. values.Select(v => new DeployedField(v.Environment, _fields.Single(f => f.Environment == v.Environment).Field, v.Value, _profile.Environment(v.Environment)?.Colour))];

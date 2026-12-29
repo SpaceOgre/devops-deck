@@ -51,7 +51,7 @@ public static class ReleaseAttention
 
     /// <summary>The runs of it that wait for an approval.</summary>
     public static IReadOnlyList<RunLine> Waiting(IReadOnlyList<EnvironmentLine> environments) =>
-        [.. environments.SelectMany(e => e.Runs).Where(r => r is { IsLater: false, State: ReleaseCellState.Waiting })];
+        [.. environments.SelectMany(e => e.Runs).Where(r => r.State == ReleaseCellState.Waiting)];
 
     // "Waits for your approval on Test, for others on Demo". A place whose approval is not known to be anyone's is only waited for.
     private static string WaitText(IReadOnlyList<RunLine> waiting, Func<RunLine, ApprovalWaitsFor>? whose)

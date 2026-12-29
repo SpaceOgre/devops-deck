@@ -161,6 +161,30 @@ public sealed class TeamPagesTests
         IEnumerable<string> CardsOf(IEnumerable<TargetDeployments> targets) => targets.Select(t => DeploymentCard.Of(t, _watched.Time.GetUtcNow(), page.WhoseIs).Spoken);
     }
 
+    /// <summary>The version before one whose stage was run again is not said to run there.</summary>
+    [Test]
+    public async Task What_runs_where_a_stage_was_run_again_is_not_known()
+    {
+        using var phone = new InventedPhone(fixtures: "run-again");
+        var team = Use(phone);
+        await team.Deployments!.OpenAsync();
+        await Assert.That(phone.Unanswered).IsEmpty();
+
+        var card = DeploymentCard.Of(team.Deployments.Targets.Single(t => t.Key == "orders-api/Prod"), phone.Time.GetUtcNow(), team.Deployments.WhoseIs);
+        await Assert.That((card.Version, card.Since)).IsEqualTo(("not known", "since v2.7.1 was run again"));
+
+        // Demo's was run again too, and is known to have it: the card and the version's cell and page say the same.
+        var demo = DeploymentCard.Of(team.Deployments.Targets.Single(t => t.Key == "orders-api/Demo"), phone.Time.GetUtcNow(), team.Deployments.WhoseIs);
+        await Assert.That((demo.Version, demo.Lines.Any(l => l is { Label: "v2.7.0", Text: "failed" }))).IsEqualTo(("v2.7.0", true));
+        await team.Releases!.OpenAsync();
+        var cell = team.Releases.Groups!.SelectMany(g => g.Rows.Concat(g.Hotfixes)).Single(r => r.Name == "v2.7.0").Cells.Single(c => c.Environment.Name == "Demo");
+        await Assert.That((cell.Status, cell.Sentence)).IsEqualTo((StatusKind.Succeeded, "deployed, runs now; later attempt: failed"));
+
+        // Asked for once, and not again.
+        await team.Deployments.RefreshAsync();
+        await Assert.That(phone.Requests.Count(r => r.Contains("/9119/timeline/", StringComparison.Ordinal))).IsEqualTo(1);
+    }
+
     /// <summary>What the four runs of that set are, one by one.</summary>
     [Test]
     public async Task A_run_goes_only_where_it_is_known_to_go()

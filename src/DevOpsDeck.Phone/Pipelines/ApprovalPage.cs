@@ -273,7 +273,7 @@ public sealed class ApprovalPage
         [
             .. from shown in _targets
                let target = now?.FirstOrDefault(t => t.Target.App == shown.App && t.Target.Environment == shown.Environment)
-               select target is null ? shown with { Now = null, LastKnown = null } : ApprovalTargetRules.WithNow(shown, target),
+               select target is null ? new ApprovalTarget(shown.App, shown.Environment) { Comes = shown.Comes, Change = shown.Change, PartsNote = shown.PartsNote, HasContents = shown.HasContents, NotAllowed = shown.NotAllowed } : ApprovalTargetRules.WithNow(shown, target),
         ];
     }
 

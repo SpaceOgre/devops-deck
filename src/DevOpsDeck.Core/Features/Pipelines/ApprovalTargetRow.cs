@@ -36,7 +36,7 @@ public sealed record ApprovalTargetRow(string? Name, string Now, string NowNote,
             target.Now?.Label ?? "Not known",
             target.Now is { } now
                 ? now.Since is { } since ? $"runs now, since {since.ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture)}" : "runs now"
-                : target.LastKnown is { } last ? $"what runs now; {last.Label} when last known" : "what runs now",
+                : $"{target.NotKnownSince ?? "what runs now"}{(target.LastKnown is { } last ? $"; {last.Label} when last known" : string.Empty)}",
             comes,
             target.PartsNote is { } parts ? $"{note} · {parts}" : note,
             target.Change switch

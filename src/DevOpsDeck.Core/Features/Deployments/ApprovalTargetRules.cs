@@ -63,7 +63,7 @@ public static class ApprovalTargetRules
     {
         ArgumentNullException.ThrowIfNull(shown);
         ArgumentNullException.ThrowIfNull(target);
-        return shown with { Now = Version(target.Current), LastKnown = Version(target.LastKnown) };
+        return shown with { Now = Version(target.Current), LastKnown = Version(target.LastKnown), NotKnownSince = DeploymentPresenter.NotKnownSince(target) };
     }
 
     /// <summary>
@@ -100,6 +100,7 @@ public static class ApprovalTargetRules
     {
         Now = Version(target.Current),
         LastKnown = Version(target.LastKnown),
+        NotKnownSince = DeploymentPresenter.NotKnownSince(target),
         NotAllowed = list?.Runs.FirstOrDefault(r => r.Id == waiting.RunId) is { } run ? DeployGuards.NotAllowed(run, target.Target, list, profile) : null,
         Comes = new ApprovalVersion(waiting.Label, waiting.Version is not null),
         Change = DeployGuards.ChangeOf(waiting, target),

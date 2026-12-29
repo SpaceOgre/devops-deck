@@ -251,6 +251,9 @@ public class ApprovalPaneTopTests
         await Assert.That(Row(target with { Now = null, LastKnown = target.Now, Change = ApprovalChange.Unknown }))
             .IsEqualTo(new ApprovalTargetRow(null, "Not known", "what runs now; v2.7.1 when last known", "v2.6.4", "comes · API only", "It could not be compared with what runs now: it may be older.", true));
 
+        await Assert.That(Row(target with { Now = null, LastKnown = target.Now, NotKnownSince = "since v2.7.2 was run again", Change = ApprovalChange.Unknown }).NowNote)
+            .IsEqualTo("since v2.7.2 was run again; v2.7.1 when last known");
+
         // Only a newer one is read for what is new, and none of it is shown before the approval is read in full.
         await Assert.That(ApprovalNews.PairsOf(approval)).IsEmpty();
         await Assert.That(ApprovalNews.PairsOf(approval with { Targets = [target with { Change = ApprovalChange.Newer, HasContents = false }] })).IsEmpty();
