@@ -385,8 +385,9 @@ need no button (pull down).
   that place too. Android is told a theme chosen in Settings (`SetApplicationNightMode`), so its picture has it as well.
 - `ScreenView.Part` draws a part again only when what it is drawn from is another object or value. Without it every answer
   would load pictures again and fold an opened description.
-- `RowsPanel` draws a file: Avalonia's own list guesses the height of rows that are not built, and with comments between
-  lines the screen jumped while scrolling. A line has a fixed height here, and comments and gaps are always built.
+- `RowsPanel` draws files and long lists, only near the screen, so `ScrollHandle` stands for all of it: Avalonia's own
+  list guesses heights and jumps. A file's comments and gaps are always built. A turn keeps the top row; a list left
+  out of the page is shown empty, or it goes on drawing; a key that comes twice is two rows.
 - **A part of a text is selected** by holding a word: titles (`Ui.Title`), descriptions, comments and wiki pages, each made with
   `TextSelection.In` ([Selecting on the phone](markdown.md#selecting-on-the-phone)).
 - A finger that moves scrolls, it does not select (`TextSelectionStarter`). Sideways in files, tables and code
@@ -414,7 +415,7 @@ need no button (pull down).
   desktop leaves empty. What is not known stays as it was written.
 - On a page a linked item is a row (`ItemRows`), and a work item's row names its type there (`Epic 4080`), which the lists leave
   to its icon. A work item's parent is the first of its Overview.
-- `SprintsView` draws 60 rows and more as they are scrolled to.
+- `SprintsView` draws its rows as they come near (`RowsPanel`).
 
 ## Not tried
 

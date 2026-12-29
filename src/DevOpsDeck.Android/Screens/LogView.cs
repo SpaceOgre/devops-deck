@@ -31,7 +31,7 @@ internal sealed class LogView : ScreenView
         _bar = new CodeBar(shell, _lines, _page.Find, "Find in log");
         _header.Children.AddRange([_bar.Top, _above]);
         Children.Add(_header);
-        Children.Add(new Panel { Children = { Pulled(_lines, _page.RefreshAsync), _state } }.At(row: 1));
+        Children.Add(new Panel { Children = { _lines.Handled(Pulled(_lines, _page.RefreshAsync)), _state } }.At(row: 1));
         Children.Add(_bar.Bottom.At(row: 2));
         _page.Changed += Draw;
         Draw();

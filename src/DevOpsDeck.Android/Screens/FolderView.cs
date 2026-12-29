@@ -15,8 +15,8 @@ namespace DevOpsDeck.PhoneUi.Screens;
 /// <summary>A folder of a repository on a branch: folders, files, and its README under them.</summary>
 internal sealed class FolderView : ScreenView
 {
-    // Rows are drawn as far as they are scrolled to: a folder can have thousands.
-    private const int Drawn = 60;
+    // About a row's height: a folder can have thousands, and only those near the screen are drawn.
+    private const double RowHeight = 48;
 
     private readonly Shell _shell;
     private readonly PhoneSession _session;
@@ -24,7 +24,7 @@ internal sealed class FolderView : ScreenView
     private readonly FolderPage _page;
     private readonly StackPanel _header = new();
     private readonly StackPanel _body;
-    private int _drawn = Drawn;
+    private readonly RowsPanel<LazyPart> _entries;
 
     internal FolderView(Shell shell, PhoneSession session, CodeFolderScreen screen)
     {
@@ -34,15 +34,7 @@ internal sealed class FolderView : ScreenView
         _page = session.Folder(screen);
         Children.Add(_header);
         (var whole, _body) = Scrolled(_page.RefreshAsync);
-        var scroll = (ScrollViewer)_body.Parent!;
-        scroll.ScrollChanged += (_, _) =>
-        {
-            if (_drawn < _page.Content.Value?.Entries.Count && scroll.Offset.Y + (2 * scroll.Viewport.Height) > scroll.Extent.Height)
-            {
-                _drawn += Drawn;
-                Draw();
-            }
-        };
+        _entries = LazyRows((ScrollViewer)_body.Parent!, RowHeight);
         Children.Add(whole.At(row: 1));
         _page.Changed += Draw;
         Draw();
@@ -70,6 +62,7 @@ internal sealed class FolderView : ScreenView
 
         var content = _page.Content;
         List<Control> parts = [];
+        List<LazyPart> entries = [];
         if (!_page.IsEmpty)
         {
             parts.Add(Part("where", [], Where));
@@ -101,17 +94,17 @@ internal sealed class FolderView : ScreenView
                 parts.Add(Part("none", [], () => Line("Nothing is in this folder.")));
             }
 
-            parts.AddRange(value.Entries.Take(_drawn).Select(e => Part($"entry {e.Path}", [e], () => Row(e))));
-            if (_drawn >= value.Entries.Count)
-            {
-                parts.AddRange(Readme());
-            }
+            // The README is one of them, so that one far down is drawn, with its pictures, only when it is come to.
+            entries = [.. value.Entries.Select(e => new LazyPart($"entry {e.Path}", [e], () => Row(e))), .. Readme()];
+            parts.Add(_entries);
         }
         else if (_page.Trouble is null || content.IsReading)
         {
             parts.Add(Part("reading", [], () => Line("Reading")));
         }
 
+        // Empty while it is left out of the page, or it would go on drawing its rows.
+        _entries.Show(entries);
         Fill(_body, parts);
     }
 
@@ -160,26 +153,27 @@ internal sealed class FolderView : ScreenView
             () => _shell.Navigation.Push(new CodeFileScreen(_page.Repository, _page.Branch, entry.Path)));
     }
 
-    private IEnumerable<Control> Readme()
+    private IEnumerable<LazyPart> Readme()
     {
         var readme = _page.Readme;
         if (readme.Value is { } value)
         {
-            yield return Part("readme name", [value.Name], () => Ui.Section(value.Name));
-            yield return Part("readme", [value, _page.ReadmeText], () => value switch
+            var text = _page.ReadmeText;
+            yield return new LazyPart("readme name", [value.Name], () => Ui.Section(value.Name));
+            yield return new LazyPart("readme", [value, text], () => value switch
             {
-                ReadmeShown => Ui.Padded(ThreadCard.Markdown(_shell, _session, NoMentions.Instance, _page.ReadmeText!), Sizes.IconGap, Sizes.Edge),
+                ReadmeShown => Ui.Padded(ThreadCard.Markdown(_shell, _session, NoMentions.Instance, text!), Sizes.IconGap, Sizes.Edge),
                 ReadmeNotShown refused => Line(refused.Reason),
             });
         }
         else if (readme.IsReading)
         {
-            yield return Part("readme reading", [readme.IsSlow], () => Line(readme.IsSlow ? "Azure DevOps is slow to answer, still reading the README" : "Reading the README"));
+            yield return new LazyPart("readme reading", [readme.IsSlow], () => Line(readme.IsSlow ? "Azure DevOps is slow to answer, still reading the README" : "Reading the README"));
         }
 
         if (readme.Trouble is { } trouble && !readme.IsReading)
         {
-            yield return Part("readme trouble", [trouble], () => TroubleBanner(trouble));
+            yield return new LazyPart("readme trouble", [trouble], () => TroubleBanner(trouble));
         }
     }
 

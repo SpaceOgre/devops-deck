@@ -24,6 +24,8 @@ The repositories, their folders and files, and how a file, a pull request's file
   Open in browser, under the pull request's number and title. A held button says its name.
 - **The name** is one line, cut in its middle. Under it: a changed file's `+n −n` and folder, a repository file's branch and
   folder, a log's run.
+- **The scroll handle** ([what draws the rows](android.md#screens)) says the line number at the top, on a removed line the one
+  shown there. A screen lower than the handle needs, as with the keyboard up on its side, has none.
 - **Find in file and Wrap** (`FindInFile`) are the same in every kind of file. While the box is open it has the tools' place.
   In a pull request's file, finding opens the lines that were left out.
 - **Whole file** (a changed file only) opens every gap and asks nothing. It is one choice for all files

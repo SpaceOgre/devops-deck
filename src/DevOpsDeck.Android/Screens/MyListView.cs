@@ -33,7 +33,7 @@ internal sealed class MyListView : ScreenView
         var header = Ui.Column(0, ItemHeader.Build(shell, title, title, session.MyListAddress(_list)), _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        var (whole, rows) = Scrolled(() => session.RefreshAsync(Place.MyWork, pulled: true));
+        var (whole, rows) = Scrolled(() => session.RefreshAsync(Place.MyWork, pulled: true), ScrollWords.Heading);
         _rows = rows;
         Children.Add(whole.At(row: 1));
         session.Lists.Changed += Draw;

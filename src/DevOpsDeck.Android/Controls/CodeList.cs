@@ -22,6 +22,7 @@ internal sealed class CodeList : Panel
 
     private readonly SideScroll _side = new();
     private readonly Func<FileRow, Control> _between;
+    private readonly ScrollViewer _scroll;
     private readonly RowsPanel _rows;
     private readonly Border _bar;
     private readonly double _characterWidth;
@@ -41,9 +42,9 @@ internal sealed class CodeList : Panel
         Background = Brushes.Transparent;
 
         // Only up and down: the sideways direction is SideDrag's (why is written there).
-        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        _rows = new RowsPanel(scroll, Draw, HeightOf);
-        scroll.Content = _rows;
+        _scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        _rows = new RowsPanel(_scroll, Draw, HeightOf);
+        _scroll.Content = _rows;
         _bar = new Border
         {
             Height = 3,
@@ -52,7 +53,7 @@ internal sealed class CodeList : Panel
             VerticalAlignment = VerticalAlignment.Bottom,
             IsHitTestVisible = false,
         }.Token(Border.BackgroundProperty, "Text.Muted");
-        Children.Add(scroll);
+        Children.Add(_scroll);
         Children.Add(_bar);
         SizeChanged += (_, _) => Fit();
         _side.Changed += MoveBar;
@@ -80,6 +81,14 @@ internal sealed class CodeList : Panel
     private static double LineHeight => Math.Round(CodeSize * 1.4);
 
     private static FontFamily Mono => Application.Current!.TryGetResource("Font.Mono", null, out var font) && font is FontFamily family ? family : FontFamily.Default;
+
+    /// <summary>A <see cref="ScrollHandle"/> over <paramref name="whole"/>, which this list fills, saying the line at the top.</summary>
+    internal ScrollHandle Handled(Control whole)
+    {
+        var handle = ScrollHandle.Over(whole, _scroll);
+        handle.Word = _ => _rows.LineAtTop;
+        return handle;
+    }
 
     /// <summary>Shows <paramref name="rows"/>, changing only the part of the list that is another.</summary>
     internal void Show(IReadOnlyList<FileRow> rows)

@@ -37,8 +37,8 @@ internal static class CodeTop
 /// <summary>The Wiki tab: the tree of a wiki's pages, and finding one by its title.</summary>
 internal sealed class WikiView : ScreenView
 {
-    // Rows are drawn as far as they are scrolled to: a level can have hundreds.
-    private const int Drawn = 60;
+    // About a row's height: a level can have hundreds, and only those near the screen are drawn.
+    private const double RowHeight = 48;
 
     // Deeper than this a level stands no further in, or no room is left for its titles.
     private const int DeepestIndent = 5;
@@ -53,10 +53,9 @@ internal sealed class WikiView : ScreenView
     private readonly StackPanel _says = new();
     private readonly StackPanel _body;
     private readonly ScrollViewer _scroll;
+    private readonly RowsPanel<LazyPart> _list;
     private readonly Border _find;
     private readonly TextBox _box;
-    private int _drawn = Drawn;
-    private int _rows;
     private object?[] _of = [];
 
     internal WikiView(Shell shell, PhoneSession session)
@@ -74,14 +73,7 @@ internal sealed class WikiView : ScreenView
         Children.Add(header);
         (var whole, _body) = Scrolled(session.CodePlace.RefreshAsync);
         _scroll = (ScrollViewer)_body.Parent!;
-        _scroll.ScrollChanged += (_, _) =>
-        {
-            if (_drawn < _rows && _scroll.Offset.Y + (2 * _scroll.Viewport.Height) > _scroll.Extent.Height)
-            {
-                _drawn += Drawn;
-                Draw();
-            }
-        };
+        _list = LazyRows(_scroll, RowHeight);
         Children.Add(whole.At(row: 1));
 
         // The tabs hang on the repositories too.
@@ -109,7 +101,7 @@ internal sealed class WikiView : ScreenView
         object?[] of = [_page.Place, _page.Filter];
         if (!of.SequenceEqual(_of))
         {
-            (_of, _drawn, _scroll.Offset) = (of, Drawn, default);
+            (_of, _scroll.Offset) = (of, default);
         }
 
         // Another wiki was chosen: nothing is looked for in it yet.
@@ -138,9 +130,9 @@ internal sealed class WikiView : ScreenView
         }))));
 
         List<Control> parts = _page.Place is null ? [] : [_find];
+        List<LazyPart> lines = [];
         if (level?.Value is null)
         {
-            _rows = 0;
             if (trouble is null)
             {
                 parts.Add(Part("no value", [], () => Line("Reading")));
@@ -153,35 +145,38 @@ internal sealed class WikiView : ScreenView
         else if (_page.IsFinding)
         {
             var found = _page.Found;
-            _rows = found.Count;
             if (found.Count == 0)
             {
                 parts.Add(Part("none", [], () => Line("No page has that in its title. The search at the top looks in the pages' texts.")));
             }
 
-            parts.AddRange(found.Take(_drawn).Select(p => Part($"found {p.Path}", [p], () => Ui.ListRow(null, Ui.Text(p.Title),
+            lines.AddRange(found.Select(p => new LazyPart($"found {p.Path}", [p], () => Ui.ListRow(null, Ui.Text(p.Title),
                 p.Above.Count == 0 ? null : Ui.Small(string.Join(" / ", p.Above)), string.Join(", in ", p.Above.Reverse().Prepend(p.Title)), () => Open(p)))));
+            parts.Add(_list);
         }
         else
         {
             var rows = _page.Rows;
-            _rows = rows.Count;
             if (rows.Count == 0)
             {
                 parts.Add(Part("empty", [], () => Line("This wiki has no pages yet.")));
             }
 
-            foreach (var row in rows.Take(_drawn))
+            foreach (var row in rows)
             {
-                parts.Add(Part($"row {row.Page.Path}", [row.Page, row.Depth, row.IsOpen], () => Row(row)));
+                lines.Add(new LazyPart($"row {row.Page.Path}", [row.Page, row.Depth, row.IsOpen], () => Row(row)));
                 if (row.Below is { } below)
                 {
-                    parts.Add(Part($"below {row.Page.Path}", [below, row.Depth], () => below.Trouble is { } why ? TroubleBanner(why)
+                    lines.Add(new LazyPart($"below {row.Page.Path}", [below, row.Depth], () => below.Trouble is { } why ? TroubleBanner(why)
                         : Indented(Line(below.IsSlow ? "Azure DevOps is slow to answer, still reading" : "Reading"), row.Depth + 1)));
                 }
             }
+
+            parts.Add(_list);
         }
 
+        // Empty while it is left out of the page, or it would go on drawing its rows.
+        _list.Show(lines);
         Fill(_body, parts);
     }
 
@@ -283,7 +278,8 @@ internal sealed class WikiPageView : ScreenView
         _screen = screen;
         _page = session.WikiPage(screen);
         Children.Add(_header);
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        // Before the first heading, and in a text without any, it says the page's title.
+        (var whole, _body) = Scrolled(_page.RefreshAsync, scroll => _text?.HeadingAt(scroll) ?? _page.Title);
         Children.Add(whole.At(row: 1));
         _page.Changed += Draw;
         Draw();
@@ -557,7 +553,7 @@ internal sealed class WikiSearchView : ScreenView
         var header = Ui.Column(0, ItemHeader.Build(shell, title, string.Empty, null), Ui.Padded(_box));
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        Children.Add(new ScrollViewer { Content = _rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }.At(row: 1));
+        Children.Add(ScrollHandle.Over(new ScrollViewer { Content = _rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }).At(row: 1));
         _page.Changed += Draw;
         Draw();
     }

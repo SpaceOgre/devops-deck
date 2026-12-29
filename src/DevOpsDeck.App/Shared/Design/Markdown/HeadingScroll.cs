@@ -29,6 +29,38 @@ internal static partial class HeadingScroll
         }
     }
 
+    /// <summary>The words of the last heading at or above the top of <paramref name="pane"/>, or null.</summary>
+    public static string? At(MarkdownViewer viewer, ScrollViewer pane)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        ArgumentNullException.ThrowIfNull(pane);
+        if ((viewer.Content as Panel)?.Children.OfType<Panel>().MaxBy(p => p.Children.Count) is not { } text)
+        {
+            return null;
+        }
+
+        // The last block that is drawn and begins at the top or above it: those after it are below, drawn or not.
+        var last = -1;
+        for (var i = 0; i < text.Children.Count; i++)
+        {
+            if (IsDrawn(text.Children[i]) && text.Children[i].TranslatePoint(default, pane) is { Y: <= 1 })
+            {
+                last = i;
+            }
+        }
+
+        for (var i = last; i >= 0; i--)
+        {
+            var heading = HeadingsIn(text.Children[i]).LastOrDefault(h => i < last || (IsDrawn(h) && h.TranslatePoint(default, pane) is { Y: <= 1 }));
+            if (heading is not null)
+            {
+                return heading.Inlines is { Count: > 0 } inlines ? inlines.Text : heading.Text;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Keeps what is at the top of the pane there through a change of the text's width: called before the change, it gives what
     /// is to be called after it. A pane at its top stays there.

@@ -23,7 +23,7 @@ internal abstract class TestScreenView : ScreenView
         Session = session;
         Page = session.Run(run).Results;
         Children.Add(_header);
-        (var whole, _body) = Scrolled(Page.RefreshAsync);
+        (var whole, _body) = Scrolled(Page.RefreshAsync, ScrollWords.Heading);
         Children.Add(whole.At(row: 1));
         Page.Run.Changed += Draw;
     }

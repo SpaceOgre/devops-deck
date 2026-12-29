@@ -35,7 +35,7 @@ internal sealed class FileView : ScreenView
         _bar = new CodeBar(shell, _code, _page.Find);
         _header.Children.AddRange([_bar.Top, _above]);
         Children.Add(_header);
-        Children.Add(new Panel { Children = { Pulled(_code, _page.RefreshAsync), _state } }.At(row: 1));
+        Children.Add(new Panel { Children = { _code.Handled(Pulled(_code, _page.RefreshAsync)), _state } }.At(row: 1));
         Children.Add(_bar.Bottom.At(row: 2));
         _page.Changed += Draw;
         Draw();

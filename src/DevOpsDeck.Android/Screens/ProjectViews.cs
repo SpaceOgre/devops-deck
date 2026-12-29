@@ -151,7 +151,7 @@ internal sealed class ProjectView : ScreenView
         var header = Ui.Column(0, Ui.BackButton(app.Back), Ui.Padded(title));
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        Children.Add(new ScrollViewer { Content = _rows }.At(row: 1));
+        Children.Add(ScrollHandle.Over(new ScrollViewer { Content = _rows }).At(row: 1));
         app.Changed += Draw;
         Draw();
     }
