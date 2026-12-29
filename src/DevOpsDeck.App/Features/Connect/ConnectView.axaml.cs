@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DevOpsDeck.App.Shared.Design.Controls;
 
 namespace DevOpsDeck.App.Features.Connect;
 
@@ -42,7 +43,7 @@ public partial class ConnectView : UserControl
         Control? field = _steps?.Step switch
         {
             ConnectStep.Organisation => AddressBox,
-            ConnectStep.Token => TokenBox,
+            ConnectStep.Token => _steps.SignIn.IsToken ? TokenBox : Ways.GetVisualDescendants().OfType<ChoiceButton>().FirstOrDefault(b => b.IsSelected),
             ConnectStep.Project => ProjectPicker.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(),
             null => null,
         };

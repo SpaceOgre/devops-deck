@@ -1,0 +1,73 @@
+<!-- Signing in with the Azure CLI (AzureCliWay): what it means, or what is wrong and how it is repaired. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:cli="using:DevOpsDeck.App.Shared.AzureCli"
+             x:Class="DevOpsDeck.App.Shared.AzureCli.AzureCliWayView"
+             x:DataType="cli:AzureCliWay">
+    <Panel>
+        <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding !HasProblem}">
+            <TextBlock Classes="secondary" Text="{Binding Intro}" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                <c:GlyphIcon Data="{StaticResource Icon.Check}" Foreground="{DynamicResource Status.Succeeded.Foreground}" VerticalAlignment="Top" />
+                <TextBlock Grid.Column="1" Text="No token to create, store or renew" TextWrapping="Wrap" />
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                <c:GlyphIcon Data="{StaticResource Icon.Check}" Foreground="{DynamicResource Status.Succeeded.Foreground}" VerticalAlignment="Top" />
+                <TextBlock Grid.Column="1" Text="What the Azure CLI gives is kept in memory only" TextWrapping="Wrap" />
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                <c:GlyphIcon Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Top" />
+                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                    <TextBlock FontWeight="SemiBold" Text="It gives the app all your rights." TextWrapping="Wrap" />
+                    <TextBlock Text="It can do everything you can do in Azure DevOps. An access token can be limited to what the app needs." TextWrapping="Wrap" />
+                    <TextBlock Classes="small muted" Text="The app still asks before most changes." TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding HasProblem}">
+            <c:ErrorBanner Text="{Binding Problem.Message}" AutomationProperties.LiveSetting="Assertive" />
+            <TextBlock Text="{Binding Problem.Advice}" TextWrapping="Wrap" />
+
+            <Button HorizontalAlignment="Left" Command="{Binding HowToInstallCommand}" IsVisible="{Binding ShowsInstall}"
+                    AutomationProperties.Name="How to install it, in the browser">
+                <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+                    <c:GlyphIcon Data="{StaticResource Icon.External}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="How to install it" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
+
+            <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding CanSignIn}">
+                <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding !IsWaiting}">
+                    <Button Name="SignInButton" Classes="primary" HorizontalAlignment="Left" Content="Sign in…" Command="{Binding SignInCommand}"
+                            AutomationProperties.HelpText="{x:Static cli:AzureCliWay.WhatSignInDoes}" />
+                    <TextBlock Classes="small secondary" Text="{x:Static cli:AzureCliWay.WhatSignInDoes}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding IsWaiting}">
+                    <c:StatusDot Status="Running" ShowGlyph="True" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="Waiting for the sign-in in the other window" TextWrapping="Wrap" VerticalAlignment="Center"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Button Grid.Column="2" Content="Cancel" Command="{Binding StopWaitingCommand}" ToolTip.Tip="Stops waiting. The other window stays open"
+                            AutomationProperties.Name="Stop waiting for the sign-in" />
+                </Grid>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small muted" Text="Or run this in a terminal, then check again:" TextWrapping="Wrap" />
+                    <Border Background="{DynamicResource Surface.App}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}"
+                            CornerRadius="{StaticResource Radius.Medium}" Padding="{StaticResource Inset.2}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                            <TextBlock Classes="mono small" Text="{Binding Command}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="ghost" Content="Copy" Command="{Binding CopyCommand}" VerticalAlignment="Top"
+                                    AutomationProperties.Name="Copy the command" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <c:GlyphIcon Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Top" />
+                <TextBlock Grid.Column="1" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </Grid>
+        </StackPanel>
+    </Panel>
+</UserControl>

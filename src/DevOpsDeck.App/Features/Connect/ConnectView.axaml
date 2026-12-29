@@ -4,6 +4,7 @@
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:connect="using:DevOpsDeck.App.Features.Connect"
              xmlns:connection="using:DevOpsDeck.App.Shared.Connection"
+             xmlns:cli="using:DevOpsDeck.App.Shared.AzureCli"
              x:Class="DevOpsDeck.App.Features.Connect.ConnectView"
              x:DataType="connect:ConnectViewModel">
     <DockPanel>
@@ -55,16 +56,25 @@
 
                     <!-- Step 2 -->
                     <StackPanel Spacing="{StaticResource Space.4}" IsVisible="{Binding IsTokenStep}">
-                        <TextBlock Classes="secondary" Text="{Binding TokenFor}" TextWrapping="Wrap" />
-                        <connection:TokenGuideView DataContext="{Binding Guide}" />
-                        <StackPanel Spacing="{StaticResource Space.1}">
-                            <TextBlock Classes="small secondary" Text="Paste it here" />
-                            <TextBox Name="TokenBox" Text="{Binding Token}" PasswordChar="•" PlaceholderText="Your token" AutomationProperties.Name="Your token">
-                                <TextBox.KeyBindings>
-                                    <KeyBinding Gesture="Enter" Command="{Binding CheckTokenCommand}" />
-                                </TextBox.KeyBindings>
-                            </TextBox>
+                        <c:ChoiceButtons Name="Ways" HorizontalAlignment="Left" AutomationProperties.Name="How to sign in">
+                            <c:ChoiceButton Title="Access token" IsSelected="{Binding SignIn.IsToken}" Command="{Binding SignIn.UseTokenCommand}" />
+                            <c:ChoiceButton Title="Azure CLI" IsSelected="{Binding SignIn.IsAzureCli}" Command="{Binding SignIn.UseAzureCliCommand}" />
+                        </c:ChoiceButtons>
+                        <StackPanel Spacing="{StaticResource Space.4}" IsVisible="{Binding SignIn.IsToken}">
+                            <TextBlock Classes="secondary" Text="{Binding TokenFor}" TextWrapping="Wrap" />
+                            <connection:TokenGuideView DataContext="{Binding Guide}" />
+                            <StackPanel Spacing="{StaticResource Space.1}">
+                                <TextBlock Classes="small secondary" Text="Paste it here" />
+                                <TextBox Name="TokenBox" Text="{Binding Token}" PasswordChar="•" PlaceholderText="Your token" AutomationProperties.Name="Your token">
+                                    <TextBox.KeyBindings>
+                                        <KeyBinding Gesture="Enter" Command="{Binding CheckTokenCommand}" />
+                                    </TextBox.KeyBindings>
+                                </TextBox>
+                            </StackPanel>
                         </StackPanel>
+                        <Panel IsVisible="{Binding SignIn.IsAzureCli}">
+                            <cli:AzureCliWayView DataContext="{Binding SignIn.Cli}" />
+                        </Panel>
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsCheckingToken}">
                             <c:StatusDot Status="Running" ShowGlyph="True" />
                             <TextBlock Classes="small secondary" Text="Checking…" VerticalAlignment="Center" />
@@ -77,7 +87,7 @@
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
                                 <c:StatusDot Status="Succeeded" ShowGlyph="True" VerticalAlignment="Top" />
                                 <TextBlock Grid.Column="1" TextWrapping="Wrap">
-                                    <Run Text="Signed in as" /> <Run Classes="title" FontWeight="SemiBold" Text="{Binding SignedInAs, Mode=OneWay}" />
+                                    <Run Text="Signed in as" /> <Run Classes="title" FontWeight="SemiBold" Text="{Binding SignedInAs, Mode=OneWay}" /> <Run Text="{Binding WithAzureCli, Mode=OneWay}" />
                                 </TextBlock>
                             </Grid>
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding Access.IsChecking}">
@@ -139,7 +149,7 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
                         <Button Content="Back" Command="{Binding PreviousCommand}" IsVisible="{Binding !IsOrganisationStep}" />
                         <Button Classes="primary" Content="Next" Command="{Binding NextCommand}" IsVisible="{Binding IsOrganisationStep}" />
-                        <Button Classes="primary" Content="Check it" Command="{Binding CheckTokenCommand}" IsVisible="{Binding IsTokenStep}" />
+                        <Button Classes="primary" Content="{Binding SignIn.Cli.CheckText}" Command="{Binding CheckTokenCommand}" IsVisible="{Binding IsTokenStep}" />
                         <Button Classes="primary" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}" IsVisible="{Binding IsProjectStep}" />
                     </StackPanel>
                 </StackPanel>
