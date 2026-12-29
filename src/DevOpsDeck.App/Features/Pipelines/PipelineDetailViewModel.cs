@@ -23,9 +23,15 @@ public static class PipelineListActions
     };
 
     /// <summary>The pipeline's page in the browser.</summary>
-    public static readonly ActionDescriptor Open = new("pipeline-open", "Pipeline: open in browser", "Open in browser", string.Empty) { Icon = "Icon.External", Main = 2 };
+    public static readonly ActionDescriptor Open = new(MenuEntry.OpenAction, "Pipeline: open in browser", "Open in browser", "O") { Icon = "Icon.External", Main = 2 };
 
-    public static IReadOnlyList<ActionDescriptor> All { get; } = [RunNew, Open];
+    /// <summary>Copies the pipeline's id (the definition's, as in its address).</summary>
+    public static ActionDescriptor CopyId { get; } = CopyActions.Id("Pipeline", "the pipeline's id");
+
+    /// <summary>Copies the link to the pipeline's page.</summary>
+    public static ActionDescriptor CopyLink { get; } = CopyActions.Link("Pipeline", "the pipeline's");
+
+    public static IReadOnlyList<ActionDescriptor> All { get; } = [RunNew, Open, CopyId, CopyLink];
 }
 
 /// <summary>
@@ -41,10 +47,11 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
     private readonly RunNewStarter _runNew;
     private Task _preparing = Task.CompletedTask;
 
-    public PipelineDetailViewModel(PipelineListPanel panel, ActionPipeline actions, IUrlLauncher launcher, Func<IReadOnlyList<PipelineRowViewModel>> rows, Func<ActiveConnection?> current)
+    public PipelineDetailViewModel(PipelineListPanel panel, ActionPipeline actions, IUrlLauncher launcher, ITextClipboard clipboard, Func<IReadOnlyList<PipelineRowViewModel>> rows, Func<ActiveConnection?> current)
     {
         _panel = panel ?? throw new ArgumentNullException(nameof(panel));
         ArgumentNullException.ThrowIfNull(actions);
+        ArgumentNullException.ThrowIfNull(clipboard);
         _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
         Selection = new RowSelection<PipelineRowViewModel>(rows ?? throw new ArgumentNullException(nameof(rows)), row => row.Id);
         Selection.SelectionChanged += OnSelectionChanged;
@@ -61,6 +68,16 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
             PipelineListActions.Open,
             null,
             pipeline => ActionRequest.OpenInBrowser(pipeline.Name, "the pipeline's page", RunPipelineRules.PipelinePage(_panel.Connection, pipeline.Id), _launcher.OpenAsync));
+        CopyIdAction = _bound.Add(PipelineListActions.CopyId, null, pipeline =>
+        {
+            var id = CopiedId.Of(pipeline.Id);
+            return ActionRequest.Copy($"the id of {pipeline.Name}", id, $"Copied {id}", clipboard.SetTextAsync);
+        });
+        CopyLinkAction = _bound.Add(PipelineListActions.CopyLink, null, pipeline => ActionRequest.Copy(
+            $"the link to {pipeline.Name}",
+            RunPipelineRules.PipelinePage(_panel.Connection, pipeline.Id).AbsoluteUri,
+            $"Copied the link to {pipeline.Name}",
+            clipboard.SetTextAsync));
     }
 
     /// <summary>The selection, moved by j/k and kept when the list changes.</summary>
@@ -88,6 +105,10 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
 
     public BoundAction OpenAction { get; }
 
+    public BoundAction CopyIdAction { get; }
+
+    public BoundAction CopyLinkAction { get; }
+
     /// <summary>While Run new reads the pipeline: "Reading … for Run new…".</summary>
     public string? RunNewPreparing => _runNew.Preparing;
 
@@ -100,7 +121,7 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
     public bool IsReadOld => HasSelection && (_panel.LastReadFailed || Recent.Failed);
 
     /// <summary>The pane's own line of More.</summary>
-    public IReadOnlyList<MenuEntry> More => HasSelection ? [MenuEntry.For(OpenAction)] : [];
+    public IReadOnlyList<MenuEntry> More => HasSelection ? [MenuEntry.For(CopyIdAction), MenuEntry.For(CopyLinkAction), MenuEntry.For(OpenAction)] : [];
 
     /// <summary>The selected pipeline's folder, as its group is titled.</summary>
     public string FolderText => Selected is { } row ? PipelineListRules.FolderTitle(row.Folder) : string.Empty;

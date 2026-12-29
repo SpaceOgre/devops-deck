@@ -47,9 +47,7 @@ public class CopyActionsTests
         {
             await Assert.That(actionFor(gesture.Key, gesture.KeyModifiers)).IsEqualTo(RowContextMenu.OpenAction);
         }
-
-        // A pipeline's action has a name of its own, on the same key.
-        await Assert.That(PipelineKeyboard.PipelineActionFor(gesture.Key, gesture.KeyModifiers)).IsEqualTo(PipelineListActions.Open.Name);
+        await Assert.That(PipelineKeyboard.PipelineActionFor(gesture.Key, gesture.KeyModifiers)).IsEqualTo(RowContextMenu.OpenAction);
     }
 
     [Test]

@@ -667,22 +667,28 @@ public class PullRequestDraftsTests
         open.Store.Save(Draft(open, CommentDraftKind.New, "Done."));
         open.Store.Save(Draft(open, CommentDraftKind.New, "Done."));
 
-        // Azure DevOps gives the first the fixture's answer; the second gets none, and never arrives.
+        // Azure DevOps gives the first the fixture's answer; the second gets none, and never arrives. The answer gets an id
+        // of its own: the fixture's is one the pull request already has, and the threads would then hold it twice.
         int thread = 0;
         open.Fixtures.Capture.NoAnswer = (method, uri) => IsComment(method, uri) && open.Sent.Count > 1;
         ShowComments(open, () => thread == 0 ? [] : [(thread, "Done.")]);
         var map = open.Fixtures.Capture.MapBody!;
         open.Fixtures.Capture.MapBody = (uri, body) =>
         {
-            if (thread == 0 && open.Sent.Count == 1 && JsonNode.Parse(body) is JsonObject answer && answer["comments"] is JsonArray && answer["id"] is { } id)
+            if (thread == 0 && open.Sent.Count == 1 && JsonNode.Parse(body) is JsonObject answer && answer["comments"] is JsonArray)
             {
-                thread = id.GetValue<int>();
+                thread = 990;
+                answer["id"] = thread;
+                return answer.ToJsonString();
             }
 
             return map(uri, body);
         };
 
         await PublishAsync(open);
+
+        // The pane reads the threads again when the list was refreshed: on a busy computer before the test is done.
+        await RefreshAsync(open);
 
         await Assert.That(thread).IsNotEqualTo(0);
         var row = open.Drafts.All.Single();
