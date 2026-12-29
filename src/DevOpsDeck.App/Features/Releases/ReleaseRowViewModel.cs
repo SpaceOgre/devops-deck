@@ -117,8 +117,8 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
             entry.Cells,
             cell => cell.Environment,
             cell => cell.Environment,
-            cell => new ReleaseCellViewModel(cell, Name, context?.Headers.FirstOrDefault(h => h.Name == cell.Environment), context?.NowUnknown.Contains(cell.Environment) == true),
-            (vm, cell) => vm.Update(cell, Name, context?.Headers.FirstOrDefault(h => h.Name == cell.Environment), context?.NowUnknown.Contains(cell.Environment) == true));
+            cell => new ReleaseCellViewModel(cell, Name, context?.Headers.FirstOrDefault(h => h.Name == cell.Environment)),
+            (vm, cell) => vm.Update(cell, Name, context?.Headers.FirstOrDefault(h => h.Name == cell.Environment)));
         Status = ReleaseWords.StatusOf(entry.Cells);
         ToolTip = entry.Tag is null
             ? entry.Next!.Range is { } range
@@ -127,7 +127,7 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
                 : $"{Name}: not tagged yet{(entry.Next.After is { } after ? $", next after {after}" : string.Empty)}."
             : (entry.Cells.Count == 0
                 ? $"{Name}, {Metadata}"
-                : $"{Name}, {Metadata}. " + string.Join("; ", entry.Cells.Select(c => $"{c.Environment}: {c.Sentence}")))
+                : $"{Name}, {Metadata}. " + string.Join("; ", entry.Cells.Select(c => $"{c.Environment}: {c.Sentence}{c.RunAgainText}")))
                 + (entry.RunNews switch
                 {
                     RunNews.Never => ". No deploy run went out from it: the runs read reach back to its tag.",
@@ -148,11 +148,11 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
 /// <summary>A version's state on one environment, as its cell shows it: a status dot with its glyph, or a dash when nothing ran.</summary>
 public sealed partial class ReleaseCellViewModel : ObservableObject
 {
-    public ReleaseCellViewModel(EnvironmentLine line, string version, EnvironmentHeader? header = null, bool isNowUnknown = false)
+    public ReleaseCellViewModel(EnvironmentLine line, string version, EnvironmentHeader? header = null)
     {
         ArgumentNullException.ThrowIfNull(line);
         Line = line;
-        Update(line, version, header, isNowUnknown);
+        Update(line, version, header);
     }
 
     /// <summary>What became of the version there: the pane's fact, too.</summary>
@@ -172,12 +172,7 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
     public bool Ran => State is not (ReleaseCellState.NotRun or ReleaseCellState.Skipped or ReleaseCellState.NotInRunsRead);
 
     /// <summary>Whether the environment runs this version now: the cell says "now" in the environment's colour.</summary>
-    public bool IsNow => State == ReleaseCellState.Succeeded && Line.RunsNow && !IsNowUnknown;
-
-    /// <summary>Whether what runs there is not known: a stage run again has not succeeded (<see cref="EnvironmentHistory"/>).</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNow), nameof(ShowsDot))]
-    public partial bool IsNowUnknown { get; private set; }
+    public bool IsNow => State == ReleaseCellState.Succeeded && Line.RunsNow;
 
     /// <summary>Whether the state is a status dot (not "now").</summary>
     public bool ShowsDot => Ran && !IsNow;
@@ -207,12 +202,11 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
     /// <summary>The state in words.</summary>
     public string Text => Line.Word;
 
-    public void Update(EnvironmentLine line, string version, EnvironmentHeader? header = null, bool isNowUnknown = false)
+    public void Update(EnvironmentLine line, string version, EnvironmentHeader? header = null)
     {
         ArgumentNullException.ThrowIfNull(line);
-        IsNowUnknown = isNowUnknown;
         Line = line;
         Tone = header?.Tone ?? BadgeTone.Neutral;
-        ToolTip = $"{Environment}: {version} {line.Sentence}{(IsNow ? ", runs now" : string.Empty)}";
+        ToolTip = $"{Environment}: {version} {line.Sentence}{(!IsNow ? string.Empty : line.RunAgainText is { Length: > 0 } again ? again : ", runs now")}";
     }
 }

@@ -296,6 +296,9 @@ public static class DeploymentOverlay
         }
 
         var run = held ?? sent.Run;
+
+        // What was known of the stage before it was run again still is.
+        var before = stage ?? (held?.StagesBefore ?? sent.Run.Stages)?.FirstOrDefault(s => string.Equals(s.Identifier, sent.RetryStage, StringComparison.OrdinalIgnoreCase));
         var queued = new DeployStageSnapshot(
             sent.RetryStage!,
             stage?.Name ?? sent.RetryStage!,
@@ -308,8 +311,9 @@ public static class DeploymentOverlay
             Status = RunState.Running,
             Stages =
             [
-                .. (run.Stages ?? []).Where(s => !string.Equals(s.Identifier, sent.RetryStage, StringComparison.OrdinalIgnoreCase)),
-                queued,
+                // The others stay as unread as the run is: an older version is not said to run where they had deployed.
+                .. (run.Stages ?? run.StagesBefore?.Select(s => s with { IsUnread = true }) ?? []).Where(s => !string.Equals(s.Identifier, sent.RetryStage, StringComparison.OrdinalIgnoreCase)),
+                RerunRules.Remember(queued, before),
             ],
         };
     }

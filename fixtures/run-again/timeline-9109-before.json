@@ -1,0 +1,20 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000eb109",
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-00d9109a0002",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Demo",
+      "identifier": "deploy_demo",
+      "order": 4,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-11-30T14:15:00Z",
+      "finishTime": "2026-11-30T14:25:00Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    }
+  ]
+}

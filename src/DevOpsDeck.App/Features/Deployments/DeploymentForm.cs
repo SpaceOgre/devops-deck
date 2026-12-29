@@ -286,12 +286,18 @@ public abstract class DeploymentForm : ActionForm
             ?? $"pipeline {Number(pipeline)}";
 
     // What a target runs, and the runs on their way to it, against what the dialog said.
-    private static IEnumerable<string> Changes(TargetDeployments before, TargetDeployments? now)
+    internal static IEnumerable<string> Changes(TargetDeployments before, TargetDeployments? now)
     {
         var target = DeploymentPresenter.KeyText(before.Key);
         if (before.Current?.RunId != now?.Current?.RunId)
         {
-            yield return $"{target} runs {Now(now)} now, not {Now(before)}";
+            yield return now?.Current is null ? $"what {target} runs now is {Now(now)}, and was {Now(before)}"
+                : before.Current is null ? $"{target} runs {Now(now)} now, which was {Now(before)}"
+                : $"{target} runs {Now(now)} now, not {Now(before)}";
+        }
+        else if (now?.Current is null && Now(now) != Now(before))
+        {
+            yield return $"what {target} runs now is still not known, but for another reason: it is {Now(now)}, and was {Now(before)}";
         }
 
         var incoming = now?.Incoming ?? [];

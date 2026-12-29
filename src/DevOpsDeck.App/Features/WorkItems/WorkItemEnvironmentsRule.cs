@@ -122,32 +122,6 @@ public sealed record ChangeBranch(ChangeBranchKind Kind, string Name, VersionLin
 /// </param>
 public sealed record DeploymentAt(Deployment Deployment, string? Commit, DateTimeOffset? BuiltFrom = null);
 
-/// <summary>What one environment runs now, and what is on its way there and ran there before, as the live check reads it.</summary>
-/// <param name="Environment">The environment, as the profile names it.</param>
-/// <param name="Current">The newest successful deployment on it (of the counted targets), or null when none succeeded yet.</param>
-/// <param name="Commit">The commit that deployment built (a redeploy: the run it deployed again), or null when not known.</param>
-/// <param name="Incoming">In-flight deployments to it (waiting for approval, deploying, queued), newest queued first.</param>
-/// <param name="Earlier">The successful deployments before <paramref name="Current"/>, newest first: where "since when" looks.</param>
-/// <param name="CurrentBuiltFrom">For a redeploy: when its source run was queued, when read (<see cref="DeploymentAt.BuiltFrom"/>).</param>
-public sealed record EnvironmentRun(
-    string Environment,
-    Deployment? Current,
-    string? Commit,
-    IReadOnlyList<DeploymentAt>? Incoming = null,
-    IReadOnlyList<DeploymentAt>? Earlier = null,
-    DateTimeOffset? CurrentBuiltFrom = null)
-{
-    /// <summary>What runs there with its commit, or null when it is not known.</summary>
-    public DeploymentAt? CurrentAt => Current is { } current ? new DeploymentAt(current, Commit, CurrentBuiltFrom) : null;
-
-    /// <summary>What runs there, for a tooltip: <c>v2.7.1 (run 20261209.2)</c>.</summary>
-    public string Label => Current is { } d ? WorkItemEnvironmentsRule.DeploymentText(d) : "not known";
-
-    public IReadOnlyList<DeploymentAt> InFlight => Incoming ?? [];
-
-    public IReadOnlyList<DeploymentAt> Before => Earlier ?? [];
-}
-
 /// <summary>Whether one environment has one change.</summary>
 public enum EnvironmentCellState
 {
@@ -270,8 +244,9 @@ public static class WorkItemEnvironmentsRule
             var here = targets
                 .Where(t => keys.Contains(t.Key) && string.Equals(t.Target.Environment, environment, StringComparison.OrdinalIgnoreCase))
                 .ToList();
-            // Runs missed on one target may have put something newer there than the others' runs.
-            var current = here.Any(t => t.LastKnown is not null) ? null : here.Select(t => t.Current).OfType<Deployment>().MaxBy(d => d.Time);
+            // Runs missed on one target, or a stage run again, may have put something newer there than the others' runs.
+            var unknown = here.OrderBy(t => t.Cause is null).FirstOrDefault(t => t.Now is NotKnownSinceRerun or NotKnownRunUnread or NotKnownRunsMissed);
+            var current = unknown is not null ? null : here.Select(t => t.Current).OfType<Deployment>().MaxBy(d => d.Time);
             var incoming = here.SelectMany(t => t.Incoming)
                 .OrderBy(d => d.MayGoTo is not null)
                 .ThenByDescending(d => d.QueuedAt)
@@ -290,7 +265,10 @@ public static class WorkItemEnvironmentsRule
                 current is null ? null : CommitOf(current, list),
                 incoming,
                 earlier,
-                current is null ? null : BuiltFromOf(current, list));
+                current is null ? null : BuiltFromOf(current, list))
+            {
+                NotKnownSince = DeploymentPresenter.NotKnownSince(unknown),
+            };
         })];
     }
 

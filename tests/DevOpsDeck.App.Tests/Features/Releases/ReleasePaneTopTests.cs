@@ -365,10 +365,10 @@ public class ReleasePaneTopTests
         var prod = page.Board.TargetLists!.Targets.Where(t => t.Target.Environment == "Prod" && ReleaseAttempts.Counted(profile).Contains(t.Target)).ToList();
         await Assert.That(ReleaseAttempts.RunningNow(prod, profile)["Prod"].ToString()).IsEqualTo("2.7.1");
 
-        var unknown = prod[0] with { Current = null };
-        var other = prod[0] with { Current = prod[0].History[^1] };
+        var unknown = prod[0] with { Now = new NoSuccessRead() };
+        var other = prod[0] with { Now = new RunsThere(prod[0].History[^1]) };
         var parts = prod[0].Current! with { OnlyParts = ["API"] };
-        var partial = prod[0] with { Current = parts, Deployments = [parts] };
+        var partial = prod[0] with { Now = new RunsThere(parts), Deployments = [parts], History = [parts] };
 
         // A run whose stages could not be read may have deployed last, whatever its number.
         foreach (var id in new[] { 9200, 9000 })

@@ -61,7 +61,7 @@ internal static class Sample
             Deployment[] all = [.. given.Where(d => d.IsTo(target.Key)).Select(d => d.Deployment).OrderByDescending(d => d.Time)];
             Deployment[] successes = [.. all.Where(d => d.State == DeployStageState.Succeeded)];
             return new TargetDeployments(
-                target, null, all, target.Environment == missed ? null : successes.FirstOrDefault(), [], null, successes, [], [], RollbackPolicy.Allowed, 10,
+                target, null, all, RerunRules.NowOf(all, successes, target.Environment == missed), [], null, successes, [], [], RollbackPolicy.Allowed, 10,
                 target.Key == unread ? [new UnknownRun(99, "no")] : []);
         }),
     ];

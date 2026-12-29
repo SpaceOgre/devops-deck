@@ -354,7 +354,7 @@ public sealed record CalendarEnvironment(
 
     // What a success left on its target: the version or build, or "v2.8.0 (API only)" when it took parts of one not there before.
     private static string LabelOf(TargetDeployments target, Deployment success, string name) =>
-        success.PartsNote is { } parts && ReleaseAttempts.WholeOf(success, target.Deployments) is null
+        success.PartsNote is { } parts && ReleaseAttempts.WholeOf(success, target.History) is null
             ? $"{name} ({parts})"
             : name;
 

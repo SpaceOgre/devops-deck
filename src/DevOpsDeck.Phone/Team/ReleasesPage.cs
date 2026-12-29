@@ -17,7 +17,7 @@ namespace DevOpsDeck.Phone.Team;
 public sealed record ReleaseCell(EnvironmentName Environment, StatusKind? Status, string? Word, string Sentence)
 {
     internal static ReleaseCell Of(EnvironmentLine line, ConnectionProfile profile) =>
-        new(EnvironmentName.Of(profile, line.Environment), line.Ran ? line.Status : null, line.State == ReleaseCellState.Skipped ? TargetFact.WordOf(line.State) : null, line.Sentence);
+        new(EnvironmentName.Of(profile, line.Environment), line.Ran ? line.Status : null, line.State == ReleaseCellState.Skipped ? TargetFact.WordOf(line.State) : null, line.Sentence + line.RunAgainText);
 }
 
 /// <summary>A version in the list.</summary>

@@ -670,8 +670,8 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   just-queued run already carries the values it was queued with is assumed. Builds - Get (`builds/{id}`) answers the same
   shape and 404 for a run that is gone.
 - The timeline of a deploy run: assumed to keep one `Stage` record per identifier, the latest attempt's (`attempt` 2 and
-  up after a rerun), and a stage not reached yet in a running run to be a pending record (queued: an incoming
-  deployment).
+  up after a rerun), and a stage not reached yet in a running run a pending record (queued: an incoming
+  deployment). [Earlier attempts](ways-to-deploy.md#a-stage-that-was-run-again).
 - Runs - Run Pipeline (Deploy, Redeploy, the dry run): `previewRun` ("don't actually create a new run. Instead, return
   the final YAML"), `resources.repositories` (a map of name to `refName`/`version`), `templateParameters` (an `object`;
   the app sends text values) and the scope `vso.build_execute` are documented; the name `self` for the pipeline's own

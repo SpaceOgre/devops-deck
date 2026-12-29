@@ -209,6 +209,23 @@ public sealed partial class ApprovalAnswerTests
         }
     }
 
+    /// <summary>Where a stage was run again, every line says since when it is not known what runs there.</summary>
+    [Test]
+    public async Task What_runs_where_a_stage_was_run_again_is_said_not_to_be_known()
+    {
+        using var phone = await OpenAsync(OlderOnProd(), Others);
+        var read = Page(phone, Others).Shown!;
+        var approval = read with
+        {
+            Targets = [read.Targets.First(t => t.Environment == "Prod") with { Environment = "Test", Now = null, LastKnown = new ApprovalVersion("v2.7.0", true), NotKnownSince = "since v2.8.0 was run again", Change = ApprovalChange.Unknown }],
+        };
+
+        await Assert.That(ApprovalWords.Replaces(approval).Single()).StartsWith("What Test runs now is not known since v2.8.0 was run again. ");
+        await Assert.That(ApprovalWords.Cards(approval).Single().Facts[0].Text).IsEqualTo("not known since v2.8.0 was run again, last v2.7.0");
+        await Assert.That(ApprovalWords.Warnings(approval, "Prod", phone.App.Session!.Team!.Connection.Profile).Select(w => w.Text))
+            .Contains(t => t.Contains("runs now, not known since v2.8.0 was run again: it may be older.", StringComparison.Ordinal));
+    }
+
     /// <summary>A later run that is deployed is left out only when the older warning is about the very same: else both are there, the later run first.</summary>
     [Test]
     [Arguments("orders-api · Prod runs v2.8.0 (deployed 13 Dec 10:00, run 9119). Approving deploys v2.7.1 over it.", false)]

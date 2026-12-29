@@ -311,6 +311,13 @@ public sealed class BuildClient(AdoHttp http, Guid ownProjectId = default)
     public Task<Timeline> GetTimelineAsync(string project, int buildId, CancellationToken cancellationToken = default) =>
         _http.GetAsync($"{BuildPath(project, buildId)}/timeline", AdoJsonContext.Default.Timeline, cancellationToken: cancellationToken);
 
+    /// <summary>
+    /// One timeline of a run by its id (<c>GET {project}/_apis/build/builds/{id}/timeline/{timelineId}</c>): the one that holds
+    /// an earlier attempt of a stage (<see cref="TimelineAttempt"/>).
+    /// </summary>
+    public Task<Timeline> GetEarlierTimelineAsync(string project, int buildId, Guid timelineId, CancellationToken cancellationToken = default) =>
+        _http.GetAsync($"{BuildPath(project, buildId)}/timeline/{timelineId:D}", AdoJsonContext.Default.Timeline, cancellationToken: cancellationToken);
+
     /// <summary>The most times the end of a log over the download cap is asked for, each time with fewer lines.</summary>
     public const int MostTailReads = 4;
 

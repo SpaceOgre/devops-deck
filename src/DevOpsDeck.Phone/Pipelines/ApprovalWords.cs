@@ -122,7 +122,7 @@ internal static class ApprovalWords
         .. (KnowsTargets(approval) ? approval.Targets : []).Select(t =>
         {
             var where = approval.Targets.Count > 1 ? $"{t.App} on {t.Environment}" : t.Environment;
-            var now = t.Now is { } runs ? $"{where} runs {runs.Label} now." : $"What {where} runs now is not known.";
+            var now = t.Now is { } runs ? $"{where} runs {runs.Label} now." : $"What {where} runs now is {t.NotKnown}.";
             return t.Comes is { } comes ? $"{now} {comes.Label} comes{(t.PartsNote is { } parts ? $", {parts}" : string.Empty)}." : now;
         }),
     ];
@@ -132,7 +132,7 @@ internal static class ApprovalWords
         .. (KnowsTargets(approval) ? approval.Targets : []).Select(t => new ApprovalChangeCard(
             approval.Targets.Count > 1 ? $"What happens to {t.App} on {t.Environment}" : $"What happens on {t.Environment}",
             [
-                new(approval.Status == ApproverStatus.Approved ? "Ran before" : "Runs now", t.Now?.Label ?? (t.LastKnown is { } last ? $"not known, last {last.Label}" : "not known")),
+                new(approval.Status == ApproverStatus.Approved ? "Ran before" : "Runs now", t.Now?.Label ?? (t.LastKnown is { } last ? $"{t.NotKnown}, last {last.Label}" : t.NotKnown)),
                 .. t.Comes is { } comes ? [Comes(approval, t, comes)] : Array.Empty<ApprovalFact>(),
             ])),
     ];
@@ -168,7 +168,7 @@ internal static class ApprovalWords
     };
 
     private static string NotCompared(ApprovalTarget target) =>
-        $"{target.Comes?.Label ?? "What comes"} could not be compared with what {target.App} on {target.Environment} runs now, {target.Now?.Label ?? "not known"}: it may be older.";
+        $"{target.Comes?.Label ?? "What comes"} could not be compared with what {target.App} on {target.Environment} runs now, {target.Now?.Label ?? target.NotKnown}: it may be older.";
 
     private static string Capital(ApprovalSnapshot approval, ApprovalTarget target) =>
         $"Approving puts {(approval.Targets.Count > 1 ? $"{target.App} " : string.Empty)}{target.Comes!.Label} back";

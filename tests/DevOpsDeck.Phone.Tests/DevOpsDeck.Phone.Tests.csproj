@@ -11,6 +11,7 @@
     <None Include="..\..\fixtures\default\**" Link="fixtures\default\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\five-environments\**" Link="fixtures\five-environments\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\runs-on-their-way\**" Link="fixtures\runs-on-their-way\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\fixtures\run-again\**" Link="fixtures\run-again\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\two-projects\**" Link="fixtures\two-projects\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\other-team\**" Link="fixtures\other-team\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Android project is not in the solution: the tests read its text. -->

@@ -35,7 +35,7 @@ request build has every deploy stage pending, and would be "queued" for producti
 
 - **Deployments** (`DeploymentsPage`) has a card for each app and in it a row for each environment, in the profile's order:
   what runs there, and under it everything in flight and what went wrong. A target without a deployment among the runs
-  read is "not known". **A tap opens the run of the first line**, else the one that runs there (`DeploymentCard.RunId`); a
+  read is "not known", and one [whose stage was run again](ways-to-deploy.md#a-stage-that-was-run-again) says since when. **A tap opens the run of the first line**, else the one that runs there (`DeploymentCard.RunId`); a
   run that was deleted opens nothing.
 - **Releases** (`ReleasesPage`) has the sprints that matter now with their versions, and a column for each environment. Where
   the columns would take more than about half of the width (many or long names, the largest text), each environment is

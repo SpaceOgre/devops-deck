@@ -183,7 +183,7 @@ public class DeployBranchConfirmTests
         }
 
         // Runs were missed since: not known, with what it ran before.
-        using var missed = await OpenWith(prod with { Current = null, LastKnown = prod.Current });
+        using var missed = await OpenWith(prod with { Now = new NotKnownRunsMissed(prod.Current!) });
         await Assert.That((missed.RequiredName, missed.RequiredNameOf)).IsEqualTo(("Prod and Demo", TypedNames.Several));
         await Assert.That(missed.Warning!).StartsWith(
             $"Prod is production. What it runs now is not known (v2.7.1 on {PipelineRunRules.At(prod.Current!.Time)}, later runs not all read), so the branch main may be older.");
@@ -191,7 +191,7 @@ public class DeployBranchConfirmTests
         // Its run was deleted: said, and still compared by its branch and commit.
         using var deleted = await OpenWith(prod with
         {
-            Current = prod.Current! with { IsRunDeleted = true, Version = null, Label = "main @ 5d1e7a2", SourceRef = "refs/heads/main", Commit = Main },
+            Now = new RunsThere(prod.Current! with { IsRunDeleted = true, Version = null, Label = "main @ 5d1e7a2", SourceRef = "refs/heads/main", Commit = Main }),
         });
         await Assert.That(deleted.Warning!).StartsWith(
             "Prod is production. It runs this same commit of main already: main @ 5d1e7a2 (run 9119, the run is no longer in Azure DevOps).");
@@ -209,7 +209,7 @@ public class DeployBranchConfirmTests
         var connection = test.Services.Connection.Primary!;
         var targets = page.Targets.Lists!.Targets;
         var now = isMissed ? $"not known (v2.7.1 on {PipelineRunRules.At(targets.Single(t => t.Key == "orders-api/Prod").Current!.Time)}, later runs not all read)" : "not known";
-        TargetDeployments[] unknown = [.. targets.Select(t => t.Environment!.Production ? t with { Current = null, LastKnown = isMissed ? targets.Single(o => o.Key == "orders-api/Prod").Current : null } : t)];
+        TargetDeployments[] unknown = [.. targets.Select(t => t.Environment!.Production ? t with { Now = isMissed ? new NotKnownRunsMissed(targets.Single(o => o.Key == "orders-api/Prod").Current!) : new NoSuccessRead() } : t)];
         DeployForm Fixed(IReadOnlyList<TargetDeployments> on) => new(connection, on.Single(t => t.Key == "orders-api/Test"), on, [], () => null);
         AppDeployForm Own(IReadOnlyList<TargetDeployments> on) =>
             new(connection, on.Single(t => t.Key == "search-indexer/Test"), connection.Profile.Deployments!.AppDeploys!.Single(a => a.App == "search-indexer"), on, () => null);
