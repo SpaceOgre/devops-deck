@@ -270,9 +270,16 @@ public static class ListKeyboard
         }
     }
 
-    // A text box, and a drop-down (IsDropDown, open or closed: its arrows, Enter, Space, F6 and type-ahead letters such as
+    /// <summary>
+    /// The class of a small box of buttons that keeps its keys: its keys pass the page it was opened from.
+    /// </summary>
+    public const string KeepsItsKeys = "keeps-keys";
+
+    // A text box, such a box, and a drop-down (IsDropDown, open or closed: its arrows, Enter, Space, F6 and type-ahead letters such as
     // l choose in it), keep their keys; the page's own key handler gives Esc in a closed drop-down back to the selected row.
-    private static bool KeepsKeys(object? source) => source is TextBox || IsDropDown(source);
+    private static bool KeepsKeys(object? source) =>
+        source is TextBox || IsDropDown(source)
+        || (source as Visual)?.GetSelfAndVisualAncestors().Any(v => v is Control control && control.Classes.Contains(KeepsItsKeys)) == true;
 
     private static bool PassesTextBoxes(KeyEventArgs e) =>
         (e.Key, e.KeyModifiers) == (Key.B, KeyModifiers.Control) || PaneKeys.ViewFor(e.Key, e.KeyModifiers) != 0;
@@ -307,10 +314,13 @@ public static class ListKeyboard
             && (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is { } button && (ReferenceEquals(button, bar) || bar.IsVisualAncestorOf(button));
     }
 
-    // A button of a pane's ActionRow, or a diagram's in a text, that shows the focus ring (reached with Tab) is pressed by Enter, and Alt+Down opens
+    /// <summary>The class of a button outside an <see cref="ActionRow"/> that Enter presses while it shows the focus ring.</summary>
+    public const string PressedByEnter = "pressed-by-enter";
+
+    // A button of a pane's ActionRow, a diagram's in a text or one of the class PressedByEnter, that shows the focus ring (reached with Tab) is pressed by Enter, and Alt+Down opens
     // its menu. After a click it has no ring, and the keys stay the pane's.
     private static bool PressesRowButton(KeyEventArgs e) =>
-        e.Source is Button button && (button.FindAncestorOfType<ActionRow>() is not null || button.FindAncestorOfType<DiagramView>() is not null)
+        e.Source is Button button && (button.FindAncestorOfType<ActionRow>() is not null || button.FindAncestorOfType<DiagramView>() is not null || button.Classes.Contains(PressedByEnter))
         && (((e.Key, e.KeyModifiers) == (Key.Enter, KeyModifiers.None) && button.Classes.Contains(":focus-visible"))
             || (ActionMenuButton.IsOpenKey(e) && button.FindAncestorOfType<ActionMenuButton>() is not null));
 

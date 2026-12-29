@@ -179,7 +179,7 @@ public sealed partial class WorkItemEditing(WorkItemDetailViewModel pane, IWorkI
 
         var after = row.PaneData = previous.After(saved.Rev, LoadWorkItemDetails.Map(saved));
         pane.ShowPaneData(row, keepCursor: true);
-        pane.StartMentions(row, after);
+        pane.Mentioned.Start(row, after);
     }
 
     private static TaskCompletionSource Done()

@@ -77,6 +77,8 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             item => Task.FromResult<ActionRequest?>(OpenMovePicker(item)));
         Editing = new WorkItemEditing(this, lists, actions, launcher);
         CommentEditing = new WorkItemCommentEditing(this, lists, actions, _mentions);
+        Reactions = new WorkItemReactions(this, lists, actions);
+        Mentioned = new WorkItemPaneMentions(this, lists, actions, _mentions);
         EditAction = _bound.Add(WorkItemActions.Edit, item => OwnProject(item, Editing.Check), _ => Editing.RunAsync(Selected!));
         _rows = rows;
         TagEditing = new TagEditor(actions, () => _lists.Connection);
@@ -246,6 +248,12 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     /// <summary>Edit of the person's own comments.</summary>
     public WorkItemCommentEditing CommentEditing { get; }
 
+    /// <summary>What the pane's texts can mention.</summary>
+    internal WorkItemPaneMentions Mentioned { get; }
+
+    /// <summary>The reactions of the comments.</summary>
+    public WorkItemReactions Reactions { get; }
+
     /// <summary>
     /// A link in a text clicked (<see cref="Shared.Design.Controls.MarkdownView"/> passes its <see cref="Uri"/>): a work item or
     /// pull request page of the connected organisation and project opens beside, any other http(s) address in the browser.
@@ -279,7 +287,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     {
         for (var i = 0; i < 4; i++)
         {
-            await Task.WhenAll(AllLoads.Select(l => l.Loaded).Append(Environments.WhenIdleAsync()).Append(Task.WhenAny(Moving, _moveAsked.Task)).Append(Editing.Prepared));
+            await Task.WhenAll(AllLoads.Select(l => l.Loaded).Append(Environments.WhenIdleAsync()).Append(Task.WhenAny(Moving, _moveAsked.Task)).Append(Editing.Prepared).Append(Reactions.Sending).Append(Reactions.AccessRead));
         }
     }
 
@@ -400,6 +408,11 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             return Services?.Claude?.IsOpen == true;
         }
 
+        if (Reactions.StartAction(name) is { } reacted)
+        {
+            return reacted;
+        }
+
         if (CommentEditing.StartAction(name) is { } edited)
         {
             return edited;
@@ -500,6 +513,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     public void Dispose()
     {
         TagEditing.Detach();
+        Reactions.Dispose();
         Editing.Stop();
         Selection.SelectionChanged -= OnSelectionChanged;
         Selection.SelectedRowChanged -= OnSelectedRowChanged;
@@ -694,6 +708,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     public bool RefreshInPane(long since)
     {
         TagEditing.Reread();
+        Reactions.TryAgain();
         Top.ReadSettingsAgain();
         if (Services is null || Selected is not { Snapshot: not null, PaneData: { } data } row)
         {
@@ -899,7 +914,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             StartDiscussion(row, data, null);
         }
 
-        StartMentions(row, data);
+        Mentioned.Start(row, data);
     }
 
     private void StartDetails(WorkItemRowViewModel row, WorkItemPaneData data, WorkItemPaneData? previous)
@@ -924,7 +939,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
                 StartChildren(row, data);
             }
 
-            StartMentions(row, data);
+            Mentioned.Start(row, data);
         }, $"Could not load the details of {row.Snapshot?.Name ?? id.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
     }
 
@@ -993,7 +1008,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             data.Children = children;
             data.AreChildrenRead = true;
             ShowPaneData(row, keepCursor: true);
-            StartMentions(row, data);
+            Mentioned.Start(row, data);
         }, "Could not load the child items");
     }
 
@@ -1008,7 +1023,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             data.Discussion = discussion;
             CommentEditing.Read(id, discussion);
             ShowPaneData(row, keepCursor: true);
-            StartMentions(row, data);
+            Mentioned.Start(row, data);
         }, "Could not load the discussion");
     }
 
@@ -1026,95 +1041,26 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         }
     };
 
-    // Once the texts and the discussion are in: the work items they mention that nothing holds (one batch) and the
-    // people nothing names (one identities read). Each at most once per row and revision.
-    internal void StartMentions(WorkItemRowViewModel row, WorkItemPaneData data)
+    /// <summary>Reads the discussion of <paramref name="row"/> again (after a reaction: nothing of the lists changed).</summary>
+    internal void ReadDiscussionAgain(WorkItemRowViewModel row)
     {
-        ShowMentions(row);
-        if (Services is not { } services || data.Details is not { } details || data.Discussion is not { } discussion || !ReferenceEquals(row, Selected))
+        if (row.PaneData is not { } data)
         {
             return;
         }
 
-        var connection = _lists.Connection;
-        var texts = TextsOf(details, discussion);
-        if (data.MentionedWorkItems is null && !MentionedWorkItems.IsLoading)
+        if (ReferenceEquals(row, Selected))
         {
-            var known = _mentions.KnownWorkItems.ToHashSet();
-            var reader = new LinkedWorkItems(connection, services.Store, services.Time);
-            MentionedWorkItems.Start(async ct =>
-            {
-                var ids = (await Task.Run(() => WorkItemMentions.Ids(texts), ct)).WorkItems.Where(id => !known.Contains(id)).ToList();
-                return ids.Count == 0 ? [] : await reader.LoadAsync(ids, ct);
-            }, items =>
-            {
-                data.MentionedWorkItems = items;
-                ShowMentions(row);
-            }, "Could not load the mentioned work items");
+            StartDiscussion(row, data, null);
         }
-
-        if (!data.PeopleRead && !MentionedPeople.IsLoading)
+        else
         {
-            var known = PeopleOf(row).Ids.ToList();
-            MentionedPeople.Start(async ct =>
-            {
-                var mentioned = (await Task.Run(() => WorkItemMentions.Ids(texts), ct)).People;
-                return await Shared.People.MentionedPeople.ReadAsync(connection, mentioned, known, _actions.Log, ct);
-            }, _ =>
-            {
-                data.PeopleRead = true;
-                ShowMentions(row);
-            }, "Could not load the names of the mentioned people");
+            data.Discussion = null;
         }
     }
 
-    private static List<string> TextsOf(WorkItemDetails details, WorkItemDiscussion discussion) =>
-        [details.Description.Markdown, .. details.Sections.Select(s => s.Text.Markdown), .. discussion.Comments.Select(c => c.Text.Markdown)];
-
-    // The people the selected item carries, at no cost: its assignee and the comments' authors.
-    private static Shared.People.MentionedPeople PeopleOf(WorkItemRowViewModel? row)
-    {
-        var people = new Shared.People.MentionedPeople();
-        if (row?.Snapshot is { } item)
-        {
-            people.Add(WorkItemChild.PersonOf(item));
-        }
-
-        foreach (var comment in row?.PaneData?.Discussion?.Comments ?? [])
-        {
-            people.Add(comment.Author);
-        }
-
-        return people;
-    }
-
-    // What the texts can mention now: the parent, the children, what the running lists hold, the work items read by id;
-    // and the people the item carries, the signed-in user and the people read by id.
-    internal void ShowMentions(WorkItemRowViewModel? row)
-    {
-        if (!ReferenceEquals(row, Selected))
-        {
-            return;
-        }
-
-        var connection = _lists.Connection;
-        var items = new List<LinkedWorkItem>();
-        foreach (var list in RunningWorkItems.Of(connection).Select(r => r.List))
-        {
-            items.AddRange(list.Items.Concat(list.Parents).Select(i => LinkedWorkItem.Create(
-                i,
-                WorkItemRules.TypeOfOwn(list, i, connection.Project))));
-        }
-
-        items.AddRange(row?.PaneData?.Children?.Select(c => c.Item) ?? []);
-        items.AddRange(row?.PaneData?.MentionedWorkItems ?? []);
-        if (row is not null)
-        {
-            SuggestedItems.Shown(connection, row);
-        }
-
-        _mentions.Show(items, PeopleOf(row).ToList(connection));
-    }
+    /// <summary>Shows the comments shown again, after what they offer changed.</summary>
+    internal void ShowDiscussionAgain() => ShowDiscussion(Selected, Selected?.PaneData?.Discussion);
 
     // Shows what the row's pane data holds (or the row's plain description before it is read).
     internal void ShowPaneData(WorkItemRowViewModel? row, bool keepCursor)
@@ -1144,7 +1090,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         ShowTags();
         ShowLinks(keepCursor);
         ShowDiscussion(row, data?.Discussion);
-        ShowMentions(row);
+        Mentioned.Show(row);
     }
 
     private void ShowDiscussion(WorkItemRowViewModel? row, WorkItemDiscussion? discussion)
@@ -1161,7 +1107,14 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             : null;
     }
 
-    private void OnLoadChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(IsLoadingDetails));
+    private void OnLoadChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(IsLoadingDetails));
+        OnPropertyChanged(nameof(IsLoadingDiscussion));
+    }
+
+    /// <summary>The comments are being read and none shows yet: a read again never moves what is shown.</summary>
+    public bool IsLoadingDiscussion => Discussion.IsLoading && Comments.Count == 0;
 
     /// <summary>The texts are being read and nothing formatted shows yet.</summary>
     public bool IsLoadingDetails => Details.IsLoading && !HasDetails;

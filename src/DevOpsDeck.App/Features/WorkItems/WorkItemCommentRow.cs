@@ -1,9 +1,11 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.People;
+using DevOpsDeck.App.Shared.Sync;
 
 namespace DevOpsDeck.App.Features.WorkItems;
 
@@ -43,6 +45,61 @@ public sealed partial class WorkItemCommentRow(int id) : ObservableObject
     [ObservableProperty]
     public partial bool IsEditOff { get; private set; }
 
+    /// <summary>The chips under it: the kinds it has, in order.</summary>
+    public ObservableCollection<ReactionChip> Chips { get; } = [];
+
+    /// <summary>The six in the face's box.</summary>
+    public ObservableCollection<ReactionChoice> Choices { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasReactions { get; private set; }
+
+    /// <summary>Whether it has a face and pressable chips.</summary>
+    [ObservableProperty]
+    public partial bool CanReact { get; private set; }
+
+    /// <summary>The face's box is open.</summary>
+    [ObservableProperty]
+    public partial bool IsPickerOpen { get; set; }
+
+    /// <summary>The face's name for a screen reader.</summary>
+    public string ReactName => $"React to {AuthorName}'s comment";
+
+    internal void ShowReactions(
+        IReadOnlyList<CommentReaction> reactions,
+        bool canReact,
+        Func<ReactionKind, ICommand> toggle,
+        Func<ReactionKind, ICommand> choose)
+    {
+        CanReact = canReact;
+        if (!canReact)
+        {
+            IsPickerOpen = false;
+        }
+
+        if (Choices.Count == 0)
+        {
+            foreach (var kind in CommentReactions.Kinds)
+            {
+                Choices.Add(new ReactionChoice(kind, choose(kind)));
+            }
+        }
+
+        foreach (var choice in Choices)
+        {
+            choice.Update(CommentReactions.IsMine(reactions, choice.Kind));
+        }
+
+        KeyedListDiffer.ApplyRows(
+            Chips,
+            reactions,
+            r => r.Kind,
+            chip => chip.Kind,
+            kind => new ReactionChip(kind, toggle(kind)),
+            (chip, reaction) => chip.Update(reaction, canReact));
+        HasReactions = Chips.Count > 0;
+    }
+
     internal void ShowEdit(ICommand? edit, ActionAvailability check) =>
         (IsEditOff, EditToolTip, Edit) = (!check.CanRun, check.CanRun ? "Edit your comment" : check.Reason, edit);
 
@@ -54,6 +111,7 @@ public sealed partial class WorkItemCommentRow(int id) : ObservableObject
             Snapshot = comment;
             Author = comment.Author;
             AuthorName = comment.Author.Name;
+            OnPropertyChanged(nameof(ReactName));
             if (Text != comment.Text)
             {
                 Text = comment.Text;

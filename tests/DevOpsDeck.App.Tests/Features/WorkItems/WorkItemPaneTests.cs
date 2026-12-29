@@ -17,7 +17,7 @@ public class WorkItemPaneTests
 {
     private const string Details = "POST _apis/wit/workitemsbatch?api-version=7.2-preview.1";
 
-    private static string Comments(int id) => $"GET Sample Project/_apis/wit/workItems/{id}/comments?$top=50&order=desc&api-version=7.2-preview.4";
+    private static string Comments(int id) => $"GET Sample Project/_apis/wit/workItems/{id}/comments?$top=50&order=desc&$expand=reactions&api-version=7.2-preview.4";
 
     [Test]
     public async Task Selecting_a_work_item_reads_its_texts_and_comments_then_its_children_and_mentions_once()

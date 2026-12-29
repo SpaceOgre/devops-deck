@@ -46,6 +46,14 @@ public static class WorkItemActions
     /// <summary>N: a new comment in the work item's discussion (shows the Discussion tab first).</summary>
     public static ActionDescriptor NewComment { get; } = new("new-comment", "Work item: comment", "Comment", "N") { Icon = "Icon.CommentAdd", Main = 3 };
 
+    /// <summary>Gives your reaction to a comment (<see cref="AddCommentReaction"/>): a chip or the face's box; <c>add-reaction:&lt;comment&gt;:&lt;kind&gt;</c>.</summary>
+    public static ActionDescriptor AddReaction { get; } =
+        new("add-reaction", "Work item: react to a comment", "React", string.Empty) { Kind = ActionKind.Direct };
+
+    /// <summary>Takes your reaction back (<see cref="RemoveCommentReaction"/>): <c>remove-reaction:&lt;comment&gt;:&lt;kind&gt;</c>.</summary>
+    public static ActionDescriptor RemoveReaction { get; } =
+        new("remove-reaction", "Work item: take back a reaction", "Take back", string.Empty) { Kind = ActionKind.Direct };
+
     /// <summary>Shift+E: the item's fields and texts in one form, saved together after a review.</summary>
     public static ActionDescriptor Edit { get; } = new("edit", "Work item: edit…", "Edit…", "Shift+E") { ToolTipLabel = "Edit", Icon = "Icon.Draft" };
 

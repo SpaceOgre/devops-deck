@@ -1,0 +1,53 @@
+<!-- The face at the end of a work item comment's author line and the box of six it opens: the arrows move, Enter or a click gives
+     yours or takes it back (mine are marked) and closes it, Esc closes it. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
+             x:Class="DevOpsDeck.App.Features.WorkItems.ReactionFace"
+             x:DataType="wi:WorkItemCommentRow"
+             IsVisible="{Binding CanReact}">
+    <UserControl.Styles>
+        <Style Selector="Button#FaceButton.open">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="Button.reaction-choice">
+            <Setter Property="Width" Value="{StaticResource Size.Row.Double}" />
+            <Setter Property="Height" Value="{StaticResource Size.Row.Double}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.reaction-choice.mine">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <Button x:Name="FaceButton" Classes="ghost icon pressed-by-enter" Classes.open="{Binding IsPickerOpen}" ToolTip.Tip="Add a reaction"
+                AutomationProperties.Name="{Binding ReactName}">
+            <c:GlyphIcon Data="{StaticResource Icon.React}" />
+        </Button>
+        <Popup x:Name="Picker" IsOpen="{Binding IsPickerOpen, Mode=TwoWay}" PlacementTarget="{Binding #FaceButton}"
+               Placement="BottomEdgeAlignedRight" VerticalOffset="4" IsLightDismissEnabled="True" ShouldUseOverlayLayer="True">
+            <ContentControl Classes="keeps-keys" Theme="{StaticResource SearchPickerDropDown}">
+                <ItemsControl ItemsSource="{Binding Choices}" AutomationProperties.Name="Reactions">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="wi:ReactionChoice">
+                            <Button Classes="ghost reaction-choice" Classes.mine="{Binding IsMine}" Command="{Binding Choose}"
+                                    AutomationProperties.Name="{Binding Spoken}" ToolTip.Tip="{Binding Spoken}">
+                                <TextBlock Text="{Binding Emoji}" FontFamily="{StaticResource Font.Emoji}" FontSize="{StaticResource FontSize.Heading}" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ContentControl>
+        </Popup>
+    </Panel>
+</UserControl>

@@ -143,7 +143,8 @@ public sealed record WorkItemPaneServices(
     IReadOnlyList<Shared.Actions.IUnsentDraft>? Drafts = null,
     Shared.Claude.ClaudeHandoff? Claude = null,
     Shared.Settings.SettingsStore? Settings = null,
-    WorkItemEditStore? Edits = null)
+    WorkItemEditStore? Edits = null,
+    Shared.Connection.TokenAccess? Access = null)
 {
     /// <summary>The services of the app, for <paramref name="connection"/>.</summary>
     public static WorkItemPaneServices For(Shared.Connection.ActiveConnection connection, Shell.AppServices services)
@@ -158,6 +159,7 @@ public sealed record WorkItemPaneServices(
             services.Drafts,
             services.Claude,
             services.Settings,
-            WorkItemEditStore.For(services));
+            WorkItemEditStore.For(services),
+            services.Connection.TokenAccess);
     }
 }
