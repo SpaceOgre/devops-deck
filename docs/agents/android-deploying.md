@@ -71,7 +71,7 @@ Everything on this page holds for it, through the same code, but for this:
    commit or cannot be read stops it. Tags are matched by their whole name, as Azure DevOps finds them by how they begin. For a roll back instead **its run and that one's stages**
    ([what has to be the same](ways-to-deploy.md#rules-of-single-ways)).
 2. `RunPermission` is still good: it is for this pipeline and this body (`RollBackPermission`: this run and this stage), once, for a short while, and leaving the app ends it.
-3. The phone has stored that a run may be started (`UnsureChanges`): the pipeline's number, the time and for a roll back the numbers of the run, the stage's place and its attempt, no name and no version, **also with Remember the lists off**.
+3. The phone has stored that a run may be started (`UnsureChanges`): the pipeline's number, the time and for a roll back the numbers of the run, the stage's place and its attempt, no name and no version, **also with Remember the lists off**. It stays in what is stored until its answer, whatever is read meanwhile.
    When it cannot, nothing is sent.
 4. `SendStep.StartRunAsync`, or `RollBackAsync`, asks for the permit of these bytes, and sends them once.
 
@@ -102,7 +102,7 @@ All need Start deployments and the permit. Then `ProfileRuns` works out **from t
 
 ## Requests
 
-On the fixtures: Deploy opened as the first thing 53 (what Deployments and Releases read, and what is new), after both of them only what is due. Check it 1. The
+On the fixtures: Deploy opened as the first thing 54 (what Deployments and Releases read with the switch on, and what is new), after both of them only what is due. Check it 1. The
 last look 15, a sixteenth for the tag, then the run. Roll back opened as the first thing 32, Go on none, the last look 16 (two of them the run and its stages), then the stage.
 
 ## Assumed

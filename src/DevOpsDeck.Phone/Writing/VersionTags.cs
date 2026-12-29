@@ -34,6 +34,9 @@ public sealed class VersionTags
     private TagQuestion? _confirmed;
     private TagPermission? _permission;
 
+    // Noted before it is sent and until its answer: whatever is stored meanwhile has it too.
+    private Unheard? _out;
+
     // Gives up the reads of the last look, while there are any.
     private Func<Task>? _giveUp;
     private Task _givingUp = Task.CompletedTask;
@@ -125,7 +128,7 @@ public sealed class VersionTags
         }
 
         // What was read before the last one without an answer does not say whether that one is there.
-        if ((WhyNot ?? (asked.Moment < Moment ? $"{NothingCreated}: the tags have to be read again first. Pull down." : null)) is { } why)
+        if ((WhyNot ?? (asked.Moment < Moment ? $"{NothingCreated}: the tags have to be read again first. Tap Read again." : null)) is { } why)
         {
             asked.Problem = why;
             Changed?.Invoke();
@@ -274,11 +277,12 @@ public sealed class VersionTags
 
     private bool IsOld(Unheard last) => _time.GetUtcNow() - last.At >= DeploymentStarts.MayTurnUpFor;
 
-    // As they are now, and whether the person was told of all of them.
+    // As they are now, with the one that is out, and whether the person was told of all of them.
     private void Store()
     {
-        _unsure.Note(_key, _mayBe.Count == 0 ? null : Stored(_mayBe));
-        if (_mayBe.All(u => u.IsSaid))
+        List<Unheard> all = _out is { } sent ? [.. _mayBe, sent] : _mayBe;
+        _unsure.Note(_key, all.Count == 0 ? null : Stored(all));
+        if (all.All(u => u.IsSaid))
         {
             _unsure.Said(_key);
         }
@@ -298,7 +302,7 @@ public sealed class VersionTags
         {
             var change = await LookAsync(question, permission, look.Token);
             sentAt = _time.GetUtcNow();
-            sent = change ?? await SendAsync(question, permission, sentAt);
+            sent = change ?? await SendAsync(question, permission, sentAt, look.Token);
         }
 #pragma warning disable CA1031 // The send step tells whatever happens once it has begun. Should it not, the tag may be there.
         catch (Exception)
@@ -309,7 +313,7 @@ public sealed class VersionTags
         finally
         {
             permission.End();
-            (_permission, _confirmed, _isClosed) = (null, null, false);
+            (_permission, _confirmed, _out, _isClosed) = (null, null, null, false);
             _giveUp = null;
             await _givingUp;
         }
@@ -345,14 +349,20 @@ public sealed class VersionTags
             return OtherConnection;
         }
 
+        return await LookedAsync(permission, async () => await ReadAsync(question.Plan.Wanted, question.Plan.Connection, cancellationToken) switch
+        {
+            TagLook.Not not => not.Why,
+            TagLook.Found found => question.Plan.ChangeTo(found.Plan, _time) is { } changed ? $"{changed} It is read again: look at it once more." : null,
+        });
+    }
+
+    // What a read found to be different, or why it could not be read; null when neither, and the person is still there.
+    private async Task<SendResult?> LookedAsync(TagPermission permission, Func<Task<string?>> read)
+    {
         SendResult? change;
         try
         {
-            change = await ReadAsync(question.Plan.Wanted, question.Plan.Connection, cancellationToken) switch
-            {
-                TagLook.Not not => new(SendOutcome.ChangedMeanwhile, $"{NothingCreated}: {not.Why}"),
-                TagLook.Found found => question.Plan.ChangeTo(found.Plan, _time) is { } changed ? new(SendOutcome.ChangedMeanwhile, $"{NothingCreated}: {changed} It is read again: look at it once more.") : null,
-            };
+            change = await read() is { } why ? new(SendOutcome.ChangedMeanwhile, $"{NothingCreated}: {why}") : null;
         }
         catch (OperationCanceledException) when (permission.IsOver)
         {
@@ -374,18 +384,25 @@ public sealed class VersionTags
     /// <summary>The question for what was read, begun at <paramref name="moment"/>.</summary>
     internal TagQuestion Ask(TagPlan plan, int moment) => new(plan, moment, MayTurnUp, _time);
 
-    private async Task<SendResult> SendAsync(TagQuestion question, TagPermission permission, DateTimeOffset at)
+    private async Task<SendResult> SendAsync(TagQuestion question, TagPermission permission, DateTimeOffset at, CancellationToken cancellationToken)
     {
         // First on the phone: when Android stops the app before the answer, the next start says that it may have been created.
-        _unsure.Note(_key, Stored([.. _mayBe, new Unheard(at, 0, null, null)]));
+        _out = new Unheard(at, 0, null, null);
+        Store();
         if (!await Task.Run(_unsure.Flush))
         {
             return NotSent($"{NothingCreated}: the phone could not store that a tag may be created, and it does that before it sends one. Try again.");
         }
 
+        // The look before it took a while, and the branch and the tags were its first reads.
         if (permission.IsOver)
         {
             return Gone();
+        }
+
+        if (await LookedAsync(permission, () => question.Plan.LastChangeAsync(cancellationToken)) is { } change)
+        {
+            return change;
         }
 
         // Another project or profile meanwhile: this version is not of it.

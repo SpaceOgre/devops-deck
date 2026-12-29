@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.GitTags;
+using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Images;
@@ -377,7 +378,7 @@ internal sealed class SendStep
             "Nothing was answered.",
             AnswerResultOf,
             // A yes that does not show this answer in this approval says nothing.
-            yes => yes.Outcome == SendOutcome.Sent && (updated is null || !Has(updated, status, me)) ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
+            yes => yes.Outcome == SendOutcome.Sent && (!ApprovalAnswerRules.Shows(updated, status, me)) ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
         return result is null ? new SendIsBusy() : result.Outcome switch
         {
             SendOutcome.MayHaveBeenSent => new ApprovalSent(result),
@@ -386,11 +387,6 @@ internal sealed class SendStep
                 => new ApprovalSent(result, updated),
         };
     }
-
-    // Its steps say who answered what. An answer without steps says it only as a whole, and one with a hole in them says nothing.
-    private static bool Has(Approval updated, ApprovalStatus status, Guid me) => updated.Steps is { Count: > 0 } steps
-        ? steps.All(s => s is not null) && steps.Any(s => s.Status == status && PersonKey.IsSame(s.ActualApprover?.Id, me))
-        : updated.Status == status;
 
     /// <summary>
     /// The vote of <paramref name="me"/>, the person the token belongs to, on a pull request. It goes only while

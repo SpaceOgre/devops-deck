@@ -58,7 +58,7 @@ public sealed class TeamPages
         Connection = connection;
         Deployments = connection.Profile.HasDeployments ? new DeploymentsPage(connection, AnsweredApprovals.For(others), store, time) { Moment = () => starts.Moment } : null;
         Deployments?.WasRead += starts.Seen;
-        Releases = connection.Profile.HasVersioning ? new ReleasesPage(connection, others, Deployments, store, time) { Moment = () => tags.Moment } : null;
+        Releases = connection.Profile.HasVersioning ? new ReleasesPage(connection, others, Deployments, store, time) { Moment = () => tags.Moment, ReadsBranches = () => tags.IsOn } : null;
         Releases?.WasRead += SeeTags;
         Tabs = [PipelinesTab.Runs, .. Deployments is null ? Array.Empty<PipelinesTab>() : [PipelinesTab.Deployments], .. Releases is null ? Array.Empty<PipelinesTab>() : [PipelinesTab.Releases]];
     }

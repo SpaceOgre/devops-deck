@@ -35,8 +35,15 @@ public sealed record TagEffects(EarlierTagChoice Earlier, TagStarts Starts, stri
     }
 
     /// <summary>Where a pipeline that starts may deploy it, and what runs there now, a line each.</summary>
-    public IReadOnlyList<string> Lines =>
-        [.. Deploys.Select(d => $"{d.Target}: runs {d.Now} now{(d.InFlight is { } other ? $", has {other}" : string.Empty)}")];
+    public IReadOnlyList<string> Lines => LinesWith(static _ => null);
+
+    /// <summary><see cref="Lines"/>, each with the mark of its environment (<c>production</c>), where it has one.</summary>
+    public IReadOnlyList<string> LinesWith(Func<string, string?> markOf)
+    {
+        ArgumentNullException.ThrowIfNull(markOf);
+        return [.. Deploys.Select(d =>
+            $"{d.Target}{(markOf(d.Environment) is { } mark ? $" ({mark})" : string.Empty)}: runs {d.Now} now{(d.InFlight is { } other ? $", has {other}" : string.Empty)}")];
+    }
 
     /// <summary>Why the name of an environment is asked for.</summary>
     public string NameWhy => Starts is { SawDeploy: true, Tag: { } tag }

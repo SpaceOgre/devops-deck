@@ -33,11 +33,8 @@ public static class WriteScopes
     /// <summary>For starting a deployment or a roll back, and nothing else: only for who turned <see cref="StartDeployments"/> on. No other write of the app asks for more of Build than Read.</summary>
     public const string Build = "Build: Read & execute";
 
-    /// <summary>The switch in Settings.</summary>
+    /// <summary>The switch in Settings; <see cref="StartNeeds"/> says what it turns on.</summary>
     public const string StartDeployments = "Start deployments";
-
-    /// <summary>What it turns on.</summary>
-    public const string StartDeploymentsUnder = "Deploy, redeploy and roll back from the Deployments tab, and tag the next version from Releases. It asks for your fingerprint or screen lock, now and before each";
 
     /// <summary>What a token with <see cref="Build"/> can do.</summary>
     public const string BuildWarning = "Azure DevOps cannot limit that to some pipelines: whoever has that token can start every pipeline you can. Give the token a short life, such as 90 days.";
@@ -47,9 +44,6 @@ public static class WriteScopes
 
     /// <summary>For a new version tag that was refused.</summary>
     public const string TagRefused = $"Nothing was created. The token may lack {Code}, or you may not create tags in this repository.";
-
-    /// <summary>Under <see cref="StartDeployments"/>: what of it needs <see cref="Code"/>.</summary>
-    public const string TagsNeed = $"To tag a version it also needs {Code}, which would also let whoever has the token push code. Without it everything else here works.";
 
     public const string NotSeen = "The app cannot see whether a token may write.";
 

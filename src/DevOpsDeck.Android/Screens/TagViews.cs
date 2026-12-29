@@ -111,13 +111,14 @@ internal sealed class TagView : QuestionView
     private void DrawFoot(TagPage page, TagQuestion? question)
     {
         var (isSending, isOut) = question is null ? (false, false) : (_tags.IsSending(question), _tags.IsOut(question));
-        Footer.Child = Part("foot", [question, page.CanConfirm, page.Problem, page.WhyNot, page.Read.IsReading, isSending, isOut], () =>
+        Footer.Child = Part("foot", [question, page.CanConfirm, page.Problem, page.WhyNot, page.CanReadAgain, page.IsOver, isSending, isOut], () =>
         {
             var foot = Ui.Column(Sizes.Gap);
             if (question is null)
             {
-                var close = Ui.Secondary("Close", _shell.Back);
-                foot.Children.Add(page.Read.IsReading ? close : new ButtonPair { Children = { close, Ui.Secondary("Read again", () => _ = page.RefreshAsync()) } });
+                // Releases reads again what it offers when it is shown.
+                var close = Ui.Secondary(page.IsOver ? "Back to Releases" : "Close", _shell.Back);
+                foot.Children.Add(page.CanReadAgain ? new ButtonPair { Children = { close, Ui.Secondary("Read again", () => _ = page.RefreshAsync()) } } : close);
                 return DeployTop.Foot(foot);
             }
 
@@ -130,7 +131,7 @@ internal sealed class TagView : QuestionView
                 foot.Children.Add(said);
             }
 
-            if (!isSending && !page.CanConfirm && !page.Read.IsReading && page.Read.Trouble is not null)
+            if (page.CanReadAgain)
             {
                 foot.Children.Add(Ui.Secondary("Read again", () => _ = page.RefreshAsync()));
             }

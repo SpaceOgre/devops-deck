@@ -50,7 +50,7 @@ public sealed class TagQuestion
     public string Starts => Plan.Effects.Text;
 
     /// <summary>Where that may deploy it, and what runs there now.</summary>
-    public IReadOnlyList<string> Deploys => Plan.Effects.Lines;
+    public IReadOnlyList<string> Deploys => Plan.Deploys;
 
     public IReadOnlyList<string> Warnings { get; }
 

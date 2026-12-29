@@ -317,6 +317,49 @@ public sealed partial class DeploymentStartTests
         never.TrySetCanceled();
     }
 
+    /// <summary>While one is out, what is stored of an earlier one through the same pipeline does not take its place, nor count it as told.</summary>
+    [Test]
+    [Arguments("read")]
+    [Arguments("told")]
+    public async Task What_is_out_stays_stored(string what)
+    {
+        var never = new TaskCompletionSource();
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire);
+        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        await ConfirmAsync(phone);
+        await Assert.That(phone.App.TakeWords()).IsNotNull();
+        await Deployments(phone).RefreshAsync();
+        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        wire.Until = never.Task;
+        var isOut = new TaskCompletionSource();
+        Starts(phone).Changed += () => _ = Starts(phone).IsAnyOut && isOut.TrySetResult();
+        var sending = ConfirmAsync(phone);
+        await isOut.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        if (what == "read")
+        {
+            await Deployments(phone).RefreshAsync();
+        }
+        else
+        {
+            Starts(phone).Said(51);
+        }
+
+        await Assert.That(sending.IsCompleted).IsFalse();
+        await Assert.That(phone.App.Unsure.Flush()).IsTrue();
+        // The file as Android would leave it, when it stops the app now.
+        var stored = new UnsureChanges(Path.Combine(phone.Folder, "changes"), phone.Keys, isOn: true);
+        await stored.LoadAsync();
+        var saved = phone.App.Session!.Saved;
+        var (_, state) = stored.DeploymentsOf(saved.Organisation, saved.UserId, saved.ProjectId).Single();
+        await Assert.That((state.State.Split(';').Length, state.IsSaid)).IsEqualTo((2, false));
+
+        var next = phone.Again();
+        await next.StartAsync();
+        await Assert.That(next.TakeWords()!.Split("It is not known whether the run was started").Length - 1).IsEqualTo(2);
+        never.TrySetCanceled();
+    }
+
     /// <summary>Off, as it is at first: no button, no request, and the address is refused.</summary>
     [Test]
     public async Task Off_there_is_nothing_of_it()
@@ -419,7 +462,7 @@ public sealed partial class DeploymentStartTests
         await Assert.That(wire.Read).IsEmpty();
         Starts(phone).Asking!.Names[0].Typed = "Prod";
         await ConfirmAsync(phone);
-        await Assert.That((opened, wire.Read.Count, wire.Written.Count)).IsEqualTo((53, 15, 1));
+        await Assert.That((opened, wire.Read.Count, wire.Written.Count)).IsEqualTo((54, 15, 1));
     }
 
     /// <summary>Disconnecting waits for one that has gone out, and says what became of it, also when nothing was heard.</summary>

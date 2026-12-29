@@ -7,7 +7,8 @@ namespace DevOpsDeck.Phone.Team;
 /// <summary>What the screen of a new tag shows once it was read: the question, or why there is none.</summary>
 /// <param name="Question">What is asked; null when nothing can be created.</param>
 /// <param name="Why">Why not, as a sentence; null with a question.</param>
-public sealed record TagAsked(TagQuestion? Question, string? Why);
+/// <param name="IsOver">Reading it again cannot help: what can be tagged is on Releases.</param>
+public sealed record TagAsked(TagQuestion? Question, string? Why, bool IsOver = false);
 
 /// <summary>
 /// The screen that tags the next version: nothing is chosen on it, so it is the question at once. It reads all of it when it is opened, and
@@ -53,7 +54,17 @@ public sealed class TagPage
     /// <summary>Why the button is off; null when it is not.</summary>
     public string? WhyNot => Question is not { } question ? null
         : _tags.IsSending(question) ? null
-        : _tags.WhyNot ?? (Read.IsReading ? "What is there now is being read." : Read.Trouble is not null ? "It could not be read again." : null);
+        : _tags.WhyNot ?? (Read.IsReading ? "What is there now is being read." : Read.Trouble is not null ? "It could not be read again."
+            : IsFromBefore ? "The tags have to be read again first. Tap Read again." : null);
+
+    /// <summary>There is nothing to ask, and reading it again would not change that: the way on is Releases, which is read again.</summary>
+    public bool IsOver => Read is { IsReading: false, Trouble: null, Value: { Question: null, IsOver: true } };
+
+    /// <summary>It can, and has to, be read again here before anything goes.</summary>
+    public bool CanReadAgain => !IsOver && !Read.IsReading && !_tags.IsBusy && (Question is null || Read.Trouble is not null || IsFromBefore);
+
+    // It was read before a tag whose answer did not come, so it does not say whether that one is there.
+    private bool IsFromBefore => Question is { } question && question.Moment < _tags.Moment;
 
     /// <summary>The question can be confirmed.</summary>
     public bool CanConfirm => !_isClosed && Question is { IsReady: true } && WhyNot is null && !_tags.IsBusy;
@@ -106,7 +117,7 @@ public sealed class TagPage
         _wanted ??= _releases.ToTag(Screen.Version);
         if (_wanted is not { } wanted)
         {
-            Read.Take(new TagAsked(null, "This version is not among those that can be tagged now. Look at Releases again."), _releases.Time.GetUtcNow());
+            Read.Take(new TagAsked(null, "This version is not among those that can be tagged now. Look at Releases again.", IsOver: true), _releases.Time.GetUtcNow());
             return;
         }
 
@@ -125,7 +136,7 @@ public sealed class TagPage
             return look switch
             {
                 TagLook.Found found => new TagAsked(_tags.Ask(found.Plan, moment), null),
-                TagLook.Not not => new TagAsked(null, not.Why),
+                TagLook.Not not => new TagAsked(null, not.Why, not.IsOver),
             };
         });
     }

@@ -28,14 +28,15 @@ public sealed partial class VersionTagTests
         var wire = new Wire();
         using var phone = await OpenAsync(wire);
         await Assert.That(Releases(phone).Groups!.SelectMany(g => g.Rows.Concat(g.Hotfixes)).Where(Releases(phone).CanTag).Select(r => (r.Key, r.Name, r.IsNext))).IsEquivalentTo(
-            [("next:2.7.2", "v2.7.2", true), ("next:2.8.1", "v2.8.1", true), ("next:2.9.0", "v2.9.0", true)]);
+            [("next:2.8.1", "v2.8.1", true), ("next:2.9.0", "v2.9.0", true)]);
+        await Assert.That(Rows(phone).Single(r => r.Key == "next:2.7.2").Note).Contains("no new commits since v2.6.8");
         var question = await AskAsync(phone, isTyped: false);
         await Assert.That((question.Title, question.Repository, question.Branch)).IsEqualTo(("Create the tag v2.8.1?", "orders-api", "release/2.8"));
         await Assert.That((question.Commit.Id, question.Commit.Title, question.Commit.Author, question.Commit.ShortId)).IsEqualTo((Tip, "Hotfix: do not round a paid order again", "Robin Sample", "8a0b1c2d"));
         await Assert.That(question.At).IsNotNull();
         await Assert.That(question.BuildText).StartsWith("Build failed ").And.EndsWith("(orders-api CI)");
         await Assert.That(question.Starts).IsEqualTo("Pipelines that start on a new tag will start. v2.8.0 started orders-api Deploy and orders-api CI, which may deploy it to:");
-        await Assert.That(question.Deploys.Select(d => d[..d.IndexOf(':', StringComparison.Ordinal)])).IsEquivalentTo(["orders-api · Test", "orders-api · Prod", "orders-api · Demo", "orders-api docs · Test"]);
+        await Assert.That(question.Deploys.Select(d => d[..d.IndexOf(':', StringComparison.Ordinal)])).IsEquivalentTo(["orders-api · Test", "orders-api · Prod (production)", "orders-api · Demo", "orders-api docs · Test"]);
         await Assert.That(question.Warnings.Single()).StartsWith("Build failed ").And.EndsWith(": the tag is created all the same.");
         await Assert.That(TagQuestion.NoWayBack).IsEqualTo("The app cannot take a tag back. It is removed in the browser, and what it started goes on.");
         await Assert.That(question.Production).IsEqualTo("This may deploy to Prod. Asked because v2.8.0's pipelines may deploy it there.");
@@ -60,6 +61,132 @@ public sealed partial class VersionTagTests
         await Releases(phone).OpenAsync();
         await Assert.That(Releases(phone).Find("v2.8.1")!.Tag!.CommitId).IsEqualTo(Tip);
         await Assert.That(Releases(phone).Find("next:2.8.2")).IsNotNull();
+
+        // Its branch has nothing since, so that one is no tag to make.
+        var after = Rows(phone).Single(r => r.Key == "next:2.8.2");
+        await Assert.That((after.Note, Releases(phone).CanTag(after))).IsEqualTo(("Next · release/2.8, no new commits since v2.8.1", false));
+    }
+
+    /// <summary>The branches are read for it only while it can be tagged; when they cannot be, it is offered and the question looks for itself.</summary>
+    [Test]
+    public async Task A_branch_without_new_commits_is_not_offered()
+    {
+        var wire = new Wire { Rewrite = static (path, text) => WithTag(path, text, "v2.7.9", Tip) };
+        using var phone = await OpenAsync(wire, isOn: false);
+        await Assert.That(wire.Read.Any(p => p.Contains("filter=heads", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(Rows(phone).Single(r => r.Key == "next:2.8.1").Note).IsEqualTo("Next · release/2.8 since v2.8.0, not tagged yet");
+
+        // Turned on after they were read: they are read with their branches as soon as the tab is shown.
+        await phone.App.TurnDeploymentsOnAsync(() => Task.FromResult(true));
+        await Releases(phone).OpenAsync();
+        await Assert.That(wire.Read.Count(p => p.Contains("filter=heads", StringComparison.Ordinal))).IsEqualTo(1);
+        var row = Rows(phone).Single(r => r.Key == "next:2.8.1");
+        await Assert.That((row.Note, Releases(phone).CanTag(row), Releases(phone).ToTag(row.Key))).IsEqualTo(("Next · release/2.8, no new commits since v2.7.9", false, null));
+
+        wire.OnRead = ("filter=heads", () => Task.FromResult(Wire.Answered(500)));
+        await Releases(phone).RefreshAsync();
+        await Assert.That((Releases(phone).Versions.Trouble, Releases(phone).CanTag(Rows(phone).Single(r => r.Key == "next:2.8.1")))).IsEqualTo((null, true));
+    }
+
+    /// <summary>A build that was not found, or whose runs were not read, is a warning with its reason.</summary>
+    [Test]
+    [Arguments("its build", "No build of 8a0b1c2d on release/2.8 was found: the tag is created all the same.")]
+    [Arguments("the builds cannot be read", "It is not known whether 8a0b1c2d was built: the runs could not be read. ")]
+    public async Task A_build_that_is_not_known_is_a_warning(string what, string says)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        Change(wire, what);
+        var warning = (await AskAsync(phone)).Warnings[0];
+        await Assert.That(warning).StartsWith(says);
+        await Assert.That(warning.Length > says.Length).IsEqualTo(what == "the builds cannot be read");
+    }
+
+    /// <summary>The branch and the tags are the very last reads: what changed after they were read the first time, while the rest was, sends nothing.</summary>
+    [Test]
+    [Arguments("the branch moved", "release/2.8 has moved: its newest commit is 5d1e7a20 now, not 8a0b1c2d.")]
+    [Arguments("the branch is gone", "There is no branch release/2.8.")]
+    [Arguments("the tag is there", "v2.8.1 exists already, on bbbbbbbb.")]
+    [Arguments("a later version is there", "is not the version that comes next")]
+    [Arguments("its commit has a version", "There are no new commits on release/2.8 since v2.7.9")]
+    [Arguments("the tags cannot be read", "what was shown could not be read again.")]
+    [Arguments("the branches cannot be read", "what was shown could not be read again.")]
+    [Arguments("back", VersionTags.ClosedWords)]
+    [Arguments("nothing", null)]
+    public async Task What_changed_during_the_last_look_sends_nothing(string what, string? says)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        wire.Clear();
+        var question = await AskAsync(phone);
+        var asked = wire.Read.Count;
+        wire.Clear();
+        var (reached, goOn) = (new TaskCompletionSource(), new TaskCompletionSource());
+
+        // What runs there is the last of the look before.
+        wire.Rewrite = (path, text) =>
+        {
+            if (path.Contains("tagFilters=", StringComparison.Ordinal))
+            {
+                wire.Rewrite = null;
+                if (what == "back")
+                {
+                    wire.Hold = late =>
+                    {
+                        if (!late.Contains("/refs?", StringComparison.Ordinal))
+                        {
+                            return Task.CompletedTask;
+                        }
+
+                        reached.TrySetResult();
+                        return goOn.Task;
+                    };
+                }
+                else if (what != "nothing")
+                {
+                    Change(wire, what);
+                }
+            }
+
+            return text;
+        };
+        var sent = Page(phone).ConfirmAsync(Yes);
+        if (what == "back")
+        {
+            await reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Interrupt(phone, question, "back");
+            goOn.SetResult();
+            await sent;
+            await Assert.That(phone.App.TakeWords()).IsEqualTo($"v2.8.1: {says}");
+        }
+        else if (says is not null)
+        {
+            await sent;
+            await Assert.That(Page(phone).Problem!).StartsWith("Nothing was created: ").And.Contains(says);
+        }
+        else
+        {
+            await sent;
+            await Assert.That((asked, wire.Read.Count(p => !p.Contains("/refs?", StringComparison.Ordinal)))).IsEqualTo((19, 17));
+            await Assert.That(wire.Read.TakeLast(2).All(p => p.Contains("/refs?", StringComparison.Ordinal))).IsTrue();
+        }
+
+        await Assert.That((wire.Written.Count, Tags(phone).IsBusy, IsStored(phone))).IsEqualTo((says is null ? 1 : 0, false, false));
+    }
+
+    /// <summary>What was read before a tag without an answer has to be read again, and the screen has the button for it.</summary>
+    [Test]
+    public async Task A_question_of_before_is_read_again_where_it_stands()
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire);
+        _ = await AskAsync(phone);
+        await Assert.That(Page(phone).CanReadAgain).IsFalse();
+        await OtherAsync(phone);
+        await Assert.That((Page(phone).CanConfirm, Page(phone).CanReadAgain, Page(phone).WhyNot)).IsEqualTo((false, true, "The tags have to be read again first. Tap Read again."));
+        await Page(phone).RefreshAsync();
+        await Assert.That((Page(phone).CanReadAgain, Page(phone).WhyNot)).IsEqualTo((false, null));
+        await Assert.That(Page(phone).Question!.Warnings[0]).StartsWith("It is not known whether v2.9.0 was created at ");
     }
 
     /// <summary>No question is asked while a name is missing, whatever else is there.</summary>
@@ -111,35 +238,39 @@ public sealed partial class VersionTagTests
     [Arguments("an earlier tag started nothing that deploys")]
     [Arguments("production is no target of tags")]
     [Arguments("none is marked")]
+    [Arguments("none is marked, and none is a target of tags")]
     public async Task What_is_not_known_is_typed(string how)
     {
         var wire = new Wire();
-        if (how == "the earlier runs cannot be read")
+        if (how is "the earlier runs cannot be read" or "none is marked, and none is a target of tags")
         {
             wire.OnRead = ("branchName=refs%2Ftags%2F", () => Task.FromResult(Wire.Answered(500)));
         }
         else if (how != "none is marked")
         {
+            // Nothing that is known to deploy.
             wire.Rewrite = static (path, text) => path.Contains("branchName=refs%2Ftags%2F", StringComparison.Ordinal) ? OnlyChecked(text) : text;
         }
 
         using var phone = await OpenAsync(wire, With(profile =>
         {
-            if (how == "none is marked")
+            if (how.StartsWith("none is marked", StringComparison.Ordinal))
             {
                 profile["environments"]!.AsArray().ToList().ForEach(e => e!.AsObject().Remove("production"));
             }
-            else if (how == "production is no target of tags")
+
+            if (how.Contains("target of tags", StringComparison.Ordinal))
             {
-                profile["deployments"]!["targets"]!.AsArray().Where(t => (string?)t!["environment"] == "Prod").ToList().ForEach(t => t!["source"] = "branch");
+                profile["deployments"]!["targets"]!.AsArray().Where(t => (string?)t!["environment"] == "Prod" || how != "production is no target of tags").ToList().ForEach(t => t!["source"] = "branch");
             }
         }));
         var question = await AskAsync(phone, isTyped: false);
-        await Assert.That(question.Names.Select(n => n.Name)).IsEquivalentTo((string[])(how == "none is marked" ? ["Test", "Prod", "Demo"] : ["Prod"]));
+        await Assert.That(question.Names.Select(n => n.Name)).IsEquivalentTo((string[])(how.StartsWith("none", StringComparison.Ordinal) ? ["Test", "Prod", "Demo"] : ["Prod"]));
         await Assert.That(question.IsReady).IsFalse();
         if (how == "none is marked")
         {
             await Assert.That(question.Production!).Contains("The team profile does not say whether Test, Prod and Demo are production.");
+            await Assert.That(question.Deploys.All(d => d.Contains(" (counts as production): runs ", StringComparison.Ordinal))).IsTrue();
         }
         else
         {
@@ -160,6 +291,8 @@ public sealed partial class VersionTagTests
         var question = await AskAsync(phone, isTyped: false);
         await Assert.That((question.Names.Count, question.Production, question.IsReady)).IsEqualTo((0, null, true));
         await Assert.That(question.Warnings[^1]).EndsWith("started nothing, so no name is asked for.");
+        await Assert.That(question.Starts).EndsWith("By the profile it may be:");
+        await Assert.That(question.Deploys.Where(d => d.Contains("(production)", StringComparison.Ordinal)).Select(d => d[..d.IndexOf(':', StringComparison.Ordinal)])).IsEquivalentTo(["orders-api · Prod (production)"]);
         await Assert.That(question.PromptText).IsEqualTo("orders-api, 8a0b1c2d of release/2.8");
         var asked = 0;
         await Page(phone).ConfirmAsync(_ => Task.FromResult(++asked == 0));
@@ -173,6 +306,7 @@ public sealed partial class VersionTagTests
     [Arguments("the tag is there", "v2.8.1 exists already, on bbbbbbbb.")]
     [Arguments("the tag is there in capitals", "V2.8.1 exists already, on bbbbbbbb.")]
     [Arguments("a later version is there", "v2.8.1 is not the version that comes next on release/2.8 any more.")]
+    [Arguments("its commit has a version", "There are no new commits on release/2.8 since v2.7.9, so there is nothing to tag.")]
     [Arguments("the branch is gone", "There is no branch release/2.8.")]
     [Arguments("the commit is not told", "Azure DevOps did not say what the newest commit of release/2.8 is.")]
     [Arguments("what runs there cannot be read", "What v2.8.1 would take the place of is not known.")]
@@ -187,6 +321,10 @@ public sealed partial class VersionTagTests
         await Assert.That((Page(phone).Question, Page(phone).CanConfirm)).IsEqualTo((null, false));
         await Assert.That(Page(phone).Problem!).StartsWith(says);
         await Assert.That((Page(phone).Title, Releases(phone).Versions.IsOutdated)).IsEqualTo(("Tag v2.8.1", true));
+
+        // Where reading it again would ask for the same, the way on is Releases.
+        var isOver = what is not ("the branch is gone" or "the commit is not told" or "what runs there cannot be read");
+        await Assert.That((Page(phone).IsOver, Page(phone).CanReadAgain)).IsEqualTo((isOver, !isOver));
         await Page(phone).ConfirmAsync(NotAsked);
         await Assert.That(wire.Written).IsEmpty();
     }
@@ -196,6 +334,7 @@ public sealed partial class VersionTagTests
     [Arguments("the tag is there", "v2.8.1 exists already, on bbbbbbbb.")]
     [Arguments("the tag is there in capitals", "V2.8.1 exists already, on bbbbbbbb.")]
     [Arguments("a later version is there", "is not the version that comes next")]
+    [Arguments("its commit has a version", "There are no new commits on release/2.8 since v2.7.9")]
     [Arguments("the branch is gone", "There is no branch release/2.8.")]
     [Arguments("the branch moved", "release/2.8 has moved: its newest commit is 5d1e7a20 now, not 8a0b1c2d.")]
     [Arguments("the commit's words", "The commit 8a0b1c2d is not as it was shown.")]
@@ -503,6 +642,9 @@ public sealed partial class VersionTagTests
             case "another tag on the commit":
                 wire.Rewrite = (path, text) => WithTag(path, text, "nightly", Tip);
                 break;
+            case "its commit has a version":
+                wire.Rewrite = (path, text) => WithTag(path, text, "v2.7.9", Tip);
+                break;
             case "the branch is gone":
                 wire.Rewrite = static (path, text) => path.Contains("filter=heads", StringComparison.Ordinal) ? text.Replace("refs/heads/release/2.8", "refs/heads/release/9.9", StringComparison.Ordinal) : text;
                 break;
@@ -592,7 +734,7 @@ public sealed partial class VersionTagTests
 
     private static bool IsStored(InventedApp phone) => File.Exists(Path.Combine(phone.Folder, "changes"));
 
-    private static async Task<InventedApp> OpenAsync(Wire wire, byte[]? profile = null, bool isOn = true, Func<PhoneEnvironment, PhoneEnvironment>? environment = null)
+    private static async Task<InventedApp> OpenAsync(Wire wire, byte[]? profile = null, bool isOn = true, Func<PhoneEnvironment, PhoneEnvironment>? environment = null, bool isRead = true)
     {
         var phone = new InventedApp(startsConnected: true, network: wire.Around, environment: environment);
         await phone.App.StartAsync();
@@ -602,7 +744,11 @@ public sealed partial class VersionTagTests
             await Assert.That(await phone.App.TurnDeploymentsOnAsync(() => Task.FromResult(true))).IsNull();
         }
 
-        await Releases(phone).OpenAsync();
+        if (isRead)
+        {
+            await Releases(phone).OpenAsync();
+        }
+
         return phone;
     }
 
@@ -611,6 +757,17 @@ public sealed partial class VersionTagTests
     private static ReleasesPage Releases(InventedApp phone) => phone.App.Session!.Team!.Releases!;
 
     private static TagPage Page(InventedApp phone) => phone.App.Session!.Team!.Tag(_next)!;
+
+    private static IEnumerable<ReleaseRow> Rows(InventedApp phone) => Releases(phone).Groups!.SelectMany(g => g.Rows.Concat(g.Hotfixes));
+
+    // The tag of another version, confirmed beside the one that is shown.
+    private static async Task OtherAsync(InventedApp phone)
+    {
+        var other = phone.App.Session!.Team!.Tag(new TagScreen("next:2.9.0"))!;
+        await other.OpenAsync();
+        other.Question!.Names.ToList().ForEach(n => n.Typed = n.Name);
+        await other.ConfirmAsync(Yes);
+    }
 
     // Opens the question, as a tap on "Tag…" does, and types each name.
     private static async Task<TagQuestion> AskAsync(InventedApp phone, bool isTyped = true)

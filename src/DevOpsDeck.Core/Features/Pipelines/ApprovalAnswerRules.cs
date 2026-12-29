@@ -17,7 +17,7 @@ public static class ApprovalAnswerRules
     /// <summary>
     /// Whether the approval an update answered with shows <paramref name="sent"/> as the answer of <paramref name="me"/>. Its
     /// steps say who answered what, so with several approvers it may still be pending. An answer without steps says it only as
-    /// a whole, and one with a hole in them says nothing. The phone app's send step has the same rule.
+    /// a whole, and one with a hole in them says nothing.
     /// </summary>
     public static bool Shows(Approval? updated, ApprovalStatus sent, Guid me) => updated is not null
         && (updated.Steps is { Count: > 0 } steps

@@ -115,7 +115,7 @@ public sealed partial class VersionTagTests
 
         // The question of before does not go again.
         await Tags(phone).ConfirmAsync(question, NotAsked);
-        await Assert.That(question.Problem).IsEqualTo("Nothing was created: the tags have to be read again first. Pull down.");
+        await Assert.That(question.Problem).IsEqualTo("Nothing was created: the tags have to be read again first. Tap Read again.");
 
         // Read anew it is not there: it may be tried again, by the person, who is told that the first may still turn up.
         phone.App.Session!.Keep(phone.App.Navigation.Stack);
@@ -234,6 +234,73 @@ public sealed partial class VersionTagTests
         never.TrySetCanceled();
     }
 
+    /// <summary>While one is out, a read of the tags that is about an earlier one stores both: whichever way the app ends, the next start says it.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task What_is_out_stays_stored(bool turnsUp)
+    {
+        var never = new TaskCompletionSource();
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire);
+        _ = await AskAsync(phone);
+        await Page(phone).ConfirmAsync(Yes);
+        await Assert.That(phone.App.TakeWords()).IsNotNull();
+        wire.Until = never.Task;
+        var out_ = new TaskCompletionSource();
+        Tags(phone).Changed += () => _ = Tags(phone).IsAnyOut && out_.TrySetResult();
+        var sending = OtherAsync(phone);
+        await out_.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        wire.Rewrite = turnsUp ? static (path, text) => WithTag(path, text, "v2.8.1", Tip) : null;
+        await Releases(phone).RefreshAsync();
+        await Assert.That(Tags(phone).MayTurnUp is null).IsEqualTo(turnsUp);
+        await Assert.That(sending.IsCompleted).IsFalse();
+        await Assert.That(phone.App.Unsure.Flush()).IsTrue();
+        // The file as Android would leave it, when it stops the app now.
+        var stored = new UnsureChanges(Path.Combine(phone.Folder, "changes"), phone.Keys, isOn: true);
+        await stored.LoadAsync();
+        var saved = phone.App.Session!.Saved;
+        var (_, state) = stored.TagsOf(saved.Organisation, saved.UserId, saved.ProjectId).Single();
+        await Assert.That((state.State.Split(';').Length, state.IsSaid)).IsEqualTo((turnsUp ? 1 : 2, false));
+
+        var next = phone.Again();
+        await next.StartAsync();
+        await Assert.That(next.TakeWords()!.Split("It is not known whether a tag was created").Length - 1).IsEqualTo(turnsUp ? 1 : 2);
+        never.TrySetCanceled();
+    }
+
+    /// <summary>Only what the team profile has is named, each with the scope it needs, in Settings, for a new token and in the check of the token.</summary>
+    [Test]
+    [Arguments(true, true)]
+    [Arguments(true, false)]
+    [Arguments(false, true)]
+    public async Task Each_says_its_own_scope(bool deploys, bool tags)
+    {
+        using var phone = await OpenAsync(new Wire(), With(profile => new[] { deploys ? null : "deployments", tags ? null : "versioning" }.OfType<string>().ToList().ForEach(p => profile.AsObject().Remove(p))), isRead: false);
+        var needs = StartNeeds.Of(phone.App.Session);
+        await Assert.That(needs).IsEqualTo(new StartNeeds(deploys, tags));
+        await Assert.That((needs.Under.Contains("Deployments tab", StringComparison.Ordinal), needs.Under.Contains("ag the next version", StringComparison.Ordinal))).IsEqualTo((deploys, tags));
+        string[] scopes = [.. deploys ? [WriteScopes.Build] : Array.Empty<string>(), .. tags ? [WriteScopes.Code] : Array.Empty<string>()];
+        await Assert.That(needs.Boxes.Select(b => b.Scope)).IsEquivalentTo(scopes);
+        await Assert.That(needs.Boxes.Where(b => b.Scope == WriteScopes.Code).All(b => b.For.Contains("push code", StringComparison.Ordinal) && b.For.Contains("still deploy", StringComparison.Ordinal) == deploys)).IsTrue();
+        await Assert.That(needs.ForToken(false, true).Select(n => n.Scope)).IsEquivalentTo(scopes);
+        await Assert.That(needs.ForToken(false, false)).IsEmpty();
+        await Assert.That(needs.ForToken(true, true).Single(n => n.Scope == WriteScopes.Code).For.Contains("tag the next version", StringComparison.Ordinal)).IsEqualTo(tags);
+        await Assert.That(needs.ForToken(true, false).Single().For).DoesNotContain("tag");
+        await phone.App.CheckTokenAsync();
+        var named = phone.App.Checking.Writes.Select(w => w.Name).ToList();
+        await Assert.That((named.Contains("Start deployments"), named.Contains("Roll back a deployment"), named.Contains("Tag the next version"))).IsEqualTo((deploys, deploys, tags));
+    }
+
+    /// <summary>A profile with neither says so, and names no scope; without a connection it is not known, and both are named.</summary>
+    [Test]
+    public async Task With_neither_no_scope_is_named()
+    {
+        await Assert.That(new StartNeeds(false, false).Under).Contains("nothing to deploy");
+        await Assert.That((new StartNeeds(false, false).Boxes.Count, new StartNeeds(false, false).ForToken(false, true).Count)).IsEqualTo((0, 0));
+        await Assert.That(StartNeeds.Of(null)).IsEqualTo(new StartNeeds(true, true));
+    }
+
     /// <summary>What the phone cannot store is not sent, whether it keeps the rest or not.</summary>
     [Test]
     [Arguments(true)]
@@ -283,8 +350,6 @@ public sealed partial class VersionTagTests
         await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).DoesNotContain("Tag the next version");
         await phone.App.TurnDeploymentsOnAsync(() => Task.FromResult(true));
         await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).Contains("Tag the next version");
-        await Assert.That(WriteScopes.StartDeploymentsUnder).Contains("tag the next version from Releases");
-        await Assert.That(WriteScopes.TagsNeed).Contains("Code: Read & write");
 
         // A phone that lost its screen lock creates nothing.
         phone.HasScreenLock = false;
