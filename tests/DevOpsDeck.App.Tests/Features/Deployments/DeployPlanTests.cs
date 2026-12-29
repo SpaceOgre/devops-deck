@@ -1,6 +1,7 @@
 using System.Text.Json;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps.Dtos;
 using DevOpsDeck.AzureDevOps.Json;
@@ -65,6 +66,72 @@ public class DeployPlanTests
     }
 
     [Test]
+    public async Task A_choice_the_mode_does_not_offer_is_a_problem_and_never_its_own_ref()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var page = await DeploymentActionsTests.OpenAsync(test);
+        var connection = test.Services.Connection.Primary!;
+        var targets = page.Targets.Lists!.Targets;
+        var target = targets.Single(t => t.Key == "orders-api/Test");
+        var deploy = connection.Profile.Deployments!.Deploy!;
+        var mode = DeploymentActionRules.Modes(deploy, "Test")[0] with { Name = "Trial", Branches = ["main"] };
+        var version = new DeployChoice.OfVersion(new DeployVersion("v2.8.0", new VersionNumber(2, 8, 0)));
+        var branch = new DeployChoice.OfBranch(new DeployBranch("main", DeployFromBranchTests.Main), null, null);
+        const string NoVersion = "The mode Trial does not deploy a version you pick, so v2.8.0 cannot be deployed with it.";
+        const string NoBranch = "The mode Trial does not deploy a branch you pick, so main cannot be deployed with it.";
+
+        foreach (var (from, choice, problem) in new (string, DeployChoice, string?)[]
+        {
+            ("refs/heads/main", version, NoVersion),
+            ("refs/heads/main", branch, NoBranch),
+            ("refs/heads/main", new DeployChoice.None(), null),
+            ("branch", version, NoVersion),
+            ("branch", branch, null),
+            ("tag", version, null),
+            ("tag", branch, NoBranch),
+            ("any", version, null),
+            ("any", branch, null),
+        })
+        {
+            var chosen = mode with { Ref = from };
+            var plan = new DeployPlan(connection, target, targets, [], chosen, choice, DeploymentActionRules.PartsOf(deploy, chosen, target.Target, new Dictionary<string, bool>()));
+            await Assert.That(plan.Problem).IsEqualTo(problem);
+            await Assert.That(plan.Body is null).IsEqualTo(problem is not null);
+        }
+    }
+
+    [Test]
+    public async Task Parts_left_out_are_a_problem_and_not_the_pipelines_defaults()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var page = await DeploymentActionsTests.OpenAsync(test);
+        var connection = test.Services.Connection.Primary!;
+        var targets = page.Targets.Lists!.Targets;
+        var target = targets.Single(t => t.Key == "orders-api/Test");
+        var deploy = connection.Profile.Deployments!.Deploy!;
+        var mode = DeploymentActionRules.Modes(deploy, "Test")[0];
+        var version = new DeployChoice.OfVersion(new DeployVersion("v2.8.0", new VersionNumber(2, 8, 0)));
+        var parts = DeploymentActionRules.PartsOf(deploy, mode, target.Target, new Dictionary<string, bool>());
+        var source = DeploymentActionRules.FirstSource(target)!;
+        await Assert.That(parts.Count).IsGreaterThan(1);
+
+        foreach (var given in new IReadOnlyList<(DeployPart, bool)>[] { [], [.. parts.Skip(1)], [.. parts.Skip(1), (new DeployPart("other"), true)] })
+        {
+            foreach (var (plan, problem) in new (QueuedRunPlan, string)[]
+            {
+                (new DeployPlan(connection, target, targets, [], mode, version, given), $"The parts are not those of the mode {mode.Name}, so what the run would deploy is not known."),
+                (new RedeployPlan(connection, target, _ => null, source, given), "The parts are not those the profile's redeploy has, so what the run would deploy is not known."),
+            })
+            {
+                await Assert.That(plan.Problem).IsEqualTo(problem);
+                await Assert.That(plan.Body).IsNull();
+            }
+        }
+    }
+
+    [Test]
     public async Task Redeploy_starts_at_what_runs_there_and_at_nothing_while_that_is_not_known()
     {
         using var fixtures = new DefaultFixtures();
@@ -79,12 +146,12 @@ public class DeployPlanTests
     }
 
     /// <summary>The version called <paramref name="name"/> to the environments of the first mode that deploys orders-api's Test, with the parts as they start.</summary>
-    internal static DeployPlan Version(ActiveConnection connection, IReadOnlyList<TargetDeployments> targets, string name)
+    internal static DeployPlan Version(ActiveConnection connection, IReadOnlyList<TargetDeployments> targets, string name, IReadOnlyList<DeployVersion>? tags = null)
     {
         var target = targets.Single(t => t.Key == "orders-api/Test");
         var deploy = connection.Profile.Deployments!.Deploy!;
         var mode = DeploymentActionRules.Modes(deploy, target.Target.Environment)[0];
-        var versions = DeploymentActionRules.Versions([], targets);
+        var versions = DeploymentActionRules.Versions(tags ?? [], targets);
         return new DeployPlan(
             connection,
             target,

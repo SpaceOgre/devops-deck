@@ -34,7 +34,9 @@ public sealed class AppDeployPlan(ActiveConnection connection, TargetDeployments
     public override string Subject => $"{Target.Target.App} · {PipelineText} as it is · {string.Join(", ", Environments.Select(e => e.Environment))}";
 
     /// <inheritdoc />
-    public override string? Problem => Environments.Count == 0 ? "The app's own pipeline deploys no environment the profile lists." : null;
+    public override string? Problem => Environments.Count == 0
+        ? "The app's own pipeline deploys no environment the profile lists."
+        : DeploymentActionRules.DeployCheck(Target, Connection.Profile).Reason;
 
     /// <inheritdoc />
     public override TypedNames? Names => TypedNames.For(NotKnownOn.Select(e => e.Environment));

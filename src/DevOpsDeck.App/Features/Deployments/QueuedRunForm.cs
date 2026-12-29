@@ -59,27 +59,23 @@ public abstract class QueuedRunForm(ActiveConnection connection, TargetDeploymen
         // Taken before anything is awaited: what is sent is what was checked, and what is announced is what was sent.
         var plan = Plan;
         var body = plan.Body!;
-        await LookAgainAsync(plan, _current, ct => LookAtSourceAsync(body, ct), cancellationToken);
-        var run = await SendRunAsync(plan, body, cancellationToken);
+        await LookAgainAsync(plan, _current, cancellationToken);
+        var started = await SendRunAsync(plan, body, cancellationToken);
 
-        plan.Announce(run);
+        plan.Announce(started);
         DeploymentLists.Peek(Connection)?.ShowStarted();
-        SuccessMessage = plan.StartedText(run);
-        OfferRun(run.Id);
+        SuccessMessage = plan.StartedText(started);
+        OfferRun(started.Run.Id);
     }
 
-    /// <summary>
-    /// The last read before <paramref name="body"/> is sent, for what can have changed of what is deployed since its dry run
-    /// (the targets, the connection and its profile are compared for every form).
-    /// </summary>
-    protected virtual Task<LastLook> LookAtSourceAsync(RunPipelineParameters body, CancellationToken cancellationToken) =>
-        Task.FromResult<LastLook>(new NothingChanged());
-
-    // An answer that names no run may have started one too.
-    private async Task<PipelineRun> SendRunAsync(QueuedRunPlan plan, RunPipelineParameters body, CancellationToken cancellationToken)
+    private async Task<RunStarted> SendRunAsync(QueuedRunPlan plan, RunPipelineParameters body, CancellationToken cancellationToken)
     {
-        PipelineRun? run = null;
-        await SendWriteAsync(plan, async () => run = await Connection.Pipelines.RunAsync(Connection.Project, plan.Pipeline, body, cancellationToken));
-        return run is { Id: > 0 } started ? started : throw Unclear(MayHaveStarted.Because(plan, "Azure DevOps accepted it but named no run"), null);
+        PipelineRun? answer = null;
+        await SendWriteAsync(plan, async () => answer = await Connection.Pipelines.RunAsync(Connection.Project, plan.Pipeline, body, cancellationToken));
+        return RunAnswer.Of(answer, plan) switch
+        {
+            RunStarted started => started,
+            MayHaveStarted unclear => throw Unclear(unclear, null),
+        };
     }
 }

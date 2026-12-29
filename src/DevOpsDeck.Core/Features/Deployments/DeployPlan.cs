@@ -56,11 +56,14 @@ public sealed class DeployPlan(
         mode is null ? [] : DeploymentActionRules.EnvironmentsOf(mode, target.Target.App, targets, connection.Profile);
 
     private (string? RefName, IReadOnlyList<KeyValuePair<string, string>> Parameters, string? Problem) Run =>
-        mode is null ? (null, [], "Pick the mode.") : DeploymentActionRules.DeployRun(mode, _version, parts, _branch?.Name);
+        mode is null ? (null, [], "Pick the mode.")
+        : DeploymentActionRules.DeployRun(mode, _version, parts, _branch?.Name) is var run && run.Problem is null && !DeploymentActionRules.AreTheParts(Connection.Profile.Deployments!.Deploy!.PartsOf(mode), parts)
+            ? (null, run.Parameters, $"The parts are not those of the mode {mode.Name}, so what the run would deploy is not known.")
+            : run;
 
     /// <summary>
     /// The body sent: <see cref="PipelinesClient.RunBody"/> of the chosen ref and parameters, with the commit shown for a chosen
-    /// branch; null while a choice is missing.
+    /// branch; null while a choice is missing or is not one the mode offers.
     /// </summary>
     public override RunPipelineParameters? Body => Run is { RefName: { } refName } run
         ? PipelinesClient.RunBody(refName, run.Parameters, version: _branch?.Commit)
@@ -77,7 +80,8 @@ public sealed class DeployPlan(
         ?? (Environments.Count == 0 ? "The chosen mode deploys no environment the profile lists." : null)
         ?? (mode is not null && DeploymentActionRules.DeploysNoPart(mode, parts)
             ? "Tick at least one part to deploy: with none, the run would deploy nothing but still tag itself and may write work item fields."
-            : null);
+            : null)
+        ?? DeploymentActionRules.DeployCheck(Target, Connection.Profile).Reason;
 
     // What is chosen against what an environment runs now, by the rule every way to production has; null for a mode's own ref,
     // which the profile chose.
@@ -258,6 +262,50 @@ public sealed class DeployPlan(
                 ? null
                 : $"This run would not count for {on.App} on {on.Environment}: it meets none of the target's conditions, so the Deployments page would not show it there.";
         }
+    }
+
+    /// <summary>
+    /// Before a branch is deployed, once more and from the body itself: the mode allows the branch, and the branch still is at
+    /// the commit checked. Else nothing is sent. The request names the commit too; this read is what tells the user the branch
+    /// moved.
+    /// </summary>
+    internal override async Task<LastLook> LookAtSourceAsync(IDeploymentReads reads, CancellationToken cancellationToken)
+    {
+        if (choice is not DeployChoice.OfBranch)
+        {
+            return new NothingChanged();
+        }
+
+        var self = Body?.Resources?.Repositories?.GetValueOrDefault(PipelinesClient.SelfRepository);
+        if (mode is null || self?.RefName?.StartsWith(GitRefs.HeadsPrefix, StringComparison.Ordinal) != true || self.Version is not { } commit)
+        {
+            return SomethingChanged.Because("the request names no branch and commit.");
+        }
+
+        var branch = GitRefs.Branch(self.RefName)!;
+        if (!mode.AllowsBranch(branch))
+        {
+            return SomethingChanged.Because(DeploymentActionRules.NotAllowed(mode, branch));
+        }
+
+        BranchAgain now;
+        try
+        {
+            now = await reads.BranchAsync(branch, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return SomethingChanged.Because("it was cancelled first.");
+        }
+
+        return now switch
+        {
+            BranchNotRead(var problem) => SomethingChanged.Because($"{branch} could not be read again just before the send. {problem}"),
+            BranchGone => SomethingChanged.Because($"there is no branch {branch} any more."),
+            BranchAt(var latest) when !string.Equals(latest, commit, StringComparison.OrdinalIgnoreCase) =>
+                SomethingChanged.Because($"{branch} has moved since the dry run, from {DeployBranch.ShortId(commit)} to {DeployBranch.ShortId(latest)}. Start Deploy again to see the new commit and check it."),
+            BranchAt => new NothingChanged(),
+        };
     }
 
     /// <inheritdoc />

@@ -248,12 +248,13 @@ public static class DeploymentActionRules
     /// The run Deploy queues: the mode's ref (<c>refs/tags/{version}</c> for the version chosen, <c>refs/heads/{branch}</c>
     /// for the branch chosen, which the mode must allow), then the mode's parameters in
     /// profile order, then each part as <c>true</c> or <c>false</c> (a part the mode already sets is left to the mode).
+    /// A version or branch the mode does not offer is a problem, never passed over for the mode's own ref.
     /// </summary>
     /// <param name="mode">The mode chosen.</param>
     /// <param name="version">The version chosen, for a mode that offers versions.</param>
     /// <param name="parts">The parts, ticked or not.</param>
     /// <param name="branch">The branch chosen (its short name), for a mode that offers branches.</param>
-    /// <returns>The ref and the template parameters, or null and why when they cannot be built (nothing picked, a branch the mode does not allow, a ref that is not a full ref).</returns>
+    /// <returns>The ref and the template parameters, or null and why when they cannot be built (nothing picked, a version or branch the mode does not offer or allow, a ref that is not a full ref).</returns>
     public static (string? RefName, IReadOnlyList<KeyValuePair<string, string>> Parameters, string? Problem) DeployRun(
         DeployMode mode,
         DeployVersion? version,
@@ -276,14 +277,24 @@ public static class DeploymentActionRules
             }
         }
 
-        if (mode.OffersBranches && branch is not null)
+        if (version is not null && !mode.OffersVersions)
+        {
+            return (null, parameters, $"The mode {mode.Name} does not deploy a version you pick, so {version.Name} cannot be deployed with it.");
+        }
+
+        if (branch is not null && !mode.OffersBranches)
+        {
+            return (null, parameters, $"The mode {mode.Name} does not deploy a branch you pick, so {branch} cannot be deployed with it.");
+        }
+
+        if (branch is not null)
         {
             return mode.AllowsBranch(branch)
                 ? (GitRefs.HeadsPrefix + branch, parameters, null)
                 : (null, parameters, NotAllowed(mode, branch));
         }
 
-        if (mode.OffersVersions && version is not null)
+        if (version is not null)
         {
             return (GitRefs.TagsPrefix + version.Name, parameters, null);
         }
@@ -352,6 +363,17 @@ public static class DeploymentActionRules
     {
         ArgumentNullException.ThrowIfNull(target);
         return chosen is not null && Sources(target) is [var newest, ..] && newest.RunId != chosen.RunId;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="parts"/> are the parts <paramref name="offered"/>, each once. Parts left out are not sent, and
+    /// the pipeline's own defaults would then decide what is deployed, unseen.
+    /// </summary>
+    public static bool AreTheParts(IReadOnlyList<DeployPart> offered, IReadOnlyList<(DeployPart Part, bool IsOn)> parts)
+    {
+        ArgumentNullException.ThrowIfNull(offered);
+        ArgumentNullException.ThrowIfNull(parts);
+        return offered.Count == parts.Count && offered.All(o => parts.Any(p => string.Equals(p.Part.Parameter, o.Parameter, StringComparison.Ordinal)));
     }
 
     /// <summary>

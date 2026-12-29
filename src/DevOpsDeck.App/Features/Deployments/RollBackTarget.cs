@@ -90,7 +90,7 @@ public sealed class RollBackForm : DeploymentForm
         var held = plan.RunRead;
 
         // The connection is not compared here: the dialog is not told of another one.
-        await LookAgainAsync(plan, () => Connection, _ => Task.FromResult<LastLook>(new NothingChanged()), cancellationToken);
+        await LookAgainAsync(plan, () => Connection, cancellationToken);
         await SendWriteAsync(plan, () => Connection.Builds.RetryStageAsync(Connection.Project, run.RunId, Target.Target.Stage, allJobs: true, cancellationToken));
         if (held is not null)
         {

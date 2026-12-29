@@ -168,56 +168,17 @@ public sealed class DeployForm : QueuedRunForm, IDisposable
     /// </summary>
     protected override Task PrepareDryRunAsync(CancellationToken cancellationToken) => Source.RefreshAsync(cancellationToken);
 
-    /// <summary>
-    /// Before a branch is deployed, once more and from the body itself: the mode allows the branch, and the branch still is at
-    /// the commit checked. Else nothing is sent. The request names the commit too; this read is what tells the user the branch
-    /// moved.
-    /// </summary>
-    protected override async Task<LastLook> LookAtSourceAsync(RunPipelineParameters body, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    protected override async Task<BranchAgain> ReadBranchAsync(string branch, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
-        var self = body.Resources?.Repositories?.GetValueOrDefault(PipelinesClient.SelfRepository);
-        if (ChosenMode is not { OffersBranches: true } mode || self?.RefName?.StartsWith(GitRefs.TagsPrefix, StringComparison.Ordinal) == true)
-        {
-            return new NothingChanged();
-        }
-
-        if (self?.RefName?.StartsWith(GitRefs.HeadsPrefix, StringComparison.Ordinal) != true || self.Version is not { } commit)
-        {
-            return SomethingChanged.Because("the request names no branch and commit.");
-        }
-
-        var branch = GitRefs.Branch(self.RefName)!;
-        if (!mode.AllowsBranch(branch))
-        {
-            return SomethingChanged.Because(DeploymentActionRules.NotAllowed(mode, branch));
-        }
-
-        string? latest;
         try
         {
-            latest = await Source.CommitNowAsync(branch, cancellationToken);
+            return await Source.CommitNowAsync(branch, cancellationToken) is { } commit ? new BranchAt(commit) : new BranchGone();
         }
         catch (AdoApiException ex)
         {
-            return SomethingChanged.Because($"{branch} could not be read again just before the send. {ex.Message}");
+            return new BranchNotRead(ex.Message);
         }
-        catch (OperationCanceledException)
-        {
-            return SomethingChanged.Because("it was cancelled first.");
-        }
-
-        if (latest is null)
-        {
-            return SomethingChanged.Because($"there is no branch {branch} any more.");
-        }
-
-        if (!string.Equals(latest, commit, StringComparison.OrdinalIgnoreCase))
-        {
-            return SomethingChanged.Because($"{branch} has moved since the dry run, from {DeployBranch.ShortId(commit)} to {DeployBranch.ShortId(latest)}. Start Deploy again to see the new commit and check it.");
-        }
-
-        return new NothingChanged();
     }
 
     /// <summary>The dialog was closed: the branches' reads under way stop.</summary>

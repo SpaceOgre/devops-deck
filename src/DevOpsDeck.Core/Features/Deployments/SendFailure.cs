@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Features.Deployments;
 
@@ -40,4 +41,25 @@ public sealed record MayHaveStarted(string Message)
         ArgumentNullException.ThrowIfNull(plan);
         return new($"{plan.NotKnownText}: {why}. It may have started. {plan.LookText}");
     }
+}
+
+/// <summary>What Azure DevOps's answer to a run queued means, when it did not fail.</summary>
+public union RunAnswer(RunStarted, MayHaveStarted)
+{
+    /// <summary>An answer that names no run may have started one too.</summary>
+    /// <param name="answer">Azure DevOps's answer.</param>
+    /// <param name="plan">What was sent.</param>
+    public static RunAnswer Of(PipelineRun? answer, QueuedRunPlan plan) =>
+        RunStarted.From(answer) is { } started ? started : MayHaveStarted.Because(plan, "Azure DevOps accepted it but named no run");
+}
+
+/// <summary>A run that was started. Only an answer that names one makes it, so nothing else is ever announced as started.</summary>
+public sealed class RunStarted
+{
+    private RunStarted(PipelineRun run) => Run = run;
+
+    /// <summary>The run, with its id.</summary>
+    public PipelineRun Run { get; }
+
+    internal static RunStarted? From(PipelineRun? answer) => answer is { Id: > 0 } ? new(answer) : null;
 }

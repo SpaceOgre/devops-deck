@@ -39,7 +39,7 @@ public sealed class RollBackPlan(ActiveConnection connection, TargetDeployments 
     /// <inheritdoc />
     public override string? Problem => run is null
         ? "Pick the run to go back to: Roll back has no default."
-        : DeploymentActionRules.CannotRetry(RunRead);
+        : DeploymentActionRules.CannotRetry(RunRead) ?? DeploymentActionRules.RollbackCheck(Target).Reason;
 
     /// <inheritdoc />
     public override bool IsDestructive => true;

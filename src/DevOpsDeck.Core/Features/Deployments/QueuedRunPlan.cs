@@ -27,7 +27,10 @@ public abstract class QueuedRunPlan(ActiveConnection connection, TargetDeploymen
     /// <summary>The pipeline as the runs read name it: <c>orders-api Deploy</c>, else <c>pipeline 51</c>.</summary>
     public abstract string PipelineText { get; }
 
-    /// <summary>The body sent, by the dry run and the run alike; null while a choice is missing.</summary>
+    /// <summary>
+    /// The body sent, by the dry run and the run alike; null while a choice is missing or is not one that is offered. It can be
+    /// there beside a <see cref="DeploymentPlan.Problem"/> (no part ticked), to be shown: it is not sent then.
+    /// </summary>
     public abstract RunPipelineParameters? Body { get; }
 
     /// <summary>The environments the run deploys, in promotion order, with what each runs now.</summary>
@@ -49,12 +52,13 @@ public abstract class QueuedRunPlan(ActiveConnection connection, TargetDeploymen
     public sealed override string LookText => "Look at the pipeline's runs before sending it again; the dialog needs a new dry run first.";
 
     /// <summary>
-    /// Shows <paramref name="run"/> on its targets at once, from Azure DevOps's answer and what was chosen; at the commit the
+    /// Shows <paramref name="started"/> on its targets at once, from Azure DevOps's answer and what was chosen; at the commit the
     /// answer says it builds.
     /// </summary>
-    public void Announce(PipelineRun run)
+    public void Announce(RunStarted started)
     {
-        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(started);
+        var run = started.Run;
         var queued = Queued;
         var sent = new DeployRunSnapshot(
             run.Id,
@@ -78,9 +82,10 @@ public abstract class QueuedRunPlan(ActiveConnection connection, TargetDeploymen
     }
 
     /// <summary>What was started, for the message after it, and that it builds another commit than the one sent.</summary>
-    public string StartedText(PipelineRun run)
+    public string StartedText(RunStarted started)
     {
-        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(started);
+        var run = started.Run;
         var queued = Queued;
         return $"Started {run.Pipeline?.Name ?? PipelineText} run {run.Name ?? Number(run.Id)} (run {Number(run.Id)}): {queued.What}.{OtherCommit(queued, run)}";
     }

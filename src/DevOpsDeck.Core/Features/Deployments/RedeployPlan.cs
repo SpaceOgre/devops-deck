@@ -31,10 +31,12 @@ public sealed class RedeployPlan(
     /// <inheritdoc />
     public override string PipelineText => PipelineName(Pipeline, [Target]);
 
+    private bool AreItsParts => DeploymentActionRules.AreTheParts(_redeploy.Parts ?? [], parts);
+
     private string Ref => DeploymentActionRules.RedeployRef(Connection.Profile);
 
     /// <summary>The body sent: the redeploy pipeline at the main branch with the environment, the source run and the parts.</summary>
-    public override RunPipelineParameters? Body => source is null ? null : PipelinesClient.RunBody(Ref, ParametersOf(source));
+    public override RunPipelineParameters? Body => source is null || !AreItsParts ? null : PipelinesClient.RunBody(Ref, ParametersOf(source));
 
     private IReadOnlyList<KeyValuePair<string, string>> ParametersOf(RedeploySource chosen) =>
         DeploymentActionRules.RedeployParameters(_redeploy, Target.Target.Environment, chosen.RunId, parts);
@@ -59,6 +61,11 @@ public sealed class RedeployPlan(
                     : "Pick the run to deploy again.";
             }
 
+            if (!AreItsParts)
+            {
+                return "The parts are not those the profile's redeploy has, so what the run would deploy is not known.";
+            }
+
             if (parts.Count > 0 && !parts.Any(p => p.IsOn))
             {
                 return "Tick at least one part to deploy again.";
@@ -67,7 +74,8 @@ public sealed class RedeployPlan(
             var original = runs(source.RunId);
             return parts.Where(p => p.IsOn)
                 .Select(p => DeploymentActionRules.PartOffInSource(p.Part, original, original is null ? null : Connection.Profile.Deployments?.DefaultsFor(original.DefinitionId)))
-                .FirstOrDefault(p => p is not null);
+                .FirstOrDefault(p => p is not null)
+                ?? DeploymentActionRules.RedeployCheck(Target, Connection.Profile).Reason;
         }
     }
 

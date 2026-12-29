@@ -264,11 +264,10 @@ public abstract class DeploymentForm : ActionForm
     /// <summary>The last look before the send (<see cref="DeployLastLook"/>): when it finds anything, nothing is sent, and it is said what changed.</summary>
     /// <param name="plan">What was shown.</param>
     /// <param name="current">The connection as it is now.</param>
-    /// <param name="lookAtSource">Looks at what is deployed again.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    protected async Task LookAgainAsync(DeploymentPlan plan, Func<ActiveConnection?> current, Func<CancellationToken, Task<LastLook>> lookAtSource, CancellationToken cancellationToken)
+    protected async Task LookAgainAsync(DeploymentPlan plan, Func<ActiveConnection?> current, CancellationToken cancellationToken)
     {
-        var changed = await DeployLastLook.RunAsync(plan, current, ReadTargetsAsync, lookAtSource, cancellationToken) switch
+        var changed = await DeployLastLook.RunAsync(plan, new Reads(this, current), cancellationToken) switch
         {
             NothingChanged => null,
             SomethingChanged something => something.Message,
@@ -278,6 +277,19 @@ public abstract class DeploymentForm : ActionForm
             RequireDryRunAgain();
             throw new ActionNotSentException(changed);
         }
+    }
+
+    /// <summary>A branch's latest commit now, for a form that deploys one.</summary>
+    protected virtual Task<BranchAgain> ReadBranchAsync(string branch, CancellationToken cancellationToken) =>
+        Task.FromResult<BranchAgain>(new BranchNotRead("This dialog reads no branch."));
+
+    private sealed class Reads(DeploymentForm form, Func<ActiveConnection?> current) : IDeploymentReads
+    {
+        public ActiveConnection? Connection => current();
+
+        public Task<TargetsAgain> TargetsAsync(bool readNow, CancellationToken cancellationToken) => form.ReadTargetsAsync(readNow, cancellationToken);
+
+        public Task<BranchAgain> BranchAsync(string branch, CancellationToken cancellationToken) => form.ReadBranchAsync(branch, cancellationToken);
     }
 
     private async Task<TargetsAgain> ReadTargetsAsync(bool readNow, CancellationToken cancellationToken) =>

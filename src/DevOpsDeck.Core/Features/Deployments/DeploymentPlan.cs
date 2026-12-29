@@ -8,6 +8,10 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// A deployment as chosen now, before anything is sent: what it does and replaces, what is wrong with it, what it warns of and
 /// what must be typed first. Worked out from the choices and the targets that were read, the same for every app that offers it;
 /// another choice is another plan. It sends nothing and reads nothing.
+/// <para>
+/// The plan a person was shown and confirmed is the one to look at again and to send. It is never built again from targets read
+/// since: that one would be compared with itself, and what the person did not see would be sent.
+/// </para>
 /// </summary>
 /// <param name="connection">The connection it was started with.</param>
 /// <param name="target">The target it was started on.</param>
@@ -23,7 +27,7 @@ public abstract class DeploymentPlan(ActiveConnection connection, TargetDeployme
     /// <summary>What goes where, in a line.</summary>
     public abstract string Subject { get; }
 
-    /// <summary>What is missing or wrong, so that it cannot be checked or sent; null when nothing is.</summary>
+    /// <summary>What is missing or wrong, so that it cannot be checked or sent (<see cref="DeployLastLook"/> refuses it too); null when nothing is.</summary>
     public abstract string? Problem { get; }
 
     /// <summary>What it does, line by line: what each environment runs now and gets, approvals, who requests it.</summary>
@@ -49,6 +53,13 @@ public abstract class DeploymentPlan(ActiveConnection connection, TargetDeployme
 
     /// <summary>Where to look then, before it is sent again.</summary>
     public abstract string LookText { get; }
+
+    /// <summary>
+    /// Looks at what is deployed again, right before the send: a branch's latest commit. Asked of every plan by
+    /// <see cref="DeployLastLook"/>, and only by it. Nothing changed for a plan of something that cannot have moved.
+    /// </summary>
+    internal virtual Task<LastLook> LookAtSourceAsync(IDeploymentReads reads, CancellationToken cancellationToken) =>
+        Task.FromResult<LastLook>(new NothingChanged());
 
     /// <summary>Whether the target's own environment is production.</summary>
     protected bool IsProduction => Connection.Profile.IsProduction(Target.Target.Environment);
