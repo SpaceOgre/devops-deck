@@ -605,6 +605,12 @@ public class PlanWindowTests
             }
 
             var entries = menu.Items.OfType<MenuItem>().ToDictionary(i => (string)i.Header!);
+            // The key it names is the one that works here: Enter opens the row beside.
+            if (entries["Open in browser"].InputGesture is not { Key: Key.O, KeyModifiers: KeyModifiers.None })
+            {
+                found.Add($"the menu names {entries["Open in browser"].InputGesture} for Open in browser");
+            }
+
             foreach (var header in _menuEntries)
             {
                 entries[header].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

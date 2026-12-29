@@ -88,6 +88,9 @@ then the newest.
   buttons are off while it is sent and after it, also when the next read fails, and a list read that **started before
   the answer** does not bring the approval back. A failed send may be tried again; a sign-in page instead of an answer
   is a failed send.
+- **Approved or Rejected only when the answer shows it** (`ApprovalAnswerRules.Shows`): it names this approval, with the
+  answer sent, mine where it has steps. Anything else, also an accepted write whose answer could not be read, is "It is
+  not known whether your answer was recorded": nothing is sent again by itself, and the lists are read again.
 - A work item's and a pull request's side tab read their item by id after an action, never from a list's row.
 - After either, the approvals and my runs refresh.
 - **A picked approval that left the list stays** with the reason (`RowSelection.Kept`), and Approve and Reject are off

@@ -640,9 +640,9 @@ What it shows:
   environment (`Size.ReleaseCell`, 64 px each, as wide as its column header). The date trims then goes; the cells and the
   version stay (`ReleaseRowLayoutTests` sweeps 1600 to 300 px). A version **on its way** has an edge and its icon in its
   sprint's phase colour (`ReleaseRowMarks.Edge`), never a tinted row.
-- **Environment colour** (decided): the names over the cells are `Badge`s in the tone of the profile's colour, with a
-  `ColourDot` beside a neutral one, as the Deployments page shows it (`EnvironmentTone.Of` and `ColourOf` in
-  `Shared/Profiles/`); a cell is a
+- **Environment colour**: the names over the cells are `Badge`s in the tone of the profile's colour, with a
+  `ColourDot` beside a neutral one, as on the Deployments page (`EnvironmentTone.Of` and `ColourOf` in
+  `Shared/Profiles/`); long names are cut; a cell is a
   `StatusDot` with its glyph in the version's state there (`Status.*`), or a muted "–" where nothing deployed it. The
   version an environment runs now says "✓ now" there, filled with the environment's colour.
 - **Cells** (`ReleaseAttempts`): only targets deployed from tags count, and of those the ones whose `app` is
