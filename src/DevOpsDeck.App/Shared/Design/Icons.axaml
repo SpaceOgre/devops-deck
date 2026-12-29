@@ -45,7 +45,7 @@
     <!-- Like: a raised thumb (Azure DevOps' "like" on a comment), our own outline: the cuff, then the thumb and the hand. -->
     <StreamGeometry x:Key="Icon.Like">M2.25,7.25 L4.75,7.25 L4.75,13.75 L2.25,13.75 Z M4.75,7.25 L7.25,2.25 C8.5,2.25 9.25,3 9.25,4.25 L9,6.25 L12.6,6.25 C13.5,6.25 14.15,7.1 13.9,7.95 L12.65,12.6 C12.45,13.3 11.85,13.75 11.15,13.75 L4.75,13.75</StreamGeometry>
     <!-- React: a face with a plus, our own outline: opens the reactions of a work item comment. -->
-    <StreamGeometry x:Key="Icon.React">M12.25,7.5 A5.5,5.5 0 1 1 8.5,3.25 M4.75,10 C5.75,11.75 8.25,11.75 9.25,10 M5.25,7 L5.25,7.25 M8.75,7 L8.75,7.25 M12.5,1.25 L12.5,5.25 M10.5,3.25 L14.5,3.25</StreamGeometry>
+    <StreamGeometry x:Key="Icon.React">M12.25,8.75 A5.25,5.25 0 1 1 7,3.5 M4.75,10.5 C5.75,12.25 8.25,12.25 9.25,10.5 M5.25,7.5 L5.25,7.75 M8.75,7.5 L8.75,7.75 M12.25,1.75 L12.25,5.75 M10.25,3.75 L14.25,3.75</StreamGeometry>
     <!-- Flag: a reviewer's flag on a pull request (Azure DevOps' reviewer menu "Flag"), our own outline: a pole and a pennant. -->
     <StreamGeometry x:Key="Icon.Flag">M3.75,14.25 L3.75,1.75 M3.75,2.5 L12.75,2.5 L10.5,5.75 L12.75,9 L3.75,9</StreamGeometry>
     <!-- A draft comment: a pencil, our own outline (its body, and the line where the tip starts). -->
