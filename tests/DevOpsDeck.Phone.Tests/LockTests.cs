@@ -341,9 +341,10 @@ public sealed class LockTests
             ["the description of a pull request, and nothing else of it"] = "change their descriptions",
             ["an image for a comment on a pull request or its description"] = "add images to them",
             ["auto-complete on a pull request, as the person"] = "• setting auto-complete",
-            ["the check of such a run, which starts nothing"] = "• turning on Start deployments, and starting each deployment",
-            ["a run that deploys what the person chose, through the team profile's own pipeline"] = "• turning on Start deployments, and starting each deployment",
-            ["a deploy stage of the team profile once more, on the earlier run the person chose"] = "• turning on Start deployments, and starting each deployment",
+            ["the check of such a run, which starts nothing"] = "• turning on Start deployments, starting each deployment",
+            ["a run that deploys what the person chose, through the team profile's own pipeline"] = "• turning on Start deployments, starting each deployment",
+            ["a deploy stage of the team profile once more, on the earlier run the person chose"] = "• turning on Start deployments, starting each deployment",
+            ["one new tag of a version, on the commit the person was shown, in the team profile's repository"] = "starting each deployment and creating a tag",
         };
         await Assert.That(named.Keys).IsEquivalentTo(PhoneWrites.All.Select(w => w.Request.For));
         foreach (var words in named.Values)

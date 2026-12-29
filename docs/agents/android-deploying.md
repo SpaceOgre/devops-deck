@@ -1,13 +1,13 @@
 # Deploying from the phone
 
-Deploy, Redeploy and [Roll back](#roll-back) of the [team profile](android-team.md)'s targets. Read [Writing on the phone](android-writing.md) first: its three locks and its
+Deploy, Redeploy and [Roll back](#roll-back) of the [team profile](android-team.md)'s targets. **Tag…** in Releases, behind the same switch, is [a page of its own](android-tagging.md). Read [Writing on the phone](android-writing.md) first: its three locks and its
 send step hold here. What a plan is and what every way to production checks is the desktop's, from Core: [Ways to deploy](ways-to-deploy.md).
 
 ## When it is there
 
 - **Start deployments** in Settings, for each project, off at first (`PhoneProject.StartDeployments`). Turning it on asks for the fingerprint or the
   screen lock (`PhoneApp.TurnDeploymentsOnAsync`); a phone without a screen lock cannot turn it on. It is shown for a project whose
-  profile has deploy targets, and where it is on. **Off** there is no button, no request and no scope asked for, and the guard refuses the address.
+  profile has deploy targets or versions, and where it is on. **Off** there is no button, no request and no scope asked for, and the guard refuses the address.
 - It needs **Build (Read & execute)**, the one scope beside Build (Read), and Settings says what that means: Azure DevOps cannot limit it to some
   pipelines. The app names it only while the switch is on (`WriteScopes`).
 - The three dots of a row (`DeployWords.Of`) have Deploy, Redeploy and Roll back, each that cannot run with its reason, and Deploy stands at the foot of the page.

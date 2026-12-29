@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Images;
@@ -83,6 +84,9 @@ internal sealed record RunSent(SendResult Result, RunStarted? Started = null, in
 
 /// <summary>What came of trying to start a deployment, or to check it.</summary>
 internal union RunAnswered(RunSent, SendIsBusy);
+
+/// <summary>What came of trying to create a tag.</summary>
+internal union TagAnswered(SendResult, SendIsBusy);
 
 /// <summary>An image is in Azure DevOps.</summary>
 /// <param name="Address">The address a text shows it by: the organisation's own, and exactly this file's.</param>
@@ -594,6 +598,52 @@ internal sealed class SendStep
         return result is null ? new SendIsBusy() : new RunSent(InRunWords(result), Again: result.Outcome == SendOutcome.Sent ? run : null);
     }
 
+    /// <summary>
+    /// Creates the tag of <paramref name="plan"/>: one new ref, never one that is there. It goes only while <see cref="MayStartDeployments"/>,
+    /// as pipelines may start on it, and with <paramref name="permission"/>, given for exactly this repository, name and commit. Azure DevOps
+    /// answers a refusal with a 200 too, so it is created only when the answer says so.
+    /// </summary>
+    internal async Task<TagAnswered> CreateTagAsync(TagPermission permission, TagPlan plan)
+    {
+        if (permission.IsOver)
+        {
+            return new SendResult(SendOutcome.NotSent, TagPermission.GoneWords);
+        }
+
+        if (!MayStartDeployments())
+        {
+            permission.End();
+            return new SendResult(SendOutcome.NotSent, $"{NothingCreated} {WriteScopes.StartDeployments} is off in Settings.");
+        }
+
+        if (IsBusy)
+        {
+            return new SendIsBusy();
+        }
+
+        var (repository, name, commit) = (plan.Repository, plan.Wanted.Name, plan.Commit.Id);
+        if (!permission.TryUse(repository, name, commit))
+        {
+            return new SendResult(SendOutcome.NotSent, TagPermission.GoneWords);
+        }
+
+        GitRefUpdateResult? answer = null;
+        var result = await SendAsync(
+            "POST",
+            _http.BuildUri(GitClient.RefsPath(_project, repository)),
+            Json(GitClient.TagBody(name, commit), AdoJsonContext.Default.IReadOnlyListGitRefUpdate),
+            async () => answer = await _git.CreateTagAsync(_project, repository, name, commit),
+            NothingCreated,
+            TagResultOf,
+            yes => yes.Outcome != SendOutcome.Sent ? yes
+                : answer is { Success: false, UpdateStatus: var status } ? new SendResult(SendOutcome.Rejected, $"{NothingCreated} {TagWords.Of(status)}")
+                // A yes about another tag or another commit says nothing of this one.
+                : answer is { Success: true } made && (made.Name ?? GitRefs.TagsPrefix + name) == GitRefs.TagsPrefix + name
+                    && string.Equals(made.NewObjectId ?? commit, commit, StringComparison.OrdinalIgnoreCase) ? yes
+                : new SendResult(SendOutcome.MayHaveBeenSent));
+        return result is null ? new SendIsBusy() : result.Outcome == SendOutcome.Refused ? result with { Text = WriteScopes.TagRefused } : result;
+    }
+
     /// <summary>The body of a plan as it is sent: what a <see cref="RunPermission"/> is for.</summary>
     internal static string TextOf(QueuedRunPlan plan) => System.Text.Encoding.UTF8.GetString(Json(plan.Body!, AdoJsonContext.Default.RunPipelineParameters));
 
@@ -729,6 +779,7 @@ internal sealed class SendStep
     }
 
     private const string NothingStarted = "Nothing was started.";
+    private const string NothingCreated = "Nothing was created.";
     private const string RefusedWords = "Azure DevOps refused it.";
     private const string KeptWords = "Your text is kept: only a new token is needed.";
 
@@ -793,6 +844,20 @@ internal sealed class SendStep
                 or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
         } => new(SendOutcome.Rejected, $"Azure DevOps did not take the {what}. {mayBe} {NothingStarted}"),
         _ => ResultOf(ex) is { Outcome: SendOutcome.NotSent } no ? no with { Text = $"{no.Text} {NothingStarted}" } : ResultOf(ex),
+    };
+
+    // A person who may not create tags is told so: that is no word about the token.
+    private SendResult TagResultOf(AdoApiException ex) => ex switch
+    {
+        { WriteMayHaveArrived: false, NothingWasSent: false } when TagWords.IsPermission(ex) => new(SendOutcome.Rejected, $"{NothingCreated} {TagWords.Permission}"),
+        { WriteWasAccepted: true } => new(SendOutcome.MayHaveBeenSent),
+        { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest, ServerMessage: { Length: > 0 } words } =>
+            new(SendOutcome.Rejected, $"{NothingCreated} Azure DevOps did not take the tag: {words}"),
+        {
+            WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
+                or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
+        } => new(SendOutcome.Rejected, $"{NothingCreated} Azure DevOps did not take the tag. The repository may be gone, or you may not see it any more."),
+        _ => ResultOf(ex) is { Outcome: SendOutcome.NotSent } no ? no with { Text = $"{NothingCreated} {no.Text}" } : ResultOf(ex),
     };
 
     private SendResult ResultOf(AdoApiException ex) => ex switch

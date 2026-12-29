@@ -228,6 +228,28 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
         return (starts, new EarlierRuns.Quiet());
     }
 
+    /// <summary>
+    /// What the earlier tags started, and why they do not show that a new one starts nothing (<see cref="TagTyping"/>), or null
+    /// when they do. When they were made is read only where it can matter. Never throws for a failed read.
+    /// </summary>
+    /// <param name="choice">The tags to look at.</param>
+    /// <param name="tags">The repository's tags, those of the choice among them.</param>
+    /// <param name="areAll">Whether these are all of the repository's tags.</param>
+    /// <param name="time">The clock.</param>
+    /// <param name="cancellationToken">Stops the reads.</param>
+    public async Task<(TagStarts Starts, string? NotShown)> StartsAsync(
+        EarlierTagChoice choice, IReadOnlyList<RepositoryTag> tags, bool areAll, TimeProvider time, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        ArgumentNullException.ThrowIfNull(time);
+        var judged = choice.Judged.Select(name => tags.First(t => t.Name == name)).ToList();
+        var (starts, runs) = await EarlierAsync(choice, cancellationToken);
+        IReadOnlyList<DateTimeOffset?> made = runs is EarlierRuns.Quiet && areAll && judged.Count >= EarlierTags
+            ? await MadeAsync(judged, cancellationToken)
+            : new DateTimeOffset?[judged.Count];
+        return (starts, TagTyping.WhyNotShown(runs, areAll, made, choice.Alike.Count, time.GetUtcNow()));
+    }
+
     private async Task<TagStarts> StartedByAsync(IReadOnlyList<string> tags, Func<string, Task<(IReadOnlyList<Build>? Runs, string? Problem)>> runsOf, CancellationToken cancellationToken)
     {
         var elsewhere = await DeploysElsewhereAsync(cancellationToken);

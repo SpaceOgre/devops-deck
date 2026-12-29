@@ -96,6 +96,7 @@ public sealed partial class PhoneApp : IDisposable
     private PhoneMoment? _left;
     private readonly AnswerSheets _answers;
     private readonly DeploySheets _deploys;
+    private readonly TagSheets _tags;
     private readonly PullRequestSheets<VoteQuestion, PullRequestVote> _votes;
     private readonly PullRequestSheets<AutoCompleteQuestion, AutoCompleteChange> _autoComplete;
     private readonly PullRequestSheets<PublishQuestion, DraftChange> _publishing;
@@ -119,6 +120,7 @@ public sealed partial class PhoneApp : IDisposable
         Navigation.Changed += Checking.FollowStack;
         _answers = new AnswerSheets(this);
         _deploys = new DeploySheets(this);
+        _tags = new TagSheets(this);
         _votes = new(this, s => s.Votes, q => new VoteAskSheet(q), s => (s as VoteAskSheet)?.Question);
         _autoComplete = new(this, s => s.AutoComplete, q => new AutoCompleteAskSheet(q), s => (s as AutoCompleteAskSheet)?.Question);
         _publishing = new(this, s => s.Publishing, q => new PublishAskSheet(q), s => (s as PublishAskSheet)?.Question);
@@ -237,7 +239,7 @@ public sealed partial class PhoneApp : IDisposable
         if (Settings is { Connection: not null, LeftUnheard: true })
         {
             // Android stopped the app while it waited to remove everything.
-            EndDisconnect(Settings.LeftUnheardIsRun ? RunUnheard : NotHeard);
+            EndDisconnect(Unheard);
             return;
         }
 
@@ -252,7 +254,7 @@ public sealed partial class PhoneApp : IDisposable
                 var flow = ConnectFlow.New(this, _state switch
                 {
                     // It says that there is no connection: what is left of one has no other way to be removed.
-                    SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll()), Settings.LeftUnheard ? Settings.LeftUnheardIsRun ? RunUnheard : NotHeard : null),
+                    SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll()), Settings.LeftUnheard ? Unheard : null),
                     SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
                         + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
                     SettingsState.None => null,
@@ -320,7 +322,7 @@ public sealed partial class PhoneApp : IDisposable
 
         if (!Environment.HasScreenLock())
         {
-            return "This phone has no screen lock, and the app asks who you are before each deployment. Set one in Android's settings first.";
+            return "This phone has no screen lock, and the app asks who you are before each deployment and tag. Set one in Android's settings first.";
         }
 
         var isKnown = false;
@@ -348,6 +350,8 @@ public sealed partial class PhoneApp : IDisposable
     {
         Session?.Starts.Withdraw();
         Session?.Starts.Leave();
+        Session?.Tags.Withdraw();
+        Session?.Tags.Leave();
         Set(s => s.WithShown(p => p with { StartDeployments = false }));
     }
 
@@ -359,6 +363,7 @@ public sealed partial class PhoneApp : IDisposable
     {
         Session?.Answers.Leave();
         Session?.Starts.Leave();
+        Session?.Tags.Leave();
         LeavePullRequestWrites();
         var now = Environment.Moment();
         if (!_isAway)
@@ -409,6 +414,7 @@ public sealed partial class PhoneApp : IDisposable
             Session?.States.DropUndo();
             Session?.Answers.Leave();
             Session?.Starts.Leave();
+            Session?.Tags.Leave();
             LeavePullRequestWrites();
         }
     }
@@ -603,6 +609,7 @@ public sealed partial class PhoneApp : IDisposable
             LetGo = !isSamePerson ? [] : left is null ? Settings.LetGo : PhoneProjects.Leaving(Settings, left).LetGo,
             LeftUnheard = false,
             LeftUnheardIsRun = false,
+            LeftUnheardIsTag = false,
             LeftUnheardRollBack = null,
         };
         Write(settings);
@@ -789,6 +796,7 @@ public sealed partial class PhoneApp : IDisposable
         session.Send.MayStartDeployments = () => ReferenceEquals(Session, session) && !IsDisconnecting && Settings.Find(id) is { StartDeployments: true };
         _answers.Follow(session);
         _deploys.Follow(session);
+        _tags.Follow(session);
         _votes.Follow(session);
         _autoComplete.Follow(session);
         _publishing.Follow(session);
@@ -857,7 +865,7 @@ public sealed partial class PhoneApp : IDisposable
         if (_words is not var (text, said))
         {
             // Not in place of a line that offers Undo: it waits.
-            return Session?.States is { Undo: null } states ? Projects.TakeLetGo() ?? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() ?? Session.Starts.TakeUnsaid() ?? Session.PullRequestWrites.Select(w => w.TakeUnsaid()).FirstOrDefault(w => w is not null) : null;
+            return Session?.States is { Undo: null } states ? Projects.TakeLetGo() ?? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() ?? Session.Starts.TakeUnsaid() ?? Session.Tags.TakeUnsaid() ?? Session.PullRequestWrites.Select(w => w.TakeUnsaid()).FirstOrDefault(w => w is not null) : null;
         }
 
         _words = null;

@@ -18,3 +18,12 @@ internal sealed class RollBackPermission(int run, string stage, TimeProvider tim
 
     internal bool TryUse(int id, string again) => TryUse((id, again));
 }
+
+/// <summary>The same for a new tag: of this name, in this repository, on this commit, and no other.</summary>
+internal sealed class TagPermission(string repository, string name, string commit, TimeProvider time)
+    : Permission<(string Repository, string Name, string Commit)>((repository, name, commit), time)
+{
+    internal const string GoneWords = "Nothing was created: the app was left, or it took too long after you said who you are. Try again.";
+
+    internal bool TryUse(string repository, string name, string commit) => TryUse((repository, name, commit));
+}

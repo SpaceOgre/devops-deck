@@ -7,6 +7,7 @@ using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shared.Sync;
+using DevOpsDeck.Phone.Writing;
 
 namespace DevOpsDeck.Phone.Team;
 
@@ -94,6 +95,12 @@ public sealed class ReleasesPage
     }
 
     public event Action? Changed;
+
+    /// <summary>What <see cref="WasRead"/> says of when a read began.</summary>
+    internal Func<int> Moment { get; init; } = static () => 0;
+
+    /// <summary>The versions were read, by a read that began at this <see cref="Moment"/>.</summary>
+    internal event Action<int, ReleaseData>? WasRead;
 
     /// <summary>The team's sprints and the version tags.</summary>
     public Load<ReleaseData> Versions { get; }
@@ -220,6 +227,18 @@ public sealed class ReleasesPage
             : null;
     }
 
+    /// <summary>What the next version of this key is tagged as, or null: it is no next version, or the one before it has to be tagged first.</summary>
+    internal TagWanted? ToTag(string key) => Find(key) is { Next: { Range: not null, Branch.Length: > 0 } next } && Connection.Profile.Versioning is { } versioning
+        ? new TagWanted(VersionNames.TagName(versioning.Tag, next.Version), next.Branch, Versions.Value?.RepositoryId)
+        : null;
+
+    /// <summary>The row's version can be tagged from the phone, once Start deployments is on.</summary>
+    public bool CanTag(ReleaseRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.IsNext && ToTag(row.Key) is not null;
+    }
+
     /// <summary><see cref="Old"/>, or the same for the page of one version, which says it also of what the phone kept and has not read yet.</summary>
     internal string? OldText(bool ofOne)
     {
@@ -303,9 +322,11 @@ public sealed class ReleasesPage
 
     private async Task ReadVersionsAsync()
     {
+        var moment = Moment();
         if (!_isStopped && await Versions.RunAsync(ct => LoadVersionTags.RunAsync(Connection, Versions.Value, ct)) && !_isStopped && Versions is { Value: { } read, ReadAt: { } at })
         {
             await _store.SetAsync(Connection.CacheKey, StoreKey, read, at, TeamJsonContext.Default.ReleaseData);
+            WasRead?.Invoke(moment, read);
         }
     }
 

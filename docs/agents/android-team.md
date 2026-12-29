@@ -1,6 +1,6 @@
 # The phone app's team profile, deployments and releases
 
-What a team profile adds to the phone app: two more tabs in Pipelines, and a page for a version. They only read; [starting a deployment](android-deploying.md) and [answering an approval](android-writing.md#an-answer-to-an-approval) have pages of their own, which take the targets from here. Read
+What a team profile adds to the phone app: two more tabs in Pipelines, and a page for a version. They only read; [starting a deployment](android-deploying.md), [tagging a version](android-tagging.md) and [answering an approval](android-writing.md#an-answer-to-an-approval) have pages of their own, which take the targets from here. Read
 [android.md](android.md) first; its rules, [locks](android-writing.md#what-leaves-the-phone) and [requests per screen](android.md#what-a-screen-reads) hold here too.
 
 ## The team profile
@@ -85,7 +85,7 @@ request build has every deploy stage pending, and would be "queued" for producti
 
 ## Scopes and storage
 
-- **No scope beside those the phone has** to read them ([to deploy](android-deploying.md#when-it-is-there) takes one more): Build (Read) for the deployments, Code (Read) and Work Items (Read) for the versions. A token
+- **No scope beside those the phone has** to read them ([to deploy](android-deploying.md#when-it-is-there) and [to tag](android-tagging.md#when-it-is-there) take one more each): Build (Read) for the deployments, Code (Read) and Work Items (Read) for the versions. A token
   without Build keeps the versions, and one without Code the deployments.
 - **Stored**, with the switch and in the place of [the lists](android.md#what-is-stored): of the deployments the runs of the profile's
   pipelines (number, pipeline name, branch, commit id, tags, stages with their approvals' ids, times, web link, and the values

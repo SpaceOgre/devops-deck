@@ -4,7 +4,7 @@ using DevOpsDeck.Phone.Storage;
 
 namespace DevOpsDeck.Phone;
 
-/// <summary>Removing everything from the phone, which waits for an answer to an approval, or a deployment, that is on its way.</summary>
+/// <summary>Removing everything from the phone, which waits for an answer to an approval, a deployment or a new tag that is on its way.</summary>
 public sealed partial class PhoneApp
 {
     internal const string NotHeard = "The app did not hear whether your last answer to an approval arrived. Look at the run in the browser.";
@@ -14,6 +14,8 @@ public sealed partial class PhoneApp
     /// <summary>The same for a roll back, which makes no new run: where to look is the run it is of.</summary>
     internal static string RollBackNotHeard(int run) => $"The app did not hear whether your last roll back was started. Look at run {DeploymentPlan.Number(run)} in the browser.";
 
+    internal const string TagNotHeard = "The app did not hear whether your last tag was created. Look at the repository's tags in the browser.";
+
     internal const string VoteNotHeard = "The app did not hear whether your last vote arrived. Look at the pull request in the browser.";
 
     internal const string VoteNotSent = "Your last vote was not sent.";
@@ -21,16 +23,19 @@ public sealed partial class PhoneApp
     // What became of a vote, or another write to a pull request, that ended while it waited for the answer to an approval.
     private string? _writeWords;
 
-    // Of an answer and a deployment, what became of the one that ended first.
+    // Of an answer, a deployment and a tag, what became of the one that ended first.
     private string? _firstWords;
 
     // What to say of a deployment that was not heard of, in the settings as it was when it began to wait.
     private string RunUnheard => Settings.LeftUnheardRollBack is { } run ? RollBackNotHeard(run) : RunNotHeard;
 
+    // What to say after Android stopped the app while it waited.
+    private string Unheard => Settings.LeftUnheardIsTag ? TagNotHeard : Settings.LeftUnheardIsRun ? RunUnheard : NotHeard;
+
     // How many times it began to wait: the limit of one that was called off does not end the next.
     private int _waits;
 
-    /// <summary><see cref="Disconnect"/> waits until the answer to an approval, or the deployment, that is on its way has ended.</summary>
+    /// <summary><see cref="Disconnect"/> waits until the answer to an approval, the deployment or the tag that is on its way has ended.</summary>
     public bool IsDisconnecting { get; private set; }
 
     /// <summary>How long it waits at the most. The start of an answer is under the 60 seconds of a request; one that stops in its middle ends by itself never.</summary>
@@ -51,26 +56,30 @@ public sealed partial class PhoneApp
         // A vote or another write to a pull request that has not gone out does not go any more either.
         (_writeWords, _firstWords) = (null, null);
         LeavePullRequestWrites();
-        if (Session is { } session && (session.Answers.IsAnySending || session.Starts.IsAnySending))
+        if (Session is { } session && IsAnySending(session))
         {
             // One that has not gone out yet does not go any more. Of one that has, nothing would be left that says that it may have been sent.
             session.Answers.Leave();
             session.Starts.Leave();
+            session.Tags.Leave();
             IsDisconnecting = true;
-            var (isRun, rollBack) = (session.Starts.IsAnySending, (session.Starts.OnItsWay?.Write as Writing.DeployQuestion)?.Again?.Run);
-            _ = Try(() => Set(s => s with { LeftUnheard = true, LeftUnheardIsRun = isRun, LeftUnheardRollBack = rollBack }));
+            var isTag = session.Tags.IsAnyOut || (session.Tags.IsAnySending && !session.Starts.IsAnySending);
+            var (isRun, rollBack) = (session.Starts.IsAnySending && !isTag, (session.Starts.OnItsWay?.Write as Writing.DeployQuestion)?.Again?.Run);
+            _ = Try(() => Set(s => s with { LeftUnheard = true, LeftUnheardIsRun = isRun, LeftUnheardIsTag = isTag, LeftUnheardRollBack = rollBack }));
             _ = EndLateAsync(session);
             return;
         }
 
         // From the lock too, when Android stopped the app while it waited.
-        EndDisconnect(!Settings.LeftUnheard ? null : Settings.LeftUnheardIsRun ? RunUnheard : NotHeard);
+        EndDisconnect(Settings.LeftUnheard ? Unheard : null);
     }
 
-    /// <summary>An answer or a deployment that it waited for has ended. When the other is still on its way, it goes on waiting for that one.</summary>
+    private static bool IsAnySending(PhoneSession session) => session.Answers.IsAnySending || session.Starts.IsAnySending || session.Tags.IsAnySending;
+
+    /// <summary>An answer, a deployment or a tag that it waited for has ended. When another is still on its way, it goes on waiting for that one.</summary>
     internal void WaitedFor(string words)
     {
-        if (Session is { } session && (session.Answers.IsAnySending || session.Starts.IsAnySending))
+        if (Session is { } session && IsAnySending(session))
         {
             _firstWords = words;
             return;
@@ -94,7 +103,14 @@ public sealed partial class PhoneApp
 
         // Android may stop the app before anybody has seen it.
         var isRunUnheard = answer == RunUnheard || _firstWords == RunUnheard;
-        Settings = new PhoneSettings { LeftUnheard = isRunUnheard || answer == NotHeard || _firstWords == NotHeard, LeftUnheardIsRun = isRunUnheard, LeftUnheardRollBack = isRunUnheard ? Settings.LeftUnheardRollBack : null };
+        var isTagUnheard = answer == TagNotHeard || _firstWords == TagNotHeard;
+        Settings = new PhoneSettings
+        {
+            LeftUnheard = isRunUnheard || isTagUnheard || answer == NotHeard || _firstWords == NotHeard,
+            LeftUnheardIsRun = isRunUnheard,
+            LeftUnheardIsTag = isTagUnheard,
+            LeftUnheardRollBack = isRunUnheard ? Settings.LeftUnheardRollBack : null,
+        };
         var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll();
         Lists.Turn(Settings.RememberLists);
         _ = Try(() => Texts.Turn(Settings.RememberLists));
@@ -129,8 +145,12 @@ public sealed partial class PhoneApp
         {
             var answer = !session.Answers.IsAnySending ? null : session.Answers.IsAnyOut ? NotHeard : "Your last answer to an approval was not sent.";
             var run = !session.Starts.IsAnySending ? null : session.Starts.IsAnyOut ? RunUnheard : "Your last deployment was not started.";
-            _firstWords = Joined(_firstWords, run is null ? null : answer);
-            EndDisconnect(run ?? answer);
+            var tag = !session.Tags.IsAnySending ? null : session.Tags.IsAnyOut ? TagNotHeard : "Your last tag was not created.";
+
+            // Only one has gone out: the one that is kept, for the next start.
+            var ends = new[] { answer, run, tag }.OfType<string>().OrderBy(w => w == NotHeard || w == RunUnheard || w == TagNotHeard).ToList();
+            _firstWords = ends[..^1].Aggregate(_firstWords, Joined);
+            EndDisconnect(ends[^1]);
         }
     }
 
@@ -140,7 +160,7 @@ public sealed partial class PhoneApp
         if (IsDisconnecting)
         {
             IsDisconnecting = false;
-            _ = Try(() => Set(s => s with { LeftUnheard = false, LeftUnheardIsRun = false, LeftUnheardRollBack = null }));
+            _ = Try(() => Set(s => s with { LeftUnheard = false, LeftUnheardIsRun = false, LeftUnheardIsTag = false, LeftUnheardRollBack = null }));
         }
     }
 }

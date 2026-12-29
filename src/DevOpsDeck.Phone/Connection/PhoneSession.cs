@@ -97,10 +97,16 @@ public sealed class PhoneSession : IDisposable
         Starts = new DeploymentStarts(
             _send, unsure, pipeline => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, pipeline, IsDeployment: true),
             () => new DeploymentReads(() => _send.MayStartDeployments() ? Team : null, _answered, time), time, OutdateRuns);
+        Tags = new VersionTags(
+            _send, unsure, new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, IsTag: true),
+            () => new DeploymentReads(() => _send.MayStartDeployments() ? Team : null, _answered, time), time, OutdateVersions);
     }
 
     /// <summary>Starting a deployment.</summary>
     public DeploymentStarts Starts { get; }
+
+    /// <summary>Tagging a version.</summary>
+    public VersionTags Tags { get; }
 
     /// <summary>A comment that was on its way has ended, whether its screen is still there or not.</summary>
     internal event Action<CommentPage, SendResult>? CommentEnded;
@@ -116,10 +122,10 @@ public sealed class PhoneSession : IDisposable
     /// Something is being written, asked about, or can still be undone: the session is not opened anew under it, as its button
     /// would go dead.
     /// </summary>
-    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || Starts.Asking is not null || Starts.IsChecking || Starts.IsAnySending || _taps.OnItsWay is not null || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
+    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || Starts.Asking is not null || Starts.IsChecking || Starts.IsAnySending || Tags.IsAnySending || _taps.OnItsWay is not null || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
 
     /// <summary>The write that is on its way, or null: the person does not go to another project under it.</summary>
-    internal OnItsWay? OnItsWay => _comments.Values.Select(c => c.OnItsWay).FirstOrDefault(o => o is not null) ?? States.OnItsWay ?? Answers.OnItsWay ?? Starts.OnItsWay ?? _taps.OnItsWay
+    internal OnItsWay? OnItsWay => _comments.Values.Select(c => c.OnItsWay).FirstOrDefault(o => o is not null) ?? States.OnItsWay ?? Answers.OnItsWay ?? Starts.OnItsWay ?? Tags.OnItsWay ?? _taps.OnItsWay
         ?? PullRequestWrites.Select(w => w.OnItsWay).FirstOrDefault(o => o is not null);
 
     // What a write can change of the lists.
@@ -255,10 +261,12 @@ public sealed class PhoneSession : IDisposable
         // What is asked was worked out with the profile before.
         Starts.Withdraw();
         Starts.Leave();
+        Tags.Withdraw();
+        Tags.Leave();
         _profile = profile;
         Team?.Stop();
         Team = profile is { HasDeployments: true } or { HasVersioning: true }
-            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _connection, Starts, _store, Time, since)
+            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _connection, Starts, Tags, _store, Time, since)
             : null;
         foreach (var page in _approvals.Values)
         {
@@ -308,6 +316,7 @@ public sealed class PhoneSession : IDisposable
         States.Take(_unsure.Of(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Answers.Take(_unsure.ApprovalsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Starts.Take(_unsure.DeploymentsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
+        Tags.Take(_unsure.TagsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Votes.Take(_unsure.VotesOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         AutoComplete.Take(_unsure.AutoCompletesOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Publishing.Take(_unsure.PublishedOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
@@ -369,6 +378,13 @@ public sealed class PhoneSession : IDisposable
         Pipelines.Runs.Outdate(null);
         Team?.Deployments?.Outdate();
         Team?.Deployments?.Tell();
+    }
+
+    // A new tag: what it starts is not in the runs yet either.
+    private void OutdateVersions()
+    {
+        Team?.Releases?.Versions.Outdate(null);
+        OutdateRuns();
     }
 
     /// <summary>The comment being written on an item: the same one while its screen is open or it is on its way.</summary>

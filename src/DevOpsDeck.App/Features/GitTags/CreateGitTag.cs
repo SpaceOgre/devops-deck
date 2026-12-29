@@ -84,7 +84,7 @@ public static class CreateGitTag
             }
             else if (await connection.Git.CreateTagAsync(connection.Project, reads.Repository, tag.Name, tag.CommitId, cancellationToken) is { Success: not true } refused)
             {
-                return await RefusedAsync(reads, tag, new TagOutcome.Refused($"{tag.Name} was not created. {Words(refused.UpdateStatus)}"));
+                return await RefusedAsync(reads, tag, new TagOutcome.Refused($"{tag.Name} was not created. {TagWords.Of(refused.UpdateStatus)}"));
             }
         }
         catch (AdoApiException ex) when (!ex.WriteMayHaveArrived)
@@ -103,23 +103,12 @@ public static class CreateGitTag
         return await LookAsync(reads, tag, null, null);
     }
 
-    /// <summary>Whether a refusal is about the person's permission on the repository, which no scope of the token changes.</summary>
-    public static bool IsPermission(AdoApiException error)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-        return error.TypeKey?.Contains("NeedsPermission", StringComparison.OrdinalIgnoreCase) == true
-            || error.ServerMessage?.Contains("TF401027", StringComparison.OrdinalIgnoreCase) == true;
-    }
-
-    private const string PermissionText =
-        "You may not create tags in this repository: it needs the permission \"Create tag\", which an administrator of the repository gives. Another token does not help.";
-
     private static TagOutcome OutcomeOf(AdoApiException error, NewTag tag)
     {
-        if (IsPermission(error))
+        if (TagWords.IsPermission(error))
         {
             // Without the error: it says nothing about the token's scope.
-            return new TagOutcome.Refused($"{tag.Name} was not created. {PermissionText}");
+            return new TagOutcome.Refused($"{tag.Name} was not created. {TagWords.Permission}");
         }
 
         // A 401 too: the dialog read with this token right before, so it is accepted, and only the scope is left.
@@ -139,7 +128,7 @@ public static class CreateGitTag
         try
         {
             return await reads.CreatedAsync(tag.Name, CancellationToken.None) is { } there
-                ? new TagOutcome.Refused(ExistsText(there))
+                ? new TagOutcome.Refused(TagWords.Exists(there))
                 : refusal;
         }
         catch (AdoApiException)
@@ -180,24 +169,4 @@ public static class CreateGitTag
                 ? $"Created {tag.Name} on {TagCommit.Shorten(tag.CommitId)}. A tag is removed in the browser."
                 : $"{tag.Name} is there, on {TagCommit.Shorten(tag.CommitId)}. {problem} It was read just now. A tag is removed in the browser.");
     }
-
-    /// <summary>What is said of a name that is taken.</summary>
-    public static string ExistsText(RepositoryTag there, string? by = null)
-    {
-        ArgumentNullException.ThrowIfNull(there);
-        return $"{there.Name} exists already, on {TagCommit.Shorten(there.CommitId)}{by}. Nothing was created or changed.";
-    }
-
-    // What Refs - Update says of a tag it did not create.
-    private static string Words(GitRefUpdateStatus? status) => status switch
-    {
-        GitRefUpdateStatus.CreateTagPermissionRequired or GitRefUpdateStatus.WritePermissionRequired => PermissionText,
-        GitRefUpdateStatus.StaleOldObjectId or GitRefUpdateStatus.ForcePushRequired => "A tag with that name exists already.",
-        GitRefUpdateStatus.InvalidRefName => "Azure DevOps does not take that name.",
-        GitRefUpdateStatus.RefNameConflict => "The name is in conflict with another one: a tag cannot be named as the folder of others, and capitals may not be all that differs.",
-        GitRefUpdateStatus.UnresolvableToCommit => "The commit was not found.",
-        GitRefUpdateStatus.Locked => "The name is locked.",
-        GitRefUpdateStatus.RejectedByPlugin or GitRefUpdateStatus.RejectedByPolicy => "A rule of the repository or the organisation refused it.",
-        _ => "Azure DevOps did not say why.",
-    };
 }

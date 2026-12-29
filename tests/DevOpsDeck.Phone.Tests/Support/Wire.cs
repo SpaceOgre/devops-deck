@@ -88,7 +88,7 @@ internal sealed class Wire
                 }
             }
             else if (run is not null || request.Method == HttpMethod.Patch || request.Method == HttpMethod.Put || path.Contains("/likes?", StringComparison.Ordinal) || path.Contains("/reactions/", StringComparison.Ordinal)
-                || request.Method == HttpMethod.Post && (path.Contains("/comments?", StringComparison.Ordinal) || path.Contains("/threads?", StringComparison.Ordinal) || IsUpload(path)))
+                || request.Method == HttpMethod.Post && (path.Contains("/comments?", StringComparison.Ordinal) || path.Contains("/threads?", StringComparison.Ordinal) || path.Contains("/refs?", StringComparison.Ordinal) || IsUpload(path)))
             {
                 var bytes = request.Content is { } content ? await content.ReadAsByteArrayAsync(cancellationToken) : [];
                 var body = IsUpload(path) ? $"{bytes.Length} bytes" : Encoding.UTF8.GetString(bytes);

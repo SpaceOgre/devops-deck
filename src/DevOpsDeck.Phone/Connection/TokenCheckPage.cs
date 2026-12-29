@@ -59,6 +59,7 @@ public sealed class TokenCheckPage
         (PhoneWrites.CheckRunFor, "Check a deployment before it starts", "pipeline"),
         (PhoneWrites.RunFor, "Start deployments", "pipeline"),
         (PhoneWrites.RollBackFor, "Roll back a deployment", "pipeline"),
+        (PhoneWrites.TagFor, "Tag the next version", "version"),
     ];
 
     private readonly PhoneApp _app;

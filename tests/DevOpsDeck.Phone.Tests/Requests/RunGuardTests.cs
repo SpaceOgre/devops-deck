@@ -196,6 +196,93 @@ public sealed class RunGuardTests
         await Assert.That(await SentAsync(Stage, Retry, method: "PUT")).IsEqualTo(0);
     }
 
+    private const string Refs = Base + "Sample%20Project/_apis/git/repositories/orders-api/refs?api-version=7.1";
+    private const string None = "0000000000000000000000000000000000000000";
+    private const string Commit = "8a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3";
+    private const string NewTag = "{\"name\":\"refs/tags/v2.8.1\",\"oldObjectId\":\"" + None + "\",\"newObjectId\":\"" + Commit + "\"}";
+
+    /// <summary>One new tag of a version, in the profile's repository, goes once.</summary>
+    [Test]
+    public async Task A_new_version_is_tagged_once()
+    {
+        await Assert.That(await SentAsync(Refs, $"[{NewTag}]")).IsEqualTo(1);
+        await Assert.That(await SentAsync(Refs, $"[{NewTag}]", times: 2)).IsEqualTo(1);
+        await Assert.That(await SentAsync(Refs, $"[{NewTag}]", isAllowed: false)).IsEqualTo(0);
+        await Assert.That(await SentAsync(Refs, $"[{NewTag}]", profile: null)).IsEqualTo(0);
+        await Assert.That(await SentAsync(Refs, $"[{NewTag}]", ConnectionProfile.None)).IsEqualTo(0);
+        await Assert.That(await SentAsync(Refs, $"[{NewTag}]", Profile() with { Versioning = null })).IsEqualTo(0);
+        foreach (var method in new[] { "PUT", "PATCH", "DELETE" })
+        {
+            await Assert.That(await SentAsync(Refs, $"[{NewTag}]", method: method)).IsEqualTo(0);
+        }
+
+        // Another commit or version than the permitted one, though either could be permitted.
+        foreach (var other in new[] { NewTag.Replace(Commit, new string('b', 40), StringComparison.Ordinal), NewTag.Replace("v2.8.1", "v2.9.0", StringComparison.Ordinal) })
+        {
+            await Assert.That(await SentAsync(Refs, $"[{other}]")).IsEqualTo(1);
+            await Assert.That(await SentAsync(Refs, $"[{other}]", allowed: $"[{NewTag}]")).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    [Arguments("another repository", "Sample%20Project/_apis/git/repositories/docs-site/refs?api-version=7.1")]
+    [Arguments("the repository in other letters", "Sample%20Project/_apis/git/repositories/Orders-API/refs?api-version=7.1")]
+    [Arguments("the repository by its id", "Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/refs?api-version=7.1")]
+    [Arguments("a way out of the repository", "Sample%20Project/_apis/git/repositories/orders-api%2F..%2Fdocs-site/refs?api-version=7.1")]
+    [Arguments("another project", "Another%20Project/_apis/git/repositories/orders-api/refs?api-version=7.1")]
+    [Arguments("the refs without a project", "_apis/git/repositories/orders-api/refs?api-version=7.1")]
+    [Arguments("a tag with a text", "Sample%20Project/_apis/git/repositories/orders-api/annotatedtags?api-version=7.1")]
+    [Arguments("pushes", "Sample%20Project/_apis/git/repositories/orders-api/pushes?api-version=7.1")]
+    [Arguments("one ref", "Sample%20Project/_apis/git/repositories/orders-api/refs/tags?api-version=7.1")]
+    [Arguments("a query with more in it", "Sample%20Project/_apis/git/repositories/orders-api/refs?api-version=7.1&projectId=x")]
+    [Arguments("a filter", "Sample%20Project/_apis/git/repositories/orders-api/refs?filter=heads/main&api-version=7.1")]
+    public async Task Another_address_for_a_tag_is_refused_even_when_it_was_allowed(string why, string address) =>
+        await Assert.That(await SentAsync(Base + address, $"[{NewTag}]")).IsEqualTo(0).Because(why);
+
+    /// <summary>The address moves, deletes and creates every kind of ref: only the body says which.</summary>
+    [Test]
+    [Arguments("a branch", "refs/tags/v2.8.1", "refs/heads/v2.8.1")]
+    [Arguments("a name without its kind", "refs/tags/v2.8.1", "v2.8.1")]
+    [Arguments("the kind in other letters", "refs/tags/v2.8.1", "refs/Tags/v2.8.1")]
+    [Arguments("a tag that is no version", "v2.8.1", "latest")]
+    [Arguments("a version of another form", "v2.8.1", "2.8.1")]
+    [Arguments("a version with more behind it", "v2.8.1", "v2.8.1-rc.1")]
+    [Arguments("a version written in another way", "v2.8.1", "v2.08.1")]
+    [Arguments("the version in other letters", "v2.8.1", "V2.8.1")]
+    [Arguments("a way out", "v2.8.1", "v2.8.1/../../heads/main")]
+    [Arguments("no name", "refs/tags/v2.8.1", "")]
+    [Arguments("a move", "\"oldObjectId\":\"0000000000000000000000000000000000000000\"", "\"oldObjectId\":\"5d1e7a20b3c4d5e6f708192a3b4c5d6e7f8091a2\"")]
+    [Arguments("no old id", "\"oldObjectId\":\"0000000000000000000000000000000000000000\",", "")]
+    [Arguments("an old id that is empty", "\"oldObjectId\":\"0000000000000000000000000000000000000000\"", "\"oldObjectId\":\"\"")]
+    [Arguments("a short old id", "\"oldObjectId\":\"0000000000000000000000000000000000000000\"", "\"oldObjectId\":\"0\"")]
+    [Arguments("a delete", "8a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3", "0000000000000000000000000000000000000000")]
+    [Arguments("a short commit", "8a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3", "8a0b1c2d")]
+    [Arguments("a commit that is a name", "8a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3", "refs/heads/main")]
+    [Arguments("a commit that is a number", "\"8a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3\"", "1")]
+    [Arguments("more in it", "{\"name\"", "{\"isLocked\":true,\"name\"")]
+    [Arguments("a name twice", "{\"name\"", "{\"name\":\"refs/heads/main\",\"name\"")]
+    [Arguments("a repository of its own", "{\"name\"", "{\"repositoryId\":\"5a3c1e00-0000-4000-8000-000000000504\",\"name\"")]
+    public async Task Another_change_of_a_ref_is_refused_even_when_it_was_allowed(string why, string part, string instead)
+    {
+        await Assert.That(NewTag).Contains(part);
+        await Assert.That(await SentAsync(Refs, $"[{NewTag.Replace(part, instead, StringComparison.Ordinal)}]")).IsEqualTo(0).Because(why);
+    }
+
+    [Test]
+    [Arguments("")]
+    [Arguments("[]")]
+    [Arguments("{}")]
+    [Arguments("null")]
+    [Arguments("NEW")]
+    [Arguments("[NEW,NEW]")]
+    [Arguments("[NEW,{\"name\":\"refs/heads/main\",\"oldObjectId\":\"8a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3\",\"newObjectId\":\"0000000000000000000000000000000000000000\"}]")]
+    [Arguments("[[NEW]]")]
+    [Arguments("[null]")]
+    [Arguments("[NEW] []")]
+    [Arguments("{\"value\":[NEW]}")]
+    public async Task More_or_less_than_one_tag_is_refused_even_when_it_was_allowed(string body) =>
+        await Assert.That(await SentAsync(Refs, body.Replace("NEW", NewTag, StringComparison.Ordinal))).IsEqualTo(0);
+
     private static string Body(string refName, string parameters, bool isCheck) =>
         "{" + (isCheck ? "\"previewRun\":true," : string.Empty) + "\"resources\":{\"repositories\":{\"self\":{\"refName\":\"" + refName + "\"}}},\"templateParameters\":" + parameters + "}";
 

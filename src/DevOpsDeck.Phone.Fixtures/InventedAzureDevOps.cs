@@ -133,6 +133,8 @@ public sealed class InventedAzureDevOps : IDisposable
 
     private InventedApprovals Approvals { get; }
 
+    private InventedTags Tags { get; } = new();
+
     private InventedPullRequests PullRequests { get; }
 
     /// <summary>Answers every request from the folder, or as <see cref="Pretends"/> says; nothing reaches a network.</summary>
@@ -318,8 +320,10 @@ public sealed class InventedAzureDevOps : IDisposable
                 ? await invented.PullRequests.TakeAsync(request, cancellationToken)
                 : InventedPullRequests.IsChange(request)
                 ? await invented.PullRequests.ChangeAsync(request, cancellationToken)
-                : await invented.PullRequests.WithChangesAsync(request, await invented.Approvals.WithAnswersAsync(request, await invented.WorkItems.WithChangedAsync(
-                    request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken), cancellationToken), cancellationToken);
+                : InventedTags.IsNew(request)
+                ? await invented.Tags.TakeAsync(request, cancellationToken)
+                : await invented.PullRequests.WithChangesAsync(request, await invented.Tags.WithMadeAsync(request, await invented.Approvals.WithAnswersAsync(request, await invented.WorkItems.WithChangedAsync(
+                    request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken), cancellationToken), cancellationToken), cancellationToken);
 
         private async Task<HttpResponseMessage> TakeImageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -332,7 +336,7 @@ public sealed class InventedAzureDevOps : IDisposable
             return answer;
         }
 
-        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsLike(request) || InventedComments.IsReaction(request) || InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request) || InventedPullRequests.IsVote(request) || InventedPullRequests.IsChange(request) || IsStageAgain(request);
+        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsLike(request) || InventedComments.IsReaction(request) || InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request) || InventedPullRequests.IsVote(request) || InventedPullRequests.IsChange(request) || IsStageAgain(request) || InventedTags.IsNew(request);
 
         // A stage of a run once more: a roll back.
         private static bool IsStageAgain(HttpRequestMessage request) =>

@@ -333,6 +333,10 @@ internal sealed class ConnectView : ScreenView
         {
             yield return (WriteScopes.Code, $"for votes, auto-complete, drafts, descriptions and pictures of pull requests, as {WriteScopes.ChangePullRequests} is on, instead of Read. {WriteScopes.CodeWarning}");
         }
+        else if (_app.Settings.Shown is { StartDeployments: true })
+        {
+            yield return (WriteScopes.Code, $"optional: to tag the next version, as {WriteScopes.StartDeployments} is on, instead of Read. {WriteScopes.CodeWarning}");
+        }
 
         if (_app.Settings.Shown is { StartDeployments: true })
         {
