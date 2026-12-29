@@ -1360,6 +1360,12 @@
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9144/stages/build", "file": "pipelines/stage-updated.json" },
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9146/stages/__default", "file": "pipelines/stage-updated.json" },
     // Deploy approvals: approve or reject (one PATCH to the list, the body names the approval).
+    // The answer names the approval and shows the answer in my step; without that the app says it is not known.
+    { "method": "PATCH", "path": "Sample Project/_apis/pipelines/approvals", "body": ["\"approvalId\":\"5a3c1e00-0000-4000-8000-00000000a130\",\"status\":\"rejected\""], "file": "pipelines/approval-answered-a130-rejected.json" },
+    { "method": "PATCH", "path": "Sample Project/_apis/pipelines/approvals", "body": ["\"approvalId\":\"5a3c1e00-0000-4000-8000-00000000a131\",\"status\":\"approved\""], "file": "pipelines/approval-answered-a131-approved.json" },
+    { "method": "PATCH", "path": "Sample Project/_apis/pipelines/approvals", "body": ["\"approvalId\":\"5a3c1e00-0000-4000-8000-00000000a131\",\"status\":\"rejected\""], "file": "pipelines/approval-answered-a131-rejected.json" },
+    { "method": "PATCH", "path": "Sample Project/_apis/pipelines/approvals", "body": ["\"approvalId\":\"5a3c1e00-0000-4000-8000-00000000a115\",\"status\":\"approved\""], "file": "pipelines/approval-answered-a115-approved.json" },
+    { "method": "PATCH", "path": "Sample Project/_apis/pipelines/approvals", "body": ["\"approvalId\":\"5a3c1e00-0000-4000-8000-00000000a115\",\"status\":\"rejected\""], "file": "pipelines/approval-answered-a115-rejected.json" },
     { "method": "PATCH", "path": "Sample Project/_apis/pipelines/approvals", "file": "pipelines/approval-answered.json" },
     // Work item state changes and "assign to me" (4110 is Robin's story).
     { "method": "PATCH", "path": "_apis/wit/workitems/4101", "file": "workitems/updated.json" },

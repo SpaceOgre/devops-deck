@@ -1,5 +1,7 @@
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.App.Shared.Profiles;
+using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Features.Pipelines;
 
@@ -11,6 +13,16 @@ public static class ApprovalAnswerRules
 {
     /// <summary>What an answer for others starts its consequence with.</summary>
     public const string OwnName = "Your answer is recorded in your own name.";
+
+    /// <summary>
+    /// Whether the approval an update answered with shows <paramref name="sent"/> as the answer of <paramref name="me"/>. Its
+    /// steps say who answered what, so with several approvers it may still be pending. An answer without steps says it only as
+    /// a whole, and one with a hole in them says nothing. The phone app's send step has the same rule.
+    /// </summary>
+    public static bool Shows(Approval? updated, ApprovalStatus sent, Guid me) => updated is not null
+        && (updated.Steps is { Count: > 0 } steps
+            ? steps.All(s => s is not null) && steps.Any(s => s.Status == sent && PersonKey.IsSame(s.ActualApprover?.Id, me))
+            : updated.Status == sent);
 
     /// <summary>Whether it can be answered, or why not.</summary>
     public static ActionAvailability Check(ApprovalSnapshot approval)
