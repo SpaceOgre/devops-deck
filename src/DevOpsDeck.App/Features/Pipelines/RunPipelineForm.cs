@@ -369,7 +369,7 @@ public sealed partial class RunPipelineForm : ActionForm
         {
             // No answer, a server error, or a success that could not be read: the run may exist.
             RequireDryRunAgain();
-            throw new ActionFailedException(RunPipelineRules.MayHaveStartedText(PipelineName, RunPipelineRules.WhyNotKnown(ex)), ex);
+            throw new ActionFailedException(RunPipelineRules.MayHaveStartedText(PipelineName, UnclearWrite.WhyNotKnown(ex)), ex);
         }
         catch (OperationCanceledException)
         {

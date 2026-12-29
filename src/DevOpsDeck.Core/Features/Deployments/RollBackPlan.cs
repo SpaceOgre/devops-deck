@@ -1,0 +1,177 @@
+using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Profiles;
+
+namespace DevOpsDeck.App.Features.Deployments;
+
+/// <summary>
+/// Roll back: the target's deploy stage, with all its jobs, again on an earlier successful run. Always destructive. On
+/// production the environment's name is typed, also when only another target reached deploys to it: one that shares the stage,
+/// or one of a stage after it, which Azure DevOps may run again. When the run's stages are not known, every target its
+/// pipeline may deploy counts as reached.
+/// </summary>
+/// <param name="connection">The connection.</param>
+/// <param name="target">The target.</param>
+/// <param name="targets">Every target, with what runs there now: those the rollback may reach are compared again too.</param>
+/// <param name="runs">Finds a run read (whether it has finished, and its stages).</param>
+/// <param name="run">The run to go back to, one of <see cref="DeploymentActionRules.RollbackRuns"/>; null while none is chosen.</param>
+public sealed class RollBackPlan(
+    ActiveConnection connection,
+    TargetDeployments target,
+    IReadOnlyList<TargetDeployments> targets,
+    Func<int, DeployRunSnapshot?> runs,
+    Deployment? run) : DeploymentPlan(connection, target)
+{
+    /// <inheritdoc />
+    public override string ActionName => "Roll back";
+
+    /// <summary>The run to go back to, or null while none is chosen.</summary>
+    public Deployment? Run => run;
+
+    /// <summary>That run as it was read, or null when it was not.</summary>
+    public DeployRunSnapshot? RunRead { get; } = run is null ? null : runs(run.RunId);
+
+    // The stage the request names (the target's), in words; a pipeline without stages has only its jobs.
+    private string SentStage => IsWithoutStages ? "the pipeline's jobs" : Target.Target.Stage;
+
+    private bool IsWithoutStages => DeploymentPresenter.IsImplicitStage(Target.Target.Stage);
+
+    /// <inheritdoc />
+    public override string Subject => run is not null
+        ? $"{DeploymentPresenter.KeyText(Target.Key)} · back to {run.Label} · {DeploymentPresenter.RunName(run)} (run {Number(run.RunId)}) · {SentStage}"
+        : $"{DeploymentPresenter.KeyText(Target.Key)} · no run picked yet";
+
+    /// <inheritdoc />
+    public override string? Problem => run is null
+        ? "Pick the run to go back to: Roll back has no default."
+        : DeploymentActionRules.CannotRetry(run.RunId, RunRead)
+            ?? DeploymentActionRules.RollbackCheck(Target).Reason
+            ?? (Reached.FirstOrDefault(t => StateOf(t) is null) is { } missing
+                ? $"What {DeploymentPresenter.KeyText(missing.Key)} runs now is not known, and the rollback may reach it too."
+                : null);
+
+    /// <inheritdoc />
+    public override bool IsDestructive => true;
+
+    /// <summary>
+    /// The stages of the chosen run after the target's, which Azure DevOps may run again too (it is not known for this
+    /// request: see "Quirks found"), each with the targets it deploys; null when they are not known: the run or its stages
+    /// were not read, or the target's stage is not one of them.
+    /// </summary>
+    private IReadOnlyList<(DeployStageSnapshot Stage, IReadOnlyList<DeployTarget> Targets)>? Later
+    {
+        get
+        {
+            if (RunRead?.Stages is not { } stages || !stages.Any(s => IsStage(s, Target.Target)))
+            {
+                return null;
+            }
+
+            return
+            [
+                .. stages
+                    .SkipWhile(s => !IsStage(s, Target.Target))
+                    .Skip(1)
+                    .Select(s => (s, (IReadOnlyList<DeployTarget>)[.. Connection.Profile.Targets.Where(t => IsStage(s, t) && MayDeploy(t))])),
+            ];
+
+            static bool IsStage(DeployStageSnapshot stage, DeployTarget target) =>
+                string.Equals(stage.Identifier, target.Stage, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>The other targets it reaches, or may, once a run is chosen: those that share the stage, and those of the stages after it (not known: every one of the run's pipeline).</summary>
+    private IReadOnlyList<DeployTarget> Reached
+    {
+        get
+        {
+            if (run is null)
+            {
+                return [];
+            }
+
+            var sharing = Others.Where(t => Target.SharesStageWith.Contains(t.Key, StringComparer.OrdinalIgnoreCase) && MayDeploy(t));
+            return [.. sharing.Concat(IsWithoutStages ? [] : Later?.SelectMany(l => l.Targets) ?? Others.Where(MayDeploy)).DistinctBy(t => t.Key, StringComparer.OrdinalIgnoreCase)];
+        }
+    }
+
+    private IEnumerable<DeployTarget> Others =>
+        Connection.Profile.Targets.Where(t => !string.Equals(t.Key, Target.Key, StringComparison.OrdinalIgnoreCase));
+
+    // Whether the chosen run can have deployed it; for one that was not read, whether its pipeline can.
+    private bool MayDeploy(DeployTarget other) => RunRead is { } read
+        ? DeploymentRules.Counts(other, read, Connection.Profile.Deployments)
+        : other.Pipelines.Contains(run!.PipelineId);
+
+    private TargetDeployments? StateOf(DeployTarget other) =>
+        targets.FirstOrDefault(t => string.Equals(t.Key, other.Key, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Production by the target itself and by every other one it reaches, or may.</summary>
+    public override TypedNames? Names => TypedNames.For(
+        Reached.Select(t => t.Environment).Prepend(Target.Target.Environment).Where(Connection.Profile.IsProduction));
+
+    /// <inheritdoc />
+    public override bool IsOnProduction => Names is not null;
+
+    /// <summary>The target and every other one it reaches, or may.</summary>
+    public override IEnumerable<TargetDeployments> Compared => Reached.Select(StateOf).OfType<TargetDeployments>().Prepend(Target);
+
+    private string LaterLine => (run, Later) switch
+    {
+        (null, _) => "Azure DevOps may run the stages after it again.",
+        (_, []) => "That run has no stage after it.",
+        (_, { } later) => $"Azure DevOps may run the stages after it again: {WordText.Join([.. later.Select(l => l.Targets.Count == 0
+            ? l.Stage.Name
+            : $"{l.Stage.Name} ({WordText.Join([.. l.Targets.Select(TargetText)])})")])}. They would go back to that run too.",
+        (_, null) => $"Azure DevOps may run the stages after it again, and which those are is not known: {WhyNotKnown}.{(Others.Where(MayDeploy).ToList() is { Count: > 0 } may
+            ? $" They may take {WordText.Join([.. may.Select(TargetText)])} back to that run too."
+            : string.Empty)}",
+    };
+
+    private string WhyNotKnown => RunRead?.Stages is null
+        ? $"the stages of run {Number(run!.RunId)} could not be read"
+        : $"run {Number(run!.RunId)} shows no stage {SentStage}";
+
+    private string TargetText(DeployTarget other) =>
+        $"{DeploymentPresenter.KeyText(other.Key)}{(Connection.Profile.IsProduction(other.Environment) ? ", production" : string.Empty)}";
+
+    /// <inheritdoc />
+    public override string? Warning => Target.SharesStageWith.Count > 0
+        ? $"{string.Join(", ", Target.SharesStageWith.Select(DeploymentPresenter.KeyText))} share{(Target.SharesStageWith.Count == 1 ? "s" : string.Empty)} {(IsWithoutStages ? SentStage : $"the stage {SentStage}")}: they go back to what that run deployed too (the profile allows it: rollback: true)."
+        : null;
+
+    /// <inheritdoc />
+    public override IReadOnlyList<string> Facts =>
+    [
+        ReplacesLine(new DeployEnvironment(Target.Target.Environment, Target, IsProduction), run?.Label ?? "?"),
+        IsWithoutStages
+            ? "Nothing is rebuilt: the jobs deploy that run's artifacts again."
+            : "Nothing is rebuilt: the stage deploys that run's artifacts again.",
+        "Database migrations and anything else the deploy did outside its artifacts are not undone.",
+        .. IsWithoutStages ? Array.Empty<string>() : [LaterLine],
+        $"The stage's checks run again: an approval {Target.Target.Environment} asks for is asked for again.",
+        RequesterLine,
+    ];
+
+    /// <inheritdoc />
+    public override string NotKnownText => $"It is not known whether the rollback of {DeploymentPresenter.KeyText(Target.Key)} started";
+
+    /// <inheritdoc />
+    public override string LookText => $"Look at run {(run is null ? "?" : Number(run.RunId))} before sending it again.";
+
+    /// <summary>Shows the stage as asked to run again on its targets at once.</summary>
+    /// <param name="held">The run as it was read before the send.</param>
+    public void Announce(DeployRunSnapshot held)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+        var sharing = Target.SharesStageWith
+            .Select(key => Connection.Profile.Targets.FirstOrDefault(t => t.Key == key)?.Environment)
+            .OfType<string>();
+        StartedRuns.For(Connection).AddRetry(held, Target.Target.Stage, run!.LatestAttempt, [Target.Target.Environment, .. sharing]);
+    }
+
+    /// <summary>What was started, for the message after it.</summary>
+    public string StartedText =>
+        $"Rolling back {DeploymentPresenter.KeyText(Target.Key)} to {run!.Label}: {SentStage} of run {Number(run.RunId)} runs again with all its jobs.";
+}

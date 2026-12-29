@@ -275,7 +275,7 @@ public static class RerunFailedJobs
                 var sent = i == 0 ? string.Empty : $"Rerunning {Names([.. stages.Take(i)])} was sent. ";
                 var left = i + 1 == stages.Count ? string.Empty : $" Not sent: {Names([.. stages.Skip(i + 1)])}.";
                 throw new ActionFailedException(
-                    $"{sent}It is not known whether {stage} started: {RunPipelineRules.WhyNotKnown(ex)}. It may have. Look at the run before sending it again.{left}", ex)
+                    $"{sent}It is not known whether {stage} started: {UnclearWrite.WhyNotKnown(ex)}. It may have. Look at the run before sending it again.{left}", ex)
                 { ReadAgain = true, PartWay = i > 0 };
             }
             catch (AdoApiException ex) when (i > 0)

@@ -96,7 +96,7 @@ internal static class AnswerApproval
             {
                 // Not sent again (AdoHttp.PatchOnceAsync): Azure DevOps may have recorded it before it failed.
                 throw new ActionFailedException(
-                    $"It is not known whether your answer was recorded: {RunPipelineRules.WhyNotKnown(ex)}. It may have been. Look at the run before answering again.", ex)
+                    $"It is not known whether your answer was recorded: {UnclearWrite.WhyNotKnown(ex)}. It may have been. Look at the run before answering again.", ex)
                 { ReadAgain = true };
             }
 

@@ -372,12 +372,12 @@ public class RerunRulesTests
         var rerun = State(Run(1, "v2.7.0", 0), Run(2, "v2.7.1", 24, DeployStageState.Failed, attempt: 2));
         var other = State(Run(1, "v2.7.0", 0), Run(3, "v2.7.2", 30, DeployStageState.Failed, attempt: 2));
 
-        await Assert.That(DeploymentForm.Changes(known, rerun)).IsEquivalentTo(
+        await Assert.That(DeployLastLook.Changes(known, rerun)).IsEquivalentTo(
             ["what shop-api · Prod runs now is not known since v2.7.1 was run again, and was v2.7.0 (run 1)"]);
-        await Assert.That(DeploymentForm.Changes(rerun, known)).IsEquivalentTo(
+        await Assert.That(DeployLastLook.Changes(rerun, known)).IsEquivalentTo(
             ["shop-api · Prod runs v2.7.0 (run 1) now, which was not known since v2.7.1 was run again"]);
-        await Assert.That(DeploymentForm.Changes(rerun, other).Single()).StartsWith("what shop-api · Prod runs now is still not known, but for another reason: ");
-        await Assert.That(DeploymentForm.Changes(rerun, rerun)).IsEmpty();
+        await Assert.That(DeployLastLook.Changes(rerun, other).Single()).StartsWith("what shop-api · Prod runs now is still not known, but for another reason: ");
+        await Assert.That(DeployLastLook.Changes(rerun, rerun)).IsEmpty();
     }
 
     [Test]

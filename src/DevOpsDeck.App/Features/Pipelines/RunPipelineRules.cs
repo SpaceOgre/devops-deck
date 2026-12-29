@@ -158,16 +158,6 @@ public static class RunPipelineRules
         return !ex.WriteMayHaveArrived && ex.Kind != AdoErrorKind.SignInRequired;
     }
 
-    /// <summary>Why it is not known whether a write was carried out, in words that follow a colon (<see cref="AdoApiException.WriteMayHaveArrived"/>).</summary>
-    public static string WhyNotKnown(AdoApiException ex)
-    {
-        ArgumentNullException.ThrowIfNull(ex);
-        return ex.StatusCode is not { } status ? "no answer came back"
-            : ex.WriteWasAccepted ? "Azure DevOps accepted it, but its answer could not be read"
-            : status == System.Net.HttpStatusCode.RequestTimeout ? "the request timed out"
-            : $"Azure DevOps answered with an error of its own (HTTP {((int)status).ToString(CultureInfo.InvariantCulture)})";
-    }
-
     /// <summary>
     /// The request that queues a run of a pipeline, as every dialog that queues one shows it; <paramref name="missing"/>
     /// stands for the body while a choice is missing.

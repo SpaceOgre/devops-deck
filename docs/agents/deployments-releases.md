@@ -292,9 +292,9 @@ with the right-click menu and Copy id / Copy link, `PaneFooter`, the side pane: 
 
 The three writes of the Deployments page, one file each (`DeployToTarget`,
 `RedeployTarget`, `RollBackTarget`) over `DeploymentActionRules` (when each applies, the bodies, the versions, the
-sources) and `DeploymentForm` (the form's choices, `FormChoiceGroup` and `FormPart`, drawn by `DeploymentFormView`). The
+sources), the [plan](ways-to-deploy.md#the-plan-of-a-deployment) (what is said and checked) and `DeploymentForm` (the form's choices, `FormChoiceGroup` and `FormPart`, drawn by `DeploymentFormView`). The
 forms that queue a run (`DeployForm`, `AppDeployForm`, `RedeployForm`) derive from `QueuedRunForm`: the request, the dry
-run, the send and the run shown on its targets at once are there alone; Roll back reruns a stage and has its own send. Each
+run and the send are there alone; Roll back reruns a stage and sends itself. Each
 is a two-phase action (`ActionForm`, see [Actions](actions.md#actions)): a dialog of choices, a dry run where Azure DevOps has one, then the
 send. Nothing in the profile is assumed beyond what it declares: modes, parameters, parts, environments and pipelines are
 the profile's, and a template parameter the profile does not name is never sent.
@@ -316,7 +316,7 @@ the profile's, and a template parameter the profile does not name is never sent.
   same one, the first the chosen mode's own parameters do not contradict (`DeploymentActionRules.GroupFor`), so the
   ticks together describe a run that counts for the target; when the run as chosen would not count there (it meets no
   alternative, the deploy pipeline's defaults filling what it leaves out), the first fact says so
-  (`DeployForm.NotCountedNote`: "This run would not count for orders-api docs on Test: …"); with none ticked the dialog says "Tick at least
+  (`DeployPlan.NotCountedNote`: "This run would not count for orders-api docs on Test: …"); with none ticked the dialog says "Tick at least
   one part to deploy: …" and Check and Confirm stay off, `DeploymentActionRules.DeploysNoPart`: a part the mode's own
   parameters set counts by the mode's value, not its checkbox; a profile with no parts deploys whatever the pipeline
   does), and the facts: per environment the mode
@@ -330,7 +330,7 @@ the profile's, and a template parameter the profile does not name is never sent.
 - **Parts per mode**: a mode with `parts` shows those (`[]`: none, and then nothing-ticked never applies), one without
   shows `deploy.parts` (`DeploySettings.PartsOf`). Changing the mode rebuilds the checkboxes: a part the user ticked or
   unticked keeps that tick by parameter across changes, also through a mode that does not show it; an untouched part
-  starts at the chosen mode's own default (`DeployForm.BuildParts`), and "Tick at least one part" applies to the chosen
+  starts at the chosen mode's own default (`DeploymentActionRules.PartsOf`), and "Tick at least one part" applies to the chosen
   mode's parts.
 - **An app with its own pipeline** (`deployments.appDeploys`, `AppDeploySettings`): for a target whose app has an entry
   covering its environment (`DeploymentSettings.AppDeployOf`: the entry's `environments`, or left out every environment
@@ -370,15 +370,15 @@ the profile's, and a template parameter the profile does not name is never sent.
   orders-api docs/Test."), when the stage is shared and the profile does not say `rollback: true` ("orders-api/Test
   shares its stage deploy_test with orders-api docs/Test: a rollback would take them back too, …"), and with no earlier
   successful deployment. **Run**: the target's history without the current run, **no default**. A run that
-  has not finished is refused. It sends Stages - Update on the target's stage of that run, `{"state":"retry",
+  has not finished, or was not read, is refused. It sends Stages - Update on the target's stage of that run, `{"state":"retry",
   "forceRetryAllJobs":true,"retryDependencies":false}` (`BuildClient.RetryStage(allJobs: true)`): the stage runs again
   with all its jobs and that run's artifacts. It has **no dry run** (Azure DevOps has none for a stage retry; the dialog
   says so) and is always the danger style. The facts: nothing is rebuilt, database migrations are not undone, the
   stages after it that Azure DevOps may run again (see below), the stage's approval is asked again, and who requests it.
   Whether a stage's retry runs the later stages again is not known ([Quirks found](quirks.md#quirks-found)), so the
-  dialog never says that they stay as they are: it names the chosen run's later stages with the targets they deploy
+  dialog names the chosen run's later stages with the targets they deploy
   ("Azure DevOps may run the stages after it again: Deploy to Prod (web · Prod, production) and …"), and when one of them
-  deploys to production the dialog has the production rules with that environment's name (`RollBackForm.Later`).
+  deploys to production the dialog has the production rules with that environment's name (`RollBackPlan.Names`).
 - **The dry run**: Deploy and Redeploy run Runs - Run Pipeline with `previewRun: true` and exactly the body
   the dialog's button would send (`PipelinesClient.PreviewRunAsync`), from the dialog's **Check (dry run)**. It enables only once
   it accepted exactly what it would send; any change of choice after it disables it again ("The choices changed since the dry
@@ -398,7 +398,7 @@ the profile's, and a template parameter the profile does not name is never sent.
   Demo.", "Rolling back orders-api · Prod to v2.7.0: Deploy to Prod of run 9109 runs again with all its jobs.") with a button
   **Open run 9150 beside** (`ActionResult.FollowUp`), and the deploy targets, my runs and my approvals refresh (those
   running).
-- **When the send fails** (`DeploymentForm.SendWriteAsync`, for all four): a refusal (4xx) or a sign-in page says "Nothing
+- **When the send fails** (`SendFailure.Of`, for all four): a refusal (4xx) or a sign-in page says "Nothing
   was started. …". Anything else (no answer, a timeout, a 5xx, an answer that could not be read or names no run) says "It
   is not known whether orders-api Deploy started a run: no answer came back. It may have started. Look at the pipeline's
   runs before sending it again; the dialog needs a new dry run first." (Roll back: "… whether the rollback of orders-api ·

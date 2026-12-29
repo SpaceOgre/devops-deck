@@ -38,7 +38,7 @@ public static class OpenDeployTarget
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(launcher);
         var current = target.Current!;
-        return ActionRequest.OpenInBrowser(RunName(current), "the run's results", Url(connection, current), launcher.OpenAsync);
+        return ActionRequest.OpenInBrowser(DeploymentPresenter.RunName(current), "the run's results", Url(connection, current), launcher.OpenAsync);
     }
 
     /// <summary>Opens <paramref name="deployment"/>'s run in the browser (a link's browser gesture).</summary>
@@ -46,7 +46,7 @@ public static class OpenDeployTarget
     {
         ArgumentNullException.ThrowIfNull(deployment);
         ArgumentNullException.ThrowIfNull(launcher);
-        return ActionRequest.OpenInBrowser(RunName(deployment), "the run's results", Url(connection, deployment), launcher.OpenAsync);
+        return ActionRequest.OpenInBrowser(DeploymentPresenter.RunName(deployment), "the run's results", Url(connection, deployment), launcher.OpenAsync);
     }
 
     public static ActionRequest CopyId(TargetDeployments target, ITextClipboard clipboard)
@@ -63,13 +63,6 @@ public static class OpenDeployTarget
         ArgumentNullException.ThrowIfNull(clipboard);
         var current = target.Current!;
         return ActionRequest.Copy(
-            $"the link to {RunName(current)}", Url(connection, current).AbsoluteUri, $"Copied the link to {RunName(current)}", clipboard.SetTextAsync);
-    }
-
-    /// <summary>The run as the app names it: <c>orders-api Deploy 20261209.1</c>.</summary>
-    public static string RunName(Deployment deployment)
-    {
-        ArgumentNullException.ThrowIfNull(deployment);
-        return $"{deployment.PipelineName} {deployment.RunName}";
+            $"the link to {DeploymentPresenter.RunName(current)}", Url(connection, current).AbsoluteUri, $"Copied the link to {DeploymentPresenter.RunName(current)}", clipboard.SetTextAsync);
     }
 }
