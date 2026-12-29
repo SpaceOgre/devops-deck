@@ -130,6 +130,7 @@ internal sealed class WikiView : ScreenView
         }))));
 
         List<Control> parts = _page.Place is null ? [] : [_find];
+        List<LazyPart> lines = [];
         if (level?.Value is null)
         {
             if (trouble is null)
@@ -149,8 +150,8 @@ internal sealed class WikiView : ScreenView
                 parts.Add(Part("none", [], () => Line("No page has that in its title. The search at the top looks in the pages' texts.")));
             }
 
-            _list.Show([.. found.Select(p => new LazyPart($"found {p.Path}", [p], () => Ui.ListRow(null, Ui.Text(p.Title),
-                p.Above.Count == 0 ? null : Ui.Small(string.Join(" / ", p.Above)), string.Join(", in ", p.Above.Reverse().Prepend(p.Title)), () => Open(p))))]);
+            lines.AddRange(found.Select(p => new LazyPart($"found {p.Path}", [p], () => Ui.ListRow(null, Ui.Text(p.Title),
+                p.Above.Count == 0 ? null : Ui.Small(string.Join(" / ", p.Above)), string.Join(", in ", p.Above.Reverse().Prepend(p.Title)), () => Open(p)))));
             parts.Add(_list);
         }
         else
@@ -161,7 +162,6 @@ internal sealed class WikiView : ScreenView
                 parts.Add(Part("empty", [], () => Line("This wiki has no pages yet.")));
             }
 
-            List<LazyPart> lines = [];
             foreach (var row in rows)
             {
                 lines.Add(new LazyPart($"row {row.Page.Path}", [row.Page, row.Depth, row.IsOpen], () => Row(row)));
@@ -172,10 +172,11 @@ internal sealed class WikiView : ScreenView
                 }
             }
 
-            _list.Show(lines);
             parts.Add(_list);
         }
 
+        // Empty while it is left out of the page, or it would go on drawing its rows.
+        _list.Show(lines);
         Fill(_body, parts);
     }
 

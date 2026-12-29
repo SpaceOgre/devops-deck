@@ -62,6 +62,7 @@ internal sealed class FolderView : ScreenView
 
         var content = _page.Content;
         List<Control> parts = [];
+        List<LazyPart> entries = [];
         if (!_page.IsEmpty)
         {
             parts.Add(Part("where", [], Where));
@@ -94,7 +95,7 @@ internal sealed class FolderView : ScreenView
             }
 
             // The README is one of them, so that one far down is drawn, with its pictures, only when it is come to.
-            _entries.Show([.. value.Entries.Select(e => new LazyPart($"entry {e.Path}", [e], () => Row(e))), .. Readme()]);
+            entries = [.. value.Entries.Select(e => new LazyPart($"entry {e.Path}", [e], () => Row(e))), .. Readme()];
             parts.Add(_entries);
         }
         else if (_page.Trouble is null || content.IsReading)
@@ -102,6 +103,8 @@ internal sealed class FolderView : ScreenView
             parts.Add(Part("reading", [], () => Line("Reading")));
         }
 
+        // Empty while it is left out of the page, or it would go on drawing its rows.
+        _entries.Show(entries);
         Fill(_body, parts);
     }
 

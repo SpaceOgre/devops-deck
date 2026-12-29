@@ -72,6 +72,10 @@ internal sealed class PipelinesView : ScreenView
         }))));
 
         List<Control> parts = [];
+        // A list that is left out of the page is empty: it would go on drawing its rows while the page is scrolled.
+        var (running, finished) = load.Value is null ? ([], []) : (_page.Running, _page.Finished);
+        _running.Show([.. running.Select(Row)]);
+        _finished.Show([.. finished.Select(Row)]);
         if (load.Value is null)
         {
             // Nothing to choose from; what is wrong is said above.
@@ -82,7 +86,6 @@ internal sealed class PipelinesView : ScreenView
         }
         else
         {
-            var (running, finished) = (_page.Running, _page.Finished);
             parts.Add(Part("choice", of, Choice));
             if (_page.HiddenText is { } hidden)
             {
@@ -102,14 +105,12 @@ internal sealed class PipelinesView : ScreenView
             if (running.Count > 0)
             {
                 parts.Add(Part("running", [running.Count], () => Ui.Section("Running", Ui.Count(running.Count))));
-                _running.Show([.. running.Select(Row)]);
                 parts.Add(_running);
             }
 
             if (finished.Count > 0)
             {
                 parts.Add(Part("finished", [], () => Ui.Section("Finished")));
-                _finished.Show([.. finished.Select(Row)]);
                 parts.Add(_finished);
             }
 

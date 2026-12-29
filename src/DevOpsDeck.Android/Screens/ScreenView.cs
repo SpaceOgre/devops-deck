@@ -62,7 +62,7 @@ internal abstract class ScreenView : Grid
     /// <param name="scroll">What the list is in.</param>
     /// <param name="height">About how high a row is.</param>
     protected RowsPanel<LazyPart> LazyRows(ScrollViewer scroll, double height) =>
-        new(scroll, row => Part(row.Name, row.From, row.Draw), (_, _) => height, row => row.Name);
+        new(scroll, row => Part(row.Name, row.From, row.Draw), (_, _) => height, row => row.Name, (row, time) => row.Again(time));
 
     /// <summary>Puts <paramref name="parts"/> in <paramref name="panel"/>, touching only what is another.</summary>
     internal static void Fill(Panel panel, params IReadOnlyList<Control> parts)

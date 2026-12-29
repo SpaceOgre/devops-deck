@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -21,10 +22,14 @@ namespace DevOpsDeck.PhoneUi.Controls;
 internal class RowsPanel<TRow> : Panel
     where TRow : notnull
 {
+    // Scroll viewers in which a list is about to put the row at the top back.
+    private static readonly ConditionalWeakTable<ScrollViewer, object> _turning = [];
+
     private readonly ScrollViewer _scroll;
     private readonly Func<TRow, Control> _draw;
     private readonly Func<TRow, double, double?> _height;
     private readonly Func<TRow, object> _key;
+    private readonly Func<TRow, int, TRow>? _again;
     private List<Item> _items = [];
     private double _width;
 
@@ -32,12 +37,17 @@ internal class RowsPanel<TRow> : Panel
     /// <param name="draw">Draws a row.</param>
     /// <param name="height">About how high a row is at a width; null for one that is built from the start.</param>
     /// <param name="key">Which row one is: a row read again keeps the height it had. Itself, when not given.</param>
-    internal RowsPanel(ScrollViewer scroll, Func<TRow, Control> draw, Func<TRow, double, double?> height, Func<TRow, object>? key = null)
+    /// <param name="again">
+    /// A row under another key, for the second time a key comes, and so on. For rows whose control is kept by their key: one
+    /// control cannot stand in two places.
+    /// </param>
+    internal RowsPanel(ScrollViewer scroll, Func<TRow, Control> draw, Func<TRow, double, double?> height, Func<TRow, object>? key = null, Func<TRow, int, TRow>? again = null)
     {
         _scroll = scroll;
         _draw = draw;
         _height = height;
         _key = key ?? (row => row);
+        _again = again;
         scroll.ScrollChanged += (_, _) => Build(whenNeeded: true);
     }
 
@@ -60,6 +70,7 @@ internal class RowsPanel<TRow> : Panel
     /// <summary>Shows <paramref name="rows"/>, keeping the rows that are the same at the start and at the end.</summary>
     internal void Show(IReadOnlyList<TRow> rows)
     {
+        rows = Apart(rows);
         var start = 0;
         while (start < rows.Count && start < _items.Count && Equals(rows[start], _items[start].Row))
         {
@@ -82,10 +93,33 @@ internal class RowsPanel<TRow> : Panel
             Remove(gone);
         }
 
-        var heights = _items.Skip(start).SkipLast(end).ToDictionary(i => _key(i.Row), i => i.Height);
+        // The data decides what a key is: one that comes twice keeps the first height.
+        var heights = new Dictionary<object, double>();
+        foreach (var item in _items.Skip(start).SkipLast(end))
+        {
+            heights.TryAdd(_key(item.Row), item.Height);
+        }
+
         var changed = rows.Take(start..^end).Select(r => new Item(r) { Height = heights.GetValueOrDefault(_key(r)) });
         _items = [.. _items.Take(start), .. changed, .. _items.TakeLast(end)];
         Again();
+    }
+
+    private IReadOnlyList<TRow> Apart(IReadOnlyList<TRow> rows)
+    {
+        if (_again is not { } again)
+        {
+            return rows;
+        }
+
+        var times = new Dictionary<object, int>();
+        return [.. rows.Select(row =>
+        {
+            var key = _key(row);
+            var time = times.GetValueOrDefault(key);
+            times[key] = time + 1;
+            return time == 0 ? row : again(row, time);
+        })];
     }
 
     /// <summary>Draws the rows that <paramref name="wanted"/> accepts afresh, their heights not known, with the same row at the top of the screen.</summary>
@@ -188,17 +222,9 @@ internal class RowsPanel<TRow> : Panel
     {
         if (_width != availableSize.Width)
         {
-            // Turning the phone changes how wrapped lines and comments break: the line at the top stays there.
-            if (_width > 0 && _scroll.Offset.Y > 0 && TopLine() is { } top)
+            if (_width > 0)
             {
-                var line = _items[top.Row];
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (_items.Contains(line))
-                    {
-                        MoveTo(line.Top - top.Y);
-                    }
-                }, DispatcherPriority.Background);
+                KeepTop();
             }
 
             _width = availableSize.Width;
@@ -232,6 +258,43 @@ internal class RowsPanel<TRow> : Panel
         }
 
         return finalSize;
+    }
+
+    // Turning the phone changes how wrapped rows break, and their heights are guessed again: the row at the top of the
+    // screen stays there. One of the lists in a scroll viewer sees to it, the first with a row on the screen.
+    private void KeepTop()
+    {
+        var (offset, above) = (_scroll.Offset.Y, Above);
+        if (offset <= 0
+            || _items.FirstOrDefault(i => i.Top + above + i.Height > offset) is not { } top
+            || top.Top + above >= offset + _scroll.Viewport.Height
+            || !_turning.TryAdd(_scroll, this))
+        {
+            return;
+        }
+
+        var y = top.Top + above - offset;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _turning.Remove(_scroll);
+            if (!_items.Contains(top))
+            {
+                return;
+            }
+
+            // The rows built on the way there are higher or lower than was guessed, so it is looked at again. A row that is
+            // now too low to have begun so far above the screen stays at its top.
+            double Wanted() => top.Top + Above - Math.Max(y, 1 - top.Height);
+            for (var tries = 0; tries < 4; tries++)
+            {
+                MoveTo(Wanted());
+                _scroll.UpdateLayout();
+                if (Math.Abs(_scroll.Offset.Y - Wanted()) < 1)
+                {
+                    break;
+                }
+            }
+        }, DispatcherPriority.Background);
     }
 
     private void Again()
@@ -271,13 +334,15 @@ internal class RowsPanel<TRow> : Panel
             return;
         }
 
+        // Where the next row's control goes: in the rows' order, which a screen reader and the focus follow.
+        var at = 0;
         foreach (var item in _items)
         {
             var isLazy = _height(item.Row, _width) is not null;
             if (item.Control is null && (!isLazy || item.Touches(top - height, bottom + height)))
             {
                 item.Control = _draw(item.Row);
-                Children.Add(item.Control);
+                Children.Insert(at, item.Control);
                 // The scroll viewer takes only what is in it: rows drawn before that are told of when they get there.
                 if (this.FindAncestorOfType<ScrollContentPresenter>() is not null)
                 {
@@ -287,6 +352,11 @@ internal class RowsPanel<TRow> : Panel
             else if (isLazy && !item.Touches(top - (2 * height), bottom + (2 * height)))
             {
                 Remove(item);
+            }
+
+            if (item.Control is not null)
+            {
+                at++;
             }
         }
     }
@@ -349,4 +419,7 @@ internal sealed record LazyPart(string Name, object?[] From, Func<Control> Draw,
     public bool Equals(LazyPart? other) => other is not null && Name == other.Name && From.SequenceEqual(other.From);
 
     public override int GetHashCode() => Name.GetHashCode(StringComparison.Ordinal);
+
+    /// <summary>The part under another name, for the <paramref name="time"/>th time it comes again in one list.</summary>
+    internal LazyPart Again(int time) => this with { Name = $"{Name}\n{time}" };
 }
