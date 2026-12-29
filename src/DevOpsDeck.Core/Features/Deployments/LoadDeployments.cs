@@ -522,6 +522,29 @@ public static class LoadDeployments
         return approvals;
     }
 
+    /// <summary>
+    /// One run as it is now, with its stages; null when Azure DevOps does not have it. The stages are read after the run, so one that was
+    /// started again in between is seen by its attempt.
+    /// </summary>
+    public static async Task<DeployRunSnapshot?> RunAgainAsync(ActiveConnection connection, int id, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        var read = await connection.Builds.ListRunsByIdAsync(connection.Project, [id], cancellationToken);
+        if (read.FirstOrDefault(b => b.Id == id) is not { } build)
+        {
+            return null;
+        }
+
+        var run = Map(build);
+        if (run.IsDeleted)
+        {
+            return null;
+        }
+
+        var timeline = await connection.Builds.GetTimelineAsync(connection.Project, id, cancellationToken);
+        return run with { Stages = DeploymentRules.Stages(timeline.Records, run.IsCompleted) };
+    }
+
     /// <summary>Maps one run, without its stages.</summary>
     public static DeployRunSnapshot Map(Build build)
     {

@@ -124,14 +124,16 @@ public sealed class DeploymentsPage
 
     /// <summary>The menu of a target: what can be started there, and why not. Empty when it is not there any more.</summary>
     public IReadOnlyList<DeployOption> OptionsOf(string target) =>
-        Targets.FirstOrDefault(t => string.Equals(t.Key, target, StringComparison.OrdinalIgnoreCase)) is { } found ? DeployWords.Of(found, _connection.Profile) : [];
+        Targets.FirstOrDefault(t => string.Equals(t.Key, target, StringComparison.OrdinalIgnoreCase)) is { } found ? DeployWords.Of(found, _connection.Profile, RunOf) : [];
+
+    private DeployRunSnapshot? RunOf(int id) => Runs.Value?.List.Runs.FirstOrDefault(r => r.Id == id);
 
     /// <summary>The name of a target: its app, and where.</summary>
     public (string App, EnvironmentName Environment)? NameOf(string target) =>
         Targets.FirstOrDefault(t => string.Equals(t.Key, target, StringComparison.OrdinalIgnoreCase)) is { Target: var found } ? (found.App, EnvironmentName.Of(_connection.Profile, found.Environment)) : null;
 
     /// <summary>A version can be deployed from the phone somewhere.</summary>
-    public bool CanDeploy => Targets.Any(t => DeployWords.Check(DeployKind.Deploy, t, _connection.Profile).CanRun);
+    public bool CanDeploy => Targets.Any(t => DeployWords.Check(DeployKind.Deploy, t, _connection.Profile, RunOf).CanRun);
 
     /// <summary>There are targets, and what deploys them takes no version: why there is nothing to deploy from here. Null when there is.</summary>
     public string? WhyNoDeploy => Targets.Count == 0 || CanDeploy ? null : "Nothing here can be deployed from the phone, which deploys versions only. Use the desktop app.";

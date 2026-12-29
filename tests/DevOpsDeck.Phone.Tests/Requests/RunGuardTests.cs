@@ -114,19 +114,101 @@ public sealed class RunGuardTests
         await Assert.That(await SentAsync(Deploy, run, method: "PATCH")).IsEqualTo(0);
     }
 
+    private const string Stage = Base + "Sample%20Project/_apis/build/builds/9109/stages/deploy_prod?api-version=7.1";
+    private const string Retry = """{"state":"retry","forceRetryAllJobs":true,"retryDependencies":false}""";
+
+    /// <summary>A stage of the profile that may be rolled back runs again once, while there is a profile that says so.</summary>
+    [Test]
+    public async Task A_stage_of_the_profile_runs_again_once()
+    {
+        await Assert.That(await SentAsync(Stage, Retry, method: "PATCH")).IsEqualTo(1);
+        await Assert.That(await SentAsync(Stage, Retry, method: "PATCH", times: 2)).IsEqualTo(1);
+        await Assert.That(await SentAsync(Stage, Retry, profile: null, method: "PATCH")).IsEqualTo(0);
+        await Assert.That(await SentAsync(Stage, Retry, profile: ConnectionProfile.None, method: "PATCH")).IsEqualTo(0);
+        await Assert.That(await SentAsync(Stage, Retry, method: "PATCH", isAllowed: false)).IsEqualTo(0);
+
+        // The jobs of a pipeline without stages have an address of their own, and only for a target that has them.
+        var jobs = Stage.Replace("deploy_prod", "__default", StringComparison.Ordinal);
+        var profile = Profile();
+        await Assert.That(await SentAsync(jobs, Retry, method: "PATCH")).IsEqualTo(0);
+        var deployments = profile.Deployments!;
+        await Assert.That(await SentAsync(jobs, Retry, profile with { Deployments = deployments with { Targets = [profile.Targets[1] with { Stage = "__default" }] } }, method: "PATCH")).IsEqualTo(1);
+        await Assert.That(await SentAsync(Stage, Retry, profile with { Deployments = deployments with { Targets = [.. profile.Targets.Select(t => t with { Rollback = false })] } }, method: "PATCH")).IsEqualTo(0);
+
+        // Two targets share the stage and neither says whether it may: that is not a yes.
+        var one = profile.Targets.First(t => t.Stage == "deploy_prod") with { Rollback = null };
+        await Assert.That(await SentAsync(Stage, Retry, profile with { Deployments = deployments with { Targets = [one, one with { App = "orders-api docs" }] } }, method: "PATCH")).IsEqualTo(0);
+        await Assert.That(await SentAsync(Stage, Retry, profile with { Deployments = deployments with { Targets = [one] } }, method: "PATCH")).IsEqualTo(1);
+    }
+
+    /// <summary>Each allowed by the permit as it is.</summary>
+    [Test]
+    [Arguments("a stage that is no target's", "Sample%20Project/_apis/build/builds/9109/stages/build?api-version=7.1")]
+    [Arguments("the stage in other letters", "Sample%20Project/_apis/build/builds/9109/stages/DEPLOY_PROD?api-version=7.1")]
+    [Arguments("another stage that Azure DevOps names itself", "Sample%20Project/_apis/build/builds/9109/stages/__other?api-version=7.1")]
+    [Arguments("a stage with a way out", "Sample%20Project/_apis/build/builds/9109/stages/deploy_prod%2F..%2Fbuild?api-version=7.1")]
+    [Arguments("no stage", "Sample%20Project/_apis/build/builds/9109/stages/?api-version=7.1")]
+    [Arguments("the run itself", "Sample%20Project/_apis/build/builds/9109?api-version=7.1")]
+    [Arguments("no run", "Sample%20Project/_apis/build/builds/latest/stages/deploy_prod?api-version=7.1")]
+    [Arguments("more in the address", "Sample%20Project/_apis/build/builds/9109/stages/deploy_prod/jobs?api-version=7.1")]
+    [Arguments("another project", "Another%20Project/_apis/build/builds/9109/stages/deploy_prod?api-version=7.1")]
+    [Arguments("another version of the interface", "Sample%20Project/_apis/build/builds/9109/stages/deploy_prod?api-version=7.2-preview.1")]
+    [Arguments("a query with more in it", "Sample%20Project/_apis/build/builds/9109/stages/deploy_prod?api-version=7.1&force=true")]
+    public async Task Another_address_for_a_stage_is_refused_even_when_it_was_allowed(string why, string address) =>
+        await Assert.That(await SentAsync(Base + address, Retry, method: "PATCH")).IsEqualTo(0).Because(why);
+
+    [Test]
+    [Arguments("")]
+    [Arguments("{}")]
+    [Arguments("""{"state":"retry"}""")]
+    [Arguments("""{"state":"cancel","forceRetryAllJobs":true,"retryDependencies":false}""")]
+    [Arguments("""{"state":"Retry","forceRetryAllJobs":true,"retryDependencies":false}""")]
+    [Arguments("""{"state":1,"forceRetryAllJobs":true,"retryDependencies":false}""")]
+    [Arguments("""{"state":"retry","forceRetryAllJobs":false,"retryDependencies":false}""")]
+    [Arguments("""{"state":"retry","forceRetryAllJobs":true,"retryDependencies":true}""")]
+    [Arguments("""{"state":"retry","forceRetryAllJobs":true}""")]
+    [Arguments("""{"state":"retry","forceRetryAllJobs":true,"retryDependencies":false,"skipChecks":true}""")]
+    [Arguments("""{"state":"retry","state":"cancel","forceRetryAllJobs":true,"retryDependencies":false}""")]
+    [Arguments("""{"state":"retry","forceRetryAllJobs":true,"retryDependencies":false} {}""")]
+    public async Task Another_body_for_a_stage_is_refused_even_when_it_was_allowed(string body) =>
+        await Assert.That(await SentAsync(Stage, body, method: "PATCH")).IsEqualTo(0);
+
+    /// <summary>A stage is a plain name also when the profile says otherwise.</summary>
+    [Test]
+    public async Task A_stage_that_is_no_name_is_refused_though_the_profile_has_it()
+    {
+        var profile = Profile();
+        var odd = profile with { Deployments = profile.Deployments! with { Targets = [profile.Targets[1] with { Stage = "a/../b" }] } };
+        await Assert.That(await SentAsync(Stage.Replace("deploy_prod", "a%2F..%2Fb", StringComparison.Ordinal), Retry, odd, method: "PATCH")).IsEqualTo(0);
+    }
+
+    /// <summary>The run and the stage are the permitted ones: every other is refused, also one the profile has.</summary>
+    [Test]
+    public async Task Another_stage_or_run_than_the_allowed_one_is_refused()
+    {
+        foreach (var other in new[] { Stage.Replace("9109", "9080", StringComparison.Ordinal), Stage.Replace("deploy_prod", "deploy_demo", StringComparison.Ordinal) })
+        {
+            await Assert.That(await SentAsync(other, Retry, method: "PATCH")).IsEqualTo(1);
+            await Assert.That(await SentAsync(other, Retry, method: "PATCH", allowedAt: Stage)).IsEqualTo(0);
+        }
+
+        await Assert.That(await SentAsync(Stage, Retry, method: "POST")).IsEqualTo(0);
+        await Assert.That(await SentAsync(Stage, Retry, method: "PUT")).IsEqualTo(0);
+    }
+
     private static string Body(string refName, string parameters, bool isCheck) =>
         "{" + (isCheck ? "\"previewRun\":true," : string.Empty) + "\"resources\":{\"repositories\":{\"self\":{\"refName\":\"" + refName + "\"}}},\"templateParameters\":" + parameters + "}";
 
-    private static Task<int> SentAsync(string address, string body, string? allowed = null, string method = "POST", int times = 1, bool isAllowed = true) =>
-        SentAsync(address, body, Profile(), allowed, method, times, isAllowed);
+    private static Task<int> SentAsync(string address, string body, string? allowed = null, string method = "POST", int times = 1, bool isAllowed = true, string? allowedAt = null) =>
+        SentAsync(address, body, Profile(), allowed, method, times, isAllowed, allowedAt);
 
     // How many of them went, of one that the permit allows.
-    private static async Task<int> SentAsync(string address, string body, ConnectionProfile? profile, string? allowed = null, string method = "POST", int times = 1, bool isAllowed = true)
+    private static async Task<int> SentAsync(string address, string body, ConnectionProfile? profile, string? allowed = null, string method = "POST", int times = 1, bool isAllowed = true, string? allowedAt = null)
     {
         var permit = new WritePermit();
         using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit, () => profile);
-        using var permitted = isAllowed ? permit.Allow(method, new Uri(address), Encoding.UTF8.GetBytes(allowed ?? body)) : null;
+        using var permitted = isAllowed ? permit.Allow(method, new Uri(allowedAt ?? address), Encoding.UTF8.GetBytes(allowed ?? body)) : null;
         for (var i = 0; i < times; i++)
         {
             using var request = new HttpRequestMessage(new HttpMethod(method), address) { Content = new StringContent(body, Encoding.UTF8, "application/json") };

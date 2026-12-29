@@ -69,7 +69,7 @@ internal static class DeployTop
     internal static Control Warnings(IReadOnlyList<string> texts) => RunRows.Box("Look at this first", [.. texts.Select(t => Ui.Small(t, "Text.Secondary"))], StatusKind.Waiting);
 }
 
-/// <summary>The first screen of a deployment: where and what, what that means, and Check it, which starts nothing.</summary>
+/// <summary>The first screen of a deployment: where and what, what that means, and Check it, which starts nothing, or Go on for a roll back.</summary>
 internal sealed class DeployView : ScreenView
 {
     private readonly Shell _shell;
@@ -82,6 +82,9 @@ internal sealed class DeployView : ScreenView
     // The reason that was shown last: a new one is brought into sight.
     private string? _told;
 
+    // The button and its words are the last of what scrolls: large text and a long reason leave the rest no room.
+    private bool _isLow;
+
     internal DeployView(Shell shell, PhoneSession session, DeployScreen screen)
     {
         (_shell, _screen, _page) = (shell, screen, session.Team?.Deploy(screen));
@@ -89,6 +92,7 @@ internal sealed class DeployView : ScreenView
         (var whole, _body) = Scrolled(() => _page?.RefreshAsync() ?? Task.CompletedTask);
         Children.Add(whole.At(row: 1));
         Children.Add(_footer.At(row: 2));
+        SizeChanged += (_, _) => Dispatcher.UIThread.Post(Fit, DispatcherPriority.Background);
         _page?.Changed += Draw;
     }
 
@@ -120,8 +124,27 @@ internal sealed class DeployView : ScreenView
             parts.Add(Part("trouble", [trouble], () => TroubleBanner(trouble)));
         }
 
-        parts.Add(Part("where", [page.App, page.Where], () => Pick("Where", page.Where is { } where ? Ui.Wrapped(Ui.Text(page.App!, bold: true), Cards.Environment(where)) : null, "Choose where",
+        var isBack = page.Kind == DeployKind.RollBack;
+        if (isBack && page.Where is { } fixedWhere)
+        {
+            // The row that was tapped says it, and there is nothing else to choose than the run.
+            parts.Add(Part("where", [page.App, fixedWhere, page.WhereMark], () =>
+            {
+                List<Control> words = [Ui.Text(page.App!, bold: true), Cards.Environment(fixedWhere)];
+                if (page.WhereMark is { } mark)
+                {
+                    words.Add(Ui.Small(mark, "Text.Primary"));
+                }
+
+                return Ui.RowOf(Ui.Pair("Where", Ui.Wrapped([.. words]), Sizes.DeployFactName), $"Where: {page.App}, {fixedWhere.Name}{(page.WhereMark is { } spoken ? $", {spoken}" : null)}", null);
+            }));
+        }
+        else if (!isBack)
+        {
+            parts.Add(Part("where", [page.App, page.Where], () => Pick("Where", page.Where is { } where ? Ui.Wrapped(Ui.Text(page.App!, bold: true), Cards.Environment(where)) : null, "Choose where",
             page.Where is { } spoken ? $"{page.App}, {spoken.Name}" : null, DeployPick.Where)));
+        }
+
         if (page.Mode is { } mode)
         {
             parts.Add(Part("mode", [mode, .. page.Goes], () => Pick("Mode", Ui.Column(Sizes.SmallGap, Ui.Text(mode, bold: true), Goes(page.Goes)), string.Empty, $"{mode}, goes to {Spoken(page.Goes)}", DeployPick.Mode)));
@@ -131,13 +154,13 @@ internal sealed class DeployView : ScreenView
             parts.Add(Part("goes", [.. page.Goes], () => Ui.RowOf(Ui.Pair("Goes to", Goes(page.Goes), Sizes.DeployFactName), $"Goes to {Spoken(page.Goes)}", null)));
         }
 
-        var isAgain = page.Kind == DeployKind.Redeploy;
+        var ofRun = page.Kind is DeployKind.Redeploy or DeployKind.RollBack;
         if (page.Where is not null)
         {
             parts.Add(Part("what", [page.What, page.WhatNote], () =>
             {
                 var words = page.What is not { } what ? null : page.WhatNote is { } note ? Ui.Wrapped(Ui.Text(what, bold: true), Ui.Small(note, "Text.Secondary")) : Ui.Wrapped(Ui.Text(what, bold: true));
-                return Pick(isAgain ? "Run to deploy again" : "Version", words, isAgain ? "Choose the run" : "Choose the version", page.What is null ? null : $"{page.What}, {page.WhatNote}", isAgain ? DeployPick.Run : DeployPick.Version);
+                return Pick(ofRun ? RunPick(page.Kind) : "Version", words, ofRun ? "Choose the run" : "Choose the version", page.What is null ? null : $"{page.What}, {page.WhatNote}", ofRun ? DeployPick.Run : DeployPick.Version);
             }));
         }
 
@@ -164,20 +187,44 @@ internal sealed class DeployView : ScreenView
             }));
         }
 
+        if (_isLow)
+        {
+            Children.Remove(_footer);
+            parts.Add(_footer);
+        }
+
         Fill(_body, parts);
+        if (!_isLow && !Children.Contains(_footer))
+        {
+            Children.Add(_footer);
+        }
+
         if (page.Problem is not null && page.Problem != _told)
         {
             _body.FindAncestorOfType<ScrollViewer>()?.Offset = default;
         }
 
         _told = page.Problem;
-        _footer.Child = Part("foot", [page.WhyNot, page.IsChecking], () =>
+        _footer.Child = Part("foot", [page.WhyNot, page.IsChecking, isBack], () =>
         {
-            var foot = Ui.Column(Sizes.Gap, Ui.Primary(page.IsChecking ? "Checking" : "Check it", () => _ = page.CheckAsync(), page.WhyNot is null && !page.IsChecking));
-            foot.Children.Insert(0, Ui.Small(page.IsChecking ? "Azure DevOps checks whether the run can start" : page.WhyNot ?? "Azure DevOps checks the run first. That starts nothing.", "Text.Secondary"));
+            var foot = Ui.Column(Sizes.Gap, Ui.Primary(page.IsChecking ? "Checking" : isBack ? "Go on" : "Check it", () => _ = page.CheckAsync(), page.WhyNot is null && !page.IsChecking));
+            foot.Children.Insert(0, Ui.Small(page.IsChecking ? "Azure DevOps checks whether the run can start" : page.WhyNot ?? (isBack ? "There is no dry run for a roll back. The next screen asks you before anything is started." : "Azure DevOps checks the run first. That starts nothing."), "Text.Secondary"));
             return DeployTop.Foot(foot);
         });
+        Dispatcher.UIThread.Post(Fit, DispatcherPriority.Background);
     }
+
+    private void Fit()
+    {
+        var isLow = Bounds.Height > 0 && Bounds.Height - _header.DesiredSize.Height - _footer.DesiredSize.Height < Sizes.FieldRoom;
+        if (isLow != _isLow)
+        {
+            _isLow = isLow;
+            Draw();
+        }
+    }
+
+    internal static string RunPick(DeployKind kind) => kind == DeployKind.RollBack ? "Run to go back to" : "Run to deploy again";
 
     // Where the run goes, before anything else is chosen: the mode decides it, not the row that was tapped.
     private static Control Goes(IReadOnlyList<DeployGoes> goes) => Ui.Wrapped(
@@ -213,7 +260,7 @@ internal sealed class DeployPickView : SheetView
             DeployPick.Where => "Where",
             DeployPick.Mode => "Mode",
             DeployPick.Version => "Version",
-            DeployPick.Run => "Run to deploy again",
+            DeployPick.Run => DeployView.RunPick(sheet.Of.Kind),
         })
     {
         (_sheet, _page) = (sheet, session.Team?.Deploy(sheet.Of));
@@ -228,7 +275,7 @@ internal sealed class DeployPickView : SheetView
     private void Draw()
     {
         var rows = _page?.RowsOf(_sheet.Pick) ?? [];
-        List<Control> parts = [.. rows.Select(r => Part($"row {r.Key}", [r], () => Choice(r.Title, r.Note, r.IsChosen, () =>
+        List<Control> parts = [.. rows.Select(r => Part($"row {r.Key}", [r], () => Choice(r.Title, r.WhyNot is { } why ? $"{r.Note}. {why}" : r.Note, r.IsChosen, r.WhyNot is not null ? null : () =>
         {
             Close();
             _page!.Choose(_sheet.Pick, r.Key);
@@ -269,7 +316,8 @@ internal sealed class DeployAskView : ScreenView
         _header.Child = DeployTop.Build(shell, question.Title, question.App);
         Children.Add(_header);
         var body = new StackPanel { MaxWidth = Sizes.Reading };
-        body.Children.Add(Ui.Padded(Ui.Beside(Ui.StatusIcon(StatusKind.Succeeded), Ui.Text("Azure DevOps has checked the run: it can start.")), Sizes.Gap));
+        body.Children.Add(Ui.Padded(question.IsChecked ? Ui.Beside(Ui.StatusIcon(StatusKind.Succeeded), Ui.Text("Azure DevOps has checked the run: it can start."))
+            : Ui.Text("Not checked by Azure DevOps: there is no dry run for a roll back."), Sizes.Gap));
         body.Children.AddRange(question.Puts.Select(p => Ui.Padded(Put(p, question.IsOfApps), Sizes.Gap)));
         body.Children.AddRange(question.Facts.Select(f => Ui.Padded(Ui.Pair(f.Label, Ui.Text(f.Text, bold: true), Sizes.DeployFactName), Sizes.Gap)));
         if (question.PartsText is { } parts)
@@ -304,8 +352,9 @@ internal sealed class DeployAskView : ScreenView
     {
         // The words flow, with the badge among them; a screen reader hears one sentence.
         var what = isOfApps ? $"{put.App} {put.What}" : put.What;
-        var line = Ui.Wrapped(Said("It puts ", what, " on"), Cards.Environment(put.Environment), Said("in place of ", put.Before, "."));
-        AutomationProperties.SetName(line, $"It puts {what} on {put.Environment.Name} in place of {put.Before}.");
+        var puts = put.IsSure ? "It puts " : "It may put ";
+        var line = Ui.Wrapped(Said(puts, what, " on"), Cards.Environment(put.Environment), Said("in place of ", put.Before, "."));
+        AutomationProperties.SetName(line, $"{puts}{what} on {put.Environment.Name} in place of {put.Before}.");
         return line;
     }
 

@@ -76,6 +76,8 @@ public sealed class PhoneRequestsTests
         "GitRefs.Tag",
         "GitVersionDescriptor.Branch",
         "GitVersionDescriptor.Commit",
+        "BuildClient.RetryStage",
+        "BuildClient.StagePath",
         "PipelinesClient.PlainRunBody",
         "PipelinesClient.PreviewBody",
         "PipelinesClient.RunBody",
@@ -118,9 +120,9 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A twenty-first write is a decision, not a line somebody adds.</summary>
+    /// <summary>A twenty-second write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_twenty_writes() =>
+    public async Task There_are_exactly_twenty_one_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
@@ -143,6 +145,7 @@ public sealed class PhoneRequestsTests
             "GitClient.UploadAttachmentAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/attachments/{name}?api-version=7.1 application/octet-stream",
             "PipelinesClient.PreviewRunAsync POST {name}/_apis/pipelines/{n}/runs?api-version=7.1 application/json",
             "PipelinesClient.RunAsync POST {name}/_apis/pipelines/{n}/runs?api-version=7.1 application/json",
+            "BuildClient.RetryStageAsync PATCH {name}/_apis/build/builds/{n}/stages/{stage}?api-version=7.1 application/json",
         ]);
 
     /// <summary>One class sends the writes and allows them: nothing else in the app names either.</summary>
@@ -236,11 +239,16 @@ public sealed class PhoneRequestsTests
             .IsEquivalentTo([("SendStep", "PipelinesClient.RunAsync"), ("SendStep", "PipelinesClient.PreviewRunAsync")]);
         await Assert.That(CallersIn(phone, ["RunPermission..ctor"])).IsEquivalentTo([("DeploymentStarts", "RunPermission..ctor")]);
         await Assert.That(CallersIn(phone, ["RunPermission.TryUse"])).IsEquivalentTo([("SendStep", "RunPermission.TryUse")]);
+        await Assert.That(CallersIn(phone, ["SendStep.RollBackAsync"])).IsEquivalentTo([("DeploymentStarts", "SendStep.RollBackAsync")]);
+        await Assert.That(CallersIn(phone, ["BuildClient.RetryStageAsync"])).IsEquivalentTo([("SendStep", "BuildClient.RetryStageAsync")]);
+        await Assert.That(CallersIn(phone, ["RollBackPermission..ctor"])).IsEquivalentTo([("DeploymentStarts", "RollBackPermission..ctor")]);
+        await Assert.That(CallersIn(phone, ["RollBackPermission.TryUse"])).IsEquivalentTo([("SendStep", "RollBackPermission.TryUse")]);
+        await Assert.That(CallersIn(phone, ["DeploymentStarts.Ask"])).IsEquivalentTo([("DeployPage", "DeploymentStarts.Ask")]);
         await Assert.That(CallersIn(phone, ["SendStep.set_MayStartDeployments"])).IsEquivalentTo([("PhoneApp", "SendStep.set_MayStartDeployments")]);
         await Assert.That(CallersIn(phone, ["DeploymentStarts.CheckAsync"])).IsEquivalentTo([("DeployPage", "DeploymentStarts.CheckAsync")]);
         await Assert.That(CallersIn(phone, ["DeploymentStarts.ConfirmAsync", "DeployPage.CheckAsync", "PhoneApp.TurnDeploymentsOnAsync"])).IsEmpty();
         await Assert.That(CallersIn(phone, ["DeploymentStarts.StartAsync"])).IsEquivalentTo([("DeploymentStarts", "DeploymentStarts.StartAsync")]);
-        await Assert.That(CallersIn(phone, ["DeployQuestion..ctor"])).IsEquivalentTo([("DeploymentStarts", "DeployQuestion..ctor")]);
+        await Assert.That(CallersIn(phone, ["DeployQuestion..ctor"])).IsEquivalentTo([("DeploymentStarts", "DeployQuestion..ctor"), ("DeploymentStarts", "DeployQuestion..ctor")]);
         await Assert.That(CallersIn(phone, ["DeployAskScreen..ctor"]).Select(c => c.Caller).Distinct().Except(["DeployAskScreen", "DeploySheets"])).IsEmpty();
 
         // The switch is stored as on in one place, after Android's yes; it is read from the file at a start.

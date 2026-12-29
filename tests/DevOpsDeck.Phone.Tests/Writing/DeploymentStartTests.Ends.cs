@@ -368,9 +368,12 @@ public sealed partial class DeploymentStartTests
         using var phone = await OpenAsync(new Wire());
         await Deployments(phone).OpenAsync();
         await Assert.That(Deployments(phone).OptionsOf(OnProd).Select(o => (o.Title, o.WhyNot))).IsEquivalentTo(
-            [("Deploy…", null), ("Redeploy…", null), ("Roll back…", (string?)DeployWords.NoRollBack)]);
+            [("Deploy…", null), ("Redeploy…", null), ("Roll back…", (string?)null)]);
         await Assert.That(Deployments(phone).OptionsOf("search-indexer/Test")[0].WhyNot).IsEqualTo(DeployWords.OwnPipeline);
-        await Assert.That(Deployments(phone).OptionsOf("web/Prod").Select(o => o.WhyNot)).DoesNotContain((string?)null);
+        await Assert.That(Deployments(phone).OptionsOf("web/Prod").Select(o => o.WhyNot is null)).IsEquivalentTo([false, false, true]);
+        await Assert.That(Deployments(phone).OptionsOf(OnTest)[2].WhyNot!).Contains("shares its stage deploy_test with orders-api docs · Test");
+        await Assert.That(Deployments(phone).OptionsOf(DocsOnTest)[2].WhyNot).IsEqualTo("The profile says rollback: false for orders-api docs · Test.");
+        await Assert.That(Deployments(phone).OptionsOf("web/Demo")[2].WhyNot!).StartsWith("No earlier successful deployment");
         await Assert.That(Deployments(phone).CanDeploy).IsTrue();
         phone.App.Navigation.Push(new DeployScreen(DeployKind.Deploy, null));
         var page = phone.App.Session!.Team!.Deploy(new DeployScreen(DeployKind.Deploy, null))!;
@@ -443,11 +446,13 @@ public sealed partial class DeploymentStartTests
 
     /// <summary>The invented organisation breaks the connection of the run and not of its check.</summary>
     [Test]
-    public async Task A_connection_that_breaks_while_it_is_sent_is_not_known()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_connection_that_breaks_while_it_is_sent_is_not_known(bool isRollBack)
     {
         using var phone = await OpenAsync(new Wire());
         phone.Invented.Pretends = Pretend.BreaksWhileSending;
-        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        _ = isRollBack ? await BackAsync(phone) : await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
         await ConfirmAsync(phone);
         await Assert.That(Starts(phone).IsUnsure(51)).IsTrue();
     }

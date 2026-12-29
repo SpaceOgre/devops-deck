@@ -301,6 +301,18 @@ public abstract class DeploymentForm : ActionForm
         // The dialog gives its versions no commit, so it is not asked.
         public Task<TagAgain> TagAsync(string tag, CancellationToken cancellationToken) =>
             Task.FromResult<TagAgain>(new TagNotRead("This dialog reads no tag."));
+
+        public async Task<RunAgain> RunAsync(int run, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await LoadDeployments.RunAgainAsync(form.Connection, run, cancellationToken) is { } read ? new RunAt(read) : new RunGone();
+            }
+            catch (AdoApiException ex)
+            {
+                return new RunNotRead(ex.Message);
+            }
+        }
     }
 
     private async Task<TargetsAgain> ReadTargetsAsync(bool readNow, CancellationToken cancellationToken) =>

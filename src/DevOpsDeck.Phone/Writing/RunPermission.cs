@@ -10,3 +10,11 @@ internal sealed class RunPermission(int pipeline, string body, TimeProvider time
 
     internal bool TryUse(int id, string sent) => TryUse((id, sent));
 }
+
+/// <summary>The same for a roll back: for one stage of one run, once more, and no other.</summary>
+internal sealed class RollBackPermission(int run, string stage, TimeProvider time) : Permission<(int Run, string Stage)>((run, stage), time)
+{
+    internal const string GoneWords = "Nothing was started: the app was left, or it took too long after you said who you are. Tap Go on again.";
+
+    internal bool TryUse(int id, string again) => TryUse((id, again));
+}

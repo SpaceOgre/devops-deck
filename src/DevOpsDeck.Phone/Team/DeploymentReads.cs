@@ -61,4 +61,21 @@ internal sealed class DeploymentReads(Func<TeamPages?> now, AnsweredApprovals an
             return new TagNotRead(Trouble.Of(ex, ReadSubject.Versions, time).Text);
         }
     }
+
+    public async Task<RunAgain> RunAsync(int run, CancellationToken cancellationToken)
+    {
+        if (now() is not { Connection: { } connection })
+        {
+            return new RunNotRead("The project is not connected any more.");
+        }
+
+        try
+        {
+            return await LoadDeployments.RunAgainAsync(connection, run, cancellationToken) is { } read ? new RunAt(read) : new RunGone();
+        }
+        catch (AdoApiException ex)
+        {
+            return new RunNotRead(Trouble.Of(ex, ReadSubject.Deployments, time).Text);
+        }
+    }
 }

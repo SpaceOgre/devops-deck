@@ -465,8 +465,8 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   merge, no vote, nothing whose way back the app cannot send), sent at once with Undo in the toast. A direct action names
   its undo and is one of the compiled list `DirectActions.Names`, which the pipeline enforces ([the table of all of them](docs/agents/actions.md#direct-actions)); an
   `--action` runs one only in fixture mode
-  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its twenty writes (two comments, their changes, two images, an approval's answer, a vote, auto-complete on or off, a draft published, two long texts, a
-  work item's state, a like, a reaction, their end, a deployment, its check) go through one send step, on a tap ([Writing on the phone](docs/agents/android-writing.md)).
+  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its twenty-one writes (two comments, their changes, two images, an approval's answer, a vote, auto-complete on or off, a draft published, two long texts, a
+  work item's state, a like, a reaction, their end, a deployment, its check, a roll back) go through one send step, on a tap ([Writing on the phone](docs/agents/android-writing.md)).
 - **Markdown never renders HTML** (of attributes only a span's plain colour shows), loads an image with the token only from the organisation's own host, and opens a
   link only on a click ([Markdown](docs/agents/markdown.md#markdown)). Only the help topic view turns on bundled pictures
   (`MarkdownView.Bundled`): an image named by a plain file name read from the app's own embedded help pictures, never a

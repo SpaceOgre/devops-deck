@@ -81,8 +81,11 @@ public static partial class PhoneWrites
     /// <summary>What its dry run is for.</summary>
     internal const string CheckRunFor = "the check of such a run, which starts nothing";
 
-    /// <summary>What there is only while Start deployments is on in Settings. Each goes to a pipeline of the team profile only (<see cref="ProfileRuns"/>).</summary>
-    internal static IReadOnlyList<string> NeedStartDeployments { get; } = [CheckRunFor, RunFor];
+    /// <summary>What a stage that runs again is for.</summary>
+    internal const string RollBackFor = "a deploy stage of the team profile once more, on the earlier run the person chose";
+
+    /// <summary>What there is only while Start deployments is on in Settings. Each is of the team profile only (<see cref="ProfileRuns"/>).</summary>
+    internal static IReadOnlyList<string> NeedStartDeployments { get; } = [CheckRunFor, RunFor, RollBackFor];
 
     /// <summary>What there is only while Change pull requests is on in Settings.</summary>
     internal static IReadOnlyList<string> NeedChangePullRequests { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor, PublishFor, DescriptionFor, PullRequestImageFor];
@@ -146,6 +149,10 @@ public static partial class PhoneWrites
             "api-version=7.1", "application/json", new JsonBody(IsRunChecked)),
         new(new("PipelinesClient.RunAsync", "POST", "{name}/_apis/pipelines/{n}/runs", RunFor),
             "api-version=7.1", "application/json", new JsonBody(IsRun)),
+
+        // The same switch. Which stage may is the profile's to say too; which run, the permit's.
+        new(new("BuildClient.RetryStageAsync", "PATCH", "{name}/_apis/build/builds/{n}/stages/{stage}", RollBackFor),
+            "api-version=7.1", "application/json", new JsonBody(IsStageAgain)),
     ];
 
     /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
@@ -318,6 +325,14 @@ public static partial class PhoneWrites
 
     // Without the word that it only checks, whatever its value: one that says "false" is not what the app sends either.
     private static bool IsRun(JsonElement body) => (Has(body, "resources") || Has(body, "resources", "templateParameters")) && RunsAtOneRef(body);
+
+    // Every job of the stage, and not the stages before it. Another state would cancel it.
+    private static bool IsStageAgain(JsonElement body) =>
+        Has(body, "state", "forceRetryAllJobs", "retryDependencies")
+        && body.GetProperty("state") is { ValueKind: JsonValueKind.String } state
+        && state.ValueEquals("retry")
+        && body.GetProperty("forceRetryAllJobs").ValueKind == JsonValueKind.True
+        && body.GetProperty("retryDependencies").ValueKind == JsonValueKind.False;
 
     // The pipeline's own repository at a ref, and parameters of text. Another property would be a commit, a variable, a stage to skip
     // or a pipeline's own text in place of the one in the repository.

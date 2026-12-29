@@ -49,6 +49,18 @@ public sealed record TagGone;
 /// <summary>It could not be read, and why.</summary>
 public sealed record TagNotRead(string Problem);
 
+/// <summary>An earlier run read once more, with its stages.</summary>
+public union RunAgain(RunAt, RunGone, RunNotRead);
+
+/// <summary>How it is now.</summary>
+public sealed record RunAt(DeployRunSnapshot Run);
+
+/// <summary>Azure DevOps does not have it any more.</summary>
+public sealed record RunGone;
+
+/// <summary>It, or its stages, could not be read, and why.</summary>
+public sealed record RunNotRead(string Problem);
+
 /// <summary>What the last look reads, by the app that sends.</summary>
 public interface IDeploymentReads
 {
@@ -63,12 +75,15 @@ public interface IDeploymentReads
 
     /// <summary>Reads a version tag of the profile's repository again, right now. Asked only for a version whose commit was shown.</summary>
     Task<TagAgain> TagAsync(string tag, CancellationToken cancellationToken);
+
+    /// <summary>Reads an earlier run and its stages again, right now (<see cref="LoadDeployments.RunAgainAsync"/>).</summary>
+    Task<RunAgain> RunAsync(int run, CancellationToken cancellationToken);
 }
 
 /// <summary>
 /// The last look at a deployment, after it was confirmed and right before it is sent: whether what was shown still holds. One
 /// order for every way: that it may be sent at all, the connection with its profile, what runs there and is on its way, what
-/// is deployed (a branch's latest commit), and the connection again. A first finding ends it.
+/// is deployed (a branch's latest commit, the run a roll back goes to), and the connection again. A first finding ends it.
 /// </summary>
 public static class DeployLastLook
 {

@@ -25,14 +25,15 @@ public enum DeployPick
 /// <param name="Note">What to know of it.</param>
 /// <param name="Environment">The environment, in the choice of where.</param>
 /// <param name="IsChosen">It is what is chosen.</param>
-public sealed record DeployRow(string Key, string Title, string? Note, EnvironmentName? Environment, bool IsChosen);
+/// <param name="WhyNot">Why it cannot be chosen; null when it can.</param>
+public sealed record DeployRow(string Key, string Title, string? Note, EnvironmentName? Environment, bool IsChosen, string? WhyNot = null);
 
 /// <summary>What is known of the deployment that is chosen.</summary>
 public sealed record DeployFact(string Label, string Text);
 
 /// <summary>
-/// The first screen of Deploy and of Redeploy: where, what, and what that means. It sends nothing; Check it asks Azure DevOps whether the
-/// run could start (<see cref="DeploymentStarts.CheckAsync"/>).
+/// The first screen of Deploy, of Redeploy and of Roll back: where, what, and what that means. It sends nothing; Check it asks Azure DevOps
+/// whether the run could start (<see cref="DeploymentStarts.CheckAsync"/>). A roll back cannot be checked, so Go on asks the person at once.
 /// </summary>
 public sealed class DeployPage
 {
@@ -68,15 +69,23 @@ public sealed class DeployPage
 
     public event Action? Changed;
 
-    /// <summary>Deploy or Redeploy.</summary>
+    /// <summary>Deploy, Redeploy or Roll back.</summary>
     public DeployKind Kind { get; }
 
-    public string Title => Kind == DeployKind.Redeploy ? "Redeploy" : "Deploy";
+    public string Title => Kind switch
+    {
+        DeployKind.Deploy => "Deploy",
+        DeployKind.Redeploy => "Redeploy",
+        DeployKind.RollBack => "Roll back",
+    };
 
     /// <summary>The app that is deployed; null while no target is chosen.</summary>
     public string? App => Target?.Target.App;
 
     public EnvironmentName? Where => Target is { } target ? EnvironmentName.Of(Profile, target.Target.Environment) : null;
+
+    /// <summary>That <see cref="Where"/> is production, or counts as it, for a roll back, which goes there first; else null.</summary>
+    public string? WhereMark => Kind == DeployKind.RollBack && Plan is { } plan ? DeployWords.MarkOf(plan, plan.Target.Target.Environment) : null;
 
     /// <summary>The mode; null when there is none to choose between.</summary>
     public string? Mode { get; private set; }
@@ -84,7 +93,7 @@ public sealed class DeployPage
     /// <summary>Every environment the run goes to, production marked; empty for a redeploy, which goes to <see cref="Where"/> alone.</summary>
     public IReadOnlyList<DeployGoes> Goes { get; private set; } = [];
 
-    /// <summary>The version, or the run to deploy again.</summary>
+    /// <summary>The version, or that of the run to deploy again or to go back to.</summary>
     public string? What { get; private set; }
 
     public string? WhatNote { get; private set; }
@@ -107,12 +116,12 @@ public sealed class DeployPage
     public bool IsChecking => _starts.IsCheckingFor(this);
 
     /// <summary>What became of the last try, or null.</summary>
-    public string? Problem => Plan is { } plan ? _starts.ProblemOf(plan.Pipeline) : null;
+    public string? Problem => Pipeline is { } pipeline ? _starts.ProblemOf(pipeline) : null;
 
-    /// <summary>That a run before this one, whose answer did not come, may still turn up; or null. It stays whatever is chosen.</summary>
-    public string? MayTurnUp => Plan is { } plan ? _starts.MayTurnUp(plan.Pipeline) : null;
+    /// <summary>That a run before this one, whose answer did not come, may still turn up; or null. It stays whatever is chosen, and before anything is.</summary>
+    public string? MayTurnUp => Pipelines.Select(_starts.MayTurnUp).OfType<string>().ToList() is { Count: > 0 } lines ? string.Join('\n', lines) : null;
 
-    /// <summary>Why it cannot be checked now; null when it can.</summary>
+    /// <summary>Why it cannot be checked, or asked about, now; null when it can.</summary>
     public string? WhyNot
     {
         get
@@ -132,12 +141,23 @@ public sealed class DeployPage
                 return _target is null ? "Choose where." : "This target is not among the deployments any more.";
             }
 
-            return DeployWords.Check(Kind, target, Profile).Reason
-                ?? (Plan is not { } plan ? "Choose what to deploy." : _starts.WhyNot(plan.Pipeline) ?? plan.Problem);
+            return DeployWords.Check(Kind, target, Profile, RunOf).Reason
+                ?? (Plan is not { } plan ? "Choose what to deploy." : Pipelines.Select(_starts.WhyNot).FirstOrDefault(w => w is not null) ?? plan.Problem);
         }
     }
 
-    internal QueuedRunPlan? Plan { get; private set; }
+    internal DeploymentPlan? Plan { get; private set; }
+
+    // The one it goes through; none for a roll back without a run.
+    private int? Pipeline => Plan switch
+    {
+        QueuedRunPlan run => run.Pipeline,
+        RollBackPlan { Run: { } back } => back.PipelineId,
+        _ => null,
+    };
+
+    // That one, or each it may go through once a run is chosen.
+    private IReadOnlyList<int> Pipelines => Pipeline is { } pipeline ? [pipeline] : Plan is RollBackPlan { Target.Target.Pipelines: var any } ? [.. any] : [];
 
     private ConnectionProfile Profile => _team.Connection.Profile;
 
@@ -171,11 +191,14 @@ public sealed class DeployPage
     {
         DeployPick.Where =>
         [
-            .. Targets.Where(t => DeployWords.Check(Kind, t, Profile).CanRun).Select(t => new DeployRow(
+            .. Targets.Where(t => DeployWords.Check(Kind, t, Profile, RunOf).CanRun).Select(t => new DeployRow(
                 t.Key, t.Target.App, $"runs {DeployWords.Runs(t)}", EnvironmentName.Of(Profile, t.Target.Environment), t == Target)),
         ],
         DeployPick.Mode => [.. Modes.Select(m => new DeployRow(m.Name, m.Name, EnvironmentsOf(m), null, m == ChosenMode))],
         DeployPick.Version => [.. Versions.Select(v => new DeployRow(v.Name, v.Name, NoteOf(v), null, v.Name == _version))],
+        DeployPick.Run when Kind == DeployKind.RollBack => Target is not { } target ? []
+            : [.. DeploymentActionRules.RollbackRuns(target).Select(d => new DeployRow(DeploymentPlan.Number(d.RunId), d.Label, NoteOf(d), null, d.RunId == _run,
+                DeploymentActionRules.CannotRetry(d.RunId, RunOf(d.RunId), target.Target.Stage)))],
         DeployPick.Run => Target is not { } target ? []
             : [.. DeploymentActionRules.Sources(target).Select(s => new DeployRow(
                 DeploymentPlan.Number(s.RunId), s.Deployment.Label, $"run {DeploymentPlan.Number(s.RunId)}, {DeploymentActionRules.SourceNote(s, target)}", null, s.RunId == _run))],
@@ -228,8 +251,21 @@ public sealed class DeployPage
     /// <summary>Reads it again (pulled down).</summary>
     public Task RefreshAsync() => ReadAsync(pulled: true);
 
-    /// <summary>The person tapped Check it.</summary>
-    public Task CheckAsync() => WhyNot is null && Plan is { } plan && What is { } what ? _starts.CheckAsync(plan, Targets, what, Parts, this) : Task.CompletedTask;
+    /// <summary>The person tapped Check it, or Go on for a roll back.</summary>
+    public Task CheckAsync()
+    {
+        if (WhyNot is not null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (Plan is RollBackPlan back)
+        {
+            _starts.Ask(back, this);
+        }
+
+        return Plan is QueuedRunPlan plan && What is { } what ? _starts.CheckAsync(plan, Targets, what, Parts, this) : Task.CompletedTask;
+    }
 
     internal void Close()
     {
@@ -273,21 +309,36 @@ public sealed class DeployPage
             _version = newest.Name;
         }
 
-        if (!_isRunChosen && _run is null && _deployments.Runs is { IsStored: false } && Target is { } on)
+        // What to go back to is the person's to choose, as on the desktop.
+        if (Kind == DeployKind.Redeploy && !_isRunChosen && _run is null && _deployments.Runs is { IsStored: false } && Target is { } on)
         {
             _run = DeploymentActionRules.FirstSource(on)?.RunId;
         }
 
-        (Plan, Parts, What, WhatNote, Mode) = Target is not { } target || !DeployWords.Check(Kind, target, Profile).CanRun ? (null, [], null, null, null)
-            : Kind == DeployKind.Redeploy ? Again(target)
-            : New(target);
-        Facts = Plan is { } plan ? FactsOf(plan) : [];
+        (Plan, Parts, What, WhatNote, Mode) = Target is not { } target || !DeployWords.Check(Kind, target, Profile, RunOf).CanRun ? (null, [], null, null, null)
+            : Kind switch
+            {
+                DeployKind.Deploy => New(target),
+                DeployKind.Redeploy => Again(target),
+                DeployKind.RollBack => Back(target),
+            };
+        Facts = Plan switch
+        {
+            QueuedRunPlan plan => FactsOf(plan),
+            RollBackPlan back => FactsOf(back),
+            _ => [],
+        };
         Goes = Plan is DeployPlan going ? DeployWords.Goes(going) : [];
-        Warnings = Plan is { Body: not null } warned ? DeployWords.Warnings(warned, warned.OtherTargets(Targets)) : [];
+        Warnings = Plan switch
+        {
+            QueuedRunPlan { Body: not null } warned => DeployWords.Warnings(warned, warned.OtherTargets(Targets)),
+            RollBackPlan { Run: not null } back => back.Warnings,
+            _ => [],
+        };
         Changed?.Invoke();
     }
 
-    private (QueuedRunPlan, IReadOnlyList<DeployPartChoice>, string?, string?, string?) New(TargetDeployments target)
+    private (DeploymentPlan, IReadOnlyList<DeployPartChoice>, string?, string?, string?) New(TargetDeployments target)
     {
         var versions = Versions;
         var version = versions.FirstOrDefault(v => v.Name == _version);
@@ -301,21 +352,31 @@ public sealed class DeployPage
         return (plan, ChoicesOf(free), version?.Name, version is null ? null : NoteOf(version), Modes.Count > 1 ? mode?.Name : null);
     }
 
-    private (QueuedRunPlan, IReadOnlyList<DeployPartChoice>, string?, string?, string?) Again(TargetDeployments target)
+    private (DeploymentPlan, IReadOnlyList<DeployPartChoice>, string?, string?, string?) Again(TargetDeployments target)
     {
         var source = DeploymentActionRules.Sources(target).FirstOrDefault(s => s.RunId == _run);
         var redeploy = DeploymentActionRules.RedeployOf(target.Target, Profile)!;
         IReadOnlyList<(DeployPart Part, bool IsOn)> parts = [.. (redeploy.Parts ?? []).Select(p => (p, _ticks.TryGetValue(p.Parameter, out var isOn) ? isOn : p.Default ?? true))];
-        var plan = new RedeployPlan(_team.Connection, target, id => _deployments.Runs.Value?.List.Runs.FirstOrDefault(r => r.Id == id), source, parts);
+        var plan = new RedeployPlan(_team.Connection, target, RunOf, source, parts);
         return (plan, ChoicesOf(parts), source?.Deployment.Label, source is null ? null : $"run {DeploymentPlan.Number(source.RunId)}, {DeploymentActionRules.SourceNote(source, target)}", null);
     }
+
+    private (DeploymentPlan, IReadOnlyList<DeployPartChoice>, string?, string?, string?) Back(TargetDeployments target)
+    {
+        var run = DeploymentActionRules.RollbackRuns(target).FirstOrDefault(d => d.RunId == _run);
+        return (new RollBackPlan(_team.Connection, target, Targets, RunOf, run), [], run?.Label, run is null ? null : NoteOf(run), null);
+    }
+
+    private DeployRunSnapshot? RunOf(int id) => _deployments.Runs.Value?.List.Runs.FirstOrDefault(r => r.Id == id);
+
+    private static string NoteOf(Deployment deployment) => $"run {DeploymentPlan.Number(deployment.RunId)}, {DeploymentPresenter.DeploymentNote(deployment)}";
 
     private static IReadOnlyList<DeployPartChoice> ChoicesOf(IEnumerable<(DeployPart Part, bool IsOn)> parts) =>
         [.. parts.Select(p => new DeployPartChoice(p.Part.Parameter, p.Part.Label ?? p.Part.Parameter, p.IsOn))];
 
     private List<DeployFact> FactsOf(QueuedRunPlan plan)
     {
-        List<DeployFact> facts = [new("Runs there now", plan.Target.Current is null ? WordText.Capital(DeploymentPresenter.NotKnownText(plan.Target)) : DeployWords.Runs(plan.Target))];
+        List<DeployFact> facts = [NowOf(plan)];
         if (PairOf(plan) is { } pair)
         {
             facts.Add(new("New in it", News.Value is { } news && news.Running == pair.Running && news.Coming == pair.Coming ? NewsText(news)
@@ -328,9 +389,17 @@ public sealed class DeployPage
             facts.Add(new("Parameters", parameters));
         }
 
-        facts.Add(new("Approval", "asked in Azure DevOps if needed"));
+        facts.Add(Approval);
         return facts;
     }
+
+    private static IReadOnlyList<DeployFact> FactsOf(RollBackPlan plan) =>
+        [NowOf(plan), .. DeployWords.RollBackFacts(plan), new("Also takes back", plan.Run is null ? "Not known yet" : DeployWords.Also(plan)), Approval];
+
+    private static DeployFact Approval => new("Approval", "asked in Azure DevOps if needed");
+
+    private static DeployFact NowOf(DeploymentPlan plan) =>
+        new("Runs there now", plan.Target.Current is null ? WordText.Capital(DeploymentPresenter.NotKnownText(plan.Target)) : DeployWords.Runs(plan.Target));
 
     private static string NewsText(ApprovalContents news)
     {
@@ -377,7 +446,7 @@ public sealed class DeployPage
     // Nothing of it is needed to deploy: a failure is a word in its line.
     private async Task ReadNewsAsync()
     {
-        if (_isClosed || _contents is not { } contents || _team.Releases is not { } releases || NotRead is not null || Plan is not { } plan)
+        if (_isClosed || _contents is not { } contents || _team.Releases is not { } releases || NotRead is not null || Plan is not QueuedRunPlan plan)
         {
             return;
         }

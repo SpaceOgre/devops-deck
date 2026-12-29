@@ -30,14 +30,14 @@ public static class WriteScopes
     /// <summary>What a token with <see cref="Code"/> can do.</summary>
     public const string CodeWarning = "Whoever has that token can push code as you. The app itself never does. Give the token a short life, such as 90 days.";
 
-    /// <summary>For starting a deployment, and nothing else: only for who turned <see cref="StartDeployments"/> on. No other write of the app asks for more of Build than Read.</summary>
+    /// <summary>For starting a deployment or a roll back, and nothing else: only for who turned <see cref="StartDeployments"/> on. No other write of the app asks for more of Build than Read.</summary>
     public const string Build = "Build: Read & execute";
 
     /// <summary>The switch in Settings.</summary>
     public const string StartDeployments = "Start deployments";
 
     /// <summary>What it turns on.</summary>
-    public const string StartDeploymentsUnder = "Deploy and redeploy from the Deployments tab. It asks for your fingerprint or screen lock, now and before each deployment";
+    public const string StartDeploymentsUnder = "Deploy, redeploy and roll back from the Deployments tab. It asks for your fingerprint or screen lock, now and before each deployment";
 
     /// <summary>What a token with <see cref="Build"/> can do.</summary>
     public const string BuildWarning = "Azure DevOps cannot limit that to some pipelines: whoever has that token can start every pipeline you can. Give the token a short life, such as 90 days.";

@@ -343,6 +343,7 @@ public sealed class LockTests
             ["auto-complete on a pull request, as the person"] = "• setting auto-complete",
             ["the check of such a run, which starts nothing"] = "• turning on Start deployments, and starting each deployment",
             ["a run that deploys what the person chose, through the team profile's own pipeline"] = "• turning on Start deployments, and starting each deployment",
+            ["a deploy stage of the team profile once more, on the earlier run the person chose"] = "• turning on Start deployments, and starting each deployment",
         };
         await Assert.That(named.Keys).IsEquivalentTo(PhoneWrites.All.Select(w => w.Request.For));
         foreach (var words in named.Values)

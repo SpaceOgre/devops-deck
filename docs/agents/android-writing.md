@@ -1,6 +1,6 @@
 # Writing on the phone
 
-What may leave the phone app, and how it sends the twenty things it writes ([the list](android.md#what-it-may-send)). Read [android.md](android.md) first. The desktop's pipeline ([actions.md](actions.md)) is not on the phone:
+What may leave the phone app, and how it sends the twenty-one things it writes ([the list](android.md#what-it-may-send)). Read [android.md](android.md) first. The desktop's pipeline ([actions.md](actions.md)) is not on the phone:
 this step takes its place.
 
 ## What leaves the phone
@@ -16,8 +16,8 @@ Three locks, each enough alone:
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
    not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
    commits and the work items linked to them: their question does not fit in an address).
-   **`PhoneWrites.All` is the list of writes**, apart: twenty lines, each with its method, path, whole query, form and what its body may
-   say. The same tests fail for a twenty-first line, for a write that is called and has no line, and for a write or its permit
+   **`PhoneWrites.All` is the list of writes**, apart: twenty-one lines, each with its method, path, whole query, form and what its body may
+   say. The same tests fail for a twenty-second line, for a write that is called and has no line, and for a write or its permit
    named anywhere but in `SendStep`.
 3. **Nothing else leaves the phone.** `RequestGuard` is the outermost part of the only `HttpClient`. A request that is
    not in the list of reads, by host, method and path, or that has a header naming another method, is refused before it is sent. On

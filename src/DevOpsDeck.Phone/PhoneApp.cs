@@ -237,7 +237,7 @@ public sealed partial class PhoneApp : IDisposable
         if (Settings is { Connection: not null, LeftUnheard: true })
         {
             // Android stopped the app while it waited to remove everything.
-            EndDisconnect(Settings.LeftUnheardIsRun ? RunNotHeard : NotHeard);
+            EndDisconnect(Settings.LeftUnheardIsRun ? RunUnheard : NotHeard);
             return;
         }
 
@@ -252,7 +252,7 @@ public sealed partial class PhoneApp : IDisposable
                 var flow = ConnectFlow.New(this, _state switch
                 {
                     // It says that there is no connection: what is left of one has no other way to be removed.
-                    SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll()), Settings.LeftUnheard ? Settings.LeftUnheardIsRun ? RunNotHeard : NotHeard : null),
+                    SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll()), Settings.LeftUnheard ? Settings.LeftUnheardIsRun ? RunUnheard : NotHeard : null),
                     SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
                         + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
                     SettingsState.None => null,
@@ -603,6 +603,7 @@ public sealed partial class PhoneApp : IDisposable
             LetGo = !isSamePerson ? [] : left is null ? Settings.LetGo : PhoneProjects.Leaving(Settings, left).LetGo,
             LeftUnheard = false,
             LeftUnheardIsRun = false,
+            LeftUnheardRollBack = null,
         };
         Write(settings);
         Settings = settings;

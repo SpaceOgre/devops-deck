@@ -60,9 +60,9 @@ internal sealed class DeploySheets
         var words = outcome switch
         {
             SendOutcome.Sent => $"Started {question.Subject}.",
-            SendOutcome.MayHaveBeenSent => DeploymentStarts.NotKnown(question.Subject),
+            SendOutcome.MayHaveBeenSent => DeploymentStarts.NotKnown(question),
             SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused =>
-                $"{question.Subject}: {sent.Result.Text}",
+                $"{question.Named}: {sent.Result.Text}",
         };
         if (_app.Session == session && _app.IsDisconnecting)
         {
@@ -70,7 +70,7 @@ internal sealed class DeploySheets
             _app.WaitedFor(outcome switch
             {
                 SendOutcome.Sent => "Your last deployment was started.",
-                SendOutcome.MayHaveBeenSent => PhoneApp.RunNotHeard,
+                SendOutcome.MayHaveBeenSent => question.Again is { Run: var run } ? PhoneApp.RollBackNotHeard(run) : PhoneApp.RunNotHeard,
                 SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused => "Your last deployment was not started.",
             });
             return;
@@ -86,14 +86,14 @@ internal sealed class DeploySheets
         var isThere = isOnTop && _app.Navigation.Stack.Any(s => s is DeployScreen);
         if (isOnTop)
         {
-            _app.Navigation.EndDeployment(question, sent.Started is { Run.Id: var run } ? new RunScreen(run) : null);
+            _app.Navigation.EndDeployment(question, sent.RunId is { } run ? new RunScreen(run) : null);
         }
 
         // Back at the choice the reason stands there, also when the question was closed; anywhere else it is a line over whatever is on the screen by now.
         var isSaid = isThere || _app.Navigation.Top is DeployScreen screen && session.Team?.Deploy(screen)?.Problem == sent.Result.Text;
         if (outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent || !isSaid)
         {
-            _app.Say(words, outcome == SendOutcome.MayHaveBeenSent ? () => session.Starts.Said(question.Plan.Pipeline) : null);
+            _app.Say(words, outcome == SendOutcome.MayHaveBeenSent ? () => session.Starts.Said(question.Pipeline) : null);
         }
 
         _app.RaiseChanged();
