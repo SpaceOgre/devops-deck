@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.AzureDevOps;
@@ -212,7 +213,26 @@ internal sealed class SendStep
                 ? _git.UnlikeCommentAsync(_project, repository, id, thread, comment)
                 : _git.LikeCommentAsync(_project, repository, id, thread, comment),
             "Nothing was changed.",
-            ex => LikeResultOf(ex, what));
+            ex => ToggleResultOf(ex, e => CommentLikeRules.Words(e, what)));
+    }
+
+    /// <summary>
+    /// The person's reaction to a comment on a work item, or with <paramref name="give"/> false the end of it; null when another write is
+    /// on its way. The client reads first which project the item is in, and sends nothing to one of another. One that Azure DevOps says is
+    /// so already (409) counts as sent.
+    /// </summary>
+    internal Task<SendResult?> ReactAsync(int id, int comment, ReactionKind kind, bool give)
+    {
+        var type = CommentReactions.ApiType(kind);
+        return SendAsync(
+            give ? "PUT" : "DELETE",
+            _http.BuildUri(WorkItemsClient.ReactionPath(_project, id, comment, type), apiVersion: WorkItemsClient.ReactionsApiVersion),
+            [],
+            () => give
+                ? _workItems.AddCommentReactionAsync(_project, id, comment, type)
+                : _workItems.RemoveCommentReactionAsync(_project, id, comment, type),
+            "Nothing was changed.",
+            ex => ToggleResultOf(ex, e => CommentReactions.Refusal(e, give)));
     }
 
     /// <summary>
@@ -592,7 +612,8 @@ internal sealed class SendStep
         _ => ResultOf(ex),
     };
 
-    private SendResult LikeResultOf(AdoApiException ex, string what)
+    // Of a like or a reaction, in the desktop's words.
+    private SendResult ToggleResultOf(AdoApiException ex, Func<AdoApiException, string> words)
     {
         if (ex is { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.Conflict })
         {
@@ -601,11 +622,11 @@ internal sealed class SendStep
 
         if (ex is { WriteWasAccepted: false, WriteMayHaveArrived: true })
         {
-            return new(SendOutcome.MayHaveBeenSent, CommentLikeRules.Words(ex, what));
+            return new(SendOutcome.MayHaveBeenSent, words(ex));
         }
 
         return ex is { NothingWasSent: false, Kind: AdoErrorKind.NotFound }
-            ? new(SendOutcome.ChangedMeanwhile, CommentLikeRules.Words(ex, what))
+            ? new(SendOutcome.ChangedMeanwhile, words(ex))
             : ResultOf(ex);
     }
 

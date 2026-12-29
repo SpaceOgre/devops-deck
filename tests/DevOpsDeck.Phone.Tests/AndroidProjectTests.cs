@@ -84,6 +84,8 @@ public sealed partial class AndroidProjectTests
             ("CommentView.cs", "_ = _page.SendAsync();"),
             ("Shell.cs", "_ = states.TapAsync(undo);"),
             ("ThreadCard.cs", "var button = Ui.Flat(row, () => _ = _session.Likes.TapAsync(_page, _thread, _comment.Id), like.Name);"),
+            ("ReactionViews.cs", "_buttons[kind] = button = ReactionParts.Tappable(chip, () => _ = _session.Reactions.TapAsync(_page, _comment.Id, kind), spoken);"),
+            ("ReactionViews.cs", "_ = _session.Reactions.TapAsync(_page, _comment, kind);"),
             ("StateSheets.cs", "_ = _states.TapAsync(move);"),
             ("StateSheets.cs", "var confirm = Ui.Primary(move.Confirm, () => _ = states.ConfirmAsync(move));"),
             ("PullRequestWriteViews.cs", "void Set() => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Set);"),

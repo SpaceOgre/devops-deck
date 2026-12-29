@@ -71,6 +71,7 @@ public enum CommentOn
 [JsonDerivedType(typeof(FailedTestScreen), "failedTest")]
 [JsonDerivedType(typeof(ReleaseScreen), "release")]
 [JsonDerivedType(typeof(RunScopeSheet), "runScope")]
+[JsonDerivedType(typeof(ReactionSheet), "reaction")]
 [JsonDerivedType(typeof(RunPipelineSheet), "runPipeline")]
 [JsonDerivedType(typeof(MyListScreen), "myList")]
 [JsonDerivedType(typeof(CommentScreen), "comment")]
@@ -158,6 +159,14 @@ public sealed record ApprovalScreen(Guid Id) : Screen;
 /// (<see cref="Writing.ApprovalAnswers.Asking"/>). Never saved: after a restart nobody has just tapped anything.
 /// </summary>
 public sealed record ApprovalAskSheet(Writing.AnswerQuestion Question) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>The six reactions for a comment on a work item. Never saved: a tap opens it.</summary>
+/// <param name="Id">The work item's number.</param>
+/// <param name="Comment">The comment's id.</param>
+public sealed record ReactionSheet(int Id, int Comment) : Screen
 {
     public override bool IsSheet => true;
 }
@@ -552,7 +561,7 @@ public sealed class Navigation
 
     /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change that was begun, nor a diagram, which is its text.</summary>
     /// <param name="project">The project whose screens they are: the same number is another item in another one.</param>
-    internal string Save(Guid? project) => JsonSerializer.Serialize(new SavedScreens(project, [.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or StoppedWriteSheet or RemoveProjectSheet or ProfileForSheet or DiagramScreen or FileMenuSheet))]), NavigationJsonContext.Default.SavedScreens);
+    internal string Save(Guid? project) => JsonSerializer.Serialize(new SavedScreens(project, [.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or ReactionSheet or StoppedWriteSheet or RemoveProjectSheet or ProfileForSheet or DiagramScreen or FileMenuSheet))]), NavigationJsonContext.Default.SavedScreens);
 
     /// <summary>
     /// Shows a saved stack again, or its place only when it is of another project than <paramref name="project"/>; a text it cannot read

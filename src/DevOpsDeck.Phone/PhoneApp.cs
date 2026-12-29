@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.About;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.App.Shared.Settings;
@@ -725,6 +726,7 @@ public sealed partial class PhoneApp : IDisposable
             }
         };
         session.Likes.Ended += (about, result) => Ended(session, about, result);
+        session.Reactions.Ended += (about, result) => Ended(session, about, result);
         session.States.Asks += move => Ask(session, move);
         session.States.Changed += () => CloseQuestion(session);
         session.States.Ended += (move, result, now) => Ended(session, move, result, now);
@@ -878,20 +880,34 @@ public sealed partial class PhoneApp : IDisposable
     // Nothing is said of one that went through: the thumb says it. A refusal over the pull request has the sheet a comment has.
     private void Ended(PhoneSession session, LikeEnd about, SendResult result)
     {
-        var isOnTop = Session == session && Navigation.Top switch
+        var isOnTop = Navigation.Top switch
         {
             PullRequestScreen screen => screen.Id == about.PullRequest,
             FileScreen screen => screen.PullRequestId == about.PullRequest,
             _ => false,
         };
         var what = about.Removes ? "your like removal" : "your like";
+        TapEnded(session, result, isOnTop, what, $"!{about.PullRequest}", about.Removes ? "Your like is not removed" : "Your like was not sent", "comment");
+    }
+
+    private void Ended(PhoneSession session, ReactionEnd about, SendResult result)
+    {
+        var isOnTop = Navigation.Top is WorkItemScreen screen && screen.Id == about.WorkItem;
+        var name = CommentReactions.Name(about.Kind);
+        TapEnded(session, result, isOnTop, $"your {name}{(about.Removes ? " removal" : string.Empty)}", $"work item {about.WorkItem}",
+            about.Removes ? $"Your {name} is not removed" : $"Your {name} was not sent", "react");
+    }
+
+    private void TapEnded(PhoneSession session, SendResult result, bool isOnItsScreen, string what, string on, string notSent, string permission)
+    {
+        var isOnTop = Session == session && isOnItsScreen;
         var words = result.Outcome switch
         {
             SendOutcome.Sent => null,
-            SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile => result.Text is { Length: > 0 } text ? text : $"It is not known whether {what} on !{about.PullRequest} was sent.",
+            SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile => result.Text is { Length: > 0 } text ? text : $"It is not known whether {what} on {on} was sent.",
             SendOutcome.Refused when isOnTop => null,
-            SendOutcome.Refused => $"Azure DevOps refused {what} on !{about.PullRequest}: the token may only read, or you may not comment there.",
-            SendOutcome.NotSent or SendOutcome.Rejected or SendOutcome.TokenRefused => $"{(about.Removes ? "Your like is not removed" : "Your like was not sent")} on !{about.PullRequest}. {result.Text}",
+            SendOutcome.Refused => $"Azure DevOps refused {what} on {on}: the token may only read, or you may not {permission} there.",
+            SendOutcome.NotSent or SendOutcome.Rejected or SendOutcome.TokenRefused => $"{notSent} on {on}. {result.Text}",
         };
         if (Session != session)
         {

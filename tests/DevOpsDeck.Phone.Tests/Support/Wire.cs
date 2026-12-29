@@ -70,7 +70,7 @@ internal sealed class Wire
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.PathAndQuery;
-            if (request.Method == HttpMethod.Patch || request.Method == HttpMethod.Put || path.Contains("/likes?", StringComparison.Ordinal)
+            if (request.Method == HttpMethod.Patch || request.Method == HttpMethod.Put || path.Contains("/likes?", StringComparison.Ordinal) || path.Contains("/reactions/", StringComparison.Ordinal)
                 || request.Method == HttpMethod.Post && (path.Contains("/comments?", StringComparison.Ordinal) || path.Contains("/threads?", StringComparison.Ordinal) || IsUpload(path)))
             {
                 var bytes = request.Content is { } content ? await content.ReadAsByteArrayAsync(cancellationToken) : [];

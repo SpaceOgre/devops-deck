@@ -268,7 +268,9 @@ internal sealed class WorkItemView : ScreenView
             return parts.Count > 0 ? parts : [Part("reading discussion", [], () => Line("Reading"))];
         }
 
-        parts.AddRange(said.Comments.Select(c => (Comment: c, Owner: _session.OwnComments.Of(_page, c))).Select(own => Part($"comment {own.Comment.Id}", [own.Comment, own.Owner.Value], () =>
+        // The reactions are no part of what a card is drawn again for: they follow by themselves (ReactionSlot).
+        var canReact = _page.Read.Value is not null && _page.OtherProject is null;
+        parts.AddRange(said.Comments.Select(c => (Comment: c, Owner: _session.OwnComments.Of(_page, c))).Select(own => Part($"comment {own.Comment.Id}", [own.Comment.WithoutReactions, own.Owner.Value, canReact], () =>
         {
             var (c, owner) = own;
             var top = Ui.Wrapped(OwnCommentRows.Author(_session, c.Author, owner));
@@ -278,7 +280,15 @@ internal sealed class WorkItemView : ScreenView
             }
 
             OwnCommentRows.AddEdit(top, _shell, owner);
-            return ThreadCard.Card(Ui.Column(6, top, OwnCommentRows.WithReason(TextOf(c.Text), _shell, owner, Address)));
+            Control line = top;
+            if (canReact)
+            {
+                var face = ReactionParts.Face(_shell, _page.Id, c);
+                DockPanel.SetDock(face, Dock.Right);
+                line = new DockPanel { HorizontalSpacing = Sizes.Gap, Children = { face, top } };
+            }
+
+            return ThreadCard.Card(Ui.Column(6, line, OwnCommentRows.WithReason(TextOf(c.Text), _shell, owner, Address), new ReactionSlot(_session, _page, c)));
         })));
         if (said.NotShown > 0)
         {
