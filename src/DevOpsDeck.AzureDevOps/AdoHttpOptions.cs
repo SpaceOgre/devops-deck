@@ -21,6 +21,12 @@ public sealed class AdoHttpOptions
     /// <summary>The wait before the first retry when a throttled response has no <c>Retry-After</c>; doubles on each retry. Default 2 seconds.</summary>
     public TimeSpan DefaultRetryDelay { get; init; } = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// The longest wait for the next bytes of an answer once its headers are there; a body that sends nothing for so long
+    /// fails as a time-out. Not a limit on the whole answer. Default 60 seconds, as the client's own for the headers.
+    /// </summary>
+    public TimeSpan AnswerPatience { get; init; } = TimeSpan.FromSeconds(60);
+
     /// <summary>Waits before a retry. Tests pass one that records the delay and returns at once.</summary>
     public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
 
@@ -48,6 +54,7 @@ public sealed class AdoHttpOptions
         MaxRateLimitRetries = 0,
         MaxRetryDelay = MaxRetryDelay,
         DefaultRetryDelay = DefaultRetryDelay,
+        AnswerPatience = AnswerPatience,
         Delay = Delay,
         OnFailure = OnFailure,
         OnRateLimit = OnRateLimit,
@@ -55,6 +62,9 @@ public sealed class AdoHttpOptions
         TimeProvider = TimeProvider,
     };
 
-    /// <summary>The clock used to timestamp <see cref="AdoRateLimitStatus"/> and to read an HTTP-date <c>Retry-After</c>.</summary>
+    /// <summary>
+    /// The clock used to timestamp <see cref="AdoRateLimitStatus"/>, to read an HTTP-date <c>Retry-After</c> and to measure
+    /// <see cref="AnswerPatience"/>.
+    /// </summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 }

@@ -1084,12 +1084,12 @@ public sealed class AdoHttp
             requestPath);
     }
 
-    // As ReadBoundedAsync, with a connection lost mid-answer told as every other network failure.
-    private static async Task<byte[]?> ReadBodyAsync(HttpContent content, long maxBytes, string host, string requestPath, CancellationToken cancellationToken)
+    // As ReadPatientlyAsync, with a connection lost mid-answer told as every other network failure.
+    private async Task<byte[]?> ReadBodyAsync(HttpContent content, long maxBytes, string host, string requestPath, CancellationToken cancellationToken)
     {
         try
         {
-            return await ReadBoundedAsync(content, maxBytes, cancellationToken).ConfigureAwait(false);
+            return await ReadPatientlyAsync(content, maxBytes, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsDropped(ex, cancellationToken))
         {
@@ -1102,6 +1102,21 @@ public sealed class AdoHttp
     {
         ArgumentNullException.ThrowIfNull(content);
         using var body = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        return await ReadBoundedAsync(body, maxBytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The body of an answer of Azure DevOps: each wait for more of it has a limit (AdoHttpOptions.AnswerPatience).
+    private async Task<Stream> PatientBodyAsync(HttpContent content, CancellationToken cancellationToken) =>
+        new PatientStream(await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false), _options.AnswerPatience, _options.TimeProvider);
+
+    private async Task<byte[]?> ReadPatientlyAsync(HttpContent content, long maxBytes, CancellationToken cancellationToken)
+    {
+        using var body = await PatientBodyAsync(content, cancellationToken).ConfigureAwait(false);
+        return await ReadBoundedAsync(body, maxBytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<byte[]?> ReadBoundedAsync(Stream body, long maxBytes, CancellationToken cancellationToken)
+    {
         using var buffer = new MemoryStream();
         var chunk = new byte[81920];
         int read;
@@ -1316,7 +1331,9 @@ public sealed class AdoHttp
     private static AdoApiException Dropped(Exception error, string host, string requestPath, string advice = "") =>
         new(
             AdoErrorKind.Network,
-            $"The connection to Azure DevOps was lost while its answer was read ({host}).{advice}",
+            error is StalledAnswerException
+                ? $"Azure DevOps did not answer in time ({host}).{advice}"
+                : $"The connection to Azure DevOps was lost while its answer was read ({host}).{advice}",
             requestPath: requestPath,
             innerException: error);
 
@@ -1339,12 +1356,12 @@ public sealed class AdoHttp
             // A bounded read: an error body up to 64 KB, an answer up to the cap; over it, nothing is parsed.
             if (!response.IsSuccessStatusCode)
             {
-                throw Failure(response, await ReadBoundedAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [], requestPath);
+                throw Failure(response, await ReadPatientlyAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [], requestPath);
             }
 
             bytes = (response.Content.Headers.ContentLength > max
                     ? null
-                    : await ReadBoundedAsync(response.Content, max, cancellationToken).ConfigureAwait(false))
+                    : await ReadPatientlyAsync(response.Content, max, cancellationToken).ConfigureAwait(false))
                 ?? throw new AdoApiException(
                     AdoErrorKind.Unexpected,
                     $"Azure DevOps sent an answer larger than {max / (1024 * 1024)} MB, so it was not read.",
@@ -1353,7 +1370,7 @@ public sealed class AdoHttp
         }
         else
         {
-            bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            bytes = await ReadPatientlyAsync(response.Content, long.MaxValue, cancellationToken).ConfigureAwait(false) ?? [];
         }
 
         if (!response.IsSuccessStatusCode)
@@ -1420,7 +1437,7 @@ public sealed class AdoHttp
 
         if (!response.IsSuccessStatusCode)
         {
-            var errorBytes = await ReadBoundedAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [];
+            var errorBytes = await ReadPatientlyAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [];
             throw Failure(response, errorBytes, requestPath);
         }
 
@@ -1429,7 +1446,7 @@ public sealed class AdoHttp
             throw SignInRequired(status, requestPath);
         }
 
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var stream = await PatientBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
         var tail = await TextTailReader.ReadAsync(stream, limits, cancellationToken).ConfigureAwait(false);
         if (tail.LooksLikeHtml)
         {
@@ -1454,7 +1471,7 @@ public sealed class AdoHttp
 
         if (!response.IsSuccessStatusCode)
         {
-            var errorBytes = await ReadBoundedAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [];
+            var errorBytes = await ReadPatientlyAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [];
             throw Failure(response, errorBytes, requestPath);
         }
 
@@ -1466,7 +1483,7 @@ public sealed class AdoHttp
         // Over the cap: not read at all when declared, else read up to the cap only.
         var bytes = response.Content.Headers.ContentLength > maxBytes
             ? null
-            : await ReadBoundedAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
+            : await ReadPatientlyAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
         return new(bytes, null);
     }
 

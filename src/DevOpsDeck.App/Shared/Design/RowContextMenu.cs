@@ -31,7 +31,7 @@ public static class RowContextMenu
     [
         ("Copy id", CopyActions.IdShortcut, CopyActions.IdName),
         ("Copy link", CopyActions.LinkShortcut, CopyActions.LinkName),
-        ("Open in browser", "Enter", OpenAction),
+        ("Open in browser", "O", OpenAction),
     ];
 
     /// <summary>The action name every slice gives Open in browser.</summary>
