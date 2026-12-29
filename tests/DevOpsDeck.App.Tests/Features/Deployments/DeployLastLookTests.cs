@@ -395,6 +395,8 @@ public class DeployLastLookTests
                 return cancelled ? throw new OperationCanceledException() : Task.FromResult(branch);
             }
 
+            public Task<RunAgain> RunAsync(int run, CancellationToken cancellationToken) => throw new InvalidOperationException("Only a roll back has an earlier run.");
+
             public Task<TagAgain> TagAsync(string name, CancellationToken cancellationToken)
             {
                 asked.Add($"tag {name}");

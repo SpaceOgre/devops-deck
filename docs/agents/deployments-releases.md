@@ -406,7 +406,7 @@ the profile's, and a template parameter the profile does not name is never sent.
   (`ActionFailedException.ReadAgain`), and no target is shown as queued, since nothing is known.
 - **Requests**: opening Deploy reads the version tags only when no page leases `ReleaseLists` (6 on an empty store, 2
   after: a lease held until its first value, then let go); Redeploy and Roll back read nothing to open. Check: 1 (`POST
-  {project}/_apis/pipelines/{id}/runs` with `previewRun`); Confirm: 1 (the same without it), or 1 `PATCH
+  {project}/_apis/pipelines/{id}/runs` with `previewRun`); Confirm: 1 (the same without it), or 2 for the run and 1 `PATCH
   {project}/_apis/build/builds/{id}/stages/{stage}` for Roll back; then the refreshes. No other page's count changes.
 - **Arguments**: after `deploy`, `redeploy` or `roll-back` the dialog's choices fill as a user would: `mode:<name>`,
   `version:<tag>`, `branch:<name>`, `find-branch:<text>` (opens the branch list with that typed), `source:<run id>`,

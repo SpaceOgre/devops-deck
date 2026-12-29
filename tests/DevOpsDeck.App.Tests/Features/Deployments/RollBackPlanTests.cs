@@ -1,6 +1,8 @@
 using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Executors;
 using static DevOpsDeck.App.Tests.Features.Deployments.DeploymentActionsTests;
@@ -41,7 +43,7 @@ public class RollBackPlanTests
         })
         {
             var plan = opened.Plan(run);
-            await Assert.That(plan.Problem).IsNull();
+            await Assert.That(plan.Problem!).Contains(why, StringComparison.OrdinalIgnoreCase);
             await Assert.That((plan.Names?.Text, plan.IsOnProduction)).IsEqualTo(("Prod", true));
             await Assert.That(plan.Facts).Contains(f => f.Contains($"which those are is not known: {why}.", StringComparison.Ordinal));
             await Assert.That(plan.Compared.Select(t => t.Key)).Contains("web/Prod");
@@ -65,6 +67,83 @@ public class RollBackPlanTests
 
         await Assert.That(plan.Names?.Text).IsEqualTo("Prod");
         await Assert.That(plan.Compared.Select(t => t.Key)).IsEquivalentTo(["web/Test", "web/Prod"]);
+    }
+
+    /// <summary>The run as it is right before the send: whatever is not as it was shown, or was not read, sends nothing.</summary>
+    [Test]
+    public async Task The_run_is_read_again_before_the_send()
+    {
+        using var opened = await Opened.NewAsync();
+        var shown = opened.Run(9105);
+        var plan = opened.Plan(shown);
+        var own = opened.Target.Target.Stage;
+        DeployRunSnapshot With(string stage, Func<DeployStageSnapshot, DeployStageSnapshot> change) => shown with { Stages = [.. shown.Stages!.Select(s => s.Identifier == stage ? change(s) : s)] };
+
+        foreach (var (now, says) in new (RunAgain, string?)[]
+        {
+            (new RunAt(shown), null),
+            (new RunAt(With(own, s => s with { Attempt = s.Attempt + 1 })), "run 9105 was run again meanwhile: "),
+            (new RunAt(With("deploy_prod", s => s with { Attempt = s.Attempt + 1 })), "run 9105 was run again meanwhile: "),
+            (new RunAt(With(own, s => s with { State = DeployStageState.Failed })), "is not as it was shown. Look at it, then start Roll back again."),
+            (new RunAt(shown with { Status = RunState.Running }), "run 9105 was run again meanwhile, and has not finished."),
+            (new RunAt(shown with { Stages = [.. shown.Stages!.SkipLast(1)] }), "run 9105 does not have the stages any more that were shown."),
+            (new RunAt(shown with { Stages = null }), "run 9105 does not have the stages any more that were shown."),
+            (new RunNotRead("No answer."), "run 9105 could not be read again just before the send. No answer."),
+            (new RunGone(), "Azure DevOps does not have run 9105 any more."),
+        })
+        {
+            var found = await LookAsync(plan, opened.Targets, now);
+            await Assert.That(found is null).IsEqualTo(says is null);
+            await Assert.That(found ?? string.Empty).Contains(says ?? string.Empty);
+        }
+
+        await Assert.That((plan.AttemptBefore, plan.StageAt)).IsEqualTo((shown.Stages!.Single(s => s.Identifier == own).Attempt, shown.Stages!.ToList().FindIndex(s => s.Identifier == own)));
+    }
+
+    /// <summary>One list for what is said, compared and shown as started: a target of the stage that this run cannot have deployed is in none.</summary>
+    [Test]
+    public async Task A_target_that_the_run_did_not_deploy_is_nowhere()
+    {
+        using var opened = await Opened.NewAsync();
+        var target = opened.Target with { SharesStageWith = ["web/Demo", "search-indexer/Prod"] };
+        var before = new RollBackPlan(opened.Connection, target, opened.Targets, opened.Run, null);
+        await Assert.That(before.Warning!).Contains("web · Demo").And.Contains("search-indexer · Prod");
+
+        var plan = opened.Plan(opened.Run(9105), target);
+        await Assert.That(plan.Warning!).StartsWith("web · Demo shares the stage ").And.DoesNotContain("search-indexer");
+        await Assert.That(string.Join(' ', plan.Warnings)).DoesNotContain("search-indexer");
+        await Assert.That(plan.AlsoReached.Select(a => a.Target.Key)).DoesNotContain("search-indexer/Prod");
+        plan.Announce(opened.Run(9105));
+        await Assert.That(StartedRuns.For(opened.Connection).Sent.Single().Environments).IsEquivalentTo(["Test", "Demo"]);
+    }
+
+    /// <summary>What comes back is the higher version: that is no way back, and it is said of each target by what it runs itself.</summary>
+    [Test]
+    public async Task What_goes_forward_is_said_of_each_target()
+    {
+        using var opened = await Opened.NewAsync();
+        var prod = opened.Targets.Single(t => t.Key == "orders-api/Prod");
+        var back = DeploymentActionRules.RollbackRuns(prod).Single(d => d.RunId == 9109);
+        IReadOnlyList<string> Forward(VersionNumber? comes) =>
+            [.. new RollBackPlan(opened.Connection, prod, opened.Targets, opened.Run, back with { Version = comes }).Warnings.Where(w => w.Contains("forward", StringComparison.Ordinal))];
+
+        // Prod runs v2.7.1, and Demo v2.7.0.
+        await Assert.That(Forward(new(2, 7, 0))).IsEmpty();
+        await Assert.That(Forward(null)).IsEmpty();
+        await Assert.That(Forward(new(2, 7, 1))).IsEquivalentTo(["orders-api · Demo runs v2.7.0, and v2.7.0 is newer: this may take Demo forward, not back."]);
+        await Assert.That(Forward(new(2, 9, 0)).Count).IsEqualTo(2);
+        await Assert.That(Forward(new(2, 9, 0))[0]).StartsWith("orders-api · Prod runs v2.7.1, and ").And.EndsWith("this takes Prod forward, not back.");
+        await Assert.That(new RollBackPlan(opened.Connection, prod, opened.Targets, opened.Run, back with { Version = new(2, 9, 0) }).Facts).Contains(f => f.Contains("takes Prod forward", StringComparison.Ordinal));
+    }
+
+    /// <summary>The menu says it when none of the runs can be used, and offers it while one can.</summary>
+    [Test]
+    public async Task None_of_the_runs_can_be_used()
+    {
+        using var opened = await Opened.NewAsync();
+        await Assert.That(DeploymentActionRules.RollbackCheck(opened.Target, opened.Run).CanRun).IsTrue();
+        await Assert.That(DeploymentActionRules.RollbackCheck(opened.Target, id => id == 9105 ? opened.Run(id) : null).CanRun).IsTrue();
+        await Assert.That(DeploymentActionRules.RollbackCheck(opened.Target, _ => null).Reason!).Matches(@"\ANone of the \d+ earlier deployments of web · Test can be gone back to now\. Whether run \d+ has finished is not known");
     }
 
     /// <summary>What the phone types: the same as the dialog, and what is not known not to be production too.</summary>
@@ -142,18 +221,36 @@ public class RollBackPlanTests
         opened.Test.Services.Actions.Cancel();
     }
 
-    private static async Task<string?> LookAsync(DeploymentPlan plan, IReadOnlyList<TargetDeployments> now) =>
-        await DeployLastLook.RunAsync(plan, new Reads(plan.Connection, now), CancellationToken.None) switch
+    [Test]
+    public async Task The_dialog_sends_nothing_when_a_colleague_ran_the_stage_again()
+    {
+        using var opened = await Opened.NewAsync();
+        var held = opened.Run(9105);
+        var before = held with { Stages = [.. held.Stages!.Select(s => s with { Attempt = s.Attempt + 1 })] };
+        var form = new RollBackForm(opened.Connection, opened.Target, opened.Targets, _ => before, () => null);
+        await Assert.That(form.Fill("run:9105")).IsTrue();
+
+        var stopped = await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionNotSentException>();
+
+        await Assert.That(stopped!.Message).StartsWith("Nothing was sent: run 9105 was run again meanwhile: ");
+        await Assert.That(Sent(opened.Fixtures)).IsEmpty();
+    }
+
+    // The run is as it was shown, unless told.
+    private static async Task<string?> LookAsync(RollBackPlan plan, IReadOnlyList<TargetDeployments> now, RunAgain? again = null) =>
+        await DeployLastLook.RunAsync(plan, new Reads(plan.Connection, now, again ?? new RunAt(plan.RunRead!)), CancellationToken.None) switch
         {
             NothingChanged => null,
             SomethingChanged changed => changed.Message,
         };
 
-    private sealed class Reads(ActiveConnection connection, IReadOnlyList<TargetDeployments> now) : IDeploymentReads
+    private sealed class Reads(ActiveConnection connection, IReadOnlyList<TargetDeployments> now, RunAgain again) : IDeploymentReads
     {
         public ActiveConnection? Connection => connection;
 
         public Task<TargetsAgain> TargetsAsync(bool readNow, CancellationToken cancellationToken) => Task.FromResult<TargetsAgain>(new TargetsRead(now));
+
+        public Task<RunAgain> RunAsync(int run, CancellationToken cancellationToken) => Task.FromResult(again);
 
         public Task<BranchAgain> BranchAsync(string branch, CancellationToken cancellationToken) => throw new InvalidOperationException("A roll back has no branch.");
 

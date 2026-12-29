@@ -19,7 +19,7 @@ public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, 
 /// <summary>
 /// The changes of a state, the answers to approvals, the votes, the changes of auto-complete and the published drafts and the deployments that were sent and whose answer is not known: noted before one is sent, and taken away when it is
 /// answered, or when the work item, the approval or the pull request was read again. In memory, and in one small file that is encrypted as the token is
-/// (<see cref="EncryptedFile"/>). Off, only the deployments are on the phone's storage: each a pipeline's number and a time, without a name or a
+/// (<see cref="EncryptedFile"/>). Off, only the deployments are on the phone's storage: each a pipeline's number and a time, and of a roll back its run's number, the place of its stage and that one's attempt, without a name or a
 /// version. Nothing here is ever sent again.
 /// </summary>
 public sealed class UnsureChanges
@@ -304,7 +304,7 @@ public sealed class UnsureChanges
 }
 
 /// <summary>The state an item may have now, the answer an approval may have, my vote, or what else was done to a pull request.</summary>
-/// <param name="State">The state's name, or the answer or the vote in a word; of a deployment only when it was sent.</param>
+/// <param name="State">The state's name, or the answer or the vote in a word; of deployments only when each was sent, and a roll back's numbers.</param>
 /// <param name="IsSaid">The person was told that it is not known: once is enough, and the item's own page goes on saying it.</param>
 internal sealed record UnsureState(string State, bool IsSaid = false);
 

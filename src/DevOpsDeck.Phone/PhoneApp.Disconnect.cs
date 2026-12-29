@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Storage;
 
@@ -10,6 +11,9 @@ public sealed partial class PhoneApp
 
     internal const string RunNotHeard = "The app did not hear whether your last deployment was started. Look at the pipeline's runs in the browser.";
 
+    /// <summary>The same for a roll back, which makes no new run: where to look is the run it is of.</summary>
+    internal static string RollBackNotHeard(int run) => $"The app did not hear whether your last roll back was started. Look at run {DeploymentPlan.Number(run)} in the browser.";
+
     internal const string VoteNotHeard = "The app did not hear whether your last vote arrived. Look at the pull request in the browser.";
 
     internal const string VoteNotSent = "Your last vote was not sent.";
@@ -19,6 +23,9 @@ public sealed partial class PhoneApp
 
     // Of an answer and a deployment, what became of the one that ended first.
     private string? _firstWords;
+
+    // What to say of a deployment that was not heard of, in the settings as it was when it began to wait.
+    private string RunUnheard => Settings.LeftUnheardRollBack is { } run ? RollBackNotHeard(run) : RunNotHeard;
 
     // How many times it began to wait: the limit of one that was called off does not end the next.
     private int _waits;
@@ -50,14 +57,14 @@ public sealed partial class PhoneApp
             session.Answers.Leave();
             session.Starts.Leave();
             IsDisconnecting = true;
-            var isRun = session.Starts.IsAnySending;
-            _ = Try(() => Set(s => s with { LeftUnheard = true, LeftUnheardIsRun = isRun }));
+            var (isRun, rollBack) = (session.Starts.IsAnySending, (session.Starts.OnItsWay?.Write as Writing.DeployQuestion)?.Again?.Run);
+            _ = Try(() => Set(s => s with { LeftUnheard = true, LeftUnheardIsRun = isRun, LeftUnheardRollBack = rollBack }));
             _ = EndLateAsync(session);
             return;
         }
 
         // From the lock too, when Android stopped the app while it waited.
-        EndDisconnect(!Settings.LeftUnheard ? null : Settings.LeftUnheardIsRun ? RunNotHeard : NotHeard);
+        EndDisconnect(!Settings.LeftUnheard ? null : Settings.LeftUnheardIsRun ? RunUnheard : NotHeard);
     }
 
     /// <summary>An answer or a deployment that it waited for has ended. When the other is still on its way, it goes on waiting for that one.</summary>
@@ -86,8 +93,8 @@ public sealed partial class PhoneApp
         _pullChoices.Clear();
 
         // Android may stop the app before anybody has seen it.
-        var isRunUnheard = answer == RunNotHeard || _firstWords == RunNotHeard;
-        Settings = new PhoneSettings { LeftUnheard = isRunUnheard || answer == NotHeard || _firstWords == NotHeard, LeftUnheardIsRun = isRunUnheard };
+        var isRunUnheard = answer == RunUnheard || _firstWords == RunUnheard;
+        Settings = new PhoneSettings { LeftUnheard = isRunUnheard || answer == NotHeard || _firstWords == NotHeard, LeftUnheardIsRun = isRunUnheard, LeftUnheardRollBack = isRunUnheard ? Settings.LeftUnheardRollBack : null };
         var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll();
         Lists.Turn(Settings.RememberLists);
         _ = Try(() => Texts.Turn(Settings.RememberLists));
@@ -121,7 +128,7 @@ public sealed partial class PhoneApp
         if (IsDisconnecting && wait == _waits)
         {
             var answer = !session.Answers.IsAnySending ? null : session.Answers.IsAnyOut ? NotHeard : "Your last answer to an approval was not sent.";
-            var run = !session.Starts.IsAnySending ? null : session.Starts.IsAnyOut ? RunNotHeard : "Your last deployment was not started.";
+            var run = !session.Starts.IsAnySending ? null : session.Starts.IsAnyOut ? RunUnheard : "Your last deployment was not started.";
             _firstWords = Joined(_firstWords, run is null ? null : answer);
             EndDisconnect(run ?? answer);
         }
@@ -133,7 +140,7 @@ public sealed partial class PhoneApp
         if (IsDisconnecting)
         {
             IsDisconnecting = false;
-            _ = Try(() => Set(s => s with { LeftUnheard = false, LeftUnheardIsRun = false }));
+            _ = Try(() => Set(s => s with { LeftUnheard = false, LeftUnheardIsRun = false, LeftUnheardRollBack = null }));
         }
     }
 }

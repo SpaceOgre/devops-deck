@@ -25,7 +25,8 @@ public enum DeployPick
 /// <param name="Note">What to know of it.</param>
 /// <param name="Environment">The environment, in the choice of where.</param>
 /// <param name="IsChosen">It is what is chosen.</param>
-public sealed record DeployRow(string Key, string Title, string? Note, EnvironmentName? Environment, bool IsChosen);
+/// <param name="WhyNot">Why it cannot be chosen; null when it can.</param>
+public sealed record DeployRow(string Key, string Title, string? Note, EnvironmentName? Environment, bool IsChosen, string? WhyNot = null);
 
 /// <summary>What is known of the deployment that is chosen.</summary>
 public sealed record DeployFact(string Label, string Text);
@@ -83,6 +84,9 @@ public sealed class DeployPage
 
     public EnvironmentName? Where => Target is { } target ? EnvironmentName.Of(Profile, target.Target.Environment) : null;
 
+    /// <summary>That <see cref="Where"/> is production, or counts as it, for a roll back, which goes there first; else null.</summary>
+    public string? WhereMark => Kind == DeployKind.RollBack && Plan is { } plan ? DeployWords.MarkOf(plan, plan.Target.Target.Environment) : null;
+
     /// <summary>The mode; null when there is none to choose between.</summary>
     public string? Mode { get; private set; }
 
@@ -114,8 +118,8 @@ public sealed class DeployPage
     /// <summary>What became of the last try, or null.</summary>
     public string? Problem => Pipeline is { } pipeline ? _starts.ProblemOf(pipeline) : null;
 
-    /// <summary>That a run before this one, whose answer did not come, may still turn up; or null. It stays whatever is chosen.</summary>
-    public string? MayTurnUp => Pipeline is { } pipeline ? _starts.MayTurnUp(pipeline) : null;
+    /// <summary>That a run before this one, whose answer did not come, may still turn up; or null. It stays whatever is chosen, and before anything is.</summary>
+    public string? MayTurnUp => Pipelines.Select(_starts.MayTurnUp).OfType<string>().ToList() is { Count: > 0 } lines ? string.Join('\n', lines) : null;
 
     /// <summary>Why it cannot be checked, or asked about, now; null when it can.</summary>
     public string? WhyNot
@@ -137,8 +141,8 @@ public sealed class DeployPage
                 return _target is null ? "Choose where." : "This target is not among the deployments any more.";
             }
 
-            return DeployWords.Check(Kind, target, Profile).Reason
-                ?? (Plan is not { } plan ? "Choose what to deploy." : (Pipeline is { } pipeline ? _starts.WhyNot(pipeline) : null) ?? plan.Problem);
+            return DeployWords.Check(Kind, target, Profile, RunOf).Reason
+                ?? (Plan is not { } plan ? "Choose what to deploy." : Pipelines.Select(_starts.WhyNot).FirstOrDefault(w => w is not null) ?? plan.Problem);
         }
     }
 
@@ -151,6 +155,9 @@ public sealed class DeployPage
         RollBackPlan { Run: { } back } => back.PipelineId,
         _ => null,
     };
+
+    // That one, or each it may go through once a run is chosen.
+    private IReadOnlyList<int> Pipelines => Pipeline is { } pipeline ? [pipeline] : Plan is RollBackPlan { Target.Target.Pipelines: var any } ? [.. any] : [];
 
     private ConnectionProfile Profile => _team.Connection.Profile;
 
@@ -184,13 +191,14 @@ public sealed class DeployPage
     {
         DeployPick.Where =>
         [
-            .. Targets.Where(t => DeployWords.Check(Kind, t, Profile).CanRun).Select(t => new DeployRow(
+            .. Targets.Where(t => DeployWords.Check(Kind, t, Profile, RunOf).CanRun).Select(t => new DeployRow(
                 t.Key, t.Target.App, $"runs {DeployWords.Runs(t)}", EnvironmentName.Of(Profile, t.Target.Environment), t == Target)),
         ],
         DeployPick.Mode => [.. Modes.Select(m => new DeployRow(m.Name, m.Name, EnvironmentsOf(m), null, m == ChosenMode))],
         DeployPick.Version => [.. Versions.Select(v => new DeployRow(v.Name, v.Name, NoteOf(v), null, v.Name == _version))],
         DeployPick.Run when Kind == DeployKind.RollBack => Target is not { } target ? []
-            : [.. DeploymentActionRules.RollbackRuns(target).Select(d => new DeployRow(DeploymentPlan.Number(d.RunId), d.Label, NoteOf(d), null, d.RunId == _run))],
+            : [.. DeploymentActionRules.RollbackRuns(target).Select(d => new DeployRow(DeploymentPlan.Number(d.RunId), d.Label, NoteOf(d), null, d.RunId == _run,
+                DeploymentActionRules.CannotRetry(d.RunId, RunOf(d.RunId), target.Target.Stage)))],
         DeployPick.Run => Target is not { } target ? []
             : [.. DeploymentActionRules.Sources(target).Select(s => new DeployRow(
                 DeploymentPlan.Number(s.RunId), s.Deployment.Label, $"run {DeploymentPlan.Number(s.RunId)}, {DeploymentActionRules.SourceNote(s, target)}", null, s.RunId == _run))],
@@ -307,7 +315,7 @@ public sealed class DeployPage
             _run = DeploymentActionRules.FirstSource(on)?.RunId;
         }
 
-        (Plan, Parts, What, WhatNote, Mode) = Target is not { } target || !DeployWords.Check(Kind, target, Profile).CanRun ? (null, [], null, null, null)
+        (Plan, Parts, What, WhatNote, Mode) = Target is not { } target || !DeployWords.Check(Kind, target, Profile, RunOf).CanRun ? (null, [], null, null, null)
             : Kind switch
             {
                 DeployKind.Deploy => New(target),
@@ -386,7 +394,7 @@ public sealed class DeployPage
     }
 
     private static IReadOnlyList<DeployFact> FactsOf(RollBackPlan plan) =>
-        [NowOf(plan), .. DeployWords.RollBackFacts(plan), new("Also takes back", plan.Run is null ? "Not known yet" : DeployWords.Also(plan) ?? "nothing else"), Approval];
+        [NowOf(plan), .. DeployWords.RollBackFacts(plan), new("Also takes back", plan.Run is null ? "Not known yet" : DeployWords.Also(plan)), Approval];
 
     private static DeployFact Approval => new("Approval", "asked in Azure DevOps if needed");
 

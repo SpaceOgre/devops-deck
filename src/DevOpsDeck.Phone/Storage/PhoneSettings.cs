@@ -94,6 +94,9 @@ public sealed record PhoneSettings
     /// <summary>What <see cref="LeftUnheard"/> is about is a deployment that was started, not an answer.</summary>
     public bool LeftUnheardIsRun { get; init; }
 
+    /// <summary>The run it is of when that deployment is a roll back, else null.</summary>
+    public int? LeftUnheardRollBack { get; init; }
+
     /// <summary>The pipelines hidden from the list of runs, per project, by the desktop's rules; null: none.</summary>
     public IReadOnlyList<HiddenPipelines>? HiddenPipelines { get; init; }
 

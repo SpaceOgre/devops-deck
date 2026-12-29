@@ -446,11 +446,13 @@ public sealed partial class DeploymentStartTests
 
     /// <summary>The invented organisation breaks the connection of the run and not of its check.</summary>
     [Test]
-    public async Task A_connection_that_breaks_while_it_is_sent_is_not_known()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_connection_that_breaks_while_it_is_sent_is_not_known(bool isRollBack)
     {
         using var phone = await OpenAsync(new Wire());
         phone.Invented.Pretends = Pretend.BreaksWhileSending;
-        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        _ = isRollBack ? await BackAsync(phone) : await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
         await ConfirmAsync(phone);
         await Assert.That(Starts(phone).IsUnsure(51)).IsTrue();
     }

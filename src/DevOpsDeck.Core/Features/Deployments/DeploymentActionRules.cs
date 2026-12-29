@@ -131,6 +131,19 @@ public static class DeploymentActionRules
         };
     }
 
+    /// <summary>The same, and why none of those deployments can be gone back to now, when that is so.</summary>
+    /// <param name="target">The target.</param>
+    /// <param name="runs">Finds a run read.</param>
+    public static ActionAvailability RollbackCheck(TargetDeployments target, Func<int, DeployRunSnapshot?> runs)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+        var check = RollbackCheck(target);
+        IReadOnlyList<string?> why = check.CanRun ? [.. RollbackRuns(target).Select(d => CannotRetry(d.RunId, runs(d.RunId), target.Target.Stage))] : [];
+        return why is [{ } first, ..] && why.All(w => w is not null)
+            ? ActionAvailability.Unavailable(why.Count == 1 ? first : $"None of the {Number(why.Count)} earlier deployments of {DeploymentPresenter.KeyText(target.Key)} can be gone back to now. {first}")
+            : check;
+    }
+
     /// <summary>The deploy modes that deploy to <paramref name="environment"/> (a mode without <c>environments</c> deploys everywhere), in profile order.</summary>
     public static IReadOnlyList<DeployMode> Modes(DeploySettings deploy, string environment) => DeploymentRules.Modes(deploy, environment);
 
@@ -493,14 +506,19 @@ public static class DeploymentActionRules
 
     /// <summary>
     /// Why the deploy stage of the run <paramref name="id"/> cannot be retried now, or null: a run that has not finished cannot
-    /// have a stage retried (assumed; see "Quirks found"), and one that was not read may not have.
+    /// have a stage retried (assumed; see "Quirks found"), and one that was not read may not have. Of one whose stages are not known it could not
+    /// be said afterwards that it is still the same.
     /// </summary>
     /// <param name="id">The run.</param>
     /// <param name="read">The run as it was read, or null when it was not.</param>
-    public static string? CannotRetry(int id, DeployRunSnapshot? read) => read switch
+    /// <param name="stage">The deploy stage.</param>
+    public static string? CannotRetry(int id, DeployRunSnapshot? read, string stage) => read switch
     {
         null => $"Whether run {Number(id)} has finished is not known: it could not be read. A stage of it can be retried once it has.",
+        { IsDeleted: true } => $"Azure DevOps does not have run {Number(id)} any more.",
         { IsCompleted: false } => $"Run {Number(id)} has not finished; a stage of it can be retried once it has.",
+        { Stages: null } => $"The stages of run {Number(id)} could not be read, so what it would run again is not known.",
+        { Stages: var stages } when !stages.Any(s => string.Equals(s.Identifier, stage, StringComparison.OrdinalIgnoreCase)) => $"Run {Number(id)} shows no stage {stage}.",
         _ => null,
     };
 

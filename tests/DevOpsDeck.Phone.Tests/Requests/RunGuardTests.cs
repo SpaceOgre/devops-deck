@@ -134,6 +134,11 @@ public sealed class RunGuardTests
         var deployments = profile.Deployments!;
         await Assert.That(await SentAsync(jobs, Retry, profile with { Deployments = deployments with { Targets = [profile.Targets[1] with { Stage = "__default" }] } }, method: "PATCH")).IsEqualTo(1);
         await Assert.That(await SentAsync(Stage, Retry, profile with { Deployments = deployments with { Targets = [.. profile.Targets.Select(t => t with { Rollback = false })] } }, method: "PATCH")).IsEqualTo(0);
+
+        // Two targets share the stage and neither says whether it may: that is not a yes.
+        var one = profile.Targets.First(t => t.Stage == "deploy_prod") with { Rollback = null };
+        await Assert.That(await SentAsync(Stage, Retry, profile with { Deployments = deployments with { Targets = [one, one with { App = "orders-api docs" }] } }, method: "PATCH")).IsEqualTo(0);
+        await Assert.That(await SentAsync(Stage, Retry, profile with { Deployments = deployments with { Targets = [one] } }, method: "PATCH")).IsEqualTo(1);
     }
 
     /// <summary>Each allowed by the permit as it is.</summary>

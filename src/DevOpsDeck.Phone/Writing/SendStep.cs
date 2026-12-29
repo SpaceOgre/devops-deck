@@ -564,7 +564,7 @@ internal sealed class SendStep
     {
         if (permission.IsOver)
         {
-            return new RunSent(new SendResult(SendOutcome.NotSent, RunPermission.GoneWords));
+            return new RunSent(new SendResult(SendOutcome.NotSent, RollBackPermission.GoneWords));
         }
 
         if (WhyNotRun(plan, isWhole: plan.Run is not null) is { } why)
@@ -581,7 +581,7 @@ internal sealed class SendStep
         var (run, stage) = (plan.Run!.RunId, plan.Target.Target.Stage);
         if (!permission.TryUse(run, stage))
         {
-            return new RunSent(new SendResult(SendOutcome.NotSent, RunPermission.GoneWords));
+            return new RunSent(new SendResult(SendOutcome.NotSent, RollBackPermission.GoneWords));
         }
 
         var result = await SendAsync(

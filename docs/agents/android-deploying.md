@@ -29,6 +29,7 @@ send step hold here. What a plan is and what every way to production checks is t
 - **Check it** is Azure DevOps' dry run (`previewRun`): it starts nothing. A no keeps the person here, with the reason.
 - **A check belongs to the page it was tapped on** (`DeploymentStarts.Drop`): closing the page, or choosing something else, ends the wait for its answer. When the app
   was left or something else is open as the answer comes, nothing is asked and the page says "Check it again".
+- **In a low window** its button and the words over it scroll with the rest, as the question's do (`Sizes.FieldRoom`).
 - **Another team profile** closes these screens with a word (`PhoneSession.TeamReplaced`).
 
 ## The question
@@ -47,14 +48,15 @@ what, for every target and whichever app it is of, the mode and the parameters, 
 
 Everything on this page holds for it, through the same code, but for this:
 
-- **The run is all there is to choose** (`DeploymentActionRules.RollbackRuns`), and none is chosen at first, as on the desktop. A run that has not finished, or was not read, is refused.
+- **The run is all there is to choose** (`DeploymentActionRules.RollbackRuns`), and none is chosen at first, as on the desktop. One that cannot be used (not finished, not read, its stages not known: `DeploymentActionRules.CannotRetry`) is muted there with the reason, and when none can, the menu says so.
 - **There is no dry run**: Azure DevOps has none for a stage that runs again. The page and the question say so, the button is "Go on", and `DeploymentStarts.Ask` sends nothing.
 - It names the run and the stage, the parameters that run had, and what is taken back: the target, those that share its stage, and as "may" those of the stages after it, which Azure DevOps may run
-  again. What is on its way to any of them is said first (`RollBackPlan.Warnings`).
-- **Names** (`RollBackPlan.NamesAlways`): of every production it reaches or may reach. With stages that are not known every target of the pipeline counts, and with a later stage
+  again, production marked. What a later stage deploys that no target names is said not to be known, never "nothing else". What is on its way to any of them is said first (`RollBackPlan.Warnings`),
+  then each target that it takes forward, as it runs a lower version itself. Android's question names every environment too, those that may be taken back after "and maybe".
+- **Names** (`RollBackPlan.NamesAlways`): of every production it reaches or may reach. With a later stage
   that no target of the profile names, and no other name to type, the target's own.
-- **It makes no new run.** A yes opens the run that was there, and one without an answer is over with when that stage has a newer attempt (`StageAgain`), or after a
-  restart, when neither the stage nor its attempt is known any more, a stage of that run that was run again since then. A new run is never taken for it.
+- **It makes no new run.** A yes opens the run that was there, and one without an answer is over with when that stage has a newer attempt than the last look found (`StageAgain`), also
+  while it only waits for an approval. After a restart too: the stage is known by its place among the run's, which never changes. A new run, or another stage of that run, is never taken for it.
 - It holds up, and is held up by, the pipeline of its run.
 
 ## Between the yes and the send
@@ -66,9 +68,10 @@ Everything on this page holds for it, through the same code, but for this:
 
 1. `DeployLastLook` in Core, as on the desktop: the project, the connection and its profile, then what runs where and what is on its way (`DeploymentReads`,
    read then and there; a part missing counts as not read), for all targets of the run. Last **the tag's commit** (`TagAsync`): a tag that is gone, names another
-   commit or cannot be read stops it. Tags are matched by their whole name, as Azure DevOps finds them by how they begin.
+   commit or cannot be read stops it. Tags are matched by their whole name, as Azure DevOps finds them by how they begin. For a roll back instead **its run and that one's stages**
+   ([what has to be the same](ways-to-deploy.md#rules-of-single-ways)).
 2. `RunPermission` is still good: it is for this pipeline and this body (`RollBackPermission`: this run and this stage), once, for a short while, and leaving the app ends it.
-3. The phone has stored that a run may be started (`UnsureChanges`): the pipeline's number, the time and for a roll back the run's number, no name and no version, **also with Remember the lists off**.
+3. The phone has stored that a run may be started (`UnsureChanges`): the pipeline's number, the time and for a roll back the numbers of the run, the stage's place and its attempt, no name and no version, **also with Remember the lists off**.
    When it cannot, nothing is sent.
 4. `SendStep.StartRunAsync`, or `RollBackAsync`, asks for the permit of these bytes, and sends them once.
 
@@ -92,7 +95,7 @@ All need Start deployments and the permit. Then `ProfileRuns` works out **from t
 - **No answer**: "It is not known whether the run was started". It is never sent again by itself, and **nothing goes through that pipeline** until the
   deployments were read whole, by a read that began after it, also after a restart. That read may come before the run does, so **a warning stays** on the choice and the
   question of that pipeline (`DeploymentStarts.MayTurnUp`), whatever is chosen or left, until such a run is seen there (this person's, of that time, and until a
-  restart with the same ref and parameters) or 15 minutes have gone.
+  restart with the same ref and parameters) or 15 minutes have gone. **Each of several is kept by itself**, and what is seen settles one of them. A roll back's choice says it before a run is chosen.
 - Going to another project and Disconnect wait for one that has gone out, as for [every write](android-writing.md).
 - An approval that the run needs is asked by Azure DevOps and answered on [its own page](android-writing.md#an-answer-to-an-approval). The app approves nothing by itself.
 - **In no log**: versions, tags, names, parameters and bodies.
@@ -100,7 +103,7 @@ All need Start deployments and the permit. Then `ProfileRuns` works out **from t
 ## Requests
 
 On the fixtures: Deploy opened as the first thing 53 (what Deployments and Releases read, and what is new), after both of them only what is due. Check it 1. The
-last look 15, a sixteenth for the tag, then the run. Roll back opened as the first thing 32, Go on none, the last look 14, then the stage.
+last look 15, a sixteenth for the tag, then the run. Roll back opened as the first thing 32, Go on none, the last look 16 (two of them the run and its stages), then the stage.
 
 ## Assumed
 

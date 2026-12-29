@@ -45,7 +45,7 @@ public sealed class RollBackPlan(
     /// <inheritdoc />
     public override string? Problem => run is null
         ? "Pick the run to go back to: Roll back has no default."
-        : DeploymentActionRules.CannotRetry(run.RunId, RunRead)
+        : DeploymentActionRules.CannotRetry(run.RunId, RunRead, Target.Target.Stage)
             ?? DeploymentActionRules.RollbackCheck(Target).Reason
             ?? (Reached.FirstOrDefault(t => StateOf(t) is null) is { } missing
                 ? $"What {DeploymentPresenter.KeyText(missing.Key)} runs now is not known, and the rollback may reach it too."
@@ -91,10 +91,13 @@ public sealed class RollBackPlan(
                 return [];
             }
 
-            var sharing = Others.Where(t => Target.SharesStageWith.Contains(t.Key, StringComparer.OrdinalIgnoreCase) && MayDeploy(t));
-            return [.. sharing.Concat(IsWithoutStages ? [] : Later?.SelectMany(l => l.Targets) ?? Others.Where(MayDeploy)).DistinctBy(t => t.Key, StringComparer.OrdinalIgnoreCase)];
+            return [.. Sharing.Concat(IsWithoutStages ? [] : Later?.SelectMany(l => l.Targets) ?? Others.Where(MayDeploy)).DistinctBy(t => t.Key, StringComparer.OrdinalIgnoreCase)];
         }
     }
+
+    // Those the stage takes back for sure; before a run is chosen, every one that shares it.
+    private IReadOnlyList<DeployTarget> Sharing =>
+        [.. Others.Where(t => Target.SharesStageWith.Contains(t.Key, StringComparer.OrdinalIgnoreCase) && (run is null || MayDeploy(t)))];
 
     private IEnumerable<DeployTarget> Others =>
         Connection.Profile.Targets.Where(t => !string.Equals(t.Key, Target.Key, StringComparison.OrdinalIgnoreCase));
@@ -131,14 +134,14 @@ public sealed class RollBackPlan(
         }
     }
 
-    // Whether the profile says of each stage after the target's what it deploys.
-    private bool IsAllKnown => IsWithoutStages
+    /// <summary>Whether the profile says of each stage after the target's what it deploys.</summary>
+    public bool IsAllKnown => IsWithoutStages || run is null
         || Later is { } later && later.All(l => Connection.Profile.Targets.Any(t =>
             t.Pipelines.Contains(run!.PipelineId) && string.Equals(t.Stage, l.Stage.Identifier, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>The other targets it takes back, with what runs there now: for sure (they share the stage), or perhaps (a stage after it).</summary>
     public IReadOnlyList<(TargetDeployments Target, bool IsSure)> AlsoReached =>
-        [.. Reached.Select(StateOf).OfType<TargetDeployments>().Select(t => (t, Target.SharesStageWith.Contains(t.Key, StringComparer.OrdinalIgnoreCase)))];
+        [.. Reached.Select(StateOf).OfType<TargetDeployments>().Select(t => (Target: t, IsSure: Sharing.Any(s => string.Equals(s.Key, t.Key, StringComparison.OrdinalIgnoreCase))))];
 
     /// <summary>
     /// What to look at first, a line each: what is on its way to a target it reaches, which targets share the stage, which stages may run
@@ -149,10 +152,18 @@ public sealed class RollBackPlan(
         .. OnTheWay(
             [.. Compared.Select(t => new DeployEnvironment(DeploymentPresenter.KeyText(t.Key), t, Connection.Profile.IsProduction(t.Target.Environment)))],
             "the roll back runs as well"),
+        .. ForwardLines,
         .. Warning is { } shared ? [shared] : Array.Empty<string>(),
         .. run is null || IsWithoutStages || Later is [] ? Array.Empty<string>() : [LaterLine],
         NotUndoneLine,
     ];
+
+    // Where what comes back is the higher version, by what each target runs itself: that is not a way back. Only versions say so.
+    private IEnumerable<string> ForwardLines =>
+        run?.Version is not { } comes ? []
+        : from reached in AlsoReached.Prepend((Target, IsSure: true))
+          where reached.Target.Current?.Version is { } now && comes > now
+          select $"{DeploymentPresenter.KeyText(reached.Target.Key)} runs {reached.Target.Current!.Label}, and {run.Label} is newer: this {(reached.IsSure ? "takes" : "may take")} {reached.Target.Target.Environment} forward, not back.";
 
     private const string NotUndoneLine = "Database migrations and anything else the deploy did outside its artifacts are not undone.";
 
@@ -185,8 +196,8 @@ public sealed class RollBackPlan(
         $"{DeploymentPresenter.KeyText(other.Key)}{(Connection.Profile.IsProduction(other.Environment) ? ", production" : string.Empty)}";
 
     /// <inheritdoc />
-    public override string? Warning => Target.SharesStageWith.Count > 0
-        ? $"{string.Join(", ", Target.SharesStageWith.Select(DeploymentPresenter.KeyText))} share{(Target.SharesStageWith.Count == 1 ? "s" : string.Empty)} {(IsWithoutStages ? SentStage : $"the stage {SentStage}")}: they go back to what that run deployed too (the profile allows it: rollback: true)."
+    public override string? Warning => Sharing is { Count: > 0 } sharing
+        ? $"{string.Join(", ", sharing.Select(t => DeploymentPresenter.KeyText(t.Key)))} share{(sharing.Count == 1 ? "s" : string.Empty)} {(IsWithoutStages ? SentStage : $"the stage {SentStage}")}: they go back to what that run deployed too (the profile allows it: rollback: true)."
         : null;
 
     /// <inheritdoc />
@@ -196,6 +207,7 @@ public sealed class RollBackPlan(
         IsWithoutStages
             ? "Nothing is rebuilt: the jobs deploy that run's artifacts again."
             : "Nothing is rebuilt: the stage deploys that run's artifacts again.",
+        .. ForwardLines,
         NotUndoneLine,
         .. IsWithoutStages ? Array.Empty<string>() : [LaterLine],
         $"The stage's checks run again: an approval {Target.Target.Environment} asks for is asked for again.",
@@ -213,10 +225,67 @@ public sealed class RollBackPlan(
     public void Announce(DeployRunSnapshot held)
     {
         ArgumentNullException.ThrowIfNull(held);
-        var sharing = Target.SharesStageWith
-            .Select(key => Connection.Profile.Targets.FirstOrDefault(t => t.Key == key)?.Environment)
-            .OfType<string>();
-        StartedRuns.For(Connection).AddRetry(held, Target.Target.Stage, run!.LatestAttempt, [Target.Target.Environment, .. sharing]);
+        StartedRuns.For(Connection).AddRetry(held, Target.Target.Stage, AttemptBefore, [Target.Target.Environment, .. Sharing.Select(t => t.Environment)]);
+    }
+
+    /// <summary>The newest attempt of the stage before this one: a newer one is this one. The last look finds it the same, or nothing is sent.</summary>
+    public int AttemptBefore => StageAt is { } at ? RunRead!.Stages![at].Attempt : run!.LatestAttempt;
+
+    /// <summary>Where the stage is among those of the run, which never change their order; null when it is not known.</summary>
+    public int? StageAt => RunRead?.Stages is { } stages && stages.ToList().FindIndex(IsOwn) is >= 0 and var at ? at : null;
+
+    private bool IsOwn(DeployStageSnapshot stage) => string.Equals(stage.Identifier, Target.Target.Stage, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The run and its stages once more: finished still, with the same stages in the same order, each at the attempt and with the result that
+    /// was shown. A stage that somebody else started again since, or stages that were not known, end it.
+    /// </summary>
+    internal override async Task<LastLook> LookAtSourceAsync(IDeploymentReads reads, CancellationToken cancellationToken)
+    {
+        if (run is null)
+        {
+            return SomethingChanged.Because("no run was picked.");
+        }
+
+        var name = $"run {Number(run.RunId)}";
+        RunAgain now;
+        try
+        {
+            now = await reads.RunAsync(run.RunId, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return SomethingChanged.Because("it was cancelled first.");
+        }
+
+        return now switch
+        {
+            RunNotRead(var problem) => SomethingChanged.Because($"{name} could not be read again just before the send. {problem}"),
+            RunGone => SomethingChanged.Because($"Azure DevOps does not have {name} any more."),
+            RunAt(var read) => ChangeOf(name, read) is { } change ? SomethingChanged.Because($"{change} Look at it, then start Roll back again.") : new NothingChanged(),
+        };
+    }
+
+    private string? ChangeOf(string name, DeployRunSnapshot now)
+    {
+        if (!now.IsCompleted)
+        {
+            return $"{name} was run again meanwhile, and has not finished.";
+        }
+
+        if (RunRead?.Stages is not { } shown || StageAt is null)
+        {
+            return $"which stages {name} has was not known when this was opened.";
+        }
+
+        if (now.Stages is not { } stages || !stages.Select(s => s.Identifier).SequenceEqual(shown.Select(s => s.Identifier), StringComparer.OrdinalIgnoreCase))
+        {
+            return $"{name} does not have the stages any more that were shown.";
+        }
+
+        return shown.Zip(stages).FirstOrDefault(s => s.First.Attempt != s.Second.Attempt || s.First.State != s.Second.State) is { First: not null } other
+            ? $"{name} was run again meanwhile: {other.Second.Name} is not as it was shown."
+            : null;
     }
 
     /// <summary>What was started, for the message after it.</summary>

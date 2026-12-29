@@ -248,7 +248,8 @@ whether it arrived. A dry run starts nothing and is retried.
 Deploy, Redeploy, Roll back, a rerun and Approve (Reject starts nothing): just before the request, what each target runs is
 compared with what the dialog said. Deploy, Redeploy and Roll back compare the runs on their way there too (the ids of
 `Incoming`, those that only may go there included), and stop at a run whose stages could not be read since, which may have
-deployed something newer. Roll back compares the targets of the later stages, and those that share its stage, as well as its own.
+deployed something newer. Roll back compares the targets of the later stages, and those that share its stage, as well as its own,
+and reads its run again, always ([what has to be the same](#rules-of-single-ways)).
 `DeploymentLists.ReadLatelyAsync` gives the targets:
 
 | Where it deploys | Read at Confirm | Requests |
@@ -263,9 +264,11 @@ took the stage's name because nothing could be compared is not compared again. `
 
 ### Rules of single ways
 
-**A roll back** (`RollBackPlan`) of a run that was not read is refused: an unknown run is not a finished one. When the run was
-read but not its stages, or the target's stage is not among them, every target its pipeline may deploy counts as reached: the
-dialog says so, compares them all again, and takes the names of the production ones.
+**A roll back** (`RollBackPlan`) of a run that was not read is refused: an unknown run is not a finished one. So is one whose stages
+were not read, or do not have the target's: the dialog counts every target its pipeline may deploy as reached, and says why it cannot be sent.
+Right before the send the run and its stages are read again (`LoadDeployments.RunAgainAsync`, 2 requests, `RollBackPlan.LookAtSourceAsync`): finished still, the same
+stages in the same order, each at the same attempt with the same result. Anything else, or not read, sends nothing. One list says what else it reaches (`Reached`), for
+the warnings, the names, what is compared and what is shown as started.
 
 **A rerun** (`RerunFailedJobs.Deploys`: a run of one of the profile's deploy pipelines; one that validates a pull request
 only when a stage that runs again is a target's, which the stage decides and never the ref alone)

@@ -25,6 +25,7 @@ public sealed partial class DeploymentStartTests
         await page.OpenAsync();
         await Assert.That((page.Title, page.App, page.Where!.Name, page.What, page.WhyNot)).IsEqualTo(
             ("Roll back", "orders-api", "Prod", null, "Pick the run to go back to: Roll back has no default."));
+        await Assert.That(page.WhereMark).IsEqualTo("production");
         await page.CheckAsync();
         await Assert.That(Starts(phone).Asking).IsNull();
         await Assert.That(page.RowsOf(DeployPick.Run).Select(r => r.Key)).IsEquivalentTo(["9109", "9134", "9080"]);
@@ -44,7 +45,7 @@ public sealed partial class DeploymentStartTests
 
         var question = Starts(phone).Asking!;
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(new DeployAskScreen(question));
-        await Assert.That((question.Title, question.Verb, question.IsChecked, question.IsOfApps, question.PartsText)).IsEqualTo(("Roll back Prod to v2.7.0?", "Roll back", false, false, null));
+        await Assert.That((question.Title, question.Verb, question.IsChecked, question.IsOfApps, question.PartsText)).IsEqualTo(("Roll back Prod, and maybe Demo, to v2.7.0?", "Roll back", false, false, null));
         await Assert.That(question.Puts.Select(p => $"{p.What} on {p.Environment.Name} for {p.Before} {p.IsSure}")).IsEquivalentTo(["v2.7.0 on Prod for v2.7.1 True", "v2.7.0 on Demo for v2.7.0 False"]);
         await Assert.That(question.Facts.Select(f => f.Label)).IsEquivalentTo(["Runs again", "Parameters"]);
         await Assert.That(question.Warnings).IsEquivalentTo(page.Warnings);
@@ -70,7 +71,6 @@ public sealed partial class DeploymentStartTests
     [Test]
     [Arguments("a later stage", WebOnTest, "Prod", "Prod is production.")]
     [Arguments("none is marked", OnDemo, "Demo", "The team profile does not say whether Demo is production")]
-    [Arguments("the stages cannot be read", OnDemo, "Prod", "Prod is production.")]
     [Arguments("a stage the profile does not name", OnDemo, "Demo", "It is not known what the stages after it deploy, so the app treats this as production.")]
     [Arguments("known not to be", OnDemo, "", null)]
     public async Task What_a_roll_back_may_reach_of_production_is_typed(string how, string target, string names, string? says)
@@ -88,17 +88,21 @@ public sealed partial class DeploymentStartTests
         phone.App.Navigation.Push(new DeployScreen(DeployKind.RollBack, target));
         var page = Page(phone, DeployKind.RollBack, target);
         await page.OpenAsync();
-        if (how == "the stages cannot be read")
-        {
-            // It changed since they were, so they are asked for again.
-            wire.Rewrite = (path, text) => Touched(text, path, 9080, phone.Invented.Time.GetUtcNow());
-            wire.OnRead = ("/builds/9080/timeline", () => Task.FromResult(Wire.Answered(500)));
-            await page.RefreshAsync();
-        }
-
         page.Choose(DeployPick.Run, target == OnDemo ? "9080" : "9118");
+        await Assert.That(page.Facts.Single(f => f.Label == "Also takes back").Text).StartsWith(how switch
+        {
+            "a later stage" => "perhaps web on Prod (production) in place of main @ 9a3b7d8 and perhaps web on Demo in place of ",
+            "a stage the profile does not name" => "Not known: it is not known what every stage after it deploys",
+            _ => "nothing else",
+        });
         await page.CheckAsync();
         var question = Starts(phone).Asking!;
+        await Assert.That(question.PromptTitle).StartsWith(how switch
+        {
+            "a later stage" => "Roll back Test, and maybe Prod and Demo, to ",
+            "a stage the profile does not name" => "Roll back Demo, and maybe more, to ",
+            _ => "Roll back Demo to ",
+        });
         await Assert.That(string.Join(',', question.Names.Select(n => n.Name))).IsEqualTo(names);
         await Assert.That(question.Production?.StartsWith(says ?? "?", StringComparison.Ordinal)).IsEqualTo(says is null ? null : true);
         if (names.Length > 0)
@@ -113,16 +117,65 @@ public sealed partial class DeploymentStartTests
     [Arguments("another version runs there", "orders-api · Prod runs v2.6.8")]
     [Arguments("one is not on its way any more", "any more")]
     [Arguments("the runs cannot be read", "could not be compared again")]
+    [Arguments("its stage ran again", "run 9109 was run again meanwhile: Deploy to Prod is not as it was shown.")]
+    [Arguments("a later stage ran again", "run 9109 was run again meanwhile: Deploy to Demo is not as it was shown.")]
+    [Arguments("it runs again", "run 9109 was run again meanwhile, and has not finished.")]
+    [Arguments("it is gone", "Azure DevOps does not have run 9109 any more.")]
+    [Arguments("it cannot be read", "run 9109 could not be read again just before the send.")]
+    [Arguments("its stages cannot be read", "run 9109 could not be read again just before the send.")]
     public async Task What_changed_before_a_roll_back_sends_nothing(string what, string says)
     {
         var wire = new Wire();
         using var phone = await OpenAsync(wire);
         _ = await BackAsync(phone);
-        Change(wire, what);
+        switch (what)
+        {
+            case "its stage ran again" or "a later stage ran again":
+                wire.Rewrite = (path, text) => Stages(path, text, 9109, stages =>
+                {
+                    stages.Single(s => (string?)s["identifier"] == (what == "its stage ran again" ? "deploy_prod" : "deploy_demo"))["attempt"] = 2;
+                    return null;
+                });
+                break;
+            case "it runs again":
+                wire.Rewrite = static (path, text) => path.Contains("buildIds=9109", StringComparison.Ordinal) ? text.Replace("\"completed\"", "\"inProgress\"", StringComparison.Ordinal) : text;
+                break;
+            case "it is gone":
+                wire.Rewrite = static (path, text) => path.Contains("buildIds=9109", StringComparison.Ordinal) ? WithoutRun(path, text, 9109) : text;
+                break;
+            case "it cannot be read":
+                wire.OnRead = ("buildIds=9109", () => Task.FromResult(Wire.Answered(500)));
+                break;
+            case "its stages cannot be read":
+                wire.OnRead = ("/builds/9109/timeline", () => Task.FromResult(Wire.Answered(500)));
+                break;
+            default:
+                Change(wire, what);
+                break;
+        }
+
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).IsEmpty();
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(new DeployScreen(DeployKind.RollBack, OnProd));
         await Assert.That(Page(phone, DeployKind.RollBack, OnProd).Problem!).StartsWith("Nothing was ").And.Contains(says);
+    }
+
+    /// <summary>Left while that run is read once more: it does not go, and there is no check to do again.</summary>
+    [Test]
+    public async Task A_roll_back_left_at_the_last_look_is_not_sent()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var question = await BackAsync(phone);
+        wire.OnRead = ("/builds/9109/timeline", async () =>
+        {
+            Interrupt(phone, question, "left");
+            return Json(await File.ReadAllTextAsync(Path.Combine(InventedPhone.Fixtures("default"), "deployments", "timeline-9109.json")));
+        }
+        );
+        await ConfirmAsync(phone);
+        await Assert.That((wire.Written.Count, Page(phone, DeployKind.RollBack, OnProd).Problem)).IsEqualTo((0, RollBackPermission.GoneWords));
+        await Assert.That(RollBackPermission.GoneWords).DoesNotContain("Check it");
     }
 
     [Test]
@@ -174,7 +227,30 @@ public sealed partial class DeploymentStartTests
         var page = Page(phone, DeployKind.RollBack, WebOnTest);
         await page.OpenAsync();
         page.Choose(DeployPick.Run, "9130");
-        await Assert.That(page.WhyNot).IsEqualTo("Run 9130 has not finished; a stage of it can be retried once it has.");
+        const string Why = "Run 9130 has not finished; a stage of it can be retried once it has.";
+        await Assert.That(page.WhyNot).IsEqualTo(Why);
+        var rows = page.RowsOf(DeployPick.Run);
+        await Assert.That((rows.Single(r => r.Key == "9130").WhyNot, rows.Single(r => r.Key == "9105").WhyNot)).IsEqualTo((Why, null));
+        await page.CheckAsync();
+        await Assert.That(Starts(phone).Asking).IsNull();
+    }
+
+    /// <summary>What it would run again is not known, and it could not be compared again: it is said before anything is typed.</summary>
+    [Test]
+    public async Task A_run_whose_stages_are_not_known_is_not_gone_back_to()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        phone.App.Navigation.Push(new DeployScreen(DeployKind.RollBack, OnDemo));
+        var page = Page(phone, DeployKind.RollBack, OnDemo);
+        await page.OpenAsync();
+
+        // It changed since they were read, so they are asked for again.
+        wire.Rewrite = (path, text) => Touched(text, path, 9080, phone.Invented.Time.GetUtcNow());
+        wire.OnRead = ("/builds/9080/timeline", () => Task.FromResult(Wire.Answered(500)));
+        await page.RefreshAsync();
+        page.Choose(DeployPick.Run, "9080");
+        await Assert.That(page.WhyNot!).Contains("The stages of run 9080 could not be read, so what it would run again is not known.");
         await page.CheckAsync();
         await Assert.That(Starts(phone).Asking).IsNull();
     }
@@ -189,9 +265,11 @@ public sealed partial class DeploymentStartTests
     [Arguments("a new run", false, false)]
     [Arguments("a new run", true, false)]
     [Arguments("another stage", false, false)]
-    [Arguments("an earlier attempt", true, false)]
+    [Arguments("another stage", true, false)]
     [Arguments("it", false, true)]
     [Arguments("it", true, true)]
+    [Arguments("it waits", false, true)]
+    [Arguments("it waits", true, true)]
     public async Task A_roll_back_without_an_answer_is_over_with_a_newer_attempt(string which, bool isAfterRestart, bool ends)
     {
         var me = Guid.Parse("5a3c1e00-0000-4000-8000-000000000001");
@@ -212,7 +290,7 @@ public sealed partial class DeploymentStartTests
         var saved = phone.App.Session!.Saved;
         var (item, state) = phone.App.Unsure.DeploymentsOf(saved.Organisation, saved.UserId, saved.ProjectId).Single();
         await Assert.That(item).IsEqualTo(new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 51, IsDeployment: true));
-        await Assert.That(state.State).Matches(@"\A[0-9T:.+Z-]+ 9109\z");
+        await Assert.That(state.State).Matches(@"\A[0-9T:.+Z-]+ 9109 2 1\z");
 
         var app = phone.App;
         if (isAfterRestart)
@@ -233,7 +311,7 @@ public sealed partial class DeploymentStartTests
             _ => (path, text) => Touched(Stages(path, text, 9109, stages =>
             {
                 var stage = stages.Single(s => (string?)s["identifier"] == (which == "another stage" ? "deploy_demo" : "deploy_prod"));
-                (stage["attempt"], stage["startTime"], stage["finishTime"]) = (2, now.AddMinutes(which == "an earlier attempt" ? -30 : 0).ToString("O"), now.AddMinutes(1).ToString("O"));
+                (stage["attempt"], stage["startTime"], stage["finishTime"]) = which == "it waits" ? (2, null, null) : (2, now.ToString("O"), now.AddMinutes(1).ToString("O"));
                 return null;
             }), path, 9109, now),
         };
@@ -252,6 +330,112 @@ public sealed partial class DeploymentStartTests
             await Assert.That(starts.MayTurnUp(51)!).Contains(isAfterRestart ? "whether a roll back to run 9109 was started at " : "whether the roll back of orders-api on Prod to v2.7.0 was started at ")
                 .And.Contains("look at run 9109 before");
         }
+    }
+
+    /// <summary>
+    /// Two without an answer through one pipeline: each stays said until it is seen itself, or its own time is over, also after a restart. The
+    /// first screen says it before a run is chosen.
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Each_without_an_answer_is_kept_until_it_is_seen(bool isAfterRestart)
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        var time = new Later();
+        using var phone = await OpenAsync(wire, environment: built => built with { Time = time });
+        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        await ConfirmAsync(phone);
+        await Deployments(phone).RefreshAsync();
+        time.By = TimeSpan.FromMinutes(5);
+        _ = await BackAsync(phone);
+        await ConfirmAsync(phone);
+        await Assert.That(wire.Written.Count).IsEqualTo(2);
+        await Assert.That(Starts(phone).WhyNot(51)!).Contains("the roll back of orders-api on Prod to v2.7.0").And.DoesNotContain("orders-api v2.8.0");
+        await Assert.That(phone.App.Unsure.Flush()).IsTrue();
+        var app = phone.App;
+        if (isAfterRestart)
+        {
+            app = phone.Again();
+            await app.StartAsync();
+            await Assert.That(app.TakeWords()!).Contains("(pipeline 51, ").And.Contains("a roll back to run 9109, ");
+        }
+
+        var (starts, deployments) = (app.Session!.Starts, app.Session.Team!.Deployments!);
+        await deployments.RefreshAsync();
+        await Assert.That(starts.MayTurnUp(51)!.Split('\n').Length).IsEqualTo(2);
+        app.Navigation.Push(new DeployScreen(DeployKind.RollBack, OnProd));
+        var fresh = app.Session.Team.Deploy(new DeployScreen(DeployKind.RollBack, OnProd))!;
+        await fresh.OpenAsync();
+        if (isAfterRestart)
+        {
+            await Assert.That(fresh.What).IsNull();
+        }
+
+        await Assert.That(fresh.MayTurnUp).IsEqualTo(starts.MayTurnUp(51));
+
+        // The roll back is seen, and the deployment is not.
+        var now = time.GetUtcNow();
+        wire.Rewrite = (path, text) => Touched(Stages(path, text, 9109, stages =>
+        {
+            stages.Single(s => (string?)s["identifier"] == "deploy_prod")["attempt"] = 2;
+            return null;
+        }), path, 9109, now);
+        await deployments.RefreshAsync();
+        await Assert.That(starts.MayTurnUp(51)!).Contains(isAfterRestart ? "a run of pipeline 51" : "orders-api v2.8.0").And.DoesNotContain("roll back");
+        time.By = TimeSpan.FromMinutes(16);
+        await Assert.That(starts.MayTurnUp(51)).IsNull();
+    }
+
+    /// <summary>The same stage twice without an answer: one new attempt is one of them, and the next is the other.</summary>
+    [Test]
+    public async Task One_attempt_is_not_two_roll_backs()
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        var time = new Later();
+        using var phone = await OpenAsync(wire, environment: built => built with { Time = time });
+        for (var i = 0; i < 2; i++)
+        {
+            _ = await BackAsync(phone);
+            await ConfirmAsync(phone);
+            await Deployments(phone).RefreshAsync();
+            time.By += TimeSpan.FromMinutes(2);
+        }
+
+        await Assert.That((wire.Written.Count, Starts(phone).MayTurnUp(51)!.Split('\n').Length)).IsEqualTo((2, 2));
+        foreach (var (attempt, left) in new[] { (2, 1), (2, 1), (3, 0) })
+        {
+            var now = time.GetUtcNow();
+            wire.Rewrite = (path, text) => Touched(Stages(path, text, 9109, stages =>
+            {
+                stages.Single(s => (string?)s["identifier"] == "deploy_prod")["attempt"] = attempt;
+                return null;
+            }), path, 9109, now);
+            await Deployments(phone).RefreshAsync();
+            await Assert.That(Starts(phone).MayTurnUp(51)?.Split('\n').Length ?? 0).IsEqualTo(left);
+            time.By += TimeSpan.FromMinutes(1);
+        }
+    }
+
+    /// <summary>Nobody heard of it, and everything is removed: what is said names the run, as there is no new one to find.</summary>
+    [Test]
+    public async Task Disconnecting_during_a_roll_back_names_its_run()
+    {
+        var until = new TaskCompletionSource();
+        var wire = new Wire { Until = until.Task, Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire);
+        _ = await BackAsync(phone);
+        var sending = ConfirmAsync(phone);
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        phone.App.Disconnect();
+        await Assert.That(phone.App.Settings.LeftUnheardRollBack).IsEqualTo(9109);
+        until.SetResult();
+        await sending;
+        const string Said = "The app did not hear whether your last roll back was started. Look at run 9109 in the browser.";
+        await Assert.That(phone.App.Connecting!.Reason).IsEqualTo(Said);
+
+        // Said again by the next start, until the phone is connected again.
+        await Assert.That((phone.App.Settings.LeftUnheard, phone.App.Settings.LeftUnheardIsRun, phone.App.Settings.LeftUnheardRollBack)).IsEqualTo((true, true, 9109));
     }
 
     /// <summary>A permission is for that run and that stage, once.</summary>
@@ -327,7 +511,7 @@ public sealed partial class DeploymentStartTests
         await Assert.That((wire.Read.Count, wire.Checked.Count)).IsEqualTo((0, 0));
         Starts(phone).Asking!.Names[0].Typed = "Prod";
         await ConfirmAsync(phone);
-        await Assert.That((opened, wire.Read.Count, wire.Written.Count)).IsEqualTo((32, 14, 1));
+        await Assert.That((opened, wire.Read.Count, wire.Written.Count)).IsEqualTo((32, 16, 1));
     }
 
     private static string Again(int run, string stage) => $"PATCH /fabrikam-sample/Sample%20Project/_apis/build/builds/{run}/stages/{stage}?api-version=7.1";

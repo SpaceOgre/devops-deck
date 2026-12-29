@@ -82,6 +82,9 @@ internal sealed class DeployView : ScreenView
     // The reason that was shown last: a new one is brought into sight.
     private string? _told;
 
+    // The button and its words are the last of what scrolls: large text and a long reason leave the rest no room.
+    private bool _isLow;
+
     internal DeployView(Shell shell, PhoneSession session, DeployScreen screen)
     {
         (_shell, _screen, _page) = (shell, screen, session.Team?.Deploy(screen));
@@ -89,6 +92,7 @@ internal sealed class DeployView : ScreenView
         (var whole, _body) = Scrolled(() => _page?.RefreshAsync() ?? Task.CompletedTask);
         Children.Add(whole.At(row: 1));
         Children.Add(_footer.At(row: 2));
+        SizeChanged += (_, _) => Dispatcher.UIThread.Post(Fit, DispatcherPriority.Background);
         _page?.Changed += Draw;
     }
 
@@ -124,7 +128,16 @@ internal sealed class DeployView : ScreenView
         if (isBack && page.Where is { } fixedWhere)
         {
             // The row that was tapped says it, and there is nothing else to choose than the run.
-            parts.Add(Part("where", [page.App, fixedWhere], () => Ui.RowOf(Ui.Pair("Where", Ui.Wrapped(Ui.Text(page.App!, bold: true), Cards.Environment(fixedWhere)), Sizes.DeployFactName), $"Where: {page.App}, {fixedWhere.Name}", null)));
+            parts.Add(Part("where", [page.App, fixedWhere, page.WhereMark], () =>
+            {
+                List<Control> words = [Ui.Text(page.App!, bold: true), Cards.Environment(fixedWhere)];
+                if (page.WhereMark is { } mark)
+                {
+                    words.Add(Ui.Small(mark, "Text.Primary"));
+                }
+
+                return Ui.RowOf(Ui.Pair("Where", Ui.Wrapped([.. words]), Sizes.DeployFactName), $"Where: {page.App}, {fixedWhere.Name}{(page.WhereMark is { } spoken ? $", {spoken}" : null)}", null);
+            }));
         }
         else if (!isBack)
         {
@@ -174,7 +187,18 @@ internal sealed class DeployView : ScreenView
             }));
         }
 
+        if (_isLow)
+        {
+            Children.Remove(_footer);
+            parts.Add(_footer);
+        }
+
         Fill(_body, parts);
+        if (!_isLow && !Children.Contains(_footer))
+        {
+            Children.Add(_footer);
+        }
+
         if (page.Problem is not null && page.Problem != _told)
         {
             _body.FindAncestorOfType<ScrollViewer>()?.Offset = default;
@@ -184,9 +208,20 @@ internal sealed class DeployView : ScreenView
         _footer.Child = Part("foot", [page.WhyNot, page.IsChecking, isBack], () =>
         {
             var foot = Ui.Column(Sizes.Gap, Ui.Primary(page.IsChecking ? "Checking" : isBack ? "Go on" : "Check it", () => _ = page.CheckAsync(), page.WhyNot is null && !page.IsChecking));
-            foot.Children.Insert(0, Ui.Small(page.IsChecking ? "Azure DevOps checks whether the run can start" : page.WhyNot ?? (isBack ? "Azure DevOps cannot check a roll back first: there is no dry run for it. The next screen asks you, and nothing is started before that." : "Azure DevOps checks the run first. That starts nothing."), "Text.Secondary"));
+            foot.Children.Insert(0, Ui.Small(page.IsChecking ? "Azure DevOps checks whether the run can start" : page.WhyNot ?? (isBack ? "There is no dry run for a roll back. The next screen asks you before anything is started." : "Azure DevOps checks the run first. That starts nothing."), "Text.Secondary"));
             return DeployTop.Foot(foot);
         });
+        Dispatcher.UIThread.Post(Fit, DispatcherPriority.Background);
+    }
+
+    private void Fit()
+    {
+        var isLow = Bounds.Height > 0 && Bounds.Height - _header.DesiredSize.Height - _footer.DesiredSize.Height < Sizes.FieldRoom;
+        if (isLow != _isLow)
+        {
+            _isLow = isLow;
+            Draw();
+        }
     }
 
     internal static string RunPick(DeployKind kind) => kind == DeployKind.RollBack ? "Run to go back to" : "Run to deploy again";
@@ -240,7 +275,7 @@ internal sealed class DeployPickView : SheetView
     private void Draw()
     {
         var rows = _page?.RowsOf(_sheet.Pick) ?? [];
-        List<Control> parts = [.. rows.Select(r => Part($"row {r.Key}", [r], () => Choice(r.Title, r.Note, r.IsChosen, () =>
+        List<Control> parts = [.. rows.Select(r => Part($"row {r.Key}", [r], () => Choice(r.Title, r.WhyNot is { } why ? $"{r.Note}. {why}" : r.Note, r.IsChosen, r.WhyNot is not null ? null : () =>
         {
             Close();
             _page!.Choose(_sheet.Pick, r.Key);

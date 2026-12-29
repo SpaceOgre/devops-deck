@@ -38,15 +38,15 @@ internal static class DeployWords
     internal const string NoVersions = "The team profile does not say how versions are tagged, so there is none to choose. Use the desktop app.";
 
     /// <summary>The menu of a target.</summary>
-    internal static IReadOnlyList<DeployOption> Of(TargetDeployments target, ConnectionProfile profile) =>
+    internal static IReadOnlyList<DeployOption> Of(TargetDeployments target, ConnectionProfile profile, Func<int, DeployRunSnapshot?> runs) =>
     [
-        new(DeployKind.Deploy, "Deploy…", Check(DeployKind.Deploy, target, profile).Reason),
-        new(DeployKind.Redeploy, "Redeploy…", Check(DeployKind.Redeploy, target, profile).Reason),
-        new(DeployKind.RollBack, "Roll back…", Check(DeployKind.RollBack, target, profile).Reason),
+        new(DeployKind.Deploy, "Deploy…", Check(DeployKind.Deploy, target, profile, runs).Reason),
+        new(DeployKind.Redeploy, "Redeploy…", Check(DeployKind.Redeploy, target, profile, runs).Reason),
+        new(DeployKind.RollBack, "Roll back…", Check(DeployKind.RollBack, target, profile, runs).Reason),
     ];
 
     /// <summary>Whether it can be done from the phone: never more than on the desktop.</summary>
-    internal static ActionAvailability Check(DeployKind kind, TargetDeployments target, ConnectionProfile profile) => kind switch
+    internal static ActionAvailability Check(DeployKind kind, TargetDeployments target, ConnectionProfile profile, Func<int, DeployRunSnapshot?> runs) => kind switch
     {
         DeployKind.Deploy => DeploymentActionRules.DeployCheck(target, profile) is { CanRun: false } no ? no
             : profile.Deployments?.AppDeployOf(target.Target) is not null ? ActionAvailability.Unavailable(OwnPipeline)
@@ -54,7 +54,7 @@ internal static class DeployWords
             : !profile.HasVersioning ? ActionAvailability.Unavailable(NoVersions)
             : ActionAvailability.Available,
         DeployKind.Redeploy => DeploymentActionRules.RedeployCheck(target, profile),
-        DeployKind.RollBack => DeploymentActionRules.RollbackCheck(target),
+        DeployKind.RollBack => DeploymentActionRules.RollbackCheck(target, runs),
     };
 
     /// <summary>The modes that deploy a version to the target's environment. One that also takes a branch is offered with versions only.</summary>
@@ -70,8 +70,12 @@ internal static class DeployWords
     internal static IReadOnlyList<DeployGoes> Goes(QueuedRunPlan plan) =>
     [
         .. plan.Environments.Select(e => new DeployGoes(
-            EnvironmentName.Of(plan.Connection.Profile, e.Environment), e.IsProduction ? "production" : plan.MayBeProduction(e.Environment) ? "counts as production" : null)),
+            EnvironmentName.Of(plan.Connection.Profile, e.Environment), MarkOf(plan, e.Environment))),
     ];
+
+    /// <summary>That an environment is production, or counts as it; else null.</summary>
+    internal static string? MarkOf(DeploymentPlan plan, string environment) =>
+        plan.Connection.Profile.IsProduction(environment) ? "production" : plan.MayBeProduction(environment) ? "counts as production" : null;
 
     /// <summary>What the run deploys beyond the environment it was started on; null for nothing.</summary>
     internal static string? Also(QueuedRunPlan plan, IReadOnlyList<TargetDeployments> others)
@@ -85,10 +89,23 @@ internal static class DeployWords
         return also.Count == 0 ? null : WordText.Join(also);
     }
 
-    /// <summary>What a roll back takes back beyond its target; null for nothing.</summary>
-    internal static string? Also(RollBackPlan plan) => plan.AlsoReached is { Count: > 0 } also
-        ? WordText.Join([.. also.Select(o => $"{(o.IsSure ? string.Empty : "perhaps ")}{o.Target.Target.App} on {o.Target.Target.Environment} in place of {Runs(o.Target)}")])
-        : null;
+    /// <summary>What a roll back takes back beyond its target, production marked, and that it is not known where it is not.</summary>
+    internal static string Also(RollBackPlan plan)
+    {
+        const string NotKnown = "it is not known what every stage after it deploys";
+        List<string> also =
+        [
+            .. plan.AlsoReached.Select(o =>
+                $"{(o.IsSure ? string.Empty : "perhaps ")}{o.Target.Target.App} on {o.Target.Target.Environment}{(MarkOf(plan, o.Target.Target.Environment) is { } mark ? $" ({mark})" : null)} in place of {Runs(o.Target)}"),
+        ];
+        return (also.Count > 0, plan.IsAllKnown) switch
+        {
+            (false, true) => "nothing else",
+            (false, false) => $"Not known: {NotKnown}",
+            (true, true) => WordText.Join(also),
+            (true, false) => $"{WordText.Join(also)}, and perhaps more: {NotKnown}",
+        };
+    }
 
     /// <summary>What to look at first, a line each: of every target the run reaches, whichever app it belongs to.</summary>
     internal static IReadOnlyList<string> Warnings(QueuedRunPlan plan, IReadOnlyList<TargetDeployments> others) =>

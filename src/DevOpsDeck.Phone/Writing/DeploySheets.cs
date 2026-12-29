@@ -70,7 +70,7 @@ internal sealed class DeploySheets
             _app.WaitedFor(outcome switch
             {
                 SendOutcome.Sent => "Your last deployment was started.",
-                SendOutcome.MayHaveBeenSent => PhoneApp.RunNotHeard,
+                SendOutcome.MayHaveBeenSent => question.Again is { Run: var run } ? PhoneApp.RollBackNotHeard(run) : PhoneApp.RunNotHeard,
                 SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused => "Your last deployment was not started.",
             });
             return;

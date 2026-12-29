@@ -18,11 +18,11 @@ public sealed record DeployPut(string What, EnvironmentName Environment, string 
 /// <summary>What the phone starts: a run, or a stage of an earlier run once more.</summary>
 internal union Startable(QueuedRunPlan, RollBackPlan);
 
-/// <summary>Which stage of which run is started again.</summary>
+/// <summary>Which stage of which run is started again, in numbers: the phone stores no name.</summary>
 /// <param name="Run">The run.</param>
-/// <param name="Stage">The stage; null after a restart, as the phone stores no name.</param>
+/// <param name="At">Which of the run's stages, by its place among them: that never changes.</param>
 /// <param name="Before">Its latest attempt before.</param>
-internal sealed record StageAgain(int Run, string? Stage = null, int Before = 0);
+internal sealed record StageAgain(int Run, int At, int Before);
 
 /// <summary>An environment's name that has to be typed.</summary>
 /// <param name="Name">The name, as it is typed.</param>
@@ -86,7 +86,7 @@ public sealed class DeployQuestion
     {
         var run = plan.Run!;
         (Plan, Sends, Pipeline, What) = (plan, plan, run.PipelineId, run.Label);
-        Again = new StageAgain(run.RunId, plan.Target.Target.Stage, run.LatestAttempt);
+        Again = new StageAgain(run.RunId, plan.StageAt!.Value, plan.AttemptBefore);
 
         // The plan compares what it reaches by itself.
         Others = [];
@@ -153,7 +153,11 @@ public sealed class DeployQuestion
     public string Verb => Plan.ActionName;
 
     /// <summary>What Android's own question names.</summary>
-    public string PromptTitle => Again is null ? $"{Verb} {What} to {Where}" : $"{Verb} {Where} to {What}";
+    public string PromptTitle => Sends switch
+    {
+        QueuedRunPlan => $"{Verb} {What} to {Where}",
+        RollBackPlan back => $"{Verb} {TakenBack(back)} to {What}",
+    };
 
     public string PromptText => App;
 
@@ -200,6 +204,19 @@ public sealed class DeployQuestion
         }
 
         return facts;
+    }
+
+    // Every environment that is taken back, then those that may be: "Prod", "Test and Prod, and maybe Demo,".
+    private static string TakenBack(RollBackPlan plan)
+    {
+        var also = plan.AlsoReached;
+        IReadOnlyList<string> sure = [.. also.Where(a => a.IsSure).Select(a => a.Target.Target.Environment).Prepend(plan.Target.Target.Environment).Distinct(StringComparer.OrdinalIgnoreCase)];
+        IReadOnlyList<string> maybe =
+        [
+            .. also.Where(a => !a.IsSure).Select(a => a.Target.Target.Environment).Except(sure, StringComparer.OrdinalIgnoreCase),
+            .. plan.IsAllKnown ? Array.Empty<string>() : ["more"],
+        ];
+        return maybe.Count == 0 ? WordText.Join(sure) : $"{WordText.Join(sure)}, and maybe {WordText.Join(maybe)},";
     }
 
     private string Where => Sends switch

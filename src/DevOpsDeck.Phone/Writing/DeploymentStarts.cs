@@ -39,8 +39,8 @@ public sealed class DeploymentStarts
     private readonly TimeProvider _time;
     private readonly Action _outdate;
 
-    // The pipelines through which one may have been started, and what to say after the last try.
-    private readonly Dictionary<int, Unheard> _mayBe = [];
+    // The pipelines through which some may have been started, the oldest first, and what to say after the last try.
+    private readonly Dictionary<int, IReadOnlyList<Unheard>> _mayBe = [];
     private readonly Dictionary<int, string> _problems = [];
 
     // The runs there were in the last whole read, and those started here: none of them is the one without an answer.
@@ -120,21 +120,25 @@ public sealed class DeploymentStarts
     public bool IsOut(DeployQuestion question) => IsSending(question) && IsAnyOut;
 
     /// <summary>Whether a pipeline may have started a run that the app did not hear of, and the deployments were not read since.</summary>
-    internal bool IsUnsure(int pipeline) => _mayBe.TryGetValue(pipeline, out var last) && !last.IsRead;
+    internal bool IsUnsure(int pipeline) => Of(pipeline).Any(u => !u.IsRead);
 
     /// <summary>
-    /// What to know of a run without an answer once the deployments were read after it, until such a run is seen there or enough time has
+    /// What to know of each run without an answer once the deployments were read after it, until it is seen there or enough time has
     /// gone; else null. Nothing that is chosen, and no screen that is left, takes it away.
     /// </summary>
-    internal string? MayTurnUp(int pipeline) => _mayBe.TryGetValue(pipeline, out var last) && last.IsRead && !IsOld(last)
-        ? $"It is not known whether {last.Subject ?? (last.Again is { Run: var of } ? $"a roll back to run {DeploymentPlan.Number(of)}" : $"a run of pipeline {DeploymentPlan.Number(pipeline)}")} was started at {Trouble.Clock(last.At, _time)}. The deployments were read again and do not show it. It may still turn up: look at {WhereToLook(last.Again)} before you start it again."
-        : null;
+    internal string? MayTurnUp(int pipeline) =>
+        Of(pipeline).Where(u => u.IsRead && !IsOld(u)).Select(u => MayTurnUp(u, pipeline)).ToList() is { Count: > 0 } lines ? string.Join('\n', lines) : null;
+
+    private string MayTurnUp(Unheard last, int pipeline) =>
+        $"It is not known whether {last.Subject ?? (last.Again is { Run: var of } ? $"a roll back to run {DeploymentPlan.Number(of)}" : $"a run of pipeline {DeploymentPlan.Number(pipeline)}")} was started at {Trouble.Clock(last.At, _time)}. The deployments were read again and do not show it. It may still turn up: look at {WhereToLook(last.Again)} before you start it again.";
+
+    private IReadOnlyList<Unheard> Of(int pipeline) => _mayBe.GetValueOrDefault(pipeline) ?? [];
 
     /// <summary>Why nothing goes through this pipeline now; null when it can.</summary>
     internal string? WhyNot(int pipeline) =>
         !IsOn ? $"{WriteScopes.StartDeployments} is off in Settings."
         : !HasScreenLock() ? NoScreenLock
-        : IsUnsure(pipeline) ? $"{NotKnown(_mayBe[pipeline], pipeline)} Nothing more can be started through this pipeline until the deployments were read again: pull down there."
+        : IsUnsure(pipeline) ? $"{string.Join(' ', Of(pipeline).Where(u => !u.IsRead).Select(u => NotKnown(u, pipeline)))} Nothing more can be started through this pipeline until the deployments were read again: pull down there."
         : _confirmed is { } confirmed ? IsAnyOut ? $"{confirmed.Named} is being started. Closing the screen did not stop it." : "Another deployment is on its way."
         : IsChecking ? "The check before this one is not answered yet."
         : null;
@@ -297,7 +301,7 @@ public sealed class DeploymentStarts
         return asked.Sends switch
         {
             QueuedRunPlan run => ToStart(new RunPermission(asked.Pipeline, asked.Body!, _time), run),
-            RollBackPlan back => ToRollBack(new RollBackPermission(asked.Again!.Run, asked.Again.Stage!, _time), back),
+            RollBackPlan back => ToRollBack(new RollBackPermission(asked.Again!.Run, back.Target.Target.Stage, _time), back),
         };
 
         (Permission, Func<Task<RunAnswered>>) ToStart(RunPermission permission, QueuedRunPlan plan) => (permission, () => _send.StartRunAsync(permission, plan));
@@ -339,25 +343,18 @@ public sealed class DeploymentStarts
 
     /// <summary>
     /// The deployments were read whole, begun at <paramref name="moment"/>. A run without an answer from before that holds nothing up any more.
-    /// It is over with when it is among them, or has had the time to be.
+    /// It is over with when it is among them, or has had the time to be. What is seen is one of them and not two.
     /// </summary>
     /// <param name="moment">The <see cref="Moment"/> when the read began.</param>
     /// <param name="runs">The runs that were read.</param>
     internal void Seen(int moment, IReadOnlyList<DeployRunSnapshot> runs)
     {
         ArgumentNullException.ThrowIfNull(runs);
-        var before = _mayBe.Where(m => moment >= m.Value.Since).ToList();
-        foreach (var (pipeline, last) in before)
+        var before = _mayBe.Where(m => m.Value.All(u => moment >= u.Since)).ToList();
+        foreach (var (pipeline, all) in before)
         {
-            if (IsOld(last) || runs.Any(r => IsIt(r, pipeline, last)))
-            {
-                _mayBe.Remove(pipeline);
-                _unsure.Note(_keyOf(pipeline), null);
-            }
-            else
-            {
-                _mayBe[pipeline] = last with { IsRead = true };
-            }
+            Keep(pipeline, Left(pipeline, all, runs));
+            Store(pipeline);
         }
 
         if (_mayBe.Count == 0)
@@ -373,35 +370,99 @@ public sealed class DeploymentStarts
         }
     }
 
+    // Those that are still not known. The newest takes the run or the attempt first: one from before it cannot be it.
+    private List<Unheard> Left(int pipeline, IReadOnlyList<Unheard> all, IReadOnlyList<DeployRunSnapshot> runs)
+    {
+        List<Unheard> left = [];
+        Dictionary<(int Run, int At), int> taken = [];
+        foreach (var one in all.Reverse().Where(u => !IsOld(u)))
+        {
+            if (one.Again is { } again)
+            {
+                var stage = (again.Run, again.At);
+                var from = again.Before + taken.GetValueOrDefault(stage);
+                if (runs.FirstOrDefault(r => r.Id == again.Run)?.Stages is { } stages && again.At < stages.Count && stages[again.At].Attempt > from)
+                {
+                    taken[stage] = taken.GetValueOrDefault(stage) + 1;
+                }
+                else
+                {
+                    left.Insert(0, one with { IsRead = true, Again = again with { Before = from } });
+                }
+            }
+            else if (runs.Where(r => IsIt(r, pipeline, one)).OrderBy(r => r.QueuedAt).FirstOrDefault() is { } run)
+            {
+                _known.Add(run.Id);
+            }
+            else
+            {
+                left.Insert(0, one with { IsRead = true });
+            }
+        }
+
+        return left;
+    }
+
+    private void Keep(int pipeline, IReadOnlyList<Unheard> all)
+    {
+        if (all.Count == 0)
+        {
+            _mayBe.Remove(pipeline);
+        }
+        else
+        {
+            _mayBe[pipeline] = all;
+        }
+    }
+
+    // As they are now, and whether the person was told of all of them.
+    private void Store(int pipeline)
+    {
+        var all = Of(pipeline);
+        _unsure.Note(_keyOf(pipeline), all.Count == 0 ? null : Stored(all));
+        if (all.All(u => u.IsSaid))
+        {
+            _unsure.Said(_keyOf(pipeline));
+        }
+    }
+
     /// <summary>Takes what was stored before the app was stopped, of runs without a word.</summary>
     internal void Take(IReadOnlyList<(ChangeFor Item, UnsureState Started)> stored)
     {
         var now = _time.GetUtcNow();
         foreach (var (item, started) in stored)
         {
-            var parts = started.State.Split(' ');
-            var again = parts is [_, var of] && int.TryParse(of, NumberStyles.None, CultureInfo.InvariantCulture, out var run) ? new StageAgain(run) : null;
+            _mayBe[item.Id] = [.. started.State.Split(';').Select(one => Read(one) with { IsSaid = started.IsSaid })];
+        }
+
+        Unheard Read(string one)
+        {
+            var parts = one.Split(' ');
+            var again = parts is [_, var of, var place, var before] && Number(of) is { } run && Number(place) is { } stage && Number(before) is { } attempt
+                ? new StageAgain(run, stage, attempt) : null;
 
             // A time that is still to come is of a clock that was set back since.
             var at = DateTimeOffset.TryParseExact(parts[0], "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var then) && then < now ? then : now;
-            _mayBe[item.Id] = new Unheard(at, 0, null, null, again) { IsSaid = started.IsSaid };
+            return new Unheard(at, 0, null, null, again);
         }
+
+        static int? Number(string text) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
     }
 
     /// <summary>What the person was not told yet of runs without a word, once; or null.</summary>
     internal string? TakeUnsaid()
     {
-        var unsaid = _mayBe.Where(m => !m.Value.IsSaid).ToList();
-        unsaid.ForEach(m => Said(m.Key));
-        return unsaid is [var (pipeline, first), ..] ? NotKnown(first, pipeline) : null;
+        List<string> unsaid = [.. _mayBe.SelectMany(m => m.Value.Where(u => !u.IsSaid).Select(u => NotKnown(u, m.Key)))];
+        _mayBe.Keys.ToList().ForEach(Said);
+        return unsaid.Count == 0 ? null : string.Join(' ', unsaid);
     }
 
     /// <summary>The person was told that it is not known whether a run was started.</summary>
     internal void Said(int pipeline)
     {
-        if (_mayBe.TryGetValue(pipeline, out var last))
+        if (Of(pipeline) is { Count: > 0 } all)
         {
-            _mayBe[pipeline] = last with { IsSaid = true };
+            _mayBe[pipeline] = [.. all.Select(u => u with { IsSaid = true })];
             _unsure.Said(_keyOf(pipeline));
             _ = Task.Run(_unsure.Flush);
         }
@@ -426,18 +487,12 @@ public sealed class DeploymentStarts
 
     // Of this person, through this pipeline, no older than it, and not one that is known to be another. What it was started with is known until
     // the app is stopped.
-    private bool IsIt(DeployRunSnapshot run, int pipeline, Unheard last) => last.Again is { } again ? IsAgain(run, again, last.At) :
+    private bool IsIt(DeployRunSnapshot run, int pipeline, Unheard last) =>
         run.DefinitionId == pipeline
         && !_known.Contains(run.Id)
         && run.QueuedAt >= last.At - _clocksDifferBy
         && _keyOf(pipeline).User is { } me && string.Equals(run.RequestedForId, me.ToString("D"), StringComparison.OrdinalIgnoreCase)
         && (last.Body is not { } body || IsOf(run, body));
-
-    // A newer attempt of that stage. After a restart neither the stage nor its attempt is known: one that was run again since then.
-    private static bool IsAgain(DeployRunSnapshot run, StageAgain again, DateTimeOffset at) =>
-        run.Id == again.Run && (run.Stages ?? []).Any(s => again.Stage is { } stage
-            ? string.Equals(s.Identifier, stage, StringComparison.OrdinalIgnoreCase) && s.Attempt > again.Before
-            : s.Attempt > 1 && s.StartedAt >= at - _clocksDifferBy);
 
     private static bool IsOf(DeployRunSnapshot run, RunPipelineParameters body) =>
         string.Equals(run.SourceBranch, body.Resources?.Repositories?.GetValueOrDefault(PipelinesClient.SelfRepository)?.RefName, StringComparison.Ordinal)
@@ -478,17 +533,13 @@ public sealed class DeploymentStarts
         var outcome = sent.Result.Outcome;
         if (outcome == SendOutcome.MayHaveBeenSent)
         {
-            _mayBe[pipeline] = new Unheard(sentAt, ++Moment, question.Subject, (question.Plan as QueuedRunPlan)?.Body, question.Again);
+            // Beside those before it, which may still turn up too.
+            _mayBe[pipeline] = [.. Of(pipeline), new Unheard(sentAt, ++Moment, question.Subject, (question.Plan as QueuedRunPlan)?.Body, question.Again)];
         }
         else
         {
-            // One before it that may still turn up stays noted.
-            _unsure.Note(_keyOf(pipeline), _mayBe.TryGetValue(pipeline, out var before) ? Stored(before.At, before.Again) : null);
-            if (before is { IsSaid: true })
-            {
-                _unsure.Said(_keyOf(pipeline));
-            }
-
+            // Those before it stay noted.
+            Store(pipeline);
             if (sent.RunId is not null)
             {
                 Announce(question, sent);
@@ -538,11 +589,11 @@ public sealed class DeploymentStarts
         }
         catch (OperationCanceledException) when (permission.IsOver)
         {
-            return Gone();
+            return Gone(question);
         }
 
         // Left or closed: that is the reason, whatever the reads that were given up say.
-        return permission.IsOver ? Gone()
+        return permission.IsOver ? Gone(question)
             : found is SomethingChanged { Message: var changed } ? new RunSent(new SendResult(SendOutcome.ChangedMeanwhile, changed))
             : null;
     }
@@ -550,7 +601,7 @@ public sealed class DeploymentStarts
     private async Task<RunSent> SendAsync(DeployQuestion question, Permission permission, Func<Task<RunAnswered>> send, DateTimeOffset at)
     {
         // First on the phone: when Android stops the app before the answer, the next start says that it may have been started.
-        _unsure.Note(_keyOf(question.Pipeline), Stored(at, question.Again));
+        _unsure.Note(_keyOf(question.Pipeline), Stored([.. Of(question.Pipeline), new Unheard(at, 0, null, null, question.Again)]));
         if (!await Task.Run(_unsure.Flush))
         {
             return NotSent($"{NothingStarted}: the phone could not store that a run may be started, and it does that before it sends one. Try again.");
@@ -558,7 +609,7 @@ public sealed class DeploymentStarts
 
         if (permission.IsOver)
         {
-            return Gone();
+            return Gone(question);
         }
 
         // Another project or profile meanwhile: this plan is not of it.
@@ -577,11 +628,11 @@ public sealed class DeploymentStarts
         };
     }
 
-    private RunSent Gone() => NotSent(_isClosed ? ClosedWords : RunPermission.GoneWords);
+    private RunSent Gone(DeployQuestion question) => NotSent(_isClosed ? ClosedWords : question.Again is null ? RunPermission.GoneWords : RollBackPermission.GoneWords);
 
-    // Numbers only: the time, and for a roll back its run.
-    private static string Stored(DateTimeOffset at, StageAgain? again) =>
-        at.ToString("O", CultureInfo.InvariantCulture) + (again is null ? string.Empty : $" {DeploymentPlan.Number(again.Run)}");
+    // Numbers only: of each the time, and for a roll back its run, which of its stages, and that one's attempt before.
+    private static string Stored(IReadOnlyList<Unheard> all) => string.Join(';', all.Select(u => string.Create(CultureInfo.InvariantCulture,
+        $"{u.At:O}{(u.Again is { } again ? string.Create(CultureInfo.InvariantCulture, $" {again.Run} {again.At} {again.Before}") : null)}")));
 
     private static RunSent NotSent(string why) => new(new SendResult(SendOutcome.NotSent, why));
 
