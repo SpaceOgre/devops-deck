@@ -21,6 +21,14 @@ A file exported on the computer (Settings › Team profile there), chosen on the
 - **The two tabs alone use it.** They have an `ActiveConnection` of their own (`PhoneSession.Use`), so every other screen
   reads and says the same with a profile as without one (`TeamPagesTests`): sprints have no phase, a work item no environments.
 
+## The Pipelines place
+
+Its tabs are Runs, Deployments and Releases, in that order. It opens on the tab used last, kept for each project
+(`PhoneProject.PipelinesTab`, `PhoneApp.ShowPipelinesTab`), and on Runs when the profile no longer gives that one.
+Without a profile there are no other tabs, and one line says that they need one; a tap opens the project's page in
+Settings, where the profile is chosen, and its cross hides it for that project (`PhoneProject.ProfileLineHidden`). A
+profile with neither targets nor versions takes the line away too.
+
 ## Deployments and Releases
 
 Each tab is there only when the profile has what it needs, deploy targets or how versions are tagged; without either there
@@ -43,6 +51,16 @@ request build has every deploy stage pending, and would be "queued" for producti
   A dash means that it is not deployed there or that it is not known; the version's page says which.
   "Updated" is the older time of the versions and the deployments. Opened sprints and older versions can be hidden again;
   what is in sight then stays in its place, or the nearest sprint left is at the top (`ListPlace`).
+- **The head and calendar** over the list are the desktop's (`ReleaseHead`, `ReleaseCalendar`, `EnvironmentHistory`, in
+  Core), from the sprints the page shows by itself; they read nothing of their own. The version of what comes next, what
+  happens to it, a line on the version in test, and under them today, a row for each sprint with its phases and one for
+  each environment with what ran there. An unknown time is left empty, and an environment names a version only when it is
+  known. It folds to the first line and stays folded (`PhoneProject.CalendarFolded`), and like the desktop's starts
+  folded with more than `ReleaseCalendar.UnfoldedEnvironments` environments. A tap on a row writes under it what is
+  there; a screen reader reads each row as one sentence (`CalendarView`).
+- **What does not fit is left out** (`CalendarFit`): a sprint's name before its version line. What an environment runs
+  goes under its name when it does not fit beside it; its name is cut only when it alone is too wide. A word in a bar or after today's line that does not fit is not
+  drawn, "since" before what waits. Every fact is in the row's sentence.
 - **When the deployments could never be read** the versions are there without columns, and a line says that it is not known
   where they are. Nothing then says "not deployed".
 - **A roll-back** made by an old run while the app was closed can be missed, as on a desktop that starts without its lists:
