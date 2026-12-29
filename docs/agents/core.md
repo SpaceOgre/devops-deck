@@ -12,7 +12,7 @@ package.
 - **Loaders** (`LoadPullRequests`, `LoadWorkItems`, `LoadBacklog`, `LoadFileDiff`, `LoadPipelineRuns`, `LoadApprovals`,
   `LoadJobLog`, `LoadDeployments`, `LoadVersionTags`, `LoadVersionContents`, ...) and the **models** they give.
 - **Rules**: plain functions over those models (`PullRequestRules`, `WorkItemRules`, `SprintPhaseRules`, `PipelineRunRules`,
-  `ApprovalRules`, `RunTestRules`, `DeploymentRules`, `ReleaseGroups`, ...).
+  `ApprovalRules`, `RunTestRules`, `DeploymentRules`, `ReleaseGroups`, `PullRequestFilterRules`, ...).
 - **The words** both apps say of the same data: `DeploymentCard`, `DeploymentPresenter`, `ReleaseWords`, `EnvironmentLine`.
 - **What they stand on**: sync and the snapshot store, the active connection, profiles, people, item addresses, times, the
   log's interface, the secret store's interface, the token's scopes, the diff model, a log for showing (`LogText/`), the find box's search (`TextSearch`), the code search and the
@@ -32,7 +32,7 @@ package.
 - Code for one operating system: `WindowsCredentialStore`, `MacKeychainStore` and `SecretStores` (which picks one),
   `PowerStatus`, the notifications' interop.
 - The page the phone app does not have: Merge queue. Of the others, what only the desktop does: Run new, rerun, cancel,
-  the filters, the list of pipelines and the coverage tree; Deploy, Redeploy and Roll back with their
+  the pipelines' filters, the list of pipelines and the coverage tree; Deploy, Redeploy and Roll back with their
   rules (`DeploymentActionRules`, `DeployBranches`); the profile editor.
 
 ## Rules
