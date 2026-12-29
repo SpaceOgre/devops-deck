@@ -19,6 +19,9 @@ kind the app does not know is left out. They come with the comments (`$expand=re
   accepted, and a discussion read started before is stopped, so it cannot land after. Pressed quickly after each other,
   they are sent one after the other; the same one twice is not. Each costs the project check, the write and one re-read
   of the comments.
+- Reactions queued so share one notice: each failure names its reaction and comment, and every Undo stays. The same
+  item open in another pane shows what was accepted (`AcceptedReactions`, no request; a read on its way there is asked
+  again).
 - Nothing is pressable on another project's item, or once Azure DevOps refused a change to a work item with this token (F5
   tries again); counts still show. A deleted comment is not listed.
 

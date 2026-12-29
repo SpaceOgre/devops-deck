@@ -27,6 +27,13 @@ public sealed class WorkItemReactions(WorkItemDetailViewModel pane, IWorkItemDet
     private bool _isRefused;
     private DateTimeOffset _since = DateTimeOffset.MinValue;
 
+    // The items whose comments this pane has shown, and where it hears what another pane had accepted.
+    private readonly Dictionary<int, WorkItemRowViewModel> _shown = [];
+    private AcceptedReactions? _accepted;
+
+    // What the reaction sent last was called, for the label of its Undo once a later one keeps it.
+    private string _sentLast = string.Empty;
+
     /// <summary>Completes once every reaction pressed has been sent, or was not.</summary>
     public Task Sending { get; private set; } = Task.CompletedTask;
 
@@ -40,6 +47,12 @@ public sealed class WorkItemReactions(WorkItemDetailViewModel pane, IWorkItemDet
     internal void Show(WorkItemCommentRow row, WorkItemCommentSnapshot comment)
     {
         Watch();
+        if (pane.Selected is { } item)
+        {
+            _shown[item.Id] = item;
+            Listen();
+        }
+
         var id = row.Id;
         row.ShowReactions(
             comment.Reactions,
@@ -82,7 +95,12 @@ public sealed class WorkItemReactions(WorkItemDetailViewModel pane, IWorkItemDet
         pane.Selection.Claim();
         var connection = lists.Connection;
         var subject = new ReactionSubject(item, comment, shown.Author.Name, kind);
-        Action<bool> applied = on => Apply(row, comment, kind, on);
+        var accepted = AcceptedReactions.For(connection.Http);
+        Action<bool> applied = on =>
+        {
+            Apply(row, comment, kind, on);
+            accepted.Publish(this, item.Id, comment, kind, on);
+        };
         var refresh = () => pane.ReadDiscussionAgain(row);
         var request = (wanted
             ? AddCommentReaction.Create(connection, subject, applied, refresh)
@@ -91,15 +109,16 @@ public sealed class WorkItemReactions(WorkItemDetailViewModel pane, IWorkItemDet
             Connection = connection,
         };
         _pending.Add(key);
-        Sending = SendAsync(Sending, request, connection, key, actions.Era);
+        Sending = SendAsync(Sending, request, connection, key, CommentReactions.Name(kind), actions.Era);
         return true;
     }
 
-    private async Task SendAsync(Task before, ActionRequest request, ActiveConnection connection, (int, int, ReactionKind) key, int era)
+    private async Task SendAsync(Task before, ActionRequest request, ActiveConnection connection, (int, int, ReactionKind) key, string name, int era)
     {
         try
         {
-            if (!before.IsCompleted)
+            var queued = !before.IsCompleted;
+            if (queued)
             {
                 await before;
             }
@@ -110,7 +129,17 @@ public sealed class WorkItemReactions(WorkItemDetailViewModel pane, IWorkItemDet
                 return;
             }
 
+            // Pressed while another was on its way: what that one said, a failure and its Undo, stays in the notice.
+            var earlier = queued ? actions.LastResult : null;
+            var undos = queued ? actions.PendingUndos : [];
+            var previous = _sentLast;
+            _sentLast = name;
             await actions.RunAsync(request.On(connection));
+            actions.KeepFailure(earlier);
+            if (undos.Count > 0)
+            {
+                actions.KeepUndos([.. undos.Select(u => u.Label == "Undo" ? u with { Label = $"Undo {previous}" } : u)], $"Undo {name}");
+            }
         }
         finally
         {
@@ -136,6 +165,35 @@ public sealed class WorkItemReactions(WorkItemDetailViewModel pane, IWorkItemDet
             Comments = [.. discussion.Comments.Select(c => c.Id != comment ? c : c with { Reactions = CommentReactions.With(c.Reactions, kind, mine) })],
         };
         pane.ShowPaneData(row, keepCursor: true);
+    }
+
+    private void Listen()
+    {
+        var accepted = AcceptedReactions.For(lists.Connection.Http);
+        if (ReferenceEquals(_accepted, accepted))
+        {
+            return;
+        }
+
+        _accepted?.Accepted -= OnAccepted;
+        _accepted = accepted;
+        _accepted.Accepted += OnAccepted;
+    }
+
+    // Another pane had it accepted. A read on its way here may have started before that, so it is asked again.
+    private void OnAccepted(object from, int item, int comment, ReactionKind kind, bool mine)
+    {
+        if (ReferenceEquals(from, this) || !_shown.TryGetValue(item, out var row))
+        {
+            return;
+        }
+
+        var reading = ReferenceEquals(row, pane.Selected) && pane.Discussion.IsLoading;
+        Apply(row, comment, kind, mine);
+        if (reading)
+        {
+            pane.ReadDiscussionAgain(row);
+        }
     }
 
     /// <summary>Starts by <c>--action</c>; null for another name.</summary>
@@ -182,6 +240,8 @@ public sealed class WorkItemReactions(WorkItemDetailViewModel pane, IWorkItemDet
 
     public void Dispose()
     {
+        _accepted?.Accepted -= OnAccepted;
+
         if (_access is not null)
         {
             _access.Changed -= OnAccessChanged;

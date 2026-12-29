@@ -243,6 +243,94 @@ public class WorkItemReactionTests
     }
 
     [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_queued_reaction_keeps_what_the_one_before_it_failed_with(bool refused)
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var panel = await OpenAsync(fixtures, test);
+        var detail = panel.Detail;
+        var pipeline = test.Services.Actions;
+        var release = new TaskCompletionSource();
+        static bool IsFirst(string uri) => uri.Contains("/201/reactions/like", StringComparison.Ordinal);
+        fixtures.Capture.Hold = uri => IsFirst(uri) ? release.Task : Task.CompletedTask;
+        if (refused)
+        {
+            fixtures.Capture.Status = (_, uri) => IsFirst(uri) ? HttpStatusCode.InternalServerError : null;
+        }
+        else
+        {
+            fixtures.Capture.NoAnswer = (_, uri) => IsFirst(uri);
+        }
+
+        await Assert.That(detail.StartAction("add-reaction:201:like")).IsTrue();
+        await Assert.That(detail.StartAction("add-reaction:204:smile")).IsTrue();
+        release.SetResult();
+        await detail.WhenIdleAsync();
+
+        var result = pipeline.LastResult!;
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert.That(result.Message).StartsWith("Thumb up on Robin Sample's comment");
+        await Assert.That(result.Message).Contains(refused ? "had a problem with the reaction" : "Not known whether the reaction was sent");
+        await Assert.That(result.Message).Contains("Added Smile to Noor Sample's comment");
+        await Assert.That(pipeline.PendingUndos).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Two_queued_reactions_keep_both_Undos_and_a_later_one_brings_nothing_back()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var panel = await OpenAsync(fixtures, test);
+        var detail = panel.Detail;
+        var pipeline = test.Services.Actions;
+        var release = new TaskCompletionSource();
+        fixtures.Capture.Hold = uri => uri.Contains("/201/reactions/like", StringComparison.Ordinal) ? release.Task : Task.CompletedTask;
+
+        await Assert.That(detail.StartAction("add-reaction:201:like")).IsTrue();
+        await Assert.That(detail.StartAction("add-reaction:204:smile")).IsTrue();
+        release.SetResult();
+        await detail.WhenIdleAsync();
+
+        await Assert.That(pipeline.PendingUndos.Select(u => u.Label)).IsEquivalentTo(["Undo Smile", "Undo Thumb up"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        pipeline.RunUndo(pipeline.PendingUndos[1]);
+        await pipeline.LastRun;
+        // The other one is still offered beside the way back of this one.
+        await Wait.UntilAsync(() => pipeline.PendingUndos.Any(u => u.Label == "Undo Smile"));
+        pipeline.RunUndo(pipeline.PendingUndos.Single(u => u.Label == "Undo Smile"));
+        await pipeline.LastRun;
+        await Assert.That(Sent(fixtures).Skip(2).Select(r => r.Split("/comments/")[1].Split('?')[0] + " " + r.Split(' ')[0]))
+            .IsEquivalentTo(["201/reactions/like DELETE", "204/reactions/smile DELETE"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
+        pipeline.DismissResult();
+        await Assert.That(detail.StartAction("add-reaction:205:heart")).IsTrue();
+        await detail.WhenIdleAsync();
+        await Assert.That(pipeline.PendingUndos).Count().IsEqualTo(1);
+        await Assert.That(pipeline.LastResult!.Message).StartsWith("Added Heart to ");
+    }
+
+    [Test]
+    public async Task The_same_item_in_another_pane_shows_what_was_accepted_without_a_request_of_its_own()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var panel = await OpenAsync(fixtures, test);
+        using var beside = new WorkItemItemTab(4101, fixtures.Connection, test.Services);
+        beside.OnShown();
+        await beside.WhenIdleAsync();
+        await Assert.That(Comment(beside.Detail, 201).HasReactions).IsFalse();
+        var before = fixtures.Requests.Count;
+
+        await Assert.That(panel.Detail.StartAction("add-reaction:201:like")).IsTrue();
+        await panel.Detail.WhenIdleAsync();
+
+        await Assert.That(Chips(Comment(beside.Detail, 201))).IsEquivalentTo(["Like 1 mine"]);
+        await Assert.That(fixtures.Requests.Count - before).IsEqualTo(3);
+        await Assert.That(beside.Detail.StartAction("add-reaction:201:like")).IsFalse();
+    }
+
+    [Test]
     public async Task The_model_reads_only_known_kinds_and_changes_one_person_s_count()
     {
         var mapped = CommentReactions.Map(

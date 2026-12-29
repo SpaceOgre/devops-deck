@@ -69,7 +69,8 @@ internal static class CommentReactionRequest
                 }
                 catch (AdoApiException ex)
                 {
-                    throw new ActionFailedException(CommentReactions.Refusal(ex, give), ex);
+                    // Named: several reactions share one notice.
+                    throw new ActionFailedException($"{name} on {subject.Name}: {CommentReactions.Refusal(ex, give)}", ex);
                 }
 
                 applied?.Invoke(give);
