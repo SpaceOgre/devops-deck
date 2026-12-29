@@ -29,8 +29,9 @@ internal sealed class PipelinesView : ScreenView
     private readonly RowsPanel<LazyPart> _finished;
     private object?[] _of = [];
 
-    // Whether it was made with the line about a team profile, which a profile chosen since takes away.
-    private readonly bool _hasProfileLine;
+    // Whether a profile was in use when it was made: the line about one, or its absence, comes of that. The line's own cross
+    // takes it away in place, and the view stays where it was scrolled.
+    private readonly bool _hadProfile;
 
     internal PipelinesView(Shell shell, PhoneSession session)
     {
@@ -38,7 +39,7 @@ internal sealed class PipelinesView : ScreenView
         _session = session;
         _team = session.Team;
         _page = session.Pipelines;
-        _hasProfileLine = shell.ShowsProfileLine;
+        _hadProfile = session.HasProfile;
         Children.Add(PipelinesTop.Build(shell, session, _line, _says));
         (var whole, _body) = Scrolled(_page.RefreshAsync, ScrollWords.Heading);
         _scroll = (ScrollViewer)_body.Parent!;
@@ -50,7 +51,7 @@ internal sealed class PipelinesView : ScreenView
 
     internal override bool IsOf(Screen screen) => 
         screen is PlaceScreen { Place: Place.Pipelines } && PipelinesTop.IsShown(_session, _team, PipelinesTab.Runs)
-        && _shell.ShowsProfileLine == _hasProfileLine;
+        && _session.HasProfile == _hadProfile;
 
     internal override void Opened() => _ = _page.OpenAsync();
 

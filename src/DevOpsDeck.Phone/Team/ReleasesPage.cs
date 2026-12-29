@@ -353,7 +353,8 @@ public sealed class ReleasesPage
         var counted = ReleaseAttempts.Counted(profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         List<TargetDeployments> targets = [.. (isKnown ? Deployments!.Targets : []).Where(t => counted.Contains(t.Target.Key))];
         Head = ReleaseHead.Of(own, versioning, today, profile.IsProduction, profile.EnvironmentList.Any(e => e.Production));
-        Calendar = ReleaseCalendar.Of(own, _environments, targets, versioning, local.ToUniversalTime(), _time.LocalTimeZone);
+        var calendar = ReleaseCalendar.Of(own, _environments, targets, versioning, local.ToUniversalTime(), _time.LocalTimeZone);
+        Calendar = calendar is not null && Calendar?.StandsFor(calendar) == true ? Calendar : calendar;
         Changed?.Invoke();
     }
 

@@ -23,7 +23,7 @@ internal sealed class CalendarView : StackPanel
     private const double Pad = 6;
 
     private readonly ReleaseCalendar _calendar;
-    private readonly List<(string First, string? Second, bool FirstMono)> _labels = [];
+    private readonly List<(string First, string? Second, bool FirstMono, bool SecondBold)> _labels = [];
 
     internal CalendarView(ReleaseCalendar calendar, IReadOnlyList<EnvironmentName> environments, Action<string> tapped)
     {
@@ -32,15 +32,16 @@ internal sealed class CalendarView : StackPanel
 
         foreach (var sprint in calendar.Sprints)
         {
-            _labels.Add((sprint.Line ?? sprint.Sprint, sprint.Line is null ? null : sprint.Sprint, sprint.Line is not null));
+            _labels.Add((sprint.Line ?? sprint.Sprint, sprint.Line is null ? null : sprint.Sprint, sprint.Line is not null, false));
         }
 
         foreach (var environment in calendar.Environments)
         {
-            _labels.Add((environment.Environment, environment.Runs, false));
+            _labels.Add((environment.Environment, environment.Runs, false, true));
         }
 
-        Children.Add(new CalendarRow(this, row, null, null));
+        // Its words are drawn, so a screen reader is told them: where today is.
+        Children.Add(new CalendarRow(this, row, null, null) { Said = calendar.TodayText });
         for (var i = 0; i < calendar.Sprints.Count; i++)
         {
             var sprint = calendar.Sprints[i];
@@ -87,7 +88,7 @@ internal sealed class CalendarView : StackPanel
 
     // The labels' column, the same in every row.
     private double Column(double width) => CalendarFit.LabelColumn(
-        _labels.Select(l => WidthOf(l.First, true, l.FirstMono) + (l.Second is null ? 0 : Pad + WidthOf(l.Second, false, false))),
+        _labels.Select(l => WidthOf(l.First, true, l.FirstMono) + (l.Second is null ? 0 : Pad + WidthOf(l.Second, l.SecondBold, false))),
         width);
 
     private static double WidthOf(string text, bool isBold, bool isMono) => Format(text, Brushes.Black, isBold, isMono).Width;
@@ -342,7 +343,7 @@ internal sealed class CalendarView : StackPanel
         // The label's parts, and whether the second goes under the first; without a second one it is left out.
         private (FormattedText Name, FormattedText? Second, bool IsUnder) Label(int index, double width)
         {
-            var (first, second, isMono) = _view._labels[index];
+            var (first, second, isMono, isSecondBold) = _view._labels[index];
             var column = _view.Column(width);
             var name = Format(first, Tone is null ? Brush("Text.Primary") : Brush($"{Tone}.Foreground"), isBold: true, isMono);
             var used = name.Width;
@@ -354,7 +355,7 @@ internal sealed class CalendarView : StackPanel
                 return (name, null, false);
             }
 
-            var rest = Format(second, Brush(Tone is null ? "Text.Muted" : "Text.Primary"), isBold: Tone is not null);
+            var rest = Format(second, Brush(Tone is null ? "Text.Muted" : "Text.Primary"), isBold: isSecondBold);
             return CalendarFit.ShowsSecond(used, Pad, rest.Width, column) ? (name, rest, false)
                 : Tone is not null && rest.Width <= column ? (name, rest, true)
                 : (name, null, false);

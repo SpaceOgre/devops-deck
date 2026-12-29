@@ -4,6 +4,7 @@ using DevOpsDeck.Phone.Fixtures;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
 using DevOpsDeck.Phone.Tests.Support;
+using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 
 namespace DevOpsDeck.Phone.Tests.Team;
@@ -109,6 +110,25 @@ public sealed class PipelinesPlaceTests
         await Assert.That(page.Calendar!.Said).IsEqualTo(calendar.Said);
         await Assert.That(phone.Requests.Count).IsEqualTo(requests);
         await Assert.That(phone.Unanswered).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_read_that_says_the_same_keeps_the_calendar_that_is_drawn()
+    {
+        var time = new FakeTimeProvider(new(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+        using var phone = new InventedPhone(time: time);
+        var page = Use(phone).Releases!;
+        await page.OpenAsync();
+        var drawn = page.Calendar!;
+
+        time.Advance(TimeSpan.FromMinutes(5));
+        await page.RefreshAsync();
+        await Assert.That(page.Calendar).IsSameReferenceAs(drawn);
+
+        // Today's line has moved by an hour.
+        time.Advance(TimeSpan.FromHours(1));
+        await page.RefreshAsync();
+        await Assert.That(page.Calendar).IsNotSameReferenceAs(drawn);
     }
 
     [Test]
