@@ -56,6 +56,8 @@ internal sealed class AndroidPhone : IPhoneBrowser, IPhoneTexts, IPhoneLock, IPh
 
     public string TokenKept => "Kept encrypted by Android.";
 
+    public bool IsOnThisPhone => true;
+
     // The app's own context: at a start there is no activity yet.
     public bool IsPossible => Fingerprint.IsPossible(Android.App.Application.Context);
 
@@ -83,6 +85,8 @@ internal sealed class AndroidPhone : IPhoneBrowser, IPhoneTexts, IPhoneLock, IPh
     public void Back() => MainActivity.Current?.OnBackPressedDispatcher.OnBackPressed();
 
     public void FollowCover() => MainActivity.Current?.FollowCover();
+
+    public bool HidesContent => true;
 
     public bool IsScreenReaderOn => Android.App.Application.Context.GetSystemService(Android.Content.Context.AccessibilityService)
         is Android.Views.Accessibility.AccessibilityManager { IsTouchExplorationEnabled: true };

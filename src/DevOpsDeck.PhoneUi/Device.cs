@@ -48,6 +48,9 @@ internal interface IPhoneTexts
 /// <summary>The system's question who it is.</summary>
 internal interface IPhoneLock
 {
+    /// <summary>The app can ask at all; without it, the screens say that the lock is not on this phone.</summary>
+    bool IsOnThisPhone { get; }
+
     /// <summary>There is something to ask with.</summary>
     bool IsPossible { get; }
 
@@ -82,6 +85,9 @@ internal interface IPhoneWindow
 
     /// <summary>Covers or uncovers what is drawn, as the app now says.</summary>
     void FollowCover();
+
+    /// <summary>What is shown can be kept out of the list of recent apps.</summary>
+    bool HidesContent { get; }
 
     /// <summary>A screen reader reads what is touched.</summary>
     bool IsScreenReaderOn { get; }

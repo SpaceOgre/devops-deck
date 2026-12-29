@@ -1,6 +1,9 @@
+using System.Globalization;
+using Avalonia.Threading;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Fixtures;
+using DevOpsDeck.PhoneUi.Controls;
 using Microsoft.Data.Sqlite;
 
 namespace DevOpsDeck.PhoneUi;
@@ -8,12 +11,12 @@ namespace DevOpsDeck.PhoneUi;
 /// <summary>What the trial was started with.</summary>
 /// <param name="Fixtures">The folder with the invented answers.</param>
 /// <param name="Folder">Where the app may write.</param>
-/// <param name="Screen">The screen to start on: a work item's number or "samples"; anything else is My work.</param>
+/// <param name="Screen">The screen to start on: a name that the workflow asks by; anything else is My work.</param>
 /// <param name="System">The system's name and version.</param>
 /// <param name="Landscape">Turn the screen on its side once something is shown.</param>
 internal sealed record TrialStart(string Fixtures, string Folder, string? Screen, string System, bool Landscape);
 
-/// <summary>The trial's state: the phone app of <c>DevOpsDeck.Phone</c> on the invented Azure DevOps.</summary>
+/// <summary>The trial's state: the phone app on the invented Azure DevOps.</summary>
 internal static class Trial
 {
     internal static TrialStart Start { get; set; } = null!;
@@ -22,12 +25,14 @@ internal static class Trial
     internal static event Action? Ready;
 
     /// <summary>
-    /// The app, connected to the invented organisation. Its network answers from files and its token is a fixed word kept
-    /// in memory: nothing leaves the phone and nothing of a real token is ever asked for.
+    /// The app of <c>DevOpsDeck.Phone</c>, connected to the invented organisation. Its network answers from files and its
+    /// token is a fixed word kept in memory: nothing leaves the phone and nothing of a real token is ever asked for. It
+    /// goes on to the screen that was asked for, once the shared screens are there.
     /// </summary>
-    internal static async Task<PhoneApp> OpenAsync(TrialStart start)
+    internal static Phone.PhoneApp Open(TrialStart start)
     {
         var invented = InventedAzureDevOps.Open(start.Fixtures);
+
         // Each start is the first one: the token is kept in memory only, and settings that outlived it would ask for another.
         var folder = Path.Combine(start.Folder, "app");
         if (Directory.Exists(folder))
@@ -35,13 +40,72 @@ internal static class Trial
             Directory.Delete(folder, recursive: true);
         }
 
-        var app = new PhoneApp(new PhoneEnvironment(folder, new InMemorySecretStore(), invented.Time, () => invented.Network, "trial")
+        var app = new Phone.PhoneApp(new PhoneEnvironment(folder, new InMemorySecretStore(), invented.Time, () => invented.Network, "trial")
         {
             Invented = (invented.Connection, InventedAzureDevOps.Token),
             SystemName = start.System,
         });
-        await app.StartAsync();
+        Dispatcher.UIThread.Post(() => _ = GoAsync(app, start));
         return app;
+    }
+
+    private static async Task GoAsync(Phone.PhoneApp app, TrialStart start)
+    {
+        try
+        {
+            await app.StartAsync();
+            AgeText.Run(true);
+            if (app.Session is null)
+            {
+                Shown(["FAILED: the invented connection did not open"]);
+                return;
+            }
+
+            Go(app.Navigation, start.Screen);
+            Shown(Checks(start));
+        }
+#pragma warning disable CA1031 // A trial: whatever fails here is what it looks for.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            Shown([$"FAILED: {e}"]);
+        }
+    }
+
+    // The names the workflow asks by; anything else is My work.
+    private static void Go(Navigation navigation, string? screen)
+    {
+        var (name, id) = screen?.Split(':') is [var first, var number] ? (first, int.Parse(number, CultureInfo.InvariantCulture)) : (screen, 0);
+        switch (name)
+        {
+            case "sprints":
+                navigation.Go(Place.Sprints);
+                break;
+            case "pullrequests":
+                navigation.Go(Place.PullRequests);
+                break;
+            case "pipelines":
+                navigation.Go(Place.Pipelines);
+                break;
+            case "code":
+                navigation.Go(Place.Code);
+                break;
+            case "item":
+                navigation.Push(new WorkItemScreen(id));
+                break;
+            case "pr":
+                navigation.Push(new PullRequestScreen(id));
+                break;
+            case "run":
+                navigation.Push(new RunScreen(id));
+                break;
+            case "settings":
+                navigation.Push(new SettingsScreen());
+                break;
+            case "about":
+                navigation.Push(new AboutScreen());
+                break;
+        }
     }
 
     /// <summary>
@@ -79,42 +143,4 @@ internal static class Trial
         File.WriteAllLines(Path.Combine(Start.Folder, "ready.txt"), lines);
         Ready?.Invoke();
     }
-
-    /// <summary>Invented, for what no invented work item holds: a diagram, coloured code and a table.</summary>
-    internal const string Samples = """
-        ## A diagram
-
-        ```mermaid
-        flowchart TD
-            A[Order placed] --> B{In stock?}
-            B -- yes --> C[Pack it]
-            B -- no --> D[Order more]
-            D --> C
-            C --> E[Send it]
-        ```
-
-        ## Code
-
-        ```csharp
-        // Retries with a budget per tenant.
-        public async Task<bool> SendAsync(Order order, int attempts = 3)
-        {
-            for (var i = 0; i < attempts; i++)
-            {
-                if (await _queue.TrySendAsync(order)) return true;
-            }
-            return false;
-        }
-        ```
-
-        ## A table and a list
-
-        | Export | Rows | Time |
-        |---|---:|---:|
-        | Month | 1 240 | 3 s |
-        | Year | 14 880 | 21 s |
-
-        - [x] Signs: → ✓ ✗ … åäö 🎉
-        - [ ] A [link](https://example.invalid) that is not opened
-        """;
 }

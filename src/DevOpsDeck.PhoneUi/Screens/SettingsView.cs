@@ -103,9 +103,12 @@ internal sealed class SettingsView : ScreenView
             ],
             Part("app heading", [], () => Ui.Section("This phone")),
             Part("fingerprint", [settings.AskFingerprint], () => Protection.Fingerprint(_shell, _app)),
-            Part("explained", [], () => new LockExplained(_shell, _app)),
-            Part("hide", [settings.HideContent], () => Ui.Switch(
-                "Hide the content in recent apps", LockWords.Hide, settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
+            .. !Host.Device.Lock.IsOnThisPhone ? Array.Empty<Control>() : [Part("explained", [], () => new LockExplained(_shell, _app))],
+            .. !Host.Device.Window.HidesContent ? Array.Empty<Control>() :
+            [
+                Part("hide", [settings.HideContent], () => Ui.Switch(
+                    "Hide the content in recent apps", LockWords.Hide, settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
+            ],
             Part("theme", [settings.Theme], () => ThemeRow(settings.Theme)),
             Part("lists", [settings.RememberLists], () => Ui.Switch(
                 "Remember the lists", LockWords.UnderLists(settings.RememberLists), settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),

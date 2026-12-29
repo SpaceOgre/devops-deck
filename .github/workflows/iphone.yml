@@ -10,6 +10,9 @@ on:
   pull_request:
     paths:
       - src/DevOpsDeck.iOS/**
+      # What the app has to give the shared screens, and what they are built with.
+      - src/DevOpsDeck.PhoneUi/Device.cs
+      - src/DevOpsDeck.PhoneUi/DevOpsDeck.PhoneUi.csproj
       - .github/workflows/iphone.yml
   workflow_dispatch:
 
@@ -35,7 +38,7 @@ jobs:
     if: ${{ !github.event.repository.private }}
     # GitHub's standard runner with Xcode 27; macos-26 stops at Xcode 26.
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,11 +93,13 @@ jobs:
           }
           failed=0
 
+          # The ten screens that are compared with Android's: a name for the picture, and what the app is asked for.
+          screens="mywork sprints pullrequests pipelines code item:4101 pr:4821 run:9111 settings about"
           for theme in light dark; do
             xcrun simctl ui "$device" appearance "$theme"
-            shoot "mywork-$theme"
-            shoot "item-$theme" --screen 4101
-            shoot "samples-$theme" --screen samples
+            for screen in $screens; do
+              shoot "${screen%:*}-$theme" --screen "$screen"
+            done
           done
           xcrun simctl ui "$device" appearance light
           shoot mywork-landscape --landscape
