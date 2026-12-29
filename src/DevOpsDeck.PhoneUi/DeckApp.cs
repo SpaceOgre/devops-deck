@@ -18,8 +18,7 @@ public sealed partial class DeckApp : Application
 
         // A text's height is known when it is laid out, not some frames later: nothing under it moves.
         MarkdownView.BuildsEverything = true;
-        ScrollHandlePhone.Register();
-        SetFontScale(Android.App.Application.Context.Resources!.Configuration!.FontScale);
+        SetFontScale(Host.Device.Window.FontScale);
     }
 
     /// <summary>Follows Android's font size. The activity is made anew when it changes, so everything is drawn with it.</summary>
@@ -40,9 +39,14 @@ public sealed partial class DeckApp : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IActivityApplicationLifetime lifetime)
+        // Android asks for a view for each activity; iOS has one.
+        if (ApplicationLifetime is IActivityApplicationLifetime activities)
         {
-            lifetime.MainViewFactory = static () => new Shell(Host.App);
+            activities.MainViewFactory = static () => new Shell(Host.App);
+        }
+        else if (ApplicationLifetime is ISingleViewApplicationLifetime single)
+        {
+            single.MainView = new Shell(Host.App);
         }
 
         base.OnFrameworkInitializationCompleted();

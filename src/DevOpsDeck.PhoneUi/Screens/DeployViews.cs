@@ -371,5 +371,5 @@ internal sealed class DeployAskView : QuestionView
     }
 
     private static Task<bool> AskAsync(DeployQuestion question) =>
-        MainActivity.Current is { } activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, question.PromptTitle, question.PromptText) : Task.FromResult(false);
+        Host.Device.Lock.AskAsync(question.PromptTitle, question.PromptText);
 }

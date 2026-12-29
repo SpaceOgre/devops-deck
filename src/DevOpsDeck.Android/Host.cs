@@ -12,7 +12,7 @@ using DevOpsDeck.Phone.Connection;
 namespace DevOpsDeck.PhoneUi;
 
 /// <summary>The app's one state, for as long as the process lives: an activity made anew finds what was there.</summary>
-internal static class Host
+internal static class AndroidHost
 {
     private static readonly Lazy<Phone.PhoneApp> _app = new(Create);
     private static readonly KeystoreKeys _keys = new();
@@ -27,9 +27,9 @@ internal static class Host
         ? context.PackageManager!.GetPackageInfo(context.PackageName!, 0)!.VersionName ?? "?"
         : "?";
 
-    private static string? Commit => AboutVersion.Of(typeof(Host).Assembly).Commit;
+    private static string? Commit => AboutVersion.Of(typeof(AndroidHost).Assembly).Commit;
 
-    private static bool IsRelease => AboutVersion.IsReleaseBuild(typeof(Host).Assembly);
+    private static bool IsRelease => AboutVersion.IsReleaseBuild(typeof(AndroidHost).Assembly);
 
     private static string SystemName => $"Android {Android.OS.Build.VERSION.Release} (API {(int)Android.OS.Build.VERSION.SdkInt})";
 

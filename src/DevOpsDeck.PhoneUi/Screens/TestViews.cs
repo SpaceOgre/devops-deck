@@ -271,7 +271,7 @@ internal sealed class FailedTestView : TestScreenView
             all.Children.AddRange(Said("Where", stack, test.IsStackCut));
         }
 
-        var buttons = Ui.Column(Sizes.IconGap, Wide(Ui.Secondary("Copy", () => MainActivity.Current?.Copy("Failed test", TestWords.Copied(test)))));
+        var buttons = Ui.Column(Sizes.IconGap, Wide(Ui.Secondary("Copy", () => Host.Device.Texts.Copy("Failed test", TestWords.Copied(test)))));
         if (test.WebUrl is { } address)
         {
             buttons.Children.Add(Wide(Ui.Secondary("Open in browser", () => Shell.OpenInBrowser(address))));

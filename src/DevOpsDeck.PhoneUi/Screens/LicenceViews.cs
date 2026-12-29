@@ -69,7 +69,7 @@ internal sealed class LicenceTextView : ScreenView
         // A part that this build does not have (a screen kept over an update) shows its name alone.
         var section = Licences.Read().FirstOrDefault(s => s.Title == title) ?? new LicenceSection(title, [], []);
         var all = string.Join("\n\n", [string.Join('\n', section.Packages), .. section.Texts]).Trim();
-        var copy = Ui.Secondary("Copy all of it", () => MainActivity.Current?.Copy(title, all));
+        var copy = Ui.Secondary("Copy all of it", () => Host.Device.Texts.Copy(title, all));
         Children.Add(Licences.Header(shell, title, Ui.Wrapped(copy)));
         if (section.Packages.Count > 0)
         {

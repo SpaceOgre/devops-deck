@@ -18,12 +18,12 @@
     <!-- The fast project's test helpers, compiled here too (one source, no copy). -->
     <Compile Include="..\DevOpsDeck.App.Tests\Support\*.cs" Link="Support\Shared\%(Filename)%(Extension)" />
     <!-- How the phone finds the pieces of a text: the Android project itself is not in the solution. -->
-    <Compile Include="..\..\src\DevOpsDeck.Android\Controls\TextPieces.cs" Link="Shared\Design\Phone\TextPieces.cs" />
+    <Compile Include="..\..\src\DevOpsDeck.PhoneUi\Controls\TextPieces.cs" Link="Shared\Design\Phone\TextPieces.cs" />
     <!-- The phone's scroll handle, which has nothing of Android's in it. -->
-    <Compile Include="..\..\src\DevOpsDeck.Android\Controls\ScrollHandle.cs" Link="Shared\Design\Phone\ScrollHandle.cs" />
-    <Compile Include="..\..\src\DevOpsDeck.Android\Controls\ScrollWords.cs" Link="Shared\Design\Phone\ScrollWords.cs" />
-    <Compile Include="..\..\src\DevOpsDeck.Android\Controls\RowsPanel.cs" Link="Shared\Design\Phone\RowsPanel.cs" />
-    <Compile Include="..\..\src\DevOpsDeck.Android\Controls\Sizes.cs" Link="Shared\Design\Phone\Sizes.cs" />
+    <Compile Include="..\..\src\DevOpsDeck.PhoneUi\Controls\ScrollHandle.cs" Link="Shared\Design\Phone\ScrollHandle.cs" />
+    <Compile Include="..\..\src\DevOpsDeck.PhoneUi\Controls\ScrollWords.cs" Link="Shared\Design\Phone\ScrollWords.cs" />
+    <Compile Include="..\..\src\DevOpsDeck.PhoneUi\Controls\RowsPanel.cs" Link="Shared\Design\Phone\RowsPanel.cs" />
+    <Compile Include="..\..\src\DevOpsDeck.PhoneUi\Controls\Sizes.cs" Link="Shared\Design\Phone\Sizes.cs" />
     <!-- IconTests read the icon keys and the gallery's rail row from the source. -->
     <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Icons.axaml" Link="Shared\Design\Icons.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Gallery\GalleryView.axaml" Link="Shared\Design\Gallery\GalleryView.axaml" CopyToOutputDirectory="PreserveNewest" />

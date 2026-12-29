@@ -168,7 +168,7 @@ internal abstract class PullRequestAskView<TQuestion, TChange> : SheetView
     });
 
     private static Task<bool> AskAsync(TQuestion question) =>
-        MainActivity.Current is { } activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, question.PromptTitle, question.PromptText) : Task.FromResult(false);
+        Host.Device.Lock.AskAsync(question.PromptTitle, question.PromptText);
 }
 
 /// <summary>The question before auto-complete is set or cancelled.</summary>

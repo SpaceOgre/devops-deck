@@ -2,7 +2,7 @@
   <!-- ApplicationVersion, from Version. -->
   <Import Project="PhoneVersion.targets" />
   <!--
-    The Android app: screens and what only Android has. It is not in the solution, so the desktop app builds and tests
+    The Android app: what only Android has, around the screens of DevOpsDeck.PhoneUi. It is not in the solution, so the desktop app builds and tests
     without the Android workload; docs/agents/android.md says how to build it. Rules and state are in DevOpsDeck.Phone,
     where the normal tests reach them.
   -->
@@ -27,10 +27,9 @@
     <PublishAot>false</PublishAot>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
-    <!-- Only DevOpsDeck.Phone and Core: the compiler does not know the Azure DevOps client here, so no screen can name
+    <!-- Only DevOpsDeck.Phone, its screens and Core: the compiler does not know the Azure DevOps client here, so no screen can name
          one of its calls, reads or writes (PhoneRequests has the rest of that rule). -->
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
-    <!-- The linked files' comments name parts of the desktop app that are not here. -->
     <NoWarn>$(NoWarn);CS1574;CS0419;CA1859</NoWarn>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PhoneFixtures)' == 'true'">
@@ -66,25 +65,16 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" />
-    <!-- For diagrams alone: how much room their words need is reckoned from it. -->
-    <PackageReference Include="Avalonia.Fonts.Inter" />
-    <PackageReference Include="Avalonia.Themes.Fluent" />
-    <PackageReference Include="MarkView.Avalonia.SyntaxHighlighting" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../DevOpsDeck.Core/DevOpsDeck.Core.csproj" />
     <ProjectReference Include="../DevOpsDeck.Phone/DevOpsDeck.Phone.csproj" />
+    <ProjectReference Include="../DevOpsDeck.PhoneUi/DevOpsDeck.PhoneUi.csproj" />
     <ProjectReference Include="../DevOpsDeck.Phone.Fixtures/DevOpsDeck.Phone.Fixtures.csproj" Condition="'$(PhoneFixtures)' == 'true'" />
     <AndroidAsset Include="$(PhoneFixtureFolder)/**/*" Link="fixtures/start/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PhoneFixtures)' == 'true'" />
     <!-- What a set can take answers from. -->
     <AndroidAsset Include="../../fixtures/default/**/*" Link="fixtures/default/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PhoneFixtures)' == 'true'" />
     <AndroidAsset Include="../../fixtures/other-team/**/*" Link="fixtures/other-team/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PhoneFixtures)' == 'true'" />
-  </ItemGroup>
-
-  <!-- The licences as About shows them (Shared/About/LicenceText in Core); the APK has no other copy of them. -->
-  <ItemGroup>
-    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../LICENSE" LogicalName="licences/LICENSE" />
-    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../THIRD-PARTY-NOTICES-PHONE.md" LogicalName="licences/THIRD-PARTY-NOTICES.md" />
   </ItemGroup>
 
   <!-- As the desktop app does (TextMateGrammars.Substitutions.xml): the grammars and themes the app never loads stay out
@@ -97,18 +87,7 @@
     <_ExtraTrimmerArgs>$(_ExtraTrimmerArgs) --substitutions "$(MSBuildThisFileDirectory)../DevOpsDeck.App/TextMateGrammars.Substitutions.xml"</_ExtraTrimmerArgs>
   </PropertyGroup>
 
-  <!-- The desktop app's design, linked: one place for colours, icons and Markdown (docs/agents/core.md says why it is not
-       a library yet). -->
-  <PropertyGroup>
-    <Design>../DevOpsDeck.App/Shared/Design</Design>
-  </PropertyGroup>
   <ItemGroup>
-    <AvaloniaResource Include="$(Design)/Tokens.axaml" Link="Design/Tokens.axaml" />
-    <AvaloniaResource Include="$(Design)/Icons.axaml" Link="Design/Icons.axaml" />
-    <AvaloniaResource Include="$(Design)/Markdown/MarkdownTheme.axaml" Link="Design/MarkdownTheme.axaml" />
-    <Compile Include="$(Design)/Markdown/*.cs" Link="Design/Markdown/%(Filename)%(Extension)" />
-    <Compile Include="$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs;$(Design)/Controls/TextHighlights.cs" Link="Design/%(Filename)%(Extension)" />
-    <Compile Include="$(Design)/Diagrams/DiagramCanvas.cs;$(Design)/Diagrams/DiagramPainter.cs;$(Design)/Diagrams/MarkdownView.Diagrams.cs" Link="Design/Diagrams/%(Filename)%(Extension)" />
     <Using Remove="Android.Widget;Android.App" />
   </ItemGroup>
 

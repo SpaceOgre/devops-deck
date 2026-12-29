@@ -16,13 +16,13 @@ internal static class Protection
         {
             app.Set(s => s with { AskFingerprint = false });
         }
-        else if (MainActivity.Current is not { } activity || !PhoneUi.Fingerprint.IsPossible(activity))
+        else if (!Host.Device.Lock.IsPossible)
         {
-            shell.Notice("Set a fingerprint or a screen lock in Android's settings first.");
+            shell.Notice(Host.Device.Lock.NotPossible);
         }
         else
         {
-            await app.TurnLockOnAsync(() => PhoneUi.Fingerprint.AskAsync(activity, "Ask when DevOpsDeck opens"));
+            await app.TurnLockOnAsync(() => Host.Device.Lock.AskAsync("Ask when DevOpsDeck opens"));
         }
     }
 }

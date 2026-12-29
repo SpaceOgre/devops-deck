@@ -375,7 +375,12 @@ internal sealed class CodeBar
         List<FileMenuItem> items = [];
         if (state.Address is { } address)
         {
-            items.Add(new("Share the link", "Icon.Phone.Share", () => MainActivity.Current?.Share(state.ShareTitle, address)));
+            items.Add(new("Share the link", "Icon.Phone.Share", () => {
+                if (Host.Device.Texts.Share(state.ShareTitle, address.AbsoluteUri) is { } why)
+                {
+                    _shell.Notice(why);
+                }
+            }));
             items.Add(new("Open in the browser", "Icon.External", () => _shell.OpenInBrowser(address)));
         }
 

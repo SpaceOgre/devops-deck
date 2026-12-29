@@ -27,7 +27,7 @@ internal static class ItemHeader
         grid.Children.Add(Ui.Flat(Ui.Icon("Icon.Back", Sizes.BarIcon, "Text.Primary"), shell.Back, "Back"));
         name.Margin = new Thickness(Sizes.SmallGap, 0);
         grid.Children.Add(name.At(column: 1));
-        var share = Ui.Flat(Ui.Icon("Icon.Phone.Share", Sizes.BarIcon), () => MainActivity.Current?.Share(shareTitle, address!), "Share the link");
+        var share = Ui.Flat(Ui.Icon("Icon.Phone.Share", Sizes.BarIcon), () => Share(shell, shareTitle, address!), "Share the link");
         var open = Ui.Flat(Ui.Icon("Icon.External", Sizes.BarIcon), () => shell.OpenInBrowser(address!), "Open in the browser");
         share.IsVisible = open.IsVisible = address is not null;
         if (first is not null)
@@ -63,10 +63,18 @@ internal static class ItemHeader
         return new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, HorizontalSpacing = Sizes.SmallGap, Children = { copy, rest } };
     }
 
-    // Android itself says that it was copied.
+    private static void Share(Shell shell, string title, Uri address)
+    {
+        if (Host.Device.Texts.Share(title, address.AbsoluteUri) is { } why)
+        {
+            shell.Notice(why);
+        }
+    }
+
+    // The system itself says that it was copied.
     private static void Copy(Shell shell, string number)
     {
-        if (MainActivity.Current is { } activity && !activity.Copy("Id", number))
+        if (!Host.Device.Texts.Copy("Id", number))
         {
             shell.Notice(CopiedId.Failed);
         }

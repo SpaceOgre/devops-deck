@@ -15,9 +15,9 @@ internal sealed class LinksBlock : StackPanel
         var (under, button) = (LinkSetup.Under(setup), LinkSetup.Button(setup));
         void Open()
         {
-            if (MainActivity.Current is not { } activity || !LinkState.OpenPage(activity))
+            if (Host.Device.Browser.OpenLinksPage() is { } why)
             {
-                shell.Notice("This phone has no page for that. Look for DevOpsDeck under Apps in Android's settings.");
+                shell.Notice(why);
             }
         }
 

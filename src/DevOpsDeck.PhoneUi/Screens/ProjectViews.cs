@@ -210,7 +210,13 @@ internal sealed class ProjectView : ScreenView
         block.Children.Add(Ui.Setting("Remove the profile", "from this phone only", null, "Remove the team profile", () => _app.Profiles.Remove(_id)));
         return block;
 
-        void Choose() => MainActivity.Current?.ChooseProfile(_id);
+        void Choose()
+        {
+            if (Host.Device.Files.ChooseProfile(_id) is { } why)
+            {
+                Shell.Current?.Notice(why);
+            }
+        }
     }
 }
 

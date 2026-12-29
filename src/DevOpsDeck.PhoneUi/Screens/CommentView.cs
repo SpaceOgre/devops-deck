@@ -332,7 +332,10 @@ internal sealed partial class CommentView : ScreenView
         // The image goes where the cursor is, after the last word that was typed.
         TakeText();
         HideKeyboard();
-        MainActivity.Current?.ChooseImage(_page.Screen);
+        if (Host.Device.Files.ChooseImage(_page.Screen) is { } why)
+        {
+            Shell.Current?.Notice(why);
+        }
     }
 
     private void RemoveImage(CommentImage image)

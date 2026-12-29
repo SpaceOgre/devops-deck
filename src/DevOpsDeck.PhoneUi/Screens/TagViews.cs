@@ -150,5 +150,5 @@ internal sealed class TagView : QuestionView
     }
 
     private static Task<bool> AskAsync(TagQuestion question) =>
-        MainActivity.Current is { } activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, question.PromptTitle, question.PromptText) : Task.FromResult(false);
+        Host.Device.Lock.AskAsync(question.PromptTitle, question.PromptText);
 }

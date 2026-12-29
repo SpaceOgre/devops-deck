@@ -150,19 +150,23 @@ internal sealed class TextSelection
         Select(_whole.All);
     }
 
-    internal void Copy() => Give((activity, text) => activity.Copy("Text", text));
+    internal void Copy() => Give(static text =>
+    {
+        Host.Device.Texts.Copy("Text", text);
+        return null;
+    });
 
-    internal void Share() => Give((activity, text) => activity.Share(null, text));
+    internal void Share() => Give(static text => Host.Device.Texts.Share(null, text));
 
     internal void CopyLink()
     {
         var link = _link!;
         Close();
-        MainActivity.Current?.Copy("Link", link);
+        Host.Device.Texts.Copy("Link", link);
     }
 
-    // Android takes no more than about a megabyte from an app at once.
-    private void Give(Action<MainActivity, string> give)
+    // An answer is why the text was not taken.
+    private void Give(Func<string, string?> give)
     {
         var text = _whole.Copy(_part);
         if (text.Length == 0)
@@ -173,16 +177,9 @@ internal sealed class TextSelection
         }
 
         Close();
-        try
+        if (give(text) is { } why)
         {
-            if (MainActivity.Current is { } activity)
-            {
-                give(activity, text);
-            }
-        }
-        catch (Java.Lang.RuntimeException)
-        {
-            PhoneShell.Current?.Notice("That is more text than Android takes at once. Select less of it.");
+            PhoneShell.Current?.Notice(why);
         }
     }
 
@@ -205,7 +202,7 @@ internal sealed class TextSelection
         _top.AddHandler(InputElement.PullGestureEvent, OnPagePulled, RoutingStrategies.Bubble, handledEventsToo: true);
         _top.AddHandler(InputElement.PullGestureEndedEvent, OnPageLet, RoutingStrategies.Bubble, handledEventsToo: true);
         _layer.Place();
-        MainActivity.Current?.Window?.DecorView.PerformHapticFeedback(Android.Views.FeedbackConstants.LongPress);
+        Host.Device.Window.LongPress();
     }
 
     private void Close()

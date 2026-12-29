@@ -78,7 +78,7 @@ internal sealed class AboutView : ScreenView
             Part("source", [], () => Row(AboutWords.SourceCode, AboutWords.SourceCodeUnder, chevron(), () => _shell.OpenInBrowser(ProjectAddresses.Repository))),
             Part("report", [], () => Row(AboutWords.Report, AboutWords.ReportUnder, chevron(), () => _shell.OpenInBrowser(ProjectAddresses.NewIssue))),
             Part("licences", [], () => Row(AboutWords.Licences, AboutWords.LicencesUnder, chevron(), () => _shell.Navigation.Push(new LicencesScreen()))),
-            Part("copy", [], () => Row(AboutWords.Copy, "version, commit, Android, phone model", null, () => MainActivity.Current?.Copy($"{AboutWords.Name} version details", environment.VersionDetails))),
+            Part("copy", [], () => Row(AboutWords.Copy, $"version, commit, {Host.Device.Window.System}, phone model", null, () => Host.Device.Texts.Copy($"{AboutWords.Name} version details", environment.VersionDetails))),
             Part("leaves heading", [], () => Ui.Section(AboutWords.LeavesPhone)),
             Part("leaves", [], () => Ui.Padded(Ui.Column(Sizes.SmallGap, Ui.Text(AboutWords.PhoneSends), Ui.Small(AboutWords.PhoneAlso)), Sizes.IconGap, Sizes.Edge)),
         ]);

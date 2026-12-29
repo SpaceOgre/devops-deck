@@ -1,4 +1,3 @@
-using Android.Content;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -11,8 +10,6 @@ using DevOpsDeck.App.Shared.Design.Diagrams;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Diagrams;
 using DevOpsDeck.PhoneUi.Controls;
-using AccessibilityManager = Android.Views.Accessibility.AccessibilityManager;
-using Button = Avalonia.Controls.Button;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
@@ -74,11 +71,11 @@ internal sealed class LargeDiagramView : ScreenView
         _atTopLeft.Children.Add(Round(Ui.Icon("Icon.Back", Sizes.BarIcon, "Text.Primary"), shell.Back, "Back"));
         _atTopLeft.Children.Add(Floating(new Border { Child = _name, Padding = new Thickness(Sizes.IconGap, Sizes.Gap) }, Sizes.Touch / 2).At(column: 1));
 
-        var copy = Round(Ui.Icon("Icon.Copy", Sizes.BarIcon, "Text.Primary"), () => MainActivity.Current?.Copy("The diagram's text", _screen.Written), "Copy text");
+        var copy = Round(Ui.Icon("Icon.Copy", Sizes.BarIcon, "Text.Primary"), () => Host.Device.Texts.Copy("The diagram's text", _screen.Written), "Copy text");
         _atTopRight = Ui.Row(Sizes.Gap, copy);
         if (_screen.Address is { } address)
         {
-            _atTopRight.Children.Add(Round(Ui.Icon("Icon.Phone.Share", Sizes.BarIcon, "Text.Primary"), () => MainActivity.Current?.Share(DiagramCard.KindOf(_screen.Written), address), "Share the link"));
+            _atTopRight.Children.Add(Round(Ui.Icon("Icon.Phone.Share", Sizes.BarIcon, "Text.Primary"), () => Share(DiagramCard.KindOf(_screen.Written), address), "Share the link"));
             _atTopRight.Children.Add(Round(Ui.Icon("Icon.External", Sizes.BarIcon, "Text.Primary"), () => _shell.OpenInBrowser(address), "Open in the browser"));
         }
 
@@ -104,9 +101,16 @@ internal sealed class LargeDiagramView : ScreenView
 
     internal override void Closed() => _oneTap.Stop();
 
+    private void Share(string title, Uri address)
+    {
+        if (Host.Device.Texts.Share(title, address.AbsoluteUri) is { } why)
+        {
+            _shell.Notice(why);
+        }
+    }
+
     // With one on the buttons never hide. Those that were hidden before are in its reach all the same.
-    private void AskForScreenReader() => _large.AlwaysShowsButtons =
-        Android.App.Application.Context.GetSystemService(Context.AccessibilityService) is AccessibilityManager { IsTouchExplorationEnabled: true };
+    private void AskForScreenReader() => _large.AlwaysShowsButtons = Host.Device.Window.IsScreenReaderOn;
 
     // A round button on a solid background of its own, to be read over any drawing, with a thin line around it.
     private static Button Round(Control content, Action run, string name, double sides = 0)

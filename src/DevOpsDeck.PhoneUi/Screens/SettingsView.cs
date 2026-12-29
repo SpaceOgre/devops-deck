@@ -11,9 +11,6 @@ using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
 using DevOpsDeck.Phone.Writing;
 using DevOpsDeck.PhoneUi.Controls;
-#if FIXTURES
-using DevOpsDeck.Phone.Fixtures;
-#endif
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
@@ -80,7 +77,7 @@ internal sealed class SettingsView : ScreenView
     private void Draw()
     {
         var settings = _app.Settings;
-        var links = LinkState.Now();
+        var links = Host.Device.Browser.Links();
         var changes = settings.Shown?.ChangePullRequests == true;
         var deploys = settings.Shown?.StartDeployments == true;
         var here = _app.Projects.HasSeveral ? $"What you can do in {_session.Saved.Project}" : "What you can do from here";
@@ -99,8 +96,11 @@ internal sealed class SettingsView : ScreenView
             Part("do heading", [here], () => _doHeading = Ui.Section(here)),
             Part("vote", [changes], () => Voting(changes)),
             .. _session.Team is not ({ Deployments: not null } or { Releases: not null }) && !deploys ? Array.Empty<Control>() : [Part("deploy", [deploys, StartNeeds.Of(_session)], () => Deploying(deploys, StartNeeds.Of(_session)))],
-            Part("links heading", [], () => Ui.Section("Links")),
-            Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
+            .. !Host.Device.Browser.TakesLinks ? Array.Empty<Control>() :
+            [
+                Part("links heading", [], () => Ui.Section("Links")),
+                Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
+            ],
             Part("app heading", [], () => Ui.Section("This phone")),
             Part("fingerprint", [settings.AskFingerprint], () => Protection.Fingerprint(_shell, _app)),
             Part("explained", [], () => new LockExplained(_shell, _app)),
@@ -111,11 +111,7 @@ internal sealed class SettingsView : ScreenView
                 "Remember the lists", LockWords.UnderLists(settings.RememberLists), settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
             Part("disconnect", [_app.IsDisconnecting], () => new DisconnectBlock(_app)),
         ];
-#if FIXTURES
-        rows.Add(Part("pretend", [Host.Invented.Pretends], Pretending));
-        rows.Add(Part("stored", [], Stored));
-        rows.Add(Part("pretend version", [PretendVersion.Chosen], () => PretendVersion.Row(_app)));
-#endif
+        rows.AddRange(Host.Device.SettingsRows(_app).Select(r => Part(r.Name, r.From, r.Draw)));
         rows.Add(Part("about", [_app.Updates.State.Offer?.Version], About));
         Fill(_rows, rows);
     }
@@ -164,8 +160,7 @@ internal sealed class SettingsView : ScreenView
         {
             _app.TurnDeploymentsOff();
         }
-        else if (await _app.TurnDeploymentsOnAsync(() => MainActivity.Current is { } activity && PhoneUi.Fingerprint.IsPossible(activity)
-            ? PhoneUi.Fingerprint.AskAsync(activity, $"Turn on {WriteScopes.StartDeployments}", _session.Saved.Project) : Task.FromResult(false)) is { } why)
+        else if (await _app.TurnDeploymentsOnAsync(() => Host.Device.Lock.AskAsync($"Turn on {WriteScopes.StartDeployments}", _session.Saved.Project)) is { } why)
         {
             _shell.Notice(why);
         }
@@ -184,27 +179,4 @@ internal sealed class SettingsView : ScreenView
 
     private Control ThemeRow(ThemeChoice chosen) => Ui.Setting(
         "Theme", null, Ui.Picker("Theme", _themes, _themes.First(t => t.Theme == chosen), t => t.Name, t => _app.Set(s => s with { Theme = t.Theme })), "Theme", null);
-
-#if FIXTURES
-    private static Control Pretending() => Ui.Setting(
-        "Pretend", "this build only", Ui.Picker("Pretend", Enum.GetValues<Pretend>(), Host.Invented.Pretends, p => p.ToString(), p => Host.Invented.Pretends = p), "Pretend", null);
-
-    private static StackPanel Stored()
-    {
-        var column = new StackPanel();
-        column.Children.Add(Ui.Setting("What is stored of the token", "this build only", null, "Show what is stored of the token", () => _ = ShowAsync()));
-        return column;
-
-        async Task ShowAsync()
-        {
-            var stored = await Task.Run(Host.Stored);
-            if (column.Children.Count > 1)
-            {
-                column.Children.RemoveAt(1);
-            }
-
-            column.Children.Add(Ui.Padded(Ui.Small(stored, "Text.Secondary"), Sizes.Gap));
-        }
-    }
-#endif
 }

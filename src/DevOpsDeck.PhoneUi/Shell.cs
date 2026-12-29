@@ -176,9 +176,9 @@ internal sealed class Shell : Grid
 
     internal void OpenInBrowser(Uri address)
     {
-        if (MainActivity.Current?.OpenInBrowser(address) != true)
+        if (Host.Device.Browser.Open(address) is { } why)
         {
-            Notice(Phone.Links.LinkWords.NoBrowser);
+            Notice(why);
         }
     }
 
@@ -188,9 +188,9 @@ internal sealed class Shell : Grid
     /// </summary>
     internal void DownloadInBrowser(Uri address)
     {
-        if (MainActivity.Current is not { } activity || !Browser.Open(activity, address))
+        if (Host.Device.Browser.Download(address) is { } why)
         {
-            Notice(Phone.Links.LinkWords.NoBrowser);
+            Notice(why);
         }
     }
 
@@ -199,7 +199,7 @@ internal sealed class Shell : Grid
     {
         if (!Navigation.Back())
         {
-            MainActivity.Current?.OnBackPressedDispatcher.OnBackPressed();
+            Host.Device.Window.Back();
         }
     }
 
@@ -303,7 +303,7 @@ internal sealed class Shell : Grid
             _views.LastOrDefault()?.Opened();
         }
 
-        MainActivity.Current?.FollowCover();
+        Host.Device.Window.FollowCover();
     }
 
     private void Front(ScreenView? view)

@@ -39,7 +39,7 @@ internal sealed class LockView : ScreenView
         Draw();
         Dispatcher.UIThread.Post(() =>
         {
-            if (!_hasAsked && MainActivity.Current is { IsInFront: true })
+            if (!_hasAsked && Host.Device.Window.IsInFront)
             {
                 _hasAsked = true;
                 _ = AskAsync();
@@ -50,7 +50,7 @@ internal sealed class LockView : ScreenView
     // At a start there is no activity yet, so the app's own context is asked; and the answer may change in Android's settings.
     private void Draw()
     {
-        var isPossible = Fingerprint.IsPossible(Android.App.Application.Context);
+        var isPossible = Host.Device.Lock.IsPossible;
         if (isPossible == _isPossible)
         {
             return;
@@ -91,7 +91,7 @@ internal sealed class LockView : ScreenView
     // In the middle of the whole window, as on Android's start picture: this view is only what the system bars leave of it.
     private void PlaceLogo()
     {
-        if (_logo is not null && TopLevel.GetTopLevel(this) is { } top && MainActivity.Current?.MiddleBelowTop is { } middle && this.TranslatePoint(default, top) is { } place)
+        if (_logo is not null && TopLevel.GetTopLevel(this) is { } top && Host.Device.Window.MiddleBelowTop is { } middle && this.TranslatePoint(default, top) is { } place)
         {
             var above = Math.Max(Sizes.Edge, middle - place.Y - Sizes.Logo / 2);
             if (Math.Abs(_logo.Margin.Top - above) > 0.5)
@@ -103,13 +103,13 @@ internal sealed class LockView : ScreenView
 
     private async Task AskAsync()
     {
-        if (_isAsking || MainActivity.Current is not { } activity || !Fingerprint.IsPossible(activity))
+        if (_isAsking || !Host.Device.Lock.IsPossible)
         {
             return;
         }
 
         _isAsking = true;
-        await _app.UnlockAsync(() => Fingerprint.AskAsync(activity, "Open DevOpsDeck"));
+        await _app.UnlockAsync(() => Host.Device.Lock.AskAsync("Open DevOpsDeck"));
         _isAsking = false;
     }
 }

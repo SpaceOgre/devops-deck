@@ -125,7 +125,7 @@ internal sealed class ConnectView : ScreenView
     /// <summary>Takes the token from the clipboard and empties it: nothing else on the phone needs it there.</summary>
     private void Paste()
     {
-        if (MainActivity.Current?.TakeFromClipboard() is { Length: > 0 } text)
+        if (Host.Device.Texts.TakeFromClipboard() is { Length: > 0 } text)
         {
             _isPasting = true;
             _token.Text = text.Trim();
@@ -144,7 +144,7 @@ internal sealed class ConnectView : ScreenView
     {
         if (PastedToken.CameAtOnce(before, after))
         {
-            Say(MainActivity.Current?.EmptyClipboardOf(after) == true ? PastedToken.EmptiedNotKeyboard : PastedToken.NotEmptied);
+            Say(Host.Device.Texts.EmptyClipboardOf(after) ? PastedToken.EmptiedNotKeyboard : PastedToken.NotEmptied);
         }
         else if (string.IsNullOrEmpty(after))
         {
@@ -311,7 +311,7 @@ internal sealed class ConnectView : ScreenView
         field.Children.Add(Ui.Flat(Ui.Text("Paste", colour: "Text.Accent"), Paste, "Paste the token").At(column: 1));
         column.Children.Add(field);
         column.Children.Add(Free(_pasted));
-        column.Children.Add(Ui.Small($"Kept encrypted by Android. {WriteScopes.NotSeen} Of everything else, tick only Read."));
+        column.Children.Add(Ui.Small($"{Host.Device.Texts.TokenKept} {WriteScopes.NotSeen} Of everything else, tick only Read."));
         if (_flow.Reason is not null)
         {
             // There is no way back to Settings, which has it otherwise.
