@@ -83,7 +83,7 @@ Measured on the fixtures. None in the background.
 | Deployments ([with a profile](android-team.md)) | The runs lists of the targets' pipelines, the unfinished runs, and the stages not known yet; the approvals when one waits. The fixtures' 9 targets: 32, then 14 at a refresh. **While an approval waits**, 1 at every return, and all of it when that approval is gone | As My work |
 | Releases (with a profile) | The sprints, the repositories, the tags with their dates, and the deployments as above. The fixtures: 38 as the first thing read, 7 after Deployments; 16 at a refresh. Another sprint, older versions: none | As My work |
 | A version | What Releases reads when it is due, then its commits, their work items and those of older patches, and 2 for the team's backlog levels when no screen read them in the last hour. v2.8.0: 19 more, so 57 as the first thing read (from a link); 20 at a refresh. 2 more, once, for a link to a version that none of the tags read before has | As a pull request |
-| Pull requests | The same lists without the work items: nothing after My work | As My work |
+| Pull requests | Mine: nothing after My work. [All active](#pull-requests): 1 per 100, at most 300 | As My work |
 | A pull request | 4 for itself, 2 for its files, 1 or 2 for its work items, 2 for each new type, 1 for the mentioned people and 1 for each mentioned pull request, all at once: the tabs need no more. !4821: 17 | As My work |
 | A file | At most 2 (before and after). None for one of the last 5 files read of an open pull request, at the same version | Opened, when it was not read yet; and what its pull request needs, as above |
 | Sprints | The sprints, who is signed in, the team's areas, 1 query, the team's settings and its backlog levels, 1 or 2 batches of work items, 1 query for all that is under the stories and 1 batch when some of it is in another sprint, 2 for each new type. The fixtures, as the first thing read: 17. Another sprint after that: 5. The backlog: 9 | As My work; another sprint chosen. Everyone, Mine, the filter: none |
@@ -162,6 +162,24 @@ Rows whose last read failed say from when they are, and a list of approvals that
 - **What it rests on.** Documented (REST 7.1, read 2026-12-24): `vso.build` for the runs, a timeline, a log, the approvals and the checks
   behind one, and `vso.test` for test runs, results and Get Build Code Coverage. That the coverage's
   short form needs the same is [assumed](platform.md#test-results-and-coverage-client). Not tried with a real token that has only these.
+
+## Pull requests
+
+The list's page has two tabs, Mine (the lists of My work) and All active, and a filter for both.
+
+- **All active** (`PhoneLists.AllActive`) is everyone's active pull requests of the project, newest first, read as the
+  desktop reads it: when its tab is opened or pulled down, never for Mine, My work or a return to another page. It is
+  never stored, and the search does not look in it. A cut list says so (`LoadPullRequests.AllActiveCutWords`), and with a
+  filter that the filter only looks at what was read.
+- **Its rows** have only the list's answer: no checks and no comments, so they never say Approved, whatever the votes are.
+- **The filter** (`PullFilter`, `PullFilterSheet`) is one status, repository, author, reviewer and target branch. The rules
+  are the desktop's `PullRequestFilterRules`; the choices are those of the rows read, and a chosen one that is gone stays
+  as a chip. It asks for nothing. The statuses are those the list's answer knows: draft, conflicts and waits for the
+  author; not approved, which needs the branch's policies.
+- **It is kept in memory, per project** (`PullFilters`), never written: it holds names of people and branches. Disconnect
+  clears it.
+- **A row kept from before the app started** has not the facts to filter by (`PullRequestRow.Facts` is never stored): while
+  a filter is on it is left out, and a line says how many.
 
 ## Sprints, work items and search
 

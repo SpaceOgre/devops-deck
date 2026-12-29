@@ -3,9 +3,13 @@ using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
+using DevOpsDeck.Phone.PullRequests;
 using DevOpsDeck.Phone.WorkItems;
 
 namespace DevOpsDeck.Phone.Lists;
+
+/// <summary>All active as it was read: its rows, newest first, and whether there are more than were read.</summary>
+public sealed record AllPullRequests(IReadOnlyList<PullRequestRow> Rows, bool IsCut);
 
 /// <summary>
 /// The lists of the My work and Pull requests places, which share them. Read when a place is shown and they are older than
@@ -20,15 +24,22 @@ public sealed class PhoneLists
     private readonly Dictionary<object, Task<bool>> _reading = [];
     private readonly Dictionary<int, PullRequestSnapshot> _snapshots = [];
 
-    internal PhoneLists(ActiveConnection connection, ISnapshotStore store, TimeProvider time)
+    // Those of All active, which are read without their checks: they never take the place of one read with them.
+    private readonly Dictionary<int, PullRequestSnapshot> _others = [];
+    private readonly PullFilters _filters;
+
+    internal PhoneLists(ActiveConnection connection, ISnapshotStore store, TimeProvider time, PullFilters filters)
     {
         _connection = connection;
         _store = store;
         _time = time;
+        _filters = filters;
         _states = WorkItemStatesCache.For(connection, store, time);
         ToReview = new(ReadSubject.PullRequests, time);
         Created = new(ReadSubject.PullRequests, time);
         WorkItems = new(ReadSubject.WorkItems, time);
+        AllActive = new(ReadSubject.PullRequests, time);
+        AllActive.Changed += () => Changed?.Invoke();
         ToReview.Changed += () => Changed?.Invoke();
         Created.Changed += () => Changed?.Invoke();
         WorkItems.Changed += () => Changed?.Invoke();
@@ -48,6 +59,52 @@ public sealed class PhoneLists
     /// <summary>My work items of the relevant sprints that are not done.</summary>
     public Load<IReadOnlyList<WorkItemRow>> WorkItems { get; }
 
+    /// <summary>Every active pull request of the project: read only when its tab is shown, and never stored.</summary>
+    public Load<AllPullRequests> AllActive { get; }
+
+    /// <summary>The tab of the Pull requests place that is shown.</summary>
+    public PullTab Tab { get; private set; }
+
+    /// <summary>What the Pull requests place is filtered by; kept while the app runs, per project.</summary>
+    public PullFilter Filter => _filters.Of(_connection.ProjectId);
+
+    public void Show(PullTab tab)
+    {
+        Tab = tab;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Filters what was read; nothing is asked for.</summary>
+    public void Show(PullFilter filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        _filters.Keep(_connection.ProjectId, filter);
+        Changed?.Invoke();
+    }
+
+    /// <summary>The rows the filter leaves. One that the phone kept from before says too little: it is left out.</summary>
+    public IReadOnlyList<PullRequestRow> Filtered(IReadOnlyList<PullRequestRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var filter = Filter;
+        return filter.IsEmpty ? rows : [.. rows.Where(r => r.Facts is { } facts && filter.Matches(facts))];
+    }
+
+    /// <summary>How many rows of the tab the filter could not look at.</summary>
+    public int NotFiltered => Filter.IsEmpty ? 0 : TabRows?.Count(r => r.Facts is null) ?? 0;
+
+    /// <summary>How many the filter leaves of the tab; null while it is not read.</summary>
+    public int? Left => TabRows is { } rows ? Filtered(rows).Count : null;
+
+    /// <summary>What was read for the tab, for the filter's choices.</summary>
+    public IReadOnlyList<PullRequestSnapshot> ReadForTab => [.. (TabRows ?? []).Select(r => r.Facts).OfType<PullRequestSnapshot>()];
+
+    private IReadOnlyList<PullRequestRow>? TabRows => Tab switch
+    {
+        PullTab.Mine => ToReview.Value is null && Created.Value is null ? null : [.. (ToReview.Value ?? []).Concat(Created.Value ?? [])],
+        PullTab.AllActive => AllActive.Value?.Rows,
+    };
+
     /// <summary>Shows what the phone kept from before, until something is read.</summary>
     public async Task ShowStoredAsync()
     {
@@ -60,7 +117,11 @@ public sealed class PhoneLists
     public async Task RefreshAsync(Place place, bool pulled)
     {
         var wanted = new List<Task<bool>>();
-        if (place is Place.MyWork or Place.PullRequests)
+        if (place == Place.PullRequests && Tab == PullTab.AllActive)
+        {
+            wanted.Add(ReadAllAsync(pulled));
+        }
+        else if (place is Place.MyWork or Place.PullRequests)
         {
             wanted.Add(ReadAsync<IReadOnlyList<PullRequestRow>>(ToReview, "to-review", RowsJsonContext.Default.IReadOnlyListPullRequestRow, pulled, async ct =>
                 Rows((await LoadPullRequests.ReviewingAsync(_connection, ct)).Items.Where(p => p.Group == PullRequestGroup.NeedsMyReview))));
@@ -80,6 +141,7 @@ public sealed class PhoneLists
             ToReview.TokenWorks();
             Created.TokenWorks();
             WorkItems.TokenWorks();
+            AllActive.TokenWorks();
         }
     }
 
@@ -113,14 +175,14 @@ public sealed class PhoneLists
     public bool IsSlow(Place place) => Shown(place).Any(l => l.IsSlow);
 
     /// <summary>A pull request as a list read it in this run, for its page's header and a mention; else null.</summary>
-    internal PullRequestSnapshot? Find(int id) => _snapshots.GetValueOrDefault(id);
+    internal PullRequestSnapshot? Find(int id) => _snapshots.GetValueOrDefault(id) ?? _others.GetValueOrDefault(id);
 
     /// <summary>A pull request of mine that is open, as the list of now has it, and when that was read; else null.</summary>
     internal (PullRequestSnapshot Pull, DateTimeOffset ReadAt)? OpenNow(int id) =>
         Created is { Trouble: null, Value: { } rows, ReadAt: { } at } && rows.Any(r => r.Id == id) && Find(id) is { } pull ? (pull, at) : null;
 
     /// <summary>A pull request's row, also one the phone kept from before.</summary>
-    public PullRequestRow? Row(int id) => (ToReview.Value ?? []).Concat(Created.Value ?? []).FirstOrDefault(r => r.Id == id);
+    public PullRequestRow? Row(int id) => (ToReview.Value ?? []).Concat(Created.Value ?? []).Concat(AllActive.Value?.Rows ?? []).FirstOrDefault(r => r.Id == id);
 
     /// <summary>The state of a work item was changed: to what, or null when that is not known.</summary>
     internal void Outdate(ChangedState? now) => WorkItems.Outdate(now is null ? null : now.InMine);
@@ -130,6 +192,7 @@ public sealed class PhoneLists
     {
         ToReview.Outdate(null);
         Created.Outdate(null);
+        AllActive.Outdate(null);
     }
 
     internal void Stop()
@@ -137,10 +200,17 @@ public sealed class PhoneLists
         ToReview.Stop();
         Created.Stop();
         WorkItems.Stop();
+        AllActive.Stop();
     }
 
     private IEnumerable<(Trouble? Trouble, DateTimeOffset? ReadAt, bool IsReading, bool IsSlow)> Shown(Place place)
     {
+        if (place == Place.PullRequests && Tab == PullTab.AllActive)
+        {
+            yield return (AllActive.Trouble, AllActive.ReadAt, AllActive.IsReading, AllActive.IsSlow);
+            yield break;
+        }
+
         yield return (ToReview.Trouble, ToReview.ReadAt, ToReview.IsReading, ToReview.IsSlow);
         yield return (Created.Trouble, Created.ReadAt, Created.IsReading, Created.IsSlow);
         if (place == Place.MyWork)
@@ -159,6 +229,28 @@ public sealed class PhoneLists
         }
 
         return rows;
+    }
+
+    // As the desktop reads it, and only in memory: it is everyone's.
+    private Task<bool> ReadAllAsync(bool pulled)
+    {
+        if (_reading.TryGetValue(AllActive, out var running) && !running.IsCompleted)
+        {
+            return running;
+        }
+
+        return pulled || AllActive.IsDue ? _reading[AllActive] = AllActive.RunAsync(async ct =>
+        {
+            var list = await LoadPullRequests.AllActiveAsync(_connection, ct);
+            var rows = new List<PullRequestRow>();
+            foreach (var pr in list.Items)
+            {
+                _others[pr.Id] = pr;
+                rows.Add(PullRequestRow.Of(pr));
+            }
+
+            return new AllPullRequests(rows, list.MayHaveMore);
+        }) : Task.FromResult(false);
     }
 
     private async Task ShowAsync<T>(Load<T> list, string key, JsonTypeInfo<T> type)

@@ -17,11 +17,11 @@ public sealed class SwitchTests
     {
         ["src/DevOpsDeck.App/Features/PullRequests/DraftRow.cs"] = 2,
         ["src/DevOpsDeck.App/Features/PullRequests/DraftRules.cs"] = 1,
-        ["src/DevOpsDeck.App/Features/PullRequests/PullRequestFilterRules.cs"] = 2,
         ["src/DevOpsDeck.App/Features/WorkItems/MarkdownBlocks.cs"] = 2,
         ["src/DevOpsDeck.App/Shared/Drafts/ConnectionDrafts.cs"] = 1,
         ["src/DevOpsDeck.App/Shell/PaletteItems.cs"] = 1,
         ["src/DevOpsDeck.App/Shell/PaletteSearch.cs"] = 1,
+        ["src/DevOpsDeck.Core/Features/PullRequests/PullRequestFilterRules.cs"] = 2,
         ["src/DevOpsDeck.Core/Shared/Design/Diff/DiffText.cs"] = 1,
         ["src/DevOpsDeck.Core/Shared/People/TeamMembers.cs"] = 1,
         ["src/DevOpsDeck.Phone/Code/CodePlace.cs"] = 1,

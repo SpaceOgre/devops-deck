@@ -24,6 +24,9 @@ public static class LoadPullRequests
     /// </summary>
     public const int MaxAllActive = 300;
 
+    /// <summary>What is said above a list of All active that stopped at <see cref="MaxAllActive"/>.</summary>
+    public static string AllActiveCutWords { get; } = $"Showing the first {MaxAllActive.ToString(System.Globalization.CultureInfo.InvariantCulture)}, newest first.";
+
     /// <summary>The list endpoint cuts descriptions at this many characters.</summary>
     public const int ListDescriptionLimit = 400;
 

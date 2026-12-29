@@ -54,6 +54,10 @@ public sealed record PullRequestRow(
     [JsonIgnore]
     public bool IsDetailed { get; init; }
 
+    /// <summary>What the filter looks at: the pull request as it was read. Only in rows just read; never stored.</summary>
+    [JsonIgnore]
+    public PullRequestSnapshot? Facts { get; init; }
+
     public static PullRequestRow Of(PullRequestSnapshot pr)
     {
         ArgumentNullException.ThrowIfNull(pr);
@@ -61,6 +65,7 @@ public sealed record PullRequestRow(
         return new(pr.Id, pr.Title, pr.Author, pr.AuthorId, pr.Repository, PullRequestRules.RowStatus(pr), badge, tone, pr.CreatedAt)
         {
             Person = PullRequestPresenter.Author(pr),
+            Facts = pr,
             Stop = StopOf(pr),
             IsReady = ReadyToComplete(pr),
             IsDetailed = pr.DetailsLoaded || pr.IsDraft,
@@ -74,8 +79,8 @@ public sealed record PullRequestRow(
         : pr.ChecksSummary == CheckState.Failed ? PullRequestStop.ChecksFailed
         : pr.Checks.Any(c => c is { IsBlocking: true, IsExpired: true }) ? PullRequestStop.ChecksExpired
         : pr.ReviewState != ReviewState.ChangesRequested ? null
-        : pr.Reviewers.Any(r => !r.HasDeclined && r.Vote <= PullRequestRules.Rejected) ? PullRequestStop.Rejected
-        : PullRequestStop.WaitsForAuthor;
+        : PullRequestRules.WaitsForAuthor(pr) ? PullRequestStop.WaitsForAuthor
+        : PullRequestStop.Rejected;
 
     /// <summary>
     /// Whether <paramref name="pr"/>, one of mine, can be completed now. Said only when all it rests on was read: its
@@ -100,7 +105,8 @@ public sealed record PullRequestRow(
         }
         && pr.Checks.Where(c => c.IsBlocking).All(c => c is { State: CheckState.Succeeded, IsExpired: false });
 
-    // One badge has room: what stops it first, then what waits, then what is good, then what was said.
+    // One badge has room: what stops it first, then what waits, then what is good, then what was said. All active reads no
+    // policies, so a row there never says "Approved": the votes alone do not tell.
     private static (string? Text, StatusKind Status) BadgeOf(PullRequestSnapshot pr) =>
         pr.IsDraft ? ("Draft", StatusKind.Neutral)
         : pr.HasConflicts ? ("Conflict", StatusKind.Failed)
@@ -109,7 +115,7 @@ public sealed record PullRequestRow(
         : pr.ChecksSummary == CheckState.Waiting && OnlyOptionalFailed(pr) ? ("Optional check failed", StatusKind.Waiting)
         : pr.ChecksSummary == CheckState.Waiting ? ("Checks waiting", StatusKind.Waiting)
         : pr.ChecksSummary == CheckState.Running ? ("Checks running", StatusKind.Running)
-        : pr.ReviewState == ReviewState.Approved ? ("Approved", StatusKind.Succeeded)
+        : pr.ReviewState == ReviewState.Approved && pr.Group != PullRequestGroup.AllActive ? ("Approved", StatusKind.Succeeded)
         : pr.UnresolvedComments is > 0 and var n ? (n == 1 ? "1 comment" : $"{n} comments", StatusKind.Neutral)
         : (null, StatusKind.Neutral);
 

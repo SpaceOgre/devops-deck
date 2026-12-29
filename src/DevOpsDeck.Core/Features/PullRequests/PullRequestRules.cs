@@ -63,6 +63,13 @@ public static class PullRequestRules
     public const int WaitingForAuthor = -5;
     public const int Rejected = -10;
 
+    /// <summary>Somebody asks the author for changes, and nobody has rejected it: the votes alone say it.</summary>
+    public static bool WaitsForAuthor(PullRequestSnapshot pr)
+    {
+        ArgumentNullException.ThrowIfNull(pr);
+        return pr.ReviewState == ReviewState.ChangesRequested && !pr.Reviewers.Any(r => !r.HasDeclined && r.Vote <= Rejected);
+    }
+
     // Reviews, comments and merge strategy have their own presentation. Their evaluations enter the Checks section
     // only when the user can act on the PR's auto-complete preference.
     private static readonly HashSet<Guid> _policiesShownElsewhere =

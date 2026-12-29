@@ -78,6 +78,8 @@ public enum PhoneFront
 public sealed partial class PhoneApp : IDisposable
 {
     private readonly SettingsFile _file;
+    // Each project's pull request filter, while the app runs: it names people and branches, so it is never written.
+    private readonly PullRequests.PullFilters _pullFilters = new();
     private SettingsState _state;
     private bool _isStarted;
     private string? _goOnWith;
@@ -710,7 +712,7 @@ public sealed partial class PhoneApp : IDisposable
     internal PhoneSession Make(PhoneConnection connection, string token)
     {
         var id = connection.ProjectId;
-        var session = PhoneSession.Open(connection, token, Environment.Network(), Lists.Of(id), Environment.Time, Texts, Unsure);
+        var session = PhoneSession.Open(connection, token, Environment.Network(), Lists.Of(id), Environment.Time, Texts, Unsure, _pullFilters);
         session.CommentEnded += (page, result) => Ended(session, page, result);
         session.Send.Ended = (write, outcome) =>
         {

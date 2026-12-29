@@ -167,7 +167,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IPullRequestLis
 
     /// <summary>All active's line when the list stopped at its cap, else null.</summary>
     public string? AllActiveCutText => IsAllActive && AllLists?.MayHaveMore == true
-        ? $"Showing the first {LoadPullRequests.MaxAllActive.ToString(System.Globalization.CultureInfo.InvariantCulture)}, newest first. Filters apply to these."
+        ? $"{LoadPullRequests.AllActiveCutWords} Filters apply to these."
         : null;
 
     /// <summary>All active's line when the project has no active pull request at all.</summary>
