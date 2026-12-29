@@ -67,6 +67,7 @@ public sealed class PhoneRequestsTests
         "GitClient.DescriptionBody",
         "GitClient.DraftBody",
         "GitClient.IsObjectId",
+        "GitClient.LikesPath",
         "GitClient.PullRequestPath",
         "GitClient.NewThreadBody",
         "GitClient.ThreadsPath",
@@ -113,15 +114,17 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A fifteenth write is a decision, not a line somebody adds.</summary>
+    /// <summary>A seventeenth write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_fourteen_writes() =>
+    public async Task There_are_exactly_sixteen_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
             "GitClient.CreateThreadAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads?api-version=7.1 application/json",
             "WorkItemsClient.UpdateCommentAsync PATCH {name}/_apis/wit/workItems/{n}/comments/{n}?format=markdown&api-version=7.2-preview.4 application/json",
             "GitClient.UpdateCommentAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}?api-version=7.1 application/json",
+            "GitClient.LikeCommentAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}/likes?api-version=7.1 ",
+            "GitClient.UnlikeCommentAsync DELETE {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}/likes?api-version=7.1 ",
             "WorkItemsClient.UpdateAsync PATCH _apis/wit/workitems/{n}?api-version=7.1 application/json-patch+json",
             "WorkItemsClient.EditAsync PATCH _apis/wit/workitems/{n}?$expand=all&api-version=7.2-preview.3 application/json-patch+json",
             "ApprovalsClient.UpdateAsync PATCH {name}/_apis/pipelines/approvals?api-version=7.1 application/json",
@@ -168,6 +171,10 @@ public sealed class PhoneRequestsTests
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["OwnCommentText.SendAsync", "LongText.SendAsync", "PullRequestDescription.SendAsync"])).IsEmpty();
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["IEditedText.SendAsync"])).IsEquivalentTo([("CommentEdit", "IEditedText.SendAsync")]);
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentEdit.SaveAsync"])).IsEquivalentTo([("CommentPage", "CommentEdit.SaveAsync")]);
+
+        // A like goes at the tap on the thumb, and nothing without screens starts one.
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.LikeCommentAsync"])).IsEquivalentTo([("CommentLikes", "SendStep.LikeCommentAsync")]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentLikes.TapAsync"])).IsEmpty();
 
         // An image goes in the same tap, before the text, and in no other way.
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.UploadImageAsync"])).IsEquivalentTo([("CommentPage", "SendStep.UploadImageAsync")]);

@@ -109,7 +109,7 @@ public sealed class WriteSwitchTests
     [Test]
     [MatrixDataSource]
     public async Task A_new_write_is_waited_for_anew(
-        [Matrix("comment", "edit", "state", "approval", "vote", "auto-complete", "publish")] string kind, [Matrix("switch", "link", "add", "remove")] string way)
+        [Matrix("comment", "edit", "state", "approval", "vote", "auto-complete", "publish", "like")] string kind, [Matrix("switch", "link", "add", "remove")] string way)
     {
         // The first is not taken, so that the same can be sent once more.
         var until = new TaskCompletionSource();
@@ -355,6 +355,9 @@ public sealed class WriteSwitchTests
             case "publish":
                 session.Publishing.Tap(await PullRequestAsync(4802));
                 return session.Publishing.ConfirmAsync(session.Publishing.Asking!, _ => Task.FromResult(true));
+            case "like":
+                var liked = await PullRequestAsync(4821);
+                return session.Likes.TapAsync(liked, 2, 2);
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind));
         }

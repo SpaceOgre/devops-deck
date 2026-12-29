@@ -722,6 +722,7 @@ public sealed partial class PhoneApp : IDisposable
                 Checking.Note(write, outcome);
             }
         };
+        session.Likes.Ended += (about, result) => Ended(session, about, result);
         session.States.Asks += move => Ask(session, move);
         session.States.Changed += () => CloseQuestion(session);
         session.States.Ended += (move, result, now) => Ended(session, move, result, now);
@@ -871,6 +872,45 @@ public sealed partial class PhoneApp : IDisposable
         SendOutcome.TokenRefused => $"{edited.Change} was not saved: Azure DevOps no longer accepts the token. The text is kept.",
         SendOutcome.NotSent or SendOutcome.Rejected => $"{edited.Change} was not saved. The text is kept.",
     };
+
+    // Nothing is said of one that went through: the thumb says it. A refusal over the pull request has the sheet a comment has.
+    private void Ended(PhoneSession session, LikeEnd about, SendResult result)
+    {
+        var isOnTop = Session == session && Navigation.Top switch
+        {
+            PullRequestScreen screen => screen.Id == about.PullRequest,
+            FileScreen screen => screen.PullRequestId == about.PullRequest,
+            _ => false,
+        };
+        var what = about.Removes ? "your like removal" : "your like";
+        var words = result.Outcome switch
+        {
+            SendOutcome.Sent => null,
+            SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile => result.Text is { Length: > 0 } text ? text : $"It is not known whether {what} on !{about.PullRequest} was sent.",
+            SendOutcome.Refused when isOnTop => null,
+            SendOutcome.Refused => $"Azure DevOps refused {what} on !{about.PullRequest}: the token may only read, or you may not comment there.",
+            SendOutcome.NotSent or SendOutcome.Rejected or SendOutcome.TokenRefused => $"{(about.Removes ? "Your like is not removed" : "Your like was not sent")} on !{about.PullRequest}. {result.Text}",
+        };
+        if (Session != session)
+        {
+            Projects.Heard(session, result.Outcome, words ?? string.Empty);
+            return;
+        }
+
+        if (words is not null)
+        {
+            // The next result takes the place of the one that could be undone.
+            session.States.DropUndo();
+            _words = (words, null);
+        }
+
+        if (isOnTop && result.Outcome == SendOutcome.Refused)
+        {
+            Navigation.Push(new WriteRefusedSheet());
+        }
+
+        RaiseChanged();
+    }
 
     private void Ask(PhoneSession session, StateMove move)
     {

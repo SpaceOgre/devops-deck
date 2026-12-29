@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 namespace DevOpsDeck.Phone.Fixtures;
 
 /// <summary>
-/// The comments that were sent to the invented organisation, and the texts that comments were changed to: each is answered as Azure
+/// The comments that were sent to the invented organisation, the texts that comments were changed to, and the likes: each is answered as Azure
 /// DevOps answers one, and is there when the comments are read again. In memory, and gone with the app.
 /// </summary>
 internal sealed class InventedComments(TimeProvider time)
@@ -16,6 +16,8 @@ internal sealed class InventedComments(TimeProvider time)
 
     // By the address of the comment, a sent one's too.
     private readonly Dictionary<string, string> _texts = new(StringComparer.OrdinalIgnoreCase);
+    // Whether the invented person likes a comment, by its address: only those that were liked or not liked here.
+    private readonly Dictionary<string, bool> _likes = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _asked = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _overtaken = new(StringComparer.OrdinalIgnoreCase);
     private int _number = 9000;
@@ -25,6 +27,21 @@ internal sealed class InventedComments(TimeProvider time)
 
     /// <summary>Another text for one comment.</summary>
     internal static bool IsChange(HttpRequestMessage request) => request.Method == HttpMethod.Patch && IsOne(request);
+
+    /// <summary>A like of a comment, or the end of one.</summary>
+    internal static bool IsLike(HttpRequestMessage request) =>
+        (request.Method == HttpMethod.Post || request.Method == HttpMethod.Delete) && request.RequestUri!.AbsolutePath.EndsWith("/likes", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Takes a like, or takes it back: Azure DevOps answers with nothing.</summary>
+    internal HttpResponseMessage TakeLike(HttpRequestMessage request)
+    {
+        lock (_gate)
+        {
+            _likes[request.RequestUri!.AbsolutePath[..^"/likes".Length]] = request.Method == HttpMethod.Post;
+        }
+
+        return new(HttpStatusCode.OK) { RequestMessage = request };
+    }
 
     /// <summary>Takes another text for a comment.</summary>
     internal async Task<HttpResponseMessage> ChangeAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -100,6 +117,22 @@ internal sealed class InventedComments(TimeProvider time)
         {
             comment[comment.ContainsKey("content") ? "content" : "text"] = text;
         }
+
+        if (!_likes.TryGetValue(path, out var likes))
+        {
+            return;
+        }
+
+        var me = Me();
+        var id = (string)me["id"]!;
+        var all = comment["usersLiked"]?.AsArray() ?? [];
+        var others = all.Where(p => !string.Equals((string?)p?["id"], id, StringComparison.OrdinalIgnoreCase)).Select(p => p!.DeepClone()).ToList();
+        if (likes)
+        {
+            others.Add(me);
+        }
+
+        comment["usersLiked"] = new JsonArray([.. others]);
     }
 
     // Under _gate.
@@ -149,7 +182,7 @@ internal sealed class InventedComments(TimeProvider time)
         List<JsonObject> sent;
         lock (_gate)
         {
-            if (request.Method != HttpMethod.Get || !answer.IsSuccessStatusCode || !(isList ? _sent.ContainsKey(path) || _texts.Count > 0 : _texts.ContainsKey(path)))
+            if (request.Method != HttpMethod.Get || !answer.IsSuccessStatusCode || !(isList ? _sent.ContainsKey(path) || _texts.Count > 0 || _likes.Count > 0 : _texts.ContainsKey(path)))
             {
                 return answer;
             }

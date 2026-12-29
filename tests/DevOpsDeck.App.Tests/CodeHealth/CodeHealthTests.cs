@@ -18,7 +18,7 @@ public sealed partial class CodeHealthTests
     // Rule 1. The files beside the first that put an enum of the client in words or in another type, with two arms or more.
     private static readonly Dictionary<string, string[]> _enumsInMoreFiles = new()
     {
-        ["AdoErrorKind"] = ["CommentReactions.cs", "ConnectionErrors.cs", "LikeComment.cs", "RequeueCheck.cs", "TokenAccess.cs"],
+        ["AdoErrorKind"] = ["CommentLikeRules.cs", "CommentReactions.cs", "ConnectionErrors.cs", "RequeueCheck.cs", "TokenAccess.cs"],
         ["BuildResult"] = ["NewerRuns.cs", "PipelineRunRules.cs"],
         ["DefinitionQueueStatus"] = ["PipelineSummary.cs", "RunPipelineRules.cs"],
         ["GitStatusState"] = ["MergeQueueStatus.cs", "PullRequestRules.cs"],

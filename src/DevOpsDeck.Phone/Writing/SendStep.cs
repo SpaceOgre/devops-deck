@@ -197,6 +197,25 @@ internal sealed class SendStep
         ResultOf);
 
     /// <summary>
+    /// A like of a comment on a pull request, or with <paramref name="removes"/> the end of the person's own; null when another write is on
+    /// its way. One that Azure DevOps says is so already (409) counts as sent. A refusal for any other reason is said in the desktop's words
+    /// (<see cref="CommentLikeRules.Words"/>).
+    /// </summary>
+    internal Task<SendResult?> LikeCommentAsync(Guid repository, int id, int thread, int comment, bool removes)
+    {
+        var what = removes ? CommentLikeRules.Removal : CommentLikeRules.Like;
+        return SendAsync(
+            removes ? "DELETE" : "POST",
+            _http.BuildUri(GitClient.LikesPath(_project, repository, id, thread, comment)),
+            [],
+            () => removes
+                ? _git.UnlikeCommentAsync(_project, repository, id, thread, comment)
+                : _git.LikeCommentAsync(_project, repository, id, thread, comment),
+            "Nothing was changed.",
+            ex => LikeResultOf(ex, what));
+    }
+
+    /// <summary>
     /// The text of an own comment on a work item, as Markdown. That the item is in the connected project was read before
     /// <paramref name="item"/> could be made: the comment's own read comes after that, and is the last before this.
     /// </summary>
@@ -572,6 +591,23 @@ internal sealed class SendStep
         } => new(SendOutcome.ChangedMeanwhile, "Azure DevOps did not take your answer. It may have been answered meanwhile, or no longer waits. It is read again."),
         _ => ResultOf(ex),
     };
+
+    private SendResult LikeResultOf(AdoApiException ex, string what)
+    {
+        if (ex is { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.Conflict })
+        {
+            return new(SendOutcome.Sent);
+        }
+
+        if (ex is { WriteWasAccepted: false, WriteMayHaveArrived: true })
+        {
+            return new(SendOutcome.MayHaveBeenSent, CommentLikeRules.Words(ex, what));
+        }
+
+        return ex is { NothingWasSent: false, Kind: AdoErrorKind.NotFound }
+            ? new(SendOutcome.ChangedMeanwhile, CommentLikeRules.Words(ex, what))
+            : ResultOf(ex);
+    }
 
     private SendResult PullRequestResultOf(AdoApiException ex, string no) => ex switch
     {

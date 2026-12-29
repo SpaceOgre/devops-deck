@@ -107,6 +107,8 @@ empty), and the `PATCH` changes nothing else of it, auto-complete included.
 
 ## Likes
 
+When a like can be given and what a refusal says are `CommentLikeRules` in Core, shared with [the phone](#likes-on-the-phone).
+
 `usersLiked` comes with the threads. `CommentBlock` shows the thumb and count, on the Comments tab and in the diff
 alike.
 
@@ -117,9 +119,31 @@ alike.
 - **Not offered while the signed-in user's id is unknown**: the app could not tell whose like it is, and Undo could
   remove someone's.
 - 409 (already liked, or not liked) says so and offers no Undo. Every other refusal is in the app's words
-  (`CommentLikes`), never the server's. No answer, or one that does not refuse, is "not known whether it was sent"; a
+  (`CommentLikeRules.Words`), never the server's. No answer, or one that does not refuse, is "not known whether it was sent"; a
   success that cannot be read counts as sent.
 - The likers are named by display name; a blank one is "someone", never a sign-in name or id.
+
+### Likes on the phone
+
+A thumb on every comment of a pull request, on the Comments tab and where a file shows it (`ThreadCard`, `CommentLikes`). One tap likes, the next takes it back: **no question, no prompt, no toast for a success**, and not behind [Change pull requests](android-writing.md#a-vote-on-a-pull-request), as it needs what a comment needs. When it can be done and the words are the ones above, in Core (`CommentLikeRules`). What is the phone's own:
+
+- **A count and no thumb** on a completed or abandoned pull request and while it is not known who is signed in. A deleted or system comment has neither. A refusal does not take the thumbs away, as it does not take an own comment's Edit away.
+- **What is shown changes when Azure DevOps has accepted it**, then the threads are read again, in one request. A second tap on the same comment does nothing meanwhile; another comment's like waits its turn.
+- **A read that began before an accepted like does not undo it**, also on a page that was left and opened again (`CommentLikes` keeps what was taken).
+- **Only the thumb is drawn again** (`LikeSlot`). A card stays while its thread says the same but for the likes (`PullRequestPage.CardOf`), on every read, so an opened part, a selected text and a screen reader's place stay.
+- **409 is "already so"**: the thumb becomes what was asked for, with no error.
+- **Without a clear answer** nothing is shown as done, and the next tap after a read that failed only reads, one read at a time, and says that it is still not known. Nothing is sent twice by itself. This is kept in memory only, as a restart reads the pull request anew.
+- It goes from the page's connection and project, also when another was chosen meanwhile, and switching project waits for it as for any write.
+
+| Answer | Said | Then |
+|---|---|---|
+| A success, or 409 | Nothing | The threads are read again |
+| 404 | The desktop's words | The threads are read again |
+| 403; 401 or a sign-in page while the token still reads | The sheet that names Pull Request Threads | |
+| 429, no connection to send on, a refused token | Why | |
+| The connection broke, a time-out, a 5xx, another redirect | It is not known whether it was sent | The threads are read again |
+
+**Requests**: 2 for a like or its end (the write, the threads). It goes through [the send step](android-writing.md#the-send-step); neither write has a body.
 
 ## Mentions
 
