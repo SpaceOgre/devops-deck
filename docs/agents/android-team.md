@@ -58,8 +58,8 @@ request build has every deploy stage pending, and would be "queued" for producti
   known. It folds to the first line and stays folded (`PhoneProject.CalendarFolded`), and like the desktop's starts
   folded with more than `ReleaseCalendar.UnfoldedEnvironments` environments. A tap on a row writes under it what is
   there; a screen reader reads each row as one sentence (`CalendarView`).
-- **What does not fit is left out**, in this order (`CalendarFit`): a sprint's name before its version line, and what an
-  environment runs before its name, which is cut only then; a word in a bar or after today's line that does not fit is not
+- **What does not fit is left out** (`CalendarFit`): a sprint's name before its version line. What an environment runs
+  goes under its name when it does not fit beside it; its name is cut only when it alone is too wide. A word in a bar or after today's line that does not fit is not
   drawn, "since" before what waits. Every fact is in the row's sentence.
 - **When the deployments could never be read** the versions are there without columns, and a line says that it is not known
   where they are. Nothing then says "not deployed".

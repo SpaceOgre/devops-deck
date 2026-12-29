@@ -244,10 +244,11 @@ internal sealed class CalendarView : StackPanel
         private readonly CalendarView _view;
         private readonly int? _index;
         private readonly Action<CalendarRow, DrawingContext>? _bars;
+        private readonly double _height;
 
         internal CalendarRow(CalendarView view, double height, int? index, Action<CalendarRow, DrawingContext>? bars)
         {
-            (_view, _index, _bars, Height) = (view, index, bars, height);
+            (_view, _index, _bars, _height) = (view, index, bars, height);
             Tapped += (_, e) =>
             {
                 if (Tip is { } tip && Tapping is { } tapping && Right > Left)
@@ -288,6 +289,18 @@ internal sealed class CalendarView : StackPanel
         internal IBrush Brush(string key) =>
             this.TryFindResource(key, ActualThemeVariant, out var found) && found is IBrush brush ? brush : Brushes.Gray;
 
+        // An environment whose version does not fit beside its name has it under the name, on a higher row.
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            if (_index is not { } index || Tone is null || double.IsInfinity(availableSize.Width))
+            {
+                return new Size(0, _height);
+            }
+
+            var (name, rest, isUnder) = Label(index, availableSize.Width);
+            return new Size(0, isUnder ? Math.Max(_height, name.Height + rest!.Height + Pad) : _height);
+        }
+
         protected override AutomationPeer OnCreateAutomationPeer() => Said is null ? base.OnCreateAutomationPeer() : new SpokenPeer(this);
 
         public override void Render(DrawingContext context)
@@ -317,7 +330,7 @@ internal sealed class CalendarView : StackPanel
 
             if (_index is { } index)
             {
-                Label(context, index);
+                DrawLabel(context, index);
                 _bars?.Invoke(this, context);
             }
 
@@ -326,23 +339,35 @@ internal sealed class CalendarView : StackPanel
             context.DrawRectangle(Brush("Text.Primary"), null, new Rect(Math.Clamp(today - (Line / 2), Left, Right - Line), top, Line, Bounds.Height - top));
         }
 
-        private void Label(DrawingContext context, int index)
+        // The label's parts, and whether the second goes under the first; without a second one it is left out.
+        private (FormattedText Name, FormattedText? Second, bool IsUnder) Label(int index, double width)
         {
             var (first, second, isMono) = _view._labels[index];
-            var column = _view.Column(Bounds.Width);
+            var column = _view.Column(width);
             var name = Format(first, Tone is null ? Brush("Text.Primary") : Brush($"{Tone}.Foreground"), isBold: true, isMono);
             var used = name.Width;
             name.MaxTextWidth = column + 1;
             name.MaxLineCount = 1;
             name.Trimming = TextTrimming.CharacterEllipsis;
-            context.DrawText(name, new Point(0, (Bounds.Height - name.Height) / 2));
-            if (second is not null)
+            if (second is null)
             {
-                var rest = Format(second, Brush(Tone is null ? "Text.Muted" : "Text.Primary"), isBold: Tone is not null);
-                if (CalendarFit.ShowsSecond(used, Pad, rest.Width, column))
-                {
-                    context.DrawText(rest, new Point(used + Pad, (Bounds.Height - rest.Height) / 2));
-                }
+                return (name, null, false);
+            }
+
+            var rest = Format(second, Brush(Tone is null ? "Text.Muted" : "Text.Primary"), isBold: Tone is not null);
+            return CalendarFit.ShowsSecond(used, Pad, rest.Width, column) ? (name, rest, false)
+                : Tone is not null && rest.Width <= column ? (name, rest, true)
+                : (name, null, false);
+        }
+
+        private void DrawLabel(DrawingContext context, int index)
+        {
+            var (name, rest, isUnder) = Label(index, Bounds.Width);
+            var top = (Bounds.Height - name.Height - (isUnder ? rest!.Height : 0)) / 2;
+            context.DrawText(name, new Point(0, top));
+            if (rest is not null)
+            {
+                context.DrawText(rest, isUnder ? new Point(0, top + name.Height) : new Point(Math.Min(name.Width, name.MaxTextWidth) + Pad, (Bounds.Height - rest.Height) / 2));
             }
         }
     }

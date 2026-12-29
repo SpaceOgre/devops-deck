@@ -5,7 +5,8 @@ namespace DevOpsDeck.Phone.Team;
 /// <summary>
 /// How the desktop's calendar (<see cref="ReleaseCalendar"/>) goes on a narrow screen, in numbers: the labels' column,
 /// what of a label is left out, how many days are drawn and what a tap says. What does not fit is left out in this order:
-/// a sprint's name before its version line, and what an environment runs before its name (which is cut only then).
+/// a sprint's name before its version line. What an environment runs goes under its name when it does not fit beside it,
+/// and is left out only when it does not fit there either; its name is cut only when it alone is wider than the column.
 /// A word of a bar or after today's line that does not fit is not drawn; every fact is in the row's sentence.
 /// </summary>
 public static class CalendarFit
