@@ -109,6 +109,10 @@ internal sealed class Shell : Grid
 
     internal Phone.Updates.PhoneUpdates Updates => _app.Updates;
 
+    internal bool ShowsSwitchLine(Phone.PullRequests.PullRequestPage page) => _app.ShowsSwitchLine(page);
+
+    internal void HideSwitchLine() => _app.HideSwitchLine();
+
     /// <summary>Something is there to see: the lock, connecting or a screen.</summary>
     internal bool HasContent => _front is not null || _views.Count > 0;
 

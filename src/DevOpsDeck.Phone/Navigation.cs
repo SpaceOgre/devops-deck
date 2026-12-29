@@ -299,7 +299,8 @@ public sealed record WikiSheet : Screen
 /// <summary>The search in the wiki. What was searched for is not part of it: that is never written anywhere.</summary>
 public sealed record WikiSearchScreen : Screen;
 
-public sealed record SettingsScreen : Screen;
+/// <param name="AtSwitch">It begins at the switch "Change pull requests".</param>
+public sealed record SettingsScreen(bool AtSwitch = false) : Screen;
 
 /// <summary>The choice of another of the phone's projects.</summary>
 public sealed record ProjectSheet : Screen

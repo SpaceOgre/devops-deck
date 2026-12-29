@@ -372,7 +372,7 @@ need no button (pull down).
 ## What is stored
 
 - **The token**, encrypted ([The token](#the-token)), and `settings.json`: the organisation, [projects](android-projects.md) and teams, your id and
-  name, and the switches (whether a changed file shows whole is one).
+  name, and the switches (whether a changed file shows whole is one, and whether the line about [Change pull requests](android-writing.md#a-vote-on-a-pull-request) was hidden).
 - **The lists** (`ListStore`, one file per list and project): ids, titles, states, names and dates, so the app starts with something to
   see. Of the sprints only the current ones, without their items' descriptions and people's sign-in names
   (`SprintItems.ToStore`). A pull request's row also has what stops it, and a work item's whether it is started; a list

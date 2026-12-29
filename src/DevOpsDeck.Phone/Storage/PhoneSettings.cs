@@ -69,6 +69,9 @@ public sealed record PhoneSettings
     /// <summary>A changed file shows all its lines, not only those beside a change.</summary>
     public bool WholeFile { get; init; }
 
+    /// <summary>The line under an open pull request that says <see cref="Writing.SwitchLine.Words"/> was closed by its cross: for every project, and for good.</summary>
+    public bool SwitchLineHidden { get; init; }
+
     /// <summary>
     /// Everything was to be removed while an answer to an approval was on its way, and nobody has heard what became of it. With a
     /// connection the removing is not done yet: the next start does it. Without one it is said, until the phone is connected again.
