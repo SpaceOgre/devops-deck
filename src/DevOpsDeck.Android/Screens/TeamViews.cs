@@ -22,14 +22,38 @@ internal static class PipelinesTop
         {
             header.Children.Add(Ui.Tabs([.. team.Tabs.Select(t => t.ToString())], team.Tabs.TakeWhile(t => t != team.Tab).Count(), i =>
             {
-                team.Show(team.Tabs[i]);
+                shell.ShowPipelinesTab(team.Tabs[i]);
                 shell.FollowTab();
             }));
+        }
+
+        if (shell.ShowsProfileLine)
+        {
+            header.Children.Add(ProfileLine(shell, session));
         }
 
         header.Children.Add(says);
         header.MaxWidth = Sizes.Reading;
         return header;
+    }
+
+    // Where the tabs would be: what is missing, and the way to the project's team profile.
+    private static Border ProfileLine(Shell shell, PhoneSession session)
+    {
+        var words = Ui.Flat(Ui.Text(Phone.PhoneApp.ProfileLineWords, colour: "Text.Accent"), () => shell.Navigation.Push(new ProjectScreen(session.Saved.ProjectId)), Phone.PhoneApp.ProfileLineWords);
+        words.HorizontalAlignment = HorizontalAlignment.Stretch;
+        words.HorizontalContentAlignment = HorizontalAlignment.Left;
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var line = new Border { Child = grid, Padding = new Thickness(Sizes.Edge - Sizes.IconGap, Sizes.SmallGap), BorderThickness = new Thickness(0, 0, 0, 1) }
+            .Token(Border.BorderBrushProperty, "Border.Subtle");
+        var cross = Ui.Flat(Ui.Icon("Icon.Close", colour: "Text.Secondary"), () =>
+        {
+            shell.HideProfileLine();
+            line.IsVisible = false;
+        }, "Hide this line");
+        grid.Children.Add(words);
+        grid.Children.Add(cross.At(column: 1));
+        return line;
     }
 
     /// <summary>Whether a view made for <paramref name="tab"/> of <paramref name="team"/> is still the one to show.</summary>
@@ -196,6 +220,17 @@ internal sealed class ReleasesView : ScreenView
 
         List<Control> parts = [];
         _places.Clear();
+        if (_page.Head is { } head)
+        {
+            var calendar = _page.Calendar;
+            var folded = _shell.IsCalendarFolded(_page.CalendarEnvironments.Count);
+            parts.Add(Part("head", [head, calendar, folded], () => ReleaseHeadBlock.Build(head, calendar, _page.CalendarEnvironments, folded, () =>
+            {
+                _shell.FoldCalendar(!folded);
+                Draw();
+            })));
+        }
+
         if (_page.Old is { } old)
         {
             parts.Add(Part("old", [old], () => Line(old)));

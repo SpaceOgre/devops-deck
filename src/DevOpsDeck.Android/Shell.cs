@@ -113,6 +113,16 @@ internal sealed class Shell : Grid
 
     internal void HideSwitchLine() => _app.HideSwitchLine();
 
+    internal bool ShowsProfileLine => _app.ShowsProfileLine;
+
+    internal void HideProfileLine() => _app.HideProfileLine();
+
+    internal void ShowPipelinesTab(Phone.Team.PipelinesTab tab) => _app.ShowPipelinesTab(tab);
+
+    internal bool IsCalendarFolded(int environments) => _app.IsCalendarFolded(environments);
+
+    internal void FoldCalendar(bool folded) => _app.FoldCalendar(folded);
+
     /// <summary>Something is there to see: the lock, connecting or a screen.</summary>
     internal bool HasContent => _front is not null || _views.Count > 0;
 
@@ -432,6 +442,7 @@ internal sealed class Shell : Grid
         SearchScreen search => new SearchView(this, session, search),
         SprintSheet => new SprintSheetView(this, session),
         SprintFilterSheet => new SprintFilterView(this, session),
+        PullFilterSheet => new PullFilterView(this, session),
         PullRequestScreen pr => new PullRequestView(this, session, pr.Id),
         CommentScreen comment => new CommentView(this, session, comment),
         WriteRefusedSheet refused => new WriteRefusedView(this, needsCode: refused.NeedsCode),

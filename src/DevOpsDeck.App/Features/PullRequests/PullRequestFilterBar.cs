@@ -219,7 +219,7 @@ public sealed partial class PullRequestFilterBar : ObservableObject, IDisposable
 
     private void UpdateChoices()
     {
-        var choices = PullRequestFilterRules.Choices(_panel.ChoiceRows());
+        var choices = PullRequestRowFilter.Choices(_panel.ChoiceRows());
         Set(RepositoryChoices, choices.Repositories);
         Set(AuthorChoices, choices.Authors);
         Set(ReviewerChoices, choices.Reviewers);

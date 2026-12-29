@@ -7,6 +7,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.Phone;
+using DevOpsDeck.Phone.Lists;
+using DevOpsDeck.Phone.PullRequests;
 using DevOpsDeck.Phone.Reading;
 using DevOpsDeck.Phone.Sprints;
 using DevOpsDeck.PhoneUi.Controls;
@@ -78,6 +80,31 @@ internal abstract class SheetView : ScreenView
     }
 
     protected void Close() => Shell.Navigation.Back();
+
+    /// <summary>A filter's group: its name over its choices.</summary>
+    protected static Control Group(string name, params Control[] chips)
+    {
+        var title = Ui.Small(name, "Text.Secondary", bold: true);
+        AutomationProperties.SetHeadingLevel(title, 2);
+        return Ui.Padded(Ui.Column(Sizes.SmallGap, title, Ui.Wrapped(chips)), Sizes.SmallGap);
+    }
+
+    /// <summary>A filter's two buttons. The first is always there, so that "Show" does not change places under the finger.</summary>
+    /// <param name="isFiltered">Something is chosen.</param>
+    /// <param name="remove">Takes all of it away.</param>
+    /// <param name="show">The words of the button that closes the sheet.</param>
+    /// <param name="beside">Beside each other when both fit.</param>
+    protected Control FilterFoot(bool isFiltered, Action remove, string show = "Show", bool beside = false)
+    {
+        var clear = Ui.Secondary("Remove the filter", remove, isFiltered ? "Text.Primary" : "Text.Muted");
+        clear.IsEnabled = isFiltered;
+        clear.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var shown = Ui.Primary(show, Close);
+        Panel buttons = beside ? new ButtonPair() : new StackPanel { Spacing = Sizes.Gap };
+        buttons.Children.Add(clear);
+        buttons.Children.Add(shown);
+        return Ui.Padded(buttons, Sizes.IconGap, Sizes.IconGap);
+    }
 
     /// <summary>
     /// One of the choices, with a mark at the one shown: before the name, or at the end of a row that has a
@@ -189,22 +216,68 @@ internal sealed class SprintFilterView : SheetView
             Part("state", [string.Join('\n', choices.States), filter], () => Choice("State", choices.States, filter.State, s => filter with { State = s })),
             Part("person", [string.Join('\n', choices.Assignees), filter], () => Choice("Person", choices.Assignees, filter.Assignee, p => filter with { Assignee = p })),
             Part("type", [string.Join('\n', choices.Types), filter], () => Choice("Type", choices.Types, filter.Type, t => filter with { Type = t })));
-        Foot.Child = Part("done", [filter.IsEmpty], () =>
-            {
-                // Always there: "Show" must not change places under the finger.
-                var clear = Ui.Secondary("Remove the filter", () => _page.Show(SprintFilter.None), filter.IsEmpty ? "Text.Muted" : "Text.Primary");
-                clear.IsEnabled = !filter.IsEmpty;
-                clear.HorizontalAlignment = HorizontalAlignment.Stretch;
-                return Ui.Padded(Ui.Column(Sizes.Gap, clear, Ui.Primary("Show", Close)), Sizes.IconGap, Sizes.IconGap);
-            });
+        Foot.Child = Part("done", [filter.IsEmpty], () => FilterFoot(!filter.IsEmpty, () => _page.Show(SprintFilter.None)));
     }
 
     private Control Choice(string name, IReadOnlyList<string> values, string? chosen, Func<string?, SprintFilter> filter)
     {
-        var chips = Ui.Wrapped(Ui.Chip("Any", chosen is null, () => _page.Show(filter(null))));
-        chips.Children.AddRange(values.Select(v => Ui.Chip(v, string.Equals(v, chosen, StringComparison.OrdinalIgnoreCase), () => _page.Show(filter(v)))));
-        var title = Ui.Small(name, "Text.Secondary", bold: true);
-        AutomationProperties.SetHeadingLevel(title, 2);
-        return Ui.Padded(Ui.Column(Sizes.SmallGap, title, chips), Sizes.SmallGap);
+        return Group(name,
+        [
+            Ui.Chip("Any", chosen is null, () => _page.Show(filter(null))),
+            .. values.Select(v => Ui.Chip(v, string.Equals(v, chosen, StringComparison.OrdinalIgnoreCase), () => _page.Show(filter(v)))),
+        ]);
+    }
+}
+
+/// <summary>Status, repository, created by, reviewer and target of what the tab has. A tap changes the list under it at once.</summary>
+internal sealed class PullFilterView : SheetView
+{
+    private readonly PhoneLists _lists;
+    private readonly string? _me;
+
+    // The groups that "More..." has opened.
+    private readonly HashSet<string> _all = [];
+
+    internal PullFilterView(Shell shell, Phone.Connection.PhoneSession session)
+        : base(shell, "Filter")
+    {
+        _lists = session.Lists;
+        _me = session.Saved.UserName;
+        _lists.Changed += Draw;
+        Draw();
+    }
+
+    internal override bool IsOf(Screen screen) => screen is PullFilterSheet;
+
+    internal override void Closed() => _lists.Changed -= Draw;
+
+    private void Draw()
+    {
+        var filter = _lists.Filter;
+        List<Control> groups = [.. filter.Groups(_lists.ReadForTab, _me).Select(g =>
+        {
+            var all = _all.Contains(g.Name);
+            var shown = g.Shown(all);
+            return Part($"group {g.Name}", [string.Join('\n', shown.Select(o => o.Label)), filter, g.HasMore(all)], () => Group(g.Name,
+            [
+                .. shown.Select(o => Ui.Chip(o.Label, o.IsChosen, () => _lists.Show(o.Gives))),
+                .. g.HasMore(all) ? new[] { Ui.Chip("More...", false, () => More(g.Name)) } : [],
+            ]));
+        })];
+        if (groups.Count == 0)
+        {
+            groups.Add(Part("nothing", [], () => Line("Nothing is read to choose from.")));
+        }
+
+        Fill(Rows, groups);
+        var left = _lists.Left;
+        Foot.Child = Part("done", [filter.IsEmpty, left], () => FilterFoot(!filter.IsEmpty, () => _lists.Show(PullFilter.None),
+            left is { } count ? $"Show {Ui.Count(count)}" : "Show", beside: true));
+    }
+
+    private void More(string group)
+    {
+        _all.Add(group);
+        Draw();
     }
 }
