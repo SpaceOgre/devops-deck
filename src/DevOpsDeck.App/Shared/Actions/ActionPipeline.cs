@@ -675,10 +675,11 @@ public sealed partial class ActionPipeline : ObservableObject
     /// <summary>Completes when the pending form's dry run, if one runs, has ended (screenshots wait for it).</summary>
     public Task WhenFormIdleAsync() => Drafting.Ending is { IsCompleted: false } ending ? ending : Pending?.Form?.WhenCheckedAsync() ?? Imaging.Adding ?? Editing.Looking ?? Mentions?.Suggestions.WhenLoadedAsync() ?? Task.CompletedTask;
 
-    /// <summary>
-    /// Told a write's name (or its <see cref="ActionRequest.ScopeKey"/>) and its project before it is sent; what it returns is told how it ended (<c>TokenAccess.Track</c>: which
-    /// scopes the app has seen work). Null: nothing is kept (tests).
-    /// </summary>
+    /// <summary>Told that the person pressed an action, before anything is read for it. Null: nobody needs to know.</summary>
+    public Action? Pressed { get; set; }
+
+    /// <summary>Told a write's name (or its <see cref="ActionRequest.ScopeKey"/>) and its project before it is sent; what it returns is told
+    /// how it ended (<c>TokenAccess.Track</c>: which scopes the app has seen work). Null: nothing is kept (tests).</summary>
     public Func<string, ActiveConnection?, Action<AdoApiException?>?>? TrackWrite { get; set; }
 
     private const string DefaultSendingMessage = "Sending to Azure DevOps…";
@@ -688,10 +689,8 @@ public sealed partial class ActionPipeline : ObservableObject
 
     private static string NameOf(ActionRequest action) => action.Name ?? action.Title;
 
-    /// <summary>
-    /// Who is signed in, for an action that needs it (my vote, assign to me). When Azure DevOps cannot say, reports
-    /// that nothing was sent and returns null.
-    /// </summary>
+    /// <summary>Who is signed in, for an action that needs it (my vote, assign to me). When Azure DevOps cannot say, reports
+    /// that nothing was sent and returns null.</summary>
     public async Task<SignedInUser?> SignedInUserAsync(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Auth;
 
 namespace DevOpsDeck.App.Shared.Connection;
 
@@ -64,7 +65,7 @@ internal sealed partial class TokenAccessJsonContext : JsonSerializerContext;
 /// What the app has seen the current connection's token do: the last check and the last write of
 /// each scope in each project. Both are kept with the connection's local data, so Disconnect and Clear stored lists delete
 /// them; a changed token deletes them too (<see cref="ForgetStoredAsync"/>). A token cannot list its scopes, so this says only what was seen. Nothing here is
-/// logged, and a store that fails (a full disk) loses only what was seen: it never fails who waits for it. Used on the UI
+/// logged. A sign-in with the Azure CLI has no scopes to choose, so nothing of it is checked or kept. A store that fails (a full disk) loses only what was seen: it never fails who waits for it. Used on the UI
 /// thread.
 /// </summary>
 public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore store, TimeProvider time)
@@ -162,11 +163,11 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
     /// <summary>
     /// Called before the write named <paramref name="name"/> is sent; the returned action is told how it ended (null: it
     /// was accepted). Kept for <paramref name="of"/>, the project it writes to; without one, for the first. Null for a name
-    /// that writes nothing. What ends after the token or the connection changed is dropped.
+    /// that writes nothing, and without an access token. What ends after the token or the connection changed is dropped.
     /// </summary>
     public Action<AdoApiException?>? Track(string? name, ActiveConnection? of = null)
     {
-        if (WriteScopes.For(name) is not { } write || (of ?? current()) is not { } connection)
+        if (WriteScopes.For(name) is not { } write || (of ?? current()) is not { } connection || !HasToken(connection))
         {
             return null;
         }
@@ -250,7 +251,7 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
             return await running.WaitAsync(cancellationToken);
         }
 
-        if (current() is not { } connection)
+        if (current() is not { } connection || !HasToken(connection))
         {
             return null;
         }
@@ -275,7 +276,7 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
     public Task<TokenCheck?> CheckAsync(ActiveConnection candidate, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(candidate);
-        return RunAsync(WithoutRetries(candidate), () => true, cancellationToken);
+        return HasToken(candidate) ? RunAsync(WithoutRetries(candidate), () => true, cancellationToken) : Task.FromResult<TokenCheck?>(null);
     }
 
     /// <summary>Keeps a check made before the current connection was saved, as if it had been made with it.</summary>
@@ -294,6 +295,8 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
         _last = (connection.CacheKey, check);
         _saving = KeepAsync(_saving, connection.CacheKey, check, _generation);
     }
+
+    private static bool HasToken(ActiveConnection connection) => connection.Http.SignIn == AdoSignIn.AccessToken;
 
     // The same organisation, project and token, over a transport that does not retry.
     private static ActiveConnection WithoutRetries(ActiveConnection connection) =>

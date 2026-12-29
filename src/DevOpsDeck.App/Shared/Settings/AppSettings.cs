@@ -144,6 +144,10 @@ public sealed record AppSettings(
 /// The organisation's other projects the app works with (<see cref="SavedProject"/>); null with one project, and in files
 /// written before. A version from before it reads the file as if it were not there, and leaves it out when it writes.
 /// </param>
+/// <param name="SignIn">
+/// How the app signs in when it is not with an access token; null: with one, as in files written before. A version from
+/// before it finds no token, asks to connect again, and leaves it out when it writes.
+/// </param>
 /// <remarks>
 /// The profile's sections stay flat in <c>settings.json</c> (<c>mergeQueue</c>, <c>pullRequests</c>, <c>release</c>,
 /// <c>environments</c>, <c>deployments</c>, <c>versioning</c> next to the project), as before they were one record in code; <see cref="Profile"/> reads them as one.
@@ -164,7 +168,8 @@ public sealed record SavedConnection(
     DeploymentSettings? Deployments = null,
     VersioningSettings? Versioning = null,
     string? ProfileDocument = null,
-    [property: JsonConverter(typeof(MoreProjectsConverter))] IReadOnlyList<SavedProject>? MoreProjects = null)
+    [property: JsonConverter(typeof(MoreProjectsConverter))] IReadOnlyList<SavedProject>? MoreProjects = null,
+    [property: JsonConverter(typeof(SavedSignInConverter))] SavedSignIn? SignIn = null)
 {
     /// <summary>The imported profile's sections as one record.</summary>
     [JsonIgnore]
