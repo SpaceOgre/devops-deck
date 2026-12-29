@@ -1,0 +1,39 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:mv="using:MarkView.Avalonia"
+             x:Class="DevOpsDeck.PhoneUi.DeckApp"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://DevOpsDeck.iOS/Design/Tokens.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- The desktop's templates for these are in a file with everything else it has. -->
+      <ControlTheme x:Key="{x:Type c:MarkdownView}" TargetType="c:MarkdownView">
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Panel>
+              <mv:MarkdownViewer Name="PART_Viewer" IsVisible="{TemplateBinding IsRendered}"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled" />
+              <TextBlock Text="{TemplateBinding Markdown}" TextWrapping="Wrap" IsVisible="{TemplateBinding IsFallback}" />
+            </Panel>
+          </ControlTemplate>
+        </Setter>
+      </ControlTheme>
+      <ControlTheme x:Key="{x:Type c:MarkdownDetails}" TargetType="c:MarkdownDetails">
+        <Setter Property="Spacing" Value="{StaticResource Space.2}" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Button Name="PART_Header" Padding="{StaticResource Inset.Code}" MinHeight="44" Background="Transparent">
+              <TextBlock Inlines="{TemplateBinding SummaryInlines}" TextWrapping="Wrap" />
+            </Button>
+          </ControlTemplate>
+        </Setter>
+      </ControlTheme>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+  </Application.Styles>
+</Application>

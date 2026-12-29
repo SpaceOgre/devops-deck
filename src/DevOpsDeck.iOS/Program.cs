@@ -1,0 +1,36 @@
+using Avalonia;
+using Avalonia.iOS;
+using DevOpsDeck.PhoneUi;
+using Foundation;
+using ObjCRuntime;
+using UIKit;
+
+// Where the trial's files are, and what the workflow asks for: a screen to start on, and lying on the side.
+var arguments = NSProcessInfo.ProcessInfo.Arguments;
+var at = Array.IndexOf(arguments, "--screen");
+var documents = NSFileManager.DefaultManager.GetUrls(NSSearchPathDirectory.DocumentDirectory, NSSearchPathDomain.User)[0].Path!;
+Trial.Start = new TrialStart(
+    Path.Combine(NSBundle.MainBundle.BundlePath, "fixtures", "default"),
+    documents,
+    at >= 0 && at + 1 < arguments.Length ? arguments[at + 1] : null,
+    UIDevice.CurrentDevice.SystemName + " " + UIDevice.CurrentDevice.SystemVersion,
+    arguments.Contains("--landscape"));
+
+UIApplication.Main(args, null, typeof(AppDelegate));
+
+/// <summary>What iOS starts; Avalonia makes the window.</summary>
+[Register("AppDelegate")]
+internal sealed class AppDelegate : AvaloniaAppDelegate<DeckApp>
+{
+    public AppDelegate()
+    {
+        Trial.Ready += () =>
+        {
+            if (Trial.Start.Landscape && OperatingSystem.IsIOSVersionAtLeast(16)
+                && UIApplication.SharedApplication.ConnectedScenes.ToArray<UIScene>().OfType<UIWindowScene>().FirstOrDefault() is { } scene)
+            {
+                scene.RequestGeometryUpdate(new UIWindowSceneGeometryPreferencesIOS(UIInterfaceOrientationMask.LandscapeRight), _ => { });
+            }
+        };
+    }
+}

@@ -1,0 +1,41 @@
+# The iPhone trial
+
+`src/DevOpsDeck.iOS` is a trial of an iPhone app: it asks whether Avalonia, `DevOpsDeck.Core` and `DevOpsDeck.Phone`
+run on iOS, compiled ahead, and how large that is. It is not an app to use: invented data only, no token field and no
+network. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first, then [android.md](android.md) for what the
+phone app is.
+
+## What it is
+
+- My work, one work item with its description, and a screen of invented samples (a diagram, coloured code, a table).
+  Its own screens, made for the trial; the Android project's are not used or moved.
+- The app of `DevOpsDeck.Phone` on `DevOpsDeck.Phone.Fixtures`, with `fixtures/default` as files in the app. Its token is
+  the fixtures' fixed word, kept in memory.
+- The design is linked from the desktop app, as in the Android project; Core shows it its internals.
+- Id `io.github.spaceogre.devopsdeck.fixtures`, name "DevOpsDeck invented". SideStore signs it again with another id and
+  team, so it may depend on no entitlement, app group or fixed Keychain group.
+- It is not in `DevOpsDeck.slnx`: nothing else needs the iOS workload.
+
+## Building it
+
+Only on a Mac, so only GitHub's: `.github/workflows/iphone.yml`, on a pull request that changes the project or the
+workflow, or by hand. It builds for the simulator, starts each screen light and dark and once on its side, keeps the
+pictures, then builds for a phone without signing and packs `Payload/DevOpsDeck.iOS.app` as `DevOpsDeck-invented.ipa`.
+The pictures and the `.ipa` are the run's artifacts; its summary has the sizes.
+
+- **A version of the workload goes with one Xcode**, and Xcode 27 is on GitHub's `xcode-27` runner, not on `macos-26`.
+  Change `IOS_WORKLOAD` and `XCODE` together.
+- Native AOT is what `dotnet publish` does; the workflow gets it in a build with `_IsPublishing=true`, for the simulator
+  too.
+- The app takes `--screen <work item number>`, `--screen samples` and `--landscape`, and writes `ready.txt` in its
+  documents when the screen is there, with what it found out (the system, the runtime, SQLite), or `FAILED` and why.
+
+## Installing it
+
+With [SideStore](https://docs.sidestore.io/docs/installation/prerequisites), which signs the `.ipa` with the person's own
+Apple Account; it needs iOS 15 or later, and the app 16. An app signed that way runs for 7 days and is signed again by
+SideStore ([its README](https://github.com/SideStore/SideStore)).
+
+## Not tried
+
+A real iPhone, SideStore itself, an iPad, the text size set in iOS, VoiceOver.

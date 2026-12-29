@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The trial of an iPhone app: invented data only, no token and no network. It is not in the solution, so nothing else
+    needs the iOS workload, and it builds on a Mac only (.github/workflows/iphone.yml). See docs/agents/iphone.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <!-- As the Android app's, for the same reason: a namespace that ends in iOS hides Apple's own. -->
+    <RootNamespace>DevOpsDeck.PhoneUi</RootNamespace>
+    <!-- What the packages need is lower; 16 is the lowest this trial claims. -->
+    <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <!-- Native AOT, where the workflow asks for it with _IsPublishing. -False gives the runtime's default, to compare. -->
+    <PublishAot Condition="'$(TrialAot)' != 'false'">true</PublishAot>
+    <!-- The linked files' comments name parts of the desktop app that are not here. -->
+    <NoWarn>$(NoWarn);CS1574;CS0419;CA1859</NoWarn>
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.iOS" />
+    <!-- For diagrams alone: how much room their words need is reckoned from it. -->
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="MarkView.Avalonia.SyntaxHighlighting" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DevOpsDeck.Core/DevOpsDeck.Core.csproj" />
+    <ProjectReference Include="../DevOpsDeck.Phone/DevOpsDeck.Phone.csproj" />
+    <ProjectReference Include="../DevOpsDeck.Phone.Fixtures/DevOpsDeck.Phone.Fixtures.csproj" />
+  </ItemGroup>
+
+  <!-- The invented answers, as files in the app's folder. -->
+  <ItemGroup>
+    <BundleResource Include="../../fixtures/default/**/*" LogicalName="fixtures/default/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <PropertyGroup>
+    <!-- They are answers, not the app's own pictures: they stay as they are. -->
+    <OptimizePNGs>false</OptimizePNGs>
+  </PropertyGroup>
+
+  <!-- As the desktop app does: the grammars and themes that are never loaded stay out. -->
+  <ItemGroup>
+    <IlcArg Include="--substitution:$(MSBuildThisFileDirectory)../DevOpsDeck.App/TextMateGrammars.Substitutions.xml" />
+  </ItemGroup>
+
+  <!-- The desktop app's design, linked, as in the Android project. -->
+  <PropertyGroup>
+    <Design>../DevOpsDeck.App/Shared/Design</Design>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="$(Design)/Tokens.axaml" Link="Design/Tokens.axaml" />
+    <AvaloniaResource Include="$(Design)/Markdown/MarkdownTheme.axaml" Link="Design/MarkdownTheme.axaml" />
+    <Compile Include="$(Design)/Markdown/*.cs" Link="Design/Markdown/%(Filename)%(Extension)" />
+    <Compile Include="$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs;$(Design)/Controls/TextHighlights.cs" Link="Design/%(Filename)%(Extension)" />
+    <Compile Include="$(Design)/Diagrams/DiagramCanvas.cs;$(Design)/Diagrams/DiagramPainter.cs;$(Design)/Diagrams/MarkdownView.Diagrams.cs" Link="Design/Diagrams/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

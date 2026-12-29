@@ -15,7 +15,7 @@ change (two: both).
 | [platform.md](docs/agents/platform.md) | Sync, secrets, the connection and profiles, logging, the start-up path and its budget, the Azure DevOps client (adding an endpoint, errors, the token rule and its exceptions) | `Shared/Sync/`, `Shared/Secrets/`, `Shared/Connection/`, `Shared/Profiles/` (and how one edited in Settings is applied and exported), `Shared/Logging/`, `src/DevOpsDeck.AzureDevOps/`; a new endpoint or DTO; a new list or `SyncSource`; what a cached value holds; a profile field; a new log line; `Program.cs`, `App.axaml.cs` or anything that runs before the first frame; `tools/startup/` |
 | [rate-limits.md](docs/agents/rate-limits.md) | Being slowed down | `Slowdown` |
 | [projects.md](docs/agents/projects.md) | A session, its projects, their items, writes, load, stored keys | `Shared/Connection/`; `ProjectPace`; **anything stored under a key**; **an `ItemRef`** |
-| [core.md](docs/agents/core.md) | `DevOpsDeck.Core`, the code without a UI, shared with the phone app: what belongs in it, moving a file into it | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
+| [core.md](docs/agents/core.md) | Core, the code shared with the phone app: what belongs in it, moving files | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
 | [android.md](docs/agents/android.md) | The phone app: projects, building, requests, connecting, token, lock, links, Settings, storage | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a Core loader's request |
 | [android-release.md](docs/agents/android-release.md) | Release, key | `*apk.ps1`, `PhoneVersion.targets`; **its signing key** |
 | [android-writing.md](docs/agents/android-writing.md) | Writing | **anything the phone sends** |
@@ -26,6 +26,7 @@ change (two: both).
 | [android-wiki.md](docs/agents/android-wiki.md) | Wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
 | [android-projects.md](docs/agents/android-projects.md) | Projects | **anything the phone stores** |
 | [android-token-check.md](docs/agents/android-token-check.md) | Token check | `TokenCheck*` |
+| [iphone.md](docs/agents/iphone.md) | The iPhone trial | `src/DevOpsDeck.iOS/`, `iphone.yml` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
 | [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form; when in doubt |
 | [running-and-screenshots.md](docs/agents/running-and-screenshots.md) | Fixture mode (the manifest's entries), every app argument (`--view`, `--action`, `--screenshot`, …), the screenshot commands and policy | `fixtures/`, `Shell/Fixtures/`; **a fixture**; a new `--action` name or argument; **a screenshot**; running the app |
@@ -66,7 +67,7 @@ The rules of this file apply to every guide; nothing in a guide relaxes them.
 ## Layout
 
 ```
-DevOpsDeck.slnx                 the solution (all projects but DevOpsDeck.Android)
+DevOpsDeck.slnx                 the solution (all projects but DevOpsDeck.Android and DevOpsDeck.iOS)
 global.json                     pins the .NET 11 SDK and the Microsoft.Testing.Platform test runner
 Directory.Build.props           net11.0, nullable, warnings as errors, code style enforced in build
 Directory.Packages.props        central package versions (never put Version= on a PackageReference)
@@ -143,6 +144,7 @@ src/
   DevOpsDeck.Phone/             the phone app without its screens: what it reads, stores and may send (see docs/agents/android.md)
   DevOpsDeck.Phone.Fixtures/    the invented Azure DevOps of the phone app's fixture build and tests
   DevOpsDeck.Android/           the phone app's screens (Avalonia); not in the solution, needs the Android workload
+  DevOpsDeck.iOS/               a trial of an iPhone app, not in the solution (see docs/agents/iphone.md)
 fixtures/default/               invented Azure DevOps responses for fixture mode (see "Fixture mode")
 fixtures/work-items-only/       the default set for a person who may only see work items (it refuses the rest)
 fixtures/other-team/            a second project whose team works in another way: its own process, no profile (generated)

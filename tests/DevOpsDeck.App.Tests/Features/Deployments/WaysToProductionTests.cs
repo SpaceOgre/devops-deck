@@ -31,7 +31,7 @@ public partial class WaysToProductionTests
     public async Task Every_place_that_starts_or_answers_a_run_is_known_and_in_the_table()
     {
         var found = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var project in new[] { "DevOpsDeck.App", "DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.Android" })
+        foreach (var project in new[] { "DevOpsDeck.App", "DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.Android", "DevOpsDeck.iOS" })
         {
             var root = Path.Combine(RepositoryRoot(), "src", project);
             foreach (var file in Sources(root).Where(f => SendsRun().IsMatch(File.ReadAllText(f))))
