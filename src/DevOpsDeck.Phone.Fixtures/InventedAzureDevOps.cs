@@ -300,6 +300,8 @@ public sealed class InventedAzureDevOps : IDisposable
                 ? await TakeImageAsync(request, cancellationToken)
                 : invented.Images.Find(request) is { } image
                 ? image
+                : InventedComments.IsLike(request)
+                ? invented.Comments.TakeLike(request)
                 : InventedComments.IsNew(request)
                 ? await invented.Comments.TakeAsync(request, cancellationToken)
                 : InventedComments.IsChange(request)
@@ -328,7 +330,7 @@ public sealed class InventedAzureDevOps : IDisposable
             return answer;
         }
 
-        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request) || InventedPullRequests.IsVote(request) || InventedPullRequests.IsChange(request);
+        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsLike(request) || InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request) || InventedPullRequests.IsVote(request) || InventedPullRequests.IsChange(request);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 

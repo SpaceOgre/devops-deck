@@ -22,15 +22,18 @@ public sealed record JsonBody(Func<JsonElement, bool> Is);
 /// </param>
 public sealed record ImageBody(bool IsNameInPath = false);
 
+/// <summary>No body at all.</summary>
+public sealed record NoBody;
+
 /// <summary>What the body of a write is.</summary>
-public union PhoneWriteBody(JsonBody, ImageBody);
+public union PhoneWriteBody(JsonBody, ImageBody, NoBody);
 
 /// <summary>One write the phone app can send.</summary>
 /// <param name="Request">The client method that sends it, its method and its path. Where that begins with a name, it is the connected project's.</param>
 /// <param name="Query">The whole query, without its question mark: nothing in it is variable but an image's name.</param>
-/// <param name="MediaType">What its body says it is.</param>
+/// <param name="MediaType">What its body says it is; null with none.</param>
 /// <param name="Body">What its body may be.</param>
-public sealed record PhoneWrite(PhoneRequest Request, string Query, string MediaType, PhoneWriteBody Body);
+public sealed record PhoneWrite(PhoneRequest Request, string Query, string? MediaType, PhoneWriteBody Body);
 
 /// <summary>
 /// Every write the phone app can send, apart from the reads (<see cref="PhoneRequests"/>). A line here lets nothing out by
@@ -41,6 +44,12 @@ public static partial class PhoneWrites
 {
     /// <summary>Where the name of an image stands in the query of its upload.</summary>
     public const string ImageName = "{image}";
+
+    /// <summary>What a like is for.</summary>
+    internal const string LikeFor = "a like of a comment on a pull request";
+
+    /// <summary>What taking it back is for.</summary>
+    internal const string UnlikeFor = "the end of the person's own like";
 
     /// <summary>What a vote is for.</summary>
     internal const string VoteFor = "the person's own vote on a pull request";
@@ -63,6 +72,10 @@ public static partial class PhoneWrites
     /// <summary>What there is only while Change pull requests is on in Settings.</summary>
     internal static IReadOnlyList<string> NeedChangePullRequests { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor, PublishFor, DescriptionFor, PullRequestImageFor];
 
+    /// <summary>What a token may only do with Pull Request Threads: Read &amp; write.</summary>
+    internal static IReadOnlyList<string> NeedThreads { get; } =
+        ["a comment on a pull request itself", "the text of an own comment on a pull request", LikeFor, UnlikeFor];
+
     public static IReadOnlyList<PhoneWrite> All { get; } =
     [
         new(new("WorkItemsClient.AddCommentAsync", "POST", "{name}/_apis/wit/workItems/{n}/comments", "a comment on a work item"),
@@ -75,6 +88,12 @@ public static partial class PhoneWrites
             "format=markdown&api-version=7.2-preview.4", "application/json", new JsonBody(IsWorkItemComment)),
         new(new("GitClient.UpdateCommentAsync", "PATCH", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}", "the text of an own comment on a pull request"),
             "api-version=7.1", "application/json", new JsonBody(IsCommentText)),
+
+        // Neither says anything: what is liked is the address, and by whom is the token.
+        new(new("GitClient.LikeCommentAsync", "POST", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}/likes", LikeFor),
+            "api-version=7.1", null, new NoBody()),
+        new(new("GitClient.UnlikeCommentAsync", "DELETE", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}/likes", UnlikeFor),
+            "api-version=7.1", null, new NoBody()),
 
         // No project is in its address: the client reads which one the work item is in, and sends nothing to another's.
         new(new("WorkItemsClient.UpdateAsync", "PATCH", "_apis/wit/workitems/{n}", "a work item's state, and nothing else of it"),
@@ -128,6 +147,7 @@ public static partial class PhoneWrites
             {
                 JsonBody json => IsJson(json, body),
                 ImageBody image => IsImage(image.IsNameInPath ? ImageNameAtEnd(path) : ImageNameIn(query), body),
+                NoBody => body.IsEmpty,
             })
             {
                 return write;
@@ -144,7 +164,7 @@ public static partial class PhoneWrites
 
     private static bool IsQuery(PhoneWrite write, string query) => write.Body switch
     {
-        JsonBody or ImageBody { IsNameInPath: true } => string.Equals(write.Query, query, StringComparison.Ordinal),
+        JsonBody or NoBody or ImageBody { IsNameInPath: true } => string.Equals(write.Query, query, StringComparison.Ordinal),
         ImageBody => ImageNameIn(query) is { } name && string.Equals(write.Query.Replace(ImageName, name, StringComparison.Ordinal), query, StringComparison.Ordinal),
     };
 

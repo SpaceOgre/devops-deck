@@ -404,6 +404,9 @@ internal sealed class RowsPanel(ScrollViewer scroll, Func<FileRow, Control> draw
 
     /// <summary>Draws the lines that <paramref name="wanted"/> accepts again; they stay as high as they are.</summary>
     internal void Redraw(Func<CodeRow, bool> wanted) => RedrawWhere(row => row is CodeRow line && wanted(line));
+
+    /// <summary>Draws the comment threads again, as what they show of their likes is another.</summary>
+    internal void RedrawThreads() => RedrawWhere(row => row is ThreadRow);
 }
 
 /// <summary>

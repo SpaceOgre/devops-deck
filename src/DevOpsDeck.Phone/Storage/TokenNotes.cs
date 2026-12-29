@@ -28,4 +28,12 @@ public sealed record TokenNotes
     public KeptCheck? Check { get; init; }
 
     public IReadOnlyList<KeptWrite> Writes { get; init; } = [];
+
+    /// <summary>
+    /// Whether the last write that needs <see cref="Writing.WriteScopes.Threads"/> was refused and no check was made since. It is what the
+    /// app knows of the token; it never says more than that.
+    /// </summary>
+    internal bool WasThreadWriteRefused =>
+        Writes.Where(w => Requests.PhoneWrites.NeedThreads.Contains(w.Line)).MaxBy(w => w.At) is { Worked: false } last
+        && !(Check?.At > last.At);
 }

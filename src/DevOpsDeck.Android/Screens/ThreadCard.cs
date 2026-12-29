@@ -44,9 +44,9 @@ internal static class ThreadCard
                 top.Children.Add(Ui.Badge(PullRequestRules.DescribeStatus(thread.Status), PullRequestRules.ThreadStatusKind(thread.Status)));
             }
 
-            if (comment.Likes.Count > 0)
+            if (Likes(shell, session, page, thread.Id, comment) is { } likes)
             {
-                top.Children.Add(Ui.Row(Sizes.SmallGap, Ui.Icon("Icon.Like", Sizes.SmallIcon), Ui.Small(Ui.Count(comment.Likes.Count))).Named($"{comment.Likes.Count} likes"));
+                top.Children.Add(likes);
             }
 
             OwnCommentRows.AddEdit(top, shell, owner);
@@ -61,6 +61,35 @@ internal static class ThreadCard
         }
 
         return Card(content, showInFile is null ? Sizes.IconGap : 0);
+    }
+
+    // The thumb, as large as a finger needs and the line no higher for it; where it cannot be tapped the count, when there is one.
+    private static Control? Likes(Shell shell, PhoneSession session, PullRequestPage page, int thread, ThreadComment comment)
+    {
+        // A card in a file is drawn from the thread as it was when the file was read: the likes are of now.
+        comment = page.Threads.FirstOrDefault(t => t.Id == thread)?.Comments.FirstOrDefault(c => c.Id == comment.Id) ?? comment;
+        var like = session.Likes.Of(page, comment);
+        if (!like.CanTap && like.Count == 0)
+        {
+            return null;
+        }
+
+        var row = Ui.Row(Sizes.SmallGap, Ui.Icon("Icon.Like", like.CanTap ? Sizes.Icon : Sizes.SmallIcon, like.IsMine ? "Accent" : "Text.Secondary", isFilled: like.IsMine));
+        if (like.Count > 0)
+        {
+            row.Children.Add(Ui.Small(Ui.Count(like.Count), like.IsMine ? "Text.Accent" : "Text.Muted"));
+        }
+
+        if (!like.CanTap)
+        {
+            return row.Named(like.Name);
+        }
+
+        row.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+        var button = Ui.Flat(row, () => _ = session.Likes.TapAsync(page, thread, comment.Id), like.Name);
+        button.Padding = new Thickness(Sizes.Gap, 0);
+        button.Margin = new Thickness(0, (Sizes.Avatar - Sizes.Touch) / 2);
+        return button;
     }
 
     /// <summary>The frame around what somebody said.</summary>

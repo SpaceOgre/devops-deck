@@ -256,7 +256,7 @@ internal sealed class PullRequestView : ScreenView
     private Control Thread(PullRequestThread thread)
     {
         var file = _page.FileOf(thread);
-        return Part($"thread {thread.Id}", [thread, file?.Path, .. thread.Comments.Select(c => _session.OwnComments.Of(_page, thread, c).Value)], () => ThreadCard.Build(
+        return Part($"thread {thread.Id}", [thread, file?.Path, .. thread.Comments.Select(c => _session.OwnComments.Of(_page, thread, c).Value), .. thread.Comments.Select(c => _session.Likes.Of(_page, c))], () => ThreadCard.Build(
             _shell, _session, _page, thread, thread.Location ?? "On the pull request",
             file is null ? null : () => _shell.Navigation.Push(new FileScreen(_page.Id, file.Path, thread.Id))));
     }

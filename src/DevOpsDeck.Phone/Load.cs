@@ -188,6 +188,25 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time) : ILoad
     }
 
     /// <summary>
+    /// A part of it is known to be another now: the value shows that at once, and so does the answer to a read that is on its way.
+    /// It is not read again for it.
+    /// </summary>
+    internal void Change(Func<T, T> change)
+    {
+        if (IsReading)
+        {
+            var late = _late;
+            _late = late is null ? change : v => change(late(v));
+        }
+
+        if (Value is { } value && !ReferenceEquals(change(value), value))
+        {
+            Value = change(value);
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
     /// What it is of was changed in Azure DevOps by this app, or may have been. The answer to a read that is on its way may be from
     /// before that too.
     /// </summary>

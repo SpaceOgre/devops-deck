@@ -3,6 +3,7 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Settings;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.Phone.Lists;
 using DevOpsDeck.Phone.WorkItems;
 
@@ -146,6 +147,48 @@ public sealed class PullRequestPage
             ShowMentions(_mentioned.Items, _mentioned.PullRequests);
         }
     }
+
+    /// <summary>
+    /// Reads the comments alone, in one request, after a write to one of them. A failure leaves what is there: the pull request is
+    /// read again when it is next due or pulled down.
+    /// </summary>
+    internal async Task ReadThreadsAsync()
+    {
+        if (_isClosed || Details.Value is not { Snapshot: var pr })
+        {
+            return;
+        }
+
+        var read = ReadMarks.Take();
+        IReadOnlyList<PullRequestThread> threads;
+        try
+        {
+            threads = PullRequestRules.Threads(await _connection.Git.ListThreadsAsync(_connection.Project, pr.RepositoryId, Id));
+        }
+#pragma warning disable CA1031 // Whatever it was, what is shown stays and the next read says why.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return;
+        }
+
+        if (_isClosed)
+        {
+            return;
+        }
+
+        // A read of all of it that was begun later has newer comments than these.
+        Details.Change(d => d.Read > read ? d : d with { Threads = threads, Read = read });
+        ShowMentions(_mentioned.Items, _mentioned.PullRequests);
+    }
+
+    /// <summary>What Azure DevOps has accepted of one comment, shown before the comments are read again.</summary>
+    internal void ChangeComment(int threadId, int commentId, Func<ThreadComment, ThreadComment> change) => Details.Change(d => d with
+    {
+        Threads = new PullRequestThreads(
+            [.. d.Threads.Select(t => t.Id != threadId ? t : t with { Comments = [.. t.Comments.Select(c => c.Id == commentId ? change(c) : c)] })],
+            d.Threads is PullRequestThreads known ? known.Votes : []),
+    });
 
     /// <summary>The comments are being read, or will be when what is read before them is there.</summary>
     public bool IsReadingComments => _waiting > 0 || Details.IsReading;

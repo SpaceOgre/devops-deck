@@ -108,6 +108,9 @@ internal sealed class CodeList : Panel
         Fit();
     }
 
+    /// <summary>Draws the comment threads again.</summary>
+    internal void RedrawThreads() => _rows.RedrawThreads();
+
     internal bool HasCode => _shown.Any(r => r is CodeRow);
 
     internal bool HasChanges => ChangedBlocks.In(_shown).Count > 0;

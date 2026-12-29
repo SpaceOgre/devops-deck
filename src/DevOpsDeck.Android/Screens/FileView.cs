@@ -23,6 +23,7 @@ internal sealed class FileView : ScreenView
     private readonly StackPanel _above = new();
     private readonly CodeBar _bar;
     private bool _wentToThread;
+    private string _likes = string.Empty;
 
     internal FileView(Shell shell, PhoneSession session, FileScreen screen)
     {
@@ -44,6 +45,8 @@ internal sealed class FileView : ScreenView
     internal override bool ShowsPlaces => false;
 
     internal override bool IsOf(Screen screen) => screen == _screen;
+
+    internal override void Show(Screen screen) => ShowLikes();
 
     internal override void Opened()
     {
@@ -77,6 +80,7 @@ internal sealed class FileView : ScreenView
 
         Fill(state, says);
         _code.Show(_page.Rows);
+        ShowLikes();
         if (_screen.ThreadId is { } thread && _page.Diff.Value is not null && !_wentToThread)
         {
             // Once, when it is there; after that the finger decides.
@@ -85,6 +89,18 @@ internal sealed class FileView : ScreenView
         }
 
         ShowBar();
+    }
+
+    // A card is kept while its thread is the same; what it shows of likes can be another all the same.
+    private void ShowLikes()
+    {
+        var likes = string.Join(';', _page.PullRequest.Threads.Where(t => t.FilePath is not null)
+            .SelectMany(t => t.Comments.Select(c => _session.Likes.Of(_page.PullRequest, c))));
+        if (likes != _likes)
+        {
+            _likes = likes;
+            _code.RedrawThreads();
+        }
     }
 
     private void ShowBar()
