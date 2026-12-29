@@ -32,10 +32,24 @@ public sealed class ReactionTests
         await Assert.That(wire.Read.Count(r => r.Contains("/comments?", StringComparison.Ordinal))).IsEqualTo(1);
         await Assert.That(phone.App.TakeWords()).IsNull();
 
-        // The invented comments have none of it: a read begun after it was accepted says how it is.
         wire.OnRead = null;
         await Page(phone).ReadCommentsAsync();
-        await Assert.That(Shown(phone, Bare)).IsEmpty();
+        await Assert.That(Shown(phone, Bare)).IsEquivalentTo(["Heart 1 mine"]);
+    }
+
+    [Test]
+    public async Task The_invented_comments_keep_what_was_given_and_taken_back()
+    {
+        using var phone = await OpenAsync(new Wire());
+        await TapAsync(phone, Bare, ReactionKind.Heart);
+        await TapAsync(phone, Liked, ReactionKind.Like);
+        await Page(phone).ReadCommentsAsync();
+        await Assert.That(Comment(phone, Bare).Reactions.Select(r => (r.Kind, r.Count, r.IsMine))).IsEquivalentTo([(ReactionKind.Heart, 1, true)]);
+        await Assert.That(Shown(phone, Liked)).Contains("Like 2");
+
+        await TapAsync(phone, Bare, ReactionKind.Heart);
+        await Page(phone).ReadCommentsAsync();
+        await Assert.That(Comment(phone, Bare).Reactions).IsEmpty();
     }
 
     [Test]
@@ -170,7 +184,8 @@ public sealed class ReactionTests
     [Test]
     public async Task The_page_that_is_opened_again_shows_what_was_taken()
     {
-        var wire = new Wire();
+        // Accepted, and the invented comments are not told: what is read afterwards has none of it.
+        var wire = new Wire { Answer = _ => Wire.Answered(200) };
         using var phone = await OpenAsync(wire);
         var left = Page(phone);
         wire.OnRead = ("/comments?", () => Task.FromResult(Wire.Answered(500)));
