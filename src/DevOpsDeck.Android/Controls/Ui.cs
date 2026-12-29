@@ -467,6 +467,35 @@ internal static class Ui
         return new Border { Child = row, BorderThickness = new Thickness(0, 0, 0, 1) }.Token(Border.BorderBrushProperty, "Border.Subtle");
     }
 
+    /// <summary>A list's tabs with the Filter button at their end.</summary>
+    internal static Control TabsAndFilter(IReadOnlyList<string> names, int chosen, Action<int> choose, bool isFiltered, Action filter)
+    {
+        var colour = isFiltered ? "Text.Accent" : "Text.Secondary";
+        var button = Flat(Row(6, Icon("Icon.Filter", colour: colour), Text("Filter", colour: colour)), filter, isFiltered ? "Filter, on" : "Filter");
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        grid.Children.Add(Tabs(names, chosen, choose));
+        grid.Children.Add(new Border { Child = button, BorderThickness = new Thickness(0, 0, 0, 1) }.Token(Border.BorderBrushProperty, "Border.Subtle").At(column: 1));
+        return grid;
+    }
+
+    /// <summary>What is filtered by, above the list: each with a tap to take it away.</summary>
+    internal static Control RemovableChips(IEnumerable<(string Label, Action Remove)> chips)
+    {
+        var drawn = chips.Select(c =>
+        {
+            var shape = new Border
+            {
+                Child = Row(6, Small(c.Label, "Text.Primary"), Icon("Icon.Close", Sizes.SmallIcon)),
+                Padding = new Thickness(Sizes.IconGap, 6),
+                CornerRadius = new CornerRadius(Sizes.Edge),
+            }.Token(Border.BackgroundProperty, "Surface.Selected");
+            var chip = Flat(shape, c.Remove, $"{c.Label}, remove this filter");
+            chip.Padding = new Thickness(0, Sizes.SmallGap);
+            return (Control)chip;
+        });
+        return Padded(Wrapped([.. drawn]), Sizes.SmallGap, 0);
+    }
+
     /// <summary>Two or three ways to look at the same thing, as wide as the screen.</summary>
     internal static Control Segments(IReadOnlyList<string> names, int chosen, Action<int> choose)
     {

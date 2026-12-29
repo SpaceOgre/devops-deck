@@ -43,7 +43,8 @@ where each row says its project and one view and filter work on all:
   on the view shown last. The dialog is the page's own, not the action pipeline: nothing is sent.
 - **Filters** (`PullRequestFilter`, `PullRequestFilterRules`, `PullRequestFilterBar`) work in memory on the rows
   loaded: every word of the text in the title, or the id; repository, author, reviewer, target branch, tag, draft, and
-  Flagged by me. Each one set is a chip that removes it.
+  Flagged by me. Each one set is a chip that removes it. The filter and its rules over `PullRequestSnapshot` are in Core,
+  where [the phone](android.md#pull-requests) uses them too; `PullRequestRowFilter` is what the desktop's rows add.
 - A change of filter or view keeps the selected pull request when it is still shown (by id, also across views), else
   selects the first row (`RowSelection.Keep`, once the change is applied). Switching to All active before its first
   answer waits for the rows.

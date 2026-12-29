@@ -122,32 +122,9 @@ internal sealed class SprintsView : ScreenView
         return at < 0 ? null : _rows.Rows.Take(at + 1).Select(r => (SprintRow)r.Of!).LastOrDefault(r => r.Kind != WorkItemRowKind.Child)?.Item.Title;
     }
 
-    private Control Scope()
-    {
-        var filter = Ui.Flat(
-            Ui.Row(6, Ui.Icon("Icon.Filter", colour: _page.Filter.IsEmpty ? "Text.Secondary" : "Text.Accent"), Ui.Text("Filter", colour: _page.Filter.IsEmpty ? "Text.Secondary" : "Text.Accent")),
-            () => _shell.Navigation.Push(new SprintFilterSheet()), _page.Filter.IsEmpty ? "Filter" : "Filter, on");
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        grid.Children.Add(Ui.Tabs(["Everyone", "Mine"], (int)_page.Scope, i => _page.Show((SprintsScope)i)));
-        grid.Children.Add(new Border { Child = filter, BorderThickness = new Thickness(0, 0, 0, 1) }.Token(Border.BorderBrushProperty, "Border.Subtle").At(column: 1));
-        return grid;
-    }
+    private Control Scope() => Ui.TabsAndFilter(["Everyone", "Mine"], (int)_page.Scope, i => _page.Show((SprintsScope)i), !_page.Filter.IsEmpty,
+        () => _shell.Navigation.Push(new SprintFilterSheet()));
 
-    // Each one with a tap to take it away.
-    private Control Filter()
-    {
-        var chips = SprintFilterRules.Chips(_page.Filter).Select(c =>
-        {
-            var shape = new Border
-            {
-                Child = Ui.Row(6, Ui.Small(c.Label, "Text.Primary"), Ui.Icon("Icon.Close", Sizes.SmallIcon)),
-                Padding = new Thickness(Sizes.IconGap, 6),
-                CornerRadius = new CornerRadius(Sizes.Edge),
-            }.Token(Border.BackgroundProperty, "Surface.Selected");
-            var chip = Ui.Flat(shape, () => _page.Show(SprintFilterRules.Without(_page.Filter, c.Field)), $"{c.Label}, remove this filter");
-            chip.Padding = new Thickness(0, Sizes.SmallGap);
-            return (Control)chip;
-        });
-        return Ui.Padded(Ui.Wrapped([.. chips]), Sizes.SmallGap, 0);
-    }
+    private Control Filter() => Ui.RemovableChips(SprintFilterRules.Chips(_page.Filter)
+        .Select(c => (c.Label, (Action)(() => _page.Show(SprintFilterRules.Without(_page.Filter, c.Field))))));
 }

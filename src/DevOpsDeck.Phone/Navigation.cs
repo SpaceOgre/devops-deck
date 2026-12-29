@@ -51,6 +51,7 @@ public enum CommentOn
 [JsonDerivedType(typeof(SearchScreen), "search")]
 [JsonDerivedType(typeof(SprintSheet), "sprints")]
 [JsonDerivedType(typeof(SprintFilterSheet), "sprintFilter")]
+[JsonDerivedType(typeof(PullFilterSheet), "pullFilter")]
 [JsonDerivedType(typeof(CodeFolderScreen), "codeFolder")]
 [JsonDerivedType(typeof(CodeFileScreen), "codeFile")]
 [JsonDerivedType(typeof(BranchSheet), "branches")]
@@ -212,6 +213,12 @@ public sealed record SearchScreen(Guid? Repository = null, string? Branch = null
 
 /// <summary>The choice of a sprint, or the backlog.</summary>
 public sealed record SprintSheet : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>The filter of the Pull requests place.</summary>
+public sealed record PullFilterSheet : Screen
 {
     public override bool IsSheet => true;
 }

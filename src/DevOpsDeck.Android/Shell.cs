@@ -442,6 +442,7 @@ internal sealed class Shell : Grid
         SearchScreen search => new SearchView(this, session, search),
         SprintSheet => new SprintSheetView(this, session),
         SprintFilterSheet => new SprintFilterView(this, session),
+        PullFilterSheet => new PullFilterView(this, session),
         PullRequestScreen pr => new PullRequestView(this, session, pr.Id),
         CommentScreen comment => new CommentView(this, session, comment),
         WriteRefusedSheet refused => new WriteRefusedView(this, needsCode: refused.NeedsCode),
