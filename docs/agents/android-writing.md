@@ -148,8 +148,7 @@ Only while **Change pull requests** is on in Settings (`PhoneSettings.ChangePull
 person; another team or token keeps it. Off, there is no button and no other request, and **the send step gives no permit** (`SendStep.MayChangePullRequests`, asked right before each vote, publishing, change of auto-complete or of a [description](#the-description-of-a-pull-request) and [image](#images) on a pull request, and
 true only for the session of now), whatever the screens show. A switch, as the permission lets whoever has the token push code.
 
-**While it is off** an open pull request, a draft too, has one line under its Overview (`SwitchLine`, `PhoneApp.ShowsSwitchLine`), where the buttons would be. A tap opens Settings at the switch
-(`SettingsScreen(AtSwitch: true)`); its cross hides it for good, in every project (`PhoneSettings.SwitchLineHidden`). It asks for nothing and turns nothing on. A closed or unread pull request has none.
+Off, see `SwitchLine`.
 
 When a vote can be given, what it does and whether it counts are the desktop's rules in Core (`VoteRules`, `ApprovalCount`; [Votes and policies](pull-requests.md#whether-my-approval-counts)). What is the phone's own (`PullRequestVotes`):
 
