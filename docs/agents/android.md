@@ -386,7 +386,8 @@ need no button (pull down).
 - `ScreenView.Part` draws a part again only when what it is drawn from is another object or value. Without it every answer
   would load pictures again and fold an opened description.
 - `RowsPanel` draws files and long lists, only near the screen, so `ScrollHandle` stands for all of it: Avalonia's own
-  list guesses heights and jumps. A file's comments and gaps are always built.
+  list guesses heights and jumps. A file's comments and gaps are always built. A turn keeps the top row; a list left
+  out of the page is shown empty, or it goes on drawing; a key that comes twice is two rows.
 - **A part of a text is selected** by holding a word: titles (`Ui.Title`), descriptions, comments and wiki pages, each made with
   `TextSelection.In` ([Selecting on the phone](markdown.md#selecting-on-the-phone)).
 - A finger that moves scrolls, it does not select (`TextSelectionStarter`). Sideways in files, tables and code
