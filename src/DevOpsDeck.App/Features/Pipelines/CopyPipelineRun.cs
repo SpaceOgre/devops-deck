@@ -1,6 +1,7 @@
 using System.Globalization;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Features.Pipelines;
@@ -18,7 +19,7 @@ public static class CopyPipelineRun
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(clipboard);
-        var id = run.Id.ToString(CultureInfo.InvariantCulture);
+        var id = CopiedId.Of(run.Id);
         return ActionRequest.Copy($"the id of {run.Name}", id, $"Copied {id}", clipboard.SetTextAsync);
     }
 

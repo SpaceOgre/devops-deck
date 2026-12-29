@@ -237,12 +237,22 @@ public sealed class MainActivity : AvaloniaMainActivity
         return true;
     }
 
-    /// <summary>Puts a text on the clipboard; Android itself says so.</summary>
-    internal void Copy(string what, string text)
+    /// <summary>Puts a text on the clipboard; Android itself says so. False when the clipboard did not take it.</summary>
+    internal bool Copy(string what, string text)
     {
-        if (GetSystemService(ClipboardService) is ClipboardManager clipboard)
+        if (GetSystemService(ClipboardService) is not ClipboardManager clipboard)
+        {
+            return false;
+        }
+
+        try
         {
             clipboard.PrimaryClip = ClipData.NewPlainText(what, text);
+            return true;
+        }
+        catch (Java.Lang.Exception)
+        {
+            return false;
         }
     }
 

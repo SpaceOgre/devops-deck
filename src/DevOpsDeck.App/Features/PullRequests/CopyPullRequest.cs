@@ -1,6 +1,7 @@
 using System.Globalization;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Features.PullRequests;
@@ -16,7 +17,7 @@ public static class CopyPullRequest
     {
         ArgumentNullException.ThrowIfNull(pr);
         ArgumentNullException.ThrowIfNull(clipboard);
-        var id = pr.Id.ToString(CultureInfo.InvariantCulture);
+        var id = CopiedId.Of(pr.Id);
         return ActionRequest.Copy($"the id of !{id}", id, $"Copied {id}", clipboard.SetTextAsync);
     }
 
