@@ -13,7 +13,7 @@ namespace DevOpsDeck.App.Features.Releases;
 public sealed partial class ReleaseHeadViewModel(SettingsStore settings, IReadOnlyList<EnvironmentHeader> environments) : ObservableObject
 {
     /// <summary>The most environments the calendar is unfolded with by itself.</summary>
-    public const int UnfoldedEnvironments = 6;
+    public const int UnfoldedEnvironments = ReleaseCalendar.UnfoldedEnvironments;
 
     /// <summary>The words, or null when the page shows no sprint.</summary>
     [ObservableProperty]

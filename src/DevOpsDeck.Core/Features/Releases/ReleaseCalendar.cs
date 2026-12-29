@@ -43,6 +43,9 @@ public sealed record ReleaseCalendar(
     IReadOnlyList<CalendarSprint> Sprints,
     IReadOnlyList<CalendarEnvironment> Environments)
 {
+    /// <summary>The most environments the calendar is unfolded with by itself.</summary>
+    public const int UnfoldedEnvironments = 6;
+
     /// <summary>Everything the calendar says, in one text (its accessible name).</summary>
     public string Said => string.Join(' ', Sprints.Select(s => s.Said).Concat(Environments.Select(e => e.Said)));
 
