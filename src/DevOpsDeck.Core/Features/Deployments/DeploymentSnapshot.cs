@@ -122,7 +122,7 @@ public sealed record DeployRunSnapshot(
 
     /// <summary>
     /// While its timeline could not be read (<see cref="Stages"/> null), its stages as they were last read; null when they never
-    /// were. What they say may have changed since.
+    /// were. They may have changed since: the run did, or it had not finished.
     /// </summary>
     public IReadOnlyList<DeployStageSnapshot>? StagesBefore { get; init; }
 
@@ -179,6 +179,10 @@ public sealed record DeployStageSnapshot(
     /// whose stages are never kept, so the cache's version did not change with it.
     /// </summary>
     public IReadOnlyList<Guid>? OtherApprovals { get; init; }
+
+    /// <summary>Whether it is as it was last read, beside a stage sent to run again since (<see cref="DeploymentOverlay"/>); never cached.</summary>
+    [JsonIgnore]
+    public bool IsUnread { get; init; }
 
     /// <summary>How its earlier attempts ended, those that are known: seen by an earlier refresh, or read afterwards. Null for none.</summary>
     public IReadOnlyList<EarlierAttempt>? Earlier { get; init; }

@@ -212,7 +212,7 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         Selection.Dispose();
     }
 
-    /// <summary>The links of <paramref name="target"/> in reading order (current, a rerun that did not run, incoming, failed, superseded, history).</summary>
+    /// <summary>The links of <paramref name="target"/> in reading order (current, the run why it is not known, incoming, failed, superseded, history).</summary>
     public IReadOnlyList<DeploymentLink> LinksOf(TargetDeployments target)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -232,10 +232,14 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
             Add("Current", [RunLink(current, DeploymentPresenter.DeploymentNote(current))]);
         }
 
-        // A rerun that did not run is in no other part, and is why what runs there is not known.
-        if (target.Cause is { State: DeployStageState.NotRun } skipped)
+        // Why what runs there is not known, where no other part has that run.
+        if (target.Now is NotKnownSinceRerun { Rerun: { State: DeployStageState.NotRun, IsUnread: false } skipped })
         {
             Add("Run again", [RunLink(skipped, $"was asked for again and did not run · {skipped.RequestedFor}")]);
+        }
+        else if (target.Cause is { IsUnread: true } unread && target.History.All(d => d.RunId != unread.RunId))
+        {
+            Add("Could not be read", [RunLink(unread, $"what it did there is not known · {unread.RequestedFor}")]);
         }
 
         Add("Incoming", target.Incoming.SelectMany(d => IncomingLinks(target, d)));

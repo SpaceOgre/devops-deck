@@ -106,7 +106,6 @@ public class RerunRulesTests
     [Test]
     public async Task A_run_that_could_not_be_read_since_leaves_no_older_version_there()
     {
-        DeployRunSnapshot Unread(DeployRunSnapshot run) => run with { Stages = null, StagesBefore = run.Stages, TimelineError = "no answer" };
         var older = Run(1, "v2.7.0", 0);
 
         foreach (var (run, last) in new[]
@@ -127,8 +126,33 @@ public class RerunRulesTests
             await Assert.That(card.Lines.Any(l => l.Text == "1 run could not be read")).IsTrue();
         }
 
-        // What another run put there since is not touched by it.
-        await Assert.That(State(Unread(older), Run(2, "v2.7.1", 24)).Current!.RunId).IsEqualTo(2);
+    }
+
+    [Test]
+    [Arguments(DeployStageState.Failed)]
+    [Arguments(DeployStageState.NotRun)]
+    [Arguments(DeployStageState.Waiting)]
+    [Arguments(DeployStageState.Running)]
+    [Arguments(DeployStageState.Queued)]
+    public async Task One_that_had_not_deployed_when_it_was_last_read_may_have_since(DeployStageState before)
+    {
+        var target = State(Run(1, "v2.7.0", 0), Unread(Run(2, "v2.7.1", 24, before)));
+
+        await Assert.That(target.Now is NotKnownRunUnread { Unread.RunId: 2, Last.RunId: 1 }).IsTrue();
+        await Assert.That(target.UnknownRuns.Single().RunId).IsEqualTo(2);
+    }
+
+    [Test]
+    [Arguments(DeployStageState.Succeeded, 1)]
+    [Arguments(DeployStageState.Failed, 1)]
+    [Arguments(DeployStageState.Failed, 2)]
+    public async Task Another_run_settles_one_that_is_never_read_again_once_it_deployed_after_its_last_change(DeployStageState state, int attempt)
+    {
+        // Changed at 40, and never read after that.
+        var unread = Unread(Run(2, "v2.7.1", 24, state, attempt)) with { LastChangedAt = _day.AddHours(40) };
+
+        await Assert.That(State(unread, Run(3, "v2.7.2", 30, finished: 39)).Now is NotKnownRunUnread or NotKnownSinceRerun).IsTrue();
+        await Assert.That(State(unread, Run(3, "v2.7.2", 30, finished: 41)).Current!.RunId).IsEqualTo(3);
     }
 
     [Test]
@@ -394,6 +418,8 @@ public class RerunRulesTests
     private static DeploymentList List(params DeployRunSnapshot[] runs) => new(runs, [], DeploymentList.CurrentVersion);
 
     private static EarlierAttempt Ended(int attempt, DeployStageState state, int hours) => new(attempt, state, _day.AddHours(hours));
+
+    private static DeployRunSnapshot Unread(DeployRunSnapshot run) => run with { Stages = null, StagesBefore = run.Stages, TimelineError = "no answer" };
 
     // A run queued some hours in, whose stage finished two hours later.
     private static DeployRunSnapshot Run(

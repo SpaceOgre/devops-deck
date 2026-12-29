@@ -260,11 +260,14 @@ public static class DeploymentRules
     public static IReadOnlyList<Deployment> Deployments(DeployTarget target, DeploymentList list, ConnectionProfile profile) =>
         [.. WithReruns(target, list, profile).Where(IsDeployment)];
 
+    private static bool IsStageOf(DeployStageSnapshot stage, DeployTarget target) =>
+        string.Equals(stage.Identifier, target.Stage, StringComparison.OrdinalIgnoreCase);
+
     private static bool IsDeployment(Deployment read) => read.State != DeployStageState.NotRun && !read.IsUnread;
 
     // The deployments, and what else bears on what runs there (TargetDeployments.Unsure): the stages asked to run again that
-    // have not run (skipped, or cancelled before they started), whose earlier attempts still count, and of a run that could not
-    // be read since a stage that had succeeded or was run again.
+    // have not run (skipped, or cancelled before they started), whose earlier attempts still count, and the
+    // stage of a run that changed, or had not finished, and could not be read since: it may have deployed meanwhile.
     private static List<Deployment> WithReruns(DeployTarget target, DeploymentList list, ConnectionProfile profile)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -278,7 +281,7 @@ public static class DeploymentRules
                 continue;
             }
 
-            var stage = stages.FirstOrDefault(s => string.Equals(s.Identifier, target.Stage, StringComparison.OrdinalIgnoreCase));
+            var stage = stages.FirstOrDefault(s => IsStageOf(s, target));
             if (stage is null)
             {
                 continue;
@@ -286,8 +289,8 @@ public static class DeploymentRules
 
             var didNothing = stage.State == DeployStageState.NotRun
                 || (stage is { State: DeployStageState.Canceled, StartedAt: null } && IsPullRequestRun(run));
-            var isUnread = run.Stages is null;
-            if (stage.Attempt <= 1 && (didNothing || (isUnread && stage.State != DeployStageState.Succeeded)))
+            var isUnread = run.Stages is null || stage.IsUnread;
+            if (stage.Attempt <= 1 && didNothing && !isUnread)
             {
                 continue;
             }
@@ -323,7 +326,8 @@ public static class DeploymentRules
                 IsUnread = isUnread,
 
                 // One without times of its own had been asked for when its finished run last changed.
-                BeganBy = stage.StartedAt ?? stage.FinishedAt ?? (run.IsCompleted ? run.LastChangedAt : null),
+                BeganBy = stage.StartedAt ?? stage.FinishedAt ?? (run.IsCompleted || isUnread ? run.LastChangedAt : null),
+                ChangedAt = run.LastChangedAt,
                 MayGoTo = stage.State == DeployStageState.Queued && run.MayGoTo?.Contains(target.Environment, StringComparer.OrdinalIgnoreCase) == true
                     ? target.Environment
                     : null,
@@ -456,7 +460,7 @@ public static class DeploymentRules
         var lastFinished = all.FirstOrDefault(d => !d.IsInFlight);
         var failed = lastFinished is { State: DeployStageState.Failed or DeployStageState.Canceled } ? lastFinished : null;
         var unknown = list.Runs
-            .Where(r => r.Stages is null && r.TimelineError is not null && Counts(target, r, profile.Deployments))
+            .Where(r => r.TimelineError is not null && (r.Stages is null || r.Stages.Any(s => s.IsUnread && IsStageOf(s, target))) && Counts(target, r, profile.Deployments))
             .Select(r => new UnknownRun(r.Id, r.TimelineError!, r.IsCompleted))
             .ToList();
         return new TargetDeployments(

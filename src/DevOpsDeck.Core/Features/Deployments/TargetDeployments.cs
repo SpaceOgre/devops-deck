@@ -95,6 +95,9 @@ public sealed record Deployment(
     /// <summary>Whether it is as it was last read: its run's timeline could not be read since (<see cref="DeployRunSnapshot.StagesBefore"/>).</summary>
     public bool IsUnread { get; init; }
 
+    /// <summary>When its run last changed, as far as is known.</summary>
+    public DateTimeOffset? ChangedAt { get; init; }
+
     /// <summary>
     /// Whether it was asked for on purpose over whatever runs now (a rerun stage, or a run this app sent), so a newer
     /// success does not take it out of what is on its way.

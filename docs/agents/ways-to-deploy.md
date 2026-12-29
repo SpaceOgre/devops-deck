@@ -122,9 +122,14 @@ rule (`RerunRules`), for the targets, every guard and the Releases page's calend
   it, and kept for good. A 404, or a record that does not say how it ended, is not asked for again
   (`AttemptBefore.IsUnreadable`), and nothing before it is: it would settle nothing. Any other failure is asked for again, after
   what the run's other stages need (`AttemptBefore.Tries`).
-- **The run's own timeline got no answer**: its stages as last read are kept (`DeployRunSnapshot.StagesBefore`). Was it what ran
-  there, or a rerun, what runs is "not known since v2.7.1's run could not be read" (`NotKnownRunUnread`), never the version
-  before, and the run is read again until it answers. "1 run could not be read" stays too.
+- **The run's own timeline got no answer**: its stages as last read are kept (`DeployRunSnapshot.StagesBefore`). It changed since,
+  or had not finished, so it may have deployed: what runs is "not known since v2.7.1's run could not be read"
+  (`NotKnownRunUnread`), whatever its stage had done, never the version before. The run is read again until it answers; a
+  success of another run after its last known change (`Deployment.ChangedAt`) settles it too, as some never answer. "1 run
+  could not be read" stays. A finished run that did not change keeps its stages. While the app shows its own rerun of one
+  stage of such a run, the others stay unread (`DeployStageSnapshot.IsUnread`).
+- **A run Azure DevOps deleted** (`DeployRunSnapshot.IsDeleted`) keeps what was known of it and is not asked for again. One
+  that a target runs is carried over from a list of version 2 too.
 - **Run again where it runs** (an earlier success is known): the card, the version's cell ("now") and its page all say it runs
   there, and the page and the cell's tooltip what the later attempt does (`EnvironmentLine.RunAgainText`).
 - **Redeploy** chooses no run while it is not known, on any environment, and says why; the rerun's own run is among the choices

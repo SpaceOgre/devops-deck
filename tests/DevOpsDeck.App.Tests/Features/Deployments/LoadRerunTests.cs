@@ -305,7 +305,93 @@ public class LoadRerunTests
         await Assert.That(after.Current!.Label).IsEqualTo("v2.7.3");
     }
 
+    [Test]
+    public async Task A_rerun_the_app_sent_of_a_run_that_could_not_be_read_leaves_its_other_stages_unread()
+    {
+        using var fixtures = new DefaultFixtures();
+        var profile = fixtures.Connection.Profile;
+        var read = await LoadDeployments.RunAsync(fixtures.Connection, null, CancellationToken.None);
+        var run = read.Runs.Single(r => r.Id == Again);
+        var started = StartedRuns.For(fixtures.Connection);
+        started.AddRetry(run, "deploy_test", 1, ["Test"]);
+        var lost = read with { Runs = [.. read.Runs.Select(r => r.Id == Again ? r with { Stages = null, StagesBefore = r.Stages, TimelineError = "no answer" } : r)] };
+
+        var shown = DeploymentOverlay.TargetsOf(lost, profile, started, _ => null).ToDictionary(t => t.Key);
+
+        await Assert.That(shown["orders-api/Test"].Incoming.Single(d => d.RunId == Again).Attempt).IsEqualTo(2);
+        await Assert.That(shown[Prod].Now is NotKnownRunUnread { Unread.RunId: Again, Last.Label: "v2.7.1" }).IsTrue();
+        await Assert.That(shown[Prod].UnknownRuns.Any(r => r.RunId == Again)).IsTrue();
+        await Assert.That(shown["orders-api/Test"].UnknownRuns.Any(r => r.RunId == Again)).IsFalse();
+    }
+
+    [Test]
+    public async Task One_that_failed_and_changed_since_may_have_deployed_and_one_that_did_not_change_has_not()
+    {
+        using var known = new DefaultFixtures();
+        using var fixtures = new DefaultFixtures();
+        fixtures.Capture.NoAnswer = (_, uri) => uri.Contains("/builds/9119/timeline?", StringComparison.Ordinal);
+        var read = await LoadDeployments.RunAsync(known.Connection, null, CancellationToken.None);
+        DeploymentList Before(DateTimeOffset? changed) => read with
+        {
+            Runs = [.. read.Runs.Select(r => r.Id != Again ? r : r with
+            {
+                LastChangedAt = changed,
+                Stages = [.. r.Stages!.Select(s => s.Identifier != "deploy_prod" ? s : s with { State = DeployStageState.Failed, CheckUnread = true })],
+            })],
+        };
+        var at = read.Runs.Single(r => r.Id == Again).LastChangedAt;
+
+        var changed = await LoadDeployments.RunAsync(fixtures.Connection, Before(at!.Value.AddHours(-1)), CancellationToken.None);
+        await Assert.That(StateOf(fixtures, changed).Now is NotKnownRunUnread { Unread.RunId: Again }).IsTrue();
+
+        var same = await LoadDeployments.RunAsync(fixtures.Connection, Before(at), CancellationToken.None);
+        await Assert.That(StateOf(fixtures, same).Current!.Label).IsEqualTo("v2.7.0");
+        await Assert.That(same.Runs.Single(r => r.Id == Again).Stages!.Any(s => s.CheckUnread)).IsTrue();
+    }
+
+    [Test]
+    public async Task A_run_Azure_DevOps_deleted_is_asked_for_once_and_stays_why_it_is_not_known()
+    {
+        using var fixtures = new DefaultFixtures();
+        var read = await LoadDeployments.RunAsync(fixtures.Connection, null, CancellationToken.None);
+        var list = read with { Runs = [.. read.Runs.Select(r => r.Id == Again ? r with { Stages = null, StagesBefore = r.Stages, TimelineError = "no answer" } : r)] };
+        Delete(fixtures);
+        int Asked() => fixtures.Capture.Sent.Count(r => r.Uri.Contains("9119", StringComparison.Ordinal));
+
+        var before = Asked();
+        for (var i = 0; i < 3; i++)
+        {
+            list = await LoadDeployments.RunAsync(fixtures.Connection, list, CancellationToken.None);
+            await Assert.That(StateOf(fixtures, list).Now is NotKnownRunUnread { Unread: { RunId: Again, IsRunDeleted: true } }).IsTrue();
+        }
+
+        await Assert.That(Asked() - before).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task What_the_list_before_this_one_knew_of_a_deleted_run_that_runs_there_is_carried_over()
+    {
+        using var fixtures = new DefaultFixtures();
+        var list = await LoadDeployments.RunAsync(fixtures.Connection, null, CancellationToken.None) with { Version = 2 };
+        Delete(fixtures);
+
+        for (var i = 0; i < 2; i++)
+        {
+            list = await LoadDeployments.RunAsync(fixtures.Connection, list, CancellationToken.None);
+            await Assert.That(StateOf(fixtures, list).Current is { RunId: Again, IsRunDeleted: true }).IsTrue();
+        }
+    }
+
     // ---- Helpers ----
+
+    // No list and no read by id has it any more.
+    private static void Delete(DefaultFixtures fixtures)
+    {
+        DeployConfirmTests.Hide(fixtures);
+        var hidden = fixtures.Capture.MapBody!;
+        fixtures.Capture.MapUri = uri => uri.Replace("buildIds=9119%2C9129", "buildIds=9119", StringComparison.Ordinal);
+        fixtures.Capture.MapBody = (uri, text) => uri.Contains("buildIds=9119", StringComparison.Ordinal) ? """{"count":0,"value":[]}""" : hidden(uri, text);
+    }
 
     private static bool IsEarlier(string uri) => uri.Contains($"/builds/9119/timeline/{Earlier}?", StringComparison.Ordinal);
 

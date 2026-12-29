@@ -37,14 +37,15 @@ public static class RerunRules
     ];
 
     /// <summary>
-    /// Whether <paramref name="read"/>, whose run changed and could not be read since, leaves it not known what runs there: it
-    /// was what ran there, or its stage was run again and may have succeeded since.
+    /// Whether <paramref name="read"/>, whose run changed or had not finished and could not be read since, leaves it not known what
+    /// runs there: it may have deployed meanwhile. A success of another run after the last change known of it settles that,
+    /// as a run may never be read again.
     /// </summary>
     public static bool LeavesNotKnown(Deployment read, IReadOnlyList<Deployment> successes)
     {
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(successes);
-        return read.IsUnread && (read.State != DeployStageState.Succeeded || successes.All(s => s.RunId == read.RunId || s.Time <= read.Time));
+        return read.IsUnread && !successes.Any(s => s.RunId != read.RunId && s.Time > read.ChangedAt);
     }
 
     /// <summary>
