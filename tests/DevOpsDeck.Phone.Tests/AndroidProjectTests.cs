@@ -83,6 +83,7 @@ public sealed partial class AndroidProjectTests
             ("ApprovalViews.cs", "Ui.Primary(_question.Verb, () => _ = _answers.ConfirmAsync(_question, AskAsync), _question.IsReady && !_answers.IsBusy, isDanger: !_question.Approves), cancel);"),
             ("CommentView.cs", "_ = _page.SendAsync();"),
             ("Shell.cs", "_ = states.TapAsync(undo);"),
+            ("ThreadCard.cs", "var button = Ui.Flat(row, () => _ = _session.Likes.TapAsync(_page, _thread, _comment.Id), like.Name);"),
             ("StateSheets.cs", "_ = _states.TapAsync(move);"),
             ("StateSheets.cs", "var confirm = Ui.Primary(move.Confirm, () => _ = states.ConfirmAsync(move));"),
             ("PullRequestWriteViews.cs", "void Set() => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Set);"),

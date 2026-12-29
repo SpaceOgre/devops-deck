@@ -15,11 +15,7 @@ public static class RemoveCommentLike
     public static ActionAvailability Check(CommentSubject subject, Guid? me)
     {
         ArgumentNullException.ThrowIfNull(subject);
-        return PullRequestRules.Closed(subject.PullRequest) is { } closed ? closed
-            : me is null ? ActionAvailability.Unavailable(LikeComment.UnknownUser)
-            : PullRequestRules.IsLikedBy(subject.Comment.Likes, me)
-            ? ActionAvailability.Available
-            : ActionAvailability.Unavailable("You have not liked it.");
+        return CommentLikeRules.Check(subject.PullRequest, subject.Comment.Likes, me, removes: true);
     }
 
     /// <inheritdoc cref="LikeComment.Create"/>
@@ -38,7 +34,7 @@ public static class RemoveCommentLike
             {
                 await CommentLikes.SendAsync(
                     () => connection.Git.UnlikeCommentAsync(connection.Project, pr.RepositoryId, pr.Id, thread.Id, comment.Id, ct),
-                    "like removal",
+                    CommentLikeRules.Removal,
                     $"You had not liked {subject.Name}, so there was no like to remove.",
                     () => applied?.Invoke(false));
                 applied?.Invoke(false);

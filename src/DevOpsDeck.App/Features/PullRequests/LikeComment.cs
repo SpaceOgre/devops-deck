@@ -25,7 +25,7 @@ public sealed record CommentSubject(PullRequestSnapshot PullRequest, PullRequest
 public static class LikeComment
 {
     /// <summary>What Like and Remove like say while the signed-in user's id is not known.</summary>
-    public const string UnknownUser = "Could not tell who you are signed in as, so likes cannot be given or removed yet.";
+    public const string UnknownUser = CommentLikeRules.UnknownUser;
 
     /// <summary>
     /// Offered while the signed-in user is known and has not liked it (as far as the threads read say). Without the user's
@@ -34,10 +34,7 @@ public static class LikeComment
     public static ActionAvailability Check(CommentSubject subject, Guid? me)
     {
         ArgumentNullException.ThrowIfNull(subject);
-        return PullRequestRules.Closed(subject.PullRequest) is { } closed ? closed
-            : me is null ? ActionAvailability.Unavailable(UnknownUser)
-            : PullRequestRules.IsLikedBy(subject.Comment.Likes, me) ? ActionAvailability.Unavailable("You already like it.")
-            : ActionAvailability.Available;
+        return CommentLikeRules.Check(subject.PullRequest, subject.Comment.Likes, me, removes: false);
     }
 
     /// <param name="connection">The connection.</param>
@@ -62,7 +59,7 @@ public static class LikeComment
             {
                 await CommentLikes.SendAsync(
                     () => connection.Git.LikeCommentAsync(connection.Project, pr.RepositoryId, pr.Id, thread.Id, comment.Id, ct),
-                    "like",
+                    CommentLikeRules.Like,
                     $"You already like {subject.Name}.",
                     () => applied?.Invoke(true));
                 applied?.Invoke(true);
@@ -99,24 +96,7 @@ internal static class CommentLikes
         }
         catch (AdoApiException ex)
         {
-            throw new ActionFailedException(Words(ex, what), ex);
+            throw new ActionFailedException(CommentLikeRules.Words(ex, what), ex);
         }
     }
-
-    // In words, by kind: the server's own message is never shown (the log keeps only the facts, LogText.Failure).
-    private static string Words(AdoApiException ex, string what) => ex.Kind switch
-    {
-        AdoErrorKind.Forbidden or AdoErrorKind.Unauthorized => $"You do not have permission to {what} comments on this pull request.",
-        AdoErrorKind.SignInRequired => $"Azure DevOps asks to sign in again, so the {what} was not sent.",
-        AdoErrorKind.NotFound => $"The comment was not found (it may have been deleted), so the {what} was not sent.",
-        AdoErrorKind.Network => $"Not known whether the {what} was sent: Azure DevOps did not answer. The comment shows as it is at the next refresh.",
-        AdoErrorKind.Server => $"Azure DevOps had a problem with the {what}. The comment shows as it is at the next refresh.",
-        // A 503 with Retry-After is throttling too, but may have been processed.
-        AdoErrorKind.RateLimited => ex.WriteMayHaveArrived
-            ? $"Not known whether the {what} was sent: Azure DevOps asked to slow down. The comment shows as it is at the next refresh."
-            : $"Azure DevOps asked to slow down, so the {what} was not sent. Try again in a moment.",
-        AdoErrorKind.OtherProject or AdoErrorKind.Unexpected => ex.WriteMayHaveArrived
-            ? $"Not known whether the {what} was sent. The comment shows as it is at the next refresh."
-            : $"Azure DevOps refused the {what} ({(ex.StatusCode is { } code ? $"HTTP {(int)code}" : "an unexpected answer")}).",
-    };
 }

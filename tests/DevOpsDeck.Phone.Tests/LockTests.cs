@@ -328,6 +328,8 @@ public sealed class LockTests
             ["an image for a comment or a long text of a work item"] = "add images",
             ["the text of an own comment on a work item"] = "change your comments",
             ["the text of an own comment on a pull request"] = "change your comments",
+            ["a like of a comment on a pull request"] = "like comments",
+            ["the end of the person's own like"] = "like comments",
             ["a work item's state, and nothing else of it"] = "change the status and the texts of work items",
             ["one long text of a work item that is Markdown already"] = "the texts of work items, which are the whole team's",
             ["the answer to one approval that waits for the person"] = "• approving or rejecting a deployment",

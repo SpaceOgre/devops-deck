@@ -43,6 +43,8 @@ public sealed class TokenCheckPage
         ("a comment on a pull request itself", "Comment on pull requests", "pull request"),
         ("the text of an own comment on a work item", "Edit your comments on work items", "comment"),
         ("the text of an own comment on a pull request", "Edit your comments on pull requests", "comment"),
+        (PhoneWrites.LikeFor, "Like comments on pull requests", "comment"),
+        (PhoneWrites.UnlikeFor, "Remove your likes", "comment"),
         ("a work item's state, and nothing else of it", "Change the state of a work item", "item"),
         ("one long text of a work item that is Markdown already", "Edit the long texts of a work item", "item"),
         ("the answer to one approval that waits for the person", "Approve or reject deployments", "deployment"),
