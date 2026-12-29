@@ -148,6 +148,8 @@ Only while **Change pull requests** is on in Settings (`PhoneSettings.ChangePull
 person; another team or token keeps it. Off, there is no button and no other request, and **the send step gives no permit** (`SendStep.MayChangePullRequests`, asked right before each vote, publishing, change of auto-complete or of a [description](#the-description-of-a-pull-request) and [image](#images) on a pull request, and
 true only for the session of now), whatever the screens show. A switch, as the permission lets whoever has the token push code.
 
+Off, see `SwitchLine`.
+
 When a vote can be given, what it does and whether it counts are the desktop's rules in Core (`VoteRules`, `ApprovalCount`; [Votes and policies](pull-requests.md#whether-my-approval-counts)). What is the phone's own (`PullRequestVotes`):
 
 - **Each vote has one icon and colour** (`VoteSign`), in the sheet and on the button: approving with suggestions differs from approving by shape, not only by the words. A screen reader gets the words alone.

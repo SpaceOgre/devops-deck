@@ -131,7 +131,30 @@ internal sealed class PullRequestView : ScreenView
             foot.Add(Part("buttons", [under.Above, under.Under, .. under.Buttons], () => PullRequestButtons.Build(_shell, _session, _page, under)));
         }
 
+        // Where the buttons would be with the switch on.
+        if (_screen.Tab == PullRequestTab.Overview && _shell.ShowsSwitchLine(_page))
+        {
+            foot.Add(Part("switch line", [], SwitchOff));
+        }
+
         _footer.Child = Stacked(foot);
+    }
+
+    private Control SwitchOff()
+    {
+        var words = Ui.Flat(Ui.Text(SwitchLine.Words, colour: "Text.Accent"), () => _shell.Navigation.Push(new SettingsScreen(AtSwitch: true)), SwitchLine.Words);
+        words.HorizontalAlignment = HorizontalAlignment.Stretch;
+        words.HorizontalContentAlignment = HorizontalAlignment.Left;
+        var cross = Ui.Flat(Ui.Icon("Icon.Close", colour: "Text.Secondary"), () =>
+        {
+            _shell.HideSwitchLine();
+            Draw();
+        }, SwitchLine.Hide);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        grid.Children.Add(words);
+        grid.Children.Add(cross.At(column: 1));
+        return new Border { Child = grid, Padding = new Thickness(Sizes.Edge - Sizes.IconGap, Sizes.SmallGap), BorderThickness = new Thickness(0, 1, 0, 0) }
+            .Token(Border.BorderBrushProperty, "Border.Subtle");
     }
 
     private Control Facts(PullRequestSnapshot? pr)
