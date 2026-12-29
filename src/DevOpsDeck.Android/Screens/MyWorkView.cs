@@ -31,7 +31,7 @@ internal sealed class MyWorkView : ScreenView
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
         _news = new(shell.Updates);
-        var (whole, rows) = Scrolled(() => session.RefreshAsync(Place.MyWork, pulled: true));
+        var (whole, rows) = Scrolled(() => session.RefreshAsync(Place.MyWork, pulled: true), ScrollWords.Heading);
         _rows = rows;
         Children.Add(whole.At(row: 1));
         session.Lists.Changed += Draw;

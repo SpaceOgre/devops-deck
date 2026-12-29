@@ -62,7 +62,7 @@ public sealed partial class ProjectKeyTests
         "src/DevOpsDeck.App/Features/WorkItems/WorkItemEnvironmentsRule.cs", // an address
         "src/DevOpsDeck.App/Shared/Connection/TokenAccess.cs", // addresses, and the project inside the organisation's value
         "src/DevOpsDeck.App/Shared/Drafts/WikiDraft.cs", // the name of a wiki text's file, in its organisation's folder
-        "src/DevOpsDeck.App/Shell/Fixtures/FixtureMode.cs", // addresses
+        "src/DevOpsDeck.App/Shell/Fixtures/FixtureProjects.cs", // addresses
         "src/DevOpsDeck.Core/Shared/Connection/ActiveConnection.cs", // an address
     ];
 

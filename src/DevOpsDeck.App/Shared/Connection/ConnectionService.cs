@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.AzureCli;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Profiles;
@@ -28,7 +29,8 @@ public enum ConnectionState
 
 /// <summary>
 /// The app's connection to Azure DevOps: loads the saved one (settings plus the token from the OS credential
-/// store), checks it, saves a new one and disconnects. The token goes only to <see cref="ISecretStore"/>.
+/// store), checks it, saves a new one and disconnects. The token goes only to <see cref="ISecretStore"/>; one of the Azure
+/// CLI goes nowhere, and only is in <see cref="CliSignIn"/>.
 /// </summary>
 public sealed partial class ConnectionService : ObservableObject
 {
@@ -41,9 +43,9 @@ public sealed partial class ConnectionService : ObservableObject
     private IReadOnlyList<ActiveConnection> _others = [];
 
     /// <summary>How many projects of the organisation the app works with at most.</summary>
-    public const int MaxProjects = 4;
+    public const int MaxProjects = ProjectLimit.Most;
 
-    public ConnectionService(SettingsStore settings, ISecretStore secrets, SyncEngine sync, HttpClient httpClient, AdoHttpOptions? options = null, IAppLog? log = null)
+    public ConnectionService(SettingsStore settings, ISecretStore secrets, SyncEngine sync, HttpClient httpClient, AdoHttpOptions? options = null, IAppLog? log = null, IAzureCli? cli = null)
     {
         _log = log ?? NullAppLog.Instance;
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -52,7 +54,14 @@ public sealed partial class ConnectionService : ObservableObject
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _options = options ?? new AdoHttpOptions();
         TokenAccess = new TokenAccess(() => Primary, sync.Store, sync.Time);
+        AzureCli = new AzureCliSignIn(cli ?? new NoAzureCli(), httpClient, _options, sync.Time, _log);
     }
+
+    /// <summary>Signing in with the Azure CLI, for a connection that is not saved yet.</summary>
+    public AzureCliSignIn AzureCli { get; }
+
+    /// <summary>The connection's sign-in with the Azure CLI, or null while it has an access token.</summary>
+    public AzureCliCredential? CliSignIn { get; private set; }
 
     /// <summary>What the app has seen the token do ("Check the token", writes); forgotten with the token or the cache.</summary>
     public TokenAccess TokenAccess { get; }
@@ -63,12 +72,11 @@ public sealed partial class ConnectionService : ObservableObject
     public event EventHandler? Changed;
 
     /// <summary>
-    /// Raised when a project was added or removed (<see cref="AddProject"/>, <see cref="RemoveProjectAsync"/>) or shows more or less
-    /// than before (<see cref="SetFollow"/>). The other
+    /// Raised when a project was added or removed (<see cref="AddProject"/>, <see cref="RemoveProjectAsync"/>), shows more or less
+    /// than before (<see cref="SetFollow"/>), or, beside the first, got another profile (<see cref="ApplyProfile"/>). The other
     /// projects' connections are the same objects as before, so their pages and tabs stay; <see cref="Changed"/> is not raised.
-    /// Its argument is the project removed, or null.
     /// </summary>
-    public event EventHandler<ActiveConnection?>? ProjectsChanged;
+    public event EventHandler<ProjectsChange>? ProjectsChanged;
 
     /// <summary>
     /// The connection's project, or null while there is none: for what belongs to the app or to the page shown. What belongs
@@ -140,13 +148,16 @@ public sealed partial class ConnectionService : ObservableObject
 
     /// <summary>
     /// Whether <paramref name="organization"/> is the saved connection's organisation and its token is in the secret
-    /// store, so the Connect screen can connect and save without the token being typed again.
+    /// store, or it signs in with the Azure CLI, so it can be connected to and saved without a token being typed again.
     /// </summary>
-    public bool HasSavedToken(AdoOrganization organization) => ReadSavedToken(organization) is not null;
+    public bool HasSavedToken(AdoOrganization organization) =>
+        (CliSignIn is not null && Primary is { } connection && IsSameOrganization(connection.Organization, organization)) || ReadSavedToken(organization) is not null;
 
     /// <summary>A transport for <paramref name="organization"/> with <paramref name="token"/>, for the Connect screen's checks.</summary>
     public AdoHttp CreateHttp(AdoOrganization organization, string token) =>
-        new(_httpClient, organization, new PatCredential(token), _options);
+        CreateHttp(organization, new PatCredential(token));
+
+    private AdoHttp CreateHttp(AdoOrganization organization, IAdoCredential credential) => new(_httpClient, organization, credential, _options);
 
     /// <summary>Loads the saved connection, if any. Returns whether there is one to use.</summary>
     public bool LoadSaved()
@@ -163,24 +174,34 @@ public sealed partial class ConnectionService : ObservableObject
             return false;
         }
 
-        string? token;
-        try
+        IAdoCredential credential;
+        if (saved.SignIn is { Kind: AdoSignIn.AzureCli } signIn)
         {
-            token = _secrets.Read(SecretKey(organization));
+            credential = CliSignIn = AzureCli.Create(organization, signIn.Tenant, saved.UserId);
         }
-        catch (SecretStoreException ex)
+        else
         {
-            Error = ex.Message;
-            return false;
+            string? token;
+            try
+            {
+                token = _secrets.Read(SecretKey(organization));
+            }
+            catch (SecretStoreException ex)
+            {
+                Error = ex.Message;
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(token))
+            {
+                Error = $"No sign-in for {organization.Name} is stored on this computer. Connect again and choose how to sign in.";
+                return false;
+            }
+
+            credential = new PatCredential(token);
         }
 
-        if (string.IsNullOrEmpty(token))
-        {
-            Error = $"No token for {organization.Name} was found in {_secrets.Description}. Connect again.";
-            return false;
-        }
-
-        var session = new OrganisationSession(CreateHttp(organization, token), saved.UserId, saved.UserDescriptor, saved.SignedInAs);
+        var session = new OrganisationSession(CreateHttp(organization, credential), saved.UserId, saved.UserDescriptor, saved.SignedInAs);
         Use(
             new ActiveConnection(session, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.Profile) { Memory = new SessionMemory { Time = _sync.Time }, Stored = StoredOf(session, saved.ProjectId) },
             Others(session, saved.ProjectId, saved.MoreProjects));
@@ -205,8 +226,9 @@ public sealed partial class ConnectionService : ObservableObject
 
     /// <summary>
     /// Saves a checked connection: the token to the OS credential store, the rest to settings. An empty
-    /// <paramref name="token"/> keeps the token already stored for the same organisation (<see cref="HasSavedToken"/>);
-    /// without one it throws <see cref="SecretStoreException"/>. Replaces the
+    /// <paramref name="token"/> keeps the way the same organisation is signed in to now (<see cref="HasSavedToken"/>);
+    /// without one it throws <see cref="SecretStoreException"/>. With <paramref name="azureCli"/>, which this service owns once it
+    /// is saved, the token stored before is removed, after the connection is in place. Replaces the
     /// current connection and raises <see cref="Changed"/>. Moving to another organisation then, and only once the new
     /// connection is in place, removes the old one's token and, after stopping its sync sources, its cached snapshots, as
     /// <see cref="DisconnectAsync"/> does: a save that fails leaves the old connection as it was. Returns what of the old
@@ -226,12 +248,15 @@ public sealed partial class ConnectionService : ObservableObject
         Guid? userId = null,
         ConnectionProfile? profile = null,
         string? profileDocument = null,
-        SavedProject? before = null)
+        SavedProject? before = null,
+        AzureCliCredential? azureCli = null)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        var typed = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
-        var effective = typed ?? ReadSavedToken(organization)
-            ?? throw new SecretStoreException($"No saved token for {organization.Name}: paste your personal access token.");
+        var typed = string.IsNullOrWhiteSpace(token) || azureCli is not null ? null : token.Trim();
+        var cliBefore = CliSignIn;
+        var cli = azureCli ?? (typed is null ? CliFor(organization, userId) : null);
+        IAdoCredential credential = cli ?? (IAdoCredential)new PatCredential(typed ?? ReadSavedToken(organization)
+            ?? throw new SecretStoreException($"No saved token for {organization.Name}: paste your personal access token."));
         var previous = Primary?.Organization
             ?? (_settings.Current.Connection is { } saved && AdoOrganization.TryParse(saved.OrganizationUrl, out var parsed, out _) ? parsed : null);
         if (typed is not null)
@@ -266,7 +291,11 @@ public sealed partial class ConnectionService : ObservableObject
         {
             _settings.Update(s => s with
             {
-                Connection = SavedConnection.Create(organization.BaseUri.AbsoluteUri, project, projectId, team, teamId, signedInAs, userId, profile, descriptor, profileDocument) with { MoreProjects = others },
+                Connection = SavedConnection.Create(organization.BaseUri.AbsoluteUri, project, projectId, team, teamId, signedInAs, userId, profile, descriptor, profileDocument) with
+                {
+                    MoreProjects = others,
+                    SignIn = cli is null ? null : new SavedSignIn(cli.SignIn, cli.Tenant),
+                },
 
                 // The runs hidden without a project are the one's that was the first until now.
                 PipelineRuns = saidBefore is not null && saidBefore.ProjectId != projectId
@@ -274,7 +303,7 @@ public sealed partial class ConnectionService : ObservableObject
                     : s.PipelineRuns,
             });
         }
-        catch when (previous is null || !IsSameOrganization(previous, organization))
+        catch when (previous is null || !IsSameOrganization(previous, organization) || (typed is not null && cliBefore is not null))
         {
             // Not saved, so nothing would ever read or remove this token.
             try
@@ -290,7 +319,8 @@ public sealed partial class ConnectionService : ObservableObject
             throw;
         }
 
-        var session = new OrganisationSession(CreateHttp(organization, effective), userId, descriptor, signedInAs);
+        var session = new OrganisationSession(CreateHttp(organization, credential), userId, descriptor, signedInAs);
+        CliSignIn = cli;
         Use(
             new ActiveConnection(session, project, projectId, team, teamId, profile) { Memory = MemoryOf(session, projectId, userId), Stored = StoredOf(session, projectId) },
             Others(session, projectId, others));
@@ -304,7 +334,34 @@ public sealed partial class ConnectionService : ObservableObject
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
-        return previous is not null && previous.BaseUri != organization.BaseUri ? await RemoveAsync(previous, organization) : null;
+        if (cliBefore != cli)
+        {
+            cliBefore?.Dispose();
+        }
+
+        var left = azureCli is null ? null : await RemoveTokenAsync(organization);
+        return previous is not null && previous.BaseUri != organization.BaseUri ? await RemoveAsync(previous, organization) ?? left : left;
+    }
+
+    // The sign-in kept when the organisation is saved again without another way: itself, or one for its other address.
+    private AzureCliCredential? CliFor(AdoOrganization organization, Guid? userId) =>
+        CliSignIn is not { } cli || Primary is not { } first || !IsSameOrganization(first.Organization, organization) ? null
+        : first.Organization.BaseUri == organization.BaseUri ? cli
+        : AzureCli.Create(organization, cli.Tenant, userId);
+
+    // The organisation's access token, and what was seen of it, once it is signed in to with the Azure CLI.
+    private async Task<string?> RemoveTokenAsync(AdoOrganization organization)
+    {
+        await TokenAccess.ForgetStoredAsync(organization.BaseUri.AbsoluteUri);
+        try
+        {
+            _secrets.Delete(SecretKey(organization));
+            return null;
+        }
+        catch (SecretStoreException)
+        {
+            return $"You are connected with your Azure CLI sign-in, but the access token for {organization.Name} could not be removed: remove it from {_secrets.Description} yourself.";
+        }
     }
 
     // What is stored of the organisation left, the token first. The new connection is in use whatever fails here.
@@ -347,31 +404,47 @@ public sealed partial class ConnectionService : ObservableObject
     public string? ProfileDocument => Primary is null ? null : _settings.Current.Connection?.ProfileDocument;
 
     /// <summary>
-    /// Applies a profile to the current connection, as an import for the same organisation does but with no project or
-    /// team to switch: its sections and its text are saved with the connection (the organisation, project, team, token
-    /// and cache stay), then the connection is put in place again as a new <see cref="ActiveConnection"/> with them and
-    /// <see cref="Changed"/> is raised, so pages that need a section appear or go and the pages tied to the connection load
-    /// afresh. A profile is local configuration: nothing is sent to Azure DevOps. Without a connection it does nothing
-    /// and returns false.
+    /// Applies a profile to <paramref name="project"/>, one of <see cref="Projects"/>, as an import does but with no project or
+    /// team to switch: its sections and its text are saved with that project alone (its team, how much of it shows, the other
+    /// projects, the token and the cache stay), then it is put in place again as a new <see cref="ActiveConnection"/> with them.
+    /// For the first project <see cref="Changed"/> is raised, so everything tied to the connection loads afresh; for one beside
+    /// it <see cref="ProjectsChanged"/>, and what is open of the others stays. A profile is local configuration: nothing is
+    /// sent to Azure DevOps. For a project the app does not work with (any more) it does nothing and returns false.
     /// </summary>
-    public bool ApplyProfile(ConnectionProfile profile, string? document)
+    public bool ApplyProfile(ProjectKey project, ConnectionProfile profile, string? document)
     {
+        ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(profile);
-        if (Primary is not { } connection || _settings.Current.Connection is not { } saved)
+        if (Primary is not { } first || _settings.Current.Connection is not { } saved || Projects.FirstOrDefault(p => p.Key == project) is not { } before)
         {
             return false;
         }
 
-        _settings.Update(s => s with
+        if (ReferenceEquals(before, first))
         {
-            Connection = SavedConnection.Create(
-                saved.OrganizationUrl, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.SignedInAs, saved.UserId,
-                profile, saved.UserDescriptor, document) with
-            { MoreProjects = saved.MoreProjects },
-        });
-        UseAgain(connection, profile);
+            _settings.Update(s => s with
+            {
+                Connection = SavedConnection.Create(
+                    saved.OrganizationUrl, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.SignedInAs, saved.UserId,
+                    profile, saved.UserDescriptor, document) with
+                { MoreProjects = saved.MoreProjects, SignIn = saved.SignIn },
+            });
+            UseAgain(first, profile);
+            return true;
+        }
+
+        ChangeEntry(project, p => SavedProject.Create(p.Project, p.ProjectId, p.Team, p.TeamId, p.Follow, profile, document));
+        var now = Again(before, before.Session, profile);
+        UseOthers([.. _others.Select(p => p.Key == project ? now : p)]);
+        ProjectsChanged?.Invoke(this, new ProjectsChange.Replaced(before, now));
         return true;
     }
+
+    // Changes the saved entry of one project beside the first; the others and the first are written as they were.
+    private void ChangeEntry(ProjectKey project, Func<SavedProject, SavedProject> change) =>
+        _settings.Update(s => s.Connection is { MoreProjects: not null } saved
+            ? s with { Connection = saved with { MoreProjects = [.. (Entries(saved) ?? []).Select(p => p.ProjectId == project.ProjectId ? change(p) : p)] } }
+            : s);
 
     /// <summary>
     /// Works with another project of the organisation too: saved beside the first and put on its <see cref="Session"/>, so
@@ -392,7 +465,7 @@ public sealed partial class ConnectionService : ObservableObject
             ? s with { Connection = saved with { MoreProjects = [.. (Entries(saved) ?? []).Where(p => p.ProjectId != project.ProjectId), project] } }
             : s);
         UseOthers([.. _others, added]);
-        ProjectsChanged?.Invoke(this, null);
+        ProjectsChanged?.Invoke(this, new ProjectsChange.Added(added));
         return added;
     }
 
@@ -408,11 +481,9 @@ public sealed partial class ConnectionService : ObservableObject
             return false;
         }
 
-        _settings.Update(s => s.Connection is { MoreProjects: not null } saved
-            ? s with { Connection = saved with { MoreProjects = [.. (Entries(saved) ?? []).Select(p => p.ProjectId == project.ProjectId ? p with { Follow = follow } : p)] } }
-            : s);
+        ChangeEntry(project, p => p with { Follow = follow });
         changed.Follow = follow;
-        ProjectsChanged?.Invoke(this, null);
+        ProjectsChanged?.Invoke(this, new ProjectsChange.FollowChanged(changed));
         return true;
     }
 
@@ -476,7 +547,7 @@ public sealed partial class ConnectionService : ObservableObject
         UseOthers([.. _others.Where(p => p.Key != project)]);
         removed.Stored.IsRemoved = true;
         End(project);
-        ProjectsChanged?.Invoke(this, removed);
+        ProjectsChanged?.Invoke(this, new ProjectsChange.Removed(removed));
         try
         {
             await _sync.StopProjectAsync(project);
@@ -491,7 +562,7 @@ public sealed partial class ConnectionService : ObservableObject
     }
 
     /// <summary>
-    /// Whether <paramref name="text"/> holds the saved token of the current connection, so a profile that would carry it
+    /// Whether <paramref name="text"/> holds the token of the current connection, so a profile that would carry it
     /// is refused before it is applied or exported. The token itself never leaves the service.
     /// </summary>
     public bool ContainsSavedToken(string? text)
@@ -501,7 +572,7 @@ public sealed partial class ConnectionService : ObservableObject
             return false;
         }
 
-        return ReadSavedToken(connection.Organization) is { Length: >= 4 } token && text.Contains(token, StringComparison.Ordinal);
+        return CliSignIn?.IsIn(text) == true || ReadSavedToken(connection.Organization) is { Length: >= 4 } token && text.Contains(token, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -537,6 +608,8 @@ public sealed partial class ConnectionService : ObservableObject
         {
             _settings.Update(s => s with { Connection = null });
             Use(null, []);
+            CliSignIn?.Dispose();
+            CliSignIn = null;
             SignedInAs = null;
             SignedInDescriptor = null;
             State = ConnectionState.NotConnected;
@@ -622,12 +695,13 @@ public sealed partial class ConnectionService : ObservableObject
     private void UseAgain(ActiveConnection first, ConnectionProfile profile)
     {
         var session = new OrganisationSession(first.Http, first.UserId, first.UserDescriptor, first.UserName);
-        Use(Again(first, profile), [.. _others.Select(p => Again(p, p.Profile))]);
+        Use(Again(first, session, profile), [.. _others.Select(p => Again(p, session, p.Profile))]);
         Changed?.Invoke(this, EventArgs.Empty);
-
-        ActiveConnection Again(ActiveConnection of, ConnectionProfile with) =>
-            new(session, of.Project, of.ProjectId, of.Team, of.TeamId, with) { Memory = of.Memory, Follow = of.Follow, IsFirst = of.IsFirst, Stored = StoredOf(session, of.ProjectId) };
     }
+
+    // The project's connection put in place again: what it has learned and stored stays with it.
+    private ActiveConnection Again(ActiveConnection of, OrganisationSession session, ConnectionProfile profile) =>
+        new(session, of.Project, of.ProjectId, of.Team, of.TeamId, profile) { Memory = of.Memory, Follow = of.Follow, IsFirst = of.IsFirst, Stored = StoredOf(session, of.ProjectId) };
 
     // The saved projects beside the first, without what a file written by hand could hold: one without a name or an id, one
     // twice, the first again, or too many.

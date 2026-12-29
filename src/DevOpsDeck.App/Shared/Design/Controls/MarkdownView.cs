@@ -228,6 +228,9 @@ public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
     /// </summary>
     public bool HasTextSelection => _viewer?.HasSelection == true;
 
+    /// <summary>Called before the text's width changes, what keeps the place read when called after it (<see cref="HeadingScroll.KeepPlace"/>).</summary>
+    public Action KeepPlace() => _viewer is { } viewer ? HeadingScroll.KeepPlace(viewer) : static () => { };
+
     /// <summary>Scrolls the pane the text is in to its heading at <paramref name="index"/>, counted from the first.</summary>
     public void ScrollToHeading(int index)
     {
@@ -236,6 +239,12 @@ public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
             HeadingScroll.To(viewer, index);
         }
     }
+
+    /// <summary>
+    /// The words of the last heading that begins at or above the top of <paramref name="pane"/>, which the text is in; null
+    /// before the first.
+    /// </summary>
+    public string? HeadingAt(ScrollViewer pane) => _viewer is { } viewer ? HeadingScroll.At(viewer, pane) : null;
 
     /// <summary>Draws the same text once more, so its pictures are asked for again: <see cref="Images"/> loads them anew.</summary>
     public void RenderAgain()

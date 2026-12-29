@@ -9,7 +9,7 @@
 - A check runs at a tap, one at a time, and stops when its screen is no longer on top, also under one that a link opened.
 - What it finds, and when each write last went through or was refused, is kept in `settings.json`
   (`PhoneSettings.AboutToken`): names, states and times, **never the token or anything that was sent**. A new token, another
-  organisation and Disconnect forget it. Another project or team forgets what is read, and keeps the writes.
+  organisation and Disconnect forget it. What is read is kept for each [project](android-projects.md#whose-is-what), and another team forgets it; the writes are the token's.
 - `SendStep` tells each write by its line in `PhoneWrites`, with the outcome the person is told. A refusal counts only when
   the write itself was refused, not what is read before it, and is said "for one item": it can be that item or the person.
 - A needed part that is not in the token is a fault, an optional one is not. A part kept from an earlier check makes the

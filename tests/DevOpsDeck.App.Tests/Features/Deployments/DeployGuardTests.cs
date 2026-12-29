@@ -68,6 +68,31 @@ public class DeployGuardTests
         await Assert.That(Of(true)).IsEqualTo("");
     }
 
+    private static readonly string[] _environments = ["Test", "Prod", "Other"];
+
+    /// <summary>Where production is no target of tags the desktop lists nothing that is only guessed; the phone asks for all of it.</summary>
+    [Test]
+    public async Task What_a_tag_may_deploy_is_guessed_without_production_only_when_asked_for()
+    {
+        var profile = ConnectionProfile.None with
+        {
+            Environments = [new("Test"), new("Prod", Production: true)],
+            Deployments = new DeploymentSettings([new DeployTarget("shop", "Test", [11], "deploy_test", Source: DeploySource.Tag), new DeployTarget("site", "Prod", [12], "deploy_prod", Source: DeploySource.Branch)]),
+        };
+        await Assert.That(DeployGuards.TagTargets([], false, profile).Select(t => t.Key)).IsEmpty();
+        await Assert.That(DeployGuards.TagTargets([], false, profile, guessesAlways: true).Select(t => t.Key)).IsEquivalentTo(["shop/Test"]);
+        await Assert.That(DeployGuards.TagTargets([], true, profile, guessesAlways: true)).IsEmpty();
+    }
+
+    [Test]
+    public async Task What_is_not_known_not_to_be_production_may_be()
+    {
+        var marked = ConnectionProfile.None with { Environments = [new("Test"), new("Prod", Production: true)] };
+        var none = ConnectionProfile.None with { Environments = [new("Test"), new("Prod")] };
+        await Assert.That((string[])[.. _environments.Where(e => DeployGuards.MayBeProduction(e, marked))]).IsEquivalentTo(["Prod", "Other"]);
+        await Assert.That((string[])[.. _environments.Where(e => DeployGuards.MayBeProduction(e, none))]).IsEquivalentTo(["Test", "Prod", "Other"]);
+    }
+
     [Test]
     public async Task A_rerun_deploys_the_targets_of_its_failed_stages_and_of_those_after_them()
     {

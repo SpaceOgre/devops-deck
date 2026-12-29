@@ -22,7 +22,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
   (`SelectionLoad`) is read again by F5, not by a poll ([Shell](shell-and-panes.md#shell)). It shows the
   cached snapshot at once, then fetches (stale-while-revalidate), polls on `VisibleInterval` while its page is
   shown and on `BackgroundInterval` otherwise, and backs off on `Retry-After` or a low `X-RateLimit-Remaining` from
-  `AdoHttp.LastRateLimit`. The rules are in `SyncSchedule`.
+  `AdoHttp.LastRateLimit`. The rules are in `SyncSchedule`. [Rate limits](rate-limits.md).
 - **While the window cannot be seen** (hidden to the tray or minimised: `AppVisibility.IsWindowVisible` false) a source
   pauses, except one a notification kind leases (`SyncSource.PollsWhileHidden`: a `ConnectionShared<T>` lease with
   `IPollingLease.PollSourceWhileHidden`, which `NotificationFeed.FromSource` calls for the source that kind needs).
@@ -103,7 +103,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 - `ISecretStore` (`Shared/Secrets/`, in [Core](core.md); the two OS stores are in the app): `WindowsCredentialStore` (advapi32 `Cred*W`, target `DevOpsDeck:{key}`),
   `MacKeychainStore` (Security.framework generic passwords, service `DevOpsDeck`), both through
   `[LibraryImport]`, and `InMemorySecretStore`. The PAT lives only there, under `pat/{organisation}`: never in
-  settings, a profile, a log or an exception message.
+  settings, a profile, a log or an exception message. A connection signed in [with the Azure CLI](azure-cli.md) has none there.
 - `ConnectionService` (`Shared/Connection/`) loads the saved connection on start, verifies it in the background
   (`connectionData`), exposes `Primary` (an `ActiveConnection`: [projects](projects.md)) and its state, and
   saves or disconnects. `DisconnectAsync` deletes the PAT from the secret store first, then stops the
@@ -125,10 +125,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
   from the sections with `ProfileDocument.FromConnection`). In `settings.json` they stay flat properties of the saved connection
   (`mergeQueue`, `pullRequests`, `release`, `environments`, `deployments`, `versioning`; the last three absent in older
   files, which read with none); `SavedConnection.Profile` and `SavedConnection.Create` map them. `ConnectionProfileText`
-  (in `Shared/Profiles/`) puts them in words for Settings and for the notice after an import: the merge queue's status
-  context or "none", the default merge strategy or "not set", the releasing days, "not set (3 days)"
-  (`ConnectionProfile.DefaultReleasingDays`) or "not set", the deployments ("7 targets on 3 environments": distinct environments of
-  the targets) or "not set", the versioning ("v{major}.{minor}.{patch} on orders-api") or "not set". Its accessors only
+  (in `Shared/Profiles/`) puts them in words for Settings and for the notice after an import, "none" or "not set" where there is nothing. Its accessors only
   look up, with no rules: `HasDeployments` (at least one target: the Deployments page), `HasVersioning` (the Releases
   page), `Targets`, `Target(key)` (`DeployTarget.Key`, `{app}/{environment}`, ignoring case), `EnvironmentList`,
   `Environment(name)` and `IsProduction(name)`.
@@ -196,8 +193,8 @@ does not go through the action pipeline (see [Actions](actions.md#actions)); onl
   and comments are dropped (said under the JSON view, `ProfileEditorViewModel.CommentsNote`). Turning a section off and on
   again in its form brings back what it had.
 - **Apply** (`ProfileEditorViewModel.Apply`, only while `CanApply`): 1. the draft is checked once more as a whole; 2.
-  `ConnectionService.ApplyProfile(profile.ConnectionProfile, text)` saves the sections and the text with the saved
-  connection, where an import saves them (organisation, project, team, signed-in user and token untouched; no request);
+  `ConnectionService.ApplyProfile(project, profile, text)` saves both with the saved
+  connection, as an import does (all else untouched; no request; [several projects](projects.md#each-projects-own-profile));
   3. it puts the connection in place again as a new `ActiveConnection` with the same `AdoHttp` and raises `Changed`, so
   the rail adds or drops Deployments and Releases (`PageDefinition.IsAvailable`), a page that is gone goes home, and the
   pages tied to the connection are recreated and load again, with no restart; 4. the draft becomes the applied text;
@@ -240,7 +237,7 @@ characters and takes out anything that looks like a `Basic`/`Bearer` credential 
 second line of defence.
 
 What is logged: start-up (version, fixture mode, OS) and exit; each connection check's result (host, and the failure's
-facts); every failed Azure DevOps request, through one hook in the UI-free client (`AdoHttpOptions.OnFailure`, called
+facts); Replace the token (times, outcome); every failed Azure DevOps request, through one hook in the UI-free client (`AdoHttpOptions.OnFailure`, called
 from an exception filter in `AdoHttp`, so the exception is thrown on unchanged) as `LogText.Failure`: method, path
 without query (the identity service's without the descriptor), HTTP status, `AdoErrorKind` and Azure DevOps's type key;
 every failed sync refresh (source key and the same facts, or the exception's type); every refused or unusable profile picture
@@ -331,7 +328,8 @@ generation), not `Microsoft.TeamFoundationServer.Client`.
 
 ```
 AdoOrganization.cs      parses https://dev.azure.com/{org} and https://{org}.visualstudio.com (project segment dropped)
-Auth/IAdoCredential.cs  PatCredential (Basic, empty user name), BearerCredential (Entra later)
+Auth/IAdoCredential.cs  PatCredential (Basic, empty user name), BearerCredential; the Azure CLI's is the app's own (azure-cli.md)
+OrganizationTenant.cs   the organisation's tenant, asked of its own address without a credential
 AdoHttp.cs              the transport: verbs, api-version, JSON Patch, paging, rate limits, errors, organisation files,
                         a bounded text read (GetTextTailAsync: job logs)
 TextTail.cs             TextTailLimits, TextTail and TextTailReader: a text answer read line by line, keeping its tail
@@ -414,10 +412,10 @@ GitRefs.cs              refs/heads/ and refs/tags/, and a ref's short name: the 
   and only its tail is kept (`TextTailLimits`: lines, kept bytes, a line's characters, and the bytes downloaded, past
   which it stops reading, also inside a line, and says so, `TextTail.ReachedDownloadCap`), with the total line count, so line numbers stay
   true. A 203, an HTML content type or a body whose first character is `<` is `SignInRequired` (the page's text is
-  never kept); other failures are the same `AdoApiException`s as JSON reads (an error body is read up to 64 KB). The
-  text never reaches a log line or an exception message. `BuildLogTests`.
+  never kept); other failures are the same `AdoApiException`s as JSON reads. `BuildLogTests`.
 - One `HttpClient` for the app, from `AdoHttp.CreateHttpClient()` (HTTP/2, 60 s timeout). The credential is
   added to each request by `AdoHttp`; never put it in `DefaultRequestHeaders`.
+- After the headers, `AnswerPatience` limits each wait for more of a body (`AdoHttpStalledAnswerTests`).
 - Paths are relative to the organisation (`_apis/projects`, `{project}/{team}/_apis/...`). Escape every name a
   user can type with `AdoPath.Segment` (team `Åland Team` → `%C3%85land%20Team`). Query parameters go in an
   `AdoQuery`, never in the path; `AdoHttp` adds `api-version` (default `AdoApiVersion.Default`, or pass

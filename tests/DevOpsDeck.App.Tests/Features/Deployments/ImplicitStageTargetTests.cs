@@ -15,7 +15,7 @@ public class ImplicitStageTargetTests
 {
     private static TargetDeployments Target(string stage, RollbackPolicy rollback) => new(
         new DeployTarget("docs-site", "Test", [61], stage, RunTag: "Test"),
-        null, [], null, [], null, [], [], ["docs-api/Test"], rollback, 10, []);
+        null, [], new NoSuccessRead(), [], null, [], [], ["docs-api/Test"], rollback, 10, []);
 
     [Test]
     public async Task A_target_of_a_pipeline_without_stages_says_the_pipelines_jobs()
@@ -29,7 +29,7 @@ public class ImplicitStageTargetTests
         await Assert.That(DeploymentPresenter.RollbackLine(target)).Contains("another target shares the pipeline's jobs");
         await Assert.That(DeploymentActionRules.RollbackCheck(target).Reason!).StartsWith("docs-site · Test shares the pipeline's jobs with docs-api · Test: ");
 
-        var rollBack = RollBackTarget.Create(fixtures.Connection, target with { Rollback = RollbackPolicy.Allowed }, _ => null, () => null, null);
+        var rollBack = RollBackTarget.Create(fixtures.Connection, target with { Rollback = RollbackPolicy.Allowed }, [], _ => null, () => null, null, () => fixtures.Connection);
         await Assert.That(rollBack.Consequence).StartsWith("Reruns the pipeline's jobs on the earlier run you pick: Test gets that run's artifacts again.");
         await Assert.That(rollBack.SendingMessage).IsEqualTo("Asking Azure DevOps to rerun the jobs…");
 
@@ -48,7 +48,7 @@ public class ImplicitStageTargetTests
         await Assert.That(DeploymentPresenter.EmptyLine(target)).IsEqualTo("No run reached deploy_test in the last 10 runs tagged Test.");
         await Assert.That(DeploymentPresenter.SourceLine(target.Target)).IsEqualTo("Stage deploy_test of pipeline 61 · runs found by the tag Test");
         await Assert.That(DeploymentPresenter.SharedStageLine(target)).IsEqualTo("Shares its stage deploy_test with docs-api · Test: a rerun of it deploys both.");
-        await Assert.That(RollBackTarget.Create(fixtures.Connection, target with { Rollback = RollbackPolicy.Allowed }, _ => null, () => null, null).Consequence)
+        await Assert.That(RollBackTarget.Create(fixtures.Connection, target with { Rollback = RollbackPolicy.Allowed }, [], _ => null, () => null, null, () => fixtures.Connection).Consequence)
             .StartsWith("Reruns deploy_test, with all its jobs, on the earlier run you pick:");
     }
 }

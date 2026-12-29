@@ -5,6 +5,7 @@ Most actions open a dialog that says what will happen in Azure DevOps, and wait 
 | Action | Key | Undo |
 |---|---|---|
 | Like a comment, remove your like | the thumb | removes or gives the like again |
+| React to a work item's comment, take your reaction back | a chip under the comment, or the face at its author line | takes it back or gives it again |
 | Resolve a thread | E | sets the status it had (active or pending) |
 | Reactivate a thread | Shift+E | sets the resolved status it had (resolved, won't fix, closed or by design) |
 | Assign a work item to me | M | gives it back to whoever had it, or leaves it unassigned |

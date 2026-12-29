@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.AzureCli;
 using DevOpsDeck.App.Shared.Checkouts;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Logging;
@@ -23,7 +24,7 @@ internal sealed class TestServices : IDisposable
     {
     }
 
-    private TestServices(RouteHandler routes, HttpMessageHandler? transport, INotificationMemory? memory = null, Func<ISnapshotStore, ISnapshotStore>? store = null, string? files = null)
+    private TestServices(RouteHandler routes, HttpMessageHandler? transport, INotificationMemory? memory = null, Func<ISnapshotStore, ISnapshotStore>? store = null, string? files = null, IAzureCli? cli = null)
     {
         Handler = routes;
         _http = new HttpClient(transport ?? routes, disposeHandler: transport is null) { Timeout = Timeout.InfiniteTimeSpan };
@@ -51,7 +52,8 @@ internal sealed class TestServices : IDisposable
             Sync,
             _http,
             new AdoHttpOptions { Delay = (_, _) => Task.CompletedTask, OnFailure = ex => Log.Warning("ado", LogText.Failure(ex)) },
-            Log);
+            Log,
+            cli);
         Avatars = new AvatarSource(() => connection.Primary, Snapshots, Time, decode: _ => null, log: Log);
         Services = new AppServices
         {
@@ -94,6 +96,9 @@ internal sealed class TestServices : IDisposable
 
     /// <summary>Services whose sync engine and connection keep their data in what <paramref name="store"/> makes of the store.</summary>
     public static TestServices WithStore(RouteHandler handler, Func<ISnapshotStore, ISnapshotStore> store) => new(handler, null, null, store);
+
+    /// <summary>Services with an invented Azure CLI; the others have none.</summary>
+    public static TestServices WithCli(HttpMessageHandler transport, IAzureCli cli) => new(new RouteHandler(), transport, cli: cli);
 
     public RouteHandler Handler { get; }
 

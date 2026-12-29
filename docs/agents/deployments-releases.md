@@ -55,9 +55,9 @@ environments, pipelines, stages, run tags, parameters; nothing is hardcoded.
   targets (`HasDeployments` false) reads nothing: `LoadDeployments.RunAsync` returns `DeploymentList.Empty` without a
   request.
 - **Keep what cannot change**: a completed run's stages are kept while its `lastChangedDate` and finish time are the same
-  and the previous list's `Version` equals `DeploymentList.CurrentVersion` (2: each run's stages with their state, a
-  waiting stage's approval id, and a failed stage's `StoppedBy` and `CheckUnread`; 1 had no `StoppedBy`) and none of its
-  stages has `CheckUnread`; a run not completed is read every time; a redeploy's source run is kept for good. A list
+  and the previous list's `Version` equals `DeploymentList.CurrentVersion` (3: each run's stages with their state, a
+  waiting stage's approval id, a failed stage's `StoppedBy` and `CheckUnread`, and what is known of the attempts before a rerun;
+  2 had none of those) and none of its stages has `CheckUnread`; a run not completed is read every time; a redeploy's source run is kept for good. A list
   of another version is not shown (the targets show empty until the refresh) and nothing of it is kept but `Running`,
   `ReadUntil` and `Missed`.
 - **What runs now** is kept by its run, and may be not known: [What is known to run now](ways-to-deploy.md#what-is-known-to-run-now).
@@ -75,6 +75,7 @@ environments, pipelines, stages, run tags, parameters; nothing is hardcoded.
 | Timelines | `GET {project}/_apis/build/builds/{id}/timeline` | each run that counts for a target (pipeline, `when`); kept as above; 6 at a time (`RequestGate`) |
 | Redeploy sources | `GET {project}/_apis/build/builds?buildIds={ids}` | one call for the sources no list found and no earlier refresh read |
 | Stopping approvals | `GET {project}/_apis/pipelines/approvals/{id}` | `7.1`; each approval check (`Checkpoint.Approval`) that did not pass on a failed target stage of a timeline just read (`DeploymentRules.ApprovalChecksToRead`), through the same gate; kept with the stage |
+| An attempt before a rerun | `GET {project}/_apis/build/builds/{id}/timeline/{timelineId}` | only while what a target runs is not known without it: [A stage that was run again](ways-to-deploy.md#a-stage-that-was-run-again) |
 | What runs now, and runs on their way | the same by-id call as the runs waiting for an approval | the ids of `Running` and the runs last seen on their way (`DeploymentOverlay.IsOnItsWay`) that no list found; at most 1 by-id call for all three |
 | Unfinished runs | `GET {project}/_apis/build/builds?definitions={ids}&statusFilter=notStarted,inProgress&queryOrder=queueTimeDescending&$top=50` | every target's pipelines, without a tag filter, merged with the lists by id; a refusal leaves the tagged lists and reads the ones found before by id (see [quirks](quirks.md)) |
 | A run sent from here | `GET {project}/_apis/build/builds/{id}` | only while no list holds it (`StartedRuns.Sent`), one each; 404 drops it |
@@ -115,8 +116,8 @@ approvals: a124 timed out, a125 and a123 rejected), then 14 (the 5 lists, the un
 the 6 runs not completed). A run sent from here costs one more per refresh while no list holds it. In
 general: one list per run tag and per untagged pipeline, the pending approvals and 0 or 1 call for the runs they wait
 in, then one timeline per counting run not kept (and one per approval that stopped a target stage of it), then 0 or 1
-for the sources. The report's budget for a realistic team is about 75
-the first time (the timelines dominate) and 7 to 9 a refresh, now 8 to 11; `runs` per target is the knob. With
+for the sources. A realistic team takes about 75
+the first time (mostly timelines) and 8 to 11 a refresh; `runs` per target is the knob. With
 the approvals' list running, what both read is [read once](deploy-approvals.md#what-is-read-and-when).
 
 Rules (`DeploymentRules`), each a pure function tested in `DeploymentRulesTests`:
@@ -144,8 +145,8 @@ Rules (`DeploymentRules`), each a pure function tested in `DeploymentRulesTests`
   label and version (`DeploymentRules.SourceRunOf`; `Deployment.RedeployOf`).
 - **Newer** (`IsNewer`): a higher version; with equal versions, or when either has none, the run queued later (the higher
   id on equal times).
-- **Per target** (`StateOf`, a `TargetDeployments`): current is the newest successful deployment by time (a rollback, a
-  rerun finishing last, counts); incoming the running, queued and waiting deployments no successful one is newer than,
+- **Per target** (`StateOf`, a `TargetDeployments`): `Now` (a `RunsNow`) is the newest successful deployment by time (a rollback, a
+  rerun finishing last, counts), or why it is not known; incoming the running, queued and waiting deployments no successful one is newer than,
   newest queued first; failed the newest finished deployment when it failed or was cancelled; the history the successful
   ones, newest first, one per run; superseded the in-flight deployments a newer success supersedes (left out of
   incoming), and each waiting one that a newer in-flight one supersedes (`SupersededBy`, still incoming: approving it
@@ -191,8 +192,7 @@ shows the newer forms without changing what the older fixtures answer: the docs 
 part's own default there too) and the Docs mode has its own parts (one, "API reference"). Their manifest lines are one block at the end of the manifest; they name more
 parameters than the approvals' newer-run entries, which they never match. For the Deployments page's links beside, there is each
 deploy run by id (`buildIds={id}`, answered by the list file that holds it: the tab keeps the run with its id) and
-approval a131 by id. `LoadDeploymentsTests` checks every target
-against them, what a refresh keeps, the version rule and the failures.
+approval a131 by id.
 
 What must change together: what a cached run or stage holds or means (`DeployRunSnapshot`, `DeployStageSnapshot`,
 `DeploymentRules.Stages`): bump `DeploymentList.CurrentVersion` and say what the new number means; a rule:
@@ -292,9 +292,9 @@ with the right-click menu and Copy id / Copy link, `PaneFooter`, the side pane: 
 
 The three writes of the Deployments page, one file each (`DeployToTarget`,
 `RedeployTarget`, `RollBackTarget`) over `DeploymentActionRules` (when each applies, the bodies, the versions, the
-sources) and `DeploymentForm` (the form's choices, `FormChoiceGroup` and `FormPart`, drawn by `DeploymentFormView`). The
+sources), the [plan](ways-to-deploy.md#the-plan-of-a-deployment) (what is said and checked) and `DeploymentForm` (the form's choices, `FormChoiceGroup` and `FormPart`, drawn by `DeploymentFormView`). The
 forms that queue a run (`DeployForm`, `AppDeployForm`, `RedeployForm`) derive from `QueuedRunForm`: the request, the dry
-run, the send and the run shown on its targets at once are there alone; Roll back reruns a stage and has its own send. Each
+run and the send are there alone; Roll back reruns a stage and sends itself. Each
 is a two-phase action (`ActionForm`, see [Actions](actions.md#actions)): a dialog of choices, a dry run where Azure DevOps has one, then the
 send. Nothing in the profile is assumed beyond what it declares: modes, parameters, parts, environments and pipelines are
 the profile's, and a template parameter the profile does not name is never sent.
@@ -316,7 +316,7 @@ the profile's, and a template parameter the profile does not name is never sent.
   same one, the first the chosen mode's own parameters do not contradict (`DeploymentActionRules.GroupFor`), so the
   ticks together describe a run that counts for the target; when the run as chosen would not count there (it meets no
   alternative, the deploy pipeline's defaults filling what it leaves out), the first fact says so
-  (`DeployForm.NotCountedNote`: "This run would not count for orders-api docs on Test: …"); with none ticked the dialog says "Tick at least
+  (`DeployPlan.NotCountedNote`: "This run would not count for orders-api docs on Test: …"); with none ticked the dialog says "Tick at least
   one part to deploy: …" and Check and Confirm stay off, `DeploymentActionRules.DeploysNoPart`: a part the mode's own
   parameters set counts by the mode's value, not its checkbox; a profile with no parts deploys whatever the pipeline
   does), and the facts: per environment the mode
@@ -330,7 +330,7 @@ the profile's, and a template parameter the profile does not name is never sent.
 - **Parts per mode**: a mode with `parts` shows those (`[]`: none, and then nothing-ticked never applies), one without
   shows `deploy.parts` (`DeploySettings.PartsOf`). Changing the mode rebuilds the checkboxes: a part the user ticked or
   unticked keeps that tick by parameter across changes, also through a mode that does not show it; an untouched part
-  starts at the chosen mode's own default (`DeployForm.BuildParts`), and "Tick at least one part" applies to the chosen
+  starts at the chosen mode's own default (`DeploymentActionRules.PartsOf`), and "Choose at least one part" applies to the chosen
   mode's parts.
 - **An app with its own pipeline** (`deployments.appDeploys`, `AppDeploySettings`): for a target whose app has an entry
   covering its environment (`DeploymentSettings.AppDeployOf`: the entry's `environments`, or left out every environment
@@ -359,7 +359,7 @@ the profile's, and a template parameter the profile does not name is never sent.
   per source run (a redeploy counts as the run it redeployed), the current one chosen. **Parts**: the profile's
   `redeploy.parts`, ticked unless their `default` is false; at least one must be ticked, and a part the source run had
   off (its parameter as queued, else `parameterDefaults`) is refused ("Web was off in run 9126 (deployWeb: false), so it
-  built nothing to deploy again. Untick it."); a source whose parameters were not read (a redeploy's source, read by id
+  built nothing to deploy again. Leave it out."); a source whose parameters were not read (a redeploy's source, read by id
   without them) warns instead. The body: `environmentParameter` = the target's environment, `sourceRunParameter` = the
   run's id, then the parts; queued at `refs/heads/{versioning.mainBranch}` (`main` without it): the profile names no ref
   for the redeploy pipeline (an assumption, in [Quirks found](quirks.md#quirks-found)). Any source other than the newest
@@ -370,15 +370,15 @@ the profile's, and a template parameter the profile does not name is never sent.
   orders-api docs/Test."), when the stage is shared and the profile does not say `rollback: true` ("orders-api/Test
   shares its stage deploy_test with orders-api docs/Test: a rollback would take them back too, …"), and with no earlier
   successful deployment. **Run**: the target's history without the current run, **no default**. A run that
-  has not finished is refused. It sends Stages - Update on the target's stage of that run, `{"state":"retry",
+  has not finished, or was not read, is refused. It sends Stages - Update on the target's stage of that run, `{"state":"retry",
   "forceRetryAllJobs":true,"retryDependencies":false}` (`BuildClient.RetryStage(allJobs: true)`): the stage runs again
   with all its jobs and that run's artifacts. It has **no dry run** (Azure DevOps has none for a stage retry; the dialog
   says so) and is always the danger style. The facts: nothing is rebuilt, database migrations are not undone, the
   stages after it that Azure DevOps may run again (see below), the stage's approval is asked again, and who requests it.
   Whether a stage's retry runs the later stages again is not known ([Quirks found](quirks.md#quirks-found)), so the
-  dialog never says that they stay as they are: it names the chosen run's later stages with the targets they deploy
+  dialog names the chosen run's later stages with the targets they deploy
   ("Azure DevOps may run the stages after it again: Deploy to Prod (web · Prod, production) and …"), and when one of them
-  deploys to production the dialog has the production rules with that environment's name (`RollBackForm.Later`).
+  deploys to production the dialog has the production rules with that environment's name (`RollBackPlan.Names`).
 - **The dry run**: Deploy and Redeploy run Runs - Run Pipeline with `previewRun: true` and exactly the body
   the dialog's button would send (`PipelinesClient.PreviewRunAsync`), from the dialog's **Check (dry run)**. It enables only once
   it accepted exactly what it would send; any change of choice after it disables it again ("The choices changed since the dry
@@ -398,15 +398,15 @@ the profile's, and a template parameter the profile does not name is never sent.
   Demo.", "Rolling back orders-api · Prod to v2.7.0: Deploy to Prod of run 9109 runs again with all its jobs.") with a button
   **Open run 9150 beside** (`ActionResult.FollowUp`), and the deploy targets, my runs and my approvals refresh (those
   running).
-- **When the send fails** (`DeploymentForm.SendWriteAsync`, for all four): a refusal (4xx) or a sign-in page says "Nothing
+- **When the send fails** (`SendFailure.Of`, for all four): a refusal (4xx) or a sign-in page says "Nothing
   was started. …". Anything else (no answer, a timeout, a 5xx, an answer that could not be read or names no run) says "It
   is not known whether orders-api Deploy started a run: no answer came back. It may have started. Look at the pipeline's
-  runs before sending it again; the dialog needs a new dry run first." (Roll back: "… whether the rollback of orders-api ·
+  runs before you send it again; it needs a new dry run first." (Roll back: "… whether the rollback of orders-api ·
   Prod started …", look at the run). A passed dry run then no longer counts, the lists are read again at once
   (`ActionFailedException.ReadAgain`), and no target is shown as queued, since nothing is known.
 - **Requests**: opening Deploy reads the version tags only when no page leases `ReleaseLists` (6 on an empty store, 2
   after: a lease held until its first value, then let go); Redeploy and Roll back read nothing to open. Check: 1 (`POST
-  {project}/_apis/pipelines/{id}/runs` with `previewRun`); Confirm: 1 (the same without it), or 1 `PATCH
+  {project}/_apis/pipelines/{id}/runs` with `previewRun`); Confirm: 1 (the same without it), or 2 for the run and 1 `PATCH
   {project}/_apis/build/builds/{id}/stages/{stage}` for Roll back; then the refreshes. No other page's count changes.
 - **Arguments**: after `deploy`, `redeploy` or `roll-back` the dialog's choices fill as a user would: `mode:<name>`,
   `version:<tag>`, `branch:<name>`, `find-branch:<text>` (opens the branch list with that typed), `source:<run id>`,
@@ -589,7 +589,7 @@ means), `LoadVersionTags` and `LoadVersionTagsTests`; the fixtures: the manifest
 The "Releases" page (key `releases`, `Icon.Release`, on the rail after Sprints, `RequiresConnection`,
 `IsAvailable` on `HasVersioning`, `Needs` "a profile with a versioning section") shows each relevant sprint's version and
 where its versions are deployed. It lives in `Features/Releases/` (`ReleasesFeature`, `ReleasesViewModel`, `ReleaseBoard`,
-`ReleaseGroup`, `ReleaseGroups`, `ReleaseRowViewModel`, `ReleaseCellViewModel`, `ReleaseAttempts`,
+`ReleaseGroup`, `ReleaseGroups`, `ReleaseHead`, `ReleaseCalendar`, `ReleaseRowViewModel`, `ReleaseCellViewModel`, `ReleaseAttempts`,
 `ReleaseDetailViewModel`, `ReleaseActions`, `OpenVersion`, `ReleasesKeyboard`, the views `ReleasesView`, `ReleaseRow`,
 `ReleaseDetailView`), over the release rules above and the Deployments core's public contract (`DeploymentLists`,
 `TargetDeployments`, `Deployment`). It is built from the shared list pieces as the Sprints page is: `PageToolbar` (Refresh,
@@ -599,17 +599,15 @@ beside it (`IPanePage`).
 
 What it shows:
 
-- **One group per shown sprint** (`ReleaseSprints.Shown`, under Release rules: the relevant ones, a slipped one, and any
-  opened): headed `Sprint 23 · test · 5 days left · v2.8` (`v2.9 expected` for a derived line; the sprint, phase and days
-  alone without `perSprint`; an ended, planned or slipped sprint has no days left) with the number of tagged versions.
-  Under it a **timeline** (`ReleaseGroups.Timeline`, one small `Border` per day from the sprint's start to its expected
-  Prod day: the sprint's days, the freeze-to-end days and the days after its end in their own tones, larger marks on the
-  start, freeze, last day and expected Prod, today outlined; each day's tooltip says what it is, "Mon 14 Dec · w51:
-  freeze, today"), then `freeze Mon 14 Dec · w51 · Prod expected Mon 21 Dec · w52` (`ReleaseGroups.DatesLine`; "ended …"
-  or "starts …" before it for an ended or planned sprint; days invariant, `ddd d MMM`, with the ISO week, `DayWithWeek`)
-  and the environments' column headers at the right. A slipped sprint adds a note: "v2.8 has not reached Prod: no
-  deployment of v2.8.0 or a later version succeeded there in the runs read, though it was expected Mon 21 Dec · w52. It
-  stays here until one does."
+- **The head and calendar** (`ReleaseHead`, `ReleaseCalendar`, `ReleaseCalendarPanel`): scrolls with the list, reads
+  nothing, folds (`releases.headFolded`; folded by default above `ReleaseHeadViewModel.UnfoldedEnvironments`
+  environments). Phases are in `Phase.*`. **Nothing is claimed that is not known** (`EnvironmentHistory` and its tests,
+  `DeploymentList.ReachedSince`): a stage run again keeps only its latest time, so what ran between is left empty (the same `RerunRules`).
+  A version is "in test" only when an environment that is not production has it (`ReleaseHead`).
+- **One group per shown sprint** (`ReleaseSprints.Shown`, under Release rules), headed on one line: sprint and line
+  (`v2.9 expected` for a derived one), phase, days left and the environments. Its dates line
+  (`ReleaseGroups.DatesLine`) shows **only where the calendar does not draw the sprint**: opened by the
+  user, or the head folded. A slipped sprint adds a note saying which environment it has not reached.
 - **Show an earlier sprint / Show a later sprint**: a button above the first group and one below the last
   (`ReleaseBoard.ShowEarlier`, `ShowLater`, shown while `MoreEarlier`, `MoreLater`), the nearest sprint not shown each
   click, by the clock at the click. Under each, **Hide earlier sprints / Hide later sprints** puts all that was opened at
@@ -618,7 +616,7 @@ What it shows:
 - **Rows are versions** (`ReleaseGroups.Build`): with `perSprint`, the line's tags newest patch first
   (`VersionRules.OfLine`), then one row for what is not tagged yet: the next patch on the line's release branch
   (`release/2.7` since v2.7.1, only when `releaseBranch` is set), or, for the line right after the newest `x.y.0`, the
-  coming `x.y.0` on `mainBranch` since that tag, expected at its sprint's freeze ("next · main since v2.8.0 · expected
+  coming `x.y.0` on `mainBranch` since that tag, expected at its sprint's freeze ("next · main since v2.8.0 · freeze
   Mon 28 Dec · w53"), or, for an expected line further ahead, its `x.y.0` with the expected day and no range ("next ·
   expected Mon 11 Jan · w2, after v2.9.0"; its pane says there is nothing to read until the line before is tagged). Without
   `perSprint`, the tags dated within the sprint, newest first. A next row is muted, has no cells, and its key is
@@ -626,7 +624,7 @@ What it shows:
 - **How many** (decided): a group shows its newest `ReleaseGroups.ShownTags` (5) tags, and the selected one when it is
   older (a new tag never pushes the selection out of sight), then the next row, then "Show 4 older versions"
   (`ReleaseGroup.ShowMoreOrFewer`; kept by sprint id, `ReleaseBoard.ShowAllOf`, until the page closes or "Show fewer
-  versions" in its place); the count in the header is all its tags. `select-version` (and
+  versions" in its place). `select-version` (and
   `ReleaseBoard.Reveal`) shows the group's older versions first when the version is behind them.
 - **Hotfixes on older lines** (`ReleaseGroups.OlderLineHotfixes`, decided): a patch of a line no shown sprint has, below
   the sprint's own line, is listed under the shown sprint whose line's window holds it (`ReleaseGroups.WindowOf`: the
@@ -634,16 +632,19 @@ What it shows:
   so a patch is never under one sprint and checked against another's version), in its own small list headed "Hotfixes
   on older lines", newest first, after the sprint's own rows. A patch whose window's sprint is not shown is under none. Its row reads "v2.6.5 · hotfix on v2.6"; its pane's context "Sprint 23 · hotfix on v2.6".
   Opening the line's own sprint moves them back to it. The selection runs through them after the sprint's own rows.
+  Those no deploy run went out from (`RunNews.Never`) fold into one line that opens them; the selected one stays.
 - **A row** (`ReleaseRow`, a `TitleFirstRowPanel`, 32 px): the tag icon, the version (mono, the title), when it was tagged
   ("tagged Mon 14 Dec", metadata; "tagged Sat 28 Nov · no deploy run" when no run of the deploy targets went out from it
   and the runs read reach back to its tag on every environment, `RunNews.Never`; "· no deploy run yet" when tagged less
   than a day ago; nothing when the runs read do not reach back to it; a next row "next · release/2.8 since v2.8.0, not tagged yet") and one cell per
   environment (`Size.ReleaseCell`, 64 px each, as wide as its column header). The date trims then goes; the cells and the
-  version stay (`ReleaseRowLayoutTests` sweeps 1600 to 300 px).
-- **Environment colour** (decided): the column headers are `Badge`s in the tone of the profile's colour, with a
-  `ColourDot` beside a neutral one, as the Deployments page shows it (`EnvironmentTone.Of` and `ColourOf` in
-  `Shared/Profiles/`); a cell is a
-  `StatusDot` with its glyph in the version's state there (`Status.*`), or a muted "–" where nothing deployed it.
+  version stay (`ReleaseRowLayoutTests` sweeps 1600 to 300 px). A version **on its way** has an edge and its icon in its
+  sprint's phase colour (`ReleaseRowMarks.Edge`), never a tinted row.
+- **Environment colour**: the names over the cells are `Badge`s in the tone of the profile's colour, with a
+  `ColourDot` beside a neutral one, as on the Deployments page (`EnvironmentTone.Of` and `ColourOf` in
+  `Shared/Profiles/`); long names are cut; a cell is a
+  `StatusDot` with its glyph in the version's state there (`Status.*`), or a muted "–" where nothing deployed it. The
+  version an environment runs now says "✓ now" there, filled with the environment's colour.
 - **Cells** (`ReleaseAttempts`): only targets deployed from tags count, and of those the ones whose `app` is
   `versioning.repository` (ignoring case); when no target's app is the repository, every tag target counts. Each counted target's deployments with a
   version become `EnvironmentAttempt`s (a stage state's `NotRun` is none). **A cell is the pane's fact** (one
@@ -677,7 +678,7 @@ What it shows:
 - **Waiting for the deployments**: with deploy targets, no group shows until they are read (or their read failed), so a
   slipped release never pops in above the rows and moves the first row, the selection and the scroll
   (`ReleaseBoard.IsWaitingForDeployments`; a cached snapshot counts as read). **One clock**: each apply reads the clock
-  once and works out the relevant sprints, phases, days left, timeline, slips and "not yet" from it.
+  once and works out the relevant sprints, phases, days left, calendar, slips and "not yet" from it.
 - **Selection**: the first row until the user picks one; a refresh of either source keeps the selected version (by key) and
   its contents (a range between two tags is not read again; one ending at a branch is read again on each release data
   refresh); with nothing selected the focus goes back to the list. `--view releases`, `--action select-version[:<name>]`,
@@ -697,11 +698,11 @@ leases them). With `fixtures/default` (`RequestCountTests.The_releases_page_take
 | Window hidden | 0 (`The_releases_page_reads_nothing_while_the_window_is_hidden`) |
 | Without deploy targets | the tags' and the contents' only: no build request |
 
-The Deployments core costs nothing extra when the Deployments page holds the same lease: one `DeploymentLists`
-per connection.
+The Deployments page's lease is the same one: `DeploymentLists` per connection.
 
 What must change together: which sprints and their phases: `ReleaseSprints` and `ReleaseSprintsTests`; the groups and rows: `ReleaseGroups`, `ReleaseRowViewModel`, `ReleaseRow`, `ReleaseGroupsTests`,
-`ReleasesPageTests` and `ReleaseRowLayoutTests`; which targets count: `ReleaseAttempts` and `ReleaseGroupsTests`; the pane:
-`ReleaseDetailViewModel`, `ReleasePaneTop`, `ReleaseDetailView`, `EnvironmentLineTests`, `ReleasePaneTopTests` and `ReleasePaneTopViewTests`; an action: `ReleaseActions`, `OpenVersion`,
+`ReleasesPageTests` and `ReleaseRowLayoutTests`; the head and calendar: `ReleaseHead`, `ReleaseCalendar`,
+`ReleaseCalendarPanel`, `ReleaseHeadTests`, `ReleaseCalendarTests` and `ReleaseCalendarViewTests`; which targets count: `ReleaseAttempts` and `ReleaseGroupsTests`; the pane:
+`ReleaseDetailViewModel`, `ReleasePaneTop`, `ReleaseDetailView` and their tests; an action: `ReleaseActions`, `OpenVersion`,
 `ReleasesKeyboard`, the palette in `ReleasesFeature` and `ReleasesPageTests`; the key: `ReleasesKeyboard` and
 `PaneKeysTests`; what is read: `RequestCountTests`; the look: `docs/design/releases-{dark,light}.png`.

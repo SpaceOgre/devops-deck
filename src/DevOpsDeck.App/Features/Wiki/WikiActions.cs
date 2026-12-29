@@ -38,6 +38,22 @@ public static class WikiActions
     public static ActionDescriptor Rearrange { get; } =
         new("rearrange-wiki-page", "Wiki page: rename, move or delete in browser", "Rename, move or delete in browser", string.Empty) { Icon = "Icon.External" };
 
+    /// <summary><c>--action wiki-width</c>: W, the page at the pane's width or the readable one.</summary>
+    public const string WidthName = "wiki-width";
+
+    /// <summary><c>--action wiki-outline</c>: T, "On this page" hidden or shown.</summary>
+    public const string OutlineName = "wiki-outline";
+
+    /// <summary>What W does now, in the words of a page that is <paramref name="full"/> wide or not. Nothing is sent.</summary>
+    public static ActionDescriptor Width(bool full) =>
+        full ? new(WidthName, "Wiki page: readable width", "Readable width", "W") : new(WidthName, "Wiki page: full width", "Full width", "W");
+
+    /// <summary>What T does now, with "On this page" <paramref name="hidden"/> or shown. Nothing is sent.</summary>
+    public static ActionDescriptor Outline(bool hidden) =>
+        hidden
+            ? new(OutlineName, "Wiki page: show “On this page”", "Show “On this page”", "T")
+            : new(OutlineName, "Wiki page: hide “On this page”", "Hide “On this page”", "T");
+
     /// <summary>Every action on a page being read, in the palette's order.</summary>
     public static IReadOnlyList<ActionDescriptor> All { get; } = [Edit, NewSubPage, Open, CopyLink, CopyPath, PutElsewhere, Discard, Rearrange];
 

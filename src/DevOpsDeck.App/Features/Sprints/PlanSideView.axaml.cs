@@ -35,7 +35,11 @@ public partial class PlanSideView : UserControl
     }
 
     /// <summary>Marks the side as where dragged stories would go.</summary>
-    public void SetDropTarget(bool value) => Frame.Classes.Set("drop", value);
+    public void SetDropTarget(bool value)
+    {
+        Frame.Classes.Set("drop", value);
+        DropFrame.IsVisible = value;
+    }
 
     /// <summary>The choice of the open chooser under the pointer, or null.</summary>
     public PlanChoice? ChoiceUnder(PointerEventArgs at)

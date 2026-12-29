@@ -19,7 +19,10 @@ public sealed partial class CloneChoice : ObservableObject
 
     public string Text => Match.Branch is { } branch ? $"{Match.Folder} (on {branch})" : Match.Folder;
 
-    public string Repository => Match.Repository.Name;
+    /// <summary>The project, to tell two repositories of one name apart; null when it need not be named.</summary>
+    public string? Project { get; init; }
+
+    public string Repository => Project is null ? Match.Repository.Name : $"{Match.Repository.Name} in {Project}";
 
     [ObservableProperty]
     public partial bool IsChecked { get; set; }
@@ -294,7 +297,7 @@ public sealed partial class LinkFolderViewModel : ObservableObject, IDisposable
         var folders = _service.Settings.SearchFolders?.ToList() ?? [];
         if (askForFolder)
         {
-            if (await _dialogs.PickFolderAsync("Folder to look for clones in") is not { } picked)
+            if (await _dialogs.PickFolderAsync("Folder to search for a copy of the repository in") is not { } picked)
             {
                 return;
             }
@@ -323,7 +326,7 @@ public sealed partial class LinkFolderViewModel : ObservableObject, IDisposable
             }
 
             SearchText = found.Failed ? "The search failed."
-                : found.Matches.Count == 0 ? $"No clone of {Repository.Name} under {string.Join(", ", folders)}."
+                : found.Matches.Count == 0 ? $"No copy of {Repository.Name} under {string.Join(", ", folders)}."
                 : $"Tick the folders to link, found under {string.Join(", ", folders)}.";
             if (found.HitLimit)
             {

@@ -94,7 +94,7 @@ public class SecondProjectTests
         else
         {
             var stopped = await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionNotSentException>();
-            await Assert.That(stopped!.Message).StartsWith("Nothing was sent: the connection or its profile changed since this dialog opened.");
+            await Assert.That(stopped!.Message).StartsWith("Nothing was sent: the connection or its profile changed since this was opened.");
             await Assert.That(Sent(two).Single().Body).Contains("previewRun");
         }
 

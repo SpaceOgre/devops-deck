@@ -6,7 +6,7 @@ namespace DevOpsDeck.App.Features.Releases;
 
 /// <summary>
 /// What the Releases page lists: one group per shown sprint (<see cref="ReleaseSprints"/>), each headed by its phase, days
-/// left, version line (derived ones "expected"), its dates with ISO weeks and a small timeline, with the line's tags as
+/// left, version line (derived ones "expected"), its dates with ISO weeks, with the line's tags as
 /// rows, newest patch first, each with one cell per environment (<see cref="EnvironmentLine"/>), then one "next" row for what
 /// is not tagged yet, then the hotfixes on older lines tagged during the sprint. Plain functions.
 /// <list type="bullet">
@@ -304,51 +304,6 @@ public static class ReleaseGroups
     public static string DayWithWeek(DateOnly day) =>
         string.Create(CultureInfo.InvariantCulture, $"{Day(day)} · w{ISOWeek.GetWeekOfYear(day.ToDateTime(TimeOnly.MinValue))}");
 
-    /// <summary>
-    /// A sprint's days from its first to its expected Prod day, each with its part (development before the freeze, test
-    /// from the freeze to its last day, release after it), its marks (start, freeze, end, expected Prod) and whether it
-    /// is <paramref name="today"/>. Without a release rhythm: its own days, first to last, with no part.
-    /// </summary>
-    public static IReadOnlyList<TimelineDay> Timeline(SprintDates dates, DateOnly today)
-    {
-        ArgumentNullException.ThrowIfNull(dates);
-        var days = new List<TimelineDay>();
-        for (var day = dates.Start; day <= (dates.KnownProd ?? dates.Finish); day = day.AddDays(1))
-        {
-            var part = dates.KnownFreeze is not { } freeze ? TimelinePart.None : day < freeze ? TimelinePart.Development : day <= dates.Finish ? TimelinePart.Test : TimelinePart.Release;
-            var marks = new List<string>(2);
-            if (day == dates.Start)
-            {
-                marks.Add("start");
-            }
-
-            if (day == dates.KnownFreeze)
-            {
-                marks.Add("freeze");
-            }
-
-            if (day == dates.Finish)
-            {
-                marks.Add("last day");
-            }
-
-            if (day == dates.KnownProd)
-            {
-                marks.Add("Prod expected");
-            }
-
-            if (day == today)
-            {
-                marks.Add("today");
-            }
-
-            var tip = marks.Count == 0 ? DayWithWeek(day) : $"{DayWithWeek(day)}: {string.Join(", ", marks)}";
-            days.Add(new TimelineDay(day, part, day == dates.Start || day == dates.KnownFreeze || day == dates.Finish || day == dates.KnownProd, day == today, tip));
-        }
-
-        return days;
-    }
-
     /// <summary>The line in place of a group's rows when it has none, or null.</summary>
     public static string? EmptyText(ReleaseSection section, VersioningSettings versioning)
     {
@@ -408,33 +363,4 @@ public sealed record NextVersion(VersionNumber Version, VersionRange? Range, Dat
 {
     /// <summary>The branch it is on (<c>release/2.8</c>, <c>main</c>), or empty without a range.</summary>
     public string Branch => Range?.To.Branch ?? string.Empty;
-}
-
-/// <summary>Which part of a sprint a day is in.</summary>
-public enum TimelinePart
-{
-    /// <summary>Before the freeze.</summary>
-    Development,
-
-    /// <summary>From the freeze to the last day.</summary>
-    Test,
-
-    /// <summary>After the last day, to the expected Prod day.</summary>
-    Release,
-
-    /// <summary>A day of a sprint whose team has no release rhythm: no part.</summary>
-    None,
-}
-
-/// <summary>One day of a sprint's timeline.</summary>
-/// <param name="Day">The day.</param>
-/// <param name="Part">Its part.</param>
-/// <param name="IsMark">Whether it is the start, the freeze, the last day or the expected Prod day.</param>
-/// <param name="IsToday">Whether it is today.</param>
-/// <param name="ToolTip">The day with its week and marks: <c>Mon 14 Dec · w51: freeze, today</c>.</param>
-public sealed record TimelineDay(DateOnly Day, TimelinePart Part, bool IsMark, bool IsToday, string ToolTip)
-{
-    public bool IsTest => Part == TimelinePart.Test;
-
-    public bool IsRelease => Part == TimelinePart.Release;
 }

@@ -48,7 +48,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
   last button; its text is kept with the connection (`SavedConnection.ProfileDocument`). With another project than the one
   it names it is not used, and the last step says so (`ConnectViewModel.ImportNotice`). Left before the last button, a
   notice says it is not applied. One for the organisation in use is applied at once, as Settings › Team profile's **Import…** does
-  (`ConnectionSwitcher.ApplyAsync`; that Import… opens Connect with a file for another: `ConnectionSwitcher.Start`, taken once).
+  (`ConnectionSwitcher.ImportAsync`, [with several projects](projects.md#each-projects-own-profile) for the one it names; that Import… opens Connect with a file for another: `ConnectionSwitcher.Start`, taken once).
   A profile is made for its project, so when that project is not found, cannot be read or has no team the token can see,
   `ApplyAsync` changes **nothing** and the notice says why; a team that is not found keeps the one in use (or takes the
   project's own) and is named. A team profile there already is replaced only after "Replace the team profile …?", with its
@@ -108,6 +108,8 @@ them together, or one:
   Under the rows a `ProjectNote` says what a list has to say: it failed, or waits to be read. A group never looks empty while one waits.
 - **A row says its project** with a `ProjectChip`, only with several: first on line 2 of a pull request and a work item;
   approvals and runs have two lines then (`ApprovalProjectRow`, `PipelineRunProjectRow`). It gives way before the title does.
+  With one project chosen no chip shows, on rows, headings or notes (`ProjectChip.Hidden` over the groups, from
+  `MyWorkViewModel.ShowsOneProject`); the rows keep their project and their two lines.
 - **The row of projects** (`ProjectRow` with a `HomeProjectChoice` each; [the other pages](projects.md#the-project-a-page-shows) have it too): All, then each project, with how much needs me there
   (approvals, reviews and failed runs, by kind in the tooltip); "…" until something is read. When a list failed or is refused the
   number is the known one, a sign beside it says that it is not complete, and the tooltip names what is missing of which project. Choosing one hides the others'
@@ -184,7 +186,7 @@ them together, or one:
 
 ## Settings › Folders and editor
 
-The links between repositories and clones on this computer, Find clones and what opens a file:
+The links between repositories and clones on this computer, Search your folders and what opens a file:
 [Local folders](local-checkouts.md#where-it-shows). The repositories are read only while the page is shown.
 
 ## Settings › Claude
@@ -211,10 +213,16 @@ this computer, and leaving. Opening the page sends nothing.
   - The keyboard starts in the project box, and Enter there never presses Change. The buttons stay in view in the least window; what is between them and the title scrolls.
   - Projects that cannot be read, or a project without a team the token can see, say so in the dialog; Change stays off.
 - **Replace…** (`ReplaceTokenPrompt`, `ReplaceTokenViewModel`, `ReplaceTokenOverlay`; `--action token:replace`): the new
-  token is checked by itself (`connectionData`, then the projects: it must see the current one) before the old one is
-  overwritten. Cancelled or refused, the secret store and the stored lists are untouched (`ReplaceTokenTests`). Another
-  person's token (by id, or by name for a connection saved without one) says whose it is and needs a second press; the
-  stored lists, which are the first person's, are then cleared and read again. The typed token is in the dialog's masked field only, and emptied when it closes. Afterwards what the new token can do is checked by itself.
+  token is checked by itself before the old one is overwritten: `connectionData` and the projects, asked at the same
+  time, where the one that fails stops the other. Every project of the connection is looked for in the list, by id (by name
+  where no id is known). The first one missing: refused. Another one missing: the dialog names it, and a second press
+  replaces the token all the same; the project stays in the connection. Cancelled or refused, the secret store and the
+  stored lists are untouched (`ReplaceTokenTests`). Another person's token (by id, or by name for a connection saved without
+  one) says whose it is and needs a second press, one for both notices; only then are the stored lists, which are the first
+  person's, cleared and read again. The typed token is in the dialog's masked field only, and emptied when it closes.
+  The field is read-only while the token is checked, and an answer for a token that is no longer in it saves and says nothing.
+  Afterwards what the new token can do is checked by itself. Each press writes one line to the [log](platform.md#logging):
+  the milliseconds of each request and of the save, and how it ended.
 - **What it can do**: see below.
 - **Stored on this computer**: **Clear stored lists** (`Features/Settings/ClearCache.cs`, of every project, each named, also the palette's "Settings: clear stored lists" while
   connected; `--action clear-cache` shows its dialog), not destructive: the dialog names what goes (this connection's
@@ -230,7 +238,7 @@ this computer, and leaving. Opening the page sends nothing.
   `ConnectionService.DisconnectAsync`; `--action disconnect` shows its dialog) whose text names what goes: the token,
   the saved organisation, project and team, the team profile when there is one, and the connection's stored lists. With a
   profile the dialog offers "Export the team profile first…" (`ActionRequest.Offer`, `KeptProfile.ExportAsync`), and the
-  row says that the profile goes. [Draft comments](draft-comments.md#the-store) are counted in the text and deleted too. Changes to the profile that are not applied are named too (`KeptProfile.HasUnapplied`, which
+  row says that the profile goes. [Draft comments](draft-comments.md#the-store) are counted in the text and deleted too. Changes to the profile that are not applied are named too (`KeptProfile.UnappliedInWords`, which
   Settings › Team profile answers). The keyboard starts on Cancel (`ActionRequest.StartsOnCancel`), so a quick Enter removes
   nothing. Connect says and offers the same before it replaces a connection (`ReplaceNotice`).
 
@@ -283,6 +291,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
 `SavedConnection.ProfileDocument`), never a secret. How a change is checked, applied and exported, and the address rule:
 [Profile editor: draft, apply and export](platform.md#profile-editor-draft-apply-and-export).
 
+- **With several projects** a row chooses whose: [rules](projects.md#each-projects-own-profile).
 - **No profile** (`HasNoProfile`): a card with what a profile adds (`ProfileEditorViewModel.NoProfileNote`) and two rows:
   **Import…** (`ImportAsync`, `--action import-profile`; also in the summary): a file for this organisation is applied with
   a notice (it asks before it replaces a profile), one for another opens Connect filled in; it waits while the draft has

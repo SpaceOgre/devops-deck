@@ -1,25 +1,33 @@
 # The phone app's team profile, deployments and releases
 
-What a team profile adds to the phone app: two more tabs in Pipelines, and a page for a version. They only read; an approval of mine is answered on [its own page](android-writing.md#an-answer-to-an-approval), which takes the targets from here. Read
+What a team profile adds to the phone app: two more tabs in Pipelines, and a page for a version. They only read; [starting a deployment](android-deploying.md), [tagging a version](android-tagging.md) and [answering an approval](android-writing.md#an-answer-to-an-approval) have pages of their own, which take the targets from here. Read
 [android.md](android.md) first; its rules, [locks](android-writing.md#what-leaves-the-phone) and [requests per screen](android.md#what-a-screen-reads) hold here too.
 
 ## The team profile
 
-A file exported on the computer (Settings › Team profile there), chosen under Settings on the phone. `TeamProfile` and
-`PhoneApp.ChooseProfile` have the rules, `MainActivity` the picker.
+A file exported on the computer (Settings › Team profile there), chosen on the page of its [project](android-projects.md) in Settings. `TeamProfile` and
+`TeamProfiles` have the rules, `MainActivity` the picker.
 
 - **Android's own list of files** opens (`ACTION_OPEN_DOCUMENT`): it gives the app that one file, and no permission is
   needed. The file is read once, off the UI thread, and never more than 512 KB of it. It is sent nowhere and is in no log.
 - **The desktop's reader and checks** (`ProfileReader`) say what is wrong, with the line. A profile for another
-  organisation, project or team is refused, and so is a file with the phone's token in it. A refused file changes nothing.
+  organisation, project or team is refused (one for [another of the phone's projects](android-projects.md#adding-changing-and-removing) is offered to that), and so is a file with the phone's token in it. A refused file changes nothing.
 - **A file chosen while the app is locked** waits until it is open: the picker is another app, so the app may ask when it
   is back.
-- **Kept** in the app's private files as `team-profile.json`, with the file's name and the date. It holds no secret, so it is not encrypted.
+- **Kept** in the app's private files, one for each project by its id (`profiles/`), with the file's name and the date. It holds no secret, so it is not encrypted.
   "Remove the profile", Disconnect, and a start without a connection delete it.
-- After "Change" to another project or team it is kept and not used, and Settings says why.
+- After "Change" to another team it is kept and not used, and Settings says why.
 - **What was stored before the profile was chosen** was read for another one, and is not shown (`TeamPages.ShowStoredAsync`).
-- **The two tabs alone use it.** They have an `ActiveConnection` of their own (`PhoneSession.Use`), so every other screen
+- **The two tabs, an approval and a deployment alone use it.** They have an `ActiveConnection` of their own (`PhoneSession.Use`), so every other screen
   reads and says the same with a profile as without one (`TeamPagesTests`): sprints have no phase, a work item no environments.
+
+## The Pipelines place
+
+Its tabs are Runs, Deployments and Releases, in that order. It opens on the tab used last, kept for each project
+(`PhoneProject.PipelinesTab`, `PhoneApp.ShowPipelinesTab`), and on Runs when the profile no longer gives that one.
+Without a profile there are no other tabs, and one line says that they need one; a tap opens the project's page in
+Settings, where the profile is chosen, and its cross hides it for that project (`PhoneProject.ProfileLineHidden`). A
+profile with neither targets nor versions takes the line away too.
 
 ## Deployments and Releases
 
@@ -35,7 +43,7 @@ request build has every deploy stage pending, and would be "queued" for producti
 
 - **Deployments** (`DeploymentsPage`) has a card for each app and in it a row for each environment, in the profile's order:
   what runs there, and under it everything in flight and what went wrong. A target without a deployment among the runs
-  read is "not known". **A tap opens the run of the first line**, else the one that runs there (`DeploymentCard.RunId`); a
+  read is "not known", and one [whose stage was run again](ways-to-deploy.md#a-stage-that-was-run-again) says since when. **A tap opens the run of the first line**, else the one that runs there (`DeploymentCard.RunId`); a
   run that was deleted opens nothing.
 - **Releases** (`ReleasesPage`) has the sprints that matter now with their versions, and a column for each environment. Where
   the columns would take more than about half of the width (many or long names, the largest text), each environment is
@@ -43,6 +51,16 @@ request build has every deploy stage pending, and would be "queued" for producti
   A dash means that it is not deployed there or that it is not known; the version's page says which.
   "Updated" is the older time of the versions and the deployments. Opened sprints and older versions can be hidden again;
   what is in sight then stays in its place, or the nearest sprint left is at the top (`ListPlace`).
+- **The head and calendar** over the list are the desktop's (`ReleaseHead`, `ReleaseCalendar`, `EnvironmentHistory`, in
+  Core), from the sprints the page shows by itself; they read nothing of their own. The version of what comes next, what
+  happens to it, a line on the version in test, and under them today, a row for each sprint with its phases and one for
+  each environment with what ran there. An unknown time is left empty, and an environment names a version only when it is
+  known. It folds to the first line and stays folded (`PhoneProject.CalendarFolded`), and like the desktop's starts
+  folded with more than `ReleaseCalendar.UnfoldedEnvironments` environments. A tap on a row writes under it what is
+  there; a screen reader reads each row as one sentence (`CalendarView`).
+- **What does not fit is left out** (`CalendarFit`): a sprint's name before its version line. What an environment runs
+  goes under its name when it does not fit beside it; its name is cut only when it alone is too wide. A word in a bar or after today's line that does not fit is not
+  drawn, "since" before what waits. Every fact is in the row's sentence.
 - **When the deployments could never be read** the versions are there without columns, and a line says that it is not known
   where they are. Nothing then says "not deployed".
 - **A roll-back** made by an old run while the app was closed can be missed, as on a desktop that starts without its lists:
@@ -67,7 +85,7 @@ request build has every deploy stage pending, and would be "queued" for producti
 
 ## Scopes and storage
 
-- **No scope beside those the phone has**: Build (Read) for the deployments, Code (Read) and Work Items (Read) for the versions. A token
+- **No scope beside those the phone has** to read them ([to deploy](android-deploying.md#when-it-is-there) and [to tag](android-tagging.md#when-it-is-there) take one more each): Build (Read) for the deployments, Code (Read) and Work Items (Read) for the versions. A token
   without Build keeps the versions, and one without Code the deployments.
 - **Stored**, with the switch and in the place of [the lists](android.md#what-is-stored): of the deployments the runs of the profile's
   pipelines (number, pipeline name, branch, commit id, tags, stages with their approvals' ids, times, web link, and the values
@@ -77,6 +95,6 @@ request build has every deploy stage pending, and would be "queued" for producti
 ## Trying it
 
 A fixture build has no profile at its start. Push `fixtures/default/team.profile.json` to the emulator's Download folder and
-choose it in Settings. `-p:PhoneFixtureFolder=<folder>` makes a fixture build of another set, which has to be complete in
-itself: the tests follow a manifest's `basedOn`, the build does not. `fixtures/runs-on-their-way` has the unfinished runs that
+choose it in Settings. `-p:PhoneFixtureFolder=<folder>` makes a fixture build of another set: `fixtures/two-projects` when left out. A set
+may name `fixtures/default` and `fixtures/other-team` (`basedOn`, more projects), which are in the build beside it. `fixtures/runs-on-their-way` has the unfinished runs that
 the default set lacks ([its runs](running-and-screenshots.md#another-teams-fixtures)).

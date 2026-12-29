@@ -30,7 +30,7 @@ internal sealed class CodeView : ScreenView
         var header = Ui.Column(0, PlaceHeader.Around(shell, PlaceHeader.Words(_title, _line)), _tabs, _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        (var whole, _body) = Scrolled(session.CodePlace.RefreshAsync);
+        (var whole, _body) = Scrolled(session.CodePlace.RefreshAsync, ScrollWords.Heading);
         Children.Add(whole.At(row: 1));
         session.CodePlace.Changed += Draw;
         Draw();

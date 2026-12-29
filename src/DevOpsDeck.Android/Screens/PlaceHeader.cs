@@ -8,7 +8,7 @@ using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>The top of a place: its name, a line under it, the search and Settings, which every place has.</summary>
+/// <summary>The top of a place: its name, a line under it, the project, the search and Settings, which every place has.</summary>
 internal static class PlaceHeader
 {
     internal static Control Build(Shell shell, Place place, PlaceLineView line)
@@ -22,8 +22,12 @@ internal static class PlaceHeader
     internal static TextBlock Title(string text) => Ui.Text(text, TextSize.Place, bold: true, wrap: false);
 
     /// <summary>The title and the line under it, where they are in every place.</summary>
+    /// <remarks>
+    /// Beside the project's button there is less room: both give way in size before they are cut, the line never below the
+    /// size it has without Android's font size setting.
+    /// </remarks>
     internal static Border Words(Control title, PlaceLineView line) =>
-        new() { Child = Ui.Column(2, title, line), Padding = new Thickness(Sizes.Edge, Sizes.IconGap, Sizes.Gap, Sizes.Gap) };
+        new() { Child = Host.App.Projects.HasSeveral ? Ui.Column(2, new FitTitle(PhoneType.SmallestTitle) { Child = title }, new FitTitle(Math.Max(0.8, 1 / Math.Max(1, PhoneType.Factor)), () => line.Needed) { Child = line }) : Ui.Column(2, title, line), Padding = new Thickness(Sizes.Edge, Sizes.IconGap, Sizes.Gap, Sizes.Gap) };
 
     /// <summary>
     /// A title with others behind it. The button over it (<see cref="Choose"/>) says the name to a screen reader, whole:
@@ -61,6 +65,11 @@ internal static class PlaceHeader
             0,
             Ui.Flat(Ui.Icon("Icon.Search", Sizes.BarIcon), () => shell.Navigation.Push(search ?? new SearchScreen()), search is null ? "Search" : "Search the wiki"),
             settings);
+        if (ProjectSign.Button(shell) is { } project)
+        {
+            buttons.Children.Insert(0, project);
+        }
+
         buttons.VerticalAlignment = VerticalAlignment.Top;
         buttons.Margin = new Thickness(0, Sizes.SmallGap, Sizes.SmallGap, 0);
         top.Children.Add(buttons.At(column: 1));

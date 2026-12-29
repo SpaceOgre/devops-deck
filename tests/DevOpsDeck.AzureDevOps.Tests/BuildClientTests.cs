@@ -255,6 +255,23 @@ public class BuildClientTests
     }
 
     [Test]
+    public async Task GetEarlierTimeline_asks_for_the_timeline_that_a_stages_earlier_attempt_names()
+    {
+        var ado = new TestAdo();
+        ado.Handler.RespondJson("""
+            {"records":[{"id":"5a3c1e00-0000-4000-8000-00000000e001","type":"Stage","state":"inProgress","attempt":2,
+            "previousAttempts":[{"attempt":1,"timelineId":"5a3c1e00-0000-4000-8000-00000000e100","recordId":"5a3c1e00-0000-4000-8000-00000000e002"}]}]}
+            """);
+
+        var timeline = await new BuildClient(ado.Http).GetEarlierTimelineAsync("Sample Project", 9088, Guid.Parse("5a3c1e00-0000-4000-8000-00000000e100"));
+
+        await Assert.That(ado.SingleRequest.Uri.AbsoluteUri).IsEqualTo(
+            "https://dev.azure.com/contoso-test/Sample%20Project/_apis/build/builds/9088/timeline/5a3c1e00-0000-4000-8000-00000000e100?api-version=7.1");
+        await Assert.That(timeline.Records!.Single().PreviousAttempts!.Single()).IsEqualTo(
+            new TimelineAttempt(1, Guid.Parse("5a3c1e00-0000-4000-8000-00000000e100"), Guid.Parse("5a3c1e00-0000-4000-8000-00000000e002")));
+    }
+
+    [Test]
     public async Task Cancel_patches_the_run_with_the_cancelling_status()
     {
         var ado = new TestAdo();

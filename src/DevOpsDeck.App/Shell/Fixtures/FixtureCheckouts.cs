@@ -8,7 +8,7 @@ namespace DevOpsDeck.App.Shell.Fixtures;
 /// <c>checkouts.json</c> in a fixture folder (optional): invented clones, their worktrees and files, the links and search
 /// folders the app starts with. Fixture mode reads local checkouts from these alone, never from the disk.
 /// </summary>
-/// <param name="SearchFolders">The folders "Find clones" looks under.</param>
+/// <param name="SearchFolders">The folders "Search your folders" looks under.</param>
 /// <param name="Links">The linked repositories.</param>
 /// <param name="Clones">The invented clones.</param>
 public sealed record FixtureCheckouts(

@@ -56,7 +56,9 @@ internal sealed class SearchView : ScreenView
         header.Children.Add(_box.At(column: 1));
         header.Children.Add(_clear.At(column: 2));
         Children.Add(Ui.Column(0, header, _tabs));
-        Children.Add(new ScrollViewer { Content = _rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }.At(row: 1));
+        var results = ScrollHandle.Over(new ScrollViewer { Content = _rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        results.Word = ScrollWords.Heading;
+        Children.Add(results.At(row: 1));
         _page.Changed += Draw;
         Draw();
     }

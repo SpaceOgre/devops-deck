@@ -136,6 +136,18 @@
 
         <!-- The footer, under every pane: the chip, the focused pane's keys and the hide keys. -->
         <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}" HasFilter="{Binding HasList}">
+            <c:PaneFooter.Extra>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}" IsVisible="{Binding HasList}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding Board.Detail.OffersWidth}">
+                        <c:KeyHint Keys="W" />
+                        <TextBlock Classes="small muted" Text="{Binding Board.Detail.FooterWidthText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding Board.Detail.OffersOutline}">
+                        <c:KeyHint Keys="T" />
+                        <TextBlock Classes="small muted" Text="{Binding Board.Detail.FooterOutlineText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </c:PaneFooter.Extra>
             <Panel>
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}" IsVisible="{Binding HasList}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">

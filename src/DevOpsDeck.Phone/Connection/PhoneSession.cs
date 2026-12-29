@@ -48,6 +48,7 @@ public sealed class PhoneSession : IDisposable
     private readonly KeptTexts _texts;
     private readonly UnsureChanges _unsure;
     private readonly SendStep _send;
+    private readonly TapQueue _taps = new();
     private ConnectionProfile? _profile;
     private readonly ListStore _store;
     private readonly Dictionary<SearchScreen, SearchPage> _searches = [];
@@ -57,19 +58,19 @@ public sealed class PhoneSession : IDisposable
     // The search that was last in sight: a file opened from a hit looks for its words.
     private SearchPage? _searching;
 
-    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, KeptTexts texts, UnsureChanges unsure, TimeProvider time)
+    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, KeptTexts texts, UnsureChanges unsure, TimeProvider time, PullChoices choices)
     {
         Saved = saved;
         Time = time;
         _store = store;
         (_texts, _unsure) = (texts, unsure);
         var permit = new WritePermit();
-        _client = ClientFor(organisation, saved.Project, network, permit);
+        _client = ClientFor(organisation, saved.Project, network, permit, () => _send?.MayStartDeployments() == true ? Team?.Connection.Profile : null);
         var http = new AdoHttp(_client, organisation, new PatCredential(token), Options(time));
         _send = new SendStep(http, permit, saved.Project, saved.ProjectId, time);
         _connection = new ActiveConnection(http, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, userName: saved.UserName);
         _answered = AnsweredApprovals.For(_connection);
-        Lists = new PhoneLists(_connection, store, time);
+        Lists = new PhoneLists(_connection, store, time, choices);
         Sprints = new SprintsPage(_connection, Lists, store, time);
         Code = new RepositoriesPage(_connection, Lists, store, time);
         Wiki = new WikiTreePage(_connection, store, time);
@@ -87,11 +88,25 @@ public sealed class PhoneSession : IDisposable
         Publishing = new PullRequestPublish(
             _send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id, IsPullRequest: true, IsPublish: true), _connection, time, Lists.OutdatePullRequests, turn);
         PullRequestWrites = [Votes, AutoComplete, Publishing];
+        Likes = new CommentLikes(_send, _connection, _taps);
+        Reactions = new ReactionTaps(_send, _taps);
         OwnComments = new OwnComments(_connection, texts, KeptFor, () => _send.MayChangePullRequests());
         Answers = new ApprovalAnswers(
             _send, unsure, texts, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, id),
             (id, approves) => new KeptFor(saved.Organisation, saved.UserId, saved.ProjectId, approves ? CommentOn.Approving : CommentOn.Rejecting, 0, id), _answered, time, OutdateApproval);
+        Starts = new DeploymentStarts(
+            _send, unsure, pipeline => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, pipeline, IsDeployment: true),
+            () => new DeploymentReads(() => _send.MayStartDeployments() ? Team : null, _answered, time), time, OutdateRuns);
+        Tags = new VersionTags(
+            _send, unsure, new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, IsTag: true),
+            () => new DeploymentReads(() => _send.MayStartDeployments() ? Team : null, _answered, time), time, OutdateVersions);
     }
+
+    /// <summary>Starting a deployment.</summary>
+    public DeploymentStarts Starts { get; }
+
+    /// <summary>Tagging a version.</summary>
+    public VersionTags Tags { get; }
 
     /// <summary>A comment that was on its way has ended, whether its screen is still there or not.</summary>
     internal event Action<CommentPage, SendResult>? CommentEnded;
@@ -107,7 +122,42 @@ public sealed class PhoneSession : IDisposable
     /// Something is being written, asked about, or can still be undone: the session is not opened anew under it, as its button
     /// would go dead.
     /// </summary>
-    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
+    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || Starts.Asking is not null || Starts.IsChecking || Starts.IsAnySending || Tags.IsAnySending || _taps.OnItsWay is not null || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
+
+    /// <summary>The write that is on its way, or null: the person does not go to another project under it.</summary>
+    internal OnItsWay? OnItsWay => _comments.Values.Select(c => c.OnItsWay).FirstOrDefault(o => o is not null) ?? States.OnItsWay ?? Answers.OnItsWay ?? Starts.OnItsWay ?? Tags.OnItsWay ?? _taps.OnItsWay
+        ?? PullRequestWrites.Select(w => w.OnItsWay).FirstOrDefault(o => o is not null);
+
+    // What a write can change of the lists.
+    private IEnumerable<ILoad> Written => new ILoad?[] { Lists.ToReview, Lists.Created, Lists.AllActive, Lists.WorkItems, MyRuns.Approvals, MyRuns.Failed, Sprints.Now, Pipelines.Runs, Team?.Deployments?.Runs, Team?.Releases?.Versions }.OfType<ILoad>();
+
+    private IEnumerable<ILoad> Places => [.. Written, Code.All, Wiki.Wikis];
+
+    // Any place knows how long to wait. Only My work can tell a refused token from a scope that is missing: it asks for several.
+    private Trouble? Stops => Places.Select(l => l.Trouble).Where(t => t?.Kind == TroubleKind.AskedToWait).Append(Lists.TroubleOf(Place.MyWork)).FirstOrDefault(t => t?.StopsReading(Time) == true);
+
+    /// <summary>
+    /// The person comes here from another project, and what is stored is shown already. What Azure DevOps said to
+    /// <paramref name="before"/> about waiting or the token holds here too, and what is stored counts as read when it is new enough.
+    /// </summary>
+    /// <param name="before">The session of the other project.</param>
+    /// <param name="since">From when on a stored list is not read again by the switch.</param>
+    /// <param name="wrote">When the app last wrote something to this project, or null.</param>
+    internal void ComeFrom(PhoneSession before, DateTimeOffset since, DateTimeOffset? wrote)
+    {
+        foreach (var load in Written)
+        {
+            load.Settle(since, wrote);
+        }
+
+        if (before.Stops is { } stops)
+        {
+            foreach (var load in Places)
+            {
+                load.Hold(stops);
+            }
+        }
+    }
 
     public TimeProvider Time { get; }
 
@@ -134,6 +184,9 @@ public sealed class PhoneSession : IDisposable
     /// <summary>What a team profile adds; null while none is used.</summary>
     public TeamPages? Team { get; private set; }
 
+    /// <summary>A team profile is used, whether or not it gives the Pipelines place more tabs.</summary>
+    public bool HasProfile => _profile is not null;
+
     /// <summary>Changing the state of a work item.</summary>
     public StateChanges States { get; }
 
@@ -145,6 +198,12 @@ public sealed class PhoneSession : IDisposable
 
     /// <summary>Publishing a draft of mine.</summary>
     public PullRequestPublish Publishing { get; }
+
+    /// <summary>Liking comments of pull requests.</summary>
+    public CommentLikes Likes { get; }
+
+    /// <summary>Reacting to a comment on a work item.</summary>
+    public ReactionTaps Reactions { get; }
 
     /// <summary>All of them, one at a time.</summary>
     internal IReadOnlyList<IPullRequestWrite> PullRequestWrites { get; }
@@ -168,11 +227,12 @@ public sealed class PhoneSession : IDisposable
     /// <param name="time">The clock.</param>
     /// <param name="texts">The comments that are not sent; null: in memory only.</param>
     /// <param name="unsure">The changes without an answer; null: in memory only.</param>
-    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time, KeptTexts? texts = null, UnsureChanges? unsure = null)
+    /// <param name="choices">Each project's pull request tab and filter; null: this session's own.</param>
+    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time, KeptTexts? texts = null, UnsureChanges? unsure = null, PullChoices? choices = null)
     {
         ArgumentNullException.ThrowIfNull(saved);
         return AdoOrganization.TryParse(saved.Organisation, out var organisation, out var error)
-            ? new PhoneSession(saved, organisation, token, network, store, texts ?? new KeptTexts(null, null, time, isOn: false), unsure ?? new UnsureChanges(null, null, isOn: false), time)
+            ? new PhoneSession(saved, organisation, token, network, store, texts ?? new KeptTexts(null, null, time, isOn: false), unsure ?? new UnsureChanges(null, null, isOn: false), time, choices ?? new PullChoices())
             : throw new ArgumentException(error, nameof(saved));
     }
 
@@ -188,20 +248,34 @@ public sealed class PhoneSession : IDisposable
         EnableMultipleHttp2Connections = true,
     };
 
+    /// <summary>Another team profile, or none, took the place of the one there was: what was chosen with that one is over.</summary>
+    internal event Action? TeamReplaced;
+
     /// <summary>
     /// Uses a team profile, or none. The deployments and the releases have a connection of their own with it: every other
     /// screen reads and says the same with a profile as without one.
     /// </summary>
     internal void Use(ConnectionProfile? profile, DateTimeOffset since = default)
     {
+        var wasThere = Team is not null;
+        // What is asked was worked out with the profile before.
+        Starts.Withdraw();
+        Starts.Leave();
+        Tags.Withdraw();
+        Tags.Leave();
         _profile = profile;
         Team?.Stop();
         Team = profile is { HasDeployments: true } or { HasVersioning: true }
-            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _connection, _store, Time, since)
+            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _connection, Starts, Tags, _store, Time, since)
             : null;
         foreach (var page in _approvals.Values)
         {
             page.Follow();
+        }
+
+        if (wasThere)
+        {
+            TeamReplaced?.Invoke();
         }
     }
 
@@ -241,6 +315,8 @@ public sealed class PhoneSession : IDisposable
         await _unsure.LoadAsync();
         States.Take(_unsure.Of(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Answers.Take(_unsure.ApprovalsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
+        Starts.Take(_unsure.DeploymentsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
+        Tags.Take(_unsure.TagsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Votes.Take(_unsure.VotesOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         AutoComplete.Take(_unsure.AutoCompletesOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Publishing.Take(_unsure.PublishedOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
@@ -294,6 +370,21 @@ public sealed class PhoneSession : IDisposable
         {
             page.Outdate();
         }
+    }
+
+    // Whatever shows a run: with the one that was started at once, and read again when it is shown next.
+    private void OutdateRuns()
+    {
+        Pipelines.Runs.Outdate(null);
+        Team?.Deployments?.Outdate();
+        Team?.Deployments?.Tell();
+    }
+
+    // A new tag: what it starts is not in the runs yet either.
+    private void OutdateVersions()
+    {
+        Team?.Releases?.Versions.Outdate(null);
+        OutdateRuns();
     }
 
     /// <summary>The comment being written on an item: the same one while its screen is open or it is on its way.</summary>
@@ -664,6 +755,7 @@ public sealed class PhoneSession : IDisposable
 
     public void Dispose()
     {
+        _send.Stop();
         Lists.Stop();
         Sprints.Stop();
         Code.Stop();
@@ -673,6 +765,7 @@ public sealed class PhoneSession : IDisposable
         MyRuns.Stop();
         Team?.Stop();
         Answers.Leave();
+        Starts.Leave();
         foreach (var write in PullRequestWrites)
         {
             write.Leave();
@@ -741,8 +834,8 @@ public sealed class PhoneSession : IDisposable
     /// A client that sends only what is in <see cref="PhoneRequests.All"/>, and what <paramref name="permit"/> allows of
     /// <see cref="PhoneWrites.All"/>; without one it only reads.
     /// </summary>
-    internal static HttpClient ClientFor(AdoOrganization organisation, string? project, HttpMessageHandler network, WritePermit? permit = null) =>
-        new(new RequestGuard(organisation, project, permit, network))
+    internal static HttpClient ClientFor(AdoOrganization organisation, string? project, HttpMessageHandler network, WritePermit? permit = null, Func<ConnectionProfile?>? deploysWith = null) =>
+        new(new RequestGuard(organisation, project, permit, network, deploysWith))
         {
             DefaultRequestVersion = HttpVersion.Version20,
             DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,

@@ -9,7 +9,8 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// <summary>A version the Deploy dialog offers for a tag mode: the tag's name and, when it matches the pattern, its version.</summary>
 /// <param name="Name">The tag's name (<c>v2.8.0</c>): what <c>refs/tags/…</c> is built from.</param>
 /// <param name="Version">Its version, or null when it does not match <c>versioning.tag</c>.</param>
-public sealed record DeployVersion(string Name, VersionNumber? Version);
+/// <param name="Commit">The commit the tag names, when it was read: the last look then reads it again. Null: the tag is not looked at again.</param>
+public sealed record DeployVersion(string Name, VersionNumber? Version, string? Commit = null);
 
 /// <summary>A run Redeploy can deploy again: the original deploy run of a target's history entry.</summary>
 /// <param name="RunId">The source run's build id (a redeploy resolved to the run it deployed again).</param>
@@ -130,8 +131,36 @@ public static class DeploymentActionRules
         };
     }
 
+    /// <summary>The same, and why none of those deployments can be gone back to now, when that is so.</summary>
+    /// <param name="target">The target.</param>
+    /// <param name="runs">Finds a run read.</param>
+    public static ActionAvailability RollbackCheck(TargetDeployments target, Func<int, DeployRunSnapshot?> runs)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+        var check = RollbackCheck(target);
+        IReadOnlyList<string?> why = check.CanRun ? [.. RollbackRuns(target).Select(d => CannotRetry(d.RunId, runs(d.RunId), target.Target.Stage))] : [];
+        return why is [{ } first, ..] && why.All(w => w is not null)
+            ? ActionAvailability.Unavailable(why.Count == 1 ? first : $"None of the {Number(why.Count)} earlier deployments of {DeploymentPresenter.KeyText(target.Key)} can be gone back to now. {first}")
+            : check;
+    }
+
     /// <summary>The deploy modes that deploy to <paramref name="environment"/> (a mode without <c>environments</c> deploys everywhere), in profile order.</summary>
     public static IReadOnlyList<DeployMode> Modes(DeploySettings deploy, string environment) => DeploymentRules.Modes(deploy, environment);
+
+    /// <summary>What a mode deploys and where, beside its name: <c>a version tag → Test, Prod</c>.</summary>
+    public static string ModeNote(DeployMode mode)
+    {
+        ArgumentNullException.ThrowIfNull(mode);
+        var refText = (mode.OffersVersions, mode.OffersBranches) switch
+        {
+            (true, false) => "a version tag",
+            (true, true) => "a version tag or a branch",
+            (false, true) => "a branch",
+            _ => mode.Ref,
+        };
+        var environments = mode.Environments is { } names ? string.Join(", ", names) : "every environment";
+        return $"{refText} → {environments}";
+    }
 
     /// <summary>
     /// The environments a run of <paramref name="mode"/> deploys, in the profile's promotion order, each with the target of
@@ -213,15 +242,33 @@ public static class DeploymentActionRules
     }
 
     /// <summary>
+    /// The parts of <paramref name="mode"/> (its own, else the deploy's; the deploy's before a mode is chosen), each as the user
+    /// set it, else as it starts (<see cref="PartDefault"/>).
+    /// </summary>
+    /// <param name="deploy">The profile's deploy.</param>
+    /// <param name="mode">The mode chosen, or null.</param>
+    /// <param name="target">The target Deploy was started on.</param>
+    /// <param name="ticks">What the user set, by parameter, in any mode.</param>
+    public static IReadOnlyList<(DeployPart Part, bool IsOn)> PartsOf(
+        DeploySettings deploy, DeployMode? mode, DeployTarget target, IReadOnlyDictionary<string, bool> ticks)
+    {
+        ArgumentNullException.ThrowIfNull(deploy);
+        ArgumentNullException.ThrowIfNull(ticks);
+        var parts = mode is null ? deploy.Parts ?? [] : deploy.PartsOf(mode);
+        return [.. parts.Select(p => (p, ticks.TryGetValue(p.Parameter, out var ticked) ? ticked : PartDefault(p, target, mode)))];
+    }
+
+    /// <summary>
     /// The run Deploy queues: the mode's ref (<c>refs/tags/{version}</c> for the version chosen, <c>refs/heads/{branch}</c>
     /// for the branch chosen, which the mode must allow), then the mode's parameters in
     /// profile order, then each part as <c>true</c> or <c>false</c> (a part the mode already sets is left to the mode).
+    /// A version or branch the mode does not offer is a problem, never passed over for the mode's own ref.
     /// </summary>
     /// <param name="mode">The mode chosen.</param>
     /// <param name="version">The version chosen, for a mode that offers versions.</param>
     /// <param name="parts">The parts, ticked or not.</param>
     /// <param name="branch">The branch chosen (its short name), for a mode that offers branches.</param>
-    /// <returns>The ref and the template parameters, or null and why when they cannot be built (nothing picked, a branch the mode does not allow, a ref that is not a full ref).</returns>
+    /// <returns>The ref and the template parameters, or null and why when they cannot be built (nothing picked, a version or branch the mode does not offer or allow, a ref that is not a full ref).</returns>
     public static (string? RefName, IReadOnlyList<KeyValuePair<string, string>> Parameters, string? Problem) DeployRun(
         DeployMode mode,
         DeployVersion? version,
@@ -244,14 +291,24 @@ public static class DeploymentActionRules
             }
         }
 
-        if (mode.OffersBranches && branch is not null)
+        if (version is not null && !mode.OffersVersions)
+        {
+            return (null, parameters, $"The mode {mode.Name} does not deploy a version you pick, so {version.Name} cannot be deployed with it.");
+        }
+
+        if (branch is not null && !mode.OffersBranches)
+        {
+            return (null, parameters, $"The mode {mode.Name} does not deploy a branch you pick, so {branch} cannot be deployed with it.");
+        }
+
+        if (branch is not null)
         {
             return mode.AllowsBranch(branch)
                 ? (GitRefs.HeadsPrefix + branch, parameters, null)
                 : (null, parameters, NotAllowed(mode, branch));
         }
 
-        if (mode.OffersVersions && version is not null)
+        if (version is not null)
         {
             return (GitRefs.TagsPrefix + version.Name, parameters, null);
         }
@@ -299,6 +356,18 @@ public static class DeploymentActionRules
             .ThenBy(v => v.Name, StringComparer.Ordinal)];
     }
 
+    /// <summary>Where <paramref name="app"/> runs <paramref name="version"/> now: <c>now on Test, Prod</c>; null for nowhere.</summary>
+    public static string? VersionNote(DeployVersion version, string app, IEnumerable<TargetDeployments> targets)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(targets);
+        var on = targets.Where(t => string.Equals(t.Target.App, app, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(t.Current?.Label, version.Name, StringComparison.Ordinal))
+            .Select(t => t.Target.Environment)
+            .ToList();
+        return on.Count > 0 ? $"now on {string.Join(", ", on)}" : null;
+    }
+
     /// <summary>
     /// Whether Redeploy's <paramref name="chosen"/> source is older (the warning, the danger style and, on production, the
     /// environment's name to type): any source but the newest of <see cref="Sources"/>, whatever the versions say (a
@@ -308,6 +377,17 @@ public static class DeploymentActionRules
     {
         ArgumentNullException.ThrowIfNull(target);
         return chosen is not null && Sources(target) is [var newest, ..] && newest.RunId != chosen.RunId;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="parts"/> are the parts <paramref name="offered"/>, each once. Parts left out are not sent, and
+    /// the pipeline's own defaults would then decide what is deployed, unseen.
+    /// </summary>
+    public static bool AreTheParts(IReadOnlyList<DeployPart> offered, IReadOnlyList<(DeployPart Part, bool IsOn)> parts)
+    {
+        ArgumentNullException.ThrowIfNull(offered);
+        ArgumentNullException.ThrowIfNull(parts);
+        return offered.Count == parts.Count && offered.All(o => parts.Any(p => string.Equals(p.Part.Parameter, o.Parameter, StringComparison.Ordinal)));
     }
 
     /// <summary>
@@ -337,6 +417,26 @@ public static class DeploymentActionRules
         return [.. target.History
             .GroupBy(d => d.RedeployOf ?? d.RunId)
             .Select(g => new RedeploySource(g.Key, g.First()))];
+    }
+
+    /// <summary>Whether <paramref name="source"/> is what the target runs now.</summary>
+    public static bool RunsNow(RedeploySource source, TargetDeployments target)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(target);
+        return target.Current is { } now && source.RunId == (now.RedeployOf ?? now.RunId);
+    }
+
+    /// <summary>What to know of a source beside its name: <c>now on Test</c>, else when it was deployed.</summary>
+    public static string SourceNote(RedeploySource source, TargetDeployments target) =>
+        RunsNow(source, target) ? $"now on {target.Target.Environment}" : DeploymentPresenter.DeploymentNote(source.Deployment);
+
+    /// <summary>The source chosen at first: what runs there now, else the newest. None while what runs there is not known: any may be older.</summary>
+    public static RedeploySource? FirstSource(TargetDeployments target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        var sources = Sources(target);
+        return target.Current is null ? null : sources.FirstOrDefault(s => RunsNow(s, target)) ?? (sources is [var newest, ..] ? newest : null);
     }
 
     /// <summary>
@@ -393,7 +493,7 @@ public static class DeploymentActionRules
         var value = source.Parameters.FirstOrDefault(p => string.Equals(p.Key, part.Parameter, StringComparison.OrdinalIgnoreCase)).Value
             ?? defaults?.FirstOrDefault(p => string.Equals(p.Key, part.Parameter, StringComparison.OrdinalIgnoreCase)).Value;
         return bool.TryParse(value?.Trim(), out var on) && !on
-            ? $"{part.Label ?? part.Parameter} was off in run {Number(source.Id)} ({part.Parameter}: false), so it built nothing to deploy again. Untick it."
+            ? $"{part.Label ?? part.Parameter} was off in run {Number(source.Id)} ({part.Parameter}: false), so it built nothing to deploy again. Leave it out."
             : null;
     }
 
@@ -405,13 +505,22 @@ public static class DeploymentActionRules
     }
 
     /// <summary>
-    /// Why the deploy stage of <paramref name="run"/> cannot be retried now, or null: a run that has not finished cannot have
-    /// a stage retried (assumed; see "Quirks found").
+    /// Why the deploy stage of the run <paramref name="id"/> cannot be retried now, or null: a run that has not finished cannot
+    /// have a stage retried (assumed; see "Quirks found"), and one that was not read may not have. Of one whose stages are not known it could not
+    /// be said afterwards that it is still the same.
     /// </summary>
-    public static string? CannotRetry(DeployRunSnapshot? run) =>
-        run is { IsCompleted: false }
-            ? $"Run {Number(run.Id)} has not finished; a stage of it can be retried once it has."
-            : null;
+    /// <param name="id">The run.</param>
+    /// <param name="read">The run as it was read, or null when it was not.</param>
+    /// <param name="stage">The deploy stage.</param>
+    public static string? CannotRetry(int id, DeployRunSnapshot? read, string stage) => read switch
+    {
+        null => $"Whether run {Number(id)} has finished is not known: it could not be read. A stage of it can be retried once it has.",
+        { IsDeleted: true } => $"Azure DevOps does not have run {Number(id)} any more.",
+        { IsCompleted: false } => $"Run {Number(id)} has not finished; a stage of it can be retried once it has.",
+        { Stages: null } => $"The stages of run {Number(id)} could not be read, so what it would run again is not known.",
+        { Stages: var stages } when !stages.Any(s => string.Equals(s.Identifier, stage, StringComparison.OrdinalIgnoreCase)) => $"Run {Number(id)} shows no stage {stage}.",
+        _ => null,
+    };
 
     private static string Number(int n) => n.ToString(CultureInfo.InvariantCulture);
 

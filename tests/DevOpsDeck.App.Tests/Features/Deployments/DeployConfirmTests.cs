@@ -69,7 +69,7 @@ public class DeployConfirmTests
         await Assert.That(CurrentOf(fixtures, second, "orders-api/Prod")).IsEqualTo(Now);
         await Assert.That(second.Running!["orders-api/Prod"]).IsEqualTo(Now);
         var target = StateOf(fixtures, second, "orders-api/Prod");
-        await Assert.That(DeploymentForm.Now(target)).IsEqualTo(refused ? "v2.7.1 (run 9119)" : "v2.7.1 (run 9119, the run is no longer in Azure DevOps)");
+        await Assert.That(DeploymentPresenter.NowText(target)).IsEqualTo(refused ? "v2.7.1 (run 9119)" : "v2.7.1 (run 9119, the run is no longer in Azure DevOps)");
         await Assert.That(DeploymentPresenter.DeploymentNote(target.Current!).EndsWith(" · the run is no longer in Azure DevOps", StringComparison.Ordinal)).IsEqualTo(!refused);
 
         // Known by its id alone: an unread one is asked for again, a deleted one is not.
@@ -91,14 +91,14 @@ public class DeployConfirmTests
         await Assert.That(target.Current).IsNull();
         await Assert.That(target.LastKnown!.RunId).IsEqualTo(Now);
         await Assert.That(DeploymentPresenter.CurrentLabel(target)).IsEqualTo("not known");
-        await Assert.That(DeploymentForm.Now(target)).StartsWith("not known (v2.7.1 on ");
-        await Assert.That(DeploymentForm.Now(target)).EndsWith(", later runs not all read)");
+        await Assert.That(DeploymentPresenter.NowText(target)).StartsWith("not known (v2.7.1 on ");
+        await Assert.That(DeploymentPresenter.NowText(target)).EndsWith(", later runs not all read)");
         await Assert.That(DeploymentPresenter.EmptyLineOrNone(target)).Contains("later runs were not all read");
         await Assert.That(OpenDeployTarget.Check(target).Reason!).Contains("later runs were not all read");
         var newer = second.Runs.Single(r => r.Id == 9131);
         await Assert.That(DeployGuards.AgeOf(newer, target, second, fixtures.Connection.Profile)).IsEqualTo(RunDeployAge.Unknown);
         // A second target of the environment that is known does not make it known.
-        var other = target with { Current = target.History[^1], LastKnown = null };
+        var other = target with { Now = new RunsThere(target.History[^1]) };
         await Assert.That(WorkItemEnvironmentsRule.Runs(fixtures.Connection.Profile, [other], second).Single(r => r.Environment == "Prod").Current).IsNotNull();
         await Assert.That(WorkItemEnvironmentsRule.Runs(fixtures.Connection.Profile, [target, other], second).Single(r => r.Environment == "Prod").Current).IsNull();
 
@@ -151,6 +151,12 @@ public class DeployConfirmTests
         await page.Targets.Lists!.Source.RefreshNowAsync();
 
         var form = await DeploymentActionsTests.StartAsync<ActionForm>(test, page, "orders-api/Prod", action);
+        if (form is RedeployForm redeploy)
+        {
+            // What it goes back to is for the user to say.
+            await Assert.That(redeploy.Source.Selected).IsNull();
+            redeploy.Source.Selected = redeploy.Source.Options[0];
+        }
 
         await Assert.That(form.RequiredName).IsEqualTo("Prod");
         await Assert.That(form.IsDestructive).IsTrue();
@@ -619,7 +625,7 @@ public class DeployConfirmTests
     }
 
     // The fixtures answer one run by id with the list that holds it: only that run of it.
-    private static void AnswerById(DefaultFixtures fixtures)
+    internal static void AnswerById(DefaultFixtures fixtures)
     {
         var lists = fixtures.Capture.MapBody!;
         fixtures.Capture.MapUri = uri => uri.Replace("buildIds=9119%2C9129", "buildIds=9119", StringComparison.Ordinal);

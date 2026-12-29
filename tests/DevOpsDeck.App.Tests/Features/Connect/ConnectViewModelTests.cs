@@ -633,7 +633,7 @@ public class ConnectViewModelTests
         using var connect = Create(test, out _);
 
         await Assert.That(connect.Step).IsEqualTo(ConnectStep.Token);
-        await Assert.That(connect.Notice).Contains("No token for sample-org was found");
+        await Assert.That(connect.Notice).Contains("No sign-in for sample-org is stored on this computer. Connect again");
         connect.Token = SampleJson.Token;
         await connect.CheckTokenAsync();
         await connect.WhenLoadedAsync();

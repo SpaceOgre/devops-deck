@@ -420,30 +420,6 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
 
     public PlanSide? SideOf(PlanRow row) => Left.Rows.Contains(row) ? Left : Right.Rows.Contains(row) ? Right : null;
 
-    /// <summary>Where a drag over a row would land, or null where it cannot go.</summary>
-    public PlanDrop? DropAt(IReadOnlyList<int> dragged, PlanSide from, PlanRow over, bool lowerHalf)
-    {
-        ArgumentNullException.ThrowIfNull(dragged);
-        ArgumentNullException.ThrowIfNull(from);
-        ArgumentNullException.ThrowIfNull(over);
-        if (SideOf(over) is not { Place: { IsFinished: false } place } side || Data is null
-            || (ReferenceEquals(side, from) && OrderOffReason(place) is not null))
-        {
-            return null;
-        }
-
-        // Never among another story's tasks and bugs.
-        var rows = side.Rows.ToList();
-        var at = rows.IndexOf(over);
-        var below = lowerHalf || over.IsChild;
-        while (at > 0 && rows[at].IsChild)
-        {
-            at--;
-        }
-
-        return dragged.Contains(rows[at].Id) ? null : new PlanDrop(side, rows[at].Id, below);
-    }
-
     /// <summary>Puts the dragged stories where the drop shows, by the lists as they are now.</summary>
     public void Drop(IReadOnlyList<int> dragged, PlanSide from, PlanDrop drop)
     {
@@ -510,6 +486,19 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
             _ = _services.Actions.RunAsync(OpenWorkItemInBrowser.Create(_connection, item, _services.Launcher));
         }
 
+        return true;
+    }
+
+    /// <summary>Copy id or Copy link of the selected row (Ctrl+C, Ctrl+Shift+C, the row's menu); false with none.</summary>
+    public bool CopySelected(bool link)
+    {
+        if (Selected?.Item.Snapshot is not { } item)
+        {
+            return false;
+        }
+
+        var request = link ? CopyWorkItem.Link(_connection, item, _services.Clipboard) : CopyWorkItem.Id(item, _services.Clipboard);
+        _ = _services.Actions.RunAsync(request.On(_connection));
         return true;
     }
 

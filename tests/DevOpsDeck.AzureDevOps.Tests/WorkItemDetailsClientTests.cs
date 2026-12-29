@@ -71,7 +71,7 @@ public class WorkItemDetailsClientTests
         var request = ado.SingleRequest;
         await Assert.That(request.Method).IsEqualTo(HttpMethod.Get);
         await Assert.That(request.Uri.AbsoluteUri).IsEqualTo(
-            "https://dev.azure.com/contoso-test/Sample%20Project/_apis/wit/workItems/301/comments?$top=50&order=desc&api-version=7.2-preview.4");
+            "https://dev.azure.com/contoso-test/Sample%20Project/_apis/wit/workItems/301/comments?$top=50&order=desc&$expand=reactions&api-version=7.2-preview.4");
         await Assert.That(list.TotalCount).IsEqualTo(3);
         await Assert.That(string.Join(",", list.Comments!.Select(c => c.EffectiveId))).IsEqualTo("12,11,10");
         await Assert.That(list.Comments![0].Format).IsEqualTo("markdown");

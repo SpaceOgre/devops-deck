@@ -10,13 +10,6 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// </summary>
 public static class PullRequestFilterRules
 {
-    /// <summary>Whether <paramref name="row"/> matches <paramref name="filter"/>; a row not loaded yet does not.</summary>
-    public static bool Matches(PullRequestFilter filter, PullRequestRowViewModel row)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-        return row.Snapshot is { } pr && Matches(filter, pr, row.Tags);
-    }
-
     /// <summary>
     /// Whether <paramref name="pr"/> matches <paramref name="filter"/>. <paramref name="tags"/> are its tags when the list
     /// did not carry them (read for the selected row), else its own.
@@ -67,17 +60,20 @@ public static class PullRequestFilterRules
         return true;
     }
 
-    /// <summary>The filter's choices, from the rows loaded: each list distinct (ignoring case) and sorted.</summary>
-    public static PullRequestFilterChoices Choices(IEnumerable<PullRequestRowViewModel> rows)
+    /// <summary>
+    /// The filter's choices, from what was loaded: each list distinct (ignoring case) and sorted. <paramref name="tags"/> are
+    /// those of each pull request, also the ones read for it alone.
+    /// </summary>
+    public static PullRequestFilterChoices Choices(IReadOnlyCollection<PullRequestSnapshot> loaded, IEnumerable<string> tags)
     {
-        ArgumentNullException.ThrowIfNull(rows);
-        var loaded = rows.Where(r => r.Snapshot is not null).ToList();
+        ArgumentNullException.ThrowIfNull(loaded);
+        ArgumentNullException.ThrowIfNull(tags);
         return new PullRequestFilterChoices(
-            Distinct(loaded.Select(r => r.Snapshot!.Repository)),
-            Distinct(loaded.Select(r => r.Snapshot!.Author)),
-            Distinct(loaded.SelectMany(r => r.Snapshot!.Reviewers.Select(v => v.Name))),
-            Distinct(loaded.Select(r => r.Snapshot!.TargetBranch)),
-            Distinct(loaded.SelectMany(r => r.Tags)));
+            Distinct(loaded.Select(pr => pr.Repository)),
+            Distinct(loaded.Select(pr => pr.Author)),
+            Distinct(loaded.SelectMany(pr => pr.Reviewers.Select(v => v.Name))),
+            Distinct(loaded.Select(pr => pr.TargetBranch)),
+            Distinct(tags));
     }
 
     /// <summary>The filter's chips, in the filter bar's order: <c>Repository: orders-api</c>.</summary>

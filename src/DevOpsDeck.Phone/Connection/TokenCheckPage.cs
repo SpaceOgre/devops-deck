@@ -43,6 +43,10 @@ public sealed class TokenCheckPage
         ("a comment on a pull request itself", "Comment on pull requests", "pull request"),
         ("the text of an own comment on a work item", "Edit your comments on work items", "comment"),
         ("the text of an own comment on a pull request", "Edit your comments on pull requests", "comment"),
+        (PhoneWrites.LikeFor, "Like comments on pull requests", "comment"),
+        (PhoneWrites.UnlikeFor, "Remove your likes", "comment"),
+        (PhoneWrites.ReactFor, "React to comments on work items", "comment"),
+        (PhoneWrites.UnreactFor, "Remove your reactions", "comment"),
         ("a work item's state, and nothing else of it", "Change the state of a work item", "item"),
         ("one long text of a work item that is Markdown already", "Edit the long texts of a work item", "item"),
         ("the answer to one approval that waits for the person", "Approve or reject deployments", "deployment"),
@@ -52,6 +56,10 @@ public sealed class TokenCheckPage
         (PhoneWrites.PublishFor, "Publish your drafts", "pull request"),
         (PhoneWrites.DescriptionFor, "Edit the description of a pull request", "pull request"),
         (PhoneWrites.PullRequestImageFor, "Add images to comments and descriptions of pull requests", "pull request"),
+        (PhoneWrites.CheckRunFor, "Check a deployment before it starts", "pipeline"),
+        (PhoneWrites.RunFor, "Start deployments", "pipeline"),
+        (PhoneWrites.RollBackFor, "Roll back a deployment", "pipeline"),
+        (PhoneWrites.TagFor, "Tag the next version", "version"),
     ];
 
     private readonly PhoneApp _app;
@@ -63,7 +71,7 @@ public sealed class TokenCheckPage
 
     public bool IsChecking => _running is not null;
 
-    private KeptCheck? Kept => _app.Settings.AboutToken?.Check;
+    private KeptCheck? Kept => _app.Settings.Shown?.AboutToken?.Check;
 
     /// <summary>What the person must know before the rest, or null.</summary>
     public CheckBanner? Banner => IsChecking ? null : _failed ?? (Kept is { IsRefused: true } ? Refusal : null);
@@ -126,7 +134,14 @@ public sealed class TokenCheckPage
     public IReadOnlyList<CheckLine> Reads => Kept is not { } kept || IsRefused ? [] : [.. kept.Parts.Select(p => new CheckLine(p.Name, p.State, DetailOf(p, kept)))];
 
     /// <summary>The writes, under a result of its own: not under one that only says when the last check was.</summary>
-    public IReadOnlyList<WriteLine> Writes => Title is null || IsLastCheck ? [] : [.. _writes.Where(w => _app.Settings.ChangePullRequests || !PhoneWrites.NeedChangePullRequests.Contains(w.Line)).Select(Written)];
+    public IReadOnlyList<WriteLine> Writes => Title is null || IsLastCheck ? [] :
+    [
+        .. _writes.Where(w => (_app.Settings.Shown is { ChangePullRequests: true } || !PhoneWrites.NeedChangePullRequests.Contains(w.Line))
+            && (!PhoneWrites.NeedStartDeployments.Contains(w.Line) || _app.Settings.Shown is { StartDeployments: true } && IsOfProfile(w.Line))).Select(Written),
+    ];
+
+    // What the team profile has nothing for is not named.
+    private bool IsOfProfile(string line) => StartNeeds.Of(_app.Session) is var needs && (line == PhoneWrites.TagFor ? needs.Tags : needs.Deploys);
 
     /// <summary>Something is not in the token, needed or not, that can be ticked on the same one.</summary>
     public bool CanExtend => !IsChecking && Title is not null && !IsLastCheck && Kept!.Parts.Any(p => p.State is PartState.Missing or PartState.Without);
@@ -255,7 +270,7 @@ public sealed class TokenCheckPage
         _running = null;
     }
 
-    private void Keep(KeptCheck check) => _app.Set(s => s with { AboutToken = (s.AboutToken ?? new()) with { Check = check } });
+    private void Keep(KeptCheck check) => _app.Set(s => s.WithShown(p => p with { AboutToken = (p.AboutToken ?? new()) with { Check = check } }));
 
     // What this check could not tell keeps what an earlier one found.
     private KeptCheck Result(TokenReport report, DateTimeOffset at)
@@ -290,7 +305,7 @@ public sealed class TokenCheckPage
 
     private WriteLine Written((string Line, string Name, string One) write)
     {
-        var last = _app.Settings.AboutToken?.Writes.FirstOrDefault(w => w.Line == write.Line);
+        var last = _app.Settings.Shown?.AboutToken?.Writes.FirstOrDefault(w => w.Line == write.Line);
         if (last is null)
         {
             return new(write.Name, WriteState.NotTried, "Not tried with this token");
@@ -323,10 +338,10 @@ public sealed class TokenCheckPage
         if (worked is { } took)
         {
             var kept = new KeptWrite(write.Request.For, _app.Environment.Time.GetUtcNow(), took);
-            _app.Set(s => s with
+            _app.Set(s => s.WithShown(p => p with
             {
-                AboutToken = (s.AboutToken ?? new()) with { Writes = [.. (s.AboutToken?.Writes ?? []).Where(w => w.Line != kept.Line), kept] },
-            });
+                AboutToken = (p.AboutToken ?? new()) with { Writes = [.. (p.AboutToken?.Writes ?? []).Where(w => w.Line != kept.Line), kept] },
+            }));
         }
     }
 }

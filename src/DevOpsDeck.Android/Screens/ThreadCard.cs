@@ -44,10 +44,7 @@ internal static class ThreadCard
                 top.Children.Add(Ui.Badge(PullRequestRules.DescribeStatus(thread.Status), PullRequestRules.ThreadStatusKind(thread.Status)));
             }
 
-            if (comment.Likes.Count > 0)
-            {
-                top.Children.Add(Ui.Row(Sizes.SmallGap, Ui.Icon("Icon.Like", Sizes.SmallIcon), Ui.Small(Ui.Count(comment.Likes.Count))).Named($"{comment.Likes.Count} likes"));
-            }
+            top.Children.Add(new LikeSlot(session, page, thread.Id, comment));
 
             OwnCommentRows.AddEdit(top, shell, owner);
             content.Children.Add(Ui.Column(6, top, Markdown(shell, session, page.Mentions, comment.Content)));
@@ -100,4 +97,81 @@ internal static class ThreadCard
     /// <summary>The screen of what a text mentions.</summary>
     internal static Screen ScreenOf(MarkdownMention mention) =>
         mention.Kind == MentionKind.PullRequest ? new PullRequestScreen(mention.Id) : new WorkItemScreen(mention.Id);
+}
+
+/// <summary>
+/// A comment's thumb: as large as a finger needs and the line no higher for it; where it cannot be tapped the count, when there
+/// is one. It follows the likes by itself, so that nothing else of the card is drawn again for them.
+/// </summary>
+internal sealed class LikeSlot : Decorator
+{
+    private readonly PhoneSession _session;
+    private readonly PullRequestPage _page;
+    private readonly int _thread;
+    private readonly ThreadComment _comment;
+    private LikeThumb? _shown;
+
+    internal LikeSlot(PhoneSession session, PullRequestPage page, int thread, ThreadComment comment)
+    {
+        _session = session;
+        _page = page;
+        _thread = thread;
+        _comment = comment;
+        Draw();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _page.Changed += Draw;
+        _session.Likes.Changed += Draw;
+        Draw();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _page.Changed -= Draw;
+        _session.Likes.Changed -= Draw;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void Draw()
+    {
+        // The card was drawn from the thread as it was then: the likes are of now.
+        var comment = _page.Threads.FirstOrDefault(t => t.Id == _thread)?.Comments.FirstOrDefault(c => c.Id == _comment.Id) ?? _comment;
+        var like = _session.Likes.Of(_page, _thread, comment);
+        if (like == _shown)
+        {
+            return;
+        }
+
+        _shown = like;
+        IsVisible = like.CanTap || like.Count > 0;
+        var row = Ui.Row(Sizes.SmallGap, Ui.Icon("Icon.Like", like.CanTap ? Sizes.Icon : Sizes.SmallIcon, like.IsMine ? "Accent" : "Text.Secondary", isFilled: like.IsMine));
+        if (like.Count > 0)
+        {
+            row.Children.Add(Ui.Small(Ui.Count(like.Count), like.IsMine ? "Text.Accent" : "Text.Muted"));
+        }
+
+        if (!like.CanTap)
+        {
+            Child = row.Named(like.Name);
+            return;
+        }
+
+        row.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+
+        // The same button for as long as there is one: a screen reader stays on it.
+        if (Child is Button known)
+        {
+            known.Content = row;
+            known.Named(like.Name);
+            return;
+        }
+
+        var button = Ui.Flat(row, () => _ = _session.Likes.TapAsync(_page, _thread, _comment.Id), like.Name);
+        button.Padding = new Thickness(Sizes.Gap, 0);
+        button.Margin = new Thickness(0, (Sizes.Avatar - Sizes.Touch) / 2);
+        Child = button;
+    }
 }

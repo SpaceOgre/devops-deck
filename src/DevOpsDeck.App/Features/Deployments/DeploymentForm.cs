@@ -115,11 +115,19 @@ public sealed partial class FormPart : ObservableObject
 /// </summary>
 public abstract class DeploymentForm : ActionForm
 {
-    protected DeploymentForm(ActiveConnection connection, TargetDeployments target, Func<IItemOpener?> opener)
+    private readonly Func<ActiveConnection?> _current;
+
+    /// <param name="connection">The connection the dialog was opened with.</param>
+    /// <param name="target">The target it was opened on.</param>
+    /// <param name="opener">Opens the run beside.</param>
+    /// <param name="current">The connection as it is now (a profile applied meanwhile replaces it): it is sent only while it
+    /// still is <paramref name="connection"/>. Null: it never changes.</param>
+    protected DeploymentForm(ActiveConnection connection, TargetDeployments target, Func<IItemOpener?> opener, Func<ActiveConnection?>? current)
     {
         Connection = connection ?? throw new ArgumentNullException(nameof(connection));
         Target = target ?? throw new ArgumentNullException(nameof(target));
         Opener = opener ?? throw new ArgumentNullException(nameof(opener));
+        _current = current ?? (() => connection);
     }
 
     protected ActiveConnection Connection { get; }
@@ -152,15 +160,32 @@ public abstract class DeploymentForm : ActionForm
     /// <summary>The parts' heading.</summary>
     public virtual string PartsLabel => "Parts";
 
+    /// <summary>The deployment as chosen now, worked out anew each time: everything the dialog says and checks of it.</summary>
+    public abstract DeploymentPlan Plan { get; }
+
     /// <summary>What the choices do, line by line: what each environment runs now and gets, approvals, who requests it.</summary>
-    public abstract IReadOnlyList<string> Facts { get; }
+    public IReadOnlyList<string> Facts => Plan.Facts;
 
-    /// <summary>Whether the target's environment is production.</summary>
-    public bool IsProduction => Connection.Profile.IsProduction(Target.Target.Environment);
+    /// <inheritdoc />
+    public sealed override string Subject => Plan.Subject;
 
-    /// <summary>Who Azure DevOps records as requesting it: the token's user.</summary>
-    protected string RequesterLine =>
-        $"Azure DevOps records it as requested by {Connection.UserName ?? "the token's user"} (the token's user).";
+    /// <inheritdoc />
+    public override string? Problem => Plan.Problem;
+
+    /// <inheritdoc />
+    public sealed override string? Warning => Plan.Warning;
+
+    /// <inheritdoc />
+    public sealed override bool IsDestructive => Plan.IsDestructive;
+
+    /// <summary>Enter never sends what deploys production, or may.</summary>
+    public sealed override bool ConfirmsOnEnter => !Plan.IsOnProduction;
+
+    /// <inheritdoc />
+    public sealed override string? RequiredName => Plan.Names?.Text;
+
+    /// <inheritdoc />
+    public sealed override string RequiredNameOf => Plan.Names?.Of ?? base.RequiredNameOf;
 
     /// <inheritdoc />
     public override bool Fill(string name)
@@ -213,146 +238,87 @@ public abstract class DeploymentForm : ActionForm
         FollowUp = new ActionFollowUp($"Open run {Number(runId)} beside", () => Opener()?.OpenBeside(PipelineRunItemTab.RefOf(runId, Connection.ProjectId)));
 
     /// <summary>
-    /// Sends the form's one write. When Azure DevOps refused it or asked to sign in, nothing was started, and that is said.
-    /// Any other failure (no answer, a timeout, a 5xx, an answer that could not be read, a cancel) may have started it: the
-    /// toast says so and to look before sending again, a passed dry run no longer counts, and the lists are read again at
-    /// once. Nothing is shown as queued then: nothing is known.
+    /// Sends the form's one write. A failure is told by what it means (<see cref="SendFailure"/>): nothing was started, or it
+    /// may have.
     /// </summary>
+    /// <param name="plan">What is sent.</param>
     /// <param name="send">The write.</param>
-    /// <param name="unknown">What is not known, up to the reason: <c>It is not known whether orders-api Deploy started a run</c>.</param>
-    /// <param name="look">Where to look before sending again.</param>
-    protected async Task SendWriteAsync(Func<Task> send, string unknown, string look)
+    protected async Task SendWriteAsync(DeploymentPlan plan, Func<Task> send)
     {
+        ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(send);
         try
         {
             await send();
         }
-        catch (AdoApiException ex) when (!ex.WriteMayHaveArrived)
-        {
-            throw new ActionFailedException($"Nothing was started. {ex.Message}", ex);
-        }
-        catch (AdoApiException ex)
-        {
-            throw MayHaveStarted(unknown, RunPipelineRules.WhyNotKnown(ex), look, ex);
-        }
-        catch (OperationCanceledException ex)
-        {
-            throw MayHaveStarted(unknown, "the answer was not read to its end", look, ex);
-        }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            throw MayHaveStarted(unknown, $"the request failed unexpectedly ({ex.GetType().Name})", look, ex);
+            throw SendFailure.Of(ex, plan) switch
+            {
+                NothingStarted nothing => new ActionFailedException(nothing.Message, ex),
+                MayHaveStarted unclear => Unclear(unclear, ex),
+            };
         }
     }
 
-    /// <summary>A failure after which it may have started: the dry run counts no more, and the lists are read again.</summary>
-    protected ActionFailedException MayHaveStarted(string unknown, string why, string look, Exception? inner)
+    /// <summary>A failure after which it may have started: the dry run counts no more, and the lists are read again at once.</summary>
+    protected ActionFailedException Unclear(MayHaveStarted unclear, Exception? inner)
     {
+        ArgumentNullException.ThrowIfNull(unclear);
         RequireDryRunAgain();
-        var message = $"{unknown}: {why}. It may have started. {look}";
-        return inner is null ? new ActionFailedException(message) { ReadAgain = true } : new ActionFailedException(message, inner) { ReadAgain = true };
+        return inner is null ? new ActionFailedException(unclear.Message) { ReadAgain = true } : new ActionFailedException(unclear.Message, inner) { ReadAgain = true };
     }
 
-    /// <summary>
-    /// Just before the send: what each of <paramref name="shown"/> runs, what is on its way there, and the runs whose stages
-    /// could not be read, are still what the dialog said, by targets read now for production (<paramref name="isProduction"/>), else at most a minute ago. Else
-    /// nothing is sent, and it is said what changed.
-    /// </summary>
-    protected async Task RequireSameRunningAsync(IEnumerable<TargetDeployments?> shown, bool isProduction, CancellationToken cancellationToken)
+    /// <summary>The last look before the send (<see cref="DeployLastLook"/>): when it finds anything, nothing is sent, and it is said what changed.</summary>
+    /// <param name="plan">What was shown.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    protected async Task LookAgainAsync(DeploymentPlan plan, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(shown);
-        var lists = DeploymentLists.Peek(Connection);
-        var problem = lists is null ? "The deploy targets are not shown any more." : await lists.ReadLatelyAsync(isProduction, cancellationToken);
-        var changed = problem is null
-            ? shown.OfType<TargetDeployments>()
-                .SelectMany(t => Changes(t, lists!.Target(t.Key)))
-                .ToList()
-            : [];
-        if (problem is null && changed.Count == 0)
+        var changed = await DeployLastLook.RunAsync(plan, new Reads(this), cancellationToken) switch
         {
-            return;
+            NothingChanged => null,
+            SomethingChanged something => something.Message,
+        };
+        if (changed is not null)
+        {
+            RequireDryRunAgain();
+            throw new ActionNotSentException(changed);
         }
-
-        RequireDryRunAgain();
-        throw new ActionNotSentException(problem is null
-            ? $"Nothing was sent: {string.Join("; ", changed)}. Start it again to check it against that."
-            : $"Nothing was sent: what runs there now could not be compared again: {problem}");
     }
 
-    /// <summary>The pipeline's name as the runs read name it, else <c>pipeline 51</c>.</summary>
-    protected static string PipelineName(int pipeline, IEnumerable<TargetDeployments> targets) =>
-        targets.SelectMany(t => t.Deployments).FirstOrDefault(d => d.PipelineId == pipeline)?.PipelineName
-            ?? $"pipeline {Number(pipeline)}";
+    /// <summary>A branch's latest commit now, for a form that deploys one.</summary>
+    protected virtual Task<BranchAgain> ReadBranchAsync(string branch, CancellationToken cancellationToken) =>
+        Task.FromResult<BranchAgain>(new BranchNotRead("This dialog reads no branch."));
 
-    // What a target runs, and the runs on their way to it, against what the dialog said.
-    private static IEnumerable<string> Changes(TargetDeployments before, TargetDeployments? now)
+    private sealed class Reads(DeploymentForm form) : IDeploymentReads
     {
-        var target = DeploymentPresenter.KeyText(before.Key);
-        if (before.Current?.RunId != now?.Current?.RunId)
-        {
-            yield return $"{target} runs {Now(now)} now, not {Now(before)}";
-        }
+        public ActiveConnection? Connection => form._current();
 
-        var incoming = now?.Incoming ?? [];
-        foreach (var added in incoming.Where(d => before.Incoming.All(b => b.RunId != d.RunId)))
-        {
-            yield return added.MayGoTo is null
-                ? $"{target} has {InFlight(added)} since"
-                : $"{added.Label} (run {Number(added.RunId)}) may go to {target} since";
-        }
+        public Task<TargetsAgain> TargetsAsync(bool readNow, CancellationToken cancellationToken) => form.ReadTargetsAsync(readNow, cancellationToken);
 
-        // One that cannot be read may have deployed something newer: what was compared does not hold any more.
-        var unread = now?.UnknownRuns ?? [];
-        foreach (var run in unread.Where(r => before.UnknownRuns.All(b => b.RunId != r.RunId)))
-        {
-            yield return $"whether run {Number(run.RunId)} {(run.IsFinished ? "deployed" : "deploys")} {target} is not known, its stages could not be read";
-        }
+        public Task<BranchAgain> BranchAsync(string branch, CancellationToken cancellationToken) => form.ReadBranchAsync(branch, cancellationToken);
 
-        foreach (var gone in before.Incoming.Where(b =>
-            b.RunId != now?.Current?.RunId && incoming.All(d => d.RunId != b.RunId) && unread.All(r => r.RunId != b.RunId)))
+        // The dialog gives its versions no commit, so it is not asked.
+        public Task<TagAgain> TagAsync(string tag, CancellationToken cancellationToken) =>
+            Task.FromResult<TagAgain>(new TagNotRead("This dialog reads no tag."));
+
+        public async Task<RunAgain> RunAsync(int run, CancellationToken cancellationToken)
         {
-            yield return gone.MayGoTo is null
-                ? $"{gone.Label} (run {Number(gone.RunId)}) is not on its way to {target} any more"
-                : $"{gone.Label} (run {Number(gone.RunId)}) does not go to {target} any more";
+            try
+            {
+                return await LoadDeployments.RunAgainAsync(form.Connection, run, cancellationToken) is { } read ? new RunAt(read) : new RunGone();
+            }
+            catch (AdoApiException ex)
+            {
+                return new RunNotRead(ex.Message);
+            }
         }
     }
 
-    /// <summary>
-    /// What an environment's target runs now: <c>v2.7.1 (run 9119)</c>, or <c>not known</c> (no success among the runs read),
-    /// with what it ran before runs were missed.
-    /// </summary>
-    internal static string Now(TargetDeployments? target) =>
-        DeploymentPresenter.NowText(target);
-
-    /// <summary>
-    /// What waits or runs on an environment already, in a sentence's start: <c>Test has v2.8.0 waiting for approval (run
-    /// 9131) already</c>, or for a run that only may go there <c>v2.8.0 (run 9131) may go to Test</c>; null for nothing.
-    /// </summary>
-    protected static string? InFlight(DeployEnvironment environment)
-    {
-        ArgumentNullException.ThrowIfNull(environment);
-        var incoming = environment.Target?.Incoming ?? [];
-        return incoming.FirstOrDefault(d => d.MayGoTo is null) is { } sure
-            ? $"{environment.Environment} has {InFlight(sure)} already"
-            : incoming is [var unsure, ..] ? $"{unsure.Label} (run {Number(unsure.RunId)}) {DeploymentPresenter.InFlightText(unsure)}" : null;
-    }
-
-    /// <summary>A deployment on its way: <c>v2.8.0 waiting for approval (run 9131)</c>.</summary>
-    internal static string InFlight(Deployment deployment) => DeploymentPresenter.InFlightRun(deployment);
-
-    /// <summary>
-    /// The runs of an environment's target whose stages could not be read: <c>Whether run 9131 deploys Test is not known (its
-    /// stages could not be read)</c>, and <c>deployed</c> for those that have finished; null for none.
-    /// </summary>
-    protected static string? NotKnown(DeployEnvironment environment, bool finished)
-    {
-        ArgumentNullException.ThrowIfNull(environment);
-        var runs = (environment.Target?.UnknownRuns ?? []).Where(r => r.IsFinished == finished).ToList();
-        return runs.Count > 0
-            ? $"Whether {(runs.Count == 1 ? "run" : "runs")} {WordText.Join([.. runs.Select(r => Number(r.RunId))])} {(finished ? "deployed" : runs.Count == 1 ? "deploys" : "deploy")} {environment.Environment} is not known ({(runs.Count == 1 ? "its" : "their")} stages could not be read)"
-            : null;
-    }
+    private async Task<TargetsAgain> ReadTargetsAsync(bool readNow, CancellationToken cancellationToken) =>
+        DeploymentLists.Peek(Connection) is not { } lists ? new TargetsNotRead("The deploy targets are not shown any more.")
+        : await lists.ReadLatelyAsync(readNow, cancellationToken) is { } problem ? new TargetsNotRead(problem)
+        : new TargetsRead(lists.Targets);
 
     protected static string Number(int n) => n.ToString(CultureInfo.InvariantCulture);
 }

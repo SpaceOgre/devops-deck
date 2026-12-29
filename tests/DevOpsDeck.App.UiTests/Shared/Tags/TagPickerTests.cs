@@ -10,6 +10,7 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Tags;
 using DevOpsDeck.App.Shell;
+using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Support;
 
 namespace DevOpsDeck.App.UiTests.Shared.Tags;

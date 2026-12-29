@@ -33,6 +33,14 @@ public sealed class RequestGuardTests
     private const string Describe = """{"description":"Hello"}""";
     private const string Approvals = Base + "Sample%20Project/_apis/pipelines/approvals?api-version=7.1";
     private const string Answer = """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved"}]""";
+    private const string CommentPath = "_apis/git/repositories/" + Repository + "/pullRequests/4821/threads/2/comments/1";
+    private const string CommentItself = Base + "Sample%20Project/" + CommentPath + "?api-version=7.1";
+    private const string LikeIt = Base + "Sample%20Project/" + CommentPath + "/likes?api-version=7.1";
+    private const string OtherLike = Base + "Another%20Project/" + CommentPath + "/likes?api-version=7.1";
+    private const string Reactions = Base + "Sample%20Project/_apis/wit/workItems/4101/comments/205/reactions/";
+    private const string ReactionQuery = "?api-version=7.1-preview.1";
+    private const string ReactIt = Reactions + "like" + ReactionQuery;
+    private const string OtherReact = Base + "Another%20Project/_apis/wit/workItems/4101/comments/205/reactions/like" + ReactionQuery;
     private const string Thread = """{"comments":[{"parentCommentId":0,"content":"Hello","commentType":1}],"status":1}""";
 
     private static readonly string[] _methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
@@ -188,6 +196,92 @@ public sealed class RequestGuardTests
         }
 
         await Assert.That(network.Sent).IsEqualTo(1);
+    }
+
+    /// <summary>A like and its end: no body, the exact address, once. With a body, by another method or elsewhere it does not go.</summary>
+    [Test]
+    [Arguments("POST", LikeIt, "POST", LikeIt, "", true)]
+    [Arguments("DELETE", LikeIt, "DELETE", LikeIt, "", true)]
+    [Arguments("POST", LikeIt, "DELETE", LikeIt, "", false)]
+    [Arguments("PUT", LikeIt, "PUT", LikeIt, "", false)]
+    [Arguments("PATCH", LikeIt, "PATCH", LikeIt, "", false)]
+    [Arguments("POST", LikeIt, "POST", LikeIt, "{}", false)]
+    [Arguments("DELETE", LikeIt, "DELETE", LikeIt, """{"isDeleted":true}""", false)]
+    [Arguments("POST", LikeIt + "&x=1", "POST", LikeIt + "&x=1", "", false)]
+    [Arguments("DELETE", CommentItself, "DELETE", CommentItself, "", false)]
+    [Arguments("POST", OtherLike, "POST", OtherLike, "", false)]
+    public async Task A_like_goes_only_as_it_is_listed(string allowed, string allowedAt, string method, string address, string body, bool goes)
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using var one = permit.Allow(allowed, new Uri(allowedAt), Encoding.UTF8.GetBytes(body));
+        using var request = new HttpRequestMessage(new HttpMethod(method), address) { Content = body.Length == 0 ? null : new StringContent(body, Encoding.UTF8, "application/json") };
+        if (goes)
+        {
+            using var sent = await client.SendAsync(request);
+        }
+        else
+        {
+            await Assert.That(async () => await client.SendAsync(request)).Throws<RequestRefusedException>();
+        }
+
+        await Assert.That(network.Sent).IsEqualTo(goes ? 1 : 0);
+    }
+
+    /// <summary>
+    /// A reaction and its end: one of the six, no body, the exact address, once. Another type, a body, another method or project does
+    /// not go.
+    /// </summary>
+    [Test]
+    [Arguments("PUT", ReactIt, "PUT", ReactIt, "", true)]
+    [Arguments("DELETE", ReactIt, "DELETE", ReactIt, "", true)]
+    [Arguments("PUT", ReactIt, "DELETE", ReactIt, "", false)]
+    [Arguments("POST", ReactIt, "POST", ReactIt, "", false)]
+    [Arguments("PATCH", ReactIt, "PATCH", ReactIt, "", false)]
+    [Arguments("PUT", ReactIt, "PUT", ReactIt, "{}", false)]
+    [Arguments("DELETE", ReactIt, "DELETE", ReactIt, """{"type":"heart"}""", false)]
+    [Arguments("PUT", Reactions + "rocket" + ReactionQuery, "PUT", Reactions + "rocket" + ReactionQuery, "", false)]
+    [Arguments("PUT", Reactions + "Like" + ReactionQuery, "PUT", Reactions + "Like" + ReactionQuery, "", false)]
+    [Arguments("PUT", Reactions + "like/x" + ReactionQuery, "PUT", Reactions + "like/x" + ReactionQuery, "", false)]
+    [Arguments("PUT", ReactIt + "&x=1", "PUT", ReactIt + "&x=1", "", false)]
+    [Arguments("PUT", OtherReact, "PUT", OtherReact, "", false)]
+    public async Task A_reaction_goes_only_as_it_is_listed(string allowed, string allowedAt, string method, string address, string body, bool goes)
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using var one = permit.Allow(allowed, new Uri(allowedAt), Encoding.UTF8.GetBytes(body));
+        using var request = new HttpRequestMessage(new HttpMethod(method), address) { Content = body.Length == 0 ? null : new StringContent(body, Encoding.UTF8, "application/json") };
+        if (goes)
+        {
+            using var sent = await client.SendAsync(request);
+        }
+        else
+        {
+            await Assert.That(async () => await client.SendAsync(request)).Throws<RequestRefusedException>();
+        }
+
+        await Assert.That(network.Sent).IsEqualTo(goes ? 1 : 0);
+    }
+
+    /// <summary>One reaction was allowed: no other type, comment, work item or project goes in its place, and nothing with a body.</summary>
+    [Test]
+    [Arguments("PUT", Reactions + "heart" + ReactionQuery, "")]
+    [Arguments("PUT", Base + "Sample%20Project/_apis/wit/workItems/4101/comments/204/reactions/like" + ReactionQuery, "")]
+    [Arguments("PUT", Base + "Sample%20Project/_apis/wit/workItems/4102/comments/205/reactions/like" + ReactionQuery, "")]
+    [Arguments("DELETE", ReactIt, "")]
+    [Arguments("PUT", ReactIt, "{}")]
+    public async Task Another_reaction_than_the_allowed_one_is_refused(string method, string address, string body)
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using var allowed = permit.Allow("PUT", new Uri(ReactIt), []);
+        // As the app sends one: with no content at all, so that the content's type refuses none of these.
+        using var request = new HttpRequestMessage(new HttpMethod(method), address) { Content = body.Length == 0 ? null : new StringContent(body, Encoding.UTF8, "application/json") };
+        await Assert.That(async () => await client.SendAsync(request)).Throws<RequestRefusedException>();
+        await Assert.That(network.Sent).IsEqualTo(0);
     }
 
     /// <summary>One was allowed, and another is tried: it is refused, and what was allowed is used up.</summary>

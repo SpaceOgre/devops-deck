@@ -43,8 +43,13 @@ public abstract partial class TagForm : ActionForm, IDisposable
     private readonly ITagDeploys _targets;
     private readonly SelectionLoad _started = new();
     private readonly SelectionLoad _deploys = new();
-    private IReadOnlyList<string> _earlier = [];
+    private IReadOnlyList<RepositoryTag>? _tagsThere;
+    private bool _areAllTagsRead;
+    // The earlier tags of the name as it is now, and what was read of them, or is being read.
+    private EarlierTagChoice? _earlier;
     private TagStarts? _startedRuns;
+    // Why the earlier tags do not show that a tag like this starts nothing; null when they do. Read with _startedRuns.
+    private string? _notShown;
     private IReadOnlyList<RunDeploy> _deploysNow = [];
     private string? _deploysOf;
     private string? _movedTo;
@@ -108,32 +113,17 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         get
         {
-            const string General = "Pipelines that start on a new tag will start.";
             if (_started.IsLoading || _deploys.IsLoading)
             {
-                return $"{General} {ReadingStarts}";
+                return $"{TagEffects.General} {ReadingStarts}";
             }
 
-            if (_startedRuns is not { } started)
-            {
-                return General;
-            }
-
-            var pipelines = WordText.Join([.. started.Runs.Select(r => r.Definition!.Name ?? "a pipeline").Distinct(StringComparer.Ordinal)]);
-            var text = started is TagStarts.Unread ? $"What {started.Tag} started could not be read."
-                : pipelines.Length > 0 ? $"{started.Tag} started {pipelines}"
-                : _earlier.Count == 0 ? "There is no earlier tag to tell which."
-                : $"{WordText.Join([.. _earlier.Take(TagReads.EarlierTags)])} started none that Azure DevOps still has.";
-            var isOpen = pipelines.Length > 0;
-            return $"{General} {text}" + (_deploysNow.Count == 0 ? isOpen ? "." : string.Empty
-                : started.IsAll ? ", which may deploy it to:"
-                : $"{(isOpen ? "." : string.Empty)} It is not known what it deploys. By the profile it may be:");
+            return Effects?.Text ?? TagEffects.General;
         }
     }
 
     /// <summary>Where a pipeline that starts may deploy it, and what runs there now, a line each.</summary>
-    public IReadOnlyList<string> DeployLines =>
-        [.. _deploysNow.Select(d => $"{d.Target}: runs {d.Now} now{(d.InFlight is { } other ? $", has {other}" : string.Empty)}")];
+    public IReadOnlyList<string> DeployLines => Effects?.Lines ?? [];
 
     /// <summary>The offer after a message was refused: the same tag without it.</summary>
     public bool OffersWithoutMessage => _messageRefusal is not null && Message.Length > 0;
@@ -189,11 +179,21 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
     public override bool IsDestructive => !Commit.IsOpen && _deploysNow.Any(d => d.IsProduction);
 
-    private TypedNames? Production => Commit.IsOpen ? null : TypedNames.For(_deploysNow.Where(d => d.IsProduction && d.Age != RunDeployAge.NotOlder).Select(d => d.Environment));
+    // What is known of what it starts; null while the earlier tags are not read.
+    private TagEffects? Effects => _startedRuns is { } started && _earlier is { } earlier ? new(earlier, started, _notShown, _deploysNow) : null;
+
+    private bool StartsNothing => Effects?.StartsNothing == true;
+
+    private TypedNames? Production => Commit.IsOpen || StartsNothing ? null : TypedNames.For(Doubtful.Select(d => d.Environment));
+
+    // Production that the tag may put something over that is older, or cannot be compared.
+    private IEnumerable<RunDeploy> Doubtful => _deploysNow.Where(d => d.IsProduction && d.Age != RunDeployAge.NotOlder);
 
     public override string? RequiredName => Production?.Text;
 
     public override string RequiredNameOf => Production?.Of ?? "environment";
+
+    public override string? RequiredNameWhy => RequiredName is null ? null : Effects?.NameWhy;
 
     public override string? Warning
     {
@@ -215,11 +215,10 @@ public abstract partial class TagForm : ActionForm, IDisposable
                 lines.AddRange(NameNotes);
             }
 
-            foreach (var deploy in _deploysNow.Where(d => d.IsProduction && d.Age != RunDeployAge.NotOlder))
+            lines.AddRange(Doubtful.Select(d => TagEffects.AgeText(TagName, d)));
+            if (StartsNothing && Doubtful.Any())
             {
-                lines.Add(deploy.Age == RunDeployAge.Older
-                    ? $"{TagName} is older than what {deploy.Target} runs now, {deploy.Now}."
-                    : $"{TagName} could not be compared with what {deploy.Target} runs now, {deploy.Now}: it may be older.");
+                lines.Add(Effects!.NoNameText);
             }
 
             var said = lines.OfType<string>().ToList();
@@ -268,6 +267,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         _isBuilt = true;
         SuggestMessage();
+        ReadEarlier(TimeSpan.Zero);
         Branch.Load();
     }
 
@@ -286,7 +286,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
         _started.Stop();
         _deploys.Stop();
         (Reads, RepositoryName) = (reads, name);
-        (_earlier, _startedRuns, _deploysNow, _deploysOf) = ([], null, [], null);
+        (_tagsThere, _earlier, _startedRuns, _deploysNow, _deploysOf) = (null, null, null, [], null);
         (_movedTo, _movedText, _deploysText, _messageRefusal) = (null, null, null, null);
         (Branch, Commit) = FieldsOf(startBranch);
         Commit.Want(commit);
@@ -312,19 +312,41 @@ public abstract partial class TagForm : ActionForm, IDisposable
         if (_isBuilt)
         {
             SuggestMessage();
+            ReadEarlier(pause);
             ReadDeploys(pause);
             Shown();
         }
     }
 
-    /// <summary>Reads what <paramref name="earlier"/>, the last tags of its kind, the newest first, started: most likely what the new one starts. After <paramref name="pause"/>, while a name is typed.</summary>
-    protected void ReadStartedBy(IReadOnlyList<string> earlier, TimeSpan pause = default)
+    /// <summary>The repository's tags, once they are read: the new one is compared with some of them.</summary>
+    /// <param name="areAllTagsRead">Whether these are all of the repository's tags.</param>
+    protected void ShowEarlier(IReadOnlyList<RepositoryTag> tags, bool areAllTagsRead)
     {
-        var reads = Reads;
-        _earlier = earlier;
+        ArgumentNullException.ThrowIfNull(tags);
+        (_tagsThere, _areAllTagsRead, _earlier) = (tags, areAllTagsRead, null);
+        ReadEarlier(TimeSpan.Zero);
+    }
+
+    // What the tags that the name is compared with started: most likely what the new one starts. Read again when another
+    // name is compared with others, after the pause while it is typed. When they started nothing it also reads when they
+    // were made (TagTyping), and the answer counts only with that. Until then nothing is known of the name.
+    private void ReadEarlier(TimeSpan pause)
+    {
+        if (_tagsThere is not { } tags || GitTagNames.Problem(TagName) is not null)
+        {
+            return;
+        }
+
+        var choice = EarlierTagChoice.Of(TagName, tags.Select(t => t.Name), Reads.Connection.Profile.Versioning?.Tag);
+        if (choice.Same(_earlier))
+        {
+            return;
+        }
+
+        var (reads, areAll) = (Reads, _areAllTagsRead);
 
         // What the tags before started says nothing of a name of another kind, nor does where that deploys.
-        _startedRuns = null;
+        (_earlier, _startedRuns) = (choice, null);
         ReadDeploys();
         _started.Start(
             async ct =>
@@ -334,11 +356,11 @@ public abstract partial class TagForm : ActionForm, IDisposable
                     await Task.Delay(pause, Time, ct);
                 }
 
-                return await reads.StartedByAsync(earlier, ct);
+                return await reads.StartsAsync(choice, tags, areAll, Time, ct);
             },
-            started =>
+            read =>
             {
-                _startedRuns = started;
+                (_startedRuns, _notShown) = read;
                 ReadDeploys();
                 Shown();
             },
@@ -497,7 +519,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
         {
             if (await Reads.NamedAsync(tag.Name, cancellationToken) is { } there)
             {
-                throw new ActionNotSentException(CreateGitTag.ExistsText(there, await ByAsync(there, cancellationToken)));
+                throw new ActionNotSentException(TagWords.Exists(there, await ByAsync(there, cancellationToken)));
             }
 
             await RequireOnBranchAsync(tag, branch, cancellationToken);
@@ -548,7 +570,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     private async Task RequireSameDeploysAsync(NewTag tag, CancellationToken cancellationToken)
     {
         var started = _startedRuns!;
-        if (started is TagStarts.Unread && await Reads.StartedByAsync(_earlier, cancellationToken) is TagStarts.Looked read)
+        if (started is TagStarts.Unread && await Reads.StartedByAsync(_earlier!.Alike, cancellationToken) is TagStarts.Looked read)
         {
             _startedRuns = started = read;
         }

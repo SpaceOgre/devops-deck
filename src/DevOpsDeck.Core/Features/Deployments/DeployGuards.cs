@@ -95,6 +95,13 @@ public static class DeployGuards
         ];
     }
 
+    /// <summary>Whether an environment is production, or is not known not to be: the profile does not have it, or marks none.</summary>
+    public static bool MayBeProduction(string environment, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return profile.IsProduction(environment) || profile.Environment(environment) is null || !profile.EnvironmentList.Any(e => e.Production);
+    }
+
     /// <summary>The profile's targets that a run of <paramref name="run"/>'s pipeline, queued as it was, deploys.</summary>
     internal static IEnumerable<DeployTarget> TargetsOf(DeployRunSnapshot run, ConnectionProfile profile) =>
         profile.Targets.Where(t => MayDeploy(t, run, profile));
@@ -102,9 +109,10 @@ public static class DeployGuards
     /// <summary>
     /// The targets a new tag may be deployed to: those of the pipelines an earlier tag started (<paramref name="started"/>),
     /// and, when they do not tell all (<paramref name="isAll"/> false), every target the profile deploys tags to, when
-    /// production is among them. A parameter that nobody gave and the profile has no default for may have any value.
+    /// production is among them, or always with <paramref name="guessesAlways"/>. A parameter that nobody gave and the profile
+    /// has no default for may have any value.
     /// </summary>
-    public static IReadOnlyList<DeployTarget> TagTargets(IReadOnlyList<DeployRunSnapshot> started, bool isAll, ConnectionProfile profile)
+    public static IReadOnlyList<DeployTarget> TagTargets(IReadOnlyList<DeployRunSnapshot> started, bool isAll, ConnectionProfile profile, bool guessesAlways = false)
     {
         ArgumentNullException.ThrowIfNull(started);
         ArgumentNullException.ThrowIfNull(profile);
@@ -116,7 +124,7 @@ public static class DeployGuards
         return
         [
             .. started.SelectMany(r => profile.Targets.Where(t => May(t, r.DefinitionId, r.Parameters)))
-                .Concat(guessed.Any(t => profile.IsProduction(t.Environment)) ? guessed : [])
+                .Concat(guessesAlways || guessed.Any(t => profile.IsProduction(t.Environment)) ? guessed : [])
                 .DistinctBy(t => t.Key, StringComparer.OrdinalIgnoreCase),
         ];
     }

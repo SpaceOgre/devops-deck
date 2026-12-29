@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.Phone.Requests;
@@ -43,8 +44,10 @@ public sealed record PhoneRequest(string Client, string Method, string Path, str
             && !given.StartsWith('_')
             && !given.Contains("%2f", StringComparison.OrdinalIgnoreCase)
             && !given.Contains("%5c", StringComparison.OrdinalIgnoreCase),
+        "{stage}" => given == App.Features.Pipelines.PipelineRunRules.ImplicitStageName || Fits("{name}", given),
         "{n}" => given.Length > 0 && given.All(char.IsAsciiDigit),
         "{id}" => Guid.TryParseExact(given, "D", out _),
+        "{reaction}" => CommentReactions.Kinds.Any(k => string.Equals(CommentReactions.ApiType(k), given, StringComparison.Ordinal)),
         _ => string.Equals(wanted, given, StringComparison.OrdinalIgnoreCase),
     };
 }
@@ -89,6 +92,10 @@ public static class PhoneRequests
 
         // With a team profile that says how versions are tagged.
         new("GitClient.ListTagsAsync", "GET", Versioned + "/refs", "the version tags"),
+        new("GitClient.ListBranchesAsync", "GET", Versioned + "/refs", "the branches, for the commit of a new version"),
+        new("GitClient.GetBranchAsync", "GET", Versioned + "/refs", "one branch, where there are more than are read at once"),
+        new("GitClient.ListCommitsAsync", "GET", Versioned + "/commits", "the commit of a new version"),
+        new("GitClient.FindCommitAsync", "GET", Versioned + "/commits/{name}", "when a tag without a date of its own was made, before a new one"),
         new("GitClient.GetAnnotatedTagAsync", "GET", Versioned + "/annotatedtags/{name}", "when a version was tagged"),
         new("GitClient.GetCommitsAsync", "POST", Versioned + "/commitsbatch", "when a tag without a date of its own was committed"),
         new("GitClient.GetCommitRangeAsync", "POST", Versioned + "/commitsbatch", "the commits of a version"),
@@ -114,10 +121,13 @@ public static class PhoneRequests
         new("BuildClient.ListRunsAsync", "GET", Runs, "my runs that failed"),
         new("BuildClient.ListRunsByIdAsync", "GET", Runs, "one run, and the runs that wait for an approval"),
         new("BuildClient.ListDefinitionRunsAsync", "GET", Runs, "the last runs of the team profile's pipelines"),
+        new("BuildClient.ListRepositoryRunsAsync", "GET", Runs, "the builds of a new version's commit, and what earlier tags started"),
         new("BuildClient.ListPipelineRunsAsync", "GET", Runs, "the later runs of a pipeline whose run waits for an approval"),
         new("BuildClient.ListUnfinishedRunsAsync", "GET", Runs, "the runs that have not finished, for what is on its way"),
         new("BuildClient.ListDefinitionsAsync", "GET", "{name}/_apis/build/definitions", "the project's pipelines, while some are hidden from the list"),
+        new("BuildClient.GetRunAsync", "GET", Runs + "/{n}", "a run the app started, until the lists have it"),
         new("BuildClient.GetTimelineAsync", "GET", Runs + "/{n}/timeline", "a run's stages, jobs and steps"),
+        new("BuildClient.GetEarlierTimelineAsync", "GET", Runs + "/{n}/timeline/{id}", "how a deploy stage ended before it was run again"),
         new("BuildClient.GetLogTailAsync", "GET", Runs + "/{n}/logs/{n}", "the end of a step's log"),
         new("BuildClient.GetLogTailAsync", "GET", Runs + "/{n}/logs", "how many lines a long log has"),
         new("ApprovalsClient.ListPendingAsync", "GET", "{name}/_apis/pipelines/approvals", "the approvals that wait"),

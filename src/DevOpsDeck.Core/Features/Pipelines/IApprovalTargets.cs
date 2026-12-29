@@ -75,6 +75,12 @@ public sealed record ApprovalTarget(string App, string Environment)
     /// <summary>What it ran when that was last known, while <see cref="Now"/> is not.</summary>
     public ApprovalVersion? LastKnown { get; init; }
 
+    /// <summary>That <see cref="Now"/> is not known, in words: <c>not known since v2.7.1 was run again</c>, else <c>not known</c>.</summary>
+    public string NotKnown => NotKnownSince is null ? "not known" : $"not known {NotKnownSince}";
+
+    /// <summary>From when it is not known: <c>since v2.7.1 was run again</c>; null when it is known, or not known for another reason.</summary>
+    public string? NotKnownSince { get; init; }
+
     /// <summary>What the run waiting deploys.</summary>
     public ApprovalVersion? Comes { get; init; }
 

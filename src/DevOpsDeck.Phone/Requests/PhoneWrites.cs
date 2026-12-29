@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Edits;
@@ -22,15 +23,18 @@ public sealed record JsonBody(Func<JsonElement, bool> Is);
 /// </param>
 public sealed record ImageBody(bool IsNameInPath = false);
 
+/// <summary>No body at all.</summary>
+public sealed record NoBody;
+
 /// <summary>What the body of a write is.</summary>
-public union PhoneWriteBody(JsonBody, ImageBody);
+public union PhoneWriteBody(JsonBody, ImageBody, NoBody);
 
 /// <summary>One write the phone app can send.</summary>
 /// <param name="Request">The client method that sends it, its method and its path. Where that begins with a name, it is the connected project's.</param>
 /// <param name="Query">The whole query, without its question mark: nothing in it is variable but an image's name.</param>
-/// <param name="MediaType">What its body says it is.</param>
+/// <param name="MediaType">What its body says it is; null with none.</param>
 /// <param name="Body">What its body may be.</param>
-public sealed record PhoneWrite(PhoneRequest Request, string Query, string MediaType, PhoneWriteBody Body);
+public sealed record PhoneWrite(PhoneRequest Request, string Query, string? MediaType, PhoneWriteBody Body);
 
 /// <summary>
 /// Every write the phone app can send, apart from the reads (<see cref="PhoneRequests"/>). A line here lets nothing out by
@@ -41,6 +45,18 @@ public static partial class PhoneWrites
 {
     /// <summary>Where the name of an image stands in the query of its upload.</summary>
     public const string ImageName = "{image}";
+
+    /// <summary>What a like is for.</summary>
+    internal const string LikeFor = "a like of a comment on a pull request";
+
+    /// <summary>What taking it back is for.</summary>
+    internal const string UnlikeFor = "the end of the person's own like";
+
+    /// <summary>What a reaction is for.</summary>
+    internal const string ReactFor = "a reaction to a comment on a work item";
+
+    /// <summary>What taking it back is for.</summary>
+    internal const string UnreactFor = "the end of the person's own reaction";
 
     /// <summary>What a vote is for.</summary>
     internal const string VoteFor = "the person's own vote on a pull request";
@@ -60,6 +76,21 @@ public static partial class PhoneWrites
     /// <summary>What an image of a pull request is for.</summary>
     internal const string PullRequestImageFor = "an image for a comment on a pull request or its description";
 
+    /// <summary>What a run of the profile's deploy or redeploy pipeline is for.</summary>
+    internal const string RunFor = "a run that deploys what the person chose, through the team profile's own pipeline";
+
+    /// <summary>What its dry run is for.</summary>
+    internal const string CheckRunFor = "the check of such a run, which starts nothing";
+
+    /// <summary>What a stage that runs again is for.</summary>
+    internal const string RollBackFor = "a deploy stage of the team profile once more, on the earlier run the person chose";
+
+    /// <summary>What a new tag is for.</summary>
+    internal const string TagFor = "one new tag of a version, on the commit the person was shown, in the team profile's repository";
+
+    /// <summary>What there is only while Start deployments is on in Settings. Each is of the team profile only (<see cref="ProfileRuns"/>).</summary>
+    internal static IReadOnlyList<string> NeedStartDeployments { get; } = [CheckRunFor, RunFor, RollBackFor, TagFor];
+
     /// <summary>What there is only while Change pull requests is on in Settings.</summary>
     internal static IReadOnlyList<string> NeedChangePullRequests { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor, PublishFor, DescriptionFor, PullRequestImageFor];
 
@@ -75,6 +106,18 @@ public static partial class PhoneWrites
             "format=markdown&api-version=7.2-preview.4", "application/json", new JsonBody(IsWorkItemComment)),
         new(new("GitClient.UpdateCommentAsync", "PATCH", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}", "the text of an own comment on a pull request"),
             "api-version=7.1", "application/json", new JsonBody(IsCommentText)),
+
+        // Neither says anything: what is liked is the address, and by whom is the token.
+        new(new("GitClient.LikeCommentAsync", "POST", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}/likes", LikeFor),
+            "api-version=7.1", null, new NoBody()),
+        new(new("GitClient.UnlikeCommentAsync", "DELETE", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}/likes", UnlikeFor),
+            "api-version=7.1", null, new NoBody()),
+
+        // Neither says anything: the reaction is the end of the address, one of the six, and by whom is the token.
+        new(new("WorkItemsClient.AddCommentReactionAsync", "PUT", "{name}/_apis/wit/workItems/{n}/comments/{n}/reactions/{reaction}", ReactFor),
+            "api-version=7.1-preview.1", null, new NoBody()),
+        new(new("WorkItemsClient.RemoveCommentReactionAsync", "DELETE", "{name}/_apis/wit/workItems/{n}/comments/{n}/reactions/{reaction}", UnreactFor),
+            "api-version=7.1-preview.1", null, new NoBody()),
 
         // No project is in its address: the client reads which one the work item is in, and sends nothing to another's.
         new(new("WorkItemsClient.UpdateAsync", "PATCH", "_apis/wit/workitems/{n}", "a work item's state, and nothing else of it"),
@@ -103,6 +146,21 @@ public static partial class PhoneWrites
             "api-version=7.1", "application/json", new JsonBody(IsDescription)),
         new(new("GitClient.UploadAttachmentAsync", "POST", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/attachments/{name}", PullRequestImageFor),
             "api-version=7.1", AdoHttp.BytesMediaType, new ImageBody(IsNameInPath: true)),
+
+        // Only while Start deployments is on in Settings. One address, told apart by the body: the first always says that it only checks.
+        // Which pipeline, and which of these bodies, is the team profile's to say (ProfileRuns).
+        new(new("PipelinesClient.PreviewRunAsync", "POST", "{name}/_apis/pipelines/{n}/runs", CheckRunFor),
+            "api-version=7.1", "application/json", new JsonBody(IsRunChecked)),
+        new(new("PipelinesClient.RunAsync", "POST", "{name}/_apis/pipelines/{n}/runs", RunFor),
+            "api-version=7.1", "application/json", new JsonBody(IsRun)),
+
+        // The same switch. Which stage may is the profile's to say too; which run, the permit's.
+        new(new("BuildClient.RetryStageAsync", "PATCH", "{name}/_apis/build/builds/{n}/stages/{stage}", RollBackFor),
+            "api-version=7.1", "application/json", new JsonBody(IsStageAgain)),
+
+        // The same switch. The address creates, moves and deletes every kind of ref: what it does is the body's to say, so that is all of it.
+        new(new("GitClient.CreateTagAsync", "POST", "{name}/_apis/git/repositories/{name}/refs", TagFor),
+            "api-version=7.1", "application/json", new JsonBody(IsNewTag)),
     ];
 
     /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
@@ -128,6 +186,7 @@ public static partial class PhoneWrites
             {
                 JsonBody json => IsJson(json, body),
                 ImageBody image => IsImage(image.IsNameInPath ? ImageNameAtEnd(path) : ImageNameIn(query), body),
+                NoBody => body.IsEmpty,
             })
             {
                 return write;
@@ -144,7 +203,7 @@ public static partial class PhoneWrites
 
     private static bool IsQuery(PhoneWrite write, string query) => write.Body switch
     {
-        JsonBody or ImageBody { IsNameInPath: true } => string.Equals(write.Query, query, StringComparison.Ordinal),
+        JsonBody or NoBody or ImageBody { IsNameInPath: true } => string.Equals(write.Query, query, StringComparison.Ordinal),
         ImageBody => ImageNameIn(query) is { } name && string.Equals(write.Query.Replace(ImageName, name, StringComparison.Ordinal), query, StringComparison.Ordinal),
     };
 
@@ -266,6 +325,57 @@ public static partial class PhoneWrites
     // The text and nothing beside it, never emptied, and never longer than Azure DevOps takes: a cut text would be somebody's loss.
     private static bool IsDescription(JsonElement body) =>
         Has(body, "description") && IsText(body.GetProperty("description")) && body.GetProperty("description").GetString()!.Length <= EditRules.MaxDescription;
+
+    private static bool IsRunChecked(JsonElement body) =>
+        (Has(body, "previewRun", "resources") || Has(body, "previewRun", "resources", "templateParameters"))
+        && body.GetProperty("previewRun").ValueKind == JsonValueKind.True
+        && RunsAtOneRef(body);
+
+    // Without the word that it only checks, whatever its value: one that says "false" is not what the app sends either.
+    private static bool IsRun(JsonElement body) => (Has(body, "resources") || Has(body, "resources", "templateParameters")) && RunsAtOneRef(body);
+
+    // One ref that is not there, a tag, on a commit. An old id that is one would move a ref, a new one of zeros would delete it, and a second
+    // entry would be another ref.
+    private static bool IsNewTag(JsonElement body) =>
+        body.ValueKind == JsonValueKind.Array
+        && body.GetArrayLength() == 1
+        && Has(body[0], "name", "oldObjectId", "newObjectId")
+        && IsText(body[0].GetProperty("name"))
+        && body[0].GetProperty("name").GetString() is { } name
+        && name.StartsWith(GitRefs.TagsPrefix, StringComparison.Ordinal)
+        && GitTagNames.Problem(name[GitRefs.TagsPrefix.Length..]) is null
+        && body[0].GetProperty("oldObjectId") is { ValueKind: JsonValueKind.String } old
+        && old.ValueEquals(GitClient.NoObject)
+        && body[0].GetProperty("newObjectId") is { ValueKind: JsonValueKind.String } made
+        && GitClient.IsObjectId(made.GetString())
+        && !made.ValueEquals(GitClient.NoObject);
+
+    // Every job of the stage, and not the stages before it. Another state would cancel it.
+    private static bool IsStageAgain(JsonElement body) =>
+        Has(body, "state", "forceRetryAllJobs", "retryDependencies")
+        && body.GetProperty("state") is { ValueKind: JsonValueKind.String } state
+        && state.ValueEquals("retry")
+        && body.GetProperty("forceRetryAllJobs").ValueKind == JsonValueKind.True
+        && body.GetProperty("retryDependencies").ValueKind == JsonValueKind.False;
+
+    // The pipeline's own repository at a ref, and parameters of text. Another property would be a commit, a variable, a stage to skip
+    // or a pipeline's own text in place of the one in the repository.
+    private static bool RunsAtOneRef(JsonElement body) =>
+        Has(body.GetProperty("resources"), "repositories")
+        && body.GetProperty("resources").GetProperty("repositories") is var repositories
+        && Has(repositories, PipelinesClient.SelfRepository)
+        && Has(repositories.GetProperty(PipelinesClient.SelfRepository), "refName")
+        && repositories.GetProperty(PipelinesClient.SelfRepository).GetProperty("refName") is { ValueKind: JsonValueKind.String } at
+        && at.GetString() is { } name
+        && (name.StartsWith(GitRefs.TagsPrefix, StringComparison.Ordinal) || name.StartsWith(GitRefs.HeadsPrefix, StringComparison.Ordinal))
+        && (!body.TryGetProperty("templateParameters", out var parameters) || AreTexts(parameters));
+
+    // Each name once: of two values for one the server alone would know which counts.
+    private static bool AreTexts(JsonElement parameters) =>
+        parameters.ValueKind == JsonValueKind.Object
+        && parameters.EnumerateObject().All(p => p.Value.ValueKind == JsonValueKind.String)
+        && parameters.EnumerateObject().Select(p => p.Name).ToList() is var names
+        && names.Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Count;
 
     private static Guid? IdOf(JsonElement person) =>
         Has(person, "id") && person.GetProperty("id") is { ValueKind: JsonValueKind.String } id && Guid.TryParseExact(id.GetString(), "D", out var read) ? read : null;

@@ -538,7 +538,14 @@ public sealed class UpdateServiceTests : IDisposable
             await Assert.That(second.State.Phase).IsEqualTo(UpdatePhase.Out);
             await Assert.That(Directory.GetFiles(Updates)).Count().IsEqualTo(1);
             _gitHub.Until = Task.Delay(Timeout.InfiniteTimeSpan);
-            _ = second.SetDownloadAsync(true);
+            var asked = _gitHub.Requests.Count;
+            var download = second.SetDownloadAsync(true);
+            await Wait.UntilAsync(() => _gitHub.Requests.Count > asked, "the download's request");
+
+            // The run ends in the middle of it. The file is let go of on another thread: the next run cannot begin while the
+            // process that held it is still there, so wait for that.
+            second.Dispose();
+            await download.WaitAsync(Wait.Limit);
         }
 
         _gitHub.Until = Task.CompletedTask;

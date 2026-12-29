@@ -122,9 +122,16 @@ the other team's set: a connection and answers of its own come before that set's
 taken, before the set's: under its name or id, and batch reads of work items whose first number starts as `"workItems"` says.
 Every page but Settings has the [row that chooses the project](projects.md#the-project-a-page-shows).
 
+`fixtures/slowed-down` is the default set while Azure DevOps holds requests back: one answer (the first check's) carries
+the rate limit's headers (`"headers"` of an entry), so the footer says it ([Slowed down](rate-limits.md#slowed-down)).
+
 `fixtures/runs-on-their-way` (`make_runs_on_their_way.py`) is the default set with four unfinished runs of a build-and-deploy
 pipeline that the app did not start: a CI build and a pull request's, which go nowhere, one just queued with an empty
 timeline, and one that two deploy modes fit ("may go to Prod").
+
+`fixtures/run-again` (`make_run_again.py`) is the default set where v2.7.1's stage for Prod was run again and failed, and the
+attempt before it cannot be read: [what runs there is not known](ways-to-deploy.md#a-stage-that-was-run-again). v2.7.0's for Demo
+was too, and there it can: Demo still runs it.
 
 ### Action names
 
@@ -229,8 +236,8 @@ seldom touch the same line.
   memory), `branch`, `requested-by`, `result=succeeded|failed|cancelled|partially-succeeded|running|waiting`,
   `reason=manual|ci|pull-request|schedule`, `text`), `clear-filters` and `show-filters`.
   `view:pipelines` and `view:runs` switch; in Pipelines: `select-pipeline:<id>`,
-  `filter:text=<text>`, `clear-filters`, `run-pipeline:<id>` (selects it and opens Run new), `pipeline-run-new` and
-  `pipeline-open`. In `view:library`: `select-group:<id>`, `select-variable:<name>`, `filter:text=<text>`,
+  `filter:text=<text>`, `clear-filters`, `run-pipeline:<id>` (selects it and opens Run new), `pipeline-run-new`, `open` and
+  `copy-id`/`copy-link`. In `view:library`: `select-group:<id>`, `select-variable:<name>`, `filter:text=<text>`,
   `copy-value`, `copy-lines`, `edit` ([its names](library.md#fixtures-and-tests)).
 - **The Deployments page**: `select-target[:<app>/<environment>]` (the first target, or that one), `select-approval`,
   `show-new-items`, `select-superseded-approval`, `show-other-approvals`, `hide-other-approvals`, `select-other-approval[:<n>]` (opens
@@ -269,9 +276,10 @@ seldom touch the same line.
 - **Any pull request pane: the Comments tab's order** (see **Order of the threads** under [Pull
   requests](pull-request-threads.md#which-threads-show)): `comments-newest-first` and `comments-oldest-first`, saved in the settings
   like the drop-down.
+- **Reactions**: `reactions:<comment>`, `add-reaction:<comment>:<kind>`, `remove-reaction:…` ([Reactions](reactions.md#reactions-on-a-comment)).
 - **Any pull request pane: likes** (see [Likes](pull-request-threads.md#likes)):
   `like-comment:<thread>:<comment>` and `remove-like:<thread>:<comment>`, on the selected pull request; sent at once
-  (direct actions: no dialog, Undo in the toast; `palette-enter` is refused with them, as it can run any row, and so are
+  ([direct](actions.md#direct-actions); `palette-enter` is refused with them, as it can run any row, and so are
   the actions that start a program). They run only in fixture mode, where the answer is the manifest's
   `pullrequests/like.json`; any other run refuses them with a line on stderr (`AppArguments.RefusedAction`), since an
   `--action` never sends a write without Confirm to a real organisation. The same holds for the other direct actions'

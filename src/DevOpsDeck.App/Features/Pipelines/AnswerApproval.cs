@@ -80,27 +80,29 @@ internal static class AnswerApproval
                 await check(cancellationToken);
             }
 
+            // Read before anything is sent: the answer is checked against it.
+            var me = await connection.GetUserIdAsync(cancellationToken);
             IReadOnlyList<Approval> updated;
             try
             {
                 updated = await connection.Approvals.UpdateAsync(
                     connection.Project, ApprovalsClient.UpdateBody(approval.Id, status, comment), cancellationToken);
             }
-            catch (AdoApiException ex) when (ex.WriteWasAccepted)
-            {
-                // It went through, though the answer could not be read. A sign-in page (203) is no such answer.
-                Accept(null);
-                throw;
-            }
             catch (AdoApiException ex) when (ex.WriteMayHaveArrived)
             {
                 // Not sent again (AdoHttp.PatchOnceAsync): Azure DevOps may have recorded it before it failed.
-                throw new ActionFailedException(
-                    $"It is not known whether your answer was recorded: {RunPipelineRules.WhyNotKnown(ex)}. It may have been. Look at the run before answering again.", ex)
-                { ReadAgain = true };
+                throw NotKnown(UnclearWrite.WhyNotKnown(ex), ex);
             }
 
-            Accept(updated.FirstOrDefault(a => a.Id == approval.Id));
+            // Approved or rejected only when the answer says so of this approval (a success that shows something else, or
+            // nothing, does not).
+            var answer = updated.FirstOrDefault(a => a.Id == approval.Id);
+            if (!ApprovalAnswerRules.Shows(answer, status, me))
+            {
+                throw NotKnown("Azure DevOps answered without showing it", null);
+            }
+
+            Accept(answer);
         }
         finally
         {
@@ -108,6 +110,12 @@ internal static class AnswerApproval
             {
                 answered.Failed(approval.Id);
             }
+        }
+
+        static ActionFailedException NotKnown(string why, Exception? inner)
+        {
+            var message = $"It is not known whether your answer was recorded: {why}. It may have been. Look at the run before answering again.";
+            return inner is null ? new ActionFailedException(message) { ReadAgain = true } : new ActionFailedException(message, inner) { ReadAgain = true };
         }
 
         void Accept(Approval? updated)

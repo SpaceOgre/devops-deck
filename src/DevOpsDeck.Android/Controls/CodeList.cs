@@ -22,12 +22,17 @@ internal sealed class CodeList : Panel
 
     private readonly SideScroll _side = new();
     private readonly Func<FileRow, Control> _between;
+    private readonly ScrollViewer _scroll;
     private readonly RowsPanel _rows;
     private readonly Border _bar;
     private readonly double _characterWidth;
     private double _numberWidth;
     private double _textWidth;
     private IReadOnlyDictionary<LineKey, FoundInLine> _found = new Dictionary<LineKey, FoundInLine>();
+    private IReadOnlyList<FileRow> _shown = [];
+
+    // Where "Next change" went last, to go on from there while nobody has moved the screen.
+    private (IReadOnlyList<FileRow> Rows, double Offset, int Block)? _jump;
 
     /// <param name="between">Draws every row that is not a line of code.</param>
     internal CodeList(Func<FileRow, Control> between)
@@ -37,9 +42,9 @@ internal sealed class CodeList : Panel
         Background = Brushes.Transparent;
 
         // Only up and down: the sideways direction is SideDrag's (why is written there).
-        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        _rows = new RowsPanel(scroll, Draw, HeightOf);
-        scroll.Content = _rows;
+        _scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        _rows = new RowsPanel(_scroll, Draw, HeightOf);
+        _scroll.Content = _rows;
         _bar = new Border
         {
             Height = 3,
@@ -48,7 +53,7 @@ internal sealed class CodeList : Panel
             VerticalAlignment = VerticalAlignment.Bottom,
             IsHitTestVisible = false,
         }.Token(Border.BackgroundProperty, "Text.Muted");
-        Children.Add(scroll);
+        Children.Add(_scroll);
         Children.Add(_bar);
         SizeChanged += (_, _) => Fit();
         _side.Changed += MoveBar;
@@ -77,6 +82,14 @@ internal sealed class CodeList : Panel
 
     private static FontFamily Mono => Application.Current!.TryGetResource("Font.Mono", null, out var font) && font is FontFamily family ? family : FontFamily.Default;
 
+    /// <summary>A <see cref="ScrollHandle"/> over <paramref name="whole"/>, which this list fills, saying the line at the top.</summary>
+    internal ScrollHandle Handled(Control whole)
+    {
+        var handle = ScrollHandle.Over(whole, _scroll);
+        handle.Word = _ => _rows.LineAtTop;
+        return handle;
+    }
+
     /// <summary>Shows <paramref name="rows"/>, changing only the part of the list that is another.</summary>
     internal void Show(IReadOnlyList<FileRow> rows)
     {
@@ -90,8 +103,48 @@ internal sealed class CodeList : Panel
             _rows.RedrawLines();
         }
 
+        _shown = rows;
         _rows.Show(rows);
         Fit();
+    }
+
+    internal bool HasCode => _shown.Any(r => r is CodeRow);
+
+    internal bool HasChanges => ChangedBlocks.In(_shown).Count > 0;
+
+    /// <summary>
+    /// Goes to the next block of changed lines below the top, with a little above it. True when that began over from the
+    /// first one.
+    /// </summary>
+    internal bool NextChange()
+    {
+        var blocks = ChangedBlocks.In(_shown);
+        if (blocks.Count == 0)
+        {
+            return false;
+        }
+
+        var context = 3 * (LineHeight + (2 * LinePadding));
+        var last = _jump is { } jump && ReferenceEquals(jump.Rows, _shown) && Math.Abs(_rows.Offset - jump.Offset) < LineHeight ? jump.Block : (int?)null;
+        var (block, beganOver) = ChangedBlocks.Next([.. blocks.Select(_rows.TopOf)], _rows.Offset, last);
+
+        // Twice: wrapped lines that are built on the way may be higher than was guessed.
+        _rows.MoveTo(_rows.TopOf(blocks[block]) - context);
+        _jump = (_shown, _rows.MoveTo(_rows.TopOf(blocks[block]) - context), block);
+        return beganOver;
+    }
+
+    /// <summary>Does <paramref name="change"/>, which shows other rows, and leaves the line at the top where it was.</summary>
+    internal void KeepPlace(Action change)
+    {
+        var before = _shown;
+        var top = _rows.TopLine();
+        change();
+        if (top is { } at && _rows.Offset > 0 && ChangedBlocks.Kept(before, at.Row, _shown) is { } kept)
+        {
+            // A line further on than the one at the top comes to the top itself.
+            _rows.MoveTo(_rows.TopOf(kept.Row) - (kept.From == at.Row ? at.Y : 0));
+        }
     }
 
     /// <summary>Scrolls to the first row that <paramref name="wanted"/> accepts.</summary>

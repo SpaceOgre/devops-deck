@@ -133,6 +133,8 @@ public sealed class InventedAzureDevOps : IDisposable
 
     private InventedApprovals Approvals { get; }
 
+    private InventedTags Tags { get; } = new();
+
     private InventedPullRequests PullRequests { get; }
 
     /// <summary>Answers every request from the folder, or as <see cref="Pretends"/> says; nothing reaches a network.</summary>
@@ -157,19 +159,32 @@ public sealed class InventedAzureDevOps : IDisposable
     public static InventedAzureDevOps Open(string folder)
     {
         var manifest = Read(folder);
-        if (manifest?.BasedOn is { } other)
+        var own = Path.GetFullPath(folder);
+        List<FixtureResponse> more = [];
+        foreach (var project in manifest?.MoreProjects ?? [])
+        {
+            var from = Path.GetFullPath(Path.Combine(own, project.From));
+            if (Read(from) is { Connection: { } connection } other)
+            {
+                more.AddRange(FixtureProjects.AnswersOf(from, project, connection, other.Responses));
+            }
+        }
+
+        if (manifest?.BasedOn is { } under)
         {
             // Its own answers first, as on the desktop: of two that match a request as well, the first is taken.
-            var (own, ownFolder) = (manifest, Path.GetFullPath(folder));
-            folder = Path.Combine(folder, other);
-            manifest = Read(folder) is { } under
-                ? under with
+            var first = manifest;
+            folder = Path.Combine(folder, under);
+            manifest = Read(folder) is { } rest
+                ? rest with
                 {
-                    Connection = own.Connection ?? under.Connection,
-                    Responses = [.. (own.Responses ?? []).Select(r => r with { File = Path.Combine(ownFolder, r.File) }), .. under.Responses ?? []],
+                    Connection = first.Connection ?? rest.Connection,
+                    Responses = [.. (first.Responses ?? []).Select(r => r with { File = Path.Combine(own, r.File) }), .. rest.Responses ?? []],
                 }
                 : null;
         }
+
+        manifest = manifest is null ? null : manifest with { Responses = [.. more, .. manifest.Responses ?? []] };
 
         return manifest?.Connection is { } saved
             ? new InventedAzureDevOps(folder, manifest, saved)
@@ -216,8 +231,15 @@ public sealed class InventedAzureDevOps : IDisposable
     public void Dispose() => _handler.Dispose();
 
     /// <summary>The files a folder of fixtures needs, by its manifest's text: what the fixture build unpacks.</summary>
-    public static IReadOnlyList<string> FilesOf(Stream manifest) =>
-        [FixtureManifest.FileName, .. (JsonSerializer.Deserialize(manifest, FixtureJsonContext.Default.FixtureManifest)?.Responses ?? []).Select(r => r.File).Distinct()];
+    /// <param name="manifest">The manifest.</param>
+    /// <returns>The files, and the folders beside it that it takes answers from, relative to it.</returns>
+    public static (IReadOnlyList<string> Files, IReadOnlyList<string> Folders) FilesOf(Stream manifest)
+    {
+        var read = JsonSerializer.Deserialize(manifest, FixtureJsonContext.Default.FixtureManifest);
+        return (
+            [FixtureManifest.FileName, .. (read?.Responses ?? []).Select(r => r.File).Distinct()],
+            [.. new[] { read?.BasedOn }.OfType<string>(), .. (read?.MoreProjects ?? []).Select(p => p.From)]);
+    }
 
     private sealed class PretendingHandler(InventedAzureDevOps invented, HttpMessageHandler answers) : DelegatingHandler(answers)
     {
@@ -248,9 +270,9 @@ public sealed class InventedAzureDevOps : IDisposable
                     return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
                 case Pretend.NoWikiAccess when IsWiki(request.RequestUri):
                     return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
-                case Pretend.OnlyReads when IsWrite(request):
+                case Pretend.OnlyReads when IsWrite(request) || IsRun(request):
                     return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
-                case Pretend.BreaksWhileSending when IsWrite(request):
+                case Pretend.BreaksWhileSending when IsWrite(request) || await IsRealRunAsync(request, cancellationToken):
                     (await AnswerAsync(request, cancellationToken)).Dispose();
                     throw new HttpRequestException(HttpRequestError.ResponseEnded, "The connection broke, pretended.");
                 case Pretend.CommentOvertaken:
@@ -280,6 +302,10 @@ public sealed class InventedAzureDevOps : IDisposable
                 ? await TakeImageAsync(request, cancellationToken)
                 : invented.Images.Find(request) is { } image
                 ? image
+                : InventedComments.IsLike(request)
+                ? invented.Comments.TakeLike(request)
+                : InventedComments.IsReaction(request)
+                ? invented.Comments.TakeReaction(request)
                 : InventedComments.IsNew(request)
                 ? await invented.Comments.TakeAsync(request, cancellationToken)
                 : InventedComments.IsChange(request)
@@ -294,8 +320,10 @@ public sealed class InventedAzureDevOps : IDisposable
                 ? await invented.PullRequests.TakeAsync(request, cancellationToken)
                 : InventedPullRequests.IsChange(request)
                 ? await invented.PullRequests.ChangeAsync(request, cancellationToken)
-                : await invented.PullRequests.WithChangesAsync(request, await invented.Approvals.WithAnswersAsync(request, await invented.WorkItems.WithChangedAsync(
-                    request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken), cancellationToken), cancellationToken);
+                : InventedTags.IsNew(request)
+                ? await invented.Tags.TakeAsync(request, cancellationToken)
+                : await invented.PullRequests.WithChangesAsync(request, await invented.Tags.WithMadeAsync(request, await invented.Approvals.WithAnswersAsync(request, await invented.WorkItems.WithChangedAsync(
+                    request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken), cancellationToken), cancellationToken), cancellationToken);
 
         private async Task<HttpResponseMessage> TakeImageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -308,7 +336,18 @@ public sealed class InventedAzureDevOps : IDisposable
             return answer;
         }
 
-        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request) || InventedPullRequests.IsVote(request) || InventedPullRequests.IsChange(request);
+        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsLike(request) || InventedComments.IsReaction(request) || InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request) || InventedPullRequests.IsVote(request) || InventedPullRequests.IsChange(request) || IsStageAgain(request) || InventedTags.IsNew(request);
+
+        // A stage of a run once more: a roll back.
+        private static bool IsStageAgain(HttpRequestMessage request) =>
+            request.Method == HttpMethod.Patch && request.RequestUri!.AbsolutePath.Contains("/stages/", StringComparison.OrdinalIgnoreCase);
+
+        // A run of a pipeline, or only its check.
+        private static bool IsRun(HttpRequestMessage request) =>
+            request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath is var path && path.Contains("/_apis/pipelines/", StringComparison.OrdinalIgnoreCase) && path.EndsWith("/runs", StringComparison.OrdinalIgnoreCase);
+
+        private static async Task<bool> IsRealRunAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            IsRun(request) && !(await request.Content!.ReadAsStringAsync(cancellationToken)).Contains("\"previewRun\":true", StringComparison.Ordinal);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 

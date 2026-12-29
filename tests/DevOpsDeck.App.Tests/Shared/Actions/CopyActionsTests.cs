@@ -1,5 +1,9 @@
 using Avalonia.Input;
+using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Features.Releases;
+using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Design;
@@ -26,6 +30,24 @@ public class CopyActionsTests
     {
         await Assert.That(RowContextMenu.Entries.Select(e => e.Action)).IsEquivalentTo(
             [CopyActions.IdName, CopyActions.LinkName, "open"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    // Every kind of row a page lists: the key the menu names does what the line does.
+    [Test]
+    public async Task The_row_menu_names_the_key_that_opens_in_the_browser()
+    {
+        var gesture = KeyGesture.Parse(RowContextMenu.Entries.Single(e => e.Action == RowContextMenu.OpenAction).Gesture!);
+        Func<Key, KeyModifiers, string?>[] kinds =
+        [
+            ApprovalKeyboard.ActionFor, DeploymentsKeyboard.ActionFor, PipelineKeyboard.ActionFor,
+            PipelineKeyboard.LibraryKind.ActionFor, PullRequestKeyboard.ActionFor, ReleasesKeyboard.ActionFor, WikiKeyboard.ActionFor, WorkItemKeyboard.ActionFor,
+        ];
+
+        foreach (var actionFor in kinds)
+        {
+            await Assert.That(actionFor(gesture.Key, gesture.KeyModifiers)).IsEqualTo(RowContextMenu.OpenAction);
+        }
+        await Assert.That(PipelineKeyboard.PipelineActionFor(gesture.Key, gesture.KeyModifiers)).IsEqualTo(RowContextMenu.OpenAction);
     }
 
     [Test]

@@ -22,7 +22,6 @@ public sealed partial class GitTagForm : TagForm
     private Guid? _repository;
     private string? _default;
     private IReadOnlyList<RepositoryTag>? _tags;
-    private IReadOnlyList<string>? _alike;
 
     /// <param name="context">What it reads and sends with; its repository is none yet.</param>
     /// <param name="start">Where it starts, or null: the repository is chosen in it.</param>
@@ -98,11 +97,7 @@ public sealed partial class GitTagForm : TagForm
     protected override IReadOnlyList<string> OrderBranches(IEnumerable<string> names) =>
         [.. names.OrderBy(n => n != _default).ThenBy(n => n, StringComparer.OrdinalIgnoreCase)];
 
-    partial void OnNameChanged(string value)
-    {
-        ReadAlike(TypingPause);
-        NameChanged(TypingPause);
-    }
+    partial void OnNameChanged(string value) => NameChanged(TypingPause);
 
     private void OnRepositoryChanged()
     {
@@ -126,7 +121,7 @@ public sealed partial class GitTagForm : TagForm
         var start = _start is { } wanted && wanted.RepositoryId == repository?.Id ? wanted : null;
         _repository = repository?.Id;
         _default = repository?.DefaultBranch is { Length: > 0 } branch ? GitRefs.Branch(branch) : null;
-        (_tags, _alike) = (null, null);
+        _tags = null;
         _tagsLoad.Stop();
         var reads = new TagReads(Reads.Connection, repository?.Name ?? string.Empty, repository?.Id);
         UseRepository(reads, repository?.Name ?? string.Empty, start?.Branch ?? _default ?? string.Empty, start?.Commit);
@@ -135,31 +130,15 @@ public sealed partial class GitTagForm : TagForm
             return;
         }
 
-        _tagsLoad.Start(ct => reads.TagsAsync(null, ct), ApplyTags, "Could not read the tags");
+        _tagsLoad.Start(ct => reads.AllTagsAsync(null, ct), ApplyTags, "Could not read the tags");
         Begin();
     }
 
-    private void ApplyTags(IReadOnlyList<RepositoryTag> tags)
+    private void ApplyTags((IReadOnlyList<RepositoryTag> Tags, bool IsAll) read)
     {
-        _tags = tags;
-        Commit.ShowTags(tags);
-        ReadAlike(TimeSpan.Zero);
+        _tags = read.Tags;
+        Commit.ShowTags(read.Tags);
+        ShowEarlier(read.Tags, read.IsAll);
         Shown();
-    }
-
-    // What the last tags named like this one started: read once for a kind of name, when typing pauses.
-    private void ReadAlike(TimeSpan pause)
-    {
-        if (_tags is null || GitTagNames.Problem(TagName) is not null)
-        {
-            return;
-        }
-
-        IReadOnlyList<string> alike = [.. TagsAlike.Of(TagName, _tags.Select(t => t.Name)).Take(TagReads.EarlierTags)];
-        if (_alike is null || !_alike.SequenceEqual(alike))
-        {
-            _alike = alike;
-            ReadStartedBy(alike, pause);
-        }
     }
 }

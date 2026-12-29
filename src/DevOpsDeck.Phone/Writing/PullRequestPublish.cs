@@ -66,7 +66,7 @@ public sealed class PullRequestPublish : PullRequestWrite<PublishQuestion, Draft
 
     internal override string RefusedWords(DraftChange change, int id) => $"Azure DevOps refused it, so !{id} was not published: the token may not do this, or you may not.";
 
-    private protected override string SendingWords(DraftChange change) => "It is being published";
+    private protected override string SendingWords(DraftChange change, int? id = null) => $"{(id is null ? "It" : $"!{id}")} is being published";
 
     private protected override string NotThereWords(PullRequestSnapshot pr, DraftChange change) =>
         PullRequestRules.Closed(pr) is { Reason: { } closed } ? $"It was read again. {closed}" : "It was read again, and it is a draft. That may yet change.";

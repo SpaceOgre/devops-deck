@@ -18,6 +18,8 @@ so a concurrent edit after the last read can race the PATCH.
 what a team's own pipelines or extensions may do, which Azure DevOps does not promise. The first group, and what is marked
 **Seen** further down, is confirmed against Azure DevOps; nothing else is.
 
+[Rate limits](rate-limits.md#what-is-assumed).
+
 **Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed). [Wiki](wiki.md); whether equal texts have equal page versions is unknown. [Library](library.md#what-is-documented-and-assumed): sharing projects.
 
 **Confirmed**:
@@ -668,8 +670,8 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   just-queued run already carries the values it was queued with is assumed. Builds - Get (`builds/{id}`) answers the same
   shape and 404 for a run that is gone.
 - The timeline of a deploy run: assumed to keep one `Stage` record per identifier, the latest attempt's (`attempt` 2 and
-  up after a rerun), and a stage not reached yet in a running run to be a pending record (queued: an incoming
-  deployment).
+  up after a rerun), and a stage not reached yet in a running run a pending record (queued: an incoming
+  deployment). [Earlier attempts](ways-to-deploy.md#a-stage-that-was-run-again).
 - Runs - Run Pipeline (Deploy, Redeploy, the dry run): `previewRun` ("don't actually create a new run. Instead, return
   the final YAML"), `resources.repositories` (a map of name to `refName`/`version`), `templateParameters` (an `object`;
   the app sends text values) and the scope `vso.build_execute` are documented; the name `self` for the pipeline's own
@@ -769,7 +771,7 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   builds from a result's names (never a URL from the answer): `{project}/_git/{repository}?path=…&version=GB{branch}`,
   `{project}/_wiki/wikis/{wiki}?pagePath=…&wikiVersion=GB{branch}` (the path from the file's: [Wiki](wiki.md#the-text)) and `{project}/_search?text=…&type=workitem|code|wiki`
   for all of them. A repository that is not Git has no file address: its row opens the search page.
-- [The phone's code](android.md#code).
+- [The phone's code](android-code.md).
 - An `infoCode` that explains an empty answer (still indexing, a prefix wildcard, items not accessible) replaces the
   group's "No results".
 

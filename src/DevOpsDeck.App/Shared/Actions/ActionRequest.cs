@@ -4,6 +4,7 @@ using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Images;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.AzureDevOps;
 
@@ -439,7 +440,7 @@ public sealed record ActionRequest(
             {
                 if (!await copy(text))
                 {
-                    throw new ActionFailedException("The clipboard could not be written.");
+                    throw new ActionFailedException(CopiedId.Failed);
                 }
             })
         {

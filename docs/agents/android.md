@@ -11,7 +11,7 @@ first, then [core.md](core.md).
 |---|---|---|
 | `src/DevOpsDeck.Core` | Loaders, models and rules shared with the desktop app | yes |
 | `src/DevOpsDeck.Phone` | The app without its screens: the connection, what each screen reads and when, storage, the back stack, errors in words, and the list of every request. No Avalonia, no Android | yes |
-| `src/DevOpsDeck.Phone.Fixtures` | The invented Azure DevOps behind a fixture build and the tests, from `fixtures/default` | yes |
+| `src/DevOpsDeck.Phone.Fixtures` | The invented Azure DevOps behind a fixture build and the tests, from `fixtures/default` or `two-projects` | yes |
 | `src/DevOpsDeck.Android` | Screens (Avalonia, written in C#), and what only Android has | **no**: the desktop app builds and tests without the Android workload |
 | `tests/DevOpsDeck.Phone.Tests` | Tests of `DevOpsDeck.Phone`, and of the Android project's text | yes, in the fast set |
 
@@ -62,7 +62,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
 
 ## What it may send
 
-Reads that are in a list, GitHub's [update file](updates.md#on-the-phone), and fourteen writes: a comment on a work item, an image for it, a comment on a pull request itself, a change of an own comment on either, a work item's state, one long text of it, the answer to an approval of mine, and, when turned on, a vote on a pull request, its auto-complete, set or cancelled, the end of my draft, its description and an image for it. The three locks that keep it
+Reads that are in a list, GitHub's [update file](updates.md#on-the-phone), and twenty-two writes: a comment on a work item, an image for it, a comment on a pull request itself, a change of an own comment on either, a like of a comment on a pull request and its end, a [reaction](reactions.md#reactions-on-the-phone) to one on a work item and its end, a work item's state, one long text of it, the answer to an approval of mine, and, when turned on, a vote on a pull request, its auto-complete, set or cancelled, the end of my draft, its description and an image for it, and [a deployment with its check, and a roll back](android-deploying.md), and [a version's tag](android-tagging.md). The three locks that keep it
 so, the step that sends, and the kept texts: [Writing on the phone](android-writing.md). Read it before you add a request.
 
 ## What a screen reads
@@ -71,19 +71,19 @@ Measured on the fixtures. None in the background.
 
 | Screen | Requests | When |
 |---|---|---|
-| Connecting: Check it | 11: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name, one run, one test run, the wikis. | The button; also "Change" in Settings |
+| Connecting: Check it | 11: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name, one run, one test run, the wikis. | The button; also in Settings |
 | Connecting: another project | 2: its teams, and the ones you are in | Chosen |
 | Settings | None | |
 | My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36. And [what waits and what failed](#what-my-work-has-of-them): 15, then 2 at each refresh | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | A whole list from My work | None | As My work |
 | Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages not known yet. The fixtures' 24 runs: 18. Mine, Everyone, a pipeline: none. [Hidden](pipelines.md#on-the-phone): +1 daily | As My work |
-| A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, and 1 for the numbers of its tests once something of it has started, well or not. 1 more for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
+| A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, and 1 for the numbers of its tests once something of it has started, well or not. 1 for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
 | An approval of mine | 7 or 8; **with a profile** then Deployments and what is new, up to 60. An answer: 22 before it is sent, and the page after it | As a pull request |
 | A step's log | 1; 3 when it is over 2 MB, and at most 6 when its last lines are much longer than its first. None again when finished | Opened, or pulled down |
 | Deployments ([with a profile](android-team.md)) | The runs lists of the targets' pipelines, the unfinished runs, and the stages not known yet; the approvals when one waits. The fixtures' 9 targets: 32, then 14 at a refresh. **While an approval waits**, 1 at every return, and all of it when that approval is gone | As My work |
-| Releases (with a profile) | The sprints, the repositories, the tags with their dates, and the deployments as above. The fixtures: 38 as the first thing read, 7 after Deployments; 16 at a refresh. Another sprint, older versions: none | As My work |
-| A version | What Releases reads when it is due, then its commits, their work items and those of older patches, and 2 for the team's backlog levels when no screen read them in the last hour. v2.8.0: 19 more, so 57 as the first thing read (from a link); 20 at a refresh. 2 more, once, for a link to a version that none of the tags read before has | As a pull request |
-| Pull requests | The same lists without the work items: nothing after My work | As My work |
+| Releases (with a profile) | The sprints, the repositories, the tags with their dates, and the deployments as above. The fixtures: 38 as the first read, 7 after Deployments; 16 at a refresh. [Tagging on](android-tagging.md#requests): +1. Another sprint, older versions: none | As My work |
+| A version | What Releases reads when it is due, then its commits, their work items and those of older patches, and 2 for the team's backlog levels when no screen read them in the last hour. v2.8.0: 19 more, so 57 as the first thing read (from a link); 20 at a refresh. 2, once, for a link to a version that none of the tags read before has | As a pull request |
+| Pull requests | Mine: nothing after My work. [All active](#pull-requests): 1 per 100, at most 300 | As My work |
 | A pull request | 4 for itself, 2 for its files, 1 or 2 for its work items, 2 for each new type, 1 for the mentioned people and 1 for each mentioned pull request, all at once: the tabs need no more. !4821: 17 | As My work |
 | A file | At most 2 (before and after). None for one of the last 5 files read of an open pull request, at the same version | Opened, when it was not read yet; and what its pull request needs, as above |
 | Sprints | The sprints, who is signed in, the team's areas, 1 query, the team's settings and its backlog levels, 1 or 2 batches of work items, 1 query for all that is under the stories and 1 batch when some of it is in another sprint, 2 for each new type. The fixtures, as the first thing read: 17. Another sprint after that: 5. The backlog: 9 | As My work; another sprint chosen. Everyone, Mine, the filter: none |
@@ -97,8 +97,8 @@ Measured on the fixtures. None in the background.
 | Code from another app's link | 1: the repositories, when not read yet or due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, as it does not say which: 1 more | As Code |
 | [Voting](android-writing.md#a-vote-on-a-pull-request); [auto-complete](android-writing.md#auto-complete); [publishing](android-writing.md#publishing-a-draft) | 2 or 3, 2, then 4; 2, 3, then 4, a cancel 0 or 1, 2, then 4; 0, 2, then 4 | The button |
-| Writing a comment | What its item needs, when due. The preview and [typing](android-writing.md#suggesting-while-typing): 1 at the first `@` of a run, 1 per [picture already there](android-writing.md#images). [Sending](android-writing.md#the-send-step): the write (on a work item 1 read of its project first; both for each [image](android-writing.md#images)), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
-| [Changing a comment](android-writing.md#changing-an-own-comment) | 1; saving: 2, or 4 with images, and as above | Edit; Save |
+| Writing a comment | What its item needs, when due. The preview and [typing](android-writing.md#suggesting-while-typing): 1 at the first `@` of a run, 1 per [picture already there](android-writing.md#images). [Sending](android-writing.md#the-send-step): the write (on a work item 1 read of its project first; both for each [image](android-writing.md#images)), then the comments: 1 for a work item and the names in its texts, 4 for a pull request. A [like](pull-request-threads.md#likes-on-the-phone): 2 | The button |
+| [Changing a comment](android-writing.md#changing-an-own-comment) | 1; saving: 2, or 4 with images, as above | Edit; Save |
 | Changing a state | 1 read of its project and [the change](android-writing.md#the-state-of-a-work-item), then the item: 2 | A state, its question or Undo is tapped |
 | Pictures of people | 1 for each person, once in a run; 3 at a time | When their row is drawn |
 | Pictures in a text | 1 each, only from the organisation's own host; others: a placeholder | When drawn |
@@ -163,6 +163,25 @@ Rows whose last read failed say from when they are, and a list of approvals that
   behind one, and `vso.test` for test runs, results and Get Build Code Coverage. That the coverage's
   short form needs the same is [assumed](platform.md#test-results-and-coverage-client). Not tried with a real token that has only these.
 
+## Pull requests
+
+The list's page has two tabs, Mine (the lists of My work) and All active, and a filter for both.
+
+- **All active** (`PhoneLists.AllActive`) is everyone's active pull requests of the project, newest first, read as the
+  desktop reads it: when its tab is opened or pulled down, never for Mine, My work or a return to another page. It is
+  never stored, and the search does not look in it. A cut list says so (`LoadPullRequests.AllActiveCutWords`), and with a
+  filter that the filter only looks at what was read.
+- **Its rows** have only the list's answer: no checks and no comments, so they never say Approved, whatever the votes are.
+- **The filter** (`PullFilter`, `PullFilterSheet`) is one status, repository, author, reviewer and target branch. The rules
+  are the desktop's `PullRequestFilterRules`; the choices are those of the rows read, and a chosen one that is gone stays
+  as a chip. It asks for nothing. The statuses are those the list's answer knows: draft, conflicts and waits for the
+  author; not approved, which needs the branch's policies.
+- **The tab and the filter are kept in memory, per project** (`PullChoices`), never written: a filter holds names of
+  people and branches. Disconnect clears them.
+- **A row as stored** (after a restart or a change of project) has not the facts to filter by (`PullRequestRow.Facts` is
+  never stored): Pull requests reads such a list again however fresh it is, and while a filter is on the row is left out
+  until then, with a line that says how many.
+
 ## Sprints, work items and search
 
 Every rule is the desktop's, from Core ([Work items and sprints](work-items-sprints.md)): which sprints run and how long, which types are
@@ -200,32 +219,6 @@ names a release phase or an environment.
   code search still finds work items. The rest of the app goes on: a 401 there says nothing about
   the token elsewhere.
 
-## Code
-
-- **`RepositoriesPage`**: "Opened recently" (at most 5, only without a filter), then all by name. A disabled repository is left
-  out. One without a default branch is empty, and says so without a request.
-- **`FolderPage`**: folders before files, and the folder's README under them, through `MarkdownView` with
-  [its rules](markdown.md#markdown). `CodePaths` turns its relative links into the web's addresses, which `PhoneSession.ScreenFor`
-  opens here when they name this project's repository and a branch. A commit, a tag, another project, a repository that is not
-  known, and what leads out of the repository are never guessed. A README over 256 KB is not shown under the folder.
-- **A branch chosen** (`BranchSheet`, `Navigation.Switch`) moves the folders under it on the stack as well, so back stays on it. A path
-  that is not on the branch says so and keeps the button. The shown branch is second in the chooser, after the default one.
-- **`CodeFilePage`** gives the same rows as a pull request's file (`FileRows`), without changes. A file that is binary, larger than 1 MB, empty or
-  not on the branch says so.
-- **The search icon** in a folder's header searches that repository ([Search](#sprints-work-items-and-search)); in an open
-  file it finds in that file.
-- **Find in file and Wrap** (`FindInFile`, `CodeTools`) are the same in both kinds of file. In a pull request's file, finding opens the lines
-  that were left out.
-- **A hit of the code search** opens the file on the hit's branch at its line. The line comes from what the answer says, else from
-  the place it names when the word stands there, else it is the first line with the word. Its
-  branch is named on its row when it is not the default one.
-- Left as it is: a symlink shows its target's path as text, and a repository without a default branch in the answer is taken as empty.
-- **What it rests on.** Documented (REST 7.1): Items - List (`scopePath`, `recursionLevel=oneLevel`) and Items - Get, both with a
-  branch as `versionDescriptor`; `isDisabled`; the code search's `repository.id`, `includeSnippet`, and `matches` with `charOffset`
-  and `length`. Assumed: a file's path as `scopePath` answers that file alone, a submodule is `commit`, what is not there is a
-  404, an empty repository has no `defaultBranch`, a match has `line` and `codeSnippet`, and the offset counts characters
-  (`SearchCode` manages without these three).
-
 ## Connecting
 
 `ConnectFlow` (the steps) and `TokenCheck` (what the token gives) are in `DevOpsDeck.Phone/Connection`; `ConnectView` draws
@@ -240,7 +233,7 @@ them.
   [no pipelines or no test results](#a-token-without-the-scopes-and-a-person-without-access). It cannot see whether a token can
   also write, says so, and names the two [optional permissions](android-writing.md#the-permissions).
 - **Nothing is chosen for the person**: with several projects and none in the link, the project is theirs to choose.
-- **A new token** keeps the settings and the screens that were open. **Another project** uses the stored token. The
+- **A new token** keeps the settings and the screens that were open. [Another project](android-projects.md) comes beside. The
   connection there was stays until the last button, and the token until the new one is stored.
 - Whatever fails in a step is a line on the screen, and its button works again: each step ends in a last catch.
 
@@ -325,7 +318,7 @@ person whose network needs such an authority sees "No network" and has to use an
   shows the app itself until Android pauses it: the cover is over it then, with either of the two.
 - **The words** about all this are in `LockWords`, the same while connecting and in Settings. A change to when it asks
   changes them too.
-- **Remember the lists** (on at first): off removes them, the kept comments and the changes without an answer from the phone at once.
+- **Remember the lists** (on at first): off removes them, the kept comments and the changes without an answer from the phone at once, [deployments](android-deploying.md) aside.
 - **Disconnect** asks once more, then removes the token and its key first, and then the settings, the lists, the kept comments and the changes without an answer. What cannot
   be removed does not keep the rest, and the screen says so. A read still under way writes nothing back: only what a read
   brought is stored, and `ListStore` takes back a write that began before. The token itself works until it is revoked in Azure DevOps, and the question says so.
@@ -356,7 +349,7 @@ so this is a narrow door.
   with one more part or that is none, over 8,000 characters) is not given to the browser either, since it may be made to
   mislead. The app says that it was not opened.
 - **It waits** in memory (`PhoneLinks.Open`): until the app is in front, behind the lock, and while a token is asked for or a project chosen, which it
-  neither ends nor changes; the app says that it waits. When another project is chosen, it does not open. Without a connection
+  neither ends nor changes; the app says that it waits. One to [another project](android-projects.md#switching) switches. Without a connection
   the app says so and keeps nothing.
 - **Back** goes to what was open (`Navigation.Arrive`). A link that started the app has nothing under it: back leaves to the mail,
   and My work is not made, so not read (`Shell.ShowTop`). Once the person opens the app by its icon, back goes to My work.
@@ -367,7 +360,7 @@ so this is a narrow door.
 - **Settings, Links** says what Android says (`LinkState`, from `DomainVerificationManager`): "Open supported links" ("In the app" on Android 16), and which of
   the two addresses are ticked. The app cannot turn them on: these are Microsoft's addresses, so Android wants the person's
   choice. Its button opens Android's page.
-- To try it on the emulator without that page: `adb shell pm set-app-links-user-selection --user 0 --package <id> true
+- On the emulator, without that page: `adb shell pm set-app-links-user-selection --user 0 --package <id> true
   dev.azure.com "*.visualstudio.com"`, then `adb shell am start -a android.intent.action.VIEW -c
   android.intent.category.BROWSABLE -d '<address>'`.
 
@@ -379,9 +372,9 @@ need no button (pull down).
 
 ## What is stored
 
-- **The token**, encrypted ([The token](#the-token)), and `settings.json`: the organisation, project and team, your id and
-  name, and the switches.
-- **The lists** (`ListStore`, one file per list): ids, titles, states, names and dates, so the app starts with something to
+- **The token**, encrypted ([The token](#the-token)), and `settings.json`: the organisation, [projects](android-projects.md) and teams, your id and
+  name, and the switches (whether a changed file shows whole is one, and whether the line about [Change pull requests](android-writing.md#a-vote-on-a-pull-request) was hidden).
+- **The lists** (`ListStore`, one file per list and project): ids, titles, states, names and dates, so the app starts with something to
   see. Of the sprints only the current ones, without their items' descriptions and people's sign-in names
   (`SprintItems.ToStore`). A pull request's row also has what stops it, and a work item's whether it is started; a list
   stored before had neither, reads all the same, and My work says nothing of it until it is read again. In `NoBackupFilesDir`.
@@ -391,25 +384,16 @@ need no button (pull down).
 - **Of the wiki** whether there is one, and [which was chosen](android-wiki.md#what-is-stored).
 - **An enum read back** that this build does not know counts as not stored. A new stored enum needs a converter
   (`StoredEnums`, `StoredEnumTests`).
-- **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's, folder's or wiki page's path
+- **Where you were** (`PhoneApp.SaveScreens`, in Android's saved state): the stack of screens as kinds, ids, a file's, folder's or wiki page's path
   and its branch, never search text or a diagram.
   It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.
 - **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not
   known yet (`CodeLinkScreen`, `WikiLinkScreen`), is in memory only.
 - **The comments you began and did not send**, with their images, encrypted ([Kept texts](android-writing.md#kept-texts)). Never where the lists are off.
-- **A change of a state, an answer to an approval, a vote, auto-complete or a published draft without an answer** (its number or id, and what was sent), encrypted, until it is known. Never where the lists are off.
+- **A change of a state, an answer to an approval, a vote, auto-complete or a published draft without an answer** (its number or id, and what was sent), encrypted, until it is known. Where the lists are off only a deployment: its pipeline and time, and for a roll back three numbers.
 - **Nothing else**: descriptions, read comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,
   work item, folder, file or run closes; search text goes with the search.
 - Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.
-
-## Comments and long lines in a file
-
-- `FileRows` places comments by the desktop's rules (`DiffThreads` in Core; [what they are and
-  why](diff-viewer.md#comments-in-the-diff)): those on the file, on its old name or on a line this version does not have
-  are above the first line, and one whose line may have moved says so. The phone reads comments without asking Azure DevOps
-  to track them to the latest version, so it says that more often than the desktop does.
-- `FilePage` shows a file with the comments read with that version of it, never newer comments on an older file.
-- One line shows at most 3,000 characters, and a row under it says how many more there are: a minified file is one line.
 
 ## Screens
 
@@ -420,8 +404,9 @@ need no button (pull down).
   that place too. Android is told a theme chosen in Settings (`SetApplicationNightMode`), so its picture has it as well.
 - `ScreenView.Part` draws a part again only when what it is drawn from is another object or value. Without it every answer
   would load pictures again and fold an opened description.
-- `RowsPanel` draws a file: Avalonia's own list guesses the height of rows that are not built, and with comments between
-  lines the screen jumped while scrolling. A line has a fixed height here, and comments and gaps are always built.
+- `RowsPanel` draws files and long lists, only near the screen, so `ScrollHandle` stands for all of it: Avalonia's own
+  list guesses heights and jumps. A file's comments and gaps are always built. A turn keeps the top row; a list left
+  out of the page is shown empty, or it goes on drawing; a key that comes twice is two rows.
 - **A part of a text is selected** by holding a word: titles (`Ui.Title`), descriptions, comments and wiki pages, each made with
   `TextSelection.In` ([Selecting on the phone](markdown.md#selecting-on-the-phone)).
 - A finger that moves scrolls, it does not select (`TextSelectionStarter`). Sideways in files, tables and code
@@ -435,9 +420,12 @@ need no button (pull down).
   sprint name is cut in its middle. When the line is too long its time goes first, whole, and only then is the rest cut. What
   went wrong, and that an answer takes long, stands under the header (`ScreenView.Says`), never in the line.
 - A page opened from a place has back, share and the browser in a bar that stays when it scrolls (`ItemHeader`). A work item's
-  has its type's icon, name and number there (`ItemRows.TypeAndNumber`): the icon and colour of the lists, and the lists' icon
+  has its type's icon and name there (`ItemRows.TypeWithIcon`): the icon and colour of the lists, and the lists' icon
   for an unknown type until it is known, in the same place. A long type name is cut, not the
   number, and both stop growing at 1.3 (`TextSize.Type`): `User Story` is whole on a phone 360 dp wide.
+- On a pull request, a work item and a run the id in that bar is a button that copies the number alone (`CopiedId`, as
+  the desktop's Copy id; a run's build id). It is measured first (`ItemHeader.WithId`), and no toast of ours follows:
+  Android says it was copied.
 - A link to a pull request, a work item or code on a branch of this project opens here, and anything else in the browser.
 - A line at the bottom (`Shell.Notice`) stays 3 seconds, a long one 6.
 - While a finger is down, nothing scrolls itself into view (`ScreenView.Scrolled`): a long text takes the focus when it is touched,
@@ -449,7 +437,7 @@ need no button (pull down).
   desktop leaves empty. What is not known stays as it was written.
 - On a page a linked item is a row (`ItemRows`), and a work item's row names its type there (`Epic 4080`), which the lists leave
   to its icon. A work item's parent is the first of its Overview.
-- `SprintsView` draws 60 rows and more as they are scrolled to.
+- `SprintsView` draws its rows as they come near (`RowsPanel`).
 
 ## Not tried
 

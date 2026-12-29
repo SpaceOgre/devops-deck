@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace DevOpsDeck.AzureDevOps;
 
 /// <summary>Settings for <see cref="AdoHttp"/>. The defaults suit the app; tests replace <see cref="Delay"/>.</summary>
@@ -19,6 +21,12 @@ public sealed class AdoHttpOptions
     /// <summary>The wait before the first retry when a throttled response has no <c>Retry-After</c>; doubles on each retry. Default 2 seconds.</summary>
     public TimeSpan DefaultRetryDelay { get; init; } = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// The longest wait for the next bytes of an answer once its headers are there; a body that sends nothing for so long
+    /// fails as a time-out. Not a limit on the whole answer. Default 60 seconds, as the client's own for the headers.
+    /// </summary>
+    public TimeSpan AnswerPatience { get; init; } = TimeSpan.FromSeconds(60);
+
     /// <summary>Waits before a retry. Tests pass one that records the delay and returns at once.</summary>
     public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
 
@@ -29,6 +37,16 @@ public sealed class AdoHttpOptions
     /// </summary>
     public Action<AdoApiException>? OnFailure { get; init; }
 
+    /// <summary>
+    /// Called with every answer that carries a rate-limit header (<c>X-RateLimit-Delay</c> alone too) or is a 429, with the
+    /// answer's status; also for one that is then retried. Called on whatever thread reads the answer. Whatever this throws
+    /// is ignored. Null: nothing is called.
+    /// </summary>
+    public Action<AdoRateLimitStatus, HttpStatusCode>? OnRateLimit { get; init; }
+
+    /// <summary>Counts every request sent to Azure DevOps, each retry too. Null: none are counted.</summary>
+    public AdoRequestCount? Sent { get; init; }
+
     /// <summary>These settings with no retry of a throttled request.</summary>
     internal AdoHttpOptions WithoutRetries() => new()
     {
@@ -36,11 +54,17 @@ public sealed class AdoHttpOptions
         MaxRateLimitRetries = 0,
         MaxRetryDelay = MaxRetryDelay,
         DefaultRetryDelay = DefaultRetryDelay,
+        AnswerPatience = AnswerPatience,
         Delay = Delay,
         OnFailure = OnFailure,
+        OnRateLimit = OnRateLimit,
+        Sent = Sent,
         TimeProvider = TimeProvider,
     };
 
-    /// <summary>The clock used to timestamp <see cref="AdoRateLimitStatus"/> and to read an HTTP-date <c>Retry-After</c>.</summary>
+    /// <summary>
+    /// The clock used to timestamp <see cref="AdoRateLimitStatus"/>, to read an HTTP-date <c>Retry-After</c> and to measure
+    /// <see cref="AnswerPatience"/>.
+    /// </summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 }

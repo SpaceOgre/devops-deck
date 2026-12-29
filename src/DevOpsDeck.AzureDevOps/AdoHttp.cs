@@ -34,12 +34,12 @@ public sealed class AdoHttp
     public const string BytesMediaType = "application/octet-stream";
     private const long MaxErrorBodyBytes = 64 * 1024;
 
-    private static readonly ProductInfoHeaderValue _userAgent = new(
+    internal static readonly ProductInfoHeaderValue UserAgent = new(
         "DevOpsDeck",
         typeof(AdoHttp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0");
 
     // Set on a request whose redirect is not to be followed (RedirectChoiceHandler).
-    private static readonly HttpRequestOptionsKey<bool> _noRedirects = new("DevOpsDeck.NoRedirects");
+    internal static readonly HttpRequestOptionsKey<bool> NoRedirects = new("DevOpsDeck.NoRedirects");
 
     private readonly HttpClient _http;
     private readonly IAdoCredential _credential;
@@ -74,12 +74,17 @@ public sealed class AdoHttp
     /// </summary>
     public AdoHttp WithoutRetries() => new(_http, Organization, _credential, _options.WithoutRetries());
 
+    /// <summary>How its requests are signed in.</summary>
+    public AdoSignIn SignIn => _credential.SignIn;
+
     /// <summary>The clock its waits go by.</summary>
     public TimeProvider Time => _options.TimeProvider;
 
     /// <summary>
     /// The rate-limit headers of the latest response that had any, or <see langword="null"/> if none has yet.
-    /// The sync engine reads it to slow down before Azure DevOps starts rejecting requests.
+    /// The sync engine reads it to slow down before Azure DevOps starts rejecting requests. A response with only
+    /// <c>X-RateLimit-Delay</c> says nothing about what is left or how long to wait, so it does not replace this
+    /// (<see cref="AdoHttpOptions.OnRateLimit"/> is told of it).
     /// </summary>
     public AdoRateLimitStatus? LastRateLimit => Volatile.Read(ref _lastRateLimit);
 
@@ -226,6 +231,14 @@ public sealed class AdoHttp
         string? apiVersion = null,
         CancellationToken cancellationToken = default) =>
         SendAsync<object>(HttpMethod.Post, path, query, apiVersion, null, null, cancellationToken);
+
+    /// <summary>PUTs with no body and ignores the response body (Comments Reactions - Create). Only the status decides.</summary>
+    public Task PutWithoutBodyAsync(
+        string path,
+        AdoQuery? query = null,
+        string? apiVersion = null,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<object>(HttpMethod.Put, path, query, apiVersion, null, null, cancellationToken);
 
     /// <summary>PATCHes with <paramref name="body"/> as JSON and reads the result as <typeparamref name="TResult"/>.</summary>
     public Task<TResult> PatchAsync<TBody, TResult>(
@@ -702,6 +715,12 @@ public sealed class AdoHttp
     /// </summary>
     public async Task<byte[]> GetFileAsync(Uri uri, long maxBytes, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(uri);
+        if (!Organization.Owns(uri))
+        {
+            throw new ArgumentException("Only files of the connected organisation are read with its credential.", nameof(uri));
+        }
+
         try
         {
             return await GetFileCoreAsync(uri, maxBytes, cancellationToken).ConfigureAwait(false)
@@ -750,26 +769,47 @@ public sealed class AdoHttp
     // Null when the body is larger than maxBytes.
     private async Task<byte[]?> GetFileCoreAsync(Uri uri, long maxBytes, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(uri);
+        var requestPath = $"GET {uri.AbsolutePath.TrimStart('/')}";
+        var authorization = await AuthorizeAsync(requestPath, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await GetFileOnceAsync(uri, maxBytes, requestPath, authorization, cancellationToken).ConfigureAwait(false);
+        }
+        catch (AdoApiException ex) when (IsNotSignedIn(ex))
+        {
+            if (!_credential.Refused(authorization))
+            {
+                throw;
+            }
+        }
+
+        authorization = await AuthorizeAsync(requestPath, cancellationToken).ConfigureAwait(false);
+        return await GetFileOnceAsync(uri, maxBytes, requestPath, authorization, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<byte[]?> GetFileOnceAsync(
+        Uri uri, long maxBytes, string requestPath, AuthenticationHeaderValue authorization, CancellationToken cancellationToken)
+    {
+        // Checked again right before the credential goes on it.
         if (!Organization.Owns(uri))
         {
             throw new ArgumentException("Only files of the connected organisation are read with its credential.", nameof(uri));
         }
 
-        var requestPath = $"GET {uri.AbsolutePath.TrimStart('/')}";
         using var request = new HttpRequestMessage(HttpMethod.Get, uri)
         {
             Version = _http.DefaultRequestVersion,
             VersionPolicy = _http.DefaultVersionPolicy,
         };
-        request.Headers.Authorization = await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
+        request.Headers.Authorization = authorization;
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("image/*"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*", 0.1));
-        request.Headers.UserAgent.Add(_userAgent);
+        request.Headers.UserAgent.Add(UserAgent);
 
         HttpResponseMessage response;
         try
         {
+            _options.Sent?.Add();
             response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
@@ -897,7 +937,7 @@ public sealed class AdoHttp
         private readonly HttpMessageInvoker _direct = Invoker(followRedirects: false);
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            (request.Options.TryGetValue(_noRedirects, out var none) && none ? _direct : _following).SendAsync(request, cancellationToken);
+            (request.Options.TryGetValue(NoRedirects, out var none) && none ? _direct : _following).SendAsync(request, cancellationToken);
 
         protected override void Dispose(bool disposing)
         {
@@ -980,7 +1020,7 @@ public sealed class AdoHttp
             Content = search is null ? null : JsonBody(search, AdoJsonContext.Default.SearchRequest, JsonMediaType)(),
         };
         // Not followed: a 307 or 308 would send a search's body again to wherever it names.
-        request.Options.Set(_noRedirects, true);
+        request.Options.Set(NoRedirects, true);
 
         // Checked again on the request itself, right before the credential goes on it.
         if (request.Method != method || request.RequestUri is not { } target || !IsAllowed(read, target, project))
@@ -988,13 +1028,15 @@ public sealed class AdoHttp
             throw new ArgumentException(refusal, nameof(uri));
         }
 
-        request.Headers.Authorization = await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
+        // What these hosts refuse says nothing about the sign-in: whether they take each kind is not known.
+        request.Headers.Authorization = await AuthorizeAsync(requestPath, cancellationToken).ConfigureAwait(false);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonMediaType));
-        request.Headers.UserAgent.Add(_userAgent);
+        request.Headers.UserAgent.Add(UserAgent);
 
         HttpResponseMessage response;
         try
         {
+            _options.Sent?.Add();
             response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
@@ -1072,12 +1114,12 @@ public sealed class AdoHttp
             requestPath);
     }
 
-    // As ReadBoundedAsync, with a connection lost mid-answer told as every other network failure.
-    private static async Task<byte[]?> ReadBodyAsync(HttpContent content, long maxBytes, string host, string requestPath, CancellationToken cancellationToken)
+    // As ReadPatientlyAsync, with a connection lost mid-answer told as every other network failure.
+    private async Task<byte[]?> ReadBodyAsync(HttpContent content, long maxBytes, string host, string requestPath, CancellationToken cancellationToken)
     {
         try
         {
-            return await ReadBoundedAsync(content, maxBytes, cancellationToken).ConfigureAwait(false);
+            return await ReadPatientlyAsync(content, maxBytes, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsDropped(ex, cancellationToken))
         {
@@ -1090,6 +1132,21 @@ public sealed class AdoHttp
     {
         ArgumentNullException.ThrowIfNull(content);
         using var body = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        return await ReadBoundedAsync(body, maxBytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The body of an answer of Azure DevOps: each wait for more of it has a limit (AdoHttpOptions.AnswerPatience).
+    private async Task<Stream> PatientBodyAsync(HttpContent content, CancellationToken cancellationToken) =>
+        new PatientStream(await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false), _options.AnswerPatience, _options.TimeProvider);
+
+    private async Task<byte[]?> ReadPatientlyAsync(HttpContent content, long maxBytes, CancellationToken cancellationToken)
+    {
+        using var body = await PatientBodyAsync(content, cancellationToken).ConfigureAwait(false);
+        return await ReadBoundedAsync(body, maxBytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<byte[]?> ReadBoundedAsync(Stream body, long maxBytes, CancellationToken cancellationToken)
+    {
         using var buffer = new MemoryStream();
         var chunk = new byte[81920];
         int read;
@@ -1210,18 +1267,22 @@ public sealed class AdoHttp
         var uri = BuildUri(path, query, apiVersion);
         var requestPath = shownRequest ?? $"{method.Method} {path.TrimStart('/')}";
 
+        var isSentAgain = false;
+
         for (var attempt = 0; ; attempt++)
         {
+            // Waited for before anything is sent: a write goes with a sign-in that is good, or not at all.
+            var authorization = await AuthorizeAsync(requestPath, cancellationToken).ConfigureAwait(false);
             using var request = new HttpRequestMessage(method, uri)
             {
                 Version = _http.DefaultRequestVersion,
                 VersionPolicy = _http.DefaultVersionPolicy,
                 Content = body?.Invoke(),
             };
-            request.Options.Set(_noRedirects, !followRedirects);
-            request.Headers.Authorization = await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
+            request.Options.Set(NoRedirects, !followRedirects);
+            request.Headers.Authorization = authorization;
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
-            request.Headers.UserAgent.Add(_userAgent);
+            request.Headers.UserAgent.Add(UserAgent);
             if (ifMatch is not null)
             {
                 // As the service wrote it, quoted or not. A write that must not replace anything newer never goes without it.
@@ -1234,6 +1295,7 @@ public sealed class AdoHttp
             HttpResponseMessage response;
             try
             {
+                _options.Sent?.Add();
                 response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
@@ -1273,19 +1335,30 @@ public sealed class AdoHttp
                     continue;
                 }
 
-                if (!followRedirects && (int)response.StatusCode is >= 300 and < 400)
-                {
-                    throw Redirected(response, requestPath);
-                }
-
                 try
                 {
+                    if (!followRedirects && (int)response.StatusCode is >= 300 and < 400)
+                    {
+                        throw Redirected(response, requestPath);
+                    }
+
                     var answer = await read(response, requestPath, cancellationToken).ConfigureAwait(false);
                     return answer with
                     {
                         Version = response.Headers.TryGetValues("ETag", out var versions) ? versions.FirstOrDefault() : null,
                         IsCreated = response.StatusCode == HttpStatusCode.Created,
                     };
+                }
+                catch (AdoApiException ex) when (IsNotSignedIn(ex))
+                {
+                    // Only a read goes again, once: a write is never sent a second time because of the sign-in.
+                    if (!_credential.Refused(authorization) || isSentAgain || method != HttpMethod.Get)
+                    {
+                        throw;
+                    }
+
+                    isSentAgain = true;
+                    attempt--;
                 }
                 catch (Exception ex) when (IsDropped(ex, cancellationToken))
                 {
@@ -1295,6 +1368,23 @@ public sealed class AdoHttp
         }
     }
 
+    // A sign-in that is not to be had is told as any failure: what was asked for was not sent.
+    private async ValueTask<AuthenticationHeaderValue> AuthorizeAsync(string requestPath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (AdoSignInException ex)
+        {
+            throw new AdoApiException(ex.Kind, ex.Message, requestPath: requestPath, innerException: ex) { NothingWasSent = true, SignIn = SignIn };
+        }
+    }
+
+    // The organisation answered that it does not know who asks.
+    private static bool IsNotSignedIn(AdoApiException error) =>
+        error.Kind is AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired && !error.NothingWasSent;
+
     // The connection lost, or the wait over, while the answer was read: what was asked may well have been done.
     private static bool IsDropped(Exception error, CancellationToken cancellationToken) =>
         error is HttpRequestException or IOException
@@ -1303,7 +1393,9 @@ public sealed class AdoHttp
     private static AdoApiException Dropped(Exception error, string host, string requestPath, string advice = "") =>
         new(
             AdoErrorKind.Network,
-            $"The connection to Azure DevOps was lost while its answer was read ({host}).{advice}",
+            error is StalledAnswerException
+                ? $"Azure DevOps did not answer in time ({host}).{advice}"
+                : $"The connection to Azure DevOps was lost while its answer was read ({host}).{advice}",
             requestPath: requestPath,
             innerException: error);
 
@@ -1326,12 +1418,12 @@ public sealed class AdoHttp
             // A bounded read: an error body up to 64 KB, an answer up to the cap; over it, nothing is parsed.
             if (!response.IsSuccessStatusCode)
             {
-                throw Failure(response, await ReadBoundedAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [], requestPath);
+                throw Failure(response, await ReadPatientlyAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [], requestPath);
             }
 
             bytes = (response.Content.Headers.ContentLength > max
                     ? null
-                    : await ReadBoundedAsync(response.Content, max, cancellationToken).ConfigureAwait(false))
+                    : await ReadPatientlyAsync(response.Content, max, cancellationToken).ConfigureAwait(false))
                 ?? throw new AdoApiException(
                     AdoErrorKind.Unexpected,
                     $"Azure DevOps sent an answer larger than {max / (1024 * 1024)} MB, so it was not read.",
@@ -1340,7 +1432,7 @@ public sealed class AdoHttp
         }
         else
         {
-            bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            bytes = await ReadPatientlyAsync(response.Content, long.MaxValue, cancellationToken).ConfigureAwait(false) ?? [];
         }
 
         if (!response.IsSuccessStatusCode)
@@ -1407,7 +1499,7 @@ public sealed class AdoHttp
 
         if (!response.IsSuccessStatusCode)
         {
-            var errorBytes = await ReadBoundedAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [];
+            var errorBytes = await ReadPatientlyAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [];
             throw Failure(response, errorBytes, requestPath);
         }
 
@@ -1416,7 +1508,7 @@ public sealed class AdoHttp
             throw SignInRequired(status, requestPath);
         }
 
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var stream = await PatientBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
         var tail = await TextTailReader.ReadAsync(stream, limits, cancellationToken).ConfigureAwait(false);
         if (tail.LooksLikeHtml)
         {
@@ -1441,7 +1533,7 @@ public sealed class AdoHttp
 
         if (!response.IsSuccessStatusCode)
         {
-            var errorBytes = await ReadBoundedAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [];
+            var errorBytes = await ReadPatientlyAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false) ?? [];
             throw Failure(response, errorBytes, requestPath);
         }
 
@@ -1453,7 +1545,7 @@ public sealed class AdoHttp
         // Over the cap: not read at all when declared, else read up to the cap only.
         var bytes = response.Content.Headers.ContentLength > maxBytes
             ? null
-            : await ReadBoundedAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
+            : await ReadPatientlyAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
         return new(bytes, null);
     }
 
@@ -1468,9 +1560,11 @@ public sealed class AdoHttp
         var (kind, text) = (int)status switch
         {
             401 => (AdoErrorKind.Unauthorized,
-                AdoApiException.TokenNotAccepted),
+                IsCli ? AdoApiException.CliSignInNotAccepted : AdoApiException.TokenNotAccepted),
             403 => (AdoErrorKind.Forbidden,
-                "Azure DevOps refused access (HTTP 403). The token may be missing a scope, or your account lacks a permission."),
+                IsCli
+                    ? "Azure DevOps refused access (HTTP 403). Your account lacks a permission."
+                    : "Azure DevOps refused access (HTTP 403). The token may be missing a scope, or your account lacks a permission."),
             404 => (AdoErrorKind.NotFound,
                 "Azure DevOps could not find it (HTTP 404). It may not exist, or your account cannot see it."),
             429 => (AdoErrorKind.RateLimited,
@@ -1486,8 +1580,10 @@ public sealed class AdoHttp
             text += " Azure DevOps says: " + serverMessage;
         }
 
-        return new AdoApiException(kind, text, status, requestPath, serverMessage, error?.TypeKey);
+        return new AdoApiException(kind, text, status, requestPath, serverMessage, error?.TypeKey) { SignIn = SignIn };
     }
+
+    private bool IsCli => SignIn == AdoSignIn.AzureCli;
 
     private static AdoErrorResponse? ReadError(HttpResponseMessage response, byte[] bytes)
     {
@@ -1507,7 +1603,7 @@ public sealed class AdoHttp
     }
 
     // A request that follows no redirect: one to the sign-in page says what following it would have shown.
-    private static AdoApiException Redirected(HttpResponseMessage response, string requestPath)
+    private AdoApiException Redirected(HttpResponseMessage response, string requestPath)
     {
         var to = response.Headers.Location is { } location ? location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString.Split('?', '#')[0] : string.Empty;
         return to.Split('/').Contains("_signin", StringComparer.OrdinalIgnoreCase)
@@ -1520,12 +1616,15 @@ public sealed class AdoHttp
             { IsRedirectNotFollowed = true };
     }
 
-    private static AdoApiException SignInRequired(HttpStatusCode status, string requestPath) =>
+    private AdoApiException SignInRequired(HttpStatusCode status, string requestPath) =>
         new(
             AdoErrorKind.SignInRequired,
-            "Azure DevOps asked to sign in again: the personal access token is missing or has expired.",
+            IsCli
+                ? "Azure DevOps asked to sign in again: it did not accept your Azure CLI sign-in."
+                : "Azure DevOps asked to sign in again: the personal access token is missing or has expired.",
             status,
-            requestPath);
+            requestPath)
+        { SignIn = SignIn };
 
     // Azure DevOps answers an expired or missing token with its HTML sign-in page (often as HTTP 203,
     // sometimes as 200 after a redirect) where JSON was expected.
@@ -1568,13 +1667,30 @@ public sealed class AdoHttp
         var limit = Number(Header(response, "X-RateLimit-Limit"));
         var remaining = Number(Header(response, "X-RateLimit-Remaining"));
         var resetSeconds = Number(Header(response, "X-RateLimit-Reset"));
-        if (retryAfter is null && resource is null && limit is null && remaining is null && resetSeconds is null)
+        // Azure DevOps holds a request back for up to 30 seconds; anything far above that is not read.
+        TimeSpan? delay = Number(Header(response, "X-RateLimit-Delay")) is >= 0 and <= 3600 and var held ? TimeSpan.FromSeconds(held) : null;
+        var saysUsage = retryAfter is not null || resource is not null || limit is not null || remaining is not null || resetSeconds is not null;
+        if (!saysUsage && delay is null && response.StatusCode != HttpStatusCode.TooManyRequests)
         {
             return null;
         }
 
         DateTimeOffset? reset = resetSeconds is { } seconds ? DateTimeOffset.FromUnixTimeSeconds((long)seconds) : null;
-        Volatile.Write(ref _lastRateLimit, new AdoRateLimitStatus(resource, limit, remaining, reset, retryAfter, now));
+        var status = new AdoRateLimitStatus(resource, limit, remaining, reset, retryAfter, now, delay);
+        if (saysUsage)
+        {
+            Volatile.Write(ref _lastRateLimit, status);
+        }
+
+        try
+        {
+            _options.OnRateLimit?.Invoke(status, response.StatusCode);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // A failing observer never changes what the caller sees.
+        }
+
         return retryAfter;
 
         static string? Header(HttpResponseMessage response, string name) =>

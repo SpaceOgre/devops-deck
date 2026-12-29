@@ -30,9 +30,11 @@ public sealed record DeploymentList(
     /// 2: a failed stage also carries what stopped it (<see cref="DeployStageSnapshot.StoppedBy"/>: a rejected or
     /// timed-out approval, another check) and whether an approval of it could not be read
     /// (<see cref="DeployStageSnapshot.CheckUnread"/>).
+    /// 3: a stage that was run again also carries how its earlier attempts ended, as far as that is known
+    /// (<see cref="DeployStageSnapshot.Earlier"/>), and where they are (<see cref="DeployStageSnapshot.Before"/>).
     /// Bump it whenever what a cached run or stage holds or means changes, and say here what the new number means.
     /// </summary>
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     /// <summary>
     /// The run each target runs now, by the target's key: read by id while no list finds it, until a newer success takes its
@@ -51,6 +53,12 @@ public sealed record DeploymentList(
     /// it was read (the targets are read only while a page needs them), and no list holds a success since.
     /// </summary>
     public IReadOnlyList<string>? Missed { get; init; }
+
+    /// <summary>
+    /// For a target read from several runs lists (an untagged one with several pipelines) of which one came back full: the
+    /// time from which every one of them holds the target's runs, by the target's key.
+    /// </summary>
+    public IReadOnlyDictionary<string, DateTimeOffset>? ReachedSince { get; init; }
 
     /// <summary>
     /// A part of this read failed and was left out (the unfinished runs, the pending approvals, runs by id, a redeploy's source):
@@ -113,6 +121,12 @@ public sealed record DeployRunSnapshot(
     public bool IsCompleted => Status == RunState.Completed;
 
     /// <summary>
+    /// While its timeline could not be read (<see cref="Stages"/> null), its stages as they were last read; null when they never
+    /// were. They may have changed since: the run did, or it had not finished.
+    /// </summary>
+    public IReadOnlyList<DeployStageSnapshot>? StagesBefore { get; init; }
+
+    /// <summary>
     /// The environments this app sent it to, when it queued it or reran a stage of it (<see cref="StartedRuns"/>), else
     /// null; never cached.
     /// </summary>
@@ -165,7 +179,31 @@ public sealed record DeployStageSnapshot(
     /// whose stages are never kept, so the cache's version did not change with it.
     /// </summary>
     public IReadOnlyList<Guid>? OtherApprovals { get; init; }
+
+    /// <summary>Whether it is as it was last read, beside a stage sent to run again since (<see cref="DeploymentOverlay"/>); never cached.</summary>
+    [JsonIgnore]
+    public bool IsUnread { get; init; }
+
+    /// <summary>How its earlier attempts ended, those that are known: seen by an earlier refresh, or read afterwards. Null for none.</summary>
+    public IReadOnlyList<EarlierAttempt>? Earlier { get; init; }
+
+    /// <summary>Where each attempt before this one can be read; null for a first attempt, or when Azure DevOps does not say.</summary>
+    public IReadOnlyList<AttemptBefore>? Before { get; init; }
 }
+
+/// <summary>How an earlier attempt of a stage ended. It never changes, so it is kept for good.</summary>
+/// <param name="Attempt">The attempt's number.</param>
+/// <param name="State">Succeeded, failed, cancelled or not run.</param>
+/// <param name="FinishedAt">When it finished, or null.</param>
+public sealed record EarlierAttempt(int Attempt, DeployStageState State, DateTimeOffset? FinishedAt);
+
+/// <summary>An attempt before a stage's latest one: which record of which timeline of the run.</summary>
+/// <param name="Attempt">The attempt's number.</param>
+/// <param name="TimelineId">The timeline that holds it.</param>
+/// <param name="RecordId">Its record there.</param>
+/// <param name="IsUnreadable">Whether Azure DevOps answered without it: it is not asked for again.</param>
+/// <param name="Tries">How often it was asked for without an answer: one asked for less often goes first.</param>
+public sealed record AttemptBefore(int Attempt, Guid TimelineId, Guid RecordId, bool IsUnreadable = false, int Tries = 0);
 
 /// <summary>What stopped a failed deploy stage before its jobs ran.</summary>
 public enum DeployStop

@@ -57,6 +57,18 @@
             <SolidColorBrush x:Key="Status.Neutral.Foreground" Color="#98A0A5" />
             <SolidColorBrush x:Key="Status.Neutral.Background" Color="#272C2F" />
 
+            <!-- The phases of a sprint on the Releases page's calendar: a tint, or solid (with Text.OnSolid) for the phase that is now -->
+            <SolidColorBrush x:Key="Phase.Development.Foreground" Color="#629DFE" />
+            <SolidColorBrush x:Key="Phase.Development.Background" Color="#1A2941" />
+            <SolidColorBrush x:Key="Phase.Test.Foreground" Color="#F5B33B" />
+            <SolidColorBrush x:Key="Phase.Test.Background" Color="#322715" />
+            <SolidColorBrush x:Key="Phase.Release.Foreground" Color="#6CD981" />
+            <SolidColorBrush x:Key="Phase.Release.Background" Color="#16301A" />
+            <SolidColorBrush x:Key="Phase.Running.Foreground" Color="#98A0A5" />
+            <SolidColorBrush x:Key="Phase.Running.Background" Color="#272C2F" />
+            <!-- Text on a solid fill of an environment's or a phase's foreground colour -->
+            <SolidColorBrush x:Key="Text.OnSolid" Color="#101517" />
+
             <!-- Avatar: a person's initials (no picture) in neutral grey; never a hue per person, colour is for status -->
             <SolidColorBrush x:Key="Avatar.Background" Color="#414649" />
             <SolidColorBrush x:Key="Avatar.Foreground" Color="#D4D8DA" />
@@ -224,6 +236,18 @@
             <SolidColorBrush x:Key="Status.Waiting.Background" Color="#FBECD6" />
             <SolidColorBrush x:Key="Status.Neutral.Foreground" Color="#5A6266" />
             <SolidColorBrush x:Key="Status.Neutral.Background" Color="#EBEDEF" />
+
+            <!-- The phases of a sprint on the Releases page's calendar: a tint, or solid (with Text.OnSolid) for the phase that is now -->
+            <SolidColorBrush x:Key="Phase.Development.Foreground" Color="#315EA9" />
+            <SolidColorBrush x:Key="Phase.Development.Background" Color="#E6EFFE" />
+            <SolidColorBrush x:Key="Phase.Test.Foreground" Color="#805800" />
+            <SolidColorBrush x:Key="Phase.Test.Background" Color="#FBECD6" />
+            <SolidColorBrush x:Key="Phase.Release.Foreground" Color="#187332" />
+            <SolidColorBrush x:Key="Phase.Release.Background" Color="#E0F5E2" />
+            <SolidColorBrush x:Key="Phase.Running.Foreground" Color="#5A6266" />
+            <SolidColorBrush x:Key="Phase.Running.Background" Color="#EBEDEF" />
+            <!-- Text on a solid fill of an environment's or a phase's foreground colour -->
+            <SolidColorBrush x:Key="Text.OnSolid" Color="#FFFFFF" />
 
             <SolidColorBrush x:Key="Avatar.Background" Color="#D5DCE0" />
             <SolidColorBrush x:Key="Avatar.Foreground" Color="#404345" />
@@ -582,11 +606,29 @@
     <x:Double x:Key="Size.ViewPicker.Min">112</x:Double>
     <!-- A version row's cell per environment on the Releases page, and its column header above (the same width, so they line up). -->
     <x:Double x:Key="Size.ReleaseCell">64</x:Double>
-    <!-- A day of a sprint's timeline on the Releases page, a marked day's (start, freeze, last day, expected Prod, today)
-         height, and the gap after each day. -->
-    <x:Double x:Key="Size.TimelineDay">5</x:Double>
-    <x:Double x:Key="Size.TimelineDay.Mark">13</x:Double>
-    <Thickness x:Key="Inset.TimelineDay">0,0,2,0</Thickness>
+    <!-- Inside such a column header, so two long names beside each other never touch. -->
+    <Thickness x:Key="Inset.ColumnHeader">2,0</Thickness>
+    <!-- The calendar in the Releases page's head (ReleaseCalendarPanel): a row, a bar in it, the space between the sprints
+         and the environments, the line of dates; the label column's width (a long environment name trims past the
+         widest); the room kept after today for "since … · v2.8.0 waits"; a tag's diamond; the freeze and today lines;
+         a bar's inner inset. -->
+    <x:Double x:Key="Size.Calendar.Row">30</x:Double>
+    <x:Double x:Key="Size.Calendar.Bar">22</x:Double>
+    <x:Double x:Key="Size.Calendar.Gap">24</x:Double>
+    <x:Double x:Key="Size.Calendar.Axis">26</x:Double>
+    <x:Double x:Key="Size.Calendar.Label.Min">116</x:Double>
+    <x:Double x:Key="Size.Calendar.Label.Max">176</x:Double>
+    <x:Double x:Key="Size.Calendar.After">200</x:Double>
+    <x:Double x:Key="Size.Calendar.Diamond">8</x:Double>
+    <x:Double x:Key="Size.Calendar.Line">2</x:Double>
+    <x:Double x:Key="Size.Calendar.Pad">8</x:Double>
+    <Thickness x:Key="Inset.CalendarHead">16,16,16,20</Thickness>
+    <Thickness x:Key="Inset.CalendarBody">0,16,0,0</Thickness>
+    <Thickness x:Key="Inset.CalendarLabel">0,0,8,0</Thickness>
+    <Thickness x:Key="Inset.SprintHeader">12,16,12,4</Thickness>
+    <Thickness x:Key="Inset.Now">6,1</Thickness>
+    <!-- A release row's edge for a version on its way: at the row's own left edge (the row's inset taken back). -->
+    <Thickness x:Key="Inset.RowEdge">-12,0,0,0</Thickness>
     <!-- The work item pane's Environments table: the change column takes what its widest change needs up to the first,
          the environment cells follow it, and the whole table is never wider than the second (left-aligned), so on a wide
          pane the cells stay beside their change. Each environment column is as wide as its header badge or widest cell
@@ -703,6 +745,11 @@
     <x:Double x:Key="Size.ScrollBar">8</x:Double>
     <!-- The line that shows where a dragged row lands. -->
     <x:Double x:Key="Size.DropLine">2</x:Double>
+    <!-- The dragged row's card: the widest its title is, and how far from the pointer it stands. -->
+    <x:Double x:Key="Size.DragCard.Max">280</x:Double>
+    <x:Double x:Key="Size.DragCard.Offset">12</x:Double>
+    <!-- The frame of the side or name a dragged story would go to, unlike the 1 px of the side the keys are on. -->
+    <Thickness x:Key="Size.DropTarget">3</Thickness>
     <Thickness x:Key="Size.FocusRing">2</Thickness>
     <!-- The focused pane's frame (PaneFrame, in FocusRing): 1 px, 2 px on top. -->
     <Thickness x:Key="Size.PaneFrame">1,2,1,1</Thickness>

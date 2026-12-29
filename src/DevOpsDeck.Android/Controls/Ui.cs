@@ -62,7 +62,7 @@ internal static class Ui
     internal static TextBlock Small(string text, string colour = "Text.Muted", bool bold = false) => Text(text, TextSize.Small, colour, bold);
 
     /// <summary>A design icon: 1.5 px round strokes on a 16 x 16 grid, scaled.</summary>
-    internal static Viewbox Icon(string key, double size = Sizes.Icon, string colour = "Text.Secondary", IBrush? brush = null)
+    internal static Viewbox Icon(string key, double size = Sizes.Icon, string colour = "Text.Secondary", IBrush? brush = null, bool isFilled = false)
     {
         var path = new Avalonia.Controls.Shapes.Path
         {
@@ -73,6 +73,11 @@ internal static class Ui
             StrokeJoin = PenLineJoin.Round,
         };
         path.Token(Avalonia.Controls.Shapes.Path.DataProperty, key);
+        if (isFilled)
+        {
+            path.Token(Avalonia.Controls.Shapes.Shape.FillProperty, colour);
+        }
+
         if (brush is null)
         {
             path.Token(Avalonia.Controls.Shapes.Shape.StrokeProperty, colour);
@@ -154,10 +159,10 @@ internal static class Ui
         };
 
     /// <summary>A name with its value. The name goes over the value when both do not fit beside each other.</summary>
-    internal static Control Pair(string name, Control value)
+    internal static Control Pair(string name, Control value, double width = Sizes.FactName)
     {
         var words = Text(name, colour: "Text.Secondary");
-        words.MinWidth = Sizes.FactName;
+        words.MinWidth = width;
         return new WrapPanel { ItemSpacing = Sizes.IconGap, LineSpacing = 2, Children = { words, value } };
     }
 
@@ -462,6 +467,35 @@ internal static class Ui
         return new Border { Child = row, BorderThickness = new Thickness(0, 0, 0, 1) }.Token(Border.BorderBrushProperty, "Border.Subtle");
     }
 
+    /// <summary>A list's tabs with the Filter button at their end.</summary>
+    internal static Control TabsAndFilter(IReadOnlyList<string> names, int chosen, Action<int> choose, bool isFiltered, Action filter)
+    {
+        var colour = isFiltered ? "Text.Accent" : "Text.Secondary";
+        var button = Flat(Row(6, Icon("Icon.Filter", colour: colour), Text("Filter", colour: colour)), filter, isFiltered ? "Filter, on" : "Filter");
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        grid.Children.Add(Tabs(names, chosen, choose));
+        grid.Children.Add(new Border { Child = button, BorderThickness = new Thickness(0, 0, 0, 1) }.Token(Border.BorderBrushProperty, "Border.Subtle").At(column: 1));
+        return grid;
+    }
+
+    /// <summary>What is filtered by, above the list: each with a tap to take it away.</summary>
+    internal static Control RemovableChips(IEnumerable<(string Label, Action Remove)> chips)
+    {
+        var drawn = chips.Select(c =>
+        {
+            var shape = new Border
+            {
+                Child = Row(6, Small(c.Label, "Text.Primary"), Icon("Icon.Close", Sizes.SmallIcon)),
+                Padding = new Thickness(Sizes.IconGap, 6),
+                CornerRadius = new CornerRadius(Sizes.Edge),
+            }.Token(Border.BackgroundProperty, "Surface.Selected");
+            var chip = Flat(shape, c.Remove, $"{c.Label}, remove this filter");
+            chip.Padding = new Thickness(0, Sizes.SmallGap);
+            return (Control)chip;
+        });
+        return Padded(Wrapped([.. drawn]), Sizes.SmallGap, 0);
+    }
+
     /// <summary>Two or three ways to look at the same thing, as wide as the screen.</summary>
     internal static Control Segments(IReadOnlyList<string> names, int chosen, Action<int> choose)
     {
@@ -504,6 +538,9 @@ internal static class Ui
 
     /// <summary>How wide a text of the normal size is on one line.</summary>
     internal static double BaseWidth(string text) => WidthOf(text, TextSize.Base, FontWeight.Normal);
+
+    /// <summary>How wide "1 of 45" is between two arrows.</summary>
+    internal static double NumberWidth(string text) => WidthOf(text, TextSize.Number, FontWeight.Normal);
 
     private static double WidthOf(string text, string key, FontWeight weight) => new FormattedText(
         text, English, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: weight),

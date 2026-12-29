@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.People;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -12,7 +13,14 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// <param name="CreatedAt">When it was written.</param>
 /// <param name="Text">Its text, in its marked format (else decided from the text).</param>
 /// <param name="RawText">The text as Azure DevOps sent it (the mentions in it are read from this).</param>
-public sealed record WorkItemCommentSnapshot(int Id, int Version, PersonKey Author, DateTimeOffset? CreatedAt, WorkItemText Text, string RawText);
+public sealed record WorkItemCommentSnapshot(int Id, int Version, PersonKey Author, DateTimeOffset? CreatedAt, WorkItemText Text, string RawText)
+{
+    /// <summary>The reactions it has, known kinds only, in the order both apps show them.</summary>
+    public IReadOnlyList<CommentReaction> Reactions { get; init; } = [];
+
+    /// <summary>It without its reactions: equal for two reads that differ in those alone.</summary>
+    public WorkItemCommentSnapshot WithoutReactions => this with { Reactions = [] };
+}
 
 /// <summary>The selected work item's discussion: its newest comments, newest first, and how many it has in all.</summary>
 /// <param name="Comments">At most <see cref="LoadWorkItemDiscussion.MaxComments"/>, newest first, deleted ones left out.</param>
@@ -21,10 +29,13 @@ public sealed record WorkItemDiscussion(IReadOnlyList<WorkItemCommentSnapshot> C
 {
     /// <summary>How many comments were not read: the "N more in the browser" line.</summary>
     public int NotShown => Math.Max(0, Total - Comments.Count);
+
+    /// <summary>The number of the read, taken before it began (<see cref="ReadMarks.Take"/>).</summary>
+    public long Read { get; init; }
 }
 
 /// <summary>
-/// Reads the selected work item's discussion: one Comments - Get Comments call (api-version 7.2-preview.4), the newest
+/// Reads the selected work item's discussion: one Comments - Get Comments call (api-version 7.2-preview.4, with the reactions), the newest
 /// <see cref="MaxComments"/> newest first, as the work item form shows its discussion.
 /// </summary>
 public static class LoadWorkItemDiscussion
@@ -35,9 +46,11 @@ public static class LoadWorkItemDiscussion
     public static async Task<WorkItemDiscussion> RunAsync(ActiveConnection connection, int id, CancellationToken cancellationToken, string? project = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        var read = ReadMarks.Take();
+
         // Comments are read through the item's own project.
         var list = await connection.WorkItems.ListCommentsAsync(project ?? connection.Project, id, MaxComments, cancellationToken);
-        return Map(list);
+        return Map(list) with { Read = read };
     }
 
     public static WorkItemDiscussion Map(WorkItemCommentList list)
@@ -69,6 +82,9 @@ public static class LoadWorkItemDiscussion
             author,
             comment.CreatedDate,
             WorkItemText.Of(comment.Text, comment.Format),
-            comment.Text ?? string.Empty);
+            comment.Text ?? string.Empty)
+        {
+            Reactions = CommentReactions.Map(comment.Reactions),
+        };
     }
 }

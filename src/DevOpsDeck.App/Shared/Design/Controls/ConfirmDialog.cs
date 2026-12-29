@@ -199,6 +199,9 @@ public class ConfirmDialog : TemplatedControl
     public static readonly StyledProperty<string?> TypedNameLabelProperty =
         AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(TypedNameLabel));
 
+    public static readonly StyledProperty<string?> TypedNameWhyProperty =
+        AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(TypedNameWhy));
+
     public static readonly StyledProperty<string?> TypedNameProperty =
         AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(TypedName), defaultBindingMode: BindingMode.TwoWay);
 
@@ -282,6 +285,13 @@ public class ConfirmDialog : TemplatedControl
     {
         get => GetValue(TypedNameLabelProperty);
         set => SetValue(TypedNameLabelProperty, value);
+    }
+
+    /// <summary>One line under the name box's label that says why the name is asked for, or null.</summary>
+    public string? TypedNameWhy
+    {
+        get => GetValue(TypedNameWhyProperty);
+        set => SetValue(TypedNameWhyProperty, value);
     }
 
     /// <summary>What is typed in the name box (two-way).</summary>

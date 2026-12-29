@@ -60,7 +60,7 @@ public sealed partial class AndroidProjectTests
         var references = References().Matches(project).Select(m => m.Groups[1].Value).ToList();
         await Assert.That(references).IsEquivalentTo(["DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.Phone.Fixtures"]);
         await Assert.That(project.Split('\n').Single(l => l.Contains("DevOpsDeck.Phone.Fixtures.csproj", StringComparison.Ordinal))).Contains("Condition=\"'$(PhoneFixtures)' == 'true'\"");
-        await Assert.That(project.Split('\n').Single(l => l.Contains("<AndroidAsset", StringComparison.Ordinal))).Contains("Condition=\"'$(PhoneFixtures)' == 'true'\"");
+        await Assert.That(project.Split('\n').Where(l => l.Contains("<AndroidAsset", StringComparison.Ordinal))).IsNotEmpty().And.All(l => l.Contains("Condition=\"'$(PhoneFixtures)' == 'true'\"", StringComparison.Ordinal));
     }
 
     [Test]
@@ -82,7 +82,12 @@ public sealed partial class AndroidProjectTests
         [
             ("ApprovalViews.cs", "Ui.Primary(_question.Verb, () => _ = _answers.ConfirmAsync(_question, AskAsync), _question.IsReady && !_answers.IsBusy, isDanger: !_question.Approves), cancel);"),
             ("CommentView.cs", "_ = _page.SendAsync();"),
+            ("DeployViews.cs", "Ui.Primary(isSending ? \"Starting\" : $\"{_question.Verb} with fingerprint\", () => _ = _starts.ConfirmAsync(_question, AskAsync), _question.IsReady && !_starts.IsBusy, isDanger: true),"),
+            ("TagViews.cs", "Ui.Primary(isSending ? \"Creating\" : \"Create with fingerprint\", () => _ = page.ConfirmAsync(AskAsync), page.CanConfirm, isDanger: true),"),
             ("Shell.cs", "_ = states.TapAsync(undo);"),
+            ("ThreadCard.cs", "var button = Ui.Flat(row, () => _ = _session.Likes.TapAsync(_page, _thread, _comment.Id), like.Name);"),
+            ("ReactionViews.cs", "now = _canTap ? ReactionParts.Tappable(chip, () => _ = _session.Reactions.TapAsync(_page, _comment.Id, kind), spoken) : chip.Named(spoken);"),
+            ("ReactionViews.cs", "_ = _session.Reactions.TapAsync(_page, _comment, kind);"),
             ("StateSheets.cs", "_ = _states.TapAsync(move);"),
             ("StateSheets.cs", "var confirm = Ui.Primary(move.Confirm, () => _ = states.ConfirmAsync(move));"),
             ("PullRequestWriteViews.cs", "void Set() => _ = session.AutoComplete.TapAsync(page, AutoCompleteChange.Set);"),
@@ -98,12 +103,14 @@ public sealed partial class AndroidProjectTests
     [Test]
     [Arguments("ApprovalViews.cs", "AnswerQuestion")]
     [Arguments("PullRequestWriteViews.cs", "TQuestion")]
+    [Arguments("DeployViews.cs", "DeployQuestion")]
+    [Arguments("TagViews.cs", "TagQuestion")]
     public async Task What_deploys_or_merges_asks_who_it_is(string file, string question)
     {
         var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == file).Text, @"\s+", " ");
         await Assert.That(text).Contains(
             $"private static Task<bool> AskAsync({question} question) => MainActivity.Current is {{ }} activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, question.PromptTitle, question.PromptText) : Task.FromResult(false);");
-        await Assert.That(Sources().Count(s => s.Text.Contains("Fingerprint.AskAsync(", StringComparison.Ordinal))).IsEqualTo(4);
+        await Assert.That(Sources().Count(s => s.Text.Contains("Fingerprint.AskAsync(", StringComparison.Ordinal))).IsEqualTo(7);
     }
 
     /// <summary>Beside every button that sends a comment stands who is told of it.</summary>

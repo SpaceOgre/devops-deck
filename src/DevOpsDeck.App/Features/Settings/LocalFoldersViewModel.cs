@@ -8,10 +8,46 @@ using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Features.Settings;
 
-/// <summary>One repository of the project in Settings › Folders and editor: its linked folder and what state that is in.</summary>
+/// <summary>One project's block in Settings › Folders and editor: its heading, why its repositories are not there, and them.</summary>
+public sealed partial class ProjectFolders(ActiveConnection connection) : ObservableObject
+{
+    /// <summary>The project's connection as it is now: what its repositories are read with.</summary>
+    public ActiveConnection Connection { get; internal set; } = connection;
+
+    public string Name => Connection.Project;
+
+    /// <summary>A heading only while there are several projects.</summary>
+    [ObservableProperty]
+    public partial bool HasHeading { get; internal set; }
+
+    /// <summary>Loading, why the repositories could not be read, or that there are none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
+    public partial string? Status { get; internal set; }
+
+    public bool HasStatus => Status is not null;
+
+    public ObservableCollection<RepositoryFolderRow> Repositories { get; } = [];
+
+    /// <summary>Whether the repositories are in: then they are not read again.</summary>
+    internal bool IsRead { get; set; }
+
+    /// <summary>The read under way, or the last one.</summary>
+    internal Task? Listing { get; set; }
+
+    // With the name: a renamed project's rows hold the old one.
+    internal bool IsOf(ActiveConnection other) => Connection.Key == other.Key && Name == other.Project;
+}
+
+/// <summary>One repository of a project in Settings › Folders and editor: its linked folder and what state that is in.</summary>
 public sealed partial class RepositoryFolderRow(RepositoryRef repository) : ObservableObject
 {
     public RepositoryRef Repository { get; } = repository;
+
+    /// <summary>The project, to tell two repositories of one name apart; null with one project.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChangeName), nameof(RemoveName))]
+    public partial string? Project { get; internal set; }
 
     public string Name => Repository.Name;
 
@@ -37,15 +73,17 @@ public sealed partial class RepositoryFolderRow(RepositoryRef repository) : Obse
 
     public string ButtonText => IsLinked ? "Change..." : "Link...";
 
-    public string ChangeName => $"{(IsLinked ? "Change" : "Link")} the folder of {Name}";
+    public string ChangeName => $"{(IsLinked ? "Change" : "Link")} the folder of {Named}";
 
-    public string RemoveName => $"Remove the link of {Name}";
+    public string RemoveName => $"Remove the link of {Named}";
+
+    private string Named => Project is null ? Name : $"{Name} in {Project}";
 }
 
 /// <summary>
-/// Settings › Folders and editor: the project's repositories with their linked folders, Find clones under folders the user
-/// names, and what opens a file. Kept on this computer only. The repositories are read (one request) when the tab is first
-/// shown; folders are read each time it is.
+/// Settings › Folders and editor: the repositories of every project with their linked folders, a search for copies under folders
+/// the user names, and what opens a file. Kept on this computer only. The repositories are read (one request a project, side by
+/// side) when the tab is first shown; folders are read each time it is.
 /// </summary>
 public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposable
 {
@@ -55,8 +93,6 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
     private readonly AppServices _services;
     private readonly LocalCheckouts _local;
     private CancellationTokenSource? _find;
-    private (ProjectKey Project, string Name)? _readFor;
-    private ((ProjectKey Project, string Name) Key, Task Task)? _listing;
     private bool _reading;
 
     public LocalFoldersViewModel(AppServices services)
@@ -72,14 +108,15 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
 
     public Task Searched { get; private set; } = Task.CompletedTask;
 
-    public ObservableCollection<RepositoryFolderRow> Repositories { get; } = [];
+    /// <summary>The projects, in the app's order.</summary>
+    public ObservableCollection<ProjectFolders> Projects { get; } = [];
 
     public ObservableCollection<string> SearchFolders { get; } = [];
 
     /// <summary>The clones found that are not linked yet, each with a check box.</summary>
     public ObservableCollection<CloneChoice> Clones { get; } = [];
 
-    /// <summary>Loading, not connected, or why the repositories could not be read.</summary>
+    /// <summary>Not connected; what a project has to say is in its block.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStatus))]
     public partial string? Status { get; private set; }
@@ -135,26 +172,63 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
     /// <summary>The line under "Open files with": about the one chosen.</summary>
     public string EditorNote => UsesVsCode ? VsCodeNote : "You choose it and what is passed to it";
 
-    /// <summary>The tab is shown: reads the repositories (once per connection) and each linked folder.</summary>
+    private IEnumerable<RepositoryFolderRow> Rows => Projects.SelectMany(p => p.Repositories);
+
+    /// <summary>The tab is shown: reads each project's repositories that are not in yet, and each linked folder.</summary>
     public Task ShowAsync()
     {
         ProgramChecked = CheckProgramAsync();
         return Loaded = LoadAsync();
     }
 
-    /// <summary>Whether the connection is another one than the repositories were read (or are being read) for.</summary>
-    public bool ConnectionChanged() => (_listing?.Key ?? _readFor) != Key;
-
-    /// <summary>Another connection: nothing of the last one stays.</summary>
-    public void Reset()
+    /// <summary>
+    /// Makes the blocks those of the projects the app works with now: nothing of one that is gone stays, and one that was not
+    /// read is read with its new connection. Whether there is something to read or to say.
+    /// </summary>
+    public bool Follow()
     {
-        _listing = null;
-        _find?.Cancel();
-        _readFor = null;
-        Repositories.Clear();
-        ClearClones();
-        SearchText = null;
-        Status = null;
+        var connections = _services.Connection.Projects;
+        var changed = false;
+        foreach (var gone in Projects.Where(p => !connections.Any(p.IsOf)).ToList())
+        {
+            Projects.Remove(gone);
+            DropSearch();
+            changed = true;
+        }
+
+        for (var i = 0; i < connections.Count; i++)
+        {
+            var at = Projects.ToList().FindIndex(p => p.IsOf(connections[i]));
+            if (at < 0)
+            {
+                Projects.Insert(i, new ProjectFolders(connections[i]));
+                changed = true;
+                continue;
+            }
+
+            if (at != i)
+            {
+                Projects.Move(at, i);
+            }
+
+            var project = Projects[i];
+            if (!ReferenceEquals(project.Connection, connections[i]))
+            {
+                project.Connection = connections[i];
+                if (!project.IsRead)
+                {
+                    project.Listing = null;
+                    changed = true;
+                }
+            }
+        }
+
+        foreach (var project in Projects)
+        {
+            ShowNames(project);
+        }
+
+        return changed;
     }
 
     [RelayCommand]
@@ -178,7 +252,7 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     public async Task AddSearchFolderAsync()
     {
-        if (await _local.Dialogs.PickFolderAsync("Folder to look for clones in") is { } folder
+        if (await _local.Dialogs.PickFolderAsync("Folder to search for copies of your repositories in") is { } folder
             && !SearchFolders.Contains(folder, StringComparer.OrdinalIgnoreCase))
         {
             _local.Service.SaveSearchFolders([.. SearchFolders, folder]);
@@ -349,6 +423,17 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
         OnPropertyChanged(nameof(HasSearchFolders));
     }
 
+    // The search and what it found were about other projects than there are now.
+    private void DropSearch()
+    {
+        _find?.Cancel();
+        _find?.Dispose();
+        _find = null;
+        ClearClones();
+        SearchText = null;
+        IsSearching = false;
+    }
+
     private void ClearClones()
     {
         Clones.Clear();
@@ -358,72 +443,78 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
 
     private async Task LoadAsync()
     {
-        if (_services.Connection.Primary is not { } connection)
-        {
-            Reset();
-            Status = "Not connected.";
-            return;
-        }
+        Follow();
+        Status = Projects.Count == 0 ? "Not connected." : null;
+        await Task.WhenAll(Projects.ToList().Select(LoadProjectAsync));
+    }
 
-        var key = Key!.Value;
-        if (_readFor != key)
+    private async Task LoadProjectAsync(ProjectFolders project)
+    {
+        if (!project.IsRead)
         {
             // Shown again while it is being read: the one request.
-            if (_listing is not { } listing || listing.Key != key)
+            if (project.Listing is not { IsCompleted: false })
             {
-                Repositories.Clear();
-                Status = "Loading the repositories…";
-                _listing = listing = (key, ListAsync(connection, key));
+                project.Listing = ListAsync(project, project.Connection);
             }
 
-            await listing.Task;
-            if (_readFor != key)
+            await project.Listing;
+            if (!project.IsRead)
             {
                 return;
             }
         }
 
-        await ReadFoldersAsync();
+        await ReadFoldersAsync(project.Repositories);
     }
 
-    // With the name: a renamed project's rows hold the old one.
-    private (ProjectKey Project, string Name)? Key => _services.Connection.Primary is { } connection ? (connection.Key, connection.Project) : null;
-
-    private async Task ListAsync(ActiveConnection connection, (ProjectKey Project, string Name) key)
+    // One that failed is not marked as read: it is asked again when the tab is shown again, the others are not.
+    private async Task ListAsync(ProjectFolders project, ActiveConnection connection)
     {
+        project.Status = "Loading the repositories…";
         try
         {
             var repositories = await ProjectRepositories.For(connection, _services.Time).GetAsync(CancellationToken.None);
-            if (Key != key)
+            if (!IsStill(project, connection))
             {
                 return;
             }
 
-            Repositories.Clear();
+            project.Repositories.Clear();
             foreach (var repository in repositories.Where(r => r.Name is not null).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
             {
-                Repositories.Add(new RepositoryFolderRow(RepositoryRef.Of(connection, repository.Id, repository.Name!, repository.WebUrl)));
+                project.Repositories.Add(new RepositoryFolderRow(RepositoryRef.Of(connection, repository.Id, repository.Name!, repository.WebUrl)));
             }
 
-            _readFor = key;
-            Status = null;
+            project.IsRead = true;
+            ShowNames(project);
+            // With one project an empty card says it, as a heading with nothing under it would not.
+            project.Status = project.Repositories.Count == 0 && project.HasHeading ? "No repositories to show." : null;
         }
-        catch (AdoApiException ex) when (Key == key)
+        catch (AdoApiException ex)
         {
-            Status = $"Could not load the repositories: {ex.Message}";
-        }
-        finally
-        {
-            // Done or failed: a failed read is asked again when the tab is shown again.
-            if (Key == key)
+            if (IsStill(project, connection))
             {
-                _listing = null;
+                project.Status = $"Could not load the repositories: {ex.Message}";
             }
+        }
+    }
+
+    // A late answer for a project that is gone, or read with a connection since replaced, is dropped.
+    private bool IsStill(ProjectFolders project, ActiveConnection connection) =>
+        Projects.Contains(project) && ReferenceEquals(project.Connection, connection);
+
+    private void ShowNames(ProjectFolders project)
+    {
+        project.HasHeading = Projects.Count > 1;
+        foreach (var row in project.Repositories)
+        {
+            row.Project = project.HasHeading ? project.Name : null;
         }
     }
 
     // Each linked folder, read off the UI thread and at the same time, so one that does not answer holds up no other.
-    private Task ReadFoldersAsync() => Task.WhenAll(Repositories.ToList().Select(ReadFolderAsync));
+    private Task ReadFoldersAsync(IEnumerable<RepositoryFolderRow> rows) => Task.WhenAll(rows.ToList().Select(ReadFolderAsync));
 
     private async Task ReadFolderAsync(RepositoryFolderRow row)
     {
@@ -458,7 +549,9 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
 
     private async Task SearchAsync()
     {
-        if (Repositories.Count == 0)
+        // A project still being read is searched for too.
+        await Task.WhenAll(Projects.Select(p => p.Listing).OfType<Task>());
+        if (!Rows.Any())
         {
             return;
         }
@@ -477,20 +570,25 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
         var search = _find = new CancellationTokenSource();
         ClearClones();
         IsSearching = true;
-        SearchText = "Looking for clones…";
+        SearchText = "Searching your folders…";
         try
         {
-            var found = await _local.Service.FindClonesAsync([.. Repositories.Select(r => r.Repository)], [.. SearchFolders], search.Token);
+            var found = await _local.Service.FindClonesAsync([.. Rows.Select(r => r.Repository)], [.. SearchFolders], search.Token);
+            if (!ReferenceEquals(search, _find))
+            {
+                return;
+            }
+
             foreach (var match in found.Matches.Where(m => _local.Service.LinkOf(m.Repository)?.Folders.Contains(m.Folder, LocalPaths.SameFolder) != true))
             {
-                var choice = new CloneChoice(match);
+                var choice = new CloneChoice(match) { Project = Projects.Count > 1 ? match.Repository.Project : null };
                 choice.PropertyChanged += (_, _) => LinkSelectedCommand.NotifyCanExecuteChanged();
                 Clones.Add(choice);
             }
 
             OnPropertyChanged(nameof(HasClones));
             SearchText = found.Failed ? "The search failed."
-                : Clones.Count == 0 ? "No clone found that is not linked already."
+                : Clones.Count == 0 ? "No copy found that is not linked already."
                 : "Tick the folders to link.";
             if (found.HitLimit)
             {
@@ -499,7 +597,10 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
         }
         catch (OperationCanceledException)
         {
-            SearchText = "The search was cancelled.";
+            if (ReferenceEquals(search, _find))
+            {
+                SearchText = "The search was cancelled.";
+            }
         }
 
         if (ReferenceEquals(search, _find))
@@ -508,5 +609,5 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private void OnLinksChanged(object? sender, EventArgs e) => Loaded = ReadFoldersAsync();
+    private void OnLinksChanged(object? sender, EventArgs e) => Loaded = ReadFoldersAsync(Rows);
 }

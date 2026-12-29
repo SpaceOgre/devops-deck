@@ -41,9 +41,14 @@ public sealed partial class ConnectViewModel
         var name = profile.Name ?? Path.GetFileName(path);
         if (_current is { } current && ConnectionService.IsSameOrganization(current.Organization, organization))
         {
-            if (await _switcher.ApplyAsync(profile, text, name))
+            if (await _switcher.ImportAsync(profile, text, name, shown: null) is { } applied)
             {
                 _navigator.NavigateTo(MainWindowViewModel.SettingsPage);
+                if (_services.Connection.Projects.Count > 1)
+                {
+                    // Whose profile it is now is shown: it may be another project's than Team profile showed.
+                    _ = _navigator.StartAction("tab:profile") && _navigator.StartAction(MainWindowViewModel.HomeProjectAction + applied.ProjectId);
+                }
             }
 
             return;

@@ -75,15 +75,15 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
     private void ShowProjects()
     {
         IReadOnlyList<ActiveConnection> wanted = _current is null ? [] : _connection.Projects;
+        HashSet<ProjectKey> known = [.. _projects.Select(p => p.Connection.Key)];
+        var chosen = _chosen?.Connection.Key;
         foreach (var gone in _projects.Where(p => !wanted.Contains(p.Connection)).ToList())
         {
             _projects.Remove(gone);
-            _chosen = ReferenceEquals(_chosen, gone) ? null : _chosen;
             Drop(gone);
         }
 
-        var known = _projects.Count;
-        foreach (var connection in wanted.Where(c => _projects.All(p => !ReferenceEquals(p.Connection, c))))
+        foreach (var (at, connection) in wanted.Index().Where(c => _projects.All(p => !ReferenceEquals(p.Connection, c.Item))).ToList())
         {
             var project = new HomeProject(connection, _services, Panes) { IsVisible = _isShown };
             project.RowsChanged += OnRowsChanged;
@@ -91,14 +91,12 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
             project.StateChanged += OnStateChanged;
             project.RunDetailChanged += OnRunDetailChanged;
             project.PropertyChanged += OnPanelsChanged;
-            _projects.Add(project);
+            _projects.Insert(at, project);
         }
 
-        // With one project there is no choice to undo, and one just added is shown, as its notice says.
-        if (_projects.Count < 2 || _projects.Count > known)
-        {
-            _chosen = null;
-        }
+        // With one project there is no choice to undo, and one just added is shown, as its notice says. One on another
+        // connection than before (its profile was applied) is still the one chosen.
+        _chosen = _projects.Count < 2 || !_projects.TrueForAll(p => known.Contains(p.Connection.Key)) ? null : _projects.Find(p => p.Connection.Key == chosen);
 
         // A new project's place among the others, before its first read asks for a turn.
         SetFront();
@@ -167,6 +165,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         // Another project may have none of them for another reason.
         OnPropertyChanged(nameof(AllLeftOut));
         OnPropertyChanged(nameof(OnlyWhatNeedsMeText));
+        OnPropertyChanged(nameof(ShowsOneProject));
         if (!HasSeveralProjects)
         {
             Groups.All.Clear();
@@ -183,6 +182,9 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     /// <summary>Whether the page shows more than one project: then with the row of <see cref="Choices"/>, and each row says its project.</summary>
     public bool HasSeveralProjects => _projects.Count > 1;
+
+    /// <summary>Whether one of several projects is chosen: every row shown is of it, so no chip says which.</summary>
+    public bool ShowsOneProject => _chosen is not null;
 
     /// <summary>The page while it shows one project, for the blocks that are its alone; null with several.</summary>
     public MyWorkViewModel? OneProject => HasSeveralProjects ? null : this;
@@ -245,7 +247,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
     }
 
     // A project was added or removed, or shows more or less than before (another first project builds the page again).
-    private void OnProjectsChanged(object? sender, ActiveConnection? removed) => OnSettingsChanged(sender, _services.Settings.Current);
+    private void OnProjectsChanged(object? sender, ProjectsChange change) => OnSettingsChanged(sender, _services.Settings.Current);
 
     /// <summary>The line on what is left out of the app; null in tests that build the page alone.</summary>
     public LeftOutLine? LeftOut { get; }

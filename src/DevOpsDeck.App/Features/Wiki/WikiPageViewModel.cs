@@ -59,7 +59,8 @@ public sealed record WikiHeadingLine(string Text, int Depth, IRelayCommand GoTo)
 /// <summary>
 /// A wiki page being read: its text (one request, with the pages below it), who changed it last (one more, when the token
 /// may read code), and the work items and people it names (a request each, when there are any). A page read a moment ago is
-/// shown again without a read (<see cref="WikiPages.MaxAge"/>).
+/// shown again without a read (<see cref="WikiPages.MaxAge"/>). How wide it is and whether "On this page" shows is one
+/// choice for every wiki page (<see cref="Shared.Settings.WikiPageSettings"/>).
 /// </summary>
 public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, IDisposable
 {
@@ -114,6 +115,10 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         OpenLinkInBrowserCommand = new AsyncRelayCommand<Uri?>(OpenLinkInBrowserAsync);
         OpenMentionCommand = new AsyncRelayCommand<MarkdownMention?>(OpenMentionAsync);
         OpenMentionInBrowserCommand = new AsyncRelayCommand<MarkdownMention?>(OpenMentionInBrowserAsync);
+        ToggleWidthCommand = new RelayCommand(() => ToggleWidth());
+        ToggleOutlineCommand = new RelayCommand(() => ToggleOutline());
+        _layout = Layout;
+        _services.Settings.Changed += OnSettingsChanged;
         _drafts.Changed += OnDraftsChanged;
         _pages.PageChanged += OnPageChanged;
     }
@@ -129,7 +134,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     /// <summary>The page the pane is about, also while it is read; null: none.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPage), nameof(Title), nameof(Above), nameof(Where), nameof(More), nameof(WebAddress), nameof(UnsavedTitle), nameof(UnsavedDetail), nameof(IsHomeless))]
+    [NotifyPropertyChangedFor(nameof(HasPage), nameof(Title), nameof(Above), nameof(Where), nameof(More), nameof(WebAddress), nameof(UnsavedTitle), nameof(UnsavedDetail), nameof(IsHomeless), nameof(OffersWidth))]
     public partial WikiShown? Shown { get; private set; }
 
     /// <summary>The page as read; null until then.</summary>
@@ -151,7 +156,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     /// <summary>The headings, for "On this page"; empty when there are fewer than two.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasHeadings))]
+    [NotifyPropertyChangedFor(nameof(HasHeadings), nameof(OffersOutline), nameof(ShowsOutline))]
     public partial IReadOnlyList<WikiHeadingLine> Headings { get; private set; } = [];
 
     /// <summary><c>Noor Sample changed it 3d ago</c>, or null when that is not known.</summary>
@@ -169,6 +174,111 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     public bool HasPage => Shown is not null;
 
     public bool HasHeadings => Headings.Count > 0;
+
+    /// <summary>Whether the pane has the room for "On this page" beside the text; the view says.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersOutline), nameof(ShowsOutline))]
+    public partial bool HasOutlineRoom { get; set; }
+
+    /// <summary>Whether the pane is wider than the readable width; the view says.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersWidth))]
+    public partial bool IsWiderThanReadable { get; set; }
+
+    public bool IsFullWidth => Layout.FullWidth;
+
+    public bool IsOutlineHidden => Layout.HideOutline;
+
+    /// <summary>Whether the width can be chosen here: there is room to fill, or full width is chosen.</summary>
+    public bool OffersWidth => HasPage && (IsWiderThanReadable || IsFullWidth);
+
+    /// <summary>Whether "On this page" can be hidden or shown here: the page has headings and the pane has the room.</summary>
+    public bool OffersOutline => HasHeadings && HasOutlineRoom;
+
+    public bool ShowsOutline => OffersOutline && !IsOutlineHidden;
+
+    public string WidthText => WikiActions.Width(IsFullWidth).Label;
+
+    public string OutlineText => WikiActions.Outline(IsOutlineHidden).Label;
+
+    /// <summary>The footer's words for W, short as its other hints are.</summary>
+    public string FooterWidthText => IsFullWidth ? "readable width" : "full width";
+
+    public string FooterOutlineText => IsOutlineHidden ? "show “On this page”" : "hide “On this page”";
+
+    public IRelayCommand ToggleWidthCommand { get; }
+
+    public IRelayCommand ToggleOutlineCommand { get; }
+
+    /// <summary>The width and "On this page" commands that apply here now, in the words of what each does.</summary>
+    internal IEnumerable<ActionDescriptor> LayoutActions
+    {
+        get
+        {
+            if (OffersWidth)
+            {
+                yield return WikiActions.Width(IsFullWidth);
+            }
+
+            if (OffersOutline)
+            {
+                yield return WikiActions.Outline(IsOutlineHidden);
+            }
+        }
+    }
+
+    private (bool FullWidth, bool HideOutline) Layout => _services.Settings.Current.WikiOptions is var options ? (options.FullWidth, options.HideOutline) : default;
+
+    private (bool FullWidth, bool HideOutline) _layout;
+
+    private bool ToggleWidth()
+    {
+        if (!OffersWidth)
+        {
+            return false;
+        }
+
+        _services.Settings.Update(s => s with { Wiki = s.WikiOptions with { FullWidth = !s.WikiOptions.FullWidth } });
+        return true;
+    }
+
+    private bool ToggleOutline()
+    {
+        if (!OffersOutline)
+        {
+            return false;
+        }
+
+        _services.Settings.Update(s => s with { Wiki = s.WikiOptions with { HideOutline = !s.WikiOptions.HideOutline } });
+        return true;
+    }
+
+    // Also a choice made in another open wiki page.
+    private void OnSettingsChanged(object? sender, Shared.Settings.AppSettings settings)
+    {
+        var (old, now) = (_layout, Layout);
+        if (old == now)
+        {
+            return;
+        }
+
+        _layout = now;
+        if (old.FullWidth != now.FullWidth)
+        {
+            OnPropertyChanged(nameof(IsFullWidth));
+            OnPropertyChanged(nameof(WidthText));
+            OnPropertyChanged(nameof(FooterWidthText));
+            OnPropertyChanged(nameof(OffersWidth));
+        }
+
+        if (old.HideOutline != now.HideOutline)
+        {
+            OnPropertyChanged(nameof(IsOutlineHidden));
+            OnPropertyChanged(nameof(OutlineText));
+            OnPropertyChanged(nameof(FooterOutlineText));
+            OnPropertyChanged(nameof(ShowsOutline));
+        }
+    }
 
     public string? Title => Shown?.Page.Title;
 
@@ -367,7 +477,9 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
             return true;
         }
 
-        return _bound.Start(name);
+        return name.Equals(WikiActions.WidthName, StringComparison.OrdinalIgnoreCase) ? ToggleWidth()
+            : name.Equals(WikiActions.OutlineName, StringComparison.OrdinalIgnoreCase) ? ToggleOutline()
+            : _bound.Start(name);
     }
 
     /// <summary>Shows the page again as <see cref="WikiPages"/> now has it, when its tab has read it.</summary>
@@ -403,6 +515,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     public void Dispose()
     {
+        _services.Settings.Changed -= OnSettingsChanged;
         _drafts.Changed -= OnDraftsChanged;
         _pages.PageChanged -= OnPageChanged;
         Watch(null);

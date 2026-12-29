@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using DevOpsDeck.App.Shared.About;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.Phone;
@@ -15,7 +17,7 @@ using DevOpsDeck.Phone.Fixtures;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>Links from other apps, the connection, how the app is protected, the theme, what the phone keeps, and leaving.</summary>
+/// <summary>The projects, the token, links from other apps, how the app is protected, the theme, what the phone keeps, and leaving.</summary>
 internal sealed class SettingsView : ScreenView
 {
     private static readonly (ThemeChoice Theme, string Name)[] _themes =
@@ -25,6 +27,13 @@ internal sealed class SettingsView : ScreenView
     private readonly Phone.PhoneApp _app;
     private readonly PhoneSession _session;
     private readonly StackPanel _rows = new() { MaxWidth = Sizes.Reading };
+    private readonly ScrollViewer _scroll;
+
+    // The heading over the switch "Change pull requests".
+    private Control? _doHeading;
+
+    // The screen was asked to begin at that switch, and has.
+    private bool _wentToSwitch;
 
     internal SettingsView(Shell shell, Phone.PhoneApp app, PhoneSession session)
     {
@@ -36,7 +45,8 @@ internal sealed class SettingsView : ScreenView
         var header = Ui.Column(0, Ui.BackButton(app.Back), Ui.Padded(title));
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        Children.Add(new ScrollViewer { Content = _rows }.At(row: 1));
+        _scroll = new ScrollViewer { Content = _rows };
+        Children.Add(ScrollHandle.Over(_scroll).At(row: 1));
         app.Changed += Draw;
         app.Updates.Changed += Draw;
         Draw();
@@ -45,6 +55,18 @@ internal sealed class SettingsView : ScreenView
     internal override bool ShowsPlaces => false;
 
     internal override bool IsOf(Screen screen) => screen is SettingsScreen;
+
+    // Once, after the rows have their places: a finger's own scrolling is not undone when the screen is shown again.
+    internal override void Show(Screen screen)
+    {
+        if (screen is SettingsScreen { AtSwitch: true } && !_wentToSwitch)
+        {
+            _wentToSwitch = true;
+            Dispatcher.UIThread.Post(
+                () => _scroll.Offset = new Vector(0, _doHeading?.TranslatePoint(default, _rows)?.Y ?? 0),
+                DispatcherPriority.Background);
+        }
+    }
 
     // Also when the app is back from Android's page.
     internal override void Opened() => Draw();
@@ -59,29 +81,34 @@ internal sealed class SettingsView : ScreenView
     {
         var settings = _app.Settings;
         var links = LinkState.Now();
+        var changes = settings.Shown?.ChangePullRequests == true;
+        var deploys = settings.Shown?.StartDeployments == true;
+        var here = _app.Projects.HasSeveral ? $"What you can do in {_session.Saved.Project}" : "What you can do from here";
+        var token = _session.Saved.UserName is { } person ? $"as {person}. {_app.Checking.Row}" : _app.Checking.Row;
         List<Control> rows =
         [
-            Part("links heading", [], () => Ui.Section("Links")),
-            Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
-            Part("connection heading", [], () => Ui.Section("Connection")),
-            Part("connection", [], Connection),
-            Part("check", [_app.Checking.Row], () => Ui.Setting(
-                "Check the token", _app.Checking.Row, Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), $"Check the token, {_app.Checking.Row}", () => _ = _app.CheckTokenAsync())),
+            Part("projects heading", [], () => Ui.Section("Projects")),
+            .. _app.Projects.All.Select(p => Part($"project {p.Id}", [p], () => Project(p))),
+            .. _app.Profiles.Waiting is { } waiting ? [Part("waiting profile", [waiting], () => Waiting(waiting))] : Array.Empty<Control>(),
+            Part("add", [_app.Projects.CanAdd], () => ProjectSign.Add(_app)),
+            Part("token heading", [], () => Ui.Section(_session.OrganisationName)),
+            Part("check", [token], () => Ui.Setting("The token", token, Ui.Text("Check", colour: "Text.Accent"), $"The token, {token}. Check it", () => _ = _app.CheckTokenAsync())),
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
             Part("writing", [], () => Ui.Setting(
                 "To comment, change a status or text, or approve", $"optional: {WriteScopes.WorkItems}, for comments on pull requests {WriteScopes.Threads}, and to approve or reject deployments {WriteScopes.Approvals} on the token. {WriteScopes.NotSeen}", null, "To comment, change a status or text, or approve", null)),
-            Part("do heading", [], () => Ui.Section("What you can do from here")),
-            Part("vote", [settings.ChangePullRequests], () => Voting(settings.ChangePullRequests)),
-            Part("profile heading", [], () => Ui.Section("Team profile")),
-            Part("profile", [_app.Profile, _app.ProfileRefusal], Profile),
-            Part("app heading", [], () => Ui.Section("This app")),
+            Part("do heading", [here], () => _doHeading = Ui.Section(here)),
+            Part("vote", [changes], () => Voting(changes)),
+            .. _session.Team is not ({ Deployments: not null } or { Releases: not null }) && !deploys ? Array.Empty<Control>() : [Part("deploy", [deploys, StartNeeds.Of(_session)], () => Deploying(deploys, StartNeeds.Of(_session)))],
+            Part("links heading", [], () => Ui.Section("Links")),
+            Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
+            Part("app heading", [], () => Ui.Section("This phone")),
             Part("fingerprint", [settings.AskFingerprint], () => Protection.Fingerprint(_shell, _app)),
             Part("explained", [], () => new LockExplained(_shell, _app)),
             Part("hide", [settings.HideContent], () => Ui.Switch(
                 "Hide the content in recent apps", LockWords.Hide, settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
             Part("theme", [settings.Theme], () => ThemeRow(settings.Theme)),
             Part("lists", [settings.RememberLists], () => Ui.Switch(
-                "Remember the lists", "titles and states, to start fast, comments and texts that are not sent, and changes without an answer. Off, an app that Android stops while it sends does not say at its next start what may have been changed", settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
+                "Remember the lists", LockWords.UnderLists(settings.RememberLists), settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
             Part("disconnect", [_app.IsDisconnecting], () => new DisconnectBlock(_app)),
         ];
 #if FIXTURES
@@ -107,55 +134,52 @@ internal sealed class SettingsView : ScreenView
             $"About {AboutWords.Name}, {version}", () => _shell.Navigation.Push(new AboutScreen()));
     }
 
-    private Control Connection()
-    {
-        var saved = _session.Saved;
-        return Ui.Setting(
-            $"{saved.Project}, {saved.Team}",
-            saved.UserName is { } person ? $"{_session.OrganisationName}, as {person}" : _session.OrganisationName,
-            Ui.Text("Change", colour: "Text.Accent"),
-            "Change the project and team",
-            _app.ChooseProject);
-    }
-
     private StackPanel Voting(bool isOn)
     {
         var block = new StackPanel();
-        block.Children.Add(Ui.Switch(WriteScopes.ChangePullRequests, WriteScopes.ChangePullRequestsUnder, isOn, () => _app.Set(s => s with { ChangePullRequests = !s.ChangePullRequests })));
+        block.Children.Add(Ui.Switch(WriteScopes.ChangePullRequests, WriteScopes.ChangePullRequestsUnder, isOn, () => _app.Set(s => s.WithShown(p => p with { ChangePullRequests = !p.ChangePullRequests }))));
         block.Children.Add(isOn
             ? RunRows.Box($"Needs {WriteScopes.Code} on the token", [Ui.Small(WriteScopes.CodeWarning, "Text.Secondary")], StatusKind.Waiting)
             : Line("Off, nothing of this shows, and the token does not need it."));
         return block;
     }
 
-    // A file exported on the computer, read once: Android's own list of files opens, and nothing is sent.
-    private StackPanel Profile()
+    // Shown only for a project with deploy targets or versions, or where it is on.
+    private StackPanel Deploying(bool isOn, StartNeeds needs)
     {
         var block = new StackPanel();
-        if (_app.ProfileRefusal is { } refusal)
+        block.Children.Add(Ui.Switch(WriteScopes.StartDeployments, needs.Under, isOn, () => _ = ToggleDeploymentsAsync()));
+        block.Children.AddRange(needs.Boxes.Select(n => RunRows.Box($"Needs {n.Scope} on the token", [Ui.Small(n.For, "Text.Secondary")], StatusKind.Waiting)));
+        if (!isOn)
         {
-            var banner = Ui.Banner(refusal, "Failed");
-            AutomationProperties.SetLiveSetting(banner, AutomationLiveSetting.Polite);
-            block.Children.Add(banner);
+            block.Children.Add(Line("Off, nothing of this shows, and the token does not need it."));
         }
 
-        if (_app.Profile is not { } profile)
-        {
-            block.Children.Add(Ui.Setting("No profile", TeamProfile.Offer, Ui.Text("Choose", colour: "Text.Accent"), "Choose a team profile", Choose));
-            return block;
-        }
-
-        if (profile.Problem is { } problem)
-        {
-            block.Children.Add(Ui.Banner($"{problem} It is not used.", "Waiting"));
-        }
-
-        var under = string.Join('\n', new[] { profile.Has, profile.From(_session.Time) }.OfType<string>());
-        block.Children.Add(Ui.Setting(profile.Name, under, Ui.Text("Replace", colour: "Text.Accent"), $"{profile.Name}, {under}. Replace the team profile", Choose));
-        block.Children.Add(Ui.Setting("Remove the profile", "from this phone only", null, "Remove the team profile", _app.RemoveProfile));
         return block;
+    }
 
-        static void Choose() => MainActivity.Current?.ChooseProfile();
+    private async Task ToggleDeploymentsAsync()
+    {
+        if (_app.Settings.Shown?.StartDeployments == true)
+        {
+            _app.TurnDeploymentsOff();
+        }
+        else if (await _app.TurnDeploymentsOnAsync(() => MainActivity.Current is { } activity && PhoneUi.Fingerprint.IsPossible(activity)
+            ? PhoneUi.Fingerprint.AskAsync(activity, $"Turn on {WriteScopes.StartDeployments}", _session.Saved.Project) : Task.FromResult(false)) is { } why)
+        {
+            _shell.Notice(why);
+        }
+    }
+
+    private Control Project(ProjectRow project) => ProjectSign.Row(
+        project, [project.Team, project.Profile], Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"),
+        $"{project.Name}, {project.Team}, {project.Profile}{(project.IsShown ? ", shown" : null)}", () => _shell.Navigation.Push(new ProjectScreen(project.Id)));
+
+    // Of a version with one project, which showed it as not used.
+    private Control Waiting(WaitingProfile profile)
+    {
+        var under = $"a team profile for {profile.Project}, which is not on this phone. It is used when you add that project";
+        return Ui.Setting(profile.Name, under, Ui.Text("Remove", colour: "Text.Accent"), $"{profile.Name}, {under}. Remove the profile", _app.Profiles.RemoveWaiting);
     }
 
     private Control ThemeRow(ThemeChoice chosen) => Ui.Setting(

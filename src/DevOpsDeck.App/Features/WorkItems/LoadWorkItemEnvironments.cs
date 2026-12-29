@@ -417,7 +417,7 @@ public static class LoadWorkItemEnvironments
 
         foreach (var run in runs.Where(r => r.Current is null))
         {
-            notes.Add($"What runs on {run.Environment} is not known: the runs read do not say.");
+            notes.Add($"What runs on {run.Environment} is {run.NotKnown}{(run.NotKnownSince is null ? ": the runs read do not say" : string.Empty)}.");
         }
 
         foreach (var run in runs.Where(r => r.Current is not null && r.Commit is null))

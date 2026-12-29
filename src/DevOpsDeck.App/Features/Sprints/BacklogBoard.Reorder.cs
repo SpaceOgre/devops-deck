@@ -159,6 +159,10 @@ public sealed partial class BacklogBoard
         return new StoryDrop(dragged, story, below, rows[end].Id);
     }
 
+    /// <summary>Whether <paramref name="overId"/> is listed in the group of <paramref name="dragged"/>: a row moves only there.</summary>
+    public bool IsInGroupOf(int dragged, int overId) =>
+        Groups.Any(g => g.Rows.Any(r => r.Id == dragged) && g.Rows.Any(r => r.Id == overId));
+
     /// <summary>
     /// Puts the story where <see cref="Drop"/> shows, by the list as it is now (a refresh may have changed it since the
     /// line was drawn), and sends it at once; returns why not, or null.

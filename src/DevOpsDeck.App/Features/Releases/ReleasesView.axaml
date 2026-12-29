@@ -19,27 +19,18 @@
             <Setter Property="Height" Value="{StaticResource Size.Row}" />
             <Setter Property="Padding" Value="{StaticResource Inset.Row}" />
         </Style>
-        <!-- A day of a sprint's timeline: development, test (from the freeze), release (after the last day); the start,
-             freeze, last day and expected Prod day taller; today the strongest text colour and taller. -->
-        <Style Selector="Border.day">
-            <Setter Property="Width" Value="{StaticResource Size.TimelineDay}" />
-            <Setter Property="Height" Value="{StaticResource Size.TimelineDay}" />
-            <Setter Property="Margin" Value="{StaticResource Inset.TimelineDay}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Background" Value="{DynamicResource Border.Strong}" />
+        <!-- A sprint's phase, in the colours its bar has in the calendar. -->
+        <Style Selector="c|Badge.development">
+            <Setter Property="Background" Value="{DynamicResource Phase.Development.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Phase.Development.Foreground}" />
         </Style>
-        <Style Selector="Border.day.test">
-            <Setter Property="Background" Value="{DynamicResource Text.Muted}" />
+        <Style Selector="c|Badge.test">
+            <Setter Property="Background" Value="{DynamicResource Phase.Test.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Phase.Test.Foreground}" />
         </Style>
-        <Style Selector="Border.day.release">
-            <Setter Property="Background" Value="{DynamicResource Border.Default}" />
-        </Style>
-        <Style Selector="Border.day.mark">
-            <Setter Property="Height" Value="{StaticResource Size.TimelineDay.Mark}" />
-        </Style>
-        <Style Selector="Border.day.today">
-            <Setter Property="Height" Value="{StaticResource Size.TimelineDay.Mark}" />
-            <Setter Property="Background" Value="{DynamicResource Text.Primary}" />
+        <Style Selector="c|Badge.release">
+            <Setter Property="Background" Value="{DynamicResource Phase.Release.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Phase.Release.Foreground}" />
         </Style>
     </UserControl.Styles>
 
@@ -64,7 +55,12 @@
                     <c:ProjectRow DockPanel.Dock="Top" Choices="{Binding Panes.Projects.Choices}" />
 
                     <ScrollViewer>
-                        <StackPanel Margin="{StaticResource Inset.1}">
+                        <StackPanel>
+                            <!-- Scrolled with the list, so a tall calendar never keeps the list off the page. -->
+                            <Panel IsVisible="{Binding Board.Head.HasHead}">
+                                <rel:ReleaseHeadView DataContext="{Binding Board.Head}" />
+                            </Panel>
+                            <StackPanel Margin="{StaticResource Inset.1}">
                             <c:ErrorBanner Text="{Binding Board.Error}" Margin="{StaticResource Inset.Row}" />
                             <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
                                        Text="{Binding Board.CutText}"
@@ -84,34 +80,19 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="rel:ReleaseGroup">
                                         <StackPanel>
-                                            <c:SectionHeader Title="{Binding Title}" Count="{Binding Count}" Padding="{StaticResource Inset.Row}" />
-                                            <!-- The sprint's days, start to expected Prod (each day's tooltip names it), and its dates with ISO weeks. -->
-                                            <DockPanel Margin="{StaticResource Inset.Row}" HorizontalSpacing="{StaticResource Space.2}">
-                                                <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Timeline}" VerticalAlignment="Center"
-                                                              AutomationProperties.Name="Timeline">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <StackPanel Orientation="Horizontal" />
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="rel:TimelineDay">
-                                                            <Border Classes="day" Classes.test="{Binding IsTest}" Classes.release="{Binding IsRelease}"
-                                                                    Classes.mark="{Binding IsMark}" Classes.today="{Binding IsToday}"
-                                                                    ToolTip.Tip="{Binding ToolTip}" />
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                                <TextBlock Classes="small muted" Text="{Binding DatesLine}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                                           ToolTip.Tip="{Binding DatesLine}" />
-                                            </DockPanel>
-                                            <TextBlock Classes="small secondary" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
-                                                       Text="{Binding Note}"
-                                                       IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                            <!-- The environments' column headers (as wide as the cells below, at the same right edge, so they stay
-                                                 over the cells at any width). -->
-                                            <DockPanel Margin="{StaticResource Inset.Row}" HorizontalSpacing="{StaticResource Space.2}" IsVisible="{Binding HasHeaders}">
-                                                <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Headers}" IsVisible="{Binding HasHeaders}" VerticalAlignment="Center">
+                                            <!-- The sprint, its phase and days left, and the names over the cells below (as wide as they are and at the same
+                                                 right edge, so they stay over them at any width). -->
+                                            <c:PriorityRowPanel Margin="{StaticResource Inset.SprintHeader}" Spacing="{StaticResource Space.2}">
+                                                <TextBlock c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                                           Classes="small secondary" FontWeight="SemiBold" Text="{Binding Heading}" TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center" ToolTip.Tip="{Binding Title}" />
+                                                <c:Badge c:PriorityRowPanel.GiveWay="2" Classes.development="{Binding IsDevelopment}" Classes.test="{Binding IsTest}" Classes.release="{Binding IsRelease}"
+                                                         Text="{Binding PhaseText}" VerticalAlignment="Center"
+                                                         IsVisible="{Binding PhaseText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                <TextBlock c:PriorityRowPanel.GiveWay="1" Classes="small muted" Text="{Binding DaysLeftText}" VerticalAlignment="Center"
+                                                           IsVisible="{Binding DaysLeftText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                <ItemsControl c:PriorityRowPanel.DockRight="True" ItemsSource="{Binding Headers}" IsVisible="{Binding HasHeaders}"
+                                                              VerticalAlignment="Center">
                                                     <ItemsControl.ItemsPanel>
                                                         <ItemsPanelTemplate>
                                                             <StackPanel Orientation="Horizontal" />
@@ -119,18 +100,24 @@
                                                     </ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="rel:EnvironmentHeader">
-                                                            <Panel Width="{StaticResource Size.ReleaseCell}" ClipToBounds="True" ToolTip.Tip="{Binding Name}">
-                                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" HorizontalAlignment="Center">
-                                                                    <c:ColourDot Status="Neutral" IsVisible="{Binding HasColour}" VerticalAlignment="Center"
-                         Colour="{Binding Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
-                                                                    <c:Badge Text="{Binding Name}" Tone="{Binding Tone}" VerticalAlignment="Center" />
-                                                                </StackPanel>
+                                                            <!-- A long name trims inside its column, with the whole name in the tooltip. -->
+                                                            <Panel Width="{StaticResource Size.ReleaseCell}" Background="Transparent" ToolTip.Tip="{Binding Name}">
+                                                                <DockPanel HorizontalSpacing="{StaticResource Space.1}" HorizontalAlignment="Center"
+                                                                           Margin="{StaticResource Inset.ColumnHeader}">
+                                                                    <c:ColourDot DockPanel.Dock="Left" Status="Neutral" IsVisible="{Binding HasColour}" VerticalAlignment="Center"
+                                                                                 Colour="{Binding Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+                                                                    <c:Badge Text="{Binding Name}" Tone="{Binding Tone}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                                </DockPanel>
                                                             </Panel>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-                                                <Panel />
-                                            </DockPanel>
+                                            </c:PriorityRowPanel>
+                                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap" Text="{Binding DatesLine}"
+                                                       IsVisible="{Binding ShowsDates}" />
+                                            <TextBlock Classes="small secondary" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                                       Text="{Binding Note}"
+                                                       IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                             <ListBox ItemsSource="{Binding Rows}"
                                                      ItemTemplate="{StaticResource RowTemplate}"
                                                      ItemsPanel="{StaticResource AllRowsPanel}"
@@ -144,6 +131,8 @@
                                                      design:ListSelection.Rows="{Binding Detail.Selection}"
                                                      IsVisible="{Binding HasHotfixes}"
                                                      AutomationProperties.Name="Hotfixes on older lines" />
+                                            <Button Classes="ghost more-row" Content="{Binding QuietText}" Command="{Binding ToggleQuietCommand}"
+                                                    IsVisible="{Binding QuietText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                             <Button Classes="ghost more-row" Content="{Binding MoreText}" Command="{Binding ShowMoreOrFewerCommand}"
                                                     IsVisible="{Binding HasMoreOrFewer}" />
                                             <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
@@ -160,6 +149,7 @@
                             <Button x:Name="HideLaterButton" Classes="ghost more-row" Content="{Binding Board.HideLaterText}"
                                     Command="{Binding Board.HideLaterCommand}"
                                     IsVisible="{Binding Board.HideLaterText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>

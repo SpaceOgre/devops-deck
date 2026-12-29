@@ -160,6 +160,11 @@ def main():
     write("common-feature.json", {"commonCommit": old["commitId"], "changes": []})
     answer(f"{REPO}/diffs/commits", "common-feature.json", f"baseVersion={FEATURE_TIP}&targetVersion={main_tip}")
 
+    # The commit of v2.7.1, a tag without a message: its date says how old the tag can be at most.
+    patch = commit(RELEASE_27[1])
+    write("commit-v2.7.1.json", patch)
+    answer(f"{REPO}/commits/{patch['commitId']}", "commit-v2.7.1.json")
+
     built = commit(RUN_9124)
     write("commit-9124.json", built)
     answer(f"{REPO}/commits/{built['commitId']}", "commit-9124.json")

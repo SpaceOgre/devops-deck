@@ -68,7 +68,10 @@ internal sealed class PullRequestView : ScreenView
     {
         var pr = _page.Shown;
         _header.Child = Part("header", [_page.Repository, _page.Address], () => ItemHeader.Build(
-            _shell, _page.Repository is { } repository ? $"!{_page.Id}, {repository}" : $"!{_page.Id}", $"!{_page.Id} {_page.Title}", _page.Address));
+            _shell,
+            ItemHeader.WithId(_shell, $"!{_page.Id}", _page.Id, Ui.Text(_page.Repository ?? string.Empty, colour: "Text.Secondary", wrap: false), isIdFirst: true),
+            $"!{_page.Id} {_page.Title}",
+            _page.Address));
 
         List<Control> parts = [];
         if (_page.Details.Trouble is { } trouble && !_page.Details.IsReading)
@@ -131,7 +134,30 @@ internal sealed class PullRequestView : ScreenView
             foot.Add(Part("buttons", [under.Above, under.Under, .. under.Buttons], () => PullRequestButtons.Build(_shell, _session, _page, under)));
         }
 
+        // Where the buttons would be with the switch on.
+        if (_screen.Tab == PullRequestTab.Overview && _shell.ShowsSwitchLine(_page))
+        {
+            foot.Add(Part("switch line", [], SwitchOff));
+        }
+
         _footer.Child = Stacked(foot);
+    }
+
+    private Control SwitchOff()
+    {
+        var words = Ui.Flat(Ui.Text(SwitchLine.Words, colour: "Text.Accent"), () => _shell.Navigation.Push(new SettingsScreen(AtSwitch: true)), SwitchLine.Words);
+        words.HorizontalAlignment = HorizontalAlignment.Stretch;
+        words.HorizontalContentAlignment = HorizontalAlignment.Left;
+        var cross = Ui.Flat(Ui.Icon("Icon.Close", colour: "Text.Secondary"), () =>
+        {
+            _shell.HideSwitchLine();
+            Draw();
+        }, SwitchLine.Hide);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        grid.Children.Add(words);
+        grid.Children.Add(cross.At(column: 1));
+        return new Border { Child = grid, Padding = new Thickness(Sizes.Edge - Sizes.IconGap, Sizes.SmallGap), BorderThickness = new Thickness(0, 1, 0, 0) }
+            .Token(Border.BorderBrushProperty, "Border.Subtle");
     }
 
     private Control Facts(PullRequestSnapshot? pr)
@@ -237,7 +263,7 @@ internal sealed class PullRequestView : ScreenView
         }
 
         var all = _page.ShowsAll(_screen.AllThreads);
-        var choice = Part("choice", [all, details], () =>
+        var choice = Part("choice", [all, _page.OpenThreads, _page.Threads.Count], () =>
         {
             var row = Ui.Wrapped(
                 Ui.Chip($"Open {_page.OpenThreads}", !all, () => _shell.Navigation.Replace(_screen with { AllThreads = false })),
@@ -256,6 +282,9 @@ internal sealed class PullRequestView : ScreenView
     private Control Thread(PullRequestThread thread)
     {
         var file = _page.FileOf(thread);
+
+        // A card stays while it says the same: its thumbs follow the likes by themselves.
+        thread = _page.CardOf(thread);
         return Part($"thread {thread.Id}", [thread, file?.Path, .. thread.Comments.Select(c => _session.OwnComments.Of(_page, thread, c).Value)], () => ThreadCard.Build(
             _shell, _session, _page, thread, thread.Location ?? "On the pull request",
             file is null ? null : () => _shell.Navigation.Push(new FileScreen(_page.Id, file.Path, thread.Id))));

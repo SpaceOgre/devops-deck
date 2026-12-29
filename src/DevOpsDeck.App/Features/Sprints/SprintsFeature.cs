@@ -171,6 +171,14 @@ public static class SprintsFeature
         };
         yield return new PaletteCommand("Plan: discard", () => _ = plan.DiscardAsync()) { Detail = plan.Draft.IsEmpty ? "nothing planned" : "drops the plan" };
         yield return new PaletteCommand("Plan: move to the other side", plan.MoveAcross) { Shortcut = "S", Detail = plan.Selected?.Item.Name ?? "nothing selected" };
+        if (plan.Selected is { } row)
+        {
+            foreach (var action in new[] { WorkItems.WorkItemActions.Open, WorkItems.WorkItemActions.CopyId, WorkItems.WorkItemActions.CopyLink })
+            {
+                yield return new PaletteCommand(action.Title, () => page.StartAction(action.Name)) { Detail = row.Item.Name, Shortcut = action.Shortcut };
+            }
+        }
+
         yield return new PaletteCommand("Plan: tick or untick", () => plan.Tick(plan.Selected)) { Shortcut = "Space", Detail = plan.Selected?.Item.Name ?? "nothing selected" };
         yield return new PaletteCommand("Plan: take back from the plan", () => plan.RemoveSelected()) { Shortcut = "Delete", Detail = plan.Selected?.Item.Name ?? "nothing selected" };
         foreach (var side in new[] { plan.Left, plan.Right })

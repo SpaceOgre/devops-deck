@@ -50,9 +50,7 @@ every work item of the team in the relevant sprints, so the team's work is one l
 (`TeamWorkItemLists`, `WorkItemRules.Group`, `WorkItemRowViewModel` and `WorkItemRow` in the team style,
 `WorkItemDetailViewModel` and `WorkItemDetailView`, `WorkItemKeyboard`, `IWorkItemPage`): the page is about sprints,
 and the Work items slice already reads the Sprints slice's contract for its phases, so each slice uses only the other's
-public types. The page is built from the shared list pieces as the Pull requests page is (toolbar with "Updated" and
-Refresh, `ErrorBanner`, `ListPaneSplitter` with the shared `ListPaneWidth`, `ListSelection`, `ListKeyboard` through the
-key router with the right-click menu and Copy id / Copy link, `PaneFrame`s, the footer's `PaneChip` and keys).
+public types. The page is built from the shared list pieces ([adding a list slice](../../AGENTS.md#adding-a-list-slice)).
 
 What it shows:
 
@@ -344,7 +342,8 @@ The request (`ReorderBacklogStory.Request` and `SendAsync`, used by the plan's s
 | Backlog | `PATCH {project}/{team}/_apis/work/workitemsorder` | `ids` (the story), `parentId` (its own parent, 0 for none), `previousId`, `nextId` (0 at an end) |
 | A sprint | `PATCH {project}/{team}/_apis/work/iterations/{id}/workitemsorder` | the same and `iterationPath` |
 
-The drag is `Shared/Design/RowDrag` (`IRowDragHandler`; lists and drop line are the page's). `--action
+The drag is `Shared/Design/RowDrag` (`IRowDragHandler`, also Plan's; lists and drop line are the page's): a `DragCard`
+follows the pointer, the cursor says what a drop would do (`RowDropKind`). `--action
 move-up|move-down|move-top|move-bottom` moves the selected story (sent at once by the screenshot's wait; fixture mode
 only) and `drop-line:<id>` shows the drop line above that story and sends nothing.
 
@@ -384,6 +383,7 @@ stories are moved into a **draft** that one review sends.
   (held over the chooser button, it opens; an open chooser covers its rows for a drop, `IRowDragHandler.Covers`). Stories
   only; a task or bug is not ticked, moved or ordered on its own. After S the row beside the moved one is selected; a held
   S, Space or Delete acts once; a drop-down that has the focus keeps every key.
+- **Mouse**: a double click opens a row beside; the row's menu, Ctrl+C and O copy and open.
 - **The draft** (`PlanDraft`, kept in `PlanStore` for the run): one for all sprints, never written to disk. **Nothing is
   sent while planning**, the order included: here a move is not the direct action of the Backlog view. It stays over the
   views, pages and a page made again.
@@ -673,7 +673,7 @@ Data and requests (`WorkItemsClient`):
 | Change state | `PATCH _apis/wit/workitems/{id}` (`application/json-patch+json`) | `test /rev`, then `add /fields/System.State`; after a failure of this or Assign to me the list is read again, so the next try has the right revision (`WorkItemUndo.UpdateAsync`) |
 | Assign to me (direct) | the same | `test /rev`, then `add /fields/System.AssignedTo` with my unique name from `connectionData`; Undo: `test /rev` (the answer's), then `add` the earlier assignee's unique name (`WorkItemSnapshot.AssignedToUniqueName`, read from `System.AssignedTo.uniqueName`) or `remove /fields/System.AssignedTo` |
 | One item's texts and relations | `POST _apis/wit/workitemsbatch?api-version=7.2-preview.1` body `{"ids":[id],"errorPolicy":"omit","$expand":"all"}` | selected row only; every field, `relations` and `multilineFieldsFormat` (`WorkItemsClient.GetDetailsAsync`) |
-| Comments | `GET {project}/_apis/wit/workItems/{id}/comments?$top=50&order=desc&api-version=7.2-preview.4` | selected row only, one page |
+| Comments | `GET {project}/_apis/wit/workItems/{id}/comments?$top=50&order=desc&$expand=reactions&api-version=7.2-preview.4` | selected row only, one page; [reactions](reactions.md) |
 | Comment | `POST {project}/_apis/wit/workItems/{id}/comments?format=markdown&api-version=7.2-preview.4` body `{"text": …}` | `WorkItemsClient.CommentBody` |
 
 - One `SyncSource` (`WorkItemLists`, visible 60 s, background 5 min), shared per connection by every page that shows
@@ -931,8 +931,8 @@ work item is on, in two parts with different costs.
 - **States and notes** (`EnvironmentChangeRow.StateText` and `VersionText`, `LoadWorkItemEnvironments.Notes`): "merged
   into release/2.7", "port to main", "not in main yet · merged into …", "open into release/2.7: not merged yet", "open into feature/x: not counted", "completed, but Azure DevOps sent no merge commit: not
   checked", "in another project: not read", "not in the versioned repository: what is deployed is not built from it",
-  "could not be read: …"; notes for links that are not a pull request or commit, "What runs on Demo is not known: no
-  deployment in the runs read succeeded." (its cells and the overall line say not known, never "not on Demo"), a deployment whose commit is unknown, checks that failed ("its cell says not known; the next selection
+  "could not be read: …"; notes for links that are not a pull request or commit, "What runs on Demo is not known: the
+  runs read do not say." or "… since v2.7.1 was run again." (also its cells, never "not on Demo"), a deployment whose commit is unknown, checks that failed ("its cell says not known; the next selection
   asks again") and the cap ("Stopped after 30 checks, the most one selection makes: the cells not checked say not
   known.", `CommitAncestry.MaxChecksPerSelection`: cells, what is on its way, versions and since when share it, in that
   order, each pass over every change before the next).

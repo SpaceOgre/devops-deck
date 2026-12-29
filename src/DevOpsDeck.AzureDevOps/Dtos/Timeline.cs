@@ -27,6 +27,7 @@ public sealed record Timeline(IReadOnlyList<TimelineRecord>? Records);
 /// Its log (a job's or a task's), once it has one: <c>id</c> is what Builds - Get Build Log takes. Its <c>url</c> is never
 /// followed; the address is built from the ids.
 /// </param>
+/// <param name="PreviousAttempts">Where its earlier attempts are, once it was run again; null or empty before.</param>
 public sealed record TimelineRecord(
     Guid Id,
     Guid? ParentId,
@@ -40,7 +41,14 @@ public sealed record TimelineRecord(
     DateTimeOffset? FinishTime,
     int Attempt,
     IReadOnlyList<TimelineIssue>? Issues,
-    BuildLogReference? Log = null);
+    BuildLogReference? Log = null,
+    IReadOnlyList<TimelineAttempt>? PreviousAttempts = null);
+
+/// <summary>An earlier attempt of a record: which record of which of the run's timelines it is.</summary>
+/// <param name="Attempt">The attempt's number.</param>
+/// <param name="TimelineId">The timeline that holds it (<c>BuildClient.GetEarlierTimelineAsync</c>).</param>
+/// <param name="RecordId">The record's id in that timeline.</param>
+public sealed record TimelineAttempt(int Attempt, Guid? TimelineId, Guid? RecordId);
 
 /// <summary>A record's log, as the timeline names it (<c>BuildLogReference</c>).</summary>
 /// <param name="Id">The log's id within the run.</param>

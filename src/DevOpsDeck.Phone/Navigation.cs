@@ -51,6 +51,7 @@ public enum CommentOn
 [JsonDerivedType(typeof(SearchScreen), "search")]
 [JsonDerivedType(typeof(SprintSheet), "sprints")]
 [JsonDerivedType(typeof(SprintFilterSheet), "sprintFilter")]
+[JsonDerivedType(typeof(PullFilterSheet), "pullFilter")]
 [JsonDerivedType(typeof(CodeFolderScreen), "codeFolder")]
 [JsonDerivedType(typeof(CodeFileScreen), "codeFile")]
 [JsonDerivedType(typeof(BranchSheet), "branches")]
@@ -58,6 +59,8 @@ public enum CommentOn
 [JsonDerivedType(typeof(WikiSheet), "wikis")]
 [JsonDerivedType(typeof(WikiSearchScreen), "wikiSearch")]
 [JsonDerivedType(typeof(SettingsScreen), "settings")]
+[JsonDerivedType(typeof(ProjectSheet), "projects")]
+[JsonDerivedType(typeof(ProjectScreen), "project")]
 [JsonDerivedType(typeof(TokenCheckScreen), "tokenCheck")]
 [JsonDerivedType(typeof(AboutScreen), "about")]
 [JsonDerivedType(typeof(LicencesScreen), "licences")]
@@ -68,6 +71,7 @@ public enum CommentOn
 [JsonDerivedType(typeof(FailedTestScreen), "failedTest")]
 [JsonDerivedType(typeof(ReleaseScreen), "release")]
 [JsonDerivedType(typeof(RunScopeSheet), "runScope")]
+[JsonDerivedType(typeof(ReactionSheet), "reaction")]
 [JsonDerivedType(typeof(RunPipelineSheet), "runPipeline")]
 [JsonDerivedType(typeof(MyListScreen), "myList")]
 [JsonDerivedType(typeof(CommentScreen), "comment")]
@@ -111,6 +115,12 @@ public sealed record CommentScreen(CommentOn On, int Id, OwnComment? Edit = null
 /// <param name="Thread">Its thread on a pull request; 0 on a work item, which has none.</param>
 public sealed record OwnComment(int Id, int Thread = 0);
 
+/// <summary>What the dots over a file or a log offer. Never saved: it is what is on the screen under it.</summary>
+public sealed record FileMenuSheet(PullRequests.FileMenu Menu) : Screen
+{
+    public override bool IsSheet => true;
+}
+
 /// <summary>Azure DevOps refused a write: what the token needs for one.</summary>
 /// <param name="NeedsCode">It was one of those that need Change pull requests, and Code: Read &amp; write.</param>
 public sealed record WriteRefusedSheet(bool NeedsCode = false) : Screen
@@ -149,6 +159,39 @@ public sealed record ApprovalScreen(Guid Id) : Screen;
 /// (<see cref="Writing.ApprovalAnswers.Asking"/>). Never saved: after a restart nobody has just tapped anything.
 /// </summary>
 public sealed record ApprovalAskSheet(Writing.AnswerQuestion Question) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>The dots of a deploy target: what can be started there. Never saved: a tap opens it.</summary>
+/// <param name="Target">The target's key.</param>
+public sealed record DeployMenuSheet(string Target) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>What to deploy, and where (<see cref="Team.DeployPage"/>). Never saved, as nothing of a deployment is: after a restart nobody has just chosen anything.</summary>
+/// <param name="Kind">Deploy or Redeploy.</param>
+/// <param name="Target">The target it was started on; null for none yet.</param>
+public sealed record DeployScreen(Team.DeployKind Kind, string? Target) : Screen;
+
+/// <summary>One of its choices.</summary>
+public sealed record DeployPickSheet(DeployScreen Of, Team.DeployPick Pick) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>The question before a deployment: of this one and no other. It is asked for as long as this is open (<see cref="Writing.DeploymentStarts.Asking"/>).</summary>
+public sealed record DeployAskScreen(Writing.DeployQuestion Question) : Screen;
+
+/// <summary>The question before a new version is tagged, with everything it says (<see cref="Team.TagPage"/>). Never saved: after a restart nobody has just asked for one.</summary>
+/// <param name="Version">The key of the version in Releases, <c>next:2.8.1</c>.</param>
+public sealed record TagScreen(string Version) : Screen;
+
+/// <summary>The six reactions for a comment on a work item. Never saved: a tap opens it.</summary>
+/// <param name="Id">The work item's number.</param>
+/// <param name="Comment">The comment's id.</param>
+public sealed record ReactionSheet(int Id, int Comment) : Screen
 {
     public override bool IsSheet => true;
 }
@@ -204,6 +247,12 @@ public sealed record SearchScreen(Guid? Repository = null, string? Branch = null
 
 /// <summary>The choice of a sprint, or the backlog.</summary>
 public sealed record SprintSheet : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>The filter of the Pull requests place.</summary>
+public sealed record PullFilterSheet : Screen
 {
     public override bool IsSheet => true;
 }
@@ -284,7 +333,32 @@ public sealed record WikiSheet : Screen
 /// <summary>The search in the wiki. What was searched for is not part of it: that is never written anywhere.</summary>
 public sealed record WikiSearchScreen : Screen;
 
-public sealed record SettingsScreen : Screen;
+/// <param name="AtSwitch">It begins at the switch "Change pull requests".</param>
+public sealed record SettingsScreen(bool AtSwitch = false) : Screen;
+
+/// <summary>The choice of another of the phone's projects.</summary>
+public sealed record ProjectSheet : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>What Settings has of one of the phone's projects, shown or not.</summary>
+/// <param name="Project">Its id.</param>
+public sealed record ProjectScreen(Guid Project) : Screen;
+
+/// <summary>The question before a project is removed from the phone. Never saved: after a restart nobody has just tapped anything.</summary>
+/// <param name="Project">Its id.</param>
+public sealed record RemoveProjectSheet(Guid Project) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>A chosen team profile names another of the phone's projects than the one it was chosen for. Never saved.</summary>
+/// <param name="Project">The one it names.</param>
+public sealed record ProfileForSheet(Guid Project) : Screen
+{
+    public override bool IsSheet => true;
+}
 
 /// <summary>What the app is, opened from the last row of Settings.</summary>
 public sealed record AboutScreen : Screen;
@@ -465,6 +539,56 @@ public sealed class Navigation
         }
     }
 
+    /// <summary>A deployment has ended: its screens close, all of them or the question alone, and <paramref name="next"/> is over what was under them.</summary>
+    /// <param name="question">The question that has ended.</param>
+    /// <param name="next">What is shown then; null for the choice before the question, which stays.</param>
+    internal void EndDeployment(Writing.DeployQuestion question, Screen? next)
+    {
+        if (Top is not DeployAskScreen { Question: var shown } || shown != question)
+        {
+            return;
+        }
+
+        _stack.RemoveAt(_stack.Count - 1);
+        if (next is not null)
+        {
+            _stack.RemoveAll(s => s is DeployScreen or DeployPickSheet or DeployMenuSheet);
+            _stack.Add(next);
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>Every screen of a deployment closes, and what is over one with it.</summary>
+    /// <returns>Whether there was one.</returns>
+    internal bool CloseDeployments()
+    {
+        var first = _stack.FindIndex(s => s is DeployScreen or DeployPickSheet or DeployMenuSheet or DeployAskScreen);
+        if (first < 0)
+        {
+            return false;
+        }
+
+        _stack.RemoveAll(s => s is DeployScreen or DeployPickSheet or DeployMenuSheet or DeployAskScreen);
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>The screen that tags a version closes, and what is over it with it.</summary>
+    /// <returns>Whether there was one.</returns>
+    internal bool CloseTag()
+    {
+        var first = _stack.FindIndex(s => s is TagScreen);
+        if (first < 0)
+        {
+            return false;
+        }
+
+        _stack.RemoveRange(first, _stack.Count - first);
+        Changed?.Invoke();
+        return true;
+    }
+
     /// <summary>
     /// Another branch was chosen: the choice closes, and the folder under it and those above that one are of the new branch, so
     /// that back goes up in the same branch.
@@ -510,11 +634,15 @@ public sealed class Navigation
         return true;
     }
 
-    /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun, nor a diagram, which is its text.</summary>
-    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or StoppedWriteSheet or DiagramScreen))], NavigationJsonContext.Default.ListScreen);
+    /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change that was begun, nor a diagram, which is its text.</summary>
+    /// <param name="project">The project whose screens they are: the same number is another item in another one.</param>
+    internal string Save(Guid? project) => JsonSerializer.Serialize(new SavedScreens(project, [.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or ReactionSheet or StoppedWriteSheet or RemoveProjectSheet or ProfileForSheet or DiagramScreen or FileMenuSheet or DeployMenuSheet or DeployScreen or DeployPickSheet or DeployAskScreen or TagScreen))]), NavigationJsonContext.Default.SavedScreens);
 
-    /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
-    public void Restore(string? saved)
+    /// <summary>
+    /// Shows a saved stack again, or its place only when it is of another project than <paramref name="project"/>; a text it cannot read
+    /// leaves things as they are.
+    /// </summary>
+    internal void Restore(string? saved, Guid? project)
     {
         if (string.IsNullOrEmpty(saved))
         {
@@ -523,13 +651,17 @@ public sealed class Navigation
 
         try
         {
-            if (JsonSerializer.Deserialize(saved, NavigationJsonContext.Default.ListScreen) is [PlaceScreen first, .. var rest]
+            // A version with one project (up to 0.9.4) saved the screens alone: they are of the one there is.
+            var (of, screens) = saved.StartsWith('[')
+                ? new SavedScreens(project, JsonSerializer.Deserialize(saved, NavigationJsonContext.Default.ListScreen) ?? [])
+                : JsonSerializer.Deserialize(saved, NavigationJsonContext.Default.SavedScreens) ?? new SavedScreens(project, []);
+            if (screens is [PlaceScreen first, .. var rest]
                 && Enum.IsDefined(first.Place) && rest.TrueForAll(s => s is not (null or PlaceScreen)))
             {
                 _isEntry = false;
                 _stack.Clear();
                 _stack.Add(first);
-                _stack.AddRange(rest);
+                _stack.AddRange(of == project ? rest : []);
                 Changed?.Invoke();
             }
         }
@@ -550,4 +682,10 @@ public sealed class Navigation
         typeof(Storage.StoredNumber<CommentOn>),
     ])]
 [JsonSerializable(typeof(List<Screen>))]
+[JsonSerializable(typeof(SavedScreens))]
 internal sealed partial class NavigationJsonContext : JsonSerializerContext;
+
+/// <summary>The screens of one project, as Android keeps them.</summary>
+/// <param name="Project">The project's id; null before the phone was connected.</param>
+/// <param name="Screens">The stack.</param>
+internal sealed record SavedScreens(Guid? Project, List<Screen> Screens);

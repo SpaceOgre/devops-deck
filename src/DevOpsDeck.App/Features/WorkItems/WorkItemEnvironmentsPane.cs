@@ -224,9 +224,9 @@ public sealed class EnvironmentChangeRow
         {
             EnvironmentCellState.In => $"On {run.Environment}: {run.Label} contains it.",
             EnvironmentCellState.NotIn => $"Not on {run.Environment}: {run.Label} does not contain it.",
-            EnvironmentCellState.NothingDeployed => $"Not known for {run.Environment}: the runs read do not say what runs there.",
+            EnvironmentCellState.NothingDeployed => NotKnown(run),
             EnvironmentCellState.Coming when run.Current is null && cell.Incoming is { } coming =>
-                $"Not known for {run.Environment}: the runs read do not say what runs there. {WorkItemEnvironmentsRule.DeploymentText(coming)}, {DeploymentPresenter.InFlightText(coming)}, contains it.",
+                $"{NotKnown(run)} {WorkItemEnvironmentsRule.DeploymentText(coming)}, {DeploymentPresenter.InFlightText(coming)}, contains it.",
             EnvironmentCellState.Coming when cell.Incoming is { } incoming =>
                 $"Not on {run.Environment} yet: {run.Label} does not contain it, but {WorkItemEnvironmentsRule.DeploymentText(incoming)}, {DeploymentPresenter.InFlightAside(incoming)}, does.",
             EnvironmentCellState.Coming or EnvironmentCellState.Unknown => $"Not known for {run.Environment} ({run.Label}): the check could not be made.",
@@ -235,6 +235,10 @@ public sealed class EnvironmentChangeRow
             ? $"{text} A port to {result.Branch.Name}: it goes out with {(result.FirstVersion ?? result.Expected?.Version ?? "the next minor version")}; the fix it ports counts on its own."
             : text;
     }
+
+    private static string NotKnown(EnvironmentRun run) => run.NotKnownSince is { } since
+        ? $"Not known for {run.Environment} {since}."
+        : $"Not known for {run.Environment}: the runs read do not say what runs there.";
 }
 
 /// <summary>

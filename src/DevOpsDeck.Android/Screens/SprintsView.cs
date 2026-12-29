@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
@@ -15,8 +16,8 @@ namespace DevOpsDeck.PhoneUi.Screens;
 /// <summary>The Sprints place: a sprint's stories with their tasks and bugs, or the backlog's.</summary>
 internal sealed class SprintsView : ScreenView
 {
-    // Rows are drawn as far as they are scrolled to: a sprint can have hundreds.
-    private const int Drawn = 60;
+    // About a row's height: a sprint can have hundreds, and only those near the screen are drawn.
+    private const double RowHeight = 64;
 
     private readonly Shell _shell;
     private readonly PhoneSession _session;
@@ -27,7 +28,7 @@ internal sealed class SprintsView : ScreenView
     private readonly StackPanel _says = new();
     private readonly StackPanel _body;
     private readonly ScrollViewer _scroll;
-    private int _drawn = Drawn;
+    private readonly RowsPanel<LazyPart> _rows;
     private object?[] _of = [];
 
     internal SprintsView(Shell shell, PhoneSession session)
@@ -42,16 +43,9 @@ internal sealed class SprintsView : ScreenView
         var header = Ui.Column(0, PlaceHeader.Around(shell, new Panel { Children = { _choose, words } }), _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        (var whole, _body) = Scrolled(_page.RefreshAsync, _ => Story());
         _scroll = (ScrollViewer)_body.Parent!;
-        _scroll.ScrollChanged += (_, _) =>
-        {
-            if (_drawn < _page.Rows.Count && _scroll.Offset.Y + (2 * _scroll.Viewport.Height) > _scroll.Extent.Height)
-            {
-                _drawn += Drawn;
-                Draw();
-            }
-        };
+        _rows = LazyRows(_scroll, RowHeight);
         Children.Add(whole.At(row: 1));
         _page.Changed += Draw;
         Draw();
@@ -69,7 +63,7 @@ internal sealed class SprintsView : ScreenView
         object?[] of = [_page.Title, _page.Scope, _page.Filter];
         if (!of.SequenceEqual(_of))
         {
-            (_of, _drawn, _scroll.Offset) = (of, Drawn, default);
+            (_of, _scroll.Offset) = (of, default);
         }
 
         var load = _page.Shown;
@@ -110,8 +104,10 @@ internal sealed class SprintsView : ScreenView
             parts.Add(Part("none", [none], () => Line(none)));
         }
 
-        parts.AddRange(rows.Take(_drawn).Select(r => Part($"row {r.Item.Id}", [r, _page.Scope], () => ItemRows.Sprint(_shell, _session, r, withPerson: _page.Scope == SprintsScope.Everyone))));
-        if (_page.MayHaveMore && _drawn >= rows.Count)
+        var scope = _page.Scope;
+        _rows.Show([.. rows.Select(r => new LazyPart($"row {r.Item.Id}", [r, scope], () => ItemRows.Sprint(_shell, _session, r, withPerson: scope == SprintsScope.Everyone), r))]);
+        parts.Add(_rows);
+        if (_page.MayHaveMore)
         {
             parts.Add(Part("more", [], () => Line("There is more than this app reads at once. The browser shows all of it.")));
         }
@@ -119,32 +115,16 @@ internal sealed class SprintsView : ScreenView
         Fill(_body, parts);
     }
 
-    private Control Scope()
+    // The title of the story, or of what stands alone, that the top of the screen is under.
+    private string? Story()
     {
-        var filter = Ui.Flat(
-            Ui.Row(6, Ui.Icon("Icon.Filter", colour: _page.Filter.IsEmpty ? "Text.Secondary" : "Text.Accent"), Ui.Text("Filter", colour: _page.Filter.IsEmpty ? "Text.Secondary" : "Text.Accent")),
-            () => _shell.Navigation.Push(new SprintFilterSheet()), _page.Filter.IsEmpty ? "Filter" : "Filter, on");
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        grid.Children.Add(Ui.Tabs(["Everyone", "Mine"], (int)_page.Scope, i => _page.Show((SprintsScope)i)));
-        grid.Children.Add(new Border { Child = filter, BorderThickness = new Thickness(0, 0, 0, 1) }.Token(Border.BorderBrushProperty, "Border.Subtle").At(column: 1));
-        return grid;
+        var at = _rows.IndexAtTop();
+        return at < 0 ? null : _rows.Rows.Take(at + 1).Select(r => (SprintRow)r.Of!).LastOrDefault(r => r.Kind != WorkItemRowKind.Child)?.Item.Title;
     }
 
-    // Each one with a tap to take it away.
-    private Control Filter()
-    {
-        var chips = SprintFilterRules.Chips(_page.Filter).Select(c =>
-        {
-            var shape = new Border
-            {
-                Child = Ui.Row(6, Ui.Small(c.Label, "Text.Primary"), Ui.Icon("Icon.Close", Sizes.SmallIcon)),
-                Padding = new Thickness(Sizes.IconGap, 6),
-                CornerRadius = new CornerRadius(Sizes.Edge),
-            }.Token(Border.BackgroundProperty, "Surface.Selected");
-            var chip = Ui.Flat(shape, () => _page.Show(SprintFilterRules.Without(_page.Filter, c.Field)), $"{c.Label}, remove this filter");
-            chip.Padding = new Thickness(0, Sizes.SmallGap);
-            return (Control)chip;
-        });
-        return Ui.Padded(Ui.Wrapped([.. chips]), Sizes.SmallGap, 0);
-    }
+    private Control Scope() => Ui.TabsAndFilter(["Everyone", "Mine"], (int)_page.Scope, i => _page.Show((SprintsScope)i), !_page.Filter.IsEmpty,
+        () => _shell.Navigation.Push(new SprintFilterSheet()));
+
+    private Control Filter() => Ui.RemovableChips(SprintFilterRules.Chips(_page.Filter)
+        .Select(c => (c.Label, (Action)(() => _page.Show(SprintFilterRules.Without(_page.Filter, c.Field))))));
 }

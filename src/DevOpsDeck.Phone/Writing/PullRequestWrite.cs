@@ -83,6 +83,9 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
 
     string? IPullRequestWrite.LeftWords => _permission is { WasUsed: true } ? NotHeardWords : _confirmed is not null && Asking is null ? NotSentWords : null;
 
+    OnItsWay? IPullRequestWrite.OnItsWay => _confirmed is not { PullRequest.Id: var id, Change: var change } || Asking is not null ? null
+        : new(_confirmed, $"{SendingWords(change, id)}.", _permission is { WasUsed: true } ? $"{MayBeWords(change, id)}: the app did not hear from Azure DevOps." : NotSentWordsOf(change, id));
+
     /// <inheritdoc/>
     public bool IsOnItsWay(int id) => _preparing == id || _confirmed?.PullRequest.Id == id;
 
@@ -125,7 +128,8 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
     /// <summary>Why it is not asked about on a phone without a screen lock.</summary>
     private protected abstract string NoLockWords { get; }
 
-    private protected abstract string SendingWords(TChange change);
+    /// <summary>That it is on its way; without a number where the pull request itself is shown.</summary>
+    private protected abstract string SendingWords(TChange change, int? id = null);
 
     /// <summary>It was read again and is not there.</summary>
     private protected abstract string NotThereWords(PullRequestSnapshot pr, TChange change);

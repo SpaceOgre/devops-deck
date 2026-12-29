@@ -3,6 +3,7 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Executors;
 
@@ -281,6 +282,60 @@ public sealed class WikiPageTests
     // The rows as drawn: - for each step in, > closed, v open.
     private static string Tree(WikiViewModel page) =>
         string.Join('|', page.Board.Rows.Select(r => new string('-', r.Depth) + (r.CanToggle ? r.IsOpen ? "v" : ">" : string.Empty) + r.Page.Title));
+
+    [Test]
+    public async Task The_width_and_On_this_page_are_one_choice_for_every_open_page_and_offered_only_with_the_room()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var page = await OpenAsync(fixtures, test);
+        using var other = await OpenAsync(fixtures, test);
+        page.StartAction(WikiViewModel.OpenPageAction + Alert);
+        await page.WhenLoadedAsync();
+        var detail = page.Board.Detail;
+
+        // No pane has said what room it has: nothing is offered, and W and T do nothing.
+        await Assert.That(detail.LayoutActions.Count()).IsEqualTo(0);
+        await Assert.That(detail.StartAction(WikiActions.WidthName)).IsFalse();
+        await Assert.That(detail.StartAction(WikiActions.OutlineName)).IsFalse();
+
+        detail.IsWiderThanReadable = true;
+        detail.HasOutlineRoom = true;
+        other.Board.Detail.HasOutlineRoom = true;
+        await Assert.That(Words(detail)).IsEqualTo("Full width W|Hide “On this page” T");
+        await Assert.That(page.StartAction(WikiActions.WidthName)).IsTrue();
+        await Assert.That(page.StartAction(WikiActions.OutlineName)).IsTrue();
+
+        await Assert.That(Words(detail)).IsEqualTo("Readable width W|Show “On this page” T");
+        await Assert.That(detail.ShowsOutline).IsFalse();
+        await Assert.That(other.Board.Detail.IsFullWidth).IsTrue();
+        await Assert.That(other.Board.Detail.IsOutlineHidden).IsTrue();
+        await Assert.That(test.Services.Settings.Current.WikiOptions is { FullWidth: true, HideOutline: true }).IsTrue();
+
+        // Full width chosen stays offered in a narrow pane: the way back.
+        detail.IsWiderThanReadable = false;
+        detail.HasOutlineRoom = false;
+        await Assert.That(Words(detail)).IsEqualTo("Readable width W");
+        await Assert.That(detail.StartAction(WikiActions.WidthName)).IsTrue();
+        await Assert.That(Words(detail)).IsEqualTo(string.Empty);
+        await Assert.That(other.Board.Detail.IsFullWidth).IsFalse();
+    }
+
+    [Test]
+    public async Task An_older_settings_file_reads_as_before_and_the_layout_outlives_a_project()
+    {
+        var older = System.Text.Json.JsonSerializer.Deserialize("{\"wiki\":{\"chosen\":[{\"project\":\"a|1\",\"wiki\":\"own\"}]}}", SettingsJsonContext.Default.AppSettings)!;
+        await Assert.That(older.WikiOptions is { FullWidth: false, HideOutline: false }).IsTrue();
+
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        test.Services.Settings.Update(s => s with { Wiki = older.WikiOptions with { FullWidth = true, HideOutline = true } });
+        var read = new SettingsStore(test.Services.Paths.SettingsFile).Current.WikiOptions;
+        await Assert.That(read is { FullWidth: true, HideOutline: true }).IsTrue();
+        await Assert.That(read.Without("a") is { FullWidth: true, HideOutline: true, Chosen: null }).IsTrue();
+    }
+
+    private static string Words(WikiPageViewModel page) => string.Join('|', page.LayoutActions.Select(a => $"{a.Label} {a.Shortcut}"));
 
     private static async Task<WikiViewModel> OpenAsync(DefaultFixtures fixtures, TestServices test)
     {

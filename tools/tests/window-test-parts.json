@@ -31,6 +31,8 @@
     "ProfileErrorLayoutTests",
     "PullRequestFilterRowTests",
     "PullRequestSectionLayoutTests",
+    "ReleaseCalendarViewTests",
+    "ReleaseHeaderLayoutTests",
     "ReleasePaneTopViewTests",
     "SearchPickerLateItemsTests",
     "SearchPickerReleaseTests",
@@ -75,7 +77,9 @@
     "PipelineRunPageRowLayoutTests",
     "PriorityRowPanelClipTests",
     "PullRequestRowLayoutTests",
+    "ReactionWindowTests",
     "RefreshKeyTests",
+    "RowMenuTests",
     "RunPaneTabsViewTests",
     "RunTestsLayoutTests",
     "SideTabKeysTests",
@@ -124,6 +128,9 @@
     "SettingsPaneKeysTests",
     "TagPickerTests",
     "TallDialogTests",
-    "ThreadOrderViewTests"
+    "ThreadOrderViewTests",
+    "SlowdownWindowTests",
+    "RowsPanelTests",
+    "ScrollHandleTests"
   ]
 ]

@@ -22,14 +22,38 @@ internal static class PipelinesTop
         {
             header.Children.Add(Ui.Tabs([.. team.Tabs.Select(t => t.ToString())], team.Tabs.TakeWhile(t => t != team.Tab).Count(), i =>
             {
-                team.Show(team.Tabs[i]);
+                shell.ShowPipelinesTab(team.Tabs[i]);
                 shell.FollowTab();
             }));
+        }
+
+        if (shell.ShowsProfileLine)
+        {
+            header.Children.Add(ProfileLine(shell, session));
         }
 
         header.Children.Add(says);
         header.MaxWidth = Sizes.Reading;
         return header;
+    }
+
+    // Where the tabs would be: what is missing, and the way to the project's team profile.
+    private static Border ProfileLine(Shell shell, PhoneSession session)
+    {
+        var words = Ui.Flat(Ui.Text(Phone.PhoneApp.ProfileLineWords, colour: "Text.Accent"), () => shell.Navigation.Push(new ProjectScreen(session.Saved.ProjectId)), Phone.PhoneApp.ProfileLineWords);
+        words.HorizontalAlignment = HorizontalAlignment.Stretch;
+        words.HorizontalContentAlignment = HorizontalAlignment.Left;
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var line = new Border { Child = grid, Padding = new Thickness(Sizes.Edge - Sizes.IconGap, Sizes.SmallGap), BorderThickness = new Thickness(0, 0, 0, 1) }
+            .Token(Border.BorderBrushProperty, "Border.Subtle");
+        var cross = Ui.Flat(Ui.Icon("Icon.Close", colour: "Text.Secondary"), () =>
+        {
+            shell.HideProfileLine();
+            line.IsVisible = false;
+        }, "Hide this line");
+        grid.Children.Add(words);
+        grid.Children.Add(cross.At(column: 1));
+        return line;
     }
 
     /// <summary>Whether a view made for <paramref name="tab"/> of <paramref name="team"/> is still the one to show.</summary>
@@ -51,12 +75,16 @@ internal sealed class DeploymentsView : ScreenView
     private readonly StackPanel _says = new();
     private readonly StackPanel _body;
 
+    // Over the list at its bottom, while a deployment can be started from here.
+    private readonly Border _deploy = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(Sizes.Edge) };
+
     internal DeploymentsView(Shell shell, PhoneSession session, TeamPages team)
     {
         (_shell, _session, _team, _page) = (shell, session, team, team.Deployments!);
         Children.Add(PipelinesTop.Build(shell, session, _line, _says));
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        (var whole, _body) = Scrolled(_page.RefreshAsync, ScrollWords.Heading);
         Children.Add(whole.At(row: 1));
+        Children.Add(_deploy.At(row: 1));
         _page.Changed += Draw;
         AgeText.Moved += _page.Tell;
         Draw();
@@ -87,16 +115,20 @@ internal sealed class DeploymentsView : ScreenView
 
         if (load.Value is null)
         {
+            _deploy.Child = null;
             Fill(_body, trouble is null ? [Part("no value", [load.IsReading], () => Line(load.IsReading ? "Reading" : "Not read yet"))] : []);
             return;
         }
 
+        var isOn = _session.Starts.IsOn;
+        _deploy.Child = isOn && _page.CanDeploy ? Part("deploy", [], () => Ui.Primary("Deploy…", () => _shell.Navigation.Push(new DeployScreen(DeployKind.Deploy, null)))) : null;
         var width = Cards.BadgeWidth(_page.Apps.SelectMany(a => a.Rows).Select(r => r.Environment));
         Fill(_body, [.. Old(_page.Old), .. _page.Apps.SelectMany(app => new[]
         {
             Part($"name {app.Name}", [], () => Heading(app.Name)),
-            Part($"app {app.Name}", [width, .. app.Rows.Select(r => (r.Spoken, r.Status, r.Card.RunId))], () => Cards.Of([.. app.Rows.Select((r, i) => Row(r, width, i == 0))])),
-        })]);
+            Part($"app {app.Name}", [width, isOn, .. app.Rows.Select(r => (r.Spoken, r.Status, r.Card.RunId))], () => Cards.Of([.. app.Rows.Select((r, i) => Row(r, width, i == 0, isOn))])),
+        }), .. isOn && _page.WhyNoDeploy is { } why ? [Part("no deploy", [why], () => Line(why))] : Array.Empty<Control>(),
+            .. _deploy.Child is null ? Array.Empty<Control>() : [Part("room", [], () => new Border { Height = Sizes.Touch + (2 * Sizes.Edge) })]]);
     }
 
     private IEnumerable<Control> Old(string? text) => text is null ? [] : [Part("old", [text], () => Line(text))];
@@ -108,7 +140,7 @@ internal sealed class DeploymentsView : ScreenView
         return Ui.Padded(words, Sizes.IconGap, 0);
     }
 
-    private Control Row(DeploymentRow row, double width, bool isFirst)
+    private Control Row(DeploymentRow row, double width, bool isFirst, bool hasMenu)
     {
         var card = row.Card;
         var words = Ui.Column(Sizes.SmallGap, Ui.Wrapped(Ui.Text(card.Version, bold: true), Ui.Text(card.Since, TextSize.Small, "Text.Muted")));
@@ -122,7 +154,8 @@ internal sealed class DeploymentsView : ScreenView
             words.Children.Add(Ui.Small(share));
         }
 
-        return Cards.Row(row.Environment, width, words, row.Status, row.Spoken, isFirst, row.Opens is { } screen ? () => _shell.Navigation.Push(screen) : null);
+        return Cards.Row(row.Environment, width, words, row.Status, row.Spoken, isFirst, row.Opens is { } screen ? () => _shell.Navigation.Push(screen) : null,
+            hasMenu ? Ui.Flat(Ui.Icon("Icon.Phone.More", Sizes.BarIcon), () => _shell.Navigation.Push(new DeployMenuSheet(row.Target)), $"What can be started on {row.Environment.Name}") : null);
     }
 
     private static string Colour(DeploymentCardLine line) =>
@@ -150,7 +183,7 @@ internal sealed class ReleasesView : ScreenView
     {
         (_shell, _session, _team, _page) = (shell, session, team, team.Releases!);
         Children.Add(PipelinesTop.Build(shell, session, _line, _says));
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        (var whole, _body) = Scrolled(_page.RefreshAsync, ScrollWords.Heading);
         Children.Add(whole.At(row: 1));
         _body.SizeChanged += (_, e) =>
         {
@@ -160,6 +193,7 @@ internal sealed class ReleasesView : ScreenView
             }
         };
         _page.Changed += Draw;
+        _session.Tags.Changed += Draw;
         Draw();
     }
 
@@ -168,7 +202,11 @@ internal sealed class ReleasesView : ScreenView
 
     internal override void Opened() => _ = _page.OpenAsync();
 
-    internal override void Closed() => _page.Changed -= Draw;
+    internal override void Closed()
+    {
+        _page.Changed -= Draw;
+        _session.Tags.Changed -= Draw;
+    }
 
     private void Draw()
     {
@@ -196,6 +234,17 @@ internal sealed class ReleasesView : ScreenView
 
         List<Control> parts = [];
         _places.Clear();
+        if (_page.Head is { } head)
+        {
+            var calendar = _page.Calendar;
+            var folded = _shell.IsCalendarFolded(_page.CalendarEnvironments.Count);
+            parts.Add(Part("head", [head, calendar, folded], () => ReleaseHeadBlock.Build(head, calendar, _page.CalendarEnvironments, folded, () =>
+            {
+                _shell.FoldCalendar(!folded);
+                Draw();
+            })));
+        }
+
         if (_page.Old is { } old)
         {
             parts.Add(Part("old", [old], () => Line(old)));
@@ -254,7 +303,7 @@ internal sealed class ReleasesView : ScreenView
         {
             foreach (var row in rows)
             {
-                Add($"version {group.Sprint} {row.Key}", [row.Spoken, column], () => Row(row, column));
+                Add($"version {group.Sprint} {row.Key}", [row.Spoken, column, CanTag(row)], () => Row(row, column));
             }
         }
     }
@@ -321,8 +370,23 @@ internal sealed class ReleasesView : ScreenView
             .Token(Border.BorderBrushProperty, "Border.Subtle");
     }
 
-    private Control Row(ReleaseRow row, double? column)
+    private bool CanTag(ReleaseRow row) => _session.Tags.IsOn && _page.CanTag(row);
+
+    // Beside the row, and not in it: a button within one is not found by a screen reader. An untagged version is nowhere, so its cells say nothing.
+    private Grid Tagged(ReleaseRow row)
     {
+        var tag = Ui.Flat(Ui.Text("Tag…", colour: "Text.Accent"), () => _shell.Navigation.Push(new TagScreen(row.Key)), $"Tag {row.Name}…");
+        var end = new Border { Child = tag, Padding = new Thickness(0, 0, Sizes.SmallGap, 0), BorderThickness = new Thickness(0, 0, 0, 1) }.Token(Border.BorderBrushProperty, "Border.Subtle");
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { Row(row with { Cells = [] }, null, isTagged: true), end.At(column: 1) } };
+    }
+
+    private Control Row(ReleaseRow row, double? column, bool isTagged = false)
+    {
+        if (!isTagged && CanTag(row))
+        {
+            return Tagged(row);
+        }
+
         var words = Ui.Column(2, Ui.Text(row.Name, colour: row.IsNext ? "Text.Secondary" : "Text.Primary", bold: true), Ui.Small(row.Note));
         if (column is null && row.Cells.Count > 0)
         {

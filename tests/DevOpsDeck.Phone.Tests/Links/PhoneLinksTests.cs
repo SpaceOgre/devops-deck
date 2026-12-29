@@ -230,12 +230,12 @@ public sealed class PhoneLinksTests
     }
 
     [Test]
-    public async Task Another_project_chosen_meanwhile_does_not_get_it()
+    public async Task Another_organisation_chosen_meanwhile_does_not_get_it()
     {
         using var phone = await OpenAsync();
         phone.App.PasteNewToken();
         phone.App.Links.Receive($"{Project}/_git/web", isShared: false);
-        await phone.App.SaveAsync(phone.Invented.Connection with { Project = "Platform", ProjectId = Guid.NewGuid() }, InventedAzureDevOps.Token);
+        await phone.App.SaveAsync(phone.Invented.Connection with { Organisation = "https://dev.azure.com/adatum-sample/", Project = "Platform", ProjectId = Guid.NewGuid() }, InventedAzureDevOps.Token);
         await Assert.That(phone.App.Navigation.Stack).IsEquivalentTo(new Screen[] { _myWork });
         await Assert.That(phone.App.Links.TakeWords()).IsEqualTo(LinkWords.OtherProject);
     }

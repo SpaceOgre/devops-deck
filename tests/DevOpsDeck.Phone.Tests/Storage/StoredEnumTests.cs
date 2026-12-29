@@ -8,6 +8,7 @@ using DevOpsDeck.Phone.Pipelines;
 using DevOpsDeck.Phone.Sprints;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
+using DevOpsDeck.Phone.Tests.Support;
 using DevOpsDeck.Phone.Updates;
 using DevOpsDeck.Phone.Wiki;
 
@@ -69,7 +70,7 @@ public sealed class StoredEnumTests : IDisposable
                         var read = JsonSerializer.Deserialize(json, root.Options.GetTypeInfo(type));
 
                         // A setting is not thrown away with the others: it is read as not chosen.
-                        if (context != SettingsJsonContext.Default || !Equals(read, type == typeof(PartState) ? PartState.Unknown : ThemeChoice.AsThePhone))
+                        if (context != SettingsJsonContext.Default || !Equals(read, type == typeof(PartState) ? PartState.Unknown : type == typeof(PipelinesTab) ? PipelinesTab.Runs : ThemeChoice.AsThePhone))
                         {
                             taken.Add($"{context.GetType().Name}: {type.Name} read {json} as {read}");
                         }

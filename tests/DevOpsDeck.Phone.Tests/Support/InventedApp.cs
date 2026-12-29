@@ -10,6 +10,11 @@ internal static class Answers
 {
     /// <summary>Android asked, and knew who it is.</summary>
     internal static Task UnlockAsync(this PhoneApp app) => app.UnlockAsync(() => Task.FromResult(true));
+
+    /// <summary>What Android keeps of the screens, of no project.</summary>
+    internal static string Save(this Navigation navigation) => navigation.Save(null);
+
+    internal static void Restore(this Navigation navigation, string? saved) => navigation.Restore(saved, null);
 }
 
 /// <summary>The whole app without its screens, on the invented organisation, with a folder and a secret store of its own.</summary>
@@ -25,11 +30,12 @@ internal sealed class InventedApp : IDisposable
     /// <param name="secrets">Around the store of a real build, which has room for one token.</param>
     /// <param name="network">Around the invented network.</param>
     /// <param name="environment">What the phone gives the app, changed.</param>
-    public InventedApp(bool startsConnected = false, Func<ISecretStore, ISecretStore>? secrets = null, Func<HttpMessageHandler, HttpMessageHandler>? network = null, Func<PhoneEnvironment, PhoneEnvironment>? environment = null)
+    /// <param name="fixtures">Which invented organisation.</param>
+    public InventedApp(bool startsConnected = false, Func<ISecretStore, ISecretStore>? secrets = null, Func<HttpMessageHandler, HttpMessageHandler>? network = null, Func<PhoneEnvironment, PhoneEnvironment>? environment = null, string fixtures = "default")
     {
         _environment = environment;
         Folder = Path.Combine(Path.GetTempPath(), $"devopsdeck-phone-{Guid.NewGuid():N}");
-        Invented = InventedAzureDevOps.Open(Path.Combine(AppContext.BaseDirectory, "fixtures", "default"));
+        Invented = InventedAzureDevOps.Open(Path.Combine(AppContext.BaseDirectory, "fixtures", fixtures));
         var store = new TokenStore(TokenFile, Keys);
         Secrets = secrets?.Invoke(store) ?? store;
         _network = network;
@@ -83,7 +89,7 @@ internal sealed class InventedApp : IDisposable
         {
             // Waits for a write that is on its way, and lets none come after it: the folder is deleted now.
             app.Texts.Turn(on: false);
-            app.Unsure.Turn(on: false);
+            app.Unsure.DeleteAll();
         }
 
         if (Directory.Exists(Folder))

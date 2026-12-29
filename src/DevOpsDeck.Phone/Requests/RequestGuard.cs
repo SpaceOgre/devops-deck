@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.Phone.Requests;
@@ -10,7 +11,8 @@ public sealed class RequestRefusedException(string method, string where)
 /// <summary>
 /// The only way out of the phone app: every request of every client goes through it, and it sends two kinds. A read that is in
 /// <see cref="PhoneRequests.All"/> for this organisation. And a write that is in <see cref="PhoneWrites.All"/>, body included,
-/// when <see cref="Writing.SendStep"/> has just allowed exactly that request, once (<see cref="WritePermit"/>). Anything else is
+/// when <see cref="Writing.SendStep"/> has just allowed exactly that request, once (<see cref="WritePermit"/>); a run of a pipeline
+/// only when the team profile of now has it (<see cref="ProfileRuns"/>) and Start deployments is on. Anything else is
 /// refused before it is sent, whatever the code above it asks for. No redirect is followed either
 /// (<see cref="Connection.PhoneSession.Network"/>), so nothing goes on to an address that was not checked here; one to a sign-in
 /// page means that the token is not accepted.
@@ -23,17 +25,20 @@ public sealed class RequestGuard : DelegatingHandler
     private readonly AdoOrganization _organisation;
     private readonly string? _project;
     private readonly WritePermit? _permit;
+    private readonly Func<ConnectionProfile?>? _deploysWith;
 
     /// <param name="organisation">The connected organisation.</param>
     /// <param name="project">The connected project, which alone may be searched and written to; null while none is chosen.</param>
     /// <param name="permit">What says which write may go; null: none ever.</param>
     /// <param name="inner">What sends.</param>
-    internal RequestGuard(AdoOrganization organisation, string? project, WritePermit? permit, HttpMessageHandler inner)
+    /// <param name="deploysWith">The team profile that says which runs may be started, asked for each; null, or without an answer: none.</param>
+    internal RequestGuard(AdoOrganization organisation, string? project, WritePermit? permit, HttpMessageHandler inner, Func<ConnectionProfile?>? deploysWith = null)
         : base(inner)
     {
         _organisation = organisation ?? throw new ArgumentNullException(nameof(organisation));
         _project = project;
         _permit = permit;
+        _deploysWith = deploysWith;
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -116,6 +121,8 @@ public sealed class RequestGuard : DelegatingHandler
             && _permit.Take(request.Method.Method, uri, body)
             && !NamesAnotherMethod(request)
             && PhoneWrites.Find(_organisation, _project, request.Method.Method, uri, body) is { } write
-            && request.Content?.Headers.ContentType?.MediaType == write.MediaType;
+            && request.Content?.Headers.ContentType?.MediaType == write.MediaType
+            && (!PhoneWrites.NeedStartDeployments.Contains(write.Request.For)
+                || _deploysWith?.Invoke() is { } profile && ProfileRuns.Allows(profile, uri, body));
     }
 }

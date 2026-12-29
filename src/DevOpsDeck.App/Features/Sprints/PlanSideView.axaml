@@ -12,19 +12,29 @@
              x:DataType="sp:PlanSide">
     <UserControl.Styles>
         <Style Selector="Border.plan-side">
+            <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
         </Style>
-        <Style Selector="Border.plan-side.active, Border.plan-side.drop">
+        <Style Selector="Border.plan-side.active">
             <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
         </Style>
-        <Style Selector="Button.plan-drop">
+        <!-- Where a dragged story would go: tinted and framed thick, unlike the side the keys are on. -->
+        <Style Selector="Border.plan-side.drop">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+        </Style>
+        <Style Selector="Border.drop-frame">
             <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
-            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Size.DropTarget}" />
+        </Style>
+        <Style Selector="Button.plan-drop">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Size.DropTarget}" />
         </Style>
     </UserControl.Styles>
 
-    <Border x:Name="Frame" Background="{DynamicResource Surface.Panel}" BorderThickness="{StaticResource Edge.All}"
-            CornerRadius="{StaticResource Radius.Large}" Classes="plan-side">
+    <Panel>
+    <Border x:Name="Frame" BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Large}" Classes="plan-side">
         <DockPanel>
             <StackPanel DockPanel.Dock="Top" Spacing="{StaticResource Space.1}" Margin="{StaticResource Inset.Panel}">
                 <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
@@ -112,4 +122,6 @@
             </Panel>
         </DockPanel>
     </Border>
+    <Border x:Name="DropFrame" IsVisible="False" IsHitTestVisible="False" CornerRadius="{StaticResource Radius.Large}" Classes="drop-frame" />
+    </Panel>
 </UserControl>

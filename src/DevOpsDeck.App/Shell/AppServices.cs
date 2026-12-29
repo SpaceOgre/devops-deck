@@ -49,7 +49,13 @@ public sealed class AppServices
         init
         {
             field = value;
-            Actions.TrackWrite = value.TokenAccess.Track;
+            Actions.Pressed = () => value.CliSignIn?.PersonAsks();
+            Actions.TrackWrite = (name, connection) =>
+            {
+                // The dialog may have been open for long, and its Send is a press too.
+                value.CliSignIn?.PersonAsks();
+                return value.TokenAccess.Track(name, connection);
+            };
             Actions.HasSeveralProjects = () => value.Projects.Count > 1;
             Actions.Pages.Find = page => LinkedProjects.Of(page);
         }
@@ -114,10 +120,10 @@ public sealed class AppServices
     public ConnectionSwitcher Switcher => field ??= new ConnectionSwitcher(Connection, Actions, Drafts, KeptProfile);
 
     /// <summary>Adding a project beside the first (Settings, or the notice of a link that opened in the browser) and removing it.</summary>
-    public AddLinkedProject LinkedProjects => field ??= new AddLinkedProject(Connection, Actions, Drafts);
+    public AddLinkedProject LinkedProjects => field ??= new AddLinkedProject(Connection, Actions, Drafts, KeptProfile);
 
     /// <summary>The "Replace the token" dialog.</summary>
-    public ReplaceTokenPrompt ReplaceToken => field ??= new ReplaceTokenPrompt(Connection, Actions, Launcher.OpenAsync, Avatars.ClearAsync, Drafts);
+    public ReplaceTokenPrompt ReplaceToken => field ??= new ReplaceTokenPrompt(Connection, Actions, Launcher.OpenAsync, Avatars.ClearAsync, Drafts, Log);
 
     /// <summary>The team profile kept with the connection, and its export.</summary>
     public KeptProfile KeptProfile => field ??= new KeptProfile(Connection, Dialogs.SaveFileAsync, Actions, Log);
@@ -197,6 +203,9 @@ public sealed class AppServices
 
     /// <summary>The confirm-then-send pipeline every write goes through; the window draws its dialog.</summary>
     public ActionPipeline Actions { get; } = new();
+
+    /// <summary>Whether Azure DevOps is holding the user's requests back; the transport tells it, the footer says it.</summary>
+    public Slowdown Slowdown { get => field ??= new Slowdown(Time, Log); init; }
 
     /// <summary>
     /// The app's log (<see cref="FileAppLog"/>, <c>logs/devopsdeck.log</c> in the data folder); setting it also gives it to

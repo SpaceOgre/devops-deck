@@ -25,16 +25,11 @@ public sealed class PhoneRequestsTests
     private static readonly string[] _coreOnlyReads =
     [
         "BuildClient.GetDefinitionAsync",
-        "BuildClient.GetRunAsync",
         "BuildClient.ListDefinitionsAsync",
-        "BuildClient.ListRepositoryRunsAsync",
         "CoreClient.ListTeamMembersAsync",
-        "GitClient.FindCommitAsync",
-        "GitClient.GetBranchAsync",
         "GitClient.GetCommonCommitAsync",
         "GitClient.GetIterationChangesSinceAsync",
         "GitClient.ListAbandonedPullRequestsAsync",
-        "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
         "TestClient.GetCoverageModulesAsync",
     ];
@@ -66,7 +61,10 @@ public sealed class PhoneRequestsTests
         "GitClient.CommentUpdateBody",
         "GitClient.DescriptionBody",
         "GitClient.DraftBody",
+        "GitClient.RefsPath",
+        "GitClient.TagBody",
         "GitClient.IsObjectId",
+        "GitClient.LikesPath",
         "GitClient.PullRequestPath",
         "GitClient.NewThreadBody",
         "GitClient.ThreadsPath",
@@ -76,6 +74,12 @@ public sealed class PhoneRequestsTests
         "GitRefs.Tag",
         "GitVersionDescriptor.Branch",
         "GitVersionDescriptor.Commit",
+        "BuildClient.RetryStage",
+        "BuildClient.StagePath",
+        "PipelinesClient.PlainRunBody",
+        "PipelinesClient.PreviewBody",
+        "PipelinesClient.RunBody",
+        "PipelinesClient.RunsPath",
         "WorkItem.GetString",
         "WorkItemsClient.AttachmentQuery",
         "WorkItemsClient.AttachmentsPath",
@@ -84,6 +88,7 @@ public sealed class PhoneRequestsTests
         "WorkItemsClient.CommentsPath",
         "WorkItemsClient.EditQuery",
         "WorkItemsClient.MarkdownTextPatch",
+        "WorkItemsClient.ReactionPath",
         "WorkItemsClient.StatePatch",
         "WorkItemsClient.WiqlLiteral",
         "WorkItemsClient.WorkItemPath",
@@ -113,15 +118,19 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A fifteenth write is a decision, not a line somebody adds.</summary>
+    /// <summary>A twenty-third write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_fourteen_writes() =>
+    public async Task There_are_exactly_twenty_two_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
             "GitClient.CreateThreadAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads?api-version=7.1 application/json",
             "WorkItemsClient.UpdateCommentAsync PATCH {name}/_apis/wit/workItems/{n}/comments/{n}?format=markdown&api-version=7.2-preview.4 application/json",
             "GitClient.UpdateCommentAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}?api-version=7.1 application/json",
+            "GitClient.LikeCommentAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}/likes?api-version=7.1 ",
+            "GitClient.UnlikeCommentAsync DELETE {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}/likes?api-version=7.1 ",
+            "WorkItemsClient.AddCommentReactionAsync PUT {name}/_apis/wit/workItems/{n}/comments/{n}/reactions/{reaction}?api-version=7.1-preview.1 ",
+            "WorkItemsClient.RemoveCommentReactionAsync DELETE {name}/_apis/wit/workItems/{n}/comments/{n}/reactions/{reaction}?api-version=7.1-preview.1 ",
             "WorkItemsClient.UpdateAsync PATCH _apis/wit/workitems/{n}?api-version=7.1 application/json-patch+json",
             "WorkItemsClient.EditAsync PATCH _apis/wit/workitems/{n}?$expand=all&api-version=7.2-preview.3 application/json-patch+json",
             "ApprovalsClient.UpdateAsync PATCH {name}/_apis/pipelines/approvals?api-version=7.1 application/json",
@@ -132,6 +141,10 @@ public sealed class PhoneRequestsTests
             "GitClient.SetDraftAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
             "GitClient.UpdateDescriptionAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
             "GitClient.UploadAttachmentAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/attachments/{name}?api-version=7.1 application/octet-stream",
+            "PipelinesClient.PreviewRunAsync POST {name}/_apis/pipelines/{n}/runs?api-version=7.1 application/json",
+            "PipelinesClient.RunAsync POST {name}/_apis/pipelines/{n}/runs?api-version=7.1 application/json",
+            "BuildClient.RetryStageAsync PATCH {name}/_apis/build/builds/{n}/stages/{stage}?api-version=7.1 application/json",
+            "GitClient.CreateTagAsync POST {name}/_apis/git/repositories/{name}/refs?api-version=7.1 application/json",
         ]);
 
     /// <summary>One class sends the writes and allows them: nothing else in the app names either.</summary>
@@ -169,6 +182,14 @@ public sealed class PhoneRequestsTests
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["IEditedText.SendAsync"])).IsEquivalentTo([("CommentEdit", "IEditedText.SendAsync")]);
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentEdit.SaveAsync"])).IsEquivalentTo([("CommentPage", "CommentEdit.SaveAsync")]);
 
+        // A like goes at the tap on the thumb, and nothing without screens starts one.
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.LikeCommentAsync"])).IsEquivalentTo([("CommentLikes", "SendStep.LikeCommentAsync")]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentLikes.TapAsync"])).IsEmpty();
+
+        // A reaction goes at the tap on a chip or one of the six, and nothing without screens starts one.
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.ReactAsync"])).IsEquivalentTo([("ReactionTaps", "SendStep.ReactAsync")]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["ReactionTaps.TapAsync"])).IsEmpty();
+
         // An image goes in the same tap, before the text, and in no other way.
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.UploadImageAsync"])).IsEquivalentTo([("CommentPage", "SendStep.UploadImageAsync")]);
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.UploadPullRequestImageAsync"])).IsEquivalentTo([("CommentPage", "SendStep.UploadPullRequestImageAsync")]);
@@ -204,6 +225,48 @@ public sealed class PhoneRequestsTests
         await Assert.That(CallersIn(phone, ["ApprovalAnswers.Tap", "ApprovalAnswers.ConfirmAsync"])).IsEmpty();
         await Assert.That(CallersIn(phone, ["ApprovalAnswers.AnswerAsync"])).IsEquivalentTo([("ApprovalAnswers", "ApprovalAnswers.AnswerAsync")]);
         await Assert.That(CallersIn(phone, ["ApprovalAskSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["ApprovalAskSheet", "AnswerSheets"])).IsEmpty();
+    }
+
+    /// <summary>And for a deployment, which starts something: one class checks and starts it, for the screens' taps only, with the one permission that Android's yes makes.</summary>
+    [Test]
+    public async Task Nothing_starts_a_deployment_by_itself()
+    {
+        var phone = typeof(PhoneRequests).Assembly.Location;
+        await Assert.That(CallersIn(phone, ["SendStep.CheckRunAsync", "SendStep.StartRunAsync"]))
+            .IsEquivalentTo([("DeploymentStarts", "SendStep.CheckRunAsync"), ("DeploymentStarts", "SendStep.StartRunAsync")]);
+        await Assert.That(CallersIn(phone, ["PipelinesClient.RunAsync", "PipelinesClient.PreviewRunAsync"]))
+            .IsEquivalentTo([("SendStep", "PipelinesClient.RunAsync"), ("SendStep", "PipelinesClient.PreviewRunAsync")]);
+        await Assert.That(CallersIn(phone, ["RunPermission..ctor"])).IsEquivalentTo([("DeploymentStarts", "RunPermission..ctor")]);
+        await Assert.That(CallersIn(phone, ["RunPermission.TryUse"])).IsEquivalentTo([("SendStep", "RunPermission.TryUse")]);
+        await Assert.That(CallersIn(phone, ["SendStep.RollBackAsync"])).IsEquivalentTo([("DeploymentStarts", "SendStep.RollBackAsync")]);
+        await Assert.That(CallersIn(phone, ["BuildClient.RetryStageAsync"])).IsEquivalentTo([("SendStep", "BuildClient.RetryStageAsync")]);
+        await Assert.That(CallersIn(phone, ["RollBackPermission..ctor"])).IsEquivalentTo([("DeploymentStarts", "RollBackPermission..ctor")]);
+        await Assert.That(CallersIn(phone, ["RollBackPermission.TryUse"])).IsEquivalentTo([("SendStep", "RollBackPermission.TryUse")]);
+        await Assert.That(CallersIn(phone, ["DeploymentStarts.Ask"])).IsEquivalentTo([("DeployPage", "DeploymentStarts.Ask")]);
+        await Assert.That(CallersIn(phone, ["SendStep.set_MayStartDeployments"])).IsEquivalentTo([("PhoneApp", "SendStep.set_MayStartDeployments")]);
+        await Assert.That(CallersIn(phone, ["DeploymentStarts.CheckAsync"])).IsEquivalentTo([("DeployPage", "DeploymentStarts.CheckAsync")]);
+        await Assert.That(CallersIn(phone, ["DeploymentStarts.ConfirmAsync", "DeployPage.CheckAsync", "PhoneApp.TurnDeploymentsOnAsync"])).IsEmpty();
+        await Assert.That(CallersIn(phone, ["DeploymentStarts.StartAsync"])).IsEquivalentTo([("DeploymentStarts", "DeploymentStarts.StartAsync")]);
+        await Assert.That(CallersIn(phone, ["DeployQuestion..ctor"])).IsEquivalentTo([("DeploymentStarts", "DeployQuestion..ctor"), ("DeploymentStarts", "DeployQuestion..ctor")]);
+        await Assert.That(CallersIn(phone, ["DeployAskScreen..ctor"]).Select(c => c.Caller).Distinct().Except(["DeployAskScreen", "DeploySheets"])).IsEmpty();
+
+        // The switch is stored as on in one place, after Android's yes; it is read from the file at a start.
+        await Assert.That(CallersIn(phone, ["PhoneProject.set_StartDeployments"]).Select(c => c.Caller).Distinct().Except(["PhoneProject", "PhoneApp", "PhoneJsonContext", "SettingsJsonContext"])).IsEmpty();
+    }
+
+    /// <summary>And for a tag, which cannot be taken back and may start something: a screen's tap confirms it, Android's yes makes its one permission, and one class sends it.</summary>
+    [Test]
+    public async Task Nothing_tags_by_itself()
+    {
+        var phone = typeof(PhoneRequests).Assembly.Location;
+        await Assert.That(CallersIn(phone, ["SendStep.CreateTagAsync"])).IsEquivalentTo([("VersionTags", "SendStep.CreateTagAsync")]);
+        await Assert.That(CallersIn(phone, ["GitClient.CreateTagAsync"])).IsEquivalentTo([("SendStep", "GitClient.CreateTagAsync")]);
+        await Assert.That(CallersIn(phone, ["TagPermission..ctor"])).IsEquivalentTo([("VersionTags", "TagPermission..ctor")]);
+        await Assert.That(CallersIn(phone, ["TagPermission.TryUse"])).IsEquivalentTo([("SendStep", "TagPermission.TryUse")]);
+        await Assert.That(CallersIn(phone, ["VersionTags.CreateAsync"])).IsEquivalentTo([("VersionTags", "VersionTags.CreateAsync")]);
+        await Assert.That(CallersIn(phone, ["VersionTags.ConfirmAsync"])).IsEquivalentTo([("TagPage", "VersionTags.ConfirmAsync")]);
+        await Assert.That(CallersIn(phone, ["TagPage.ConfirmAsync"])).IsEmpty();
+        await Assert.That(CallersIn(phone, ["TagScreen..ctor"]).Select(c => c.Caller).Distinct().Except(["TagScreen", "NavigationJsonContext"])).IsEmpty();
     }
 
     /// <summary>And for a vote: the screens choose and confirm, a yes makes the one permission there is, and only the app itself says whether pull requests may be changed.</summary>

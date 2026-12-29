@@ -18,7 +18,7 @@ public sealed partial class CodeHealthTests
     // Rule 1. The files beside the first that put an enum of the client in words or in another type, with two arms or more.
     private static readonly Dictionary<string, string[]> _enumsInMoreFiles = new()
     {
-        ["AdoErrorKind"] = ["ConnectionErrors.cs", "LikeComment.cs", "RequeueCheck.cs", "TokenAccess.cs"],
+        ["AdoErrorKind"] = ["CommentLikeRules.cs", "CommentReactions.cs", "ConnectionErrors.cs", "RequeueCheck.cs", "TokenAccess.cs"],
         ["BuildResult"] = ["NewerRuns.cs", "PipelineRunRules.cs"],
         ["DefinitionQueueStatus"] = ["PipelineSummary.cs", "RunPipelineRules.cs"],
         ["GitStatusState"] = ["MergeQueueStatus.cs", "PullRequestRules.cs"],
@@ -33,7 +33,7 @@ public sealed partial class CodeHealthTests
         ["PullRequestDetailViewModel"] = 3400,
         ["DiffView"] = 1850,
         ["BacklogBoard"] = 1250,
-        ["WorkItemDetailViewModel"] = 1300,
+        ["WorkItemDetailViewModel"] = 1275,
         ["DeploymentsForm"] = 1175,
         ["PipelineRunDetailViewModel"] = 1100,
         ["PlanBoard"] = 1100,
@@ -41,8 +41,7 @@ public sealed partial class CodeHealthTests
         ["FileDiffViewModel"] = 1050,
         ["HtmlMarkdown"] = 950,
         ["ActionPipeline"] = 925,
-        ["ProfileEditorViewModel"] = 850,
-        ["WorkItemEnvironmentsRule"] = 875,
+        ["WorkItemEnvironmentsRule"] = 850,
     };
 
     // Rule 6. Text that is meant to wrap or be cut with an ellipsis, and does neither in a horizontal stack, per view.

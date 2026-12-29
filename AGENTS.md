@@ -5,27 +5,32 @@ Built with .NET 11 and Avalonia 12 (Fluent theme, no Electron or web views), Win
 
 ## How to read these guides
 
-This file is the root guide: read it fully. Before writing code, read every guide the table below names for your
-change (a change that touches two areas reads both). [quirks.md](docs/agents/quirks.md) says what is and is not verified
-against Azure DevOps: read it if unsure.
+This file is the root guide: read it fully. Before writing code, read the guides named below for your
+change (two: both).
 
 | Guide | What it covers | Read it when you touch… |
 |---|---|---|
 | [shell-and-panes.md](docs/agents/shell-and-panes.md) | The window: rail, page registration (`ShellBuilder`), palette, `FeatureContext`, pane focus and keys, the side pane and its layout, the footer, Copy, the settings file | `src/DevOpsDeck.App/Shell/`, `Shared/Panes/`, `Shared/Items/`, `Shared/Settings/`; a new page, palette command or key; anything opened beside; a pane page's layout or footer; `tests/…/Shell/`, `PaneKeysTests`, `NarrowLayoutTests` |
 | [main-area.md](docs/agents/main-area.md) | A side tab's item in the main area and back: the ways in, the steps back, the selection's tab, its keys, "Show in …", the layout | `Shared/Items/MainItemViewModel`, `Shell/SidePane/MainItemView`, `PaneLayout.Place`, `IItemListPage`; the side pane's tabs or the window's layout |
 | [platform.md](docs/agents/platform.md) | Sync, secrets, the connection and profiles, logging, the start-up path and its budget, the Azure DevOps client (adding an endpoint, errors, the token rule and its exceptions) | `Shared/Sync/`, `Shared/Secrets/`, `Shared/Connection/`, `Shared/Profiles/` (and how one edited in Settings is applied and exported), `Shared/Logging/`, `src/DevOpsDeck.AzureDevOps/`; a new endpoint or DTO; a new list or `SyncSource`; what a cached value holds; a profile field; a new log line; `Program.cs`, `App.axaml.cs` or anything that runs before the first frame; `tools/startup/` |
+| [azure-cli.md](docs/agents/azure-cli.md) | Azure CLI sign-in | `AzureCli*`; **starting `az`** |
+| [rate-limits.md](docs/agents/rate-limits.md) | Being slowed down | `Slowdown` |
 | [projects.md](docs/agents/projects.md) | A session, its projects, their items, writes, load, stored keys | `Shared/Connection/`; `ProjectPace`; **anything stored under a key**; **an `ItemRef`** |
-| [core.md](docs/agents/core.md) | `DevOpsDeck.Core`, the code without a UI, shared with the phone app: what belongs in it, moving a file into it | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
+| [core.md](docs/agents/core.md) | Core, the code shared with the phone app: what belongs in it, moving files | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
 | [android.md](docs/agents/android.md) | The phone app: projects, building, requests, connecting, token, lock, links, Settings, storage | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a Core loader's request |
-| [android-release.md](docs/agents/android-release.md) | Its release and key | `*apk.ps1`, `PhoneVersion.targets`; **its signing key** |
-| [android-writing.md](docs/agents/android-writing.md) | What it sends | **anything the phone sends** |
+| [android-release.md](docs/agents/android-release.md) | Release, key | `*apk.ps1`, `PhoneVersion.targets`; **its signing key** |
+| [android-writing.md](docs/agents/android-writing.md) | Writing | **anything the phone sends** |
 | [android-my-work.md](docs/agents/android-my-work.md) | My work | `MyWork`, `My*View` |
 | [android-tests.md](docs/agents/android-tests.md) | Tests | `TestsPage`, `TestWords`, `TestViews` |
-| [android-team.md](docs/agents/android-team.md) | Profile, deployments, versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
+| [android-team.md](docs/agents/android-team.md) | Profile, versions | `src/DevOpsDeck.Phone/Team/` |
+| [android-deploying.md](docs/agents/android-deploying.md), [android-tagging.md](docs/agents/android-tagging.md) | Deploying, tagging | `DeployPage`, `DeploymentStarts`, `TagPage` |
+| [android-code.md](docs/agents/android-code.md) | Code | `FileView`, `CodeBar` |
 | [android-wiki.md](docs/agents/android-wiki.md) | Wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
+| [android-projects.md](docs/agents/android-projects.md) | Projects | **anything the phone stores** |
 | [android-token-check.md](docs/agents/android-token-check.md) | Token check | `TokenCheck*` |
+| [iphone.md](docs/agents/iphone.md) | The iPhone trial | `src/DevOpsDeck.iOS/`, `iphone.yml` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
-| [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form; when in doubt |
+| [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form |
 | [running-and-screenshots.md](docs/agents/running-and-screenshots.md) | Fixture mode (the manifest's entries), every app argument (`--view`, `--action`, `--screenshot`, …), the screenshot commands and policy | `fixtures/`, `Shell/Fixtures/`; **a fixture**; a new `--action` name or argument; **a screenshot**; running the app |
 | [home-connect-settings.md](docs/agents/home-connect-settings.md) | The Connect page (change and first-time modes, profile import), home (My work), the Settings page, Settings › Team profile (the profile editor) | `Features/Connect/`, `Features/MyWork/`, `Features/Settings/` (and `ProfileEditor/`) |
 | [pull-requests.md](docs/agents/pull-requests.md) | The Pull requests page and pane: groups, views, filters, abandoned ones, the row, the tabs, what is read and when, review state and flag, drafts, auto-complete and merge strategy, tags, the fixtures | `Features/PullRequests/`, `Shared/Tags/`, `fixtures/default/pullrequests/`, `fixtures/stress/` |
@@ -36,7 +41,8 @@ against Azure DevOps: read it if unsure.
 | [limited-access.md](docs/agents/limited-access.md) | A person who may not see everything: when a page, block, notification or item is left out, what is asked again | `Shared/Access/`, `LeftOutLine`, `ItemRefusals`, `fixtures/work-items-only/`; **a new list, page, home block, notification kind or item kind** |
 | [merge-queue.md](docs/agents/merge-queue.md) | The Merge queue page: when it exists, groups, the row, the read, its priority actions, notifications, its form | `Features/MergeQueue/`, `MergeQueueForm`, `Shared/Settings/MergeQueuePageSettings.cs`, `LoadPullRequests.MergeQueueAsync`, the label calls in `GitClient`, `fixtures/default/pullrequests/statuses-48*.json` and `label-*.json` |
 | [work-items-sprints.md](docs/agents/work-items-sprints.md) | Sprint phase rules, the Sprints page (team items, scope, filters), work items (rows, the pane, its tabs, comments, actions, states and colours), environments of a work item | `Features/Sprints/`, `Features/WorkItems/`, `fixtures/default/workitems/`, `iterations.json`, `tools/fixtures/make_workitem_*.py` |
-| [images.md](docs/agents/images.md) | Images in a text | `Shared/Images/`; **anything that uploads a file** |
+| [reactions.md](docs/agents/reactions.md) | Reactions | `*Reaction*` |
+| [images.md](docs/agents/images.md) | Images | `Shared/Images/`; **anything that uploads a file** |
 | [wiki.md](docs/agents/wiki.md) | The Wiki page, editing | `Features/Wiki/`, `WikiClient`, `WikiLink`, `make_wiki.py`; **an Avalonia upgrade** |
 | [edit-work-item.md](docs/agents/edit-work-item.md) | Edit: what it reads, sends, keeps | `EditWorkItem*`, `WorkItemEdit*` |
 | [backlog-levels.md](docs/agents/backlog-levels.md) | The Backlog view's levels above the requirement level: requests, creating, rearranging | `BacklogLevels`, `TeamBacklog.Levels`, `LoadBacklog.RunLevelAsync`, `OrderQueue`; anything that decides by a work item type's name |
@@ -47,23 +53,23 @@ against Azure DevOps: read it if unsure.
 | [deployments-releases.md](docs/agents/deployments-releases.md) | The profile's deploy targets and versioning in use: the Deployments core and page, Deploy / Redeploy / Roll back, the Releases page and its rules | `Features/Deployments/`, `Features/Releases/`, `Shared/Profiles/Version*`, `fixtures/default/deployments/`, `fixtures/default/releases/` |
 | [tags.md](docs/agents/tags.md) | Creating a tag: a version's dialog and any other tag's, its ways in, choosing a commit and its build, the message and its scope, never moving or deleting one | `Features/GitTags/`, `VersionTagForm`, `VersionTagChoices`, `TagVersion`, `GitClient.Tags`, `tools/fixtures/make_tags.py`; **anything that writes a ref** |
 | [deployment-cards.md](docs/agents/deployment-cards.md) | The Deployments page's cards: columns, words, keys | `DeploymentCard*`, `EnvironmentColumnsPanel` |
-| [ways-to-deploy.md](docs/agents/ways-to-deploy.md) | Deploy from a branch, what is known to run now, and the guards every way to production shares | `DeployToTarget`, `DeploySourceField`, `DeployGuards`; **a new write that can start or approve a run** |
+| [ways-to-deploy.md](docs/agents/ways-to-deploy.md) | A deployment's plan, branches, what runs now, the guards every way to production shares | `DeploymentPlan`, `DeployLastLook`, `DeployToTarget`, `DeploySourceField`, `DeployGuards`; **a new write that can start or approve a run** |
 | [people-notifications.md](docs/agents/people-notifications.md) | Avatars, the person card, notifications, Windows toasts, the tray, polling while hidden, the single instance | `Shared/People/`, `Shared/Notifications/`, `Shell/NotificationService`, the tray and single instance in `Shell/`, `tools/notifications/`, `tools/fixtures/make_avatars.py`; anything that shows a person |
 | [markdown.md](docs/agents/markdown.md) | `MarkdownView`: what renders, the HTML rule, work item HTML, details, inline tags, mentions, emoji, images and links (the host rule), code colours | `Shared/Design/Markdown/`, `MarkdownView`, `MentionChip`, `PersonMention`; a description, comment or work item text; a MarkView or TextMate upgrade |
 | [diagrams.md](docs/agents/diagrams.md) | Mermaid diagrams | `Shared/Design/Diagrams/`, `DiagramBlocks`, `LargeDiagram*`, `tools/fixtures/diagrams.py`; **an upgrade of Mermaider** |
 | [local-checkouts.md](docs/agents/local-checkouts.md) | Linking a repository to a local clone and opening a pull request's files in an editor: safe paths, what is never read, logged or sent | `Shared/Checkouts/`, `Features/Settings/LocalFolders*`, `PullRequestDetailViewModel.Checkouts.cs`, `fixtures/default/checkouts.json`; anything that reads a local folder or starts a program |
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the prompt texts, the links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
-| [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its commands, adding a topic or picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
+| [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its commands | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
 | [updates.md](docs/agents/updates.md) | In-app updates: the signed file, installing, putting back, the key | `Shared/Updates/`, `UpdateInstaller`, `UpdateStart`, `tools/release/`, `release.yml` |
-| [code-health.md](docs/agents/code-health.md) | Eleven rules that keep the code from growing the same thing twice, each with what checks it | **every change to code or to a guide** (one page) |
-| [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the pull request rows section, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
+| [code-health.md](docs/agents/code-health.md) | Eleven rules, each with its check | **every change to code or to a guide** |
+| [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
 
 The rules of this file apply to every guide; nothing in a guide relaxes them.
 
 ## Layout
 
 ```
-DevOpsDeck.slnx                 the solution (all projects but DevOpsDeck.Android)
+DevOpsDeck.slnx                 the solution (all projects but DevOpsDeck.Android and DevOpsDeck.iOS)
 global.json                     pins the .NET 11 SDK and the Microsoft.Testing.Platform test runner
 Directory.Build.props           net11.0, nullable, warnings as errors, code style enforced in build
 Directory.Packages.props        central package versions (never put Version= on a PackageReference)
@@ -106,6 +112,7 @@ src/
                                 Shell/NotificationService)
       Connection/               the active Azure DevOps connection (ConnectionService, ActiveConnection), DescriptionImages
                                 (images in Markdown)
+      AzureCli/                 signing in with the Azure CLI in place of a token: finding and running it, its token in memory (see azure-cli.md)
       Claude/                   "Send to Claude": the prompt builder, the three links, the dialog, the handoff files
                                 (see "Send to Claude")
       Drafts/                   comments written and not published: one file per organisation (see "Draft comments guide")
@@ -140,12 +147,15 @@ src/
   DevOpsDeck.Phone/             the phone app without its screens: what it reads, stores and may send (see docs/agents/android.md)
   DevOpsDeck.Phone.Fixtures/    the invented Azure DevOps of the phone app's fixture build and tests
   DevOpsDeck.Android/           the phone app's screens (Avalonia); not in the solution, needs the Android workload
+  DevOpsDeck.iOS/               a trial of an iPhone app, not in the solution (see docs/agents/iphone.md)
 fixtures/default/               invented Azure DevOps responses for fixture mode (see "Fixture mode")
 fixtures/work-items-only/       the default set for a person who may only see work items (it refuses the rest)
 fixtures/other-team/            a second project whose team works in another way: its own process, no profile (generated)
 fixtures/five-environments/     that team with a profile of five environments with long names (generated)
 fixtures/two-projects/          the default set with that team's project as a second one of the organisation
 fixtures/runs-on-their-way/     the default set with unfinished runs that the app did not start (generated)
+fixtures/run-again/             the default set where a deploy stage was run again (generated)
+fixtures/slowed-down/           the default set while Azure DevOps holds requests back (the rate limit's headers)
 fixtures/stress/                three invented pull requests with many threads and files, for --timing-probe (generated)
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
@@ -171,6 +181,7 @@ tools/
                                 make_other_team.py: writes fixtures/other-team;
                                 make_five_environments.py: writes fixtures/five-environments;
                                 make_runs_on_their_way.py: writes fixtures/runs-on-their-way;
+                                make_run_again.py: writes fixtures/run-again;
                                 make_workitem_details.py: the work item pane's texts, relations and comments;
                                 make_workitem_environments.py: the work items' environment fields and links;
                                 make_diff_4821.py: !4821's file contents for the diff viewer;
@@ -444,7 +455,8 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   `IsIdentitiesRead` or `IsSearch` in passing; a further exception needs a decision in review. See [Azure DevOps client](docs/agents/platform.md#azure-devops-client) and
   [Avatars](docs/agents/people-notifications.md#avatars).
 - **The PAT** lives only in the secret store: never in settings, a profile, a log or an exception message
-  ([Secrets, connection and profiles](docs/agents/platform.md#secrets-connection-and-profiles)).
+  ([Secrets, connection and profiles](docs/agents/platform.md#secrets-connection-and-profiles)). The Azure CLI's token
+  is only ever in memory ([its rules](docs/agents/azure-cli.md#rules)).
 - **Never in the log**: the token, an `Authorization` header or its value, a request or response body, a server's error
   message, a query string, comment or message text, an action's details ([Logging](docs/agents/platform.md#logging);
   `LogSafetyTests` checks it).
@@ -456,8 +468,8 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   merge, no vote, nothing whose way back the app cannot send), sent at once with Undo in the toast. A direct action names
   its undo and is one of the compiled list `DirectActions.Names`, which the pipeline enforces ([the table of all of them](docs/agents/actions.md#direct-actions)); an
   `--action` runs one only in fixture mode
-  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its fourteen writes (two comments, their changes, two images, an approval's answer, a vote, auto-complete set or cancelled, a draft published, two long texts and a
-  work item's state) go through its own one send step, each from a tap ([Writing on the phone](docs/agents/android-writing.md)).
+  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its twenty-two writes (two comments, their changes, two images, an approval's answer, a vote, auto-complete on or off, a draft published, two long texts, a
+  work item's state, a like, a reaction, their end, a deployment, its check, a roll back, a version's tag) go through one send step, on a tap ([Writing on the phone](docs/agents/android-writing.md)).
 - **Markdown never renders HTML** (of attributes only a span's plain colour shows), loads an image with the token only from the organisation's own host, and opens a
   link only on a click ([Markdown](docs/agents/markdown.md#markdown)). Only the help topic view turns on bundled pictures
   (`MarkdownView.Bundled`): an image named by a plain file name read from the app's own embedded help pictures, never a

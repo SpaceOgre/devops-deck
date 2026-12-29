@@ -79,7 +79,7 @@ public sealed partial class ProjectsCard : ObservableObject, IDisposable
 
     public void Dispose() => _services.Connection.ProjectsChanged -= OnProjectsChanged;
 
-    private void OnProjectsChanged(object? sender, ActiveConnection? removed) => Read();
+    private void OnProjectsChanged(object? sender, ProjectsChange change) => Read();
 }
 
 /// <summary>One project of <see cref="ProjectsCard"/>.</summary>

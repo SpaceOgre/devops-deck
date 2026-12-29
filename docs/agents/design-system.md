@@ -64,6 +64,7 @@ Diagrams/               Mermaid diagrams: drawn and shown large; reading and che
 Diff/                   the diff model, no Avalonia types: DiffText (bytes to lines: encoding, line endings, final
                         newline), MyersDiff (lines and words), FileDiff (hunks, word changes, notes), DiffLayout (rows in
                         either mode, gaps, changes, positions)
+RowDrag.cs              dragging a list row: the card that follows the pointer (Controls/DragCard), the cursor of a drop, no tooltips
 ListKeyboard.cs         the key router's view side (Shared/Panes/PaneKeys): keys, copy, pane focus kept in step with the keyboard focus
 RowContextMenu.cs       a list row's right-click menu: Copy id, Copy link, Open in browser
 ListSelection.cs        shows a page's IRowSelection on each of its ListBoxes, one way (see "Adding a list slice")
@@ -87,8 +88,8 @@ Gallery/                the style gallery (--gallery) and the three-pane composi
   window); an open diff, an open job log and anything that scrolls sideways by design keep the whole pane. See
   "Readable width".
 - The Sprints page's Plan view shows its two lists while each gets `Size.PlanSide.Min`, else the one the keys are on.
-- Colour is for status (`Status.*`), environments (`Environment.*`, the profile's choice) and a file's kind
-  (`FileKind.*`, only its icon: see [File kind icons](#file-kind-icons)); everything else is neutral surfaces and text. Actions, selection and focus use `Accent`; destructive actions `Danger`.
+- Colour is for status (`Status.*`), environments (`Environment.*`, the profile's choice), a sprint's phase (`Phase.*`) and a file's kind
+  (`FileKind.*`, only its icon: see [File kind icons](#file-kind-icons)); the rest is neutral. Actions, selection and focus use `Accent`; destructive actions `Danger`.
 - `Accent` is soft cyan. In the dark theme it is a light colour, so what
   sits on it is dark: always `Text.OnAccent`, never `Text.Primary` or white. In the light theme it is a deep cyan with
   white on it. `Status.Running` is a deeper blue than cyan so that the two stay apart; a new status or file kind colour
@@ -165,7 +166,7 @@ Gallery/                the style gallery (--gallery) and the three-pane composi
 - A comment's likes are `CommentBlock`'s own (`LikeCount`, `IsLikedByMe`, `LikesToolTip`, `LikeCommand`): a ghost
   button with `Icon.Like` and the count at the author line's right, hidden while a likable comment has none (shown on
   hover or focus; hidden, it is not hit-testable), marked with `Surface.Selected` and `Text.Primary` when the signed-in user liked it (pairs in
-  `TokenContrastTests`). A discussion without likes (work items) leaves `LikeCommand` unset and shows no thumb. `EditCommand` shows its pencil the same way.
+  `TokenContrastTests`). A discussion without likes (work items) leaves `LikeCommand` unset and shows no thumb. `EditCommand`, `Face` ([reactions](reactions.md#reactions-on-a-comment)) likewise.
 - A reviewer's flag is `Icon.Flag` (a pole and a pennant) in `Text.Secondary`, with its meaning in words as tooltip and
   automation name: at the right of a `ListRow` (`Trailing`) in the Reviewers section, and on a pull request or merge
   queue row as a `PriorityRowPanel` part that gives way first.
@@ -351,6 +352,8 @@ What a detail pane is made of, from the top. The panes take them over one after 
     the step the view states (1 first): `ActionRow.Shortens` (to its `ShortText`), `ActionRow.DropsText` (to its icon),
     `ActionRow.Leaves` (to More). What states no step shortens, then leaves, from the right. The first button and More never go.
     The rule is `ActionRowLayout`.
+  - `ActionRow.IsAtEnd="True"` puts a button at the row's right end, after More (a quiet choice of how the pane looks: the
+    wiki page's width and "On this page"); it gives way like any other.
   - **Every action is in the row or in More, with the same key.** Leave out a button that does not apply with
     `ActionRow.IsOffered="False"`, never with `IsVisible`: the row sets that itself. In More a button keeps its words, its
     parameter and whether the view turned it off, and a menu button is a line to read over its own lines, between two rules.
@@ -409,7 +412,7 @@ headers and tab bars, and a centred column would move with every divider drag.
   so nothing changes there) and Commits; the work item pane's Overview (texts, children, Environments) and Discussion;
   the run pane's stages and jobs; the approval pane; a deploy target; a release version.
 - **Not capped**: an open diff (`FileDiffView` with its tree column) and an open job log (`LogView` and the job's step
-  list above it), which need the width; the section tab bars and their rule (a divider of the pane, like the focus
+  list above it), which need the width; a wiki page where the person chose [full width](wiki.md#the-page); the section tab bars and their rule (a divider of the pane, like the focus
   frame); Settings and Connect (already at `Size.ListPane`). `PaneLayout` is unchanged: the columns are as wide as
   before, only what the detail column shows stops.
 - `PaneContentWidthTests` sweeps every pane kind and tab from 2400 to 400 px (`LayoutWidths.Named` has the token and the

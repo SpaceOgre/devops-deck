@@ -131,7 +131,7 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
             var n => $"{Number(n)} runs could not be read",
         };
         var notes = more[false].ToList();
-        if (unread is not null && (target.Current ?? target.LastKnown) is not null)
+        if (unread is not null && target.Now is not NoSuccessRead)
         {
             notes.Add(unread);
         }
@@ -150,7 +150,7 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
             running is null ? null : (double)running.RunStagesDone / running.RunStages,
             running is null ? null : $"{Number(running.RunStagesDone)} of the run's {WordText.Count(running.RunStages, "stage")} done")
         {
-            RunId = (isFailedFirst ? target.Failed : lead ?? target.Failed ?? target.Current ?? target.LastKnown) is { IsRunDeleted: false } first ? first.RunId : null,
+            RunId = (isFailedFirst ? target.Failed : lead ?? target.Failed ?? target.Current ?? target.Cause ?? target.LastKnown) is { IsRunDeleted: false } first ? first.RunId : null,
         };
     }
 
@@ -226,15 +226,15 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
 
     private static string SinceOf(TargetDeployments target, Deployment[] shown, DateTimeOffset now, bool isRead, string? unread)
     {
-        if (target.Current is { } current)
+        return target.Now switch
         {
-            var ago = TimeText.Ago(current.Time, now);
-            return current.PartsNote is { } parts ? $"{ago} · {parts}" : ago;
-        }
-
-        return !isRead ? "not read yet"
-            : target.LastKnown is { } last ? $"{Label(last, shown, now)} ran there before"
-            : unread ?? (target.IsEmpty ? "no deployment among the runs read" : "none of the runs read succeeded");
+            RunsThere { Deployment: var current } => $"{TimeText.Ago(current.Time, now)}{(current.PartsNote is { } parts ? $" · {parts}" : string.Empty)}",
+            NotKnownSinceRerun or NotKnownRunUnread or NotKnownRunsMissed or NoSuccessRead when !isRead => "not read yet",
+            NotKnownSinceRerun { Rerun: var rerun } => $"since {Label(rerun, shown, now)} was run again",
+            NotKnownRunUnread { Unread: var run } => $"since {Label(run, shown, now)}'s run could not be read",
+            NotKnownRunsMissed { Last: var last } => $"{Label(last, shown, now)} ran there before",
+            NoSuccessRead => unread ?? (target.IsEmpty ? "no deployment among the runs read" : "none of the runs read succeeded"),
+        };
     }
 
     // A build without a version by its branch and the day it was built, as long as that names one build on the card; else

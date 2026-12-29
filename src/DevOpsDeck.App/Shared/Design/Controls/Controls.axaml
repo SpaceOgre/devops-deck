@@ -445,6 +445,8 @@
                         </StackPanel>
                         <ContentPresenter Content="{TemplateBinding Content}" IsVisible="{Binding Hints.ShowsKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
                                           c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.KindKeys}" />
+                        <ContentPresenter Content="{TemplateBinding Extra}" IsVisible="{Binding Hints.ShowsKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
+                                          c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Extra}" />
                         <ItemsControl ItemsSource="{Binding Hints.SideKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
                                       IsVisible="{Binding Hints.ShowsSideKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
                                       c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.KindKeys}">
@@ -476,6 +478,14 @@
                             <c:KeyHint Keys="{Binding Hints.ProjectKeys.Last, RelativeSource={RelativeSource TemplatedParent}}" />
                             <TextBlock Classes="small muted" Text="project" VerticalAlignment="Center" />
                         </StackPanel>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" Name="PART_Slowdown"
+                              IsVisible="{Binding Slowdown.IsSlowed, RelativeSource={RelativeSource TemplatedParent}, FallbackValue=False, TargetNullValue=False}"
+                              c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Slowdown}" c:PriorityRowPanel.Minimum="{StaticResource Size.FooterChip.Min}" c:PriorityRowPanel.Drops="False" c:PriorityRowPanel.DockRight="True"
+                              Background="Transparent" AutomationProperties.Name="Azure DevOps is slowing you down"
+                              ToolTip.Tip="Azure DevOps is holding your requests back, or asks the app to wait: too much was asked in your name in a short time, by this app or another tool that uses your account. It passes by itself within some minutes.">
+                            <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="small secondary" Text="Azure DevOps is slowing you down" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </Grid>
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Palette}" c:PriorityRowPanel.DockRight="True">
                             <c:KeyHint Keys="Ctrl+K" />
                             <TextBlock Classes="small muted" Text="all actions" VerticalAlignment="Center" />
@@ -495,6 +505,8 @@
                 <Border Name="PART_Rule" BorderBrush="{DynamicResource Border.Subtle}">
                     <StackPanel Spacing="{StaticResource Space.1}">
                         <DockPanel IsVisible="{TemplateBinding Author, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <ContentPresenter Name="PART_Face" DockPanel.Dock="Right" Content="{TemplateBinding Face}" VerticalAlignment="Center"
+                                              Opacity="0" IsHitTestVisible="False" />
                             <!-- The likes: a thumb and the count, a click likes or removes the like (see CommentBlock). -->
                             <Button Name="PART_Like" DockPanel.Dock="Right" Classes="ghost" IsVisible="False" Opacity="0" IsHitTestVisible="False"
                                     VerticalAlignment="Center"
@@ -534,6 +546,10 @@
              and takes clicks, once the comment has likes, the pointer is over the comment, or the focus is in it (Tab
              reaches the thumb, so the keyboard shows it). -->
         <Style Selector="^:hasLikes /template/ Button#PART_Like, ^:pointerover /template/ Button#PART_Like, ^:focus-within /template/ Button#PART_Like">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_Face, ^:focus-within /template/ ContentPresenter#PART_Face, ^:face-open /template/ ContentPresenter#PART_Face">
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
@@ -956,7 +972,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="panes:ProjectChoice">
                                 <c:CountPill Text="{Binding Name}" Count="{Binding Count}" IsIncomplete="{Binding IsIncomplete}" IsSelected="{Binding IsSelected}" Command="{Binding Command}"
-                                             MaxWidth="{StaticResource Size.Mention.Title}" ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />
+                                             IsEnabled="{Binding IsAvailable}" MaxWidth="{StaticResource Size.Mention.Title}" ToolTip.Tip="{Binding ToolTip}" ToolTip.ShowOnDisabled="True"
+                                             AutomationProperties.Name="{Binding ToolTip}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -1008,6 +1025,12 @@
             <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
             <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Accent.Hover}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="Cursor" Value="Arrow" />
         </Style>
         <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
             <Setter Property="IsVisible" Value="True" />
@@ -1275,6 +1298,25 @@
         <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
             <Setter Property="IsVisible" Value="True" />
         </Style>
+    </ControlTheme>
+
+    <!-- DragCard: what follows the pointer while a row is dragged; an overlay, so it casts a shadow. -->
+    <ControlTheme x:Key="{x:Type c:DragCard}" TargetType="c:DragCard">
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{DynamicResource Surface.Raised}" BorderBrush="{DynamicResource Border.Default}"
+                        BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Large}"
+                        BoxShadow="{StaticResource Shadow.Overlay}" Padding="{StaticResource Inset.2}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:ColourIcon Data="{TemplateBinding Data}" Colour="{TemplateBinding Colour}" VerticalAlignment="Center"
+                                      IsVisible="{Binding Data, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Text="{TemplateBinding Text}" MaxWidth="{StaticResource Size.DragCard.Max}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
     </ControlTheme>
 
     <!-- FilterChip: an active filter; the whole chip removes it (IsRemovable false: it opens what it says, no close
@@ -2180,6 +2222,8 @@
                             <StackPanel Spacing="{StaticResource Space.1}"
                                         IsVisible="{TemplateBinding TypedNameLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                 <TextBlock Classes="small secondary" Text="{TemplateBinding TypedNameLabel}" />
+                                <TextBlock Classes="small muted" Text="{TemplateBinding TypedNameWhy}" TextWrapping="Wrap"
+                                           IsVisible="{TemplateBinding TypedNameWhy, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <TextBox Name="PART_TypedName"
                                          Text="{Binding TypedName, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
                                          AcceptsReturn="False"

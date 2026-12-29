@@ -73,7 +73,7 @@ internal sealed partial class CommentView : ScreenView
         _suggestions = new SuggestionList(session, _page, Choose);
         Children.Add(_header);
         _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        Children.Add(_scroll.At(row: 1));
+        Children.Add(ScrollHandle.Over(_scroll).At(row: 1));
         SizeChanged += (_, _) => Shorten();
         _scroll.SizeChanged += (_, _) => FitBox();
         _body.SizeChanged += (_, _) => FitBox();

@@ -55,9 +55,12 @@ public sealed record EnvironmentLine(string Environment, ReleaseCellState State)
             since[target.Environment] = oldest;
         }
 
-        var state = LineReleases.Cell(version, target.Environment, ReleaseAttempts.Attempts(deployments), new RunsCoverage(since), tagged);
+        // Run again where it runs: it does until that attempt is done, whatever that attempt does meanwhile.
+        var newest = ReleaseAttempts.Latest(deployments, version, target.Environment);
+        var state = newest is { IsOverCurrent: true } ? ReleaseCellState.Succeeded
+            : LineReleases.Cell(version, target.Environment, ReleaseAttempts.Attempts(deployments), new RunsCoverage(since), tagged);
         var fact = new TargetFact(isNamed ? target.App : null, state);
-        if (ReleaseAttempts.Latest(deployments, version, target.Environment) is not { } latest)
+        if (newest is not { } latest)
         {
             return fact;
         }
@@ -82,9 +85,19 @@ public sealed record EnvironmentLine(string Environment, ReleaseCellState State)
         var told = new RunLine(fact.App, state, success with { Deployment = success.Whole ?? success.Deployment });
         return fact with
         {
-            Runs = latest.State == DeployAttemptState.Succeeded ? [told] : [told, new RunLine(fact.App, ReleaseCellState.Failed, latest) { IsLater = true }],
+            Runs = latest.State == DeployAttemptState.Succeeded ? [told] : [told, new RunLine(fact.App, LaterState(latest.State), latest) { IsLater = true }],
         };
     }
+
+    // One that was cancelled says so by what stopped it (RunLine.Word).
+    private static ReleaseCellState LaterState(DeployAttemptState state) => state switch
+    {
+        DeployAttemptState.Running => ReleaseCellState.Running,
+        DeployAttemptState.Queued => ReleaseCellState.Queued,
+        DeployAttemptState.Waiting => ReleaseCellState.Waiting,
+        DeployAttemptState.MayCome => ReleaseCellState.MayCome,
+        DeployAttemptState.Failed or DeployAttemptState.Canceled or DeployAttemptState.Succeeded => ReleaseCellState.Failed,
+    };
 
     // Whether a deployment took every part that another one meant to: "API only" leaves the rest as it was.
     private static bool Covers(Deployment deployment, Deployment other) =>
@@ -126,6 +139,15 @@ public sealed record EnvironmentLine(string Environment, ReleaseCellState State)
             return string.Join(parts.Any(p => p.Contains(',', StringComparison.Ordinal)) ? "; " : ", ", parts);
         }
     }
+
+    /// <summary>
+    /// Where it runs now and its stage was run again since, that and what became of the later attempt: <c>, runs now; later
+    /// attempt: failed</c>; empty for any other.
+    /// </summary>
+    public string RunAgainText =>
+        RunsNow && Runs.Where(r => r is { IsLater: true, Deployment.IsOverCurrent: true }).ToList() is { Count: > 0 } later
+            ? $", runs now; {string.Join(", ", later.Select(r => $"{(r.App is null ? string.Empty : $"{r.App}, ")}later attempt: {r.Word}"))}"
+            : string.Empty;
 
     /// <summary>Whether a deployment of it was read there.</summary>
     public bool Ran => Runs.Count > 0;

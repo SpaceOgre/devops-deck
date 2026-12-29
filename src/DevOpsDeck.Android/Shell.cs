@@ -21,7 +21,7 @@ internal sealed class Shell : Grid
         [Place.MyWork] = "Icon.Home",
         [Place.Sprints] = "Icon.Sprint",
         [Place.PullRequests] = "Icon.PullRequest",
-        [Place.Pipelines] = "Icon.Phone.Pipelines",
+        [Place.Pipelines] = "Icon.Pipelines",
         [Place.Code] = "Icon.FileCode",
     };
 
@@ -102,7 +102,26 @@ internal sealed class Shell : Grid
 
     internal Navigation Navigation => _app.Navigation;
 
+    /// <summary>Changed files show all their lines.</summary>
+    internal bool WholeFile => _app.Settings.WholeFile;
+
+    internal void ShowWholeFiles(bool whole) => _app.ShowWholeFiles(whole);
+
     internal Phone.Updates.PhoneUpdates Updates => _app.Updates;
+
+    internal bool ShowsSwitchLine(Phone.PullRequests.PullRequestPage page) => _app.ShowsSwitchLine(page);
+
+    internal void HideSwitchLine() => _app.HideSwitchLine();
+
+    internal bool ShowsProfileLine => _app.ShowsProfileLine;
+
+    internal void HideProfileLine() => _app.HideProfileLine();
+
+    internal void ShowPipelinesTab(Phone.Team.PipelinesTab tab) => _app.ShowPipelinesTab(tab);
+
+    internal bool IsCalendarFolded(int environments) => _app.IsCalendarFolded(environments);
+
+    internal void FoldCalendar(bool folded) => _app.FoldCalendar(folded);
 
     /// <summary>Something is there to see: the lock, connecting or a screen.</summary>
     internal bool HasContent => _front is not null || _views.Count > 0;
@@ -423,6 +442,7 @@ internal sealed class Shell : Grid
         SearchScreen search => new SearchView(this, session, search),
         SprintSheet => new SprintSheetView(this, session),
         SprintFilterSheet => new SprintFilterView(this, session),
+        PullFilterSheet => new PullFilterView(this, session),
         PullRequestScreen pr => new PullRequestView(this, session, pr.Id),
         CommentScreen comment => new CommentView(this, session, comment),
         WriteRefusedSheet refused => new WriteRefusedView(this, needsCode: refused.NeedsCode),
@@ -433,13 +453,24 @@ internal sealed class Shell : Grid
         StoppedWriteSheet stopped => new StoppedWriteView(this, session, stopped.Stop),
         ApprovalRefusedSheet { Id: var refused } => new WriteRefusedView(this, session.Approval(refused)),
         StateSheet change => new StateSheetView(this, session, change.Id),
+        ReactionSheet react => new ReactionSheetView(this, session, react),
         StateAskSheet ask => new StateAskView(this, session.States, ask.Move),
         SettingsScreen => new SettingsView(this, _app, session),
+        ProjectSheet => new ProjectSheetView(this, _app),
+        ProjectScreen project => new ProjectView(this, _app, project.Project),
+        RemoveProjectSheet remove => new RemoveProjectView(this, _app, remove.Project),
+        ProfileForSheet profile => new ProfileForView(this, _app, profile.Project),
         TokenCheckScreen => new TokenCheckView(this, _app),
         AboutScreen => new AboutView(this, _app),
         LicencesScreen => new LicencesView(this),
         LicenceScreen licence => new LicenceTextView(this, licence.Title),
         FileScreen changed => new FileView(this, session, changed),
+        FileMenuSheet menu => new FileMenuSheetView(this, menu.Menu),
+        DeployMenuSheet menu => new DeployMenuView(this, session, menu),
+        DeployScreen deploy => new DeployView(this, session, deploy),
+        DeployPickSheet pick => new DeployPickView(this, session, pick),
+        DeployAskScreen ask => new DeployAskView(this, session.Starts, ask.Question),
+        TagScreen tag => new TagView(this, session, tag),
     };
 
     private ScreenView PlaceOf(Phone.Connection.PhoneSession session, Place place) => place switch

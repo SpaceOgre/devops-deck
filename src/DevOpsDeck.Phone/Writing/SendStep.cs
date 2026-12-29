@@ -1,6 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Features.GitTags;
+using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.AzureDevOps;
@@ -69,6 +73,22 @@ internal union ApprovalAnswered(ApprovalSent, SendIsBusy);
 /// <summary>What came of trying to send a vote or a change of auto-complete, or to publish a draft.</summary>
 internal union PullRequestAnswered(SendResult, SendIsBusy);
 
+/// <summary>What became of a deployment, or of its check.</summary>
+/// <param name="Result">How it ended. For a check, <see cref="SendOutcome.Sent"/>: Azure DevOps says that the run can start.</param>
+/// <param name="Started">The run, when one was started.</param>
+/// <param name="Again">The run of which a stage runs again, for a roll back that was taken.</param>
+internal sealed record RunSent(SendResult Result, RunStarted? Started = null, int? Again = null)
+{
+    /// <summary>The run to look at; null when nothing is known to have started.</summary>
+    internal int? RunId => Started?.Run.Id ?? Again;
+}
+
+/// <summary>What came of trying to start a deployment, or to check it.</summary>
+internal union RunAnswered(RunSent, SendIsBusy);
+
+/// <summary>What came of trying to create a tag.</summary>
+internal union TagAnswered(SendResult, SendIsBusy);
+
 /// <summary>An image is in Azure DevOps.</summary>
 /// <param name="Address">The address a text shows it by: the organisation's own, and exactly this file's.</param>
 internal sealed record ImageSent(Uri Address);
@@ -98,6 +118,12 @@ internal sealed class SendStep
     private readonly GitClient _git;
     private readonly WorkItemsClient _workItems;
     private readonly ApprovalsClient _approvals;
+    private readonly PipelinesClient _pipelines;
+    private readonly BuildClient _builds;
+    private bool _isStopped;
+
+    /// <summary>What one ends as that came to be sent after the app had gone on: it never left.</summary>
+    internal static SendResult GoneOn { get; } = new(SendOutcome.NotSent, "It was not sent: the app has gone on to another project or token.");
 
     internal SendStep(AdoHttp http, WritePermit permit, string project, Guid projectId, TimeProvider time)
     {
@@ -109,6 +135,8 @@ internal sealed class SendStep
         _git = new GitClient(_http, projectId);
         _workItems = new WorkItemsClient(_http, project, projectId);
         _approvals = new ApprovalsClient(_http);
+        _pipelines = new PipelinesClient(_http);
+        _builds = new BuildClient(_http);
     }
 
     /// <summary>
@@ -123,8 +151,14 @@ internal sealed class SendStep
     /// </summary>
     internal Func<bool> MayChangePullRequests { get; set; } = static () => false;
 
+    /// <summary>The same for Start deployments, which the check of one needs too.</summary>
+    internal Func<bool> MayStartDeployments { get; set; } = static () => false;
+
     /// <summary>A write is on its way: no other goes beside it.</summary>
     internal bool IsBusy { get; private set; }
+
+    /// <summary>The session is over: whatever is offered from now on, also by a write that has more than one step, does not go.</summary>
+    internal void Stop() => _isStopped = true;
 
     /// <summary>A comment on a work item, as Markdown; null when another write is on its way.</summary>
     internal Task<SendResult?> CommentOnWorkItemAsync(int id, string text) => SendAsync(
@@ -191,6 +225,44 @@ internal sealed class SendStep
         () => _git.CreateThreadAsync(_project, repository, id, text),
         KeptWords,
         ResultOf);
+
+    /// <summary>
+    /// A like of a comment on a pull request, or with <paramref name="removes"/> the end of the person's own; null when another write is on
+    /// its way. One that Azure DevOps says is so already (409) counts as sent. A refusal for any other reason is said in the desktop's words
+    /// (<see cref="CommentLikeRules.Words"/>).
+    /// </summary>
+    internal Task<SendResult?> LikeCommentAsync(Guid repository, int id, int thread, int comment, bool removes)
+    {
+        var what = removes ? CommentLikeRules.Removal : CommentLikeRules.Like;
+        return SendAsync(
+            removes ? "DELETE" : "POST",
+            _http.BuildUri(GitClient.LikesPath(_project, repository, id, thread, comment)),
+            [],
+            () => removes
+                ? _git.UnlikeCommentAsync(_project, repository, id, thread, comment)
+                : _git.LikeCommentAsync(_project, repository, id, thread, comment),
+            "Nothing was changed.",
+            ex => ToggleResultOf(ex, e => CommentLikeRules.Words(e, what)));
+    }
+
+    /// <summary>
+    /// The person's reaction to a comment on a work item, or with <paramref name="give"/> false the end of it; null when another write is
+    /// on its way. The client reads first which project the item is in, and sends nothing to one of another. One that Azure DevOps says is
+    /// so already (409) counts as sent.
+    /// </summary>
+    internal Task<SendResult?> ReactAsync(int id, int comment, ReactionKind kind, bool give)
+    {
+        var type = CommentReactions.ApiType(kind);
+        return SendAsync(
+            give ? "PUT" : "DELETE",
+            _http.BuildUri(WorkItemsClient.ReactionPath(_project, id, comment, type), apiVersion: WorkItemsClient.ReactionsApiVersion),
+            [],
+            () => give
+                ? _workItems.AddCommentReactionAsync(_project, id, comment, type)
+                : _workItems.RemoveCommentReactionAsync(_project, id, comment, type),
+            "Nothing was changed.",
+            ex => ToggleResultOf(ex, e => CommentReactions.Refusal(e, give)));
+    }
 
     /// <summary>
     /// The text of an own comment on a work item, as Markdown. That the item is in the connected project was read before
@@ -306,7 +378,7 @@ internal sealed class SendStep
             "Nothing was answered.",
             AnswerResultOf,
             // A yes that does not show this answer in this approval says nothing.
-            yes => yes.Outcome == SendOutcome.Sent && (updated is null || !Has(updated, status, me)) ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
+            yes => yes.Outcome == SendOutcome.Sent && (!ApprovalAnswerRules.Shows(updated, status, me)) ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
         return result is null ? new SendIsBusy() : result.Outcome switch
         {
             SendOutcome.MayHaveBeenSent => new ApprovalSent(result),
@@ -315,11 +387,6 @@ internal sealed class SendStep
                 => new ApprovalSent(result, updated),
         };
     }
-
-    // Its steps say who answered what. An answer without steps says it only as a whole, and one with a hole in them says nothing.
-    private static bool Has(Approval updated, ApprovalStatus status, Guid me) => updated.Steps is { Count: > 0 } steps
-        ? steps.All(s => s is not null) && steps.Any(s => s.Status == status && PersonKey.IsSame(s.ActualApprover?.Id, me))
-        : updated.Status == status;
 
     /// <summary>
     /// The vote of <paramref name="me"/>, the person the token belongs to, on a pull request. It goes only while
@@ -424,6 +491,167 @@ internal sealed class SendStep
         return result is null ? new SendIsBusy() : result;
     }
 
+    /// <summary>
+    /// Asks Azure DevOps whether the run of <paramref name="plan"/> could start: the same request, which says of itself that it only
+    /// checks. It starts nothing, so an answer that does not come is no more than that.
+    /// </summary>
+    internal async Task<RunAnswered> CheckRunAsync(QueuedRunPlan plan)
+    {
+        if (WhyNotRun(plan) is { } why)
+        {
+            return new RunSent(why);
+        }
+
+        PipelineRun? answer = null;
+        var result = await SendAsync(
+            "POST",
+            _http.BuildUri(PipelinesClient.RunsPath(_project, plan.Pipeline)),
+            Json(PipelinesClient.PreviewBody(plan.Body!), AdoJsonContext.Default.RunPipelineParameters),
+            async () => answer = await _pipelines.PreviewRunAsync(_project, plan.Pipeline, plan.Body!),
+            NothingStarted,
+            RunResultOf,
+            yes => yes.Outcome == SendOutcome.MayHaveBeenSent || yes.Outcome == SendOutcome.Sent && answer is null
+                ? new SendResult(SendOutcome.NotSent, $"Azure DevOps gave no answer to the check. {NothingStarted} Try again.") : yes);
+        return result is null ? new SendIsBusy() : new RunSent(InRunWords(result));
+    }
+
+    /// <summary>
+    /// Starts the run of <paramref name="plan"/>, the one the person was shown. It goes only while <see cref="MayStartDeployments"/>, and
+    /// with <paramref name="permission"/>, given for exactly this pipeline and this body, which this uses up. It counts as started only when
+    /// Azure DevOps answers with a run.
+    /// </summary>
+    internal async Task<RunAnswered> StartRunAsync(RunPermission permission, QueuedRunPlan plan)
+    {
+        if (permission.IsOver)
+        {
+            return new RunSent(new SendResult(SendOutcome.NotSent, RunPermission.GoneWords));
+        }
+
+        if (WhyNotRun(plan) is { } why)
+        {
+            permission.End();
+            return new RunSent(why);
+        }
+
+        if (IsBusy)
+        {
+            return new SendIsBusy();
+        }
+
+        if (!permission.TryUse(plan.Pipeline, TextOf(plan)))
+        {
+            return new RunSent(new SendResult(SendOutcome.NotSent, RunPermission.GoneWords));
+        }
+
+        RunStarted? started = null;
+        var result = await SendAsync(
+            "POST",
+            _http.BuildUri(PipelinesClient.RunsPath(_project, plan.Pipeline)),
+            Json(plan.Body!, AdoJsonContext.Default.RunPipelineParameters),
+            async () => started = RunAnswer.Of(await _pipelines.RunAsync(_project, plan.Pipeline, plan.Body!), plan) is RunStarted run ? run : null,
+            NothingStarted,
+            RunResultOf,
+            // A yes that names no run says nothing.
+            yes => yes.Outcome == SendOutcome.Sent && started is null ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
+        return result is null ? new SendIsBusy() : new RunSent(InRunWords(result), started);
+    }
+
+    /// <summary>
+    /// Has the stage of <paramref name="plan"/> run again on its earlier run, with all its jobs. It goes as <see cref="StartRunAsync"/> does, with
+    /// <paramref name="permission"/>, given for exactly this run and this stage. The answer has no body: a yes is a yes.
+    /// </summary>
+    internal async Task<RunAnswered> RollBackAsync(RollBackPermission permission, RollBackPlan plan)
+    {
+        if (permission.IsOver)
+        {
+            return new RunSent(new SendResult(SendOutcome.NotSent, RollBackPermission.GoneWords));
+        }
+
+        if (WhyNotRun(plan, isWhole: plan.Run is not null) is { } why)
+        {
+            permission.End();
+            return new RunSent(why);
+        }
+
+        if (IsBusy)
+        {
+            return new SendIsBusy();
+        }
+
+        var (run, stage) = (plan.Run!.RunId, plan.Target.Target.Stage);
+        if (!permission.TryUse(run, stage))
+        {
+            return new RunSent(new SendResult(SendOutcome.NotSent, RollBackPermission.GoneWords));
+        }
+
+        var result = await SendAsync(
+            "PATCH",
+            _http.BuildUri(BuildClient.StagePath(_project, run, stage)),
+            Json(BuildClient.RetryStage(allJobs: true), AdoJsonContext.Default.UpdateStageParameters),
+            () => _builds.RetryStageAsync(_project, run, stage, allJobs: true),
+            NothingStarted,
+            RollBackResultOf);
+        return result is null ? new SendIsBusy() : new RunSent(InRunWords(result), Again: result.Outcome == SendOutcome.Sent ? run : null);
+    }
+
+    /// <summary>
+    /// Creates the tag of <paramref name="plan"/>: one new ref, never one that is there. It goes only while <see cref="MayStartDeployments"/>,
+    /// as pipelines may start on it, and with <paramref name="permission"/>, given for exactly this repository, name and commit. Azure DevOps
+    /// answers a refusal with a 200 too, so it is created only when the answer says so.
+    /// </summary>
+    internal async Task<TagAnswered> CreateTagAsync(TagPermission permission, TagPlan plan)
+    {
+        if (permission.IsOver)
+        {
+            return new SendResult(SendOutcome.NotSent, TagPermission.GoneWords);
+        }
+
+        if (!MayStartDeployments())
+        {
+            permission.End();
+            return new SendResult(SendOutcome.NotSent, $"{NothingCreated} {WriteScopes.StartDeployments} is off in Settings.");
+        }
+
+        if (IsBusy)
+        {
+            return new SendIsBusy();
+        }
+
+        var (repository, name, commit) = (plan.Repository, plan.Wanted.Name, plan.Commit.Id);
+        if (!permission.TryUse(repository, name, commit))
+        {
+            return new SendResult(SendOutcome.NotSent, TagPermission.GoneWords);
+        }
+
+        GitRefUpdateResult? answer = null;
+        var result = await SendAsync(
+            "POST",
+            _http.BuildUri(GitClient.RefsPath(_project, repository)),
+            Json(GitClient.TagBody(name, commit), AdoJsonContext.Default.IReadOnlyListGitRefUpdate),
+            async () => answer = await _git.CreateTagAsync(_project, repository, name, commit),
+            NothingCreated,
+            TagResultOf,
+            yes => yes.Outcome != SendOutcome.Sent ? yes
+                : answer is { Success: false, UpdateStatus: var status } ? new SendResult(SendOutcome.Rejected, $"{NothingCreated} {TagWords.Of(status)}")
+                // A yes about another tag or another commit says nothing of this one.
+                : answer is { Success: true } made && (made.Name ?? GitRefs.TagsPrefix + name) == GitRefs.TagsPrefix + name
+                    && string.Equals(made.NewObjectId ?? commit, commit, StringComparison.OrdinalIgnoreCase) ? yes
+                : new SendResult(SendOutcome.MayHaveBeenSent));
+        return result is null ? new SendIsBusy() : result.Outcome == SendOutcome.Refused ? result with { Text = WriteScopes.TagRefused } : result;
+    }
+
+    /// <summary>The body of a plan as it is sent: what a <see cref="RunPermission"/> is for.</summary>
+    internal static string TextOf(QueuedRunPlan plan) => System.Text.Encoding.UTF8.GetString(Json(plan.Body!, AdoJsonContext.Default.RunPipelineParameters));
+
+    private SendResult? WhyNotRun(QueuedRunPlan plan) => WhyNotRun(plan, isWhole: plan.Body is not null);
+
+    private SendResult? WhyNotRun(DeploymentPlan plan, bool isWhole) =>
+        !MayStartDeployments() ? new(SendOutcome.NotSent, $"{NothingStarted} {WriteScopes.StartDeployments} is off in Settings.")
+        : plan.Problem is not null || !isWhole ? new(SendOutcome.NotSent, $"{NothingStarted} {plan.Problem ?? "Something is still to be chosen."}")
+        : null;
+
+    private static SendResult InRunWords(SendResult result) => result.Outcome == SendOutcome.Refused ? result with { Text = WriteScopes.RunRefused } : result;
+
     // What keeps back a write that needs Change pull requests. Null: the permission is used up, and it goes.
     private PullRequestAnswered? WhyNot(Permission permission, Func<bool> tryUse)
     {
@@ -500,6 +728,11 @@ internal sealed class SendStep
 
     private async Task<SendResult?> SendOnceAsync(string method, Uri to, byte[] body, Func<Task> write, string unsentWords, Func<AdoApiException, SendResult> resultOf)
     {
+        if (_isStopped)
+        {
+            return GoneOn;
+        }
+
         if (IsBusy)
         {
             return null;
@@ -541,6 +774,8 @@ internal sealed class SendStep
         }
     }
 
+    private const string NothingStarted = "Nothing was started.";
+    private const string NothingCreated = "Nothing was created.";
     private const string RefusedWords = "Azure DevOps refused it.";
     private const string KeptWords = "Your text is kept: only a new token is needed.";
 
@@ -564,6 +799,24 @@ internal sealed class SendStep
         _ => ResultOf(ex),
     };
 
+    // Of a like or a reaction, in the desktop's words.
+    private SendResult ToggleResultOf(AdoApiException ex, Func<AdoApiException, string> words)
+    {
+        if (ex is { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.Conflict })
+        {
+            return new(SendOutcome.Sent);
+        }
+
+        if (ex is { WriteWasAccepted: false, WriteMayHaveArrived: true })
+        {
+            return new(SendOutcome.MayHaveBeenSent, words(ex));
+        }
+
+        return ex is { NothingWasSent: false, Kind: AdoErrorKind.NotFound }
+            ? new(SendOutcome.ChangedMeanwhile, words(ex))
+            : ResultOf(ex);
+    }
+
     private SendResult PullRequestResultOf(AdoApiException ex, string no) => ex switch
     {
         {
@@ -571,6 +824,36 @@ internal sealed class SendStep
                 or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
         } => new(SendOutcome.ChangedMeanwhile, $"{no} The pull request may have been closed or changed meanwhile."),
         _ => ResultOf(ex),
+    };
+
+    // Azure DevOps says itself what is wrong with a run: a parameter, a tag that is gone, a pipeline that is off.
+    private SendResult RunResultOf(AdoApiException ex) => RunResultOf(ex, "run", "Its pipeline or its version may be gone, or the pipeline is turned off.");
+
+    private SendResult RollBackResultOf(AdoApiException ex) => RunResultOf(ex, "roll back", "Its run may be gone, or runs again already.");
+
+    private SendResult RunResultOf(AdoApiException ex, string what, string mayBe) => ex switch
+    {
+        { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest, ServerMessage: { Length: > 0 } words } =>
+            new(SendOutcome.Rejected, $"Azure DevOps did not take the {what}: {words} {NothingStarted}"),
+        {
+            WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
+                or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
+        } => new(SendOutcome.Rejected, $"Azure DevOps did not take the {what}. {mayBe} {NothingStarted}"),
+        _ => ResultOf(ex) is { Outcome: SendOutcome.NotSent } no ? no with { Text = $"{no.Text} {NothingStarted}" } : ResultOf(ex),
+    };
+
+    // A person who may not create tags is told so: that is no word about the token.
+    private SendResult TagResultOf(AdoApiException ex) => ex switch
+    {
+        { WriteMayHaveArrived: false, NothingWasSent: false } when TagWords.IsPermission(ex) => new(SendOutcome.Rejected, $"{NothingCreated} {TagWords.Permission}"),
+        { WriteWasAccepted: true } => new(SendOutcome.MayHaveBeenSent),
+        { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest, ServerMessage: { Length: > 0 } words } =>
+            new(SendOutcome.Rejected, $"{NothingCreated} Azure DevOps did not take the tag: {words}"),
+        {
+            WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
+                or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
+        } => new(SendOutcome.Rejected, $"{NothingCreated} Azure DevOps did not take the tag. The repository may be gone, or you may not see it any more."),
+        _ => ResultOf(ex) is { Outcome: SendOutcome.NotSent } no ? no with { Text = $"{NothingCreated} {no.Text}" } : ResultOf(ex),
     };
 
     private SendResult ResultOf(AdoApiException ex) => ex switch

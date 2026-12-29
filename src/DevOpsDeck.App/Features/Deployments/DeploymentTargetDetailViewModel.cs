@@ -69,7 +69,7 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         RollBackAction = _bound.Add(
             DeploymentActions.RollBack,
             RollBackTarget.Check,
-            t => RollBackTarget.Create(_connection, t, FindRun, _opener, RefreshAfterSend));
+            t => RollBackTarget.Create(_connection, t, AllTargets(t), FindRun, _opener, RefreshAfterSend, _current));
         OpenAction = _bound.Add(DeploymentActions.Open, OpenDeployTarget.Check, t => OpenDeployTarget.Open(_connection, t, _launcher));
         CopyIdAction = _bound.Add(DeploymentActions.CopyId, OpenDeployTarget.Check, t => OpenDeployTarget.CopyId(t, services.Clipboard));
         CopyLinkAction = _bound.Add(DeploymentActions.CopyLink, OpenDeployTarget.Check, t => OpenDeployTarget.CopyLink(_connection, t, services.Clipboard));
@@ -195,10 +195,12 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         return preparing;
     }
 
+    private IReadOnlyList<TargetDeployments> AllTargets(TargetDeployments target) => _lists()?.Targets is { Count: > 0 } all ? all : [target];
+
     // Deploy offers the version tags (the Releases slice's contract) and the versions the targets' deployments carry.
     private async Task<ActionRequest?> PrepareDeployAsync(TargetDeployments target)
     {
-        var targets = _lists()?.Targets is { Count: > 0 } all ? all : [target];
+        var targets = AllTargets(target);
 
         // An app queued with its own pipeline picks no version: no tags are read for it.
         var tags = DeployToTarget.QueuesOwnPipeline(target, _connection.Profile) ? [] : await DeployVersions.TagsAsync(_connection, _sync);
@@ -212,7 +214,7 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         Selection.Dispose();
     }
 
-    /// <summary>The links of <paramref name="target"/> in reading order (current, incoming, failed, superseded, history).</summary>
+    /// <summary>The links of <paramref name="target"/> in reading order (current, the run why it is not known, incoming, failed, superseded, history).</summary>
     public IReadOnlyList<DeploymentLink> LinksOf(TargetDeployments target)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -230,6 +232,16 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         if (target.Current is { } current)
         {
             Add("Current", [RunLink(current, DeploymentPresenter.DeploymentNote(current))]);
+        }
+
+        // Why what runs there is not known, where no other part has that run.
+        if (target.Now is NotKnownSinceRerun { Rerun: { State: DeployStageState.NotRun, IsUnread: false } skipped })
+        {
+            Add("Run again", [RunLink(skipped, $"was asked for again and did not run · {skipped.RequestedFor}")]);
+        }
+        else if (target.Cause is { IsUnread: true } unread && target.History.All(d => d.RunId != unread.RunId))
+        {
+            Add("Could not be read", [RunLink(unread, $"what it did there is not known · {unread.RequestedFor}")]);
         }
 
         Add("Incoming", target.Incoming.SelectMany(d => IncomingLinks(target, d)));
@@ -272,7 +284,7 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         KindIcons.PipelineRun,
         null,
         deployment.Label,
-        OpenDeployTarget.RunName(deployment),
+        DeploymentPresenter.RunName(deployment),
         note,
         () => _actions.RunAsync(OpenDeployTarget.OpenRun(_connection, deployment, _launcher)));
 

@@ -117,11 +117,11 @@ public sealed class AutoCompleteTests
         await phone.App.CheckTokenAsync();
         await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).DoesNotContain("Cancel auto-complete").And.DoesNotContain("Set auto-complete on pull requests");
 
-        phone.App.Set(s => s with { ChangePullRequests = true });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         await phone.App.CheckTokenAsync();
         await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).Contains("Cancel auto-complete").And.Contains("Set auto-complete on pull requests");
         phone.App.Disconnect();
-        phone.App.Set(s => s with { ChangePullRequests = true });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = true }));
         await Assert.That(await SendAsync(send, AutoCompleteChange.Set)).IsEqualTo((SendOutcome.NotSent, Off));
         await Assert.That(await SendAsync(send, AutoCompleteChange.Cancel)).IsEqualTo((SendOutcome.NotSent, Off));
         await Assert.That(wire.Written).IsEmpty();
@@ -133,7 +133,7 @@ public sealed class AutoCompleteTests
         var wire = new Wire();
         using var phone = await OpenAsync(wire, Own, Pretend.NoAutoComplete);
         _ = await AskAsync(phone, Own, AutoCompleteChange.Set);
-        phone.App.Set(s => s with { ChangePullRequests = false });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = false }));
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).IsEmpty();
     }
@@ -417,7 +417,7 @@ public sealed class AutoCompleteTests
         using var phone = await OpenAsync(new Wire(), Own);
         var send = phone.App.Session!.Send;
         await phone.App.SaveAsync(phone.Invented.Connection, InventedAzureDevOps.Token);
-        await Assert.That((phone.App.Settings.ChangePullRequests, send.MayChangePullRequests())).IsEqualTo((true, false));
+        await Assert.That((phone.App.Settings.Shown!.ChangePullRequests, send.MayChangePullRequests())).IsEqualTo((true, false));
         var cancel = new AutoCompletePermission(Own, AutoCompleteChange.Cancel, string.Empty, string.Empty, TimeProvider.System);
         cancel.End();
         await Assert.That(ResultOf(await send.CancelAutoCompleteAsync(cancel, Guid.NewGuid(), Own))).IsEqualTo((SendOutcome.NotSent, PullRequestTurn.GoneWords));
@@ -709,7 +709,7 @@ public sealed class AutoCompleteTests
         var phone = new InventedApp(startsConnected: true, network: wire.Around);
         phone.Invented.Pretends = pretend;
         await phone.App.StartAsync();
-        phone.App.Set(s => s with { ChangePullRequests = isOn });
+        phone.App.Set(s => s.WithShown(p => p with { ChangePullRequests = isOn }));
         phone.App.Navigation.Push(new PullRequestScreen(id));
         await Page(phone, id).OpenAsync();
         return phone;

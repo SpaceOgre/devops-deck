@@ -97,23 +97,24 @@ public static class SettingsFeature
             yield break;
         }
 
-        // The editor has the first project's profile: with several the commands say so.
-        var of = services.Connection.Projects.Count > 1 ? current.Project : null;
-        yield return new PaletteCommand(ProfileCommandTitle, () => Open(navigator, $"{SettingsViewModel.TabActionPrefix}profile"))
+        const string tab = $"{SettingsViewModel.TabActionPrefix}profile";
+        yield return new PaletteCommand(ProfileCommandTitle, () => Open(navigator, tab))
         {
-            Detail = of,
             Keywords = "team profile environments deployments versioning merge queue json edit",
         };
-        if (services.Connection.ProfileDocument is not null || current.Profile.HasDeployments || current.Profile.HasVersioning
-            || current.Profile.EnvironmentList.Count > 0 || current.Profile.MergeQueue is not null || current.Profile.PullRequests is not null
-            || current.Profile.Release is not null)
+
+        // The profile of the project the pages show: with several the commands name it, and the tab shows it first.
+        var project = services.Shown.Connection ?? current;
+        var of = services.Connection.Projects.Count > 1 ? project.Project : null;
+        string[] first = of is null ? [] : [tab, MainWindowViewModel.HomeProjectAction + project.ProjectId];
+        if (services.KeptProfile.IsKeptOf(project))
         {
-            yield return new PaletteCommand(ExportCommandTitle, () => Open(navigator, "profile:export"))
+            yield return new PaletteCommand(ExportCommandTitle, () => Open(navigator, [.. first, "profile:export"]))
             {
                 Detail = of,
                 Keywords = "team profile save file share",
             };
-            yield return new PaletteCommand(DeploymentsCommandTitle, () => Open(navigator, "profile:edit:deployments"))
+            yield return new PaletteCommand(DeploymentsCommandTitle, () => Open(navigator, [.. first, "profile:edit:deployments"]))
             {
                 Detail = of,
                 Keywords = "team profile deploy targets apps redeploy pipelines stages",
@@ -121,10 +122,11 @@ public static class SettingsFeature
         }
     }
 
-    private static void Open(INavigator navigator, string action)
+    // One after the other, as far as they can be done: nothing is started on a project that could not be shown.
+    private static void Open(INavigator navigator, params string[] actions)
     {
         navigator.NavigateTo(MainWindowViewModel.SettingsPage);
-        navigator.StartAction(action);
+        _ = actions.All(navigator.StartAction);
     }
 
     private static IEnumerable<PaletteCommand> CacheCommands(FeatureContext context)

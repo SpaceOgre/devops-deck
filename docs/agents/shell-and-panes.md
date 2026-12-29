@@ -640,10 +640,10 @@ and `IsSideHidden`, `PaneLayout.Compute`'s two hidden flags):
   focus is not), hide or show the list, hide or show the side pane (while it has a tab). Each shows its key.
 - **One footer** (`PaneFooter`, a `ContentControl` across the page's whole width under its panes; its content is the
   kind's keys): the chip, then the focused pane's keys as in the table, Ctrl+B and Ctrl+Alt+B (named "hide list" or
-  "show list"), and Ctrl+K at the right. It lays its hints out with `PriorityRowPanel`; they give way in this order
+  "show list"), and Ctrl+K at the right. It lays its hints out with `PriorityRowPanel`, giving way in this order
   (`PaneFooterGiveWay`): the projects' keys, hide side, hide list, Shift+Enter browser, O open, the kind's keys, Ctrl+W, Ctrl+Tab, `/`
   filter, Enter, Ctrl+K, then show side and show list (a hidden pane's way back stays long), J K, Esc; the chip trims to
-  `Size.FooterChip.Min` and never goes. `HidePanesWindowTests` checks the six pane pages (home, Pull requests, Sprints, Releases, Pipelines, Deployments) at 900 and 1440 px in each pane:
+  `Size.FooterChip.Min` and never goes. [Slowdown](rate-limits.md#slowed-down). `HidePanesWindowTests` checks the six pane pages (home, Pull requests, Sprints, Releases, Pipelines, Deployments) at 900 and 1440 px in each pane:
   one footer, a chip, no hint over another or out of the footer, and no pane over the footer. It used to sit in the list
   pane and was repeated in four views; it now spans the page so it stays when the list is hidden.
 - **Hiding** (Ctrl+B the list, Ctrl+Alt+B the side pane; the palette; `--action hide-list`, `show-list`, `toggle-list`,
@@ -689,10 +689,9 @@ In a text box Ctrl+C keeps its usual meaning. The id is copied as people write i
 item's number (`4821`, `4102`), a run's build id (`9117`, which the run's address and the API take; the run name
 `20261214.1` is selectable in the header), and for an approval its run's build id and link (the approval itself has no
 page). The link is the one Open in browser opens. A copy sends nothing, so it is an `ActionRequest.Copy` (no
-confirmation, `RequiresConfirmation = false`) whose toast says "Copied 4821" (or "Copied the link to !4821"); a
+confirmation) whose toast says "Copied 4821" (or "Copied the link to !4821"); a
 clipboard that cannot be written is reported as a failure. The palette has "<Kind>: copy id" and "copy link" while a
-row is selected, and every list row has a right-click menu (`Shared/Design/RowContextMenu`, attached by
-`ListKeyboard.Attach`: Copy id, Copy link, Open in browser, with their keys), which selects the row first.
+row is selected, and every list row has a right-click menu (`Shared/Design/RowContextMenu`: Copy id, Copy link, Open in browser, with their keys), which selects the row first. No id, no Copy id (`RowMenuTests`).
 
 Settings (`Shared/Settings/`) are `settings.json` in `%APPDATA%/DevOpsDeck` or
 `~/Library/Application Support/DevOpsDeck`, written through `SettingsJsonContext`; they never hold a secret. The

@@ -16,9 +16,14 @@ public static class OpenDeployTarget
     public static ActionAvailability Check(TargetDeployments target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return target.Current is null
-            ? ActionAvailability.Unavailable($"What {DeploymentPresenter.KeyText(target.Key)} runs now is not known: {(target.LastKnown is null ? "no deployment in the runs read succeeded" : "later runs were not all read")}.")
-            : ActionAvailability.Available;
+        var what = $"What {DeploymentPresenter.KeyText(target.Key)} runs now is {DeploymentPresenter.NotKnownText(target)}";
+        return target.Now switch
+        {
+            RunsThere => ActionAvailability.Available,
+            NotKnownSinceRerun or NotKnownRunUnread => ActionAvailability.Unavailable($"{what}."),
+            NotKnownRunsMissed => ActionAvailability.Unavailable($"{what}: later runs were not all read."),
+            NoSuccessRead => ActionAvailability.Unavailable($"{what}: no deployment in the runs read succeeded."),
+        };
     }
 
     /// <summary>The results page of <paramref name="deployment"/>'s run: the link Azure DevOps gave, else one built from its id.</summary>
@@ -33,7 +38,7 @@ public static class OpenDeployTarget
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(launcher);
         var current = target.Current!;
-        return ActionRequest.OpenInBrowser(RunName(current), "the run's results", Url(connection, current), launcher.OpenAsync);
+        return ActionRequest.OpenInBrowser(DeploymentPresenter.RunName(current), "the run's results", Url(connection, current), launcher.OpenAsync);
     }
 
     /// <summary>Opens <paramref name="deployment"/>'s run in the browser (a link's browser gesture).</summary>
@@ -41,7 +46,7 @@ public static class OpenDeployTarget
     {
         ArgumentNullException.ThrowIfNull(deployment);
         ArgumentNullException.ThrowIfNull(launcher);
-        return ActionRequest.OpenInBrowser(RunName(deployment), "the run's results", Url(connection, deployment), launcher.OpenAsync);
+        return ActionRequest.OpenInBrowser(DeploymentPresenter.RunName(deployment), "the run's results", Url(connection, deployment), launcher.OpenAsync);
     }
 
     public static ActionRequest CopyId(TargetDeployments target, ITextClipboard clipboard)
@@ -58,13 +63,6 @@ public static class OpenDeployTarget
         ArgumentNullException.ThrowIfNull(clipboard);
         var current = target.Current!;
         return ActionRequest.Copy(
-            $"the link to {RunName(current)}", Url(connection, current).AbsoluteUri, $"Copied the link to {RunName(current)}", clipboard.SetTextAsync);
-    }
-
-    /// <summary>The run as the app names it: <c>orders-api Deploy 20261209.1</c>.</summary>
-    public static string RunName(Deployment deployment)
-    {
-        ArgumentNullException.ThrowIfNull(deployment);
-        return $"{deployment.PipelineName} {deployment.RunName}";
+            $"the link to {DeploymentPresenter.RunName(current)}", Url(connection, current).AbsoluteUri, $"Copied the link to {DeploymentPresenter.RunName(current)}", clipboard.SetTextAsync);
     }
 }

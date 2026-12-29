@@ -56,6 +56,14 @@ internal abstract class ScreenView : Grid
         return drawn;
     }
 
+    /// <summary>
+    /// A list's rows as parts of this screen, of which only those near the screen are drawn: a list that may be long.
+    /// </summary>
+    /// <param name="scroll">What the list is in.</param>
+    /// <param name="height">About how high a row is.</param>
+    protected RowsPanel<LazyPart> LazyRows(ScrollViewer scroll, double height) =>
+        new(scroll, row => Part(row.Name, row.From, row.Draw), (_, _) => height, row => row.Name, (row, time) => row.Again(time));
+
     /// <summary>Puts <paramref name="parts"/> in <paramref name="panel"/>, touching only what is another.</summary>
     internal static void Fill(Panel panel, params IReadOnlyList<Control> parts)
     {
@@ -84,7 +92,9 @@ internal abstract class ScreenView : Grid
     }
 
     /// <summary>A column that scrolls and reads again when it is pulled down, with lines no longer than a page's.</summary>
-    protected static (Control Whole, StackPanel Content) Scrolled(Func<Task> refresh)
+    /// <param name="refresh">What pulling it down reads.</param>
+    /// <param name="word">What its <see cref="ScrollHandle"/> says while held.</param>
+    protected static (Control Whole, StackPanel Content) Scrolled(Func<Task> refresh, Func<ScrollViewer, string?>? word = null)
     {
         // With a background a finger hits it where nothing is drawn: a screen with nothing on it is pulled down too.
         var content = new StackPanel { MaxWidth = Sizes.Reading, Background = Brushes.Transparent };
@@ -97,7 +107,11 @@ internal abstract class ScreenView : Grid
         content.AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(() => isTouched = false), RoutingStrategies.Tunnel);
         content.AddHandler(PointerCaptureLostEvent, (_, _) => isTouched = false, RoutingStrategies.Direct | RoutingStrategies.Bubble);
         content.AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled |= isTouched);
-        return (Pulled(scroll, refresh), content);
+        // The handle is beside what is pulled down, not in it: a drag of the handle is never a pull.
+        var pulled = Pulled(content: scroll, refresh);
+        var handle = ScrollHandle.Over(pulled, scroll);
+        handle.Word = word;
+        return (handle, content);
     }
 
     /// <summary>What stands under the screen, above each other, or null for nothing. A part may be in the panel before.</summary>

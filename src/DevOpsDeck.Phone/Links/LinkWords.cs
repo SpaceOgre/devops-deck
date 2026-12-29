@@ -9,6 +9,9 @@ public static class LinkWords
 
     public const string Waits = "The link opens when you are done here.";
 
+    /// <param name="write">What is on its way, as a sentence.</param>
+    internal static string WaitsFor(string write) => $"{write} The link opens when that is done.";
+
     public const string OtherProject = "The link was for the project you had before, so it did not open. Open it again.";
 
     public const string NoLink = "There is no Azure DevOps link in what you shared.";
@@ -30,7 +33,7 @@ public static class LinkWords
     [
         "Some mail apps, Outlook for one, can change the links in an email. Then the link opens in the browser.",
         "From there, or by holding the link: Share, then DevOpsDeck. This works without the setting too.",
-        "Work items, pull requests, pipeline runs, wiki pages, files and folders of your project open here. Everything else opens in the browser.",
+        "Work items, pull requests, pipeline runs, wiki pages, files and folders of the projects on this phone open here. Everything else opens in the browser.",
     ];
 }
 

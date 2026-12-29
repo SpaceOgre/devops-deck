@@ -5,6 +5,10 @@
     {
       "workItemId": 4101,
       "commentId": 205,
+      "reactions": [
+        { "type": "like", "count": 3, "isCurrentUserEngaged": true },
+        { "type": "hooray", "count": 1, "isCurrentUserEngaged": false }
+      ],
       "version": 1,
       "text": "Notes from the call with finance:\n\n1. The ledger wants **one file per month**, not per customer.\n\n2. Credit notes go in the same file with a negative amount.\n\n3. The file name keeps the month: `invoices-2026-11.csv`.\n\n> They import on the second working day of the month, so the export must be ready by then.\n\nOpen questions: rounding of currencies without decimals (JPY), and whether cancelled invoices are listed. I will ask @<5A3C1E00-0000-4000-8000-000000000011> on Monday and update the acceptance criteria.",
       "createdBy": {
@@ -21,6 +25,9 @@
     {
       "workItemId": 4101,
       "commentId": 204,
+      "reactions": [
+        { "type": "heart", "count": 2, "isCurrentUserEngaged": false }
+      ],
       "version": 1,
       "text": "Ledger side is ready. @<5A3C1E00-0000-4000-8000-000000000001> can you check the dates against #4103?",
       "createdBy": {
@@ -53,6 +60,10 @@
     {
       "workItemId": 4101,
       "commentId": 202,
+      "reactions": [
+        { "type": "rocket", "count": 4, "isCurrentUserEngaged": false },
+        { "type": "confused", "count": 1, "isCurrentUserEngaged": true }
+      ],
       "version": 1,
       "text": "<div>Moved the <b>PDF</b> part to #4131.</div><div><a href=\"#\" data-vss-mention=\"version:2.0,5a3c1e00-0000-4000-8000-000000000001\">@Alex Example</a> fyi.</div>",
       "createdBy": {

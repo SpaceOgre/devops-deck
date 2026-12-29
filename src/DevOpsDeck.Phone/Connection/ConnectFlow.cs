@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.AzureDevOps;
 
@@ -10,9 +11,19 @@ public enum ConnectStep
     Ready,
 }
 
+/// <summary>What the person chooses with the token the phone has.</summary>
+public enum ProjectChoice
+{
+    /// <summary>One more project, that the phone does not have.</summary>
+    Add,
+
+    /// <summary>Another team of one it has.</summary>
+    Team,
+}
+
 /// <summary>
 /// Connecting in three steps: the organisation's address, a token and what it gives, project and team. Also a new token
-/// for the same connection (starts at the token) and another project (starts at the end, with the token the phone has).
+/// for the same connection (starts at the token) and one more project or another team (starts at the end, with the token the phone has).
 /// The token is here between "Check it" and the end only, in memory; nothing of these steps is ever saved.
 /// </summary>
 public sealed class ConnectFlow : IDisposable
@@ -57,6 +68,27 @@ public sealed class ConnectFlow : IDisposable
     /// <summary>The token replaces one, so its settings stay.</summary>
     public bool IsNewToken => _before is not null && _first == ConnectStep.Token;
 
+    /// <summary>With the token the phone has: what is chosen. Null while a token is given.</summary>
+    public ProjectChoice? Choice { get; private init; }
+
+    /// <summary>The projects to choose from: of what the token sees, those that can be shown when this is done.</summary>
+    public IReadOnlyList<Choice> Offered
+    {
+        get
+        {
+            var all = Report?.Projects ?? [];
+            var here = _app.Settings.Projects.Select(p => p.Connection.ProjectId).ToHashSet();
+            return Choice switch
+            {
+                ProjectChoice.Add => [.. all.Where(p => !here.Contains(p.Id))],
+                ProjectChoice.Team => [.. all.Where(p => p.Id == _before!.ProjectId)],
+
+                // A new token: with no room for one more, one of those that are there.
+                null => _before is null || here.Count < ProjectLimit.Most ? all : [.. all.Where(p => here.Contains(p.Id))],
+            };
+        }
+    }
+
     /// <summary>Why the person is here when they did not ask to be, or what they must know first; else null.</summary>
     public string? Reason { get; private init; }
 
@@ -86,9 +118,9 @@ public sealed class ConnectFlow : IDisposable
 
     internal static ConnectFlow NewToken(PhoneApp app, PhoneConnection connection, string? reason = null) => new(app, ConnectStep.Token, connection) { Reason = reason };
 
-    internal static ConnectFlow AnotherProject(PhoneApp app, PhoneConnection connection, string token)
+    internal static ConnectFlow Another(PhoneApp app, PhoneConnection connection, string token, ProjectChoice choice)
     {
-        var flow = new ConnectFlow(app, ConnectStep.Ready, connection);
+        var flow = new ConnectFlow(app, ConnectStep.Ready, connection) { Choice = choice };
         _ = flow.CheckAsync(token);
         return flow;
     }
@@ -141,6 +173,11 @@ public sealed class ConnectFlow : IDisposable
             {
                 (_check, _token, Report, Step) = (check, given, report, ConnectStep.Ready);
                 check = null;
+                if (report.Project is { } known && !Offered.Contains(known))
+                {
+                    // The check asked about one the phone has: it is not one to choose.
+                    Report = report with { Project = null, Teams = [], Team = null };
+                }
             }
         }
         catch (TokenRefusedException ex)
@@ -166,6 +203,11 @@ public sealed class ConnectFlow : IDisposable
             }
 
             Changed?.Invoke();
+        }
+
+        if (Choice == ProjectChoice.Add && Offered is [var only] && Report is { Project: null })
+        {
+            await ChooseAsync(only);
         }
     }
 
@@ -208,6 +250,15 @@ public sealed class ConnectFlow : IDisposable
         }
     }
 
+    /// <summary>Asks once more what the token the phone has can be used for.</summary>
+    public void Again()
+    {
+        if (Choice is { } choice && _before is not null)
+        {
+            _app.Choose(_before, choice);
+        }
+    }
+
     public void ChooseTeam(Choice team)
     {
         Report = Report is null ? null : Report with { Team = team };
@@ -222,10 +273,24 @@ public sealed class ConnectFlow : IDisposable
             return;
         }
 
+        if (_app.Session is { } session && _before is not null && project.Id != session.Saved.ProjectId && Choice != ProjectChoice.Team && _app.Projects.WaitsFor(session) is { } write)
+        {
+            Trouble = new Trouble(TroubleKind.Other, PhoneProjects.WaitWords(write));
+            Changed?.Invoke();
+            return;
+        }
+
         var connection = new PhoneConnection(_organisation!.BaseUri.AbsoluteUri, project.Name, project.Id, team.Name, team.Id, report.UserId, report.UserName);
         try
         {
-            await _app.SaveAsync(connection, _token!);
+            if (Choice == ProjectChoice.Team && project.Id != _app.Settings.Connection?.ProjectId)
+            {
+                _app.SaveBeside(connection);
+            }
+            else
+            {
+                await _app.SaveAsync(connection, _token!);
+            }
         }
         catch (SecretStoreException ex)
         {
