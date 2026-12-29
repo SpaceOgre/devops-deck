@@ -11,7 +11,7 @@ phone app is.
   Its own screens, made for the trial; the Android project's are not used or moved.
 - The app of `DevOpsDeck.Phone` on `DevOpsDeck.Phone.Fixtures`, with `fixtures/default` as files in the app. Its token is
   the fixtures' fixed word, kept in memory.
-- Its font is Inter: with `FontFamily.Default` Avalonia drew spaces and digits far too wide in the simulator.
+- Its font is Inter: with the system's own font Avalonia drew spaces and digits far too wide in the simulator.
 - The design is linked from the desktop app, as in the Android project; Core shows it its internals.
 - Id `io.github.spaceogre.devopsdeck.fixtures`, name "DevOpsDeck invented". SideStore signs it again with another id and
   team, so it may depend on no entitlement, app group or fixed Keychain group.
@@ -22,7 +22,7 @@ phone app is.
 Only on a Mac, so only GitHub's: `.github/workflows/iphone.yml`, on a pull request that changes the project or the
 workflow, or by hand. It builds for the simulator, starts each screen light and dark and once on its side, keeps the
 pictures, then builds for a phone without signing and packs `Payload/DevOpsDeck.iOS.app` as `DevOpsDeck-invented.ipa`.
-The pictures and the `.ipa` are the run's artifacts; its summary has the sizes.
+The pictures and the `.ipa` are the run's artifacts; its summary has the size.
 
 - **A version of the workload goes with one Xcode**, and Xcode 27 is on GitHub's `xcode-27` runner, not on `macos-26`.
   Change `IOS_WORKLOAD` and `XCODE` together.

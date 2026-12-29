@@ -150,15 +150,3 @@ jobs:
           path: dist/DevOpsDeck-invented.ipa
           if-no-files-found: error
           retention-days: 14
-
-      # Only for the figure: how large the app is with the runtime's own default in place of Native AOT.
-      - name: Size without Native AOT
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          rm -rf src/DevOpsDeck.iOS/bin src/DevOpsDeck.iOS/obj
-          dotnet build src/DevOpsDeck.iOS -c Release -r ios-arm64 -p:TrialAot=false -p:_IsPublishing=true -p:BuildIpa=false -p:EnableCodeSigning=false
-          mkdir -p compare/Payload
-          cp -R "$(find src/DevOpsDeck.iOS/bin -type d -name 'DevOpsDeck.iOS.app' | head -1)" compare/Payload/
-          (cd compare && zip -qry default.ipa Payload)
-          echo "- without Native AOT: the file $(stat -f %z compare/default.ipa) bytes, installed $(du -sk compare/Payload | cut -f1) KB" | tee -a "$GITHUB_STEP_SUMMARY"

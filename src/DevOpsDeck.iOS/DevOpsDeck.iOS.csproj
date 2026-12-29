@@ -12,8 +12,8 @@
     <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
-    <!-- Native AOT, where the workflow asks for it with _IsPublishing. -False gives the runtime's default, to compare. -->
-    <PublishAot Condition="'$(TrialAot)' != 'false'">true</PublishAot>
+    <!-- Native AOT, where the workflow asks for it with _IsPublishing. -->
+    <PublishAot>true</PublishAot>
     <!-- The linked files' comments name parts of the desktop app that are not here. -->
     <NoWarn>$(NoWarn);CS1574;CS0419;CA1859</NoWarn>
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
