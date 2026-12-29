@@ -106,6 +106,7 @@ public sealed class BoundActions<TSubject>
 
         _starting?.Invoke();
         var connection = _connection?.Invoke();
+        _pipeline.Pressed?.Invoke();
         if (await create(subject) is { } request)
         {
             // A descriptor says whether its action may be direct: a confirmed one never builds a direct request (it may build

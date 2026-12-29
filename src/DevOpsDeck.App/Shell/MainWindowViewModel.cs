@@ -402,6 +402,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     [RelayCommand]
     public void Refresh()
     {
+        Services.Connection.CliSignIn?.PersonAsks();
         var since = SelectionLoad.Mark();
         var press = ++_refreshes;
         var page = CurrentPage;
@@ -461,6 +462,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 
     public void RefreshFocusedPane()
     {
+        Services.Connection.CliSignIn?.PersonAsks();
         if (FocusedRefresh() is { } refresh)
         {
             refresh();
@@ -474,8 +476,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     /// <summary>
     /// F5 refreshes the page and Shift+F5 refreshes the focused pane, except while a confirm dialog or a form is open (or an
     /// action is being sent) or the palette is open, when it does nothing, so nothing changes behind what the user is
-    /// reading or answering. The palette's own "Refresh" still refreshes. The window calls it once per press: a held F5's
-    /// repeats are ignored.
+    /// reading or answering. The palette's own "Refresh" still refreshes. The window calls it once per press, never for a held F5.
     /// </summary>
     public void RefreshKey(bool focusedOnly = false)
     {

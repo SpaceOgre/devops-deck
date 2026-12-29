@@ -1,4 +1,5 @@
 using System.Net;
+using DevOpsDeck.AzureDevOps.Auth;
 
 namespace DevOpsDeck.AzureDevOps;
 
@@ -46,6 +47,9 @@ public sealed class AdoApiException : Exception
     public const string TokenNotAccepted =
         "Azure DevOps did not accept your credentials (HTTP 401). The personal access token may be wrong, expired or revoked.";
 
+    /// <summary>As <see cref="TokenNotAccepted"/>, for an Azure CLI sign-in.</summary>
+    public const string CliSignInNotAccepted = "Azure DevOps did not accept your Azure CLI sign-in (HTTP 401).";
+
     /// <summary>Creates the exception.</summary>
     public AdoApiException(
         AdoErrorKind kind,
@@ -72,7 +76,10 @@ public sealed class AdoApiException : Exception
     /// <summary>The HTTP status, when there was a response.</summary>
     public HttpStatusCode? StatusCode { get; }
 
-    /// <summary>The write was never sent: the client stopped before it (the project check).</summary>
+    /// <summary>How the request was signed in, where the failure is about that: what to do about it differs.</summary>
+    public AdoSignIn SignIn { get; init; }
+
+    /// <summary>The request was never sent: the client stopped before it (the project check, or no sign-in to send it with).</summary>
     public bool NothingWasSent { get; init; }
 
     /// <summary>The request was answered with a redirect and is one that follows none: what it asked for was not done.</summary>

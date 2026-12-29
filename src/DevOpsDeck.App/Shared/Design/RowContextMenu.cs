@@ -17,6 +17,12 @@ public interface ICopiedByName
     string CopyAction { get; }
 }
 
+/// <summary>A row of a kind that is copied by id, but this one has none (a version not tagged yet): its menu has no Copy id.</summary>
+public interface IMayHaveNoId
+{
+    bool HasNoId { get; }
+}
+
 /// <summary>
 /// The right-click menu of a list row (and the menu key, or Shift+F10, on the focused row): Copy id, Copy link and Open in
 /// browser, for every kind of row a page lists. It selects the row first, as a click does, so the commands act on the
@@ -57,7 +63,7 @@ public static class RowContextMenu
                 }
 
                 rows.SelectRow(item);
-                var menu = Create(name => rows.SelectedItem == item && startAction(name), item as ICopiedByName);
+                var menu = Create(name => rows.SelectedItem == item && startAction(name), item as ICopiedByName, item is IMayHaveNoId { HasNoId: true });
                 void OnSelectionChanged(object? list, EventArgs change)
                 {
                     if (rows.SelectedItem != item)
@@ -77,11 +83,12 @@ public static class RowContextMenu
     /// <summary>The menu (also drawn by the gallery): each entry starts its action when clicked.</summary>
     /// <param name="startAction">Starts an action by name.</param>
     /// <param name="named">The row, when it is not copied by an id.</param>
-    public static ContextMenu Create(Func<string, bool> startAction, ICopiedByName? named = null)
+    /// <param name="withoutId">The row has nothing that Copy id would copy.</param>
+    public static ContextMenu Create(Func<string, bool> startAction, ICopiedByName? named = null, bool withoutId = false)
     {
         ArgumentNullException.ThrowIfNull(startAction);
         var menu = new ContextMenu();
-        foreach (var listed in Entries)
+        foreach (var listed in Entries.Where(e => !withoutId || e.Action != CopyActions.IdName))
         {
             var (header, gesture, action) = named is not null && listed.Action == CopyActions.IdName
                 ? (named.CopyHeader, listed.Gesture, named.CopyAction)

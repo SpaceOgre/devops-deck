@@ -49,7 +49,13 @@ public sealed class AppServices
         init
         {
             field = value;
-            Actions.TrackWrite = value.TokenAccess.Track;
+            Actions.Pressed = () => value.CliSignIn?.PersonAsks();
+            Actions.TrackWrite = (name, connection) =>
+            {
+                // The dialog may have been open for long, and its Send is a press too.
+                value.CliSignIn?.PersonAsks();
+                return value.TokenAccess.Track(name, connection);
+            };
             Actions.HasSeveralProjects = () => value.Projects.Count > 1;
             Actions.Pages.Find = page => LinkedProjects.Of(page);
         }

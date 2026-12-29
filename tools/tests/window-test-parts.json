@@ -79,6 +79,7 @@
     "PullRequestRowLayoutTests",
     "ReactionWindowTests",
     "RefreshKeyTests",
+    "RowMenuTests",
     "RunPaneTabsViewTests",
     "RunTestsLayoutTests",
     "SideTabKeysTests",
