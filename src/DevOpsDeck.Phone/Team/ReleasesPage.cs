@@ -184,6 +184,9 @@ public sealed class ReleasesPage
     /// <summary>Reads both again (pulled down).</summary>
     public Task RefreshAsync() => _turn.Start(pulled: true);
 
+    /// <summary>Reads the versions alone again.</summary>
+    internal Task RefreshVersionsAsync() => _isStopped ? Task.CompletedTask : ReadVersionsAsync();
+
     public void ShowEarlier() => Show(_shown.NextEarlier);
 
     public void ShowLater() => Show(_shown.NextLater);

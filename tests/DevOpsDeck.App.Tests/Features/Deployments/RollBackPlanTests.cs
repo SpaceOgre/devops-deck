@@ -114,7 +114,7 @@ public class RollBackPlanTests
 
         var stopped = await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionNotSentException>();
 
-        await Assert.That(stopped!.Message).IsEqualTo("Nothing was sent: the connection or its profile changed since this dialog opened. Start Roll back again.");
+        await Assert.That(stopped!.Message).IsEqualTo("Nothing was sent: the connection or its profile changed since this was opened. Start Roll back again.");
         await Assert.That(Sent(opened.Fixtures)).IsEmpty();
         opened.Test.Services.Actions.Cancel();
     }
@@ -133,6 +133,8 @@ public class RollBackPlanTests
         public Task<TargetsAgain> TargetsAsync(bool readNow, CancellationToken cancellationToken) => Task.FromResult<TargetsAgain>(new TargetsRead(now));
 
         public Task<BranchAgain> BranchAsync(string branch, CancellationToken cancellationToken) => throw new InvalidOperationException("A roll back has no branch.");
+
+        public Task<TagAgain> TagAsync(string tag, CancellationToken cancellationToken) => throw new InvalidOperationException("A roll back has no tag.");
     }
 
     /// <summary>web's Test, and run 9105 to go back to: its stages deploy Test, then Prod, then Demo.</summary>

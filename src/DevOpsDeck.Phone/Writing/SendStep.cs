@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Images;
@@ -70,6 +71,14 @@ internal union ApprovalAnswered(ApprovalSent, SendIsBusy);
 /// <summary>What came of trying to send a vote or a change of auto-complete, or to publish a draft.</summary>
 internal union PullRequestAnswered(SendResult, SendIsBusy);
 
+/// <summary>What became of a deployment, or of its check.</summary>
+/// <param name="Result">How it ended. For a check, <see cref="SendOutcome.Sent"/>: Azure DevOps says that the run can start.</param>
+/// <param name="Started">The run, when one was started.</param>
+internal sealed record RunSent(SendResult Result, RunStarted? Started = null);
+
+/// <summary>What came of trying to start a deployment, or to check it.</summary>
+internal union RunAnswered(RunSent, SendIsBusy);
+
 /// <summary>An image is in Azure DevOps.</summary>
 /// <param name="Address">The address a text shows it by: the organisation's own, and exactly this file's.</param>
 internal sealed record ImageSent(Uri Address);
@@ -99,6 +108,7 @@ internal sealed class SendStep
     private readonly GitClient _git;
     private readonly WorkItemsClient _workItems;
     private readonly ApprovalsClient _approvals;
+    private readonly PipelinesClient _pipelines;
     private bool _isStopped;
 
     /// <summary>What one ends as that came to be sent after the app had gone on: it never left.</summary>
@@ -114,6 +124,7 @@ internal sealed class SendStep
         _git = new GitClient(_http, projectId);
         _workItems = new WorkItemsClient(_http, project, projectId);
         _approvals = new ApprovalsClient(_http);
+        _pipelines = new PipelinesClient(_http);
     }
 
     /// <summary>
@@ -127,6 +138,9 @@ internal sealed class SendStep
     /// no it gets no permit, whatever the screens show. No until the app says otherwise.
     /// </summary>
     internal Func<bool> MayChangePullRequests { get; set; } = static () => false;
+
+    /// <summary>The same for Start deployments, which the check of one needs too.</summary>
+    internal Func<bool> MayStartDeployments { get; set; } = static () => false;
 
     /// <summary>A write is on its way: no other goes beside it.</summary>
     internal bool IsBusy { get; private set; }
@@ -470,6 +484,81 @@ internal sealed class SendStep
         return result is null ? new SendIsBusy() : result;
     }
 
+    /// <summary>
+    /// Asks Azure DevOps whether the run of <paramref name="plan"/> could start: the same request, which says of itself that it only
+    /// checks. It starts nothing, so an answer that does not come is no more than that.
+    /// </summary>
+    internal async Task<RunAnswered> CheckRunAsync(QueuedRunPlan plan)
+    {
+        if (WhyNotRun(plan) is { } why)
+        {
+            return new RunSent(why);
+        }
+
+        PipelineRun? answer = null;
+        var result = await SendAsync(
+            "POST",
+            _http.BuildUri(PipelinesClient.RunsPath(_project, plan.Pipeline)),
+            Json(PipelinesClient.PreviewBody(plan.Body!), AdoJsonContext.Default.RunPipelineParameters),
+            async () => answer = await _pipelines.PreviewRunAsync(_project, plan.Pipeline, plan.Body!),
+            NothingStarted,
+            RunResultOf,
+            yes => yes.Outcome == SendOutcome.MayHaveBeenSent || yes.Outcome == SendOutcome.Sent && answer is null
+                ? new SendResult(SendOutcome.NotSent, $"Azure DevOps gave no answer to the check. {NothingStarted} Try again.") : yes);
+        return result is null ? new SendIsBusy() : new RunSent(InRunWords(result));
+    }
+
+    /// <summary>
+    /// Starts the run of <paramref name="plan"/>, the one the person was shown. It goes only while <see cref="MayStartDeployments"/>, and
+    /// with <paramref name="permission"/>, given for exactly this pipeline and this body, which this uses up. It counts as started only when
+    /// Azure DevOps answers with a run.
+    /// </summary>
+    internal async Task<RunAnswered> StartRunAsync(RunPermission permission, QueuedRunPlan plan)
+    {
+        if (permission.IsOver)
+        {
+            return new RunSent(new SendResult(SendOutcome.NotSent, RunPermission.GoneWords));
+        }
+
+        if (WhyNotRun(plan) is { } why)
+        {
+            permission.End();
+            return new RunSent(why);
+        }
+
+        if (IsBusy)
+        {
+            return new SendIsBusy();
+        }
+
+        if (!permission.TryUse(plan.Pipeline, TextOf(plan)))
+        {
+            return new RunSent(new SendResult(SendOutcome.NotSent, RunPermission.GoneWords));
+        }
+
+        RunStarted? started = null;
+        var result = await SendAsync(
+            "POST",
+            _http.BuildUri(PipelinesClient.RunsPath(_project, plan.Pipeline)),
+            Json(plan.Body!, AdoJsonContext.Default.RunPipelineParameters),
+            async () => started = RunAnswer.Of(await _pipelines.RunAsync(_project, plan.Pipeline, plan.Body!), plan) is RunStarted run ? run : null,
+            NothingStarted,
+            RunResultOf,
+            // A yes that names no run says nothing.
+            yes => yes.Outcome == SendOutcome.Sent && started is null ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
+        return result is null ? new SendIsBusy() : new RunSent(InRunWords(result), started);
+    }
+
+    /// <summary>The body of a plan as it is sent: what a <see cref="RunPermission"/> is for.</summary>
+    internal static string TextOf(QueuedRunPlan plan) => System.Text.Encoding.UTF8.GetString(Json(plan.Body!, AdoJsonContext.Default.RunPipelineParameters));
+
+    private SendResult? WhyNotRun(QueuedRunPlan plan) =>
+        !MayStartDeployments() ? new(SendOutcome.NotSent, $"{NothingStarted} {WriteScopes.StartDeployments} is off in Settings.")
+        : plan.Problem is { } problem || plan.Body is null ? new(SendOutcome.NotSent, $"{NothingStarted} {plan.Problem ?? "Something is still to be chosen."}")
+        : null;
+
+    private static SendResult InRunWords(SendResult result) => result.Outcome == SendOutcome.Refused ? result with { Text = WriteScopes.RunRefused } : result;
+
     // What keeps back a write that needs Change pull requests. Null: the permission is used up, and it goes.
     private PullRequestAnswered? WhyNot(Permission permission, Func<bool> tryUse)
     {
@@ -592,6 +681,7 @@ internal sealed class SendStep
         }
     }
 
+    private const string NothingStarted = "Nothing was started.";
     private const string RefusedWords = "Azure DevOps refused it.";
     private const string KeptWords = "Your text is kept: only a new token is needed.";
 
@@ -640,6 +730,18 @@ internal sealed class SendStep
                 or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
         } => new(SendOutcome.ChangedMeanwhile, $"{no} The pull request may have been closed or changed meanwhile."),
         _ => ResultOf(ex),
+    };
+
+    // Azure DevOps says itself what is wrong with a run: a parameter, a tag that is gone, a pipeline that is off.
+    private SendResult RunResultOf(AdoApiException ex) => ex switch
+    {
+        { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest, ServerMessage: { Length: > 0 } words } =>
+            new(SendOutcome.Rejected, $"Azure DevOps did not take the run: {words} {NothingStarted}"),
+        {
+            WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
+                or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
+        } => new(SendOutcome.Rejected, $"Azure DevOps did not take the run. Its pipeline or its version may be gone, or the pipeline is turned off. {NothingStarted}"),
+        _ => ResultOf(ex) is { Outcome: SendOutcome.NotSent } no ? no with { Text = $"{no.Text} {NothingStarted}" } : ResultOf(ex),
     };
 
     private SendResult ResultOf(AdoApiException ex) => ex switch

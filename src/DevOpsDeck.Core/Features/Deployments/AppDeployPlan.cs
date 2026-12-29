@@ -39,16 +39,23 @@ public sealed class AppDeployPlan(ActiveConnection connection, TargetDeployments
         : DeploymentActionRules.DeployCheck(Target, Connection.Profile).Reason;
 
     /// <inheritdoc />
-    public override TypedNames? Names => TypedNames.For(NotKnownOn.Select(e => e.Environment));
+    public override TypedNames? Names => TypedNames.For(NotKnownOn(Environments).Select(e => e.Environment));
 
     /// <inheritdoc />
     public override bool IsDestructive => Names is not null;
 
     /// <inheritdoc />
     public override string? Warning =>
-        NotKnownOn.Select(e => NotKnownLine(e, "what the pipeline's default branch has")).Concat(QueuedAsWell).ToList() is { Count: > 0 } lines
+        LinesOn(Environments).ToList() is { Count: > 0 } lines
             ? string.Join("\n", lines)
             : null;
+
+    // The production environments whose current run is not known: whatever is sent there may put an older version back.
+    private static IEnumerable<DeployEnvironment> NotKnownOn(IReadOnlyList<DeployEnvironment> places) => places.Where(e => e.IsProduction && e.Target?.Current is null);
+
+    /// <inheritdoc />
+    protected override IEnumerable<string> LinesOn(IReadOnlyList<DeployEnvironment> places) =>
+        NotKnownOn(places).Select(e => NotKnownLine(e, "what the pipeline's default branch has")).Concat(QueuedAsWell(places));
 
     /// <inheritdoc />
     public override IReadOnlyList<string> Facts =>

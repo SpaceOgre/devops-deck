@@ -1,6 +1,6 @@
 # The phone app's team profile, deployments and releases
 
-What a team profile adds to the phone app: two more tabs in Pipelines, and a page for a version. They only read; an approval of mine is answered on [its own page](android-writing.md#an-answer-to-an-approval), which takes the targets from here. Read
+What a team profile adds to the phone app: two more tabs in Pipelines, and a page for a version. They only read; [starting a deployment](android-deploying.md) and [answering an approval](android-writing.md#an-answer-to-an-approval) have pages of their own, which take the targets from here. Read
 [android.md](android.md) first; its rules, [locks](android-writing.md#what-leaves-the-phone) and [requests per screen](android.md#what-a-screen-reads) hold here too.
 
 ## The team profile
@@ -18,7 +18,7 @@ A file exported on the computer (Settings › Team profile there), chosen on the
   "Remove the profile", Disconnect, and a start without a connection delete it.
 - After "Change" to another team it is kept and not used, and Settings says why.
 - **What was stored before the profile was chosen** was read for another one, and is not shown (`TeamPages.ShowStoredAsync`).
-- **The two tabs alone use it.** They have an `ActiveConnection` of their own (`PhoneSession.Use`), so every other screen
+- **The two tabs, an approval and a deployment alone use it.** They have an `ActiveConnection` of their own (`PhoneSession.Use`), so every other screen
   reads and says the same with a profile as without one (`TeamPagesTests`): sprints have no phase, a work item no environments.
 
 ## The Pipelines place
@@ -85,7 +85,7 @@ request build has every deploy stage pending, and would be "queued" for producti
 
 ## Scopes and storage
 
-- **No scope beside those the phone has**: Build (Read) for the deployments, Code (Read) and Work Items (Read) for the versions. A token
+- **No scope beside those the phone has** to read them ([to deploy](android-deploying.md#when-it-is-there) takes one more): Build (Read) for the deployments, Code (Read) and Work Items (Read) for the versions. A token
   without Build keeps the versions, and one without Code the deployments.
 - **Stored**, with the switch and in the place of [the lists](android.md#what-is-stored): of the deployments the runs of the profile's
   pipelines (number, pipeline name, branch, commit id, tags, stages with their approvals' ids, times, web link, and the values

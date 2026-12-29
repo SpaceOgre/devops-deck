@@ -60,7 +60,7 @@ internal sealed class AnswerSheets
         {
             // It waited for this. What became of it is said where it connects again.
             var answer = question.Approves ? "approval" : "rejection";
-            _app.EndDisconnect(result.Outcome switch
+            _app.WaitedFor(result.Outcome switch
             {
                 SendOutcome.Sent => question.Approves ? "Your approval was sent: a deployment may start." : "Your rejection was sent.",
                 SendOutcome.MayHaveBeenSent => PhoneApp.NotHeard,

@@ -42,6 +42,13 @@ public sealed class DeployPlan(
     IReadOnlyList<(DeployPart Part, bool IsOn)> parts) : QueuedRunPlan(connection, target)
 {
     private readonly DeployVersion? _version = (choice as DeployChoice.OfVersion)?.Version;
+
+    /// <summary>The mode's name; null while none is chosen.</summary>
+    public string? ModeName => mode?.Name;
+
+    /// <summary>The version chosen; null for none, or a branch.</summary>
+    public DeployVersion? Version => _version;
+
     private readonly DeployBranch? _branch = (choice as DeployChoice.OfBranch)?.Branch;
 
     /// <inheritdoc />
@@ -79,7 +86,7 @@ public sealed class DeployPlan(
     public override string? Problem => Run.Problem
         ?? (Environments.Count == 0 ? "The chosen mode deploys no environment the profile lists." : null)
         ?? (mode is not null && DeploymentActionRules.DeploysNoPart(mode, parts)
-            ? "Tick at least one part to deploy: with none, the run would deploy nothing but still tag itself and may write work item fields."
+            ? "Choose at least one part to deploy: with none, the run would deploy nothing but still tag itself and may write work item fields."
             : null)
         ?? DeploymentActionRules.DeployCheck(Target, Connection.Profile).Reason;
 
@@ -93,28 +100,28 @@ public sealed class DeployPlan(
         DeployChoice.None => null,
     };
 
-    /// <summary>The environments the chosen version is older than what they run now.</summary>
-    private IReadOnlyList<DeployEnvironment> OlderOn => [.. Environments.Where(e => AgeOn(e) == RunDeployAge.Older)];
+    /// <summary>Those the chosen version is older than what they run now.</summary>
+    private IReadOnlyList<DeployEnvironment> OlderOn(IReadOnlyList<DeployEnvironment> places) => [.. places.Where(e => AgeOn(e) == RunDeployAge.Older)];
 
     /// <summary>
     /// The production environments a chosen branch goes to: whatever runs there, also the same commit, the environment's name
     /// is typed.
     /// </summary>
-    private IReadOnlyList<DeployEnvironment> BranchToProduction =>
-        _branch is null ? [] : [.. Environments.Where(e => e.IsProduction)];
+    private IReadOnlyList<DeployEnvironment> BranchToProduction(IReadOnlyList<DeployEnvironment> places) =>
+        _branch is null ? [] : [.. places.Where(e => e.IsProduction)];
 
     /// <summary>
     /// The production environments a chosen version cannot be compared on, and those where what runs is not known whatever is
     /// chosen, also a mode's own ref (<see cref="DeployGuards.AgeOf(RunSource, TargetDeployments, int?)"/>):
     /// whether that takes them back cannot be told, so the environment's name is typed there too.
     /// </summary>
-    private IReadOnlyList<DeployEnvironment> NotComparedOn =>
+    private IReadOnlyList<DeployEnvironment> NotComparedOn(IReadOnlyList<DeployEnvironment> places) =>
         _branch is not null ? []
-        : _version is null ? [.. NotKnownOn]
-        : [.. Environments.Where(e => e.IsProduction && AgeOn(e) == RunDeployAge.Unknown)];
+        : _version is null ? [.. places.Where(e => e.IsProduction && e.Target?.Current is null)]
+        : [.. places.Where(e => e.IsProduction && AgeOn(e) == RunDeployAge.Unknown)];
 
     /// <inheritdoc />
-    public override bool IsDestructive => OlderOn.Count > 0 || BranchToProduction.Count > 0 || NotComparedOn.Count > 0;
+    public override bool IsDestructive => OlderOn(Environments).Count > 0 || BranchToProduction(Environments).Count > 0 || NotComparedOn(Environments).Count > 0;
 
     /// <summary>Every production environment it may take back, in the mode's order.</summary>
     public override TypedNames? Names => TypedNames.For(Environments
@@ -126,28 +133,7 @@ public sealed class DeployPlan(
     {
         get
         {
-            var lines = new List<string>();
-            foreach (var env in OlderOn)
-            {
-                lines.Add($"{What} is older than what {env.Environment} runs now ({env.Target!.Current!.Label}): this takes {env.Environment} back.");
-            }
-
-            foreach (var env in BranchToProduction)
-            {
-                lines.Add(AgeOn(env) == RunDeployAge.NotOlder
-                    ? $"{env.Environment} is production. It runs this same commit of {_branch!.Name} already: {DeploymentPresenter.NowText(env.Target)}."
-                    : NotCompared(env, $"the branch {_branch!.Name}", "a branch has no version"));
-            }
-
-            foreach (var env in NotComparedOn)
-            {
-                lines.Add(NotCompared(env, What == "?" ? "what you pick" : What, env.Target?.Current?.Version is null ? "what runs there has no version"
-                    : _version!.Version is null ? $"{What} has no version number the profile's versioning reads"
-                    : "the stages of another run there could not be read"));
-            }
-
-            lines.AddRange(QueuedAsWell);
-
+            List<string> lines = [.. LinesOn(Environments)];
             if (_version?.Version is { } chosen
                 && versions.FirstOrDefault(v => v.Version is { } other && other.Line == chosen.Line && other > chosen) is { } newer)
             {
@@ -155,6 +141,34 @@ public sealed class DeployPlan(
             }
 
             return lines.Count == 0 ? null : string.Join("\n", lines);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override IEnumerable<string> LinesOn(IReadOnlyList<DeployEnvironment> places)
+    {
+        foreach (var env in OlderOn(places))
+        {
+            yield return $"{What} is older than what {env.Environment} runs now ({env.Target!.Current!.Label}): this takes {env.Environment} back.";
+        }
+
+        foreach (var env in BranchToProduction(places))
+        {
+            yield return AgeOn(env) == RunDeployAge.NotOlder
+                ? $"{env.Environment} is production. It runs this same commit of {_branch!.Name} already: {DeploymentPresenter.NowText(env.Target)}."
+                : NotCompared(env, $"the branch {_branch!.Name}", "a branch has no version");
+        }
+
+        foreach (var env in NotComparedOn(places))
+        {
+            yield return NotCompared(env, What == "?" ? "what you pick" : What, env.Target?.Current?.Version is null ? "what runs there has no version"
+                : _version!.Version is null ? $"{What} has no version number the profile's versioning reads"
+                : "the stages of another run there could not be read");
+        }
+
+        foreach (var line in QueuedAsWell(places))
+        {
+            yield return line;
         }
     }
 
@@ -204,10 +218,10 @@ public sealed class DeployPlan(
         yield return "The run uses this branch's own pipeline file: its stages decide where it deploys.";
         if (chosen.MovedFrom is { } before)
         {
-            yield return $"{branch.Name} has moved since this dialog first read it, from {DeployBranch.ShortId(before)} to {branch.ShortCommit}.";
+            yield return $"{branch.Name} has moved since it was first read here, from {DeployBranch.ShortId(before)} to {branch.ShortCommit}.";
         }
 
-        if (BranchToProduction.Count == 0 && Environments.Any(e => e.Target?.Current is not null && AgeOn(e) == RunDeployAge.Unknown))
+        if (BranchToProduction(Environments).Count == 0 && Environments.Any(e => e.Target?.Current is not null && AgeOn(e) == RunDeployAge.Unknown))
         {
             yield return "Whether the branch is older or newer than what runs now cannot be told: a branch has no version.";
         }
@@ -218,7 +232,10 @@ public sealed class DeployPlan(
     /// default as far as the profile knows it, compared exactly, and how many more are sent with the profile's default
     /// value; null when nothing but parts is sent.
     /// </summary>
-    private string? ParametersLine
+    public string? ParametersLine => ParametersText is { } parameters ? $"Parameters sent: {parameters}" : null;
+
+    /// <summary>The same, without what it is.</summary>
+    public string? ParametersText
     {
         get
         {
@@ -235,9 +252,9 @@ public sealed class DeployPlan(
             return (named.Count, same) switch
             {
                 (0, 0) => null,
-                (0, _) => $"Parameters sent: {count} with the profile's default {(same == 1 ? "value" : "values")}",
-                (_, 0) => $"Parameters sent: {string.Join(", ", named)}",
-                _ => $"Parameters sent: {string.Join(", ", named)}, and {count} more with the profile's default {(same == 1 ? "value" : "values")}",
+                (0, _) => $"{count} with the profile's default {(same == 1 ? "value" : "values")}",
+                (_, 0) => $"{string.Join(", ", named)}",
+                _ => $"{string.Join(", ", named)}, and {count} more with the profile's default {(same == 1 ? "value" : "values")}",
             };
         }
     }
@@ -267,10 +284,15 @@ public sealed class DeployPlan(
     /// <summary>
     /// Before a branch is deployed, once more and from the body itself: the mode allows the branch, and the branch still is at
     /// the commit checked. Else nothing is sent. The request names the commit too; this read is what tells the user the branch
-    /// moved.
+    /// moved. A version whose commit was read has its tag read again: a tag can be moved, and the request names only the tag.
     /// </summary>
     internal override async Task<LastLook> LookAtSourceAsync(IDeploymentReads reads, CancellationToken cancellationToken)
     {
+        if (choice is DeployChoice.OfVersion { Version: { Commit: { } tagged } version })
+        {
+            return await LookAtTagAsync(version.Name, tagged, reads, cancellationToken);
+        }
+
         if (choice is not DeployChoice.OfBranch)
         {
             return new NothingChanged();
@@ -305,6 +327,28 @@ public sealed class DeployPlan(
             BranchAt(var latest) when !string.Equals(latest, commit, StringComparison.OrdinalIgnoreCase) =>
                 SomethingChanged.Because($"{branch} has moved since the dry run, from {DeployBranch.ShortId(commit)} to {DeployBranch.ShortId(latest)}. Start Deploy again to see the new commit and check it."),
             BranchAt => new NothingChanged(),
+        };
+    }
+
+    private static async Task<LastLook> LookAtTagAsync(string tag, string commit, IDeploymentReads reads, CancellationToken cancellationToken)
+    {
+        TagAgain now;
+        try
+        {
+            now = await reads.TagAsync(tag, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return SomethingChanged.Because("it was cancelled first.");
+        }
+
+        return now switch
+        {
+            TagNotRead(var problem) => SomethingChanged.Because($"{tag} could not be read again just before the send. {problem}"),
+            TagGone => SomethingChanged.Because($"there is no tag {tag} any more."),
+            TagAt(var latest) when !string.Equals(latest, commit, StringComparison.OrdinalIgnoreCase) =>
+                SomethingChanged.Because($"{tag} was moved since it was shown, from {DeployBranch.ShortId(commit)} to {DeployBranch.ShortId(latest)}."),
+            TagAt => new NothingChanged(),
         };
     }
 

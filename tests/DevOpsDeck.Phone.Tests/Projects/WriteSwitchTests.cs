@@ -29,6 +29,7 @@ public sealed class WriteSwitchTests
         () => ("approval", "Your answer to Deploy to Prod of web Deploy release-20261214.2 is being sent.", "Your answer to Deploy to Prod of web Deploy release-20261214.2 may have been sent: the app did not hear from Azure DevOps. Look at it before you answer again."),
         () => ("vote", "Your vote on !4830 is being sent.", "Your vote on !4830 may have been sent: the app did not hear from Azure DevOps."),
         () => ("auto-complete", "Auto-complete on !4821 is being cancelled.", "Auto-complete on !4821 may have been cancelled: the app did not hear from Azure DevOps."),
+        () => ("deployment", "The deployment of orders-api v2.7.1 to Prod is being started.", "It is not known whether the run was started (orders-api v2.7.1 to Prod): the app did not hear from Azure DevOps. Look at the pipeline's runs."),
         () => ("publish", "!4802 is being published.", "!4802 may have been published: the app did not hear from Azure DevOps."),
     ];
 
@@ -69,6 +70,7 @@ public sealed class WriteSwitchTests
             // The same number is something else here, and nothing is known to be wrong with it.
             await Assert.That(both.Session.PullRequestWrites.All(w => w.OnItsWay is null && w.TakeUnsaid() is null)).IsTrue();
             await Assert.That((both.Session.States.TakeUnsaid(), both.Session.Answers.TakeUnsaid(), both.Session.OnItsWay)).IsEqualTo((null, null, null));
+            await Assert.That((both.Session.Starts.TakeUnsaid(), both.Session.Starts.IsUnsure(53))).IsEqualTo((null, false));
         }
     }
 
@@ -381,6 +383,16 @@ public sealed class WriteSwitchTests
                 session.Answers.Tap(session.Approval(_approval), approves: true);
                 session.Answers.Asking!.Typed = session.Answers.Asking.Name ?? string.Empty;
                 return session.Answers.ConfirmAsync(session.Answers.Asking, _ => Task.FromResult(true));
+            case "deployment":
+                app.Profiles.ChoosingFor = TwoProjects.Sample;
+                app.Profiles.Choose("team.json", _profile);
+                await app.TurnDeploymentsOnAsync(() => Task.FromResult(true));
+                var again = new DeployScreen(Phone.Team.DeployKind.Redeploy, "orders-api/Prod");
+                app.Navigation.Push(again);
+                await session.Team!.Deploy(again)!.OpenAsync();
+                await session.Team.Deploy(again)!.CheckAsync();
+                session.Starts.Asking!.Names[0].Typed = "Prod";
+                return session.Starts.ConfirmAsync(session.Starts.Asking, _ => Task.FromResult(true));
             case "vote":
                 await session.Votes.TapAsync(await PullRequestAsync(4830), PullRequestVote.Approve);
                 return session.Votes.ConfirmAsync(session.Votes.Asking!, _ => Task.FromResult(true));

@@ -89,7 +89,7 @@ internal sealed class InventedApp : IDisposable
         {
             // Waits for a write that is on its way, and lets none come after it: the folder is deleted now.
             app.Texts.Turn(on: false);
-            app.Unsure.Turn(on: false);
+            app.Unsure.DeleteAll();
         }
 
         if (Directory.Exists(Folder))

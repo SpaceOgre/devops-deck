@@ -70,7 +70,8 @@ internal static class Cards
     /// <param name="spoken">All of it for a screen reader.</param>
     /// <param name="isFirst">No line over it.</param>
     /// <param name="tap">What a tap does, or null.</param>
-    internal static Control Row(EnvironmentName environment, double badgeWidth, Control words, StatusKind? status, string spoken, bool isFirst, Action? tap)
+    /// <param name="menu">A button of its own at the end of the row, or null.</param>
+    internal static Control Row(EnvironmentName environment, double badgeWidth, Control words, StatusKind? status, string spoken, bool isFirst, Action? tap, Control? menu = null)
     {
         var badge = Environment(environment);
         var grid = new Grid { ColumnSpacing = Sizes.IconGap };
@@ -93,8 +94,23 @@ internal static class Cards
             Child = grid,
             Padding = new Thickness(Sizes.IconGap),
             MinHeight = Sizes.Touch,
-            BorderThickness = new Thickness(0, isFirst ? 0 : 1, 0, 0),
+            BorderThickness = new Thickness(0, isFirst || menu is not null ? 0 : 1, 0, 0),
         }.Token(Border.BorderBrushProperty, "Border.Default");
+        if (menu is not null)
+        {
+            // Beside what the row's own tap does, never in it.
+            menu.VerticalAlignment = VerticalAlignment.Top;
+            var both = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            both.Children.Add(Tapped(line, spoken, tap));
+            both.Children.Add(menu.At(column: 1));
+            return new Border { Child = both, BorderThickness = new Thickness(0, isFirst ? 0 : 1, 0, 0) }.Token(Border.BorderBrushProperty, "Border.Default");
+        }
+
+        return Tapped(line, spoken, tap);
+    }
+
+    private static Control Tapped(Border line, string spoken, Action? tap)
+    {
         if (tap is null)
         {
             return line.Named(spoken);

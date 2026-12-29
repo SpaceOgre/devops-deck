@@ -75,12 +75,16 @@ internal sealed class DeploymentsView : ScreenView
     private readonly StackPanel _says = new();
     private readonly StackPanel _body;
 
+    // Over the list at its bottom, while a deployment can be started from here.
+    private readonly Border _deploy = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(Sizes.Edge) };
+
     internal DeploymentsView(Shell shell, PhoneSession session, TeamPages team)
     {
         (_shell, _session, _team, _page) = (shell, session, team, team.Deployments!);
         Children.Add(PipelinesTop.Build(shell, session, _line, _says));
         (var whole, _body) = Scrolled(_page.RefreshAsync, ScrollWords.Heading);
         Children.Add(whole.At(row: 1));
+        Children.Add(_deploy.At(row: 1));
         _page.Changed += Draw;
         AgeText.Moved += _page.Tell;
         Draw();
@@ -111,16 +115,20 @@ internal sealed class DeploymentsView : ScreenView
 
         if (load.Value is null)
         {
+            _deploy.Child = null;
             Fill(_body, trouble is null ? [Part("no value", [load.IsReading], () => Line(load.IsReading ? "Reading" : "Not read yet"))] : []);
             return;
         }
 
+        var isOn = _session.Starts.IsOn;
+        _deploy.Child = isOn && _page.CanDeploy ? Part("deploy", [], () => Ui.Primary("Deploy…", () => _shell.Navigation.Push(new DeployScreen(DeployKind.Deploy, null)))) : null;
         var width = Cards.BadgeWidth(_page.Apps.SelectMany(a => a.Rows).Select(r => r.Environment));
         Fill(_body, [.. Old(_page.Old), .. _page.Apps.SelectMany(app => new[]
         {
             Part($"name {app.Name}", [], () => Heading(app.Name)),
-            Part($"app {app.Name}", [width, .. app.Rows.Select(r => (r.Spoken, r.Status, r.Card.RunId))], () => Cards.Of([.. app.Rows.Select((r, i) => Row(r, width, i == 0))])),
-        })]);
+            Part($"app {app.Name}", [width, isOn, .. app.Rows.Select(r => (r.Spoken, r.Status, r.Card.RunId))], () => Cards.Of([.. app.Rows.Select((r, i) => Row(r, width, i == 0, isOn))])),
+        }), .. isOn && _page.WhyNoDeploy is { } why ? [Part("no deploy", [why], () => Line(why))] : Array.Empty<Control>(),
+            .. _deploy.Child is null ? Array.Empty<Control>() : [Part("room", [], () => new Border { Height = Sizes.Touch + (2 * Sizes.Edge) })]]);
     }
 
     private IEnumerable<Control> Old(string? text) => text is null ? [] : [Part("old", [text], () => Line(text))];
@@ -132,7 +140,7 @@ internal sealed class DeploymentsView : ScreenView
         return Ui.Padded(words, Sizes.IconGap, 0);
     }
 
-    private Control Row(DeploymentRow row, double width, bool isFirst)
+    private Control Row(DeploymentRow row, double width, bool isFirst, bool hasMenu)
     {
         var card = row.Card;
         var words = Ui.Column(Sizes.SmallGap, Ui.Wrapped(Ui.Text(card.Version, bold: true), Ui.Text(card.Since, TextSize.Small, "Text.Muted")));
@@ -146,7 +154,8 @@ internal sealed class DeploymentsView : ScreenView
             words.Children.Add(Ui.Small(share));
         }
 
-        return Cards.Row(row.Environment, width, words, row.Status, row.Spoken, isFirst, row.Opens is { } screen ? () => _shell.Navigation.Push(screen) : null);
+        return Cards.Row(row.Environment, width, words, row.Status, row.Spoken, isFirst, row.Opens is { } screen ? () => _shell.Navigation.Push(screen) : null,
+            hasMenu ? Ui.Flat(Ui.Icon("Icon.Phone.More", Sizes.BarIcon), () => _shell.Navigation.Push(new DeployMenuSheet(row.Target)), $"What can be started on {row.Environment.Name}") : null);
     }
 
     private static string Colour(DeploymentCardLine line) =>

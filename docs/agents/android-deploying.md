@@ -1,0 +1,93 @@
+# Deploying from the phone
+
+Deploy and Redeploy of the [team profile](android-team.md)'s targets. Read [Writing on the phone](android-writing.md) first: its three locks and its
+send step hold here. What a plan is and what every way to production checks is the desktop's, from Core: [Ways to deploy](ways-to-deploy.md).
+Roll back is not on the phone yet: its menu says so, and nothing here can ask for it.
+
+## When it is there
+
+- **Start deployments** in Settings, for each project, off at first (`PhoneProject.StartDeployments`). Turning it on asks for the fingerprint or the
+  screen lock (`PhoneApp.TurnDeploymentsOnAsync`); a phone without a screen lock cannot turn it on. It is shown for a project whose
+  profile has deploy targets, and where it is on. **Off** there is no button, no request and no scope asked for, and the guard refuses the address.
+- It needs **Build (Read & execute)**, the one scope beside Build (Read), and Settings says what that means: Azure DevOps cannot limit it to some
+  pipelines. The app names it only while the switch is on (`WriteScopes`).
+- The three dots of a row (`DeployWords.Of`) have Deploy, Redeploy and Roll back, each that cannot run with its reason, and Deploy stands at the foot of the page.
+- **Versions only.** A mode that deploys a branch is not offered (`DeployWords.ModesOf`); a target whose modes all do says to use the desktop app, and so
+  does an app that deploys through a pipeline of its own, and a profile that does not say how versions are tagged.
+
+## Choosing
+
+`DeployPage` is one screen for both. It makes the desktop's `DeployPlan` or `RedeployPlan`, and has the words of Core for facts and warnings.
+
+- **Only what was read of now is deployed on**: while the deployments or the versions are stored, outdated, being read, failed or read in part, the button
+  is off with the reason.
+- The newest version is chosen at first, as on the desktop, and a read that finds a newer one does not change the choice.
+- **Where the run goes stands under the mode, before the version** (`DeployWords.Goes`), production marked: the mode decides it, not the row that was tapped.
+- "Also deploys" names every other target the run reaches with what it takes the place of, or says "nothing else". **Another app's target is told like one of the
+  app's own** (`DeployWords.Warnings`, `QueuedRunPlan.WarningsFor`): taken back, not to be compared, on its way already. What a pipeline does beside the profile's
+  targets is not known to the app.
+- What is new in the version is the approval page's (`LoadApprovalContents`), and only for a newer version over an older one.
+- **Check it** is Azure DevOps' dry run (`previewRun`): it starts nothing. A no keeps the person here, with the reason.
+- **A check belongs to the page it was tapped on** (`DeploymentStarts.Drop`): closing the page, or choosing something else, ends the wait for its answer. When the app
+  was left or something else is open as the answer comes, nothing is asked and the page says "Check it again".
+- **Another team profile** closes these screens with a word (`PhoneSession.TeamReplaced`).
+
+## The question
+
+`DeployQuestion` holds the plan that was checked; it is never built again. It says what the run puts where in place of
+what, for every target and whichever app it is of, the mode and the parameters, or the run a redeploy repeats, and all warnings in one box.
+
+- **Production's name is typed for every deployment there**, not only for an older version as on the desktop (`QueuedRunPlan.NamesAlways`), exactly, with its
+  capital letters; several environments, each. One that the profile does not mark and does not say anything of counts as production: with no
+  environment marked, every name is typed. Another app's target counts the same. A name that does not match says so once its field is left. The box asks for no suggestions, which some keyboards ignore, and has the keyboard learn nothing.
+- **Then Android asks who it is, for every deployment**, also to test, and never before the names are right.
+- Leaving the screen, the app or the project, the lock, and the switch turned off end the question.
+- **In a low window** (large text, the keyboard up) its bar and its buttons scroll with the rest, so the field being written in is seen (`Sizes.FieldRoom`).
+
+## Between the yes and the send
+
+**Until it has gone out, leaving stops it**: Cancel, back, the arrow and a link end the permission and the reads, and it is said that nothing was started
+(`DeploymentStarts.Withdraw`). After that the button is Close, and the words say that it is being started and that closing does not stop it.
+
+`DeploymentStarts.ConfirmAsync`, in this order; at the first that is not as it was shown nothing is sent, and the screen says what changed:
+
+1. `DeployLastLook` in Core, as on the desktop: the project, the connection and its profile, then what runs where and what is on its way (`DeploymentReads`,
+   read then and there; a part missing counts as not read), for all targets of the run. Last **the tag's commit** (`TagAsync`): a tag that is gone, names another
+   commit or cannot be read stops it. Tags are matched by their whole name, as Azure DevOps finds them by how they begin.
+2. `RunPermission` is still good: it is for this pipeline and this body, once, for a short while, and leaving the app ends it.
+3. The phone has stored that a run may be started (`UnsureChanges`): the pipeline's number and the time, no name and no version, **also with Remember the lists off**.
+   When it cannot, nothing is sent.
+4. `SendStep.StartRunAsync` asks for the permit of these bytes, and sends them once.
+
+## What the guard lets out
+
+Two lines of `PhoneWrites`, both `POST …/pipelines/{id}/runs`: the run, whose body has no `previewRun`, and its check, whose body has `"previewRun": true`. Each body
+is a ref and the parameters as text and nothing else: no `yamlOverride`, stages to skip, variables, other repositories or a version.
+Both need Start deployments and the permit. Then `ProfileRuns` works out **from the profile alone**, without the code that made the request, whether it can ask for that run:
+
+- through Deploy's pipeline a tag in the profile's form, with one version mode's parameters and each of its parts on or off;
+- through a target's redeploy pipeline from the ref the desktop uses, with that target's environment and the number of a run.
+
+`RunGuardTests` tries to get anything else out with a permit for it.
+
+## What becomes of it
+
+- **A yes** opens the run, and the row shows it on its way: `StartedRuns` keeps it until the lists have it, and the deployments read asks for it by its id.
+- **A no** (400 with Azure DevOps' words, 401, 403, 404, 429) says that nothing was started, on the screen where it was chosen.
+- **No answer**: "It is not known whether the run was started". It is never sent again by itself, and **nothing goes through that pipeline** until the
+  deployments were read whole, by a read that began after it, also after a restart. That read may come before the run does, so **a warning stays** on the choice and the
+  question of that pipeline (`DeploymentStarts.MayTurnUp`), whatever is chosen or left, until such a run is seen there (this person's, of that time, and until a
+  restart with the same ref and parameters) or 15 minutes have gone.
+- Going to another project and Disconnect wait for one that has gone out, as for [every write](android-writing.md).
+- An approval that the run needs is asked by Azure DevOps and answered on [its own page](android-writing.md#an-answer-to-an-approval). The app approves nothing by itself.
+- **In no log**: versions, tags, names, parameters and bodies.
+
+## Requests
+
+On the fixtures: Deploy opened as the first thing 53 (what Deployments and Releases read, and what is new), after both of them only what is due. Check it 1. The
+last look 15, a sixteenth for the tag, then the run.
+
+## Assumed
+
+Never tried against Azure DevOps: that a run with these bodies is taken with Build (Read & execute) alone, what the dry run finds, what it answers to a
+person who may not queue the pipeline, and that a run is in the lists a moment after it was started.

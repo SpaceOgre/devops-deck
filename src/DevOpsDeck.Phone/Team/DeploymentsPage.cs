@@ -13,7 +13,8 @@ namespace DevOpsDeck.Phone.Team;
 /// <param name="Environment">The environment.</param>
 /// <param name="Card">What the desktop's card says, in the same words.</param>
 /// <param name="Status">The icon.</param>
-public sealed record DeploymentRow(EnvironmentName Environment, DeploymentCard Card, StatusKind Status)
+/// <param name="Target">The target's key, which its menu is of.</param>
+public sealed record DeploymentRow(EnvironmentName Environment, DeploymentCard Card, StatusKind Status, string Target)
 {
     /// <summary>What a tap opens: the run that the first line is about, else the one that runs there; null when it names none.</summary>
     public Screen? Opens => Card.RunId is { } run ? new RunScreen(run) : null;
@@ -29,7 +30,8 @@ public sealed record DeploymentsRead(DeploymentList List, PendingApprovals? Appr
 
 /// <summary>
 /// The Deployments tab: the profile's deploy targets as the desktop reads them and works them out. Whose approval one
-/// waits for is known only from a read of now, never from what the phone kept: then it only waits.
+/// waits for is known only from a read of now, never from what the phone kept: then it only waits. A run the app started is
+/// among them from its answer on, as on the desktop.
 /// </summary>
 public sealed class DeploymentsPage
 {
@@ -38,6 +40,7 @@ public sealed class DeploymentsPage
     private readonly ISnapshotStore _store;
     private readonly TimeProvider _time;
     private readonly ReadTurn _turn;
+    private readonly StartedRuns _started;
     private PendingApprovals? _pending;
     private bool _isStopped;
 
@@ -47,6 +50,8 @@ public sealed class DeploymentsPage
         _answered = answered;
         _store = store;
         _time = time;
+        _started = StartedRuns.For(connection);
+        _started.Time = time;
         Runs = new(ReadSubject.Deployments, time);
         Runs.Changed += OnRead;
         _turn = new(ReadAsync);
@@ -55,6 +60,12 @@ public sealed class DeploymentsPage
     public event Action? Changed;
 
     public Load<DeploymentsRead> Runs { get; }
+
+    /// <summary>How many runs were started without a word (<see cref="Writing.DeploymentStarts.Moment"/>), asked when a read begins.</summary>
+    internal Func<int> Moment { get; init; } = static () => 0;
+
+    /// <summary>All of it was read, by a read begun at this moment.</summary>
+    internal event Action<int, IReadOnlyList<DeployRunSnapshot>>? WasRead;
 
     /// <summary>Each app with its environments; empty until something was read.</summary>
     public IReadOnlyList<DeployedApp> Apps { get; private set; } = [];
@@ -111,7 +122,21 @@ public sealed class DeploymentsPage
     /// <summary>Since when an approval of mine waits; null when that is not known.</summary>
     internal DateTimeOffset? WaitsSince(Guid approval) => _pending?.Mine.GetValueOrDefault(approval);
 
-    /// <summary>An approval was answered here, or may have been: the targets are read again when they are shown next.</summary>
+    /// <summary>The menu of a target: what can be started there, and why not. Empty when it is not there any more.</summary>
+    public IReadOnlyList<DeployOption> OptionsOf(string target) =>
+        Targets.FirstOrDefault(t => string.Equals(t.Key, target, StringComparison.OrdinalIgnoreCase)) is { } found ? DeployWords.Of(found, _connection.Profile) : [];
+
+    /// <summary>The name of a target: its app, and where.</summary>
+    public (string App, EnvironmentName Environment)? NameOf(string target) =>
+        Targets.FirstOrDefault(t => string.Equals(t.Key, target, StringComparison.OrdinalIgnoreCase)) is { Target: var found } ? (found.App, EnvironmentName.Of(_connection.Profile, found.Environment)) : null;
+
+    /// <summary>A version can be deployed from the phone somewhere.</summary>
+    public bool CanDeploy => Targets.Any(t => DeployWords.Check(DeployKind.Deploy, t, _connection.Profile).CanRun);
+
+    /// <summary>There are targets, and what deploys them takes no version: why there is nothing to deploy from here. Null when there is.</summary>
+    public string? WhyNoDeploy => Targets.Count == 0 || CanDeploy ? null : "Nothing here can be deployed from the phone, which deploys versions only. Use the desktop app.";
+
+    /// <summary>An approval was answered or a run started here, or may have been: the targets are read again when they are shown next.</summary>
     internal void Outdate() => Runs.Outdate(null);
 
     internal void Stop()
@@ -127,17 +152,21 @@ public sealed class DeploymentsPage
             // What was read of the approvals is older than a read that failed.
             _pending = null;
         }
+        else if (!Runs.IsReading)
+        {
+            _started.Marks.OnApplied();
+        }
 
         Work();
     }
 
     private void Work()
     {
-        // Everything that shows a target takes it from here. The phone starts nothing, so only what it answered is added to
-        // the list; what an unfinished run only might do is taken out of it.
+        // Everything that shows a target takes it from here. What the app started and answered is added to the list; what an
+        // unfinished run only might do is taken out of it.
         var list = Runs.Value?.List;
         var isRead = list?.IsCurrent != false;
-        Targets = list is null ? [] : DeploymentOverlay.TargetsOf(list, _connection.Profile, StartedRuns.For(_connection), _answered.Answer);
+        Targets = list is null ? [] : DeploymentOverlay.TargetsOf(list, _connection.Profile, _started, _answered.Answer);
         var profile = _connection.Profile;
         var order = DeploymentCard.Columns(profile);
         var now = _time.GetUtcNow();
@@ -147,7 +176,7 @@ public sealed class DeploymentsPage
                 app.Key,
                 [
                     .. app.OrderBy(t => order.TakeWhile(e => !string.Equals(e, t.Target.Environment, StringComparison.OrdinalIgnoreCase)).Count()).Select(t => new DeploymentRow(
-                        EnvironmentName.Of(profile, t.Target.Environment), DeploymentCard.Of(t, now, WhoseIs, isRead), DeploymentPresenter.Status(t))),
+                        EnvironmentName.Of(profile, t.Target.Environment), DeploymentCard.Of(t, now, WhoseIs, isRead), DeploymentPresenter.Status(t), t.Key)),
                 ])),
         ];
         Changed?.Invoke();
@@ -195,10 +224,11 @@ public sealed class DeploymentsPage
 
     private async Task AllAsync()
     {
-        var isRead = await Runs.RunAsync(async ct =>
+        var moment = Moment();
+        var isRead = await Runs.RunAsync(_started.Marks.Wrap(async ct =>
         {
             var round = new ApprovalRound(_connection, _time);
-            var list = await LoadDeployments.RunAsync(_connection, Runs.Value?.List, null, ct, () => round);
+            var list = await LoadDeployments.RunAsync(_connection, Runs.Value?.List, _started, ct, () => round);
             ct.ThrowIfCancellationRequested();
             PendingApprovals? pending = null;
             if (list.Runs.Any(r => (r.Stages ?? []).Any(s => s.State == DeployStageState.Waiting)))
@@ -214,13 +244,17 @@ public sealed class DeploymentsPage
             }
 
             _pending = pending;
-            return new(list, pending);
-        });
+            return new DeploymentsRead(list, pending);
+        }));
         if (isRead && !_isStopped && Runs is { Value: { } read, ReadAt: { } at })
         {
             // No screen here says who started a run, so nobody is kept.
             var list = read.List with { Runs = [.. read.List.Runs.Select(r => r with { RequestedFor = "", RequestedForId = null, RequestedForDescriptor = null })] };
             await _store.SetAsync(_connection.CacheKey, StoreKey, list, at, TeamJsonContext.Default.DeploymentList);
+            if (!read.List.IsPartial)
+            {
+                WasRead?.Invoke(moment, read.List.Runs);
+            }
         }
     }
 }

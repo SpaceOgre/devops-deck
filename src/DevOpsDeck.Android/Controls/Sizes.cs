@@ -61,6 +61,9 @@ internal static class Sizes
     internal const double Dot = 8;
     /// <summary>The least width of a fact's name, so that the facts under each other start at one line.</summary>
     internal const double FactName = 88;
+
+    /// <summary>The same on the screen of a deployment, whose names are longer.</summary>
+    internal const double DeployFactName = 108;
     internal const double Radius = 8;
     internal const double SmallRadius = 5;
 
@@ -75,6 +78,9 @@ internal static class Sizes
 
     /// <summary>A screen lower than this, as one that lies on its side over a keyboard, has no room for a list beside all else.</summary>
     internal const double Short = 380;
+
+    /// <summary>What a field being written in needs above the keyboard, with its words: with less, all else on the screen scrolls away.</summary>
+    internal const double FieldRoom = 220;
 
     /// <summary>A description this high or higher starts folded.</summary>
     internal const double Folded = 300;

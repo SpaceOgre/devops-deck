@@ -17,7 +17,7 @@ namespace DevOpsDeck.App.Tests.Features.Deployments;
 [TestExecutor<DedicatedThreadExecutor>]
 public class DeployLastLookTests
 {
-    private const string OtherConnection = "Nothing was sent: the connection or its profile changed since this dialog opened. Start Deploy again.";
+    private const string OtherConnection = "Nothing was sent: the connection or its profile changed since this was opened. Start Deploy again.";
 
     [Test]
     public async Task Everything_is_looked_at_in_one_order_and_only_then_may_it_be_sent()
@@ -113,6 +113,107 @@ public class DeployLastLookTests
     }
 
     [Test]
+    public async Task The_tag_of_a_version_whose_commit_was_shown_is_read_again()
+    {
+        using var opened = await Opened.NewAsync();
+        var plan = opened.TaggedPlan();
+
+        foreach (var (tag, message) in new (TagAgain, string?)[]
+        {
+            (new TagAt(DeployFromBranchTests.Main.ToUpperInvariant()), null),
+            (new TagAt(DeployFromBranchTests.Moved), "Nothing was sent: v2.8.0 was moved since it was shown, from 5d1e7a2 to 8a0b1c2."),
+            (new TagGone(), "Nothing was sent: there is no tag v2.8.0 any more."),
+            (new TagNotRead("No answer."), "Nothing was sent: v2.8.0 could not be read again just before the send. No answer."),
+        })
+        {
+            opened.Asked.Clear();
+            await Assert.That(await opened.LookAsync(tag: tag, plan: plan)).IsEqualTo(message);
+            await Assert.That(opened.Asked.Take(3)).IsEquivalentTo(["connection", "targets, right now", "tag v2.8.0"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        }
+
+        await Assert.That(await opened.LookAsync(cancelled: true, plan: plan)).IsEqualTo("Nothing was sent: it was cancelled first.");
+    }
+
+    [Test]
+    public async Task Other_targets_that_were_shown_are_compared_too()
+    {
+        using var opened = await Opened.NewAsync();
+        var web = opened.Targets.First(t => t.Target.App == "web");
+        TargetsAgain now = new TargetsRead([.. opened.Targets.Select(t => t.Key == web.Key ? t with { Now = new NoSuccessRead() } : t)]);
+
+        await Assert.That(await opened.LookAsync(targets: now)).IsNull();
+        await Assert.That((await opened.LookAsync(targets: now, others: [web]))!).StartsWith($"Nothing was sent: what web · {web.Target.Environment} runs now is not known");
+        await Assert.That(await opened.LookAsync(others: [web])).IsNull();
+    }
+
+    [Test]
+    public async Task What_else_a_run_deploys_is_what_the_profile_says_of_its_pipeline_and_parameters()
+    {
+        using var opened = await Opened.NewAsync();
+        var target = opened.Targets.Single(t => t.Key == "orders-api/Test");
+        var deploy = opened.Plan.Connection.Profile.Deployments!.Deploy!;
+        var mode = DeploymentActionRules.Modes(deploy, "Test")[0];
+        DeployPlan With(string part, bool isOn) => new(
+            opened.Plan.Connection, target, opened.Targets, [], mode, new DeployChoice.OfVersion(new DeployVersion("v2.8.0", null)),
+            [.. DeploymentActionRules.PartsOf(deploy, mode, target.Target, new Dictionary<string, bool> { [part] = isOn })]);
+
+        // The docs of the same app are a target of their own, deployed only with their part.
+        await Assert.That(With("includeDocs", true).OtherTargets(opened.Targets).Select(t => t.Key)).Contains("orders-api docs/Test");
+        await Assert.That(With("includeDocs", false).OtherTargets(opened.Targets).Select(t => t.Key)).DoesNotContain("orders-api docs/Test");
+
+        // Never one of its own, one of another pipeline, or one of an environment it does not reach.
+        await Assert.That(With("includeDocs", true).OtherTargets(opened.Targets).All(t => t.Target.App == "orders-api docs")).IsTrue();
+        var none = new DeployPlan(opened.Plan.Connection, target, opened.Targets, [], mode, new DeployChoice.None(), []);
+        await Assert.That(none.OtherTargets(opened.Targets)).IsEmpty();
+    }
+
+    /// <summary>Another app's target gets the same lines as an environment of the app: taken back, not to be compared, on its way already.</summary>
+    [Test]
+    public async Task What_else_it_deploys_is_warned_of_as_its_own_is()
+    {
+        using var opened = await Opened.NewAsync();
+        var docs = opened.Targets.Single(t => t.Key == "orders-api docs/Test");
+        var web = opened.Targets.Single(t => t.Key == "web/Prod");
+        var older = DeployPlanTests.Version(opened.Plan.Connection, opened.Targets, "v2.6.1", [new DeployVersion("v2.6.1", new VersionNumber(2, 6, 1))]);
+        await Assert.That(older.WarningsFor([docs])).Contains("v2.6.1 is older than what orders-api docs on Test runs now (v2.7.1): this takes orders-api docs on Test back.");
+        await Assert.That(older.WarningsFor([web]).Any(l => l.StartsWith("web on Prod is production. It runs ", StringComparison.Ordinal) && l.Contains("cannot be told", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(older.WarningsFor([opened.Targets.Single(t => t.Key == "orders-api/Test")]).Any(l => l.Contains("this run is queued as well", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(older.WarningsFor([])).IsEmpty();
+
+        var prod = opened.Targets.Single(t => t.Key == "orders-api/Prod");
+        var source = DeploymentActionRules.Sources(prod)[^1];
+        var again = new RedeployPlan(opened.Plan.Connection, prod, opened.Run, source, [.. DeploymentActionRules.RedeployOf(prod.Target, opened.Plan.Connection.Profile)!.Parts!.Select(p => (p, true))]);
+        await Assert.That(again.WarningsFor([docs])).Contains($"{source.Deployment.Label} is older than what orders-api docs on Test runs now (v2.7.1): this takes orders-api docs on Test back.");
+        await Assert.That(again.WarningsFor([docs with { Now = new NoSuccessRead() }])).Contains($"What orders-api docs on Test runs now is not known: {source.Deployment.Label} may be older.");
+    }
+
+    [Test]
+    public async Task Every_production_and_every_environment_not_known_can_be_asked_for_by_name()
+    {
+        using var opened = await Opened.NewAsync();
+        var profile = opened.Plan.Connection.Profile;
+
+        // To production in place of a known version: the desktop asks for no name, the stricter rule does.
+        await Assert.That(opened.Plan.NamesAlways([])).IsEquivalentTo(["Prod"]);
+
+        // Another app's target counts like its own, whatever environment it is on.
+        var docs = DeploymentActionRules.Modes(profile.Deployments!.Deploy!, "Test").Single(m => m.Name == "Docs");
+        var test = new DeployPlan(opened.Plan.Connection, opened.Targets.Single(t => t.Key == "orders-api/Test"), opened.Targets, [], docs, new DeployChoice.OfVersion(new DeployVersion("v2.8.0", null)), []);
+        await Assert.That(test.NamesAlways([])).IsEmpty();
+        await Assert.That(test.NamesAlways([opened.Targets.Single(t => t.Key == "web/Prod")])).IsEquivalentTo(["Prod"]);
+
+        await Assert.That(With(profile with { Environments = [.. profile.EnvironmentList.Where(e => e.Name != "Demo")] })).IsEquivalentTo(["Prod", "Demo"]);
+        await Assert.That(With(profile with { Environments = [.. profile.EnvironmentList.Select(e => e with { Production = false })] })).IsEquivalentTo(["Test", "Prod", "Demo"]);
+        await Assert.That(With(profile with { Environments = [.. profile.EnvironmentList.Select(e => e with { Production = e.Name == "Other" }), new EnvironmentSettings("Live", Production: true)] })).IsEmpty();
+
+        IReadOnlyList<string> With(ConnectionProfile other)
+        {
+            var shown = opened.Plan.Connection;
+            return DeployPlanTests.Version(new ActiveConnection(shown.Session, shown.Project, shown.ProjectId, shown.Team, shown.TeamId, other), opened.Targets, "v2.8.0").NamesAlways([]);
+        }
+    }
+
+    [Test]
     public async Task A_plan_with_a_problem_never_passes_and_nothing_is_read_for_it()
     {
         using var opened = await Opened.NewAsync();
@@ -130,7 +231,7 @@ public class DeployLastLookTests
 
         foreach (var (plan, why) in new (DeploymentPlan, string)[]
         {
-            (new DeployPlan(connection, test, opened.Targets, [], mode, version, off), "Tick at least one part to deploy"),
+            (new DeployPlan(connection, test, opened.Targets, [], mode, version, off), "Choose at least one part to deploy"),
             (new DeployPlan(connection, test, opened.Targets, [], mode with { Environments = [] }, version, [.. deploy.PartsOf(mode).Select(p => (p, true))]), "The chosen mode deploys no environment"),
             (new RedeployPlan(connection, test, _ => without, source, again), $"{again[0].Part.Label} was off in run"),
             (new AppDeployPlan(connection, test, new AppDeploySettings("orders-api", 51, []), opened.Targets), "The app's own pipeline deploys no environment"),
@@ -154,8 +255,8 @@ public class DeployLastLookTests
         foreach (var (answer, message) in new (PipelineRun?, string)[]
         {
             (new PipelineRun(9150, null, PipelineRunState.InProgress, null, null), "started 9150"),
-            (new PipelineRun(0, null, PipelineRunState.InProgress, null, null), "It is not known whether orders-api Deploy started a run: Azure DevOps accepted it but named no run. It may have started. Look at the pipeline's runs before sending it again; the dialog needs a new dry run first."),
-            (null, "It is not known whether orders-api Deploy started a run: Azure DevOps accepted it but named no run. It may have started. Look at the pipeline's runs before sending it again; the dialog needs a new dry run first."),
+            (new PipelineRun(0, null, PipelineRunState.InProgress, null, null), "It is not known whether orders-api Deploy started a run: Azure DevOps accepted it but named no run. It may have started. Look at the pipeline's runs before you send it again; it needs a new dry run first."),
+            (null, "It is not known whether orders-api Deploy started a run: Azure DevOps accepted it but named no run. It may have started. Look at the pipeline's runs before you send it again; it needs a new dry run first."),
         })
         {
             await Assert.That(Text(RunAnswer.Of(answer, opened.Plan))).IsEqualTo(message);
@@ -173,7 +274,7 @@ public class DeployLastLookTests
     {
         using var opened = await Opened.NewAsync();
         string Unclear(string why) =>
-            $"unclear: It is not known whether orders-api Deploy started a run: {why}. It may have started. Look at the pipeline's runs before sending it again; the dialog needs a new dry run first.";
+            $"unclear: It is not known whether orders-api Deploy started a run: {why}. It may have started. Look at the pipeline's runs before you send it again; it needs a new dry run first.";
 
         foreach (var (error, message) in new (Exception, string)[]
         {
@@ -235,23 +336,41 @@ public class DeployLastLookTests
                 DeploymentActionRules.PartsOf(deploy, mode, target.Target, new Dictionary<string, bool>()));
         }
 
+        /// <summary>v2.8.0 with the commit its tag named.</summary>
+        public DeployPlan TaggedPlan()
+        {
+            var target = Targets.Single(t => t.Key == "orders-api/Test");
+            var deploy = Plan.Connection.Profile.Deployments!.Deploy!;
+            var mode = DeploymentActionRules.Modes(deploy, "Test")[0];
+            return new DeployPlan(
+                Plan.Connection,
+                target,
+                Targets,
+                [],
+                mode,
+                new DeployChoice.OfVersion(new DeployVersion("v2.8.0", new VersionNumber(2, 8, 0), DeployFromBranchTests.Main)),
+                DeploymentActionRules.PartsOf(deploy, mode, target.Target, new Dictionary<string, bool>()));
+        }
+
         /// <summary>Why nothing may be sent, or null when it may; what is not given is as it was shown.</summary>
         public async Task<string?> LookAsync(
             Func<int, ActiveConnection?>? connection = null,
             TargetsAgain? targets = null,
             BranchAgain? branch = null,
             bool cancelled = false,
-            DeploymentPlan? plan = null)
+            DeploymentPlan? plan = null,
+            TagAgain? tag = null,
+            IReadOnlyList<TargetDeployments>? others = null)
         {
-            var reads = new Reads(Asked, connection ?? (_ => Plan.Connection), targets ?? new TargetsRead(Targets), branch ?? new BranchAt(DeployFromBranchTests.Main), cancelled);
-            return await DeployLastLook.RunAsync(plan ?? Plan, reads, CancellationToken.None) switch
+            var reads = new Reads(Asked, connection ?? (_ => Plan.Connection), targets ?? new TargetsRead(Targets), branch ?? new BranchAt(DeployFromBranchTests.Main), tag ?? new TagAt(DeployFromBranchTests.Main), cancelled);
+            return await DeployLastLook.RunAsync(plan ?? Plan, reads, CancellationToken.None, others) switch
             {
                 NothingChanged => null,
                 SomethingChanged changed => changed.Message,
             };
         }
 
-        private sealed class Reads(List<string> asked, Func<int, ActiveConnection?> connection, TargetsAgain targets, BranchAgain branch, bool cancelled) : IDeploymentReads
+        private sealed class Reads(List<string> asked, Func<int, ActiveConnection?> connection, TargetsAgain targets, BranchAgain branch, TagAgain tag, bool cancelled) : IDeploymentReads
         {
             private int _connections;
 
@@ -274,6 +393,12 @@ public class DeployLastLookTests
             {
                 asked.Add($"branch {name}");
                 return cancelled ? throw new OperationCanceledException() : Task.FromResult(branch);
+            }
+
+            public Task<TagAgain> TagAsync(string name, CancellationToken cancellationToken)
+            {
+                asked.Add($"tag {name}");
+                return cancelled ? throw new OperationCanceledException() : Task.FromResult(tag);
             }
         }
 

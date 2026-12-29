@@ -466,6 +466,10 @@ internal sealed class Shell : Grid
         LicenceScreen licence => new LicenceTextView(this, licence.Title),
         FileScreen changed => new FileView(this, session, changed),
         FileMenuSheet menu => new FileMenuSheetView(this, menu.Menu),
+        DeployMenuSheet menu => new DeployMenuView(this, session, menu),
+        DeployScreen deploy => new DeployView(this, session, deploy),
+        DeployPickSheet pick => new DeployPickView(this, session, pick),
+        DeployAskScreen ask => new DeployAskView(this, session.Starts, ask.Question),
     };
 
     private ScreenView PlaceOf(Phone.Connection.PhoneSession session, Place place) => place switch

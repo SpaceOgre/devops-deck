@@ -65,7 +65,7 @@ public sealed class PhoneSession : IDisposable
         _store = store;
         (_texts, _unsure) = (texts, unsure);
         var permit = new WritePermit();
-        _client = ClientFor(organisation, saved.Project, network, permit);
+        _client = ClientFor(organisation, saved.Project, network, permit, () => _send?.MayStartDeployments() == true ? Team?.Connection.Profile : null);
         var http = new AdoHttp(_client, organisation, new PatCredential(token), Options(time));
         _send = new SendStep(http, permit, saved.Project, saved.ProjectId, time);
         _connection = new ActiveConnection(http, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, userName: saved.UserName);
@@ -94,7 +94,13 @@ public sealed class PhoneSession : IDisposable
         Answers = new ApprovalAnswers(
             _send, unsure, texts, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, id),
             (id, approves) => new KeptFor(saved.Organisation, saved.UserId, saved.ProjectId, approves ? CommentOn.Approving : CommentOn.Rejecting, 0, id), _answered, time, OutdateApproval);
+        Starts = new DeploymentStarts(
+            _send, unsure, pipeline => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, pipeline, IsDeployment: true),
+            () => new DeploymentReads(() => _send.MayStartDeployments() ? Team : null, _answered, time), time, OutdateRuns);
     }
+
+    /// <summary>Starting a deployment.</summary>
+    public DeploymentStarts Starts { get; }
 
     /// <summary>A comment that was on its way has ended, whether its screen is still there or not.</summary>
     internal event Action<CommentPage, SendResult>? CommentEnded;
@@ -110,10 +116,10 @@ public sealed class PhoneSession : IDisposable
     /// Something is being written, asked about, or can still be undone: the session is not opened anew under it, as its button
     /// would go dead.
     /// </summary>
-    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || _taps.OnItsWay is not null || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
+    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || Starts.Asking is not null || Starts.IsChecking || Starts.IsAnySending || _taps.OnItsWay is not null || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
 
     /// <summary>The write that is on its way, or null: the person does not go to another project under it.</summary>
-    internal OnItsWay? OnItsWay => _comments.Values.Select(c => c.OnItsWay).FirstOrDefault(o => o is not null) ?? States.OnItsWay ?? Answers.OnItsWay ?? _taps.OnItsWay
+    internal OnItsWay? OnItsWay => _comments.Values.Select(c => c.OnItsWay).FirstOrDefault(o => o is not null) ?? States.OnItsWay ?? Answers.OnItsWay ?? Starts.OnItsWay ?? _taps.OnItsWay
         ?? PullRequestWrites.Select(w => w.OnItsWay).FirstOrDefault(o => o is not null);
 
     // What a write can change of the lists.
@@ -236,20 +242,32 @@ public sealed class PhoneSession : IDisposable
         EnableMultipleHttp2Connections = true,
     };
 
+    /// <summary>Another team profile, or none, took the place of the one there was: what was chosen with that one is over.</summary>
+    internal event Action? TeamReplaced;
+
     /// <summary>
     /// Uses a team profile, or none. The deployments and the releases have a connection of their own with it: every other
     /// screen reads and says the same with a profile as without one.
     /// </summary>
     internal void Use(ConnectionProfile? profile, DateTimeOffset since = default)
     {
+        var wasThere = Team is not null;
+        // What is asked was worked out with the profile before.
+        Starts.Withdraw();
+        Starts.Leave();
         _profile = profile;
         Team?.Stop();
         Team = profile is { HasDeployments: true } or { HasVersioning: true }
-            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _connection, _store, Time, since)
+            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _connection, Starts, _store, Time, since)
             : null;
         foreach (var page in _approvals.Values)
         {
             page.Follow();
+        }
+
+        if (wasThere)
+        {
+            TeamReplaced?.Invoke();
         }
     }
 
@@ -289,6 +307,7 @@ public sealed class PhoneSession : IDisposable
         await _unsure.LoadAsync();
         States.Take(_unsure.Of(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Answers.Take(_unsure.ApprovalsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
+        Starts.Take(_unsure.DeploymentsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Votes.Take(_unsure.VotesOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         AutoComplete.Take(_unsure.AutoCompletesOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
         Publishing.Take(_unsure.PublishedOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
@@ -342,6 +361,14 @@ public sealed class PhoneSession : IDisposable
         {
             page.Outdate();
         }
+    }
+
+    // Whatever shows a run: with the one that was started at once, and read again when it is shown next.
+    private void OutdateRuns()
+    {
+        Pipelines.Runs.Outdate(null);
+        Team?.Deployments?.Outdate();
+        Team?.Deployments?.Tell();
     }
 
     /// <summary>The comment being written on an item: the same one while its screen is open or it is on its way.</summary>
@@ -722,6 +749,7 @@ public sealed class PhoneSession : IDisposable
         MyRuns.Stop();
         Team?.Stop();
         Answers.Leave();
+        Starts.Leave();
         foreach (var write in PullRequestWrites)
         {
             write.Leave();
@@ -790,8 +818,8 @@ public sealed class PhoneSession : IDisposable
     /// A client that sends only what is in <see cref="PhoneRequests.All"/>, and what <paramref name="permit"/> allows of
     /// <see cref="PhoneWrites.All"/>; without one it only reads.
     /// </summary>
-    internal static HttpClient ClientFor(AdoOrganization organisation, string? project, HttpMessageHandler network, WritePermit? permit = null) =>
-        new(new RequestGuard(organisation, project, permit, network))
+    internal static HttpClient ClientFor(AdoOrganization organisation, string? project, HttpMessageHandler network, WritePermit? permit = null, Func<ConnectionProfile?>? deploysWith = null) =>
+        new(new RequestGuard(organisation, project, permit, network, deploysWith))
         {
             DefaultRequestVersion = HttpVersion.Version20,
             DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,

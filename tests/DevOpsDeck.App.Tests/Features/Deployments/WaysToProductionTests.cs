@@ -24,7 +24,7 @@ public partial class WaysToProductionTests
         ["Features/Pipelines/AnswerApproval.cs"] = ["approve-deployment", "reject-deployment"],
         ["Features/Pipelines/CancelPipelineRun.cs"] = ["cancel-run"],
         ["Features/PullRequests/RequeueCheck.cs"] = ["Re-queue a check"],
-        ["Writing/SendStep.cs"] = ["AnswerApprovalAsync"],
+        ["Writing/SendStep.cs"] = ["AnswerApprovalAsync", "StartRunAsync"],
     };
 
     [Test]

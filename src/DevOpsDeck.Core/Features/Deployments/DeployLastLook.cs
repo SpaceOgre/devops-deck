@@ -37,6 +37,18 @@ public sealed record BranchGone;
 /// <summary>It could not be read, and why.</summary>
 public sealed record BranchNotRead(string Problem);
 
+/// <summary>A version tag read once more.</summary>
+public union TagAgain(TagAt, TagGone, TagNotRead);
+
+/// <summary>The commit it names now.</summary>
+public sealed record TagAt(string Commit);
+
+/// <summary>There is no such tag any more.</summary>
+public sealed record TagGone;
+
+/// <summary>It could not be read, and why.</summary>
+public sealed record TagNotRead(string Problem);
+
 /// <summary>What the last look reads, by the app that sends.</summary>
 public interface IDeploymentReads
 {
@@ -48,6 +60,9 @@ public interface IDeploymentReads
 
     /// <summary>Reads a branch of the deploy pipeline's repository again, right now.</summary>
     Task<BranchAgain> BranchAsync(string branch, CancellationToken cancellationToken);
+
+    /// <summary>Reads a version tag of the profile's repository again, right now. Asked only for a version whose commit was shown.</summary>
+    Task<TagAgain> TagAsync(string tag, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -63,7 +78,9 @@ public static class DeployLastLook
     /// </param>
     /// <param name="reads">What is read again.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    public static async Task<LastLook> RunAsync(DeploymentPlan shown, IDeploymentReads reads, CancellationToken cancellationToken)
+    /// <param name="others">Other targets the person was shown, compared too (<see cref="QueuedRunPlan.OtherTargets"/>); null for none.</param>
+    public static async Task<LastLook> RunAsync(
+        DeploymentPlan shown, IDeploymentReads reads, CancellationToken cancellationToken, IReadOnlyList<TargetDeployments>? others = null)
     {
         ArgumentNullException.ThrowIfNull(shown);
         ArgumentNullException.ThrowIfNull(reads);
@@ -79,7 +96,7 @@ public static class DeployLastLook
 
         var running = await reads.TargetsAsync(shown.IsOnProduction, cancellationToken) switch
         {
-            TargetsRead read => CompareRunning(shown.Compared, read.Targets),
+            TargetsRead read => CompareRunning(shown.Compared.Concat(others ?? []), read.Targets),
             TargetsNotRead unread => NotCompared(unread.Problem),
         };
         if (running is not NothingChanged)
@@ -99,7 +116,7 @@ public static class DeployLastLook
         now is not null && ReferenceEquals(now.Http, shown.Http) && now.ProjectId == shown.ProjectId && ReferenceEquals(now.Profile, shown.Profile);
 
     private static SomethingChanged OtherConnection(DeploymentPlan shown) =>
-        SomethingChanged.Because($"the connection or its profile changed since this dialog opened. Start {shown.ActionName} again.");
+        SomethingChanged.Because($"the connection or its profile changed since this was opened. Start {shown.ActionName} again.");
 
     private static SomethingChanged NotCompared(string why) =>
         SomethingChanged.Because($"what runs there now could not be compared again: {why}");
