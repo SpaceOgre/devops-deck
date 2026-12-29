@@ -101,6 +101,9 @@ internal sealed class SendStep
     private readonly ApprovalsClient _approvals;
     private bool _isStopped;
 
+    /// <summary>What one ends as that came to be sent after the app had gone on: it never left.</summary>
+    internal static SendResult GoneOn { get; } = new(SendOutcome.NotSent, "It was not sent: the app has gone on to another project or token.");
+
     internal SendStep(AdoHttp http, WritePermit permit, string project, Guid projectId, TimeProvider time)
     {
         _http = http.WithoutRetries();
@@ -545,7 +548,7 @@ internal sealed class SendStep
     {
         if (_isStopped)
         {
-            return new SendResult(SendOutcome.NotSent, "It was not sent: the app has gone on to another project or token.");
+            return GoneOn;
         }
 
         if (IsBusy)

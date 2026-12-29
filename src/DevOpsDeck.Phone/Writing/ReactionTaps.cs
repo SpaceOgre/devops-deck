@@ -34,6 +34,9 @@ public sealed class ReactionTaps
     /// <summary>One has ended, or it is still not known how one did.</summary>
     internal event Action<ReactionEnd, SendResult>? Ended;
 
+    /// <summary>A reaction's name as it stands inside a sentence.</summary>
+    internal static string Said(ReactionKind kind) => CommentReactions.Name(kind) is var name ? $"{char.ToLowerInvariant(name[0])}{name[1..]}" : string.Empty;
+
     /// <summary>What <paramref name="comment"/> shows of its reactions, as <paramref name="page"/> holds it now.</summary>
     public ShownReactions Of(WorkItemPage page, WorkItemCommentSnapshot comment)
     {
@@ -64,7 +67,7 @@ public sealed class ReactionTaps
         }
 
         var removes = CommentReactions.IsMine(reactions, kind);
-        var what = $"your {CommentReactions.Name(kind)}{(removes ? " removal" : string.Empty)} on work item {page.Id}";
+        var what = $"your {Said(kind)}{(removes ? " removal" : string.Empty)} on work item {page.Id}";
         await _taps.RunAsync(new(
             (page.Id, commentId, kind),
             page.Id,

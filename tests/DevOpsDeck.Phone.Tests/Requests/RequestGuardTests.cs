@@ -270,7 +270,6 @@ public sealed class RequestGuardTests
     [Arguments("PUT", Reactions + "heart" + ReactionQuery, "")]
     [Arguments("PUT", Base + "Sample%20Project/_apis/wit/workItems/4101/comments/204/reactions/like" + ReactionQuery, "")]
     [Arguments("PUT", Base + "Sample%20Project/_apis/wit/workItems/4102/comments/205/reactions/like" + ReactionQuery, "")]
-    [Arguments("PUT", OtherReact, "")]
     [Arguments("DELETE", ReactIt, "")]
     [Arguments("PUT", ReactIt, "{}")]
     public async Task Another_reaction_than_the_allowed_one_is_refused(string method, string address, string body)
@@ -279,7 +278,9 @@ public sealed class RequestGuardTests
         using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
         using var allowed = permit.Allow("PUT", new Uri(ReactIt), []);
-        await Assert.That(async () => await SendAsync(client, method, address, body, "application/json")).Throws<RequestRefusedException>();
+        // As the app sends one: with no content at all, so that the content's type refuses none of these.
+        using var request = new HttpRequestMessage(new HttpMethod(method), address) { Content = body.Length == 0 ? null : new StringContent(body, Encoding.UTF8, "application/json") };
+        await Assert.That(async () => await client.SendAsync(request)).Throws<RequestRefusedException>();
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 

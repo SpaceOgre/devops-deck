@@ -8,18 +8,19 @@ namespace DevOpsDeck.Phone.Writing;
 /// </summary>
 internal sealed class TapQueue
 {
+    // Those that wait or are on their way, the first of them the one that is: they take their turns in this order.
+    private readonly Queue<OnItsWay> _line = [];
     private Task _turn = Task.CompletedTask;
-    private int _waiting;
 
-    internal OnItsWay? OnItsWay { get; private set; }
+    /// <summary>The one that is on its way now, or null.</summary>
+    internal OnItsWay? OnItsWay => _line.TryPeek(out var first) ? first : null;
 
     internal async Task<SendResult> InTurnAsync(OnItsWay write, Func<Task<SendResult?>> send)
     {
         var before = _turn;
         var turn = new TaskCompletionSource();
         _turn = turn.Task;
-        _waiting++;
-        OnItsWay ??= write;
+        _line.Enqueue(write);
         try
         {
             await before;
@@ -29,11 +30,7 @@ internal sealed class TapQueue
         }
         finally
         {
-            if (--_waiting == 0)
-            {
-                OnItsWay = null;
-            }
-
+            _ = _line.Dequeue();
             turn.SetResult();
         }
     }

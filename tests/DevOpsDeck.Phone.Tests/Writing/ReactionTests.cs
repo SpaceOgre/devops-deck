@@ -93,7 +93,7 @@ public sealed class ReactionTests
         // A tap reads first, and sends nothing: when that read fails it is said that it is still not known.
         await TapAsync(phone, Bare, ReactionKind.Like);
         await Assert.That(wire.Written).HasSingleItem();
-        await Assert.That(phone.App.TakeWords()).IsEqualTo("It is still not known whether your Thumb up on work item 4101 was sent: the comments could not be read.");
+        await Assert.That(phone.App.TakeWords()).IsEqualTo("It is still not known whether your thumb up on work item 4101 was sent: the comments could not be read.");
 
         wire.OnRead = null;
         await TapAsync(phone, Bare, ReactionKind.Like);
@@ -127,25 +127,62 @@ public sealed class ReactionTests
     [Test]
     public async Task Reactions_and_likes_go_one_after_the_other()
     {
-        var answer = new TaskCompletionSource();
-        var wire = new Wire { Until = answer.Task };
+        var first = new TaskCompletionSource();
+        var second = new TaskCompletionSource();
+        var wire = new Wire { Until = first.Task };
         using var phone = await OpenAsync(wire);
-        wire.OnRead = ("/comments?", () => Task.FromResult(Wire.Answered(500)));
-        var first = TapAsync(phone, Bare, ReactionKind.Heart);
+        var pull = phone.App.Session!.PullRequest(4821);
+        await pull.OpenAsync();
+        var thread = pull.Threads.First(t => t.Comments.Any(c => c.Id == 2));
+        var reaction = TapAsync(phone, Bare, ReactionKind.Heart);
         await wire.Arrived;
-        var second = TapAsync(phone, Liked, ReactionKind.Hooray);
-        await TapAsync(phone, Liked, ReactionKind.Hooray);
+        wire.Until = second.Task;
+        var like = phone.App.Session!.Likes.TapAsync(pull, thread.Id, 2);
+        await TapAsync(phone, Bare, ReactionKind.Heart);
         await Assert.That(wire.Written).HasSingleItem();
-        await Assert.That(second.IsCompleted).IsFalse();
-        await Assert.That(phone.App.Session!.OnItsWay?.Now).IsEqualTo("Your Heart on work item 4101 is being sent.");
-        await Assert.That(Shown(phone, Bare)).IsEmpty();
+        await Assert.That(like.IsCompleted).IsFalse();
+        await Assert.That(phone.App.Session!.OnItsWay?.Now).IsEqualTo("Your heart on work item 4101 is being sent.");
 
-        answer.SetResult();
+        // The first went through: what is named is the one on its way now.
+        first.SetResult();
+        await reaction;
+        await Assert.That(phone.App.Session!.OnItsWay?.Now).IsEqualTo("Your like on !4821 is being sent.");
+        second.SetResult();
+        await like;
+        await Assert.That(wire.Written.Count).IsEqualTo(2);
+        await Assert.That(phone.App.Session!.OnItsWay).IsNull();
+    }
+
+    [Test]
+    public async Task Two_that_are_refused_are_said_once()
+    {
+        var until = new TaskCompletionSource();
+        var wire = new Wire { Until = until.Task, Answer = _ => Wire.Answered(403) };
+        using var phone = await OpenAsync(wire);
+        var first = TapAsync(phone, Bare, ReactionKind.Heart);
+        var second = TapAsync(phone, Bare, ReactionKind.Hooray);
+        until.SetResult();
         await first;
         await second;
         await Assert.That(wire.Written.Count).IsEqualTo(2);
-        await Assert.That(Shown(phone, Bare)).IsEquivalentTo(["Heart 1 mine"]);
-        await Assert.That(phone.App.Session!.OnItsWay).IsNull();
+        await Assert.That(phone.App.Navigation.Stack.Count(s => s is WriteRefusedSheet)).IsEqualTo(1);
+        await Assert.That(phone.App.TakeWords()).IsNull();
+    }
+
+    [Test]
+    [Arguments(404)]
+    [Arguments(500)]
+    public async Task Away_from_the_item_it_is_said_which_reaction_on_what(int status)
+    {
+        var until = new TaskCompletionSource();
+        var wire = new Wire { Until = until.Task, Answer = _ => Wire.Answered(status) };
+        using var phone = await OpenAsync(wire);
+        var tap = TapAsync(phone, Bare, ReactionKind.Heart);
+        await wire.Arrived;
+        phone.App.Navigation.Back();
+        until.SetResult();
+        await tap;
+        await Assert.That(phone.App.TakeWords()).StartsWith("Your heart on work item 4101: ");
     }
 
     [Test]

@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Storage;
@@ -69,6 +70,40 @@ public sealed class WriteSwitchTests
             await Assert.That(both.Session.PullRequestWrites.All(w => w.OnItsWay is null && w.TakeUnsaid() is null)).IsTrue();
             await Assert.That((both.Session.States.TakeUnsaid(), both.Session.Answers.TakeUnsaid(), both.Session.OnItsWay)).IsEqualTo((null, null, null));
         }
+    }
+
+    /// <summary>A tap that waits for its turn behind one that is let go is not sent, and takes nothing of what is told of that one.</summary>
+    [Test]
+    public async Task A_tap_that_waits_its_turn_is_not_sent_from_the_project_left()
+    {
+        var until = new TaskCompletionSource();
+        var wire = new Wire { Until = until.Task };
+        var time = Clock();
+        using var both = await TwoProjects.OpenAsync(wire, time);
+        both.App.Navigation.Push(new WorkItemScreen(Item) { Tab = WorkItemTab.Discussion });
+        var page = both.Session.WorkItem(Item);
+        await page.OpenAsync();
+        var reactions = both.Session.Reactions;
+        var first = reactions.TapAsync(page, 201, ReactionKind.Heart);
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        var queued = reactions.TapAsync(page, 201, ReactionKind.Hooray);
+        await Assert.That(await both.App.Projects.SwitchAsync(TwoProjects.Twin)).IsFalse();
+        time.Advance(TimeSpan.FromSeconds(90));
+        await both.ToAsync(TwoProjects.Twin);
+        await first;
+        await queued;
+        await Assert.That(wire.Written).HasSingleItem();
+        var said = new List<string>();
+        while (both.App.TakeWords() is { } words)
+        {
+            said.Add(words);
+        }
+
+        await Assert.That(said).IsEquivalentTo(
+        [
+            "Sample Project: It is not known whether your heart on work item 4101 was sent.",
+            "Sample Project: Your party was not sent on work item 4101. It was not sent: the app has gone on to another project or token.",
+        ]);
     }
 
     /// <summary>Also when the person goes to a project that they add.</summary>

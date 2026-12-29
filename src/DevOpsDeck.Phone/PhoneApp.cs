@@ -880,7 +880,7 @@ public sealed partial class PhoneApp : IDisposable
     // Nothing is said of one that went through: the thumb says it. A refusal over the pull request has the sheet a comment has.
     private void Ended(PhoneSession session, LikeEnd about, SendResult result)
     {
-        var isOnTop = Navigation.Top switch
+        var isOnTop = UnderRefusal switch
         {
             PullRequestScreen screen => screen.Id == about.PullRequest,
             FileScreen screen => screen.PullRequestId == about.PullRequest,
@@ -892,11 +892,14 @@ public sealed partial class PhoneApp : IDisposable
 
     private void Ended(PhoneSession session, ReactionEnd about, SendResult result)
     {
-        var isOnTop = Navigation.Top is WorkItemScreen screen && screen.Id == about.WorkItem;
-        var name = CommentReactions.Name(about.Kind);
+        var isOnTop = UnderRefusal is WorkItemScreen screen && screen.Id == about.WorkItem;
+        var name = ReactionTaps.Said(about.Kind);
         TapEnded(session, result, isOnTop, $"your {name}{(about.Removes ? " removal" : string.Empty)}", $"work item {about.WorkItem}",
             about.Removes ? $"Your {name} is not removed" : $"Your {name} was not sent", "react");
     }
+
+    // The screen that a tap was made on: a refusal of the tap before it can lie over it already.
+    private Screen UnderRefusal => Navigation.Top == new WriteRefusedSheet() ? Navigation.Stack[^2] : Navigation.Top;
 
     private void TapEnded(PhoneSession session, SendResult result, bool isOnItsScreen, string what, string on, string notSent, string permission)
     {
@@ -904,14 +907,26 @@ public sealed partial class PhoneApp : IDisposable
         var words = result.Outcome switch
         {
             SendOutcome.Sent => null,
-            SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile => result.Text is { Length: > 0 } text ? text : $"It is not known whether {what} on {on} was sent.",
+            // Azure DevOps' own words name neither the item nor what was tapped: away from its screen they have to be said.
+            SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile => result.Text is not { Length: > 0 } text ? $"It is not known whether {what} on {on} was sent."
+                : isOnTop || text.Contains(on, StringComparison.Ordinal) ? text
+                : $"{char.ToUpperInvariant(what[0])}{what[1..]} on {on}: {text}",
             SendOutcome.Refused when isOnTop => null,
             SendOutcome.Refused => $"Azure DevOps refused {what} on {on}: the token may only read, or you may not {permission} there.",
             SendOutcome.NotSent or SendOutcome.Rejected or SendOutcome.TokenRefused => $"{notSent} on {on}. {result.Text}",
         };
         if (Session != session)
         {
-            Projects.Heard(session, result.Outcome, words ?? string.Empty);
+            // One that waited its turn was never on its way: what was noted when the project was left is of another, and stays.
+            if (result == SendStep.GoneOn)
+            {
+                Projects.Unsent(session, words ?? string.Empty);
+            }
+            else
+            {
+                Projects.Heard(session, result.Outcome, words ?? string.Empty);
+            }
+
             return;
         }
 

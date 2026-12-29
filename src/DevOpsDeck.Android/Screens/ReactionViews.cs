@@ -73,14 +73,18 @@ internal sealed class ReactionSlot : Decorator
     private readonly PhoneSession _session;
     private readonly WorkItemPage _page;
     private readonly WorkItemCommentSnapshot _comment;
-    private readonly Dictionary<ReactionKind, Button> _buttons = [];
-    private ShownReactions? _shown;
+    private readonly WrapPanel _row = new() { ItemSpacing = Sizes.Gap, LineSpacing = Sizes.IconGap };
+
+    // What stands for each kind, and what it says: a chip stays for as long as there is one, so a screen reader stays on it.
+    private readonly Dictionary<ReactionKind, (Control Part, CommentReaction Says)> _parts = [];
+    private bool _canTap;
 
     internal ReactionSlot(PhoneSession session, WorkItemPage page, WorkItemCommentSnapshot comment)
     {
         _session = session;
         _page = page;
         _comment = comment;
+        Child = _row;
         Draw();
     }
 
@@ -104,41 +108,55 @@ internal sealed class ReactionSlot : Decorator
         // The card was drawn from the comment as it was then: the reactions are of now.
         var comment = _page.Discussion.Value?.Comments.FirstOrDefault(c => c.Id == _comment.Id) ?? _comment;
         var shown = _session.Reactions.Of(_page, comment);
-        if (_shown is { } last && last.CanTap == shown.CanTap && last.Reactions.SequenceEqual(shown.Reactions))
+        if (_canTap != shown.CanTap)
         {
-            return;
+            _canTap = shown.CanTap;
+            _parts.Clear();
         }
 
-        _shown = shown;
-        IsVisible = shown.Reactions.Count > 0;
-        var row = new WrapPanel { ItemSpacing = Sizes.Gap, LineSpacing = Sizes.IconGap };
-        (Child as Panel)?.Children.Clear();
-        foreach (var reaction in shown.Reactions)
+        var wanted = shown.Reactions.Select(Part).ToList();
+        for (var i = _row.Children.Count - 1; i >= 0; i--)
         {
-            var chip = ReactionParts.Chip(reaction.Kind, reaction.Count, reaction.IsMine);
-            var spoken = CommentReactions.Spoken(reaction);
-            if (!shown.CanTap)
+            if (!wanted.Contains(_row.Children[i]))
             {
-                row.Children.Add(chip.Named(spoken));
-                continue;
+                _row.Children.RemoveAt(i);
             }
-
-            // The same button for as long as there is one: a screen reader stays on it.
-            if (_buttons.TryGetValue(reaction.Kind, out var button))
-            {
-                button.Content = chip;
-                button.Named(spoken);
-            }
-            else
-            {
-                var kind = reaction.Kind;
-                _buttons[kind] = button = ReactionParts.Tappable(chip, () => _ = _session.Reactions.TapAsync(_page, _comment.Id, kind), spoken);
-            }
-
-            row.Children.Add(button);
         }
 
-        Child = row;
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            if (i >= _row.Children.Count || !ReferenceEquals(_row.Children[i], wanted[i]))
+            {
+                _row.Children.Insert(i, wanted[i]);
+            }
+        }
+
+        IsVisible = wanted.Count > 0;
+    }
+
+    private Control Part(CommentReaction reaction)
+    {
+        var (kind, spoken) = (reaction.Kind, CommentReactions.Spoken(reaction));
+        var had = _parts.TryGetValue(kind, out var part);
+        if (had && part.Says == reaction)
+        {
+            return part.Part;
+        }
+
+        var chip = ReactionParts.Chip(kind, reaction.Count, reaction.IsMine);
+        Control now;
+        if (had && part.Part is Button button)
+        {
+            button.Content = chip;
+            now = button.Named(spoken);
+        }
+        else
+        {
+            now = _canTap ? ReactionParts.Tappable(chip, () => _ = _session.Reactions.TapAsync(_page, _comment.Id, kind), spoken) : chip.Named(spoken);
+        }
+
+        _parts[kind] = (now, reaction);
+        return now;
     }
 }
 
@@ -148,11 +166,16 @@ internal sealed class ReactionSheetView : SheetView
     private readonly PhoneSession _session;
     private readonly WorkItemPage _page;
     private readonly int _comment;
+    private readonly WrapPanel _row = new() { ItemSpacing = 0, LineSpacing = Sizes.Gap, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Dictionary<ReactionKind, (Button Button, bool IsMine)> _buttons = [];
+    private readonly Control _six;
+    private Control? _gone;
 
     internal ReactionSheetView(Shell shell, PhoneSession session, ReactionSheet sheet)
         : base(shell, Title(session.WorkItem(sheet.Id), sheet.Comment))
     {
         (_session, _page, _comment) = (session, session.WorkItem(sheet.Id), sheet.Comment);
+        _six = Ui.Padded(_row, Sizes.Gap);
         _page.Changed += Draw;
         _session.Reactions.Changed += Draw;
         Draw();
@@ -169,32 +192,48 @@ internal sealed class ReactionSheetView : SheetView
     private static string Title(WorkItemPage page, int comment) =>
         page.Discussion.Value?.Comments.FirstOrDefault(c => c.Id == comment) is { } said ? $"React to {said.Author.Name}'s comment" : "React";
 
+    // The buttons stay, so that one under a finger or a screen reader does not go: only what one shows is drawn again.
     private void Draw()
     {
         if (_page.Discussion.Value?.Comments.FirstOrDefault(c => c.Id == _comment) is not { } comment
             || _session.Reactions.Of(_page, comment) is not { CanTap: true, Reactions: var reactions })
         {
-            Fill(Rows, [Line("The comment is not here any more.")]);
+            Fill(Rows, [_gone ??= Line("The comment is not here any more.")]);
             return;
         }
 
-        var row = new WrapPanel { ItemSpacing = 0, LineSpacing = Sizes.Gap, HorizontalAlignment = HorizontalAlignment.Center };
         foreach (var kind in CommentReactions.Kinds)
         {
             var isMine = CommentReactions.IsMine(reactions, kind);
-            var button = Ui.Flat(
-                ReactionParts.Chip(kind, 0, isMine, isLarge: true),
-                () =>
-                {
-                    Close();
-                    _ = _session.Reactions.TapAsync(_page, _comment, kind);
-                },
-                isMine ? $"{CommentReactions.Name(kind)}, one is yours" : CommentReactions.Name(kind));
-            // The circle is smaller than what a finger hits, so that the six do not touch.
-            button.Padding = default;
-            row.Children.Add(button);
+            var had = _buttons.TryGetValue(kind, out var six);
+            if (had && six.IsMine == isMine)
+            {
+                continue;
+            }
+
+            var button = had ? six.Button : Add(kind);
+            button.Content = ReactionParts.Chip(kind, 0, isMine, isLarge: true);
+            button.Named(isMine ? $"{CommentReactions.Name(kind)}, one is yours" : CommentReactions.Name(kind));
+            _buttons[kind] = (button, isMine);
         }
 
-        Fill(Rows, Ui.Padded(row, Sizes.Gap));
+        Fill(Rows, [_six]);
+    }
+
+    private Button Add(ReactionKind kind)
+    {
+        var button = Ui.Flat(
+            new Panel(),
+            () =>
+            {
+                Close();
+                _ = _session.Reactions.TapAsync(_page, _comment, kind);
+            },
+            CommentReactions.Name(kind));
+
+        // The circle is smaller than what a finger hits, so that the six do not touch.
+        button.Padding = default;
+        _row.Children.Add(button);
+        return button;
     }
 }
