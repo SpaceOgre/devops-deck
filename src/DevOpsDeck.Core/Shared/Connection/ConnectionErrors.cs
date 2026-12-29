@@ -1,4 +1,5 @@
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Auth;
 
 namespace DevOpsDeck.App.Shared.Connection;
 
@@ -8,6 +9,12 @@ public static class ConnectionErrors
     public static string Describe(AdoApiException exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
+        if (exception.SignIn == AdoSignIn.AzureCli && exception.Kind is AdoErrorKind.SignInRequired or AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden)
+        {
+            // It says what is wrong with the sign-in and how to repair it; there is no token to replace or give a scope.
+            return exception.Message;
+        }
+
         return exception.Kind switch
         {
             AdoErrorKind.SignInRequired or AdoErrorKind.Unauthorized =>

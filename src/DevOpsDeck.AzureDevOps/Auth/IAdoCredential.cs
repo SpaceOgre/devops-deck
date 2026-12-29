@@ -6,12 +6,25 @@ namespace DevOpsDeck.AzureDevOps.Auth;
 /// <summary>
 /// Supplies the <c>Authorization</c> header for one request. <see cref="AdoHttp"/> asks for it on every
 /// request (never storing it on a shared <see cref="HttpClient"/>), so a credential whose token expires
-/// (Entra sign-in later) can hand out a fresh one each time.
+/// (an Azure CLI sign-in) can hand out a fresh one each time.
 /// </summary>
 public interface IAdoCredential
 {
-    /// <summary>Returns the header value to send with the next request.</summary>
+    /// <summary>How the person signed in, for what a failure says to do.</summary>
+    AdoSignIn SignIn => AdoSignIn.AccessToken;
+
+    /// <summary>
+    /// Returns the header value to send with the next request. It may wait for a new token, so the request it is for has not
+    /// been sent yet. Throws <see cref="AdoSignInException"/> when there is none to be had.
+    /// </summary>
     ValueTask<AuthenticationHeaderValue> GetAuthorizationAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Told that the organisation itself did not accept <paramref name="sent"/>. True when a request sent again would go with
+    /// something that was looked at since, so a read is worth sending once more; false for a credential that never changes.
+    /// It does not wait.
+    /// </summary>
+    bool Refused(AuthenticationHeaderValue sent) => false;
 
     /// <summary>
     /// Replaces every occurrence of the secret (in any form it is sent in) in <paramref name="text"/>, so

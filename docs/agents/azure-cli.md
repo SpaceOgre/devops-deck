@@ -1,0 +1,101 @@
+# Signing in with the Azure CLI
+
+A connection can sign in with the Azure CLI (`az`) of the same computer in place of an access token. The access token stays
+the first choice. Everything is in `Shared/AzureCli/`; the transport's part is in `AdoHttp`. The Connect page and
+Settings do not offer it yet: a connection gets it only through `ConnectionService.SaveAsync`'s `azureCli`.
+
+## Rules
+
+- **The token is in memory only**: never in the settings, the secret store, the snapshots, a log, an exception, a dialog, the
+  clipboard, or an argument or the environment of another process. What `az` writes, its errors too, is read for the
+  outcomes below and thrown away; `AzureCliReply` is the only code that sees it.
+- **It goes where an access token may go and nowhere else**: `AdoOrganization.Owns` and
+  [the three exceptions](platform.md#azure-devops-client), each through its own check.
+- **The app runs one command**: `az account get-access-token`. It never signs in, installs, or changes the CLI's
+  files or settings: what the person has to run is shown for them to copy (`AzureCliProblem.Command`), and never a command
+  that prints a token.
+- **Its arguments are constants**, and a tenant id written from a `Guid` the app parsed. No name, address or text of a server gets
+  into them: on Windows `az` is a script, so `cmd.exe` reads the line.
+- **Never before the first frame, never on the UI thread, never in fixture mode** (which has `NoAzureCli`, as the tests).
+- **Tests use an invented `az`** in a folder of their own (`InstalledAzureCliTests`), or `FakeAzureCli`. Never run the real one,
+  not even for its version: the person at the computer is signed in there.
+
+## Running it
+
+- `AzureCliFinder` looks in the folders the installers use, then in those of `PATH`, before every run. Only whole local
+  paths count: never the working folder, a relative one or a share. On Windows a folder whose name holds what `cmd.exe`
+  gives a meaning even in quotes (`%`, `^`, `!`) is left out.
+- `InstalledAzureCli` runs `az.cmd` through the system's own `cmd.exe /d /s /c`, `az.exe` and the script of other systems
+  directly. No window, the input closed, the system folder as working folder, 64 KB read of each stream, 30 s. When the time is up or the
+  connection ends, its whole process tree is ended.
+- `App.axaml.cs` calls `Allow` once the first frame is drawn (`FirstFrame`), or 5 s after the window opened when it
+  draws none. Who asks before that waits.
+
+## The token's life
+
+`AzureCliCredential` belongs to one connection, and all its projects share it.
+
+- **One question at a time**: everybody who needs a token waits for the same one. One who stops waiting does not end it;
+  `Dispose` (disconnected, another way or organisation, the app's exit) does.
+- **Each new token is shown to the organisation first** (`connectionData`): one request per token, about one an hour. Only one
+  it accepts, of the person the connection is for, is handed out. Someone who signs in to the CLI as somebody else would otherwise write
+  in that name, over the first one's lists.
+- **Its end is `expires_on`**, a number. `expiresOn` is a local time without its offset and is not read; without the number the
+  answer is not understood.
+- **Renewed 4 minutes before its end**, while the old one is still used: until 5 minutes before, the CLI gives its kept token
+  again. A renewal that fails is told only once the old token has ended.
+- **A 401 (or the sign-in page)** makes the transport ask `IAdoCredential.Refused`. Azure DevOps also answers 401 for one address
+  it does not allow, so the token is first shown to `connectionData` again. Accepted: it is kept, and not looked at again for a
+  while. Not accepted: the CLI is asked once; the same token again, or none, ends as "expired".
+- **A read goes again once** with the new token, **a write never**: it waits for a good token before it is sent, and one that
+  was refused is told as refused. Without a token nothing is sent (`AdoApiException.NothingWasSent`). What the three off-host
+  addresses refuse never counts against the sign-in.
+- **What fails is not asked again** for 30 s, then 1, 2, 5 and 10 minutes; requests in between fail at once with the same
+  reason. `TryAgainAsync` is the person's own press and asks at once.
+
+Where the token is in memory: `AzureCliCredential` (the one in use and the one before it, for `Redact`), the header of a
+request on its way, and the buffer its answer was read into, which is cleared. Strings stay until the garbage collector
+takes them.
+
+## Outcomes
+
+`AzureCliProblem` has every one, with its words. `Text` is one line for an error line; `Message`, `Advice` and `Command` are its parts.
+
+| Outcome | When |
+|---|---|
+| `NotInstalled` | No `az` in those folders |
+| `NotSignedIn` | It says to run `az login`, or gives another Microsoft Entra error (`AADSTS…`), such as one that asks for a second factor |
+| `OtherCompany` | `AADSTS` 50020, 50034, 90002, 90072, or a token of another tenant than asked |
+| `NotLetIn` | `AADSTS` 50057, 50105, 53000 to 53004 and 530031 to 530033 (policies), or the organisation refuses a first token |
+| `Expired` | `NotSignedIn`, or a refused token, where it worked before |
+| `AnotherPerson` | The token is of another person than the connection |
+| `NoTenant` | The organisation belongs to no tenant |
+| `TookTooLong` | No answer in 30 s |
+| `NotAsked` | No network, or Azure DevOps has a problem: nothing is said against the sign-in |
+| `NotUnderstood` | Anything else |
+
+A new outcome also goes into `AzureCliProblem.IsIn`, so that a page over several projects says it once
+(`AzureCliReplyTests` fails until it does).
+
+## The connection
+
+- **Trying it** (`AzureCliSignIn.TryAsync`): the tenant, the CLI, `connectionData`. The tenant is asked of the organisation's own address by a
+  HEAD without a credential that follows no redirect (`OrganizationTenant`); only a GUID that parses is taken.
+- **Saved** as `SavedConnection.SignIn` (`signIn` in `settings.json`: the kind and the tenant, no secret); absent with an access
+  token, so those files are as before. A version from before it finds no token and asks to connect again; it leaves the property out when it
+  writes. A kind this version does not know does the same (`SavedSignInConverter`), and costs nothing else of the file.
+- **Changing the way** (`SaveAsync`): to the CLI removes the stored access token and what was seen of it, once the new
+  connection is in place; to a typed token ends the CLI's. Saving without either (another project, team or profile) keeps
+  the way there is.
+- **No scopes**: nothing is checked or kept in `TokenAccess`, and no error text speaks of a token or a scope
+  (`AdoApiException.SignIn`).
+
+## What is known of Microsoft's side
+
+- Documented on Microsoft Learn: the command and Azure DevOps's resource id; `expires_on` since CLI 2.54; that a token is valid
+  for 5 to 60 minutes; `--tenant`.
+- From Microsoft's open source, not documented: the tenant in the answer's `X-VSS-ResourceTenant` (all zeros: personal
+  accounts) or `WWW-Authenticate` (Git Credential Manager); running `az` through `cmd.exe`, and that its errors carry `AADSTS`
+  numbers and `az login` (the Azure SDK).
+- Assumed, never tried against Azure DevOps: that a HEAD carries those headers; the meaning of each `AADSTS` number here; that
+  pictures, identities and search take such a token. Where they do not, they fail as for an access token without the scope.

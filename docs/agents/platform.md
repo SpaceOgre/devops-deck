@@ -103,7 +103,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 - `ISecretStore` (`Shared/Secrets/`, in [Core](core.md); the two OS stores are in the app): `WindowsCredentialStore` (advapi32 `Cred*W`, target `DevOpsDeck:{key}`),
   `MacKeychainStore` (Security.framework generic passwords, service `DevOpsDeck`), both through
   `[LibraryImport]`, and `InMemorySecretStore`. The PAT lives only there, under `pat/{organisation}`: never in
-  settings, a profile, a log or an exception message.
+  settings, a profile, a log or an exception message. A connection signed in [with the Azure CLI](azure-cli.md) has none there.
 - `ConnectionService` (`Shared/Connection/`) loads the saved connection on start, verifies it in the background
   (`connectionData`), exposes `Primary` (an `ActiveConnection`: [projects](projects.md)) and its state, and
   saves or disconnects. `DisconnectAsync` deletes the PAT from the secret store first, then stops the
@@ -125,10 +125,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
   from the sections with `ProfileDocument.FromConnection`). In `settings.json` they stay flat properties of the saved connection
   (`mergeQueue`, `pullRequests`, `release`, `environments`, `deployments`, `versioning`; the last three absent in older
   files, which read with none); `SavedConnection.Profile` and `SavedConnection.Create` map them. `ConnectionProfileText`
-  (in `Shared/Profiles/`) puts them in words for Settings and for the notice after an import: the merge queue's status
-  context or "none", the default merge strategy or "not set", the releasing days, "not set (3 days)"
-  (`ConnectionProfile.DefaultReleasingDays`) or "not set", the deployments ("7 targets on 3 environments": distinct environments of
-  the targets) or "not set", the versioning ("v{major}.{minor}.{patch} on orders-api") or "not set". Its accessors only
+  (in `Shared/Profiles/`) puts them in words for Settings and for the notice after an import, "none" or "not set" where there is nothing. Its accessors only
   look up, with no rules: `HasDeployments` (at least one target: the Deployments page), `HasVersioning` (the Releases
   page), `Targets`, `Target(key)` (`DeployTarget.Key`, `{app}/{environment}`, ignoring case), `EnvironmentList`,
   `Environment(name)` and `IsProduction(name)`.
@@ -331,7 +328,8 @@ generation), not `Microsoft.TeamFoundationServer.Client`.
 
 ```
 AdoOrganization.cs      parses https://dev.azure.com/{org} and https://{org}.visualstudio.com (project segment dropped)
-Auth/IAdoCredential.cs  PatCredential (Basic, empty user name), BearerCredential (Entra later)
+Auth/IAdoCredential.cs  PatCredential (Basic, empty user name), BearerCredential; the Azure CLI's is the app's own (azure-cli.md)
+OrganizationTenant.cs   the organisation's tenant, asked of its own address without a credential
 AdoHttp.cs              the transport: verbs, api-version, JSON Patch, paging, rate limits, errors, organisation files,
                         a bounded text read (GetTextTailAsync: job logs)
 TextTail.cs             TextTailLimits, TextTail and TextTailReader: a text answer read line by line, keeping its tail

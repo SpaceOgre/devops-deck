@@ -13,6 +13,7 @@ change (two: both).
 | [shell-and-panes.md](docs/agents/shell-and-panes.md) | The window: rail, page registration (`ShellBuilder`), palette, `FeatureContext`, pane focus and keys, the side pane and its layout, the footer, Copy, the settings file | `src/DevOpsDeck.App/Shell/`, `Shared/Panes/`, `Shared/Items/`, `Shared/Settings/`; a new page, palette command or key; anything opened beside; a pane page's layout or footer; `tests/…/Shell/`, `PaneKeysTests`, `NarrowLayoutTests` |
 | [main-area.md](docs/agents/main-area.md) | A side tab's item in the main area and back: the ways in, the steps back, the selection's tab, its keys, "Show in …", the layout | `Shared/Items/MainItemViewModel`, `Shell/SidePane/MainItemView`, `PaneLayout.Place`, `IItemListPage`; the side pane's tabs or the window's layout |
 | [platform.md](docs/agents/platform.md) | Sync, secrets, the connection and profiles, logging, the start-up path and its budget, the Azure DevOps client (adding an endpoint, errors, the token rule and its exceptions) | `Shared/Sync/`, `Shared/Secrets/`, `Shared/Connection/`, `Shared/Profiles/` (and how one edited in Settings is applied and exported), `Shared/Logging/`, `src/DevOpsDeck.AzureDevOps/`; a new endpoint or DTO; a new list or `SyncSource`; what a cached value holds; a profile field; a new log line; `Program.cs`, `App.axaml.cs` or anything that runs before the first frame; `tools/startup/` |
+| [azure-cli.md](docs/agents/azure-cli.md) | Azure CLI sign-in | `AzureCli*`; **starting `az`** |
 | [rate-limits.md](docs/agents/rate-limits.md) | Being slowed down | `Slowdown` |
 | [projects.md](docs/agents/projects.md) | A session, its projects, their items, writes, load, stored keys | `Shared/Connection/`; `ProjectPace`; **anything stored under a key**; **an `ItemRef`** |
 | [core.md](docs/agents/core.md) | Core, the code shared with the phone app: what belongs in it, moving files | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
@@ -60,8 +61,8 @@ change (two: both).
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the prompt texts, the links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
 | [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its commands | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
 | [updates.md](docs/agents/updates.md) | In-app updates: the signed file, installing, putting back, the key | `Shared/Updates/`, `UpdateInstaller`, `UpdateStart`, `tools/release/`, `release.yml` |
-| [code-health.md](docs/agents/code-health.md) | Eleven rules against growing the same thing twice, each with its check | **every change to code or to a guide** |
-| [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the pull request rows section, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
+| [code-health.md](docs/agents/code-health.md) | Eleven rules, each with its check | **every change to code or to a guide** |
+| [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
 
 The rules of this file apply to every guide; nothing in a guide relaxes them.
 
@@ -111,6 +112,7 @@ src/
                                 Shell/NotificationService)
       Connection/               the active Azure DevOps connection (ConnectionService, ActiveConnection), DescriptionImages
                                 (images in Markdown)
+      AzureCli/                 signing in with the Azure CLI in place of a token: finding and running it, its token in memory (see azure-cli.md)
       Claude/                   "Send to Claude": the prompt builder, the three links, the dialog, the handoff files
                                 (see "Send to Claude")
       Drafts/                   comments written and not published: one file per organisation (see "Draft comments guide")
@@ -453,7 +455,8 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   `IsIdentitiesRead` or `IsSearch` in passing; a further exception needs a decision in review. See [Azure DevOps client](docs/agents/platform.md#azure-devops-client) and
   [Avatars](docs/agents/people-notifications.md#avatars).
 - **The PAT** lives only in the secret store: never in settings, a profile, a log or an exception message
-  ([Secrets, connection and profiles](docs/agents/platform.md#secrets-connection-and-profiles)).
+  ([Secrets, connection and profiles](docs/agents/platform.md#secrets-connection-and-profiles)). The Azure CLI's token
+  is only ever in memory ([its rules](docs/agents/azure-cli.md#rules)).
 - **Never in the log**: the token, an `Authorization` header or its value, a request or response body, a server's error
   message, a query string, comment or message text, an action's details ([Logging](docs/agents/platform.md#logging);
   `LogSafetyTests` checks it).

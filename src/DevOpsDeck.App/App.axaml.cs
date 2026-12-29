@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.AzureCli;
 using DevOpsDeck.App.Shared.Checkouts;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
@@ -128,13 +129,16 @@ public partial class App : Application
         var time = fixtures?.Time ?? TimeProvider.System;
         var sync = new SyncEngine(snapshots, time, visibility) { Log = log };
         var slowdown = new Slowdown(time, log, action => Dispatcher.UIThread.Post(action));
+        // Fixture mode has none, so it starts no process.
+        var cli = fixtures is null ? new InstalledAzureCli(() => AzureCliFinder.ForThisComputer().Find(), InstalledAzureCli.Limit) : null;
         var connection = new ConnectionService(
             settings,
             secrets,
             sync,
             httpClient,
             new AdoHttpOptions { OnFailure = ex => log.Warning("ado", LogText.Failure(ex)), OnRateLimit = slowdown.Record, Sent = slowdown.Sent },
-            log);
+            log,
+            cli);
         // Toasts and their registration on Windows (not in fixture mode); a click arrives on a COM thread and is handed to
         // the UI thread, which brings the window forward and opens the item.
         NotificationPlatform.SetProcessIdentity(fixtures is not null, log);
@@ -197,6 +201,7 @@ public partial class App : Application
             tray?.Dispose();
             services.Updates.Dispose();
             slowdown.Dispose();
+            connection.CliSignIn?.Dispose();
             snapshots.Dispose();
             avatars.Dispose();
             httpClient.Dispose();
@@ -242,6 +247,16 @@ public partial class App : Application
         window.Activated += (_, _) => services.Checkouts.Refocus();
         // "Send to Claude" files older than a day go, off the UI thread and after the window is up.
         window.Opened += (_, _) => Dispatcher.UIThread.Post(() => _ = Task.Run(services.Claude.Files.DeleteOld), DispatcherPriority.Background);
+        if (cli is not null)
+        {
+            // Only once the first frame is drawn; a window that draws none (minimised) lets it start a little later.
+            window.Opened += (_, _) =>
+            {
+                FirstFrame.WhenDrawn(window, cli.Allow);
+                DispatcherTimer.RunOnce(cli.Allow, TimeSpan.FromSeconds(5));
+            };
+        }
+
         // What Azure DevOps refused is asked for once more, so access that came back shows; nothing refused: no request.
         window.Opened += (_, _) => Dispatcher.UIThread.Post(() => _ = services.Access.CheckAsync(), DispatcherPriority.Background);
         if (fixtures is null && runsInBackground)

@@ -34,12 +34,12 @@ public sealed class AdoHttp
     public const string BytesMediaType = "application/octet-stream";
     private const long MaxErrorBodyBytes = 64 * 1024;
 
-    private static readonly ProductInfoHeaderValue _userAgent = new(
+    internal static readonly ProductInfoHeaderValue UserAgent = new(
         "DevOpsDeck",
         typeof(AdoHttp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0");
 
     // Set on a request whose redirect is not to be followed (RedirectChoiceHandler).
-    private static readonly HttpRequestOptionsKey<bool> _noRedirects = new("DevOpsDeck.NoRedirects");
+    internal static readonly HttpRequestOptionsKey<bool> NoRedirects = new("DevOpsDeck.NoRedirects");
 
     private readonly HttpClient _http;
     private readonly IAdoCredential _credential;
@@ -73,6 +73,9 @@ public sealed class AdoHttp
     /// request again: for a caller that stops at the first one.
     /// </summary>
     public AdoHttp WithoutRetries() => new(_http, Organization, _credential, _options.WithoutRetries());
+
+    /// <summary>How its requests are signed in.</summary>
+    public AdoSignIn SignIn => _credential.SignIn;
 
     /// <summary>The clock its waits go by.</summary>
     public TimeProvider Time => _options.TimeProvider;
@@ -712,6 +715,12 @@ public sealed class AdoHttp
     /// </summary>
     public async Task<byte[]> GetFileAsync(Uri uri, long maxBytes, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(uri);
+        if (!Organization.Owns(uri))
+        {
+            throw new ArgumentException("Only files of the connected organisation are read with its credential.", nameof(uri));
+        }
+
         try
         {
             return await GetFileCoreAsync(uri, maxBytes, cancellationToken).ConfigureAwait(false)
@@ -760,22 +769,42 @@ public sealed class AdoHttp
     // Null when the body is larger than maxBytes.
     private async Task<byte[]?> GetFileCoreAsync(Uri uri, long maxBytes, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(uri);
+        var requestPath = $"GET {uri.AbsolutePath.TrimStart('/')}";
+        var authorization = await AuthorizeAsync(requestPath, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await GetFileOnceAsync(uri, maxBytes, requestPath, authorization, cancellationToken).ConfigureAwait(false);
+        }
+        catch (AdoApiException ex) when (IsNotSignedIn(ex))
+        {
+            if (!_credential.Refused(authorization))
+            {
+                throw;
+            }
+        }
+
+        authorization = await AuthorizeAsync(requestPath, cancellationToken).ConfigureAwait(false);
+        return await GetFileOnceAsync(uri, maxBytes, requestPath, authorization, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<byte[]?> GetFileOnceAsync(
+        Uri uri, long maxBytes, string requestPath, AuthenticationHeaderValue authorization, CancellationToken cancellationToken)
+    {
+        // Checked again right before the credential goes on it.
         if (!Organization.Owns(uri))
         {
             throw new ArgumentException("Only files of the connected organisation are read with its credential.", nameof(uri));
         }
 
-        var requestPath = $"GET {uri.AbsolutePath.TrimStart('/')}";
         using var request = new HttpRequestMessage(HttpMethod.Get, uri)
         {
             Version = _http.DefaultRequestVersion,
             VersionPolicy = _http.DefaultVersionPolicy,
         };
-        request.Headers.Authorization = await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
+        request.Headers.Authorization = authorization;
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("image/*"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*", 0.1));
-        request.Headers.UserAgent.Add(_userAgent);
+        request.Headers.UserAgent.Add(UserAgent);
 
         HttpResponseMessage response;
         try
@@ -908,7 +937,7 @@ public sealed class AdoHttp
         private readonly HttpMessageInvoker _direct = Invoker(followRedirects: false);
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            (request.Options.TryGetValue(_noRedirects, out var none) && none ? _direct : _following).SendAsync(request, cancellationToken);
+            (request.Options.TryGetValue(NoRedirects, out var none) && none ? _direct : _following).SendAsync(request, cancellationToken);
 
         protected override void Dispose(bool disposing)
         {
@@ -991,7 +1020,7 @@ public sealed class AdoHttp
             Content = search is null ? null : JsonBody(search, AdoJsonContext.Default.SearchRequest, JsonMediaType)(),
         };
         // Not followed: a 307 or 308 would send a search's body again to wherever it names.
-        request.Options.Set(_noRedirects, true);
+        request.Options.Set(NoRedirects, true);
 
         // Checked again on the request itself, right before the credential goes on it.
         if (request.Method != method || request.RequestUri is not { } target || !IsAllowed(read, target, project))
@@ -999,9 +1028,10 @@ public sealed class AdoHttp
             throw new ArgumentException(refusal, nameof(uri));
         }
 
-        request.Headers.Authorization = await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
+        // What these hosts refuse says nothing about the sign-in: whether they take each kind is not known.
+        request.Headers.Authorization = await AuthorizeAsync(requestPath, cancellationToken).ConfigureAwait(false);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonMediaType));
-        request.Headers.UserAgent.Add(_userAgent);
+        request.Headers.UserAgent.Add(UserAgent);
 
         HttpResponseMessage response;
         try
@@ -1222,18 +1252,22 @@ public sealed class AdoHttp
         var uri = BuildUri(path, query, apiVersion);
         var requestPath = shownRequest ?? $"{method.Method} {path.TrimStart('/')}";
 
+        var isSentAgain = false;
+
         for (var attempt = 0; ; attempt++)
         {
+            // Waited for before anything is sent: a write goes with a sign-in that is good, or not at all.
+            var authorization = await AuthorizeAsync(requestPath, cancellationToken).ConfigureAwait(false);
             using var request = new HttpRequestMessage(method, uri)
             {
                 Version = _http.DefaultRequestVersion,
                 VersionPolicy = _http.DefaultVersionPolicy,
                 Content = body?.Invoke(),
             };
-            request.Options.Set(_noRedirects, !followRedirects);
-            request.Headers.Authorization = await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
+            request.Options.Set(NoRedirects, !followRedirects);
+            request.Headers.Authorization = authorization;
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
-            request.Headers.UserAgent.Add(_userAgent);
+            request.Headers.UserAgent.Add(UserAgent);
             if (ifMatch is not null)
             {
                 // As the service wrote it, quoted or not. A write that must not replace anything newer never goes without it.
@@ -1286,19 +1320,30 @@ public sealed class AdoHttp
                     continue;
                 }
 
-                if (!followRedirects && (int)response.StatusCode is >= 300 and < 400)
-                {
-                    throw Redirected(response, requestPath);
-                }
-
                 try
                 {
+                    if (!followRedirects && (int)response.StatusCode is >= 300 and < 400)
+                    {
+                        throw Redirected(response, requestPath);
+                    }
+
                     var answer = await read(response, requestPath, cancellationToken).ConfigureAwait(false);
                     return answer with
                     {
                         Version = response.Headers.TryGetValues("ETag", out var versions) ? versions.FirstOrDefault() : null,
                         IsCreated = response.StatusCode == HttpStatusCode.Created,
                     };
+                }
+                catch (AdoApiException ex) when (IsNotSignedIn(ex))
+                {
+                    // Only a read goes again, once: a write is never sent a second time because of the sign-in.
+                    if (!_credential.Refused(authorization) || isSentAgain || method != HttpMethod.Get)
+                    {
+                        throw;
+                    }
+
+                    isSentAgain = true;
+                    attempt--;
                 }
                 catch (Exception ex) when (IsDropped(ex, cancellationToken))
                 {
@@ -1307,6 +1352,23 @@ public sealed class AdoHttp
             }
         }
     }
+
+    // A sign-in that is not to be had is told as any failure: what was asked for was not sent.
+    private async ValueTask<AuthenticationHeaderValue> AuthorizeAsync(string requestPath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (AdoSignInException ex)
+        {
+            throw new AdoApiException(ex.Kind, ex.Message, requestPath: requestPath, innerException: ex) { NothingWasSent = true, SignIn = SignIn };
+        }
+    }
+
+    // The organisation answered that it does not know who asks.
+    private static bool IsNotSignedIn(AdoApiException error) =>
+        error.Kind is AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired && !error.NothingWasSent;
 
     // The connection lost, or the wait over, while the answer was read: what was asked may well have been done.
     private static bool IsDropped(Exception error, CancellationToken cancellationToken) =>
@@ -1481,9 +1543,11 @@ public sealed class AdoHttp
         var (kind, text) = (int)status switch
         {
             401 => (AdoErrorKind.Unauthorized,
-                AdoApiException.TokenNotAccepted),
+                IsCli ? AdoApiException.CliSignInNotAccepted : AdoApiException.TokenNotAccepted),
             403 => (AdoErrorKind.Forbidden,
-                "Azure DevOps refused access (HTTP 403). The token may be missing a scope, or your account lacks a permission."),
+                IsCli
+                    ? "Azure DevOps refused access (HTTP 403). Your account lacks a permission."
+                    : "Azure DevOps refused access (HTTP 403). The token may be missing a scope, or your account lacks a permission."),
             404 => (AdoErrorKind.NotFound,
                 "Azure DevOps could not find it (HTTP 404). It may not exist, or your account cannot see it."),
             429 => (AdoErrorKind.RateLimited,
@@ -1499,8 +1563,10 @@ public sealed class AdoHttp
             text += " Azure DevOps says: " + serverMessage;
         }
 
-        return new AdoApiException(kind, text, status, requestPath, serverMessage, error?.TypeKey);
+        return new AdoApiException(kind, text, status, requestPath, serverMessage, error?.TypeKey) { SignIn = SignIn };
     }
+
+    private bool IsCli => SignIn == AdoSignIn.AzureCli;
 
     private static AdoErrorResponse? ReadError(HttpResponseMessage response, byte[] bytes)
     {
@@ -1520,7 +1586,7 @@ public sealed class AdoHttp
     }
 
     // A request that follows no redirect: one to the sign-in page says what following it would have shown.
-    private static AdoApiException Redirected(HttpResponseMessage response, string requestPath)
+    private AdoApiException Redirected(HttpResponseMessage response, string requestPath)
     {
         var to = response.Headers.Location is { } location ? location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString.Split('?', '#')[0] : string.Empty;
         return to.Split('/').Contains("_signin", StringComparer.OrdinalIgnoreCase)
@@ -1533,12 +1599,15 @@ public sealed class AdoHttp
             { IsRedirectNotFollowed = true };
     }
 
-    private static AdoApiException SignInRequired(HttpStatusCode status, string requestPath) =>
+    private AdoApiException SignInRequired(HttpStatusCode status, string requestPath) =>
         new(
             AdoErrorKind.SignInRequired,
-            "Azure DevOps asked to sign in again: the personal access token is missing or has expired.",
+            IsCli
+                ? "Azure DevOps asked to sign in again: it did not accept your Azure CLI sign-in."
+                : "Azure DevOps asked to sign in again: the personal access token is missing or has expired.",
             status,
-            requestPath);
+            requestPath)
+        { SignIn = SignIn };
 
     // Azure DevOps answers an expired or missing token with its HTML sign-in page (often as HTTP 203,
     // sometimes as 200 after a redirect) where JSON was expected.
