@@ -294,7 +294,7 @@ The three writes of the Deployments page, one file each (`DeployToTarget`,
 `RedeployTarget`, `RollBackTarget`) over `DeploymentActionRules` (when each applies, the bodies, the versions, the
 sources), the [plan](ways-to-deploy.md#the-plan-of-a-deployment) (what is said and checked) and `DeploymentForm` (the form's choices, `FormChoiceGroup` and `FormPart`, drawn by `DeploymentFormView`). The
 forms that queue a run (`DeployForm`, `AppDeployForm`, `RedeployForm`) derive from `QueuedRunForm`: the request, the dry
-run, the send and the run shown on its targets at once are there alone; Roll back reruns a stage and has its own send. Each
+run and the send are there alone; Roll back reruns a stage and sends itself. Each
 is a two-phase action (`ActionForm`, see [Actions](actions.md#actions)): a dialog of choices, a dry run where Azure DevOps has one, then the
 send. Nothing in the profile is assumed beyond what it declares: modes, parameters, parts, environments and pipelines are
 the profile's, and a template parameter the profile does not name is never sent.
