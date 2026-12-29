@@ -276,9 +276,10 @@ seldom touch the same line.
 - **Any pull request pane: the Comments tab's order** (see **Order of the threads** under [Pull
   requests](pull-request-threads.md#which-threads-show)): `comments-newest-first` and `comments-oldest-first`, saved in the settings
   like the drop-down.
+- **Reactions**: `reactions:<comment>`, `add-reaction:<comment>:<kind>`, `remove-reaction:…` ([Reactions](reactions.md#reactions-on-a-comment)).
 - **Any pull request pane: likes** (see [Likes](pull-request-threads.md#likes)):
   `like-comment:<thread>:<comment>` and `remove-like:<thread>:<comment>`, on the selected pull request; sent at once
-  (direct actions: no dialog, Undo in the toast; `palette-enter` is refused with them, as it can run any row, and so are
+  ([direct](actions.md#direct-actions); `palette-enter` is refused with them, as it can run any row, and so are
   the actions that start a program). They run only in fixture mode, where the answer is the manifest's
   `pullrequests/like.json`; any other run refuses them with a line on stderr (`AppArguments.RefusedAction`), since an
   `--action` never sends a write without Confirm to a real organisation. The same holds for the other direct actions'

@@ -171,7 +171,7 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
 
     /// <summary>
     /// The newest <paramref name="top"/> comments of work item <paramref name="id"/>, newest first (Comments - Get
-    /// Comments: <c>$top</c>, <c>order=desc</c>, deleted ones not asked for), one page; <see cref="WorkItemCommentList.TotalCount"/>
+    /// Comments: <c>$top</c>, <c>order=desc</c>, <c>$expand=reactions</c>, deleted ones not asked for), one page; <see cref="WorkItemCommentList.TotalCount"/>
     /// says how many there are in all.
     /// </summary>
     public Task<WorkItemCommentList> ListCommentsAsync(string project, int id, int top, CancellationToken cancellationToken = default)
@@ -185,12 +185,39 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
             cancellationToken);
     }
 
-    /// <summary>The query of a comments read: <c>$top</c> and <c>order=desc</c>.</summary>
+    /// <summary>The query of a comments read: <c>$top</c>, <c>order=desc</c> and <c>$expand=reactions</c>.</summary>
     public static AdoQuery CommentsQuery(int top) => new()
     {
         { "$top", top.ToString(CultureInfo.InvariantCulture) },
         { "order", "desc" },
+        { "$expand", "reactions" },
     };
+
+    /// <summary>The api-version of the reaction calls: Comments Reactions - Create and Delete are preview only.</summary>
+    public const string ReactionsApiVersion = "7.1-preview.1";
+
+    /// <summary>The path of one kind of reaction of a comment: <c>…/comments/{commentId}/reactions/{type}</c>.</summary>
+    public static string ReactionPath(string project, int id, int commentId, string type) =>
+        $"{CommentPath(project, id, commentId)}/reactions/{AdoPath.Segment(type)}";
+
+    /// <summary>
+    /// Gives the signed-in user's reaction <paramref name="type"/> to a comment (Comments Reactions - Create: <c>PUT</c>, no body;
+    /// scope <c>vso.work_write</c>). Only the status decides.
+    /// </summary>
+    public async Task AddCommentReactionAsync(string project, int id, int commentId, string type, CancellationToken cancellationToken = default)
+    {
+        await EnsureOwnProjectAsync(id, cancellationToken).ConfigureAwait(false);
+        await _http.PutWithoutBodyAsync(ReactionPath(project, id, commentId, type), apiVersion: ReactionsApiVersion, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Takes it back (Comments Reactions - Delete: <c>DELETE</c>, the same address).</summary>
+    public async Task RemoveCommentReactionAsync(string project, int id, int commentId, string type, CancellationToken cancellationToken = default)
+    {
+        await EnsureOwnProjectAsync(id, cancellationToken).ConfigureAwait(false);
+        await _http.DeleteAsync(ReactionPath(project, id, commentId, type), apiVersion: ReactionsApiVersion, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Adds a comment to work item <paramref name="id"/> (Add Work Item Comment:

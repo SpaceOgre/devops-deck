@@ -1,0 +1,73 @@
+<!-- The reactions a work item comment has, under its text: a chip each with its count; mine in the accent colours. A click gives
+     yours or takes it back. Where nothing may be given the same chips are plain, not buttons. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
+             x:Class="DevOpsDeck.App.Features.WorkItems.ReactionChips"
+             x:DataType="wi:WorkItemCommentRow">
+    <UserControl.Styles>
+        <Style Selector="Button.reaction">
+            <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
+            <Setter Property="MinHeight" Value="{StaticResource Size.Control}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Row}" />
+        </Style>
+        <Style Selector="Button.reaction.mine">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="Border.reaction">
+            <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
+            <Setter Property="MinHeight" Value="{StaticResource Size.Control}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Row}" />
+        </Style>
+        <Style Selector="Border.reaction.mine">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="Button.reaction.mine:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent.Hover}" />
+        </Style>
+        <Style Selector="TextBlock.reaction-emoji">
+            <Setter Property="FontFamily" Value="{StaticResource Font.Emoji}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector=".reaction.mine TextBlock.reaction-count">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Accent}" />
+        </Style>
+    </UserControl.Styles>
+
+    <ItemsControl ItemsSource="{Binding Chips}">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="wi:ReactionChip">
+                <Panel>
+                    <Button Classes="reaction pressed-by-enter" Classes.mine="{Binding IsMine}" Command="{Binding Toggle}" IsVisible="{Binding CanPress}"
+                            ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding Spoken}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="reaction-emoji" Text="{Binding Emoji}" />
+                            <TextBlock Classes="small reaction-count" Text="{Binding Count}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Border Classes="reaction" Classes.mine="{Binding IsMine}" IsVisible="{Binding !CanPress}" ToolTip.Tip="{Binding ToolTip}"
+                            AutomationProperties.Name="{Binding Spoken}" AutomationProperties.AccessibilityView="Content">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
+                            <TextBlock Classes="reaction-emoji" Text="{Binding Emoji}" />
+                            <TextBlock Classes="small reaction-count" Text="{Binding Count}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </Panel>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

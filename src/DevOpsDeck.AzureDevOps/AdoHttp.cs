@@ -229,6 +229,14 @@ public sealed class AdoHttp
         CancellationToken cancellationToken = default) =>
         SendAsync<object>(HttpMethod.Post, path, query, apiVersion, null, null, cancellationToken);
 
+    /// <summary>PUTs with no body and ignores the response body (Comments Reactions - Create). Only the status decides.</summary>
+    public Task PutWithoutBodyAsync(
+        string path,
+        AdoQuery? query = null,
+        string? apiVersion = null,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<object>(HttpMethod.Put, path, query, apiVersion, null, null, cancellationToken);
+
     /// <summary>PATCHes with <paramref name="body"/> as JSON and reads the result as <typeparamref name="TResult"/>.</summary>
     public Task<TResult> PatchAsync<TBody, TResult>(
         string path,

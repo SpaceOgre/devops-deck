@@ -21,6 +21,10 @@ namespace DevOpsDeck.App.Shared.Design.Controls;
 /// <see cref="LikesToolTip"/> names who liked it. Without a command (work item comments) there is no thumb.
 /// </para>
 /// <para>
+/// Face: a <see cref="Face"/> control ends the author line, hidden in the same way until the comment is hovered or holds the
+/// focus, or while <see cref="IsFaceOpen"/> (<c>:face-open</c>).
+/// </para>
+/// <para>
 /// Edit: with an <see cref="EditCommand"/> (pseudo-class <c>:editable</c>) a pencil shows before the thumb, hidden in the same way until the comment is
 /// hovered or holds the focus. With <see cref="IsEditOff"/> (<c>:edit-off</c>) it looks off and <see cref="EditToolTip"/> says why; it still
 /// takes the focus and a press, which the command answers with the reason, so the keyboard and a screen reader get it too.
@@ -72,6 +76,26 @@ public class CommentBlock : ContentControl
 
     public static readonly StyledProperty<string?> EditNameProperty =
         AvaloniaProperty.Register<CommentBlock, string?>(nameof(EditName));
+
+    public static readonly StyledProperty<object?> FaceProperty =
+        AvaloniaProperty.Register<CommentBlock, object?>(nameof(Face));
+
+    public static readonly StyledProperty<bool> IsFaceOpenProperty =
+        AvaloniaProperty.Register<CommentBlock, bool>(nameof(IsFaceOpen));
+
+    /// <summary>A control at the end of the author line (a work item comment's face that opens the reactions); null: none.</summary>
+    public object? Face
+    {
+        get => GetValue(FaceProperty);
+        set => SetValue(FaceProperty, value);
+    }
+
+    /// <summary>What <see cref="Face"/> opened is open: it stays shown.</summary>
+    public bool IsFaceOpen
+    {
+        get => GetValue(IsFaceOpenProperty);
+        set => SetValue(IsFaceOpenProperty, value);
+    }
 
     /// <summary>It cannot be edited here.</summary>
     public bool IsEditOff
@@ -200,6 +224,10 @@ public class CommentBlock : ContentControl
         else if (change.Property == EditCommandProperty)
         {
             PseudoClasses.Set(":editable", change.GetNewValue<ICommand?>() is not null);
+        }
+        else if (change.Property == IsFaceOpenProperty)
+        {
+            PseudoClasses.Set(":face-open", change.GetNewValue<bool>());
         }
         else if (change.Property == IsEditOffProperty || change.Property == EditToolTipProperty)
         {
