@@ -51,6 +51,12 @@ public static partial class PhoneWrites
     /// <summary>What taking it back is for.</summary>
     internal const string UnlikeFor = "the end of the person's own like";
 
+    /// <summary>What a reaction is for.</summary>
+    internal const string ReactFor = "a reaction to a comment on a work item";
+
+    /// <summary>What taking it back is for.</summary>
+    internal const string UnreactFor = "the end of the person's own reaction";
+
     /// <summary>What a vote is for.</summary>
     internal const string VoteFor = "the person's own vote on a pull request";
 
@@ -90,6 +96,12 @@ public static partial class PhoneWrites
             "api-version=7.1", null, new NoBody()),
         new(new("GitClient.UnlikeCommentAsync", "DELETE", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}/likes", UnlikeFor),
             "api-version=7.1", null, new NoBody()),
+
+        // Neither says anything: the reaction is the end of the address, one of the six, and by whom is the token.
+        new(new("WorkItemsClient.AddCommentReactionAsync", "PUT", "{name}/_apis/wit/workItems/{n}/comments/{n}/reactions/{reaction}", ReactFor),
+            "api-version=7.1-preview.1", null, new NoBody()),
+        new(new("WorkItemsClient.RemoveCommentReactionAsync", "DELETE", "{name}/_apis/wit/workItems/{n}/comments/{n}/reactions/{reaction}", UnreactFor),
+            "api-version=7.1-preview.1", null, new NoBody()),
 
         // No project is in its address: the client reads which one the work item is in, and sends nothing to another's.
         new(new("WorkItemsClient.UpdateAsync", "PATCH", "_apis/wit/workitems/{n}", "a work item's state, and nothing else of it"),

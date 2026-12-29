@@ -453,6 +453,7 @@ internal sealed class Shell : Grid
         StoppedWriteSheet stopped => new StoppedWriteView(this, session, stopped.Stop),
         ApprovalRefusedSheet { Id: var refused } => new WriteRefusedView(this, session.Approval(refused)),
         StateSheet change => new StateSheetView(this, session, change.Id),
+        ReactionSheet react => new ReactionSheetView(this, session, react),
         StateAskSheet ask => new StateAskView(this, session.States, ask.Move),
         SettingsScreen => new SettingsView(this, _app, session),
         ProjectSheet => new ProjectSheetView(this, _app),

@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.Phone.Requests;
@@ -45,6 +46,7 @@ public sealed record PhoneRequest(string Client, string Method, string Path, str
             && !given.Contains("%5c", StringComparison.OrdinalIgnoreCase),
         "{n}" => given.Length > 0 && given.All(char.IsAsciiDigit),
         "{id}" => Guid.TryParseExact(given, "D", out _),
+        "{reaction}" => CommentReactions.Kinds.Any(k => string.Equals(CommentReactions.ApiType(k), given, StringComparison.Ordinal)),
         _ => string.Equals(wanted, given, StringComparison.OrdinalIgnoreCase),
     };
 }

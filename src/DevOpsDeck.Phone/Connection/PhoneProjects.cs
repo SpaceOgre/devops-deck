@@ -286,6 +286,18 @@ public sealed class PhoneProjects
         _app.RaiseChanged();
     }
 
+    /// <summary>Something of a project that was left, which was never sent, is said with the project's name.</summary>
+    internal void Unsent(PhoneSession session, string words)
+    {
+        if (!IsOfOther(session) || _app.Settings.Find(session.Saved.ProjectId) is null)
+        {
+            return;
+        }
+
+        _app.Say($"{session.Saved.Project}: {words}");
+        _app.RaiseChanged();
+    }
+
     /// <summary>The app is connected, and to another project than this session was.</summary>
     internal bool IsOfOther(PhoneSession session) => _app.Session is { } now && now.Saved.ProjectId != session.Saved.ProjectId;
 

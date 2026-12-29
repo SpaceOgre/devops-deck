@@ -25,6 +25,23 @@ kind the app does not know is left out. They come with the comments (`$expand=re
 - Nothing is pressable on another project's item, or once Azure DevOps refused a change to a work item with this token (F5
   tries again); counts still show. A deleted comment is not listed.
 
+## Reactions on the phone
+
+A comment of a work item's Discussion has the chips under its text and the face at the end of the author's line
+(`ReactionViews`); the face opens a sheet with the six (`ReactionSheet`, never saved). One tap gives or takes back: **no
+question, no toast for a success**, not behind Change pull requests. The rules are the [likes'](pull-request-threads.md#likes-on-the-phone),
+in one place (`Taps`, which `ReactionTaps` and `CommentLikes` use):
+
+- Likes and reactions wait their turn in one line, and a second tap on the same one does nothing meanwhile.
+- What shows changes once Azure DevOps has accepted it; a read begun before that does not undo it, also on a page opened
+  again. Only the chips are drawn again (`ReactionSlot`, `WorkItemCommentSnapshot.WithoutReactions`), never the card.
+- Without a clear answer the next tap after a read that failed only reads, one read at a time, and says that it is still
+  not known. 409 is "already so". A refusal hides nothing, and has the sheet a comment has.
+- On another project's item the counts alone show. The client reads the item's project before each write.
+
+**Requests**: 3 for one (the project check, the write, the comments), plus the names the comments' texts need. Both
+writes are exact lines of `PhoneWrites`: the type is one of the six, and there is no body.
+
 **Not verified on a real organisation.** Documented (Comments Reactions, REST 7.1, read 2026-12-29): `PUT` and `DELETE`
 with no body, scope `vso.work_write`; Get Comments' `$expand=reactions` gives `reactions[]` (`type`, `count`,
 `isCurrentUserEngaged`), no names. Assumed: `$expand` changes nothing else beside `$top` and `order`; a second `PUT` of

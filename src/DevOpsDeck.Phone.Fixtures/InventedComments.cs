@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 namespace DevOpsDeck.Phone.Fixtures;
 
 /// <summary>
-/// The comments that were sent to the invented organisation, the texts that comments were changed to, and the likes: each is answered as Azure
+/// The comments that were sent to the invented organisation, the texts that comments were changed to, the likes and the reactions: each is answered as Azure
 /// DevOps answers one, and is there when the comments are read again. In memory, and gone with the app.
 /// </summary>
 internal sealed class InventedComments(TimeProvider time)
@@ -18,6 +18,8 @@ internal sealed class InventedComments(TimeProvider time)
     private readonly Dictionary<string, string> _texts = new(StringComparer.OrdinalIgnoreCase);
     // Whether the invented person likes a comment, by its address: only those that were liked or not liked here.
     private readonly Dictionary<string, bool> _likes = new(StringComparer.OrdinalIgnoreCase);
+    // Which reactions the invented person gave or took back here, by the address of the comment.
+    private readonly Dictionary<string, Dictionary<string, bool>> _reactions = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _asked = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _overtaken = new(StringComparer.OrdinalIgnoreCase);
     private int _number = 9000;
@@ -38,6 +40,28 @@ internal sealed class InventedComments(TimeProvider time)
         lock (_gate)
         {
             _likes[request.RequestUri!.AbsolutePath[..^"/likes".Length]] = request.Method == HttpMethod.Post;
+        }
+
+        return new(HttpStatusCode.OK) { RequestMessage = request };
+    }
+
+    /// <summary>A reaction to a comment on a work item, or the end of one.</summary>
+    internal static bool IsReaction(HttpRequestMessage request) =>
+        (request.Method == HttpMethod.Put || request.Method == HttpMethod.Delete) && request.RequestUri!.Segments is [.., "reactions/", _];
+
+    /// <summary>Takes a reaction, or takes it back.</summary>
+    internal HttpResponseMessage TakeReaction(HttpRequestMessage request)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        var comment = path[..path.LastIndexOf("/reactions/", StringComparison.OrdinalIgnoreCase)];
+        lock (_gate)
+        {
+            if (!_reactions.TryGetValue(comment, out var mine))
+            {
+                _reactions[comment] = mine = new(StringComparer.Ordinal);
+            }
+
+            mine[request.RequestUri.Segments[^1]] = request.Method == HttpMethod.Put;
         }
 
         return new(HttpStatusCode.OK) { RequestMessage = request };
@@ -118,6 +142,11 @@ internal sealed class InventedComments(TimeProvider time)
             comment[comment.ContainsKey("content") ? "content" : "text"] = text;
         }
 
+        if (_reactions.TryGetValue(path, out var reactions))
+        {
+            React(comment, reactions);
+        }
+
         if (!_likes.TryGetValue(path, out var likes))
         {
             return;
@@ -133,6 +162,30 @@ internal sealed class InventedComments(TimeProvider time)
         }
 
         comment["usersLiked"] = new JsonArray([.. others]);
+    }
+
+    private static void React(JsonObject comment, Dictionary<string, bool> mine)
+    {
+        var all = (comment["reactions"]?.DeepClone().AsArray()) ?? [];
+        foreach (var (type, given) in mine)
+        {
+            var one = all.OfType<JsonObject>().FirstOrDefault(r => (string?)r["type"] == type);
+            if (given == ((bool?)one?["isCurrentUserEngaged"] ?? false))
+            {
+                continue;
+            }
+
+            if (one is null)
+            {
+                all.Add((JsonNode)new JsonObject { ["type"] = type, ["count"] = 1, ["isCurrentUserEngaged"] = true });
+                continue;
+            }
+
+            one["count"] = (int)one["count"]! + (given ? 1 : -1);
+            one["isCurrentUserEngaged"] = given;
+        }
+
+        comment["reactions"] = all;
     }
 
     // Under _gate.
@@ -182,7 +235,7 @@ internal sealed class InventedComments(TimeProvider time)
         List<JsonObject> sent;
         lock (_gate)
         {
-            if (request.Method != HttpMethod.Get || !answer.IsSuccessStatusCode || !(isList ? _sent.ContainsKey(path) || _texts.Count > 0 || _likes.Count > 0 : _texts.ContainsKey(path)))
+            if (request.Method != HttpMethod.Get || !answer.IsSuccessStatusCode || !(isList ? _sent.ContainsKey(path) || _texts.Count > 0 || _likes.Count > 0 || _reactions.Count > 0 : _texts.ContainsKey(path)))
             {
                 return answer;
             }
