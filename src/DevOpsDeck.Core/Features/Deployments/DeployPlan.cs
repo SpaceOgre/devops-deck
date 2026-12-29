@@ -43,6 +43,9 @@ public sealed class DeployPlan(
 {
     private readonly DeployVersion? _version = (choice as DeployChoice.OfVersion)?.Version;
 
+    /// <summary>The mode's name; null while none is chosen.</summary>
+    public string? ModeName => mode?.Name;
+
     /// <summary>The version chosen; null for none, or a branch.</summary>
     public DeployVersion? Version => _version;
 
@@ -97,28 +100,28 @@ public sealed class DeployPlan(
         DeployChoice.None => null,
     };
 
-    /// <summary>The environments the chosen version is older than what they run now.</summary>
-    private IReadOnlyList<DeployEnvironment> OlderOn => [.. Environments.Where(e => AgeOn(e) == RunDeployAge.Older)];
+    /// <summary>Those the chosen version is older than what they run now.</summary>
+    private IReadOnlyList<DeployEnvironment> OlderOn(IReadOnlyList<DeployEnvironment> places) => [.. places.Where(e => AgeOn(e) == RunDeployAge.Older)];
 
     /// <summary>
     /// The production environments a chosen branch goes to: whatever runs there, also the same commit, the environment's name
     /// is typed.
     /// </summary>
-    private IReadOnlyList<DeployEnvironment> BranchToProduction =>
-        _branch is null ? [] : [.. Environments.Where(e => e.IsProduction)];
+    private IReadOnlyList<DeployEnvironment> BranchToProduction(IReadOnlyList<DeployEnvironment> places) =>
+        _branch is null ? [] : [.. places.Where(e => e.IsProduction)];
 
     /// <summary>
     /// The production environments a chosen version cannot be compared on, and those where what runs is not known whatever is
     /// chosen, also a mode's own ref (<see cref="DeployGuards.AgeOf(RunSource, TargetDeployments, int?)"/>):
     /// whether that takes them back cannot be told, so the environment's name is typed there too.
     /// </summary>
-    private IReadOnlyList<DeployEnvironment> NotComparedOn =>
+    private IReadOnlyList<DeployEnvironment> NotComparedOn(IReadOnlyList<DeployEnvironment> places) =>
         _branch is not null ? []
-        : _version is null ? [.. NotKnownOn]
-        : [.. Environments.Where(e => e.IsProduction && AgeOn(e) == RunDeployAge.Unknown)];
+        : _version is null ? [.. places.Where(e => e.IsProduction && e.Target?.Current is null)]
+        : [.. places.Where(e => e.IsProduction && AgeOn(e) == RunDeployAge.Unknown)];
 
     /// <inheritdoc />
-    public override bool IsDestructive => OlderOn.Count > 0 || BranchToProduction.Count > 0 || NotComparedOn.Count > 0;
+    public override bool IsDestructive => OlderOn(Environments).Count > 0 || BranchToProduction(Environments).Count > 0 || NotComparedOn(Environments).Count > 0;
 
     /// <summary>Every production environment it may take back, in the mode's order.</summary>
     public override TypedNames? Names => TypedNames.For(Environments
@@ -130,28 +133,7 @@ public sealed class DeployPlan(
     {
         get
         {
-            var lines = new List<string>();
-            foreach (var env in OlderOn)
-            {
-                lines.Add($"{What} is older than what {env.Environment} runs now ({env.Target!.Current!.Label}): this takes {env.Environment} back.");
-            }
-
-            foreach (var env in BranchToProduction)
-            {
-                lines.Add(AgeOn(env) == RunDeployAge.NotOlder
-                    ? $"{env.Environment} is production. It runs this same commit of {_branch!.Name} already: {DeploymentPresenter.NowText(env.Target)}."
-                    : NotCompared(env, $"the branch {_branch!.Name}", "a branch has no version"));
-            }
-
-            foreach (var env in NotComparedOn)
-            {
-                lines.Add(NotCompared(env, What == "?" ? "what you pick" : What, env.Target?.Current?.Version is null ? "what runs there has no version"
-                    : _version!.Version is null ? $"{What} has no version number the profile's versioning reads"
-                    : "the stages of another run there could not be read"));
-            }
-
-            lines.AddRange(QueuedAsWell);
-
+            List<string> lines = [.. LinesOn(Environments)];
             if (_version?.Version is { } chosen
                 && versions.FirstOrDefault(v => v.Version is { } other && other.Line == chosen.Line && other > chosen) is { } newer)
             {
@@ -159,6 +141,34 @@ public sealed class DeployPlan(
             }
 
             return lines.Count == 0 ? null : string.Join("\n", lines);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override IEnumerable<string> LinesOn(IReadOnlyList<DeployEnvironment> places)
+    {
+        foreach (var env in OlderOn(places))
+        {
+            yield return $"{What} is older than what {env.Environment} runs now ({env.Target!.Current!.Label}): this takes {env.Environment} back.";
+        }
+
+        foreach (var env in BranchToProduction(places))
+        {
+            yield return AgeOn(env) == RunDeployAge.NotOlder
+                ? $"{env.Environment} is production. It runs this same commit of {_branch!.Name} already: {DeploymentPresenter.NowText(env.Target)}."
+                : NotCompared(env, $"the branch {_branch!.Name}", "a branch has no version");
+        }
+
+        foreach (var env in NotComparedOn(places))
+        {
+            yield return NotCompared(env, What == "?" ? "what you pick" : What, env.Target?.Current?.Version is null ? "what runs there has no version"
+                : _version!.Version is null ? $"{What} has no version number the profile's versioning reads"
+                : "the stages of another run there could not be read");
+        }
+
+        foreach (var line in QueuedAsWell(places))
+        {
+            yield return line;
         }
     }
 
@@ -211,7 +221,7 @@ public sealed class DeployPlan(
             yield return $"{branch.Name} has moved since it was first read here, from {DeployBranch.ShortId(before)} to {branch.ShortCommit}.";
         }
 
-        if (BranchToProduction.Count == 0 && Environments.Any(e => e.Target?.Current is not null && AgeOn(e) == RunDeployAge.Unknown))
+        if (BranchToProduction(Environments).Count == 0 && Environments.Any(e => e.Target?.Current is not null && AgeOn(e) == RunDeployAge.Unknown))
         {
             yield return "Whether the branch is older or newer than what runs now cannot be told: a branch has no version.";
         }

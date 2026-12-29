@@ -19,7 +19,8 @@ public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, 
 /// <summary>
 /// The changes of a state, the answers to approvals, the votes, the changes of auto-complete and the published drafts and the deployments that were sent and whose answer is not known: noted before one is sent, and taken away when it is
 /// answered, or when the work item, the approval or the pull request was read again. In memory, and in one small file that is encrypted as the token is
-/// (<see cref="EncryptedFile"/>). Off, nothing is on the phone's storage. Nothing here is ever sent again.
+/// (<see cref="EncryptedFile"/>). Off, only the deployments are on the phone's storage: each a pipeline's number and a time, without a name or a
+/// version. Nothing here is ever sent again.
 /// </summary>
 public sealed class UnsureChanges
 {
@@ -34,18 +35,17 @@ public sealed class UnsureChanges
     private ImmutableDictionary<ChangeFor, UnsureState> _states = ImmutableDictionary<ChangeFor, UnsureState>.Empty;
     private bool _isRead;
 
+    // What was read of the file is not all kept: it is written again, or deleted.
+    private bool _hasLeftovers;
+
     /// <param name="file">The file they are in; null for none.</param>
     /// <param name="keys">Its keys; null for none.</param>
-    /// <param name="isOn">Whether they are kept in it. Off, one that is still there is deleted.</param>
+    /// <param name="isOn">Whether all are kept in it. Off, only the deployments are, and what else is still there goes when it is read.</param>
     public UnsureChanges(string? file, ITokenKeys? keys, bool isOn)
     {
         _file = file is null || keys is null ? null : new EncryptedFile(file, keys, "devopsdeck-changes");
         IsOn = isOn && _file is not null;
-        if (!IsOn)
-        {
-            _isRead = true;
-            _ = _file?.Delete();
-        }
+        _isRead = _file is null;
     }
 
     public bool IsOn { get; private set; }
@@ -113,36 +113,34 @@ public sealed class UnsureChanges
     }
 
     /// <summary>Stores what is noted, on this thread.</summary>
-    /// <returns>False when it is only in memory, though it should not be.</returns>
+    /// <returns>False when something is only in memory, though it should not be: a deployment always is to be stored.</returns>
     internal bool Flush()
     {
         lock (_writing)
         {
-            if (!IsOn || _file is null)
+            if (_file is null)
             {
-                return true;
+                return Kept().Count == 0;
             }
 
+            // Off, a change that is not stored does not wait for the file.
             if (!TryRead())
             {
-                return false;
+                return !IsOn && Kept().Count == 0;
             }
 
-            List<StoredChange> stored;
-            lock (_gate)
-            {
-                stored = [.. _states.Select(s => new StoredChange(s.Key, s.Value.State, s.Value.IsSaid))];
-            }
-
+            var stored = Kept();
             if (stored.Count == 0)
             {
-                return _file.Delete();
+                _hasLeftovers = !_file.Delete();
+                return !IsOn || !_hasLeftovers;
             }
 
             var plain = JsonSerializer.SerializeToUtf8Bytes(stored, UnsureChangesJsonContext.Default.ListStoredChange);
             try
             {
                 _file.Write(About, plain);
+                _hasLeftovers = false;
                 return true;
             }
             catch (Exception ex) when (EncryptedFile.IsKnown(ex))
@@ -161,11 +159,14 @@ public sealed class UnsureChanges
     {
         lock (_writing)
         {
-            _ = TryRead();
+            if (TryRead() && _hasLeftovers)
+            {
+                _ = Flush();
+            }
         }
     });
 
-    /// <summary>Whether they are on the phone's storage. Off, what was there is deleted, and what is noted stays in memory.</summary>
+    /// <summary>Whether they are on the phone's storage. Off, what was there but the deployments is deleted, and what is noted stays in memory.</summary>
     /// <exception cref="IOException">Android could not delete them.</exception>
     public void Turn(bool on)
     {
@@ -185,7 +186,14 @@ public sealed class UnsureChanges
 
             _ = TryRead();
             IsOn = false;
-            Remove();
+            if (Kept().Count == 0)
+            {
+                Remove();
+            }
+            else if (!Flush())
+            {
+                throw new IOException("Android could not remove the changes without an answer.");
+            }
         }
     }
 
@@ -238,6 +246,15 @@ public sealed class UnsureChanges
         }
     }
 
+    // What belongs in the file: off, the deployments alone.
+    private List<StoredChange> Kept()
+    {
+        lock (_gate)
+        {
+            return [.. _states.Where(s => IsOn || s.Key.IsDeployment).Select(s => new StoredChange(s.Key, s.Value.State, s.Value.IsSaid))];
+        }
+    }
+
     // Under _writing. False only while it may be readable later. One that never will be is written over: it says no more than
     // that an item, which is read again in any case, may have been changed.
     private bool TryRead()
@@ -275,7 +292,8 @@ public sealed class UnsureChanges
         lock (_gate)
         {
             // What was noted meanwhile is newer.
-            foreach (var one in stored.Where(s => !_states.ContainsKey(s.Item)))
+            _hasLeftovers = !IsOn && stored.Any(s => !s.Item.IsDeployment);
+            foreach (var one in stored.Where(s => (IsOn || s.Item.IsDeployment) && !_states.ContainsKey(s.Item)))
             {
                 _states = _states.Add(one.Item, new UnsureState(one.State, one.IsSaid));
             }
@@ -286,7 +304,7 @@ public sealed class UnsureChanges
 }
 
 /// <summary>The state an item may have now, the answer an approval may have, my vote, or what else was done to a pull request.</summary>
-/// <param name="State">The state's name, or the answer or the vote in a word.</param>
+/// <param name="State">The state's name, or the answer or the vote in a word; of a deployment only when it was sent.</param>
 /// <param name="IsSaid">The person was told that it is not known: once is enough, and the item's own page goes on saying it.</param>
 internal sealed record UnsureState(string State, bool IsSaid = false);
 

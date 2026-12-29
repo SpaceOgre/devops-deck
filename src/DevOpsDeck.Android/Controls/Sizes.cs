@@ -79,6 +79,9 @@ internal static class Sizes
     /// <summary>A screen lower than this, as one that lies on its side over a keyboard, has no room for a list beside all else.</summary>
     internal const double Short = 380;
 
+    /// <summary>What a field being written in needs above the keyboard, with its words: with less, all else on the screen scrolls away.</summary>
+    internal const double FieldRoom = 220;
+
     /// <summary>A description this high or higher starts folded.</summary>
     internal const double Folded = 300;
 

@@ -38,19 +38,21 @@ public sealed partial class DeploymentStartTests
             ("Deploy", "orders-api", "Prod", "Hotfix", "v2.8.0", "tagged Mon 14 Dec", null));
         await Assert.That(page.Facts.Select(f => $"{f.Label}: {f.Text}")).IsEquivalentTo(
         [
-            "Runs there now: v2.7.1", "New in it: 7 work items, 10 commits", "Also deploys: orders-api on Demo", "Parameters: environment = Hotfix",
+            "Runs there now: v2.7.1", "New in it: 7 work items, 10 commits", "Also deploys: orders-api on Demo in place of v2.7.0", "Parameters: environment = Hotfix",
             "Approval: asked in Azure DevOps if needed",
         ]);
+        await Assert.That(page.Goes.Select(g => (g.Environment.Name, g.Mark))).IsEquivalentTo([("Prod", "production"), ("Demo", (string?)null)]);
         await page.CheckAsync();
         await Assert.That(wire.Checked).IsEquivalentTo([$"{Post(51)} {{\"previewRun\":true,{HotfixBody[1..]}"]);
         await Assert.That(wire.Written).IsEmpty();
 
         var question = Starts(phone).Asking!;
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(new DeployAskScreen(question));
-        await Assert.That((question.Title, question.App, question.Also, question.PartsText)).IsEqualTo(
-            ("Deploy v2.8.0 to Prod and Demo?", "orders-api", null, "Deploys API and Web. Leaves out Docs site."));
+        await Assert.That((question.Title, question.App, question.IsOfApps, question.PartsText)).IsEqualTo(
+            ("Deploy v2.8.0 to Prod and Demo?", "orders-api", false, "Deploys API and Web. Leaves out Docs site."));
+        await Assert.That(question.Facts.Select(f => $"{f.Label}: {f.Text}")).IsEquivalentTo(["Mode: Hotfix", "Parameters: environment = Hotfix"]);
         await Assert.That(question.Puts.Select(p => $"{p.What} on {p.Environment.Name} for {p.Before}")).IsEquivalentTo(["v2.8.0 on Prod for v2.7.1", "v2.8.0 on Demo for v2.7.0"]);
-        await Assert.That(question.Production).IsEqualTo("This is production. Once it runs, it can only be undone by rolling back.");
+        await Assert.That(question.Production).IsEqualTo("Prod is production. Once it runs, it can only be undone by rolling back.");
         await Assert.That(question.Warnings).IsEquivalentTo(page.Warnings);
         await Assert.That(question.Names.Single().Name).IsEqualTo("Prod");
         await Assert.That((question.PromptTitle, question.PromptText)).IsEqualTo(("Deploy v2.8.0 to Prod and Demo", "orders-api"));
@@ -107,6 +109,9 @@ public sealed partial class DeploymentStartTests
         using var phone = await OpenAsync(wire);
         var question = await AskAsync(phone, DeployKind.Redeploy, OnProd);
         await Assert.That((question.Title, question.Names.Single().Name, question.PartsText)).IsEqualTo(("Redeploy v2.7.1 to Prod?", "Prod", "Deploys API. Leaves out Web."));
+        await Assert.That(question.Facts.Single().Label).IsEqualTo("Run it repeats");
+        await Assert.That(question.Facts.Single().Text).StartsWith("9119, deployed ");
+        await Assert.That(Page(phone, DeployKind.Redeploy, OnProd).Goes).IsEmpty();
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).IsEquivalentTo([$"{Post(53)} {AgainBody}"]);
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(new RunScreen(Redeployed));
@@ -119,12 +124,78 @@ public sealed partial class DeploymentStartTests
         using var phone = await OpenAsync(new Wire());
         var page = await ChooseAsync(phone, DeployKind.Deploy, OnTest, "Release");
         page.Turn("includeDocs", isOn: true);
-        await Assert.That(page.Facts.Single(f => f.Label == "Also deploys").Text).IsEqualTo("orders-api on Prod, orders-api on Demo and orders-api docs on Test");
+        await Assert.That(page.Facts.Single(f => f.Label == "Also deploys").Text).IsEqualTo(
+            "orders-api on Prod in place of v2.7.1, orders-api on Demo in place of v2.7.0 and orders-api docs on Test in place of v2.7.1 (Docs site only)");
+        await Assert.That(page.Goes.Select(g => (g.Environment.Name, g.Mark))).IsEquivalentTo([("Test", (string?)null), ("Prod", "production"), ("Demo", null)]);
+        page.Choose(DeployPick.Version, "v2.7.0");
+        await Assert.That(page.Warnings).Contains("v2.7.0 is older than what orders-api docs on Test runs now (v2.7.1): this takes orders-api docs on Test back.");
+        page.Choose(DeployPick.Version, "v2.8.0");
         await page.CheckAsync();
         var question = Starts(phone).Asking!;
-        await Assert.That(question.Puts.Select(p => p.Environment.Name)).IsEquivalentTo(["Test", "Prod", "Demo"]);
-        await Assert.That((question.Also, question.PartsText)).IsEqualTo(("orders-api docs on Test", "Deploys API, Web and Docs site."));
+        await Assert.That(question.Puts.Select(p => $"{p.App} {p.What} on {p.Environment.Name} for {p.Before}")).IsEquivalentTo(
+            ["orders-api v2.8.0 on Test for v2.7.1", "orders-api v2.8.0 on Prod for v2.7.1", "orders-api v2.8.0 on Demo for v2.7.0", "orders-api docs v2.8.0 on Test for v2.7.1 (Docs site only)"]);
+        await Assert.That((question.IsOfApps, question.PartsText)).IsEqualTo((true, "Deploys API, Web and Docs site."));
         await Assert.That(question.Names.Select(n => n.Name)).IsEquivalentTo(["Prod"]);
+    }
+
+    /// <summary>Only another app's target is production: its name is typed as well, and it is warned of.</summary>
+    [Test]
+    public async Task Another_apps_production_is_typed_too()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, With(profile =>
+        {
+            profile["environments"]!.AsArray().Single(e => (string?)e!["name"] == "Test")!["production"] = true;
+            var targets = profile["deployments"]!["targets"]!.AsArray();
+            targets.Remove(targets.First());
+            var docs = targets.Single(t => (string?)t!["app"] == "orders-api docs")!;
+            (docs["runs"], docs["pipelines"]) = (15, new JsonArray(51, 53));
+        }));
+
+        // The mode goes to Test, where the app itself has no target any more.
+        var page = await ChooseAsync(phone, DeployKind.Deploy, DocsOnTest, "Docs");
+        await page.CheckAsync();
+        var question = Starts(phone).Asking!;
+        await Assert.That(question.Names.Select(n => n.Name)).IsEquivalentTo(["Test"]);
+        await Assert.That(question.Production).IsEqualTo("Test is production. Once it runs, it can only be undone by rolling back.");
+        await Starts(phone).ConfirmAsync(question, NotAsked);
+        await Assert.That(wire.Written).IsEmpty();
+    }
+
+    /// <summary>What another app runs changed, and nothing else did.</summary>
+    [Test]
+    public async Task A_change_of_another_app_alone_sends_nothing()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var page = await ChooseAsync(phone, DeployKind.Deploy, OnTest, "Release");
+        page.Turn("includeDocs", isOn: true);
+        await page.CheckAsync();
+        var question = Starts(phone).Asking!;
+        question.Names.ToList().ForEach(n => n.Typed = n.Name);
+        wire.Rewrite = static (path, text) => WithNewerRun(path, text, 9126, "refs/tags/v2.6.8");
+        wire.OnRead = ("/builds/9199/timeline", static async () => Json(await File.ReadAllTextAsync(Path.Combine(InventedPhone.Fixtures("default"), "deployments", "timeline-9126.json"))));
+        await ConfirmAsync(phone);
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(page.Problem).IsEqualTo("Nothing was sent: orders-api docs · Test runs v2.6.8 (run 9199) now, not v2.7.1 (run 9126). Start it again to check it against that.");
+    }
+
+    /// <summary>What is wrong with a name is said once its box was left, and not while it is written.</summary>
+    [Test]
+    public async Task A_name_that_does_not_match_says_so()
+    {
+        var name = new DeployName("Prod") { Typed = "prod" };
+        await Assert.That(name.Problem).IsNull();
+        name.Leave();
+        await Assert.That(name.Problem).IsEqualTo("Write it exactly as Prod, capitals too.");
+        name.Typed = "Pro";
+        await Assert.That(name.Problem).IsNull();
+        name.Typed = "Prod";
+        name.Leave();
+        await Assert.That(name.Problem).IsNull();
+        name.Typed = "";
+        name.Leave();
+        await Assert.That(name.Problem).IsNull();
     }
 
     /// <summary>A profile that marks none as production: each counts as that, and each name is typed, by itself.</summary>
@@ -245,6 +316,8 @@ public sealed partial class DeploymentStartTests
     [Test]
     [Arguments("left")]
     [Arguments("locked")]
+    [Arguments("back")]
+    [Arguments("link")]
     [Arguments("profile")]
     [Arguments("no profile")]
     [Arguments("switch")]
@@ -263,12 +336,70 @@ public sealed partial class DeploymentStartTests
         };
         var sent = starts.ConfirmAsync(question, Yes);
         await reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        await Assert.That(starts.IsSending(question)).IsTrue();
+        await Assert.That((starts.IsSending(question), starts.IsOut(question))).IsEqualTo((true, false));
         Interrupt(phone, question, how);
         goOn.SetResult();
         await sent;
         await Assert.That(wire.Written).IsEmpty();
         await Assert.That(starts.IsBusy).IsFalse();
+        await Assert.That(File.Exists(Path.Combine(phone.Folder, "changes"))).IsFalse();
+        if (how == "back")
+        {
+            await Assert.That(phone.App.Navigation.Top).IsEqualTo(new DeployScreen(DeployKind.Deploy, OnProd));
+            await Assert.That(Page(phone, DeployKind.Deploy, OnProd).Problem).IsEqualTo(DeploymentStarts.ClosedWords);
+            await Assert.That(Page(phone, DeployKind.Deploy, OnProd).WhyNot).IsNull();
+        }
+        else if (how == "link")
+        {
+            await Assert.That(phone.App.Navigation.Top).IsEqualTo(new WorkItemScreen(4101));
+            await Assert.That(phone.App.TakeWords()).IsEqualTo($"orders-api v2.8.0 to Prod and Demo: {DeploymentStarts.ClosedWords}");
+        }
+    }
+
+    /// <summary>Once it has gone out nothing takes it back, and closing the screen does not say so either.</summary>
+    [Test]
+    [Arguments("back")]
+    [Arguments("link")]
+    public async Task Leaving_after_it_went_out_stops_nothing(string how)
+    {
+        var until = new TaskCompletionSource();
+        var wire = new Wire { Until = until.Task };
+        using var phone = await OpenAsync(wire);
+        var starts = Starts(phone);
+        var question = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        var sent = ConfirmAsync(phone);
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        await Assert.That((starts.IsSending(question), starts.IsOut(question))).IsEqualTo((true, true));
+        Interrupt(phone, question, how);
+        await Assert.That(starts.WhyNot(51)).IsEqualTo("orders-api v2.8.0 to Prod and Demo is being started. Closing the screen did not stop it.");
+        until.SetResult();
+        await sent;
+        await Assert.That(wire.Written).HasSingleItem();
+        await Assert.That(phone.App.TakeWords()).IsEqualTo("Started orders-api v2.8.0 to Prod and Demo.");
+    }
+
+    /// <summary>Another profile while something is chosen, or asked: its screens close, with a word.</summary>
+    [Test]
+    [Arguments("profile", false)]
+    [Arguments("profile", true)]
+    [Arguments("no profile", false)]
+    public async Task Another_profile_closes_what_was_being_chosen(string how, bool isAsked)
+    {
+        using var phone = await OpenAsync(new Wire());
+        var page = await ChooseAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        if (isAsked)
+        {
+            await page.CheckAsync();
+        }
+
+        Interrupt(phone, null, how);
+        await Assert.That(phone.App.Navigation.Stack.Any(s => s is DeployScreen or DeployAskScreen)).IsFalse();
+        await Assert.That(phone.App.TakeWords()).IsEqualTo("The team profile was replaced, so the deployment you were choosing was closed.");
+        await Assert.That(Starts(phone).Asking).IsNull();
+        if (how == "profile")
+        {
+            await Assert.That((await ChooseAsync(phone, DeployKind.Deploy, OnProd, "Hurry")).WhyNot).IsNull();
+        }
     }
 
     [Test]
@@ -386,6 +517,53 @@ public sealed partial class DeploymentStartTests
         await check;
         await Assert.That((starts.Asking, phone.App.Navigation.Stack.Any(s => s is DeployAskScreen))).IsEqualTo((null, false));
         await Assert.That(wire.Written).IsEmpty();
+        if (how == "left")
+        {
+            await Assert.That(page.Problem).IsEqualTo(DeploymentStarts.CheckAgain);
+        }
+    }
+
+    /// <summary>A check of a screen that was closed asks nothing over a new one of the same target.</summary>
+    [Test]
+    public async Task A_check_is_of_the_screen_it_was_tapped_on()
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        var wire = new Wire { OnCheck = () => answer.Task };
+        using var phone = await OpenAsync(wire);
+        var check = (await ChooseAsync(phone, DeployKind.Deploy, OnProd, "Hotfix")).CheckAsync();
+        phone.App.Back();
+        phone.App.Session!.Keep(phone.App.Navigation.Stack);
+        phone.App.Navigation.Push(new DeployScreen(DeployKind.Deploy, OnProd));
+        var next = Page(phone, DeployKind.Deploy, OnProd);
+        await Assert.That((next.IsChecking, next.WhyNot)).IsEqualTo((false, "The check before this one is not answered yet."));
+        answer.SetResult(Json("""{"id":-1,"state":"unknown"}"""));
+        await check;
+        await Assert.That((Starts(phone).Asking, phone.App.Navigation.Top, next.Problem, next.WhyNot)).IsEqualTo(
+            (null, new DeployScreen(DeployKind.Deploy, OnProd), null, null));
+    }
+
+    /// <summary>With a choice open the question does not come up over it: it says to check again. Choosing something else ends the check.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_check_answered_under_a_choice_asks_nothing(bool chooses)
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        var wire = new Wire { OnCheck = () => answer.Task };
+        using var phone = await OpenAsync(wire);
+        var page = await ChooseAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        var check = page.CheckAsync();
+        phone.App.Navigation.Push(new DeployPickSheet(new DeployScreen(DeployKind.Deploy, OnProd), DeployPick.Version));
+        if (chooses)
+        {
+            phone.App.Back();
+            page.Choose(DeployPick.Version, "v2.7.1");
+        }
+
+        answer.SetResult(Json("""{"id":-1,"state":"unknown"}"""));
+        await check;
+        await Assert.That((Starts(phone).Asking, page.Problem)).IsEqualTo((null, chooses ? null : DeploymentStarts.CheckAgain));
+        await Assert.That(page.WhyNot).IsNull();
     }
 
     private static void Interrupt(InventedApp phone, DeployQuestion? question, string how)
@@ -432,7 +610,7 @@ public sealed partial class DeploymentStartTests
         switch (what)
         {
             case "another version runs there":
-                wire.Rewrite = static (path, text) => WithNewerRun(path, text);
+                wire.Rewrite = static (path, text) => WithNewerRun(path, text, 9119, "refs/tags/v2.6.8");
                 wire.OnRead = ("/builds/9199/timeline", static async () => Json(await File.ReadAllTextAsync(Path.Combine(InventedPhone.Fixtures("default"), "deployments", "timeline-9119.json"))));
                 break;
             case "one is on its way since":
@@ -487,29 +665,28 @@ public sealed partial class DeploymentStartTests
         return read.ToJsonString();
     }
 
-    // The run that runs there once more, with a later version and a number of its own.
-    private static string WithNewerRun(string path, string text)
+    // A run once more, with another version and a number of its own.
+    private static string WithNewerRun(string path, string text, int id, string at)
     {
         if (!path.Contains("/builds?", StringComparison.Ordinal) || JsonNode.Parse(text) is not { } read || read["value"] is not JsonArray runs
-            || runs.FirstOrDefault(r => (int?)r!["id"] == 9119) is not { } run)
+            || runs.FirstOrDefault(r => (int?)r!["id"] == id) is not { } run)
         {
             return text;
         }
 
         var newer = run.DeepClone();
-        (newer["id"], newer["buildNumber"], newer["sourceBranch"], newer["queueTime"]) = (9199, "20261214.99", "refs/tags/v2.6.8", "2026-12-14T09:00:00Z");
+        (newer["id"], newer["buildNumber"], newer["sourceBranch"], newer["queueTime"]) = (9199, "20261214.99", at, "2026-12-14T09:00:00Z");
         runs.Insert(0, newer);
         return read.ToJsonString();
     }
 
-    private static byte[] Without(string property)
+    private static byte[] Without(string property) =>
+        With(profile => profile["environments"]!.AsArray().ToList().ForEach(e => e!.AsObject().Remove(property)));
+
+    private static byte[] With(Action<JsonNode> change)
     {
         var profile = JsonNode.Parse(_profile, documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true })!;
-        foreach (var environment in profile["environments"]!.AsArray())
-        {
-            environment!.AsObject().Remove(property);
-        }
-
+        change(profile);
         return Encoding.UTF8.GetBytes(profile.ToJsonString());
     }
 
@@ -521,9 +698,9 @@ public sealed partial class DeploymentStartTests
 
     private static Task<bool> NotAsked(DeployQuestion question) => throw new InvalidOperationException("Android asked.");
 
-    private static async Task<InventedApp> OpenAsync(Wire wire, byte[]? profile = null, bool isOn = true)
+    private static async Task<InventedApp> OpenAsync(Wire wire, byte[]? profile = null, bool isOn = true, Func<PhoneEnvironment, PhoneEnvironment>? environment = null)
     {
-        var phone = new InventedApp(startsConnected: true, network: wire.Around);
+        var phone = new InventedApp(startsConnected: true, network: wire.Around, environment: environment);
         await phone.App.StartAsync();
         phone.App.Profiles.Choose("team.json", profile ?? Encoding.UTF8.GetBytes(_profile));
         if (isOn)

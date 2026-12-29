@@ -50,10 +50,26 @@ public abstract class QueuedRunPlan(ActiveConnection connection, TargetDeploymen
     /// <see cref="DeploymentPlan.Names"/>, for an app where a finger slips more easily. An environment the profile does not list
     /// counts as production, and so does every one of a profile that marks none: which it is, is not known then.
     /// </summary>
-    public IReadOnlyList<string> NamesAlways => [.. Environments.Where(MayBeProduction).Select(e => e.Environment).Distinct(StringComparer.OrdinalIgnoreCase)];
+    /// <param name="others">The other apps' targets it deploys (<see cref="OtherTargets"/>): theirs are typed too.</param>
+    public IReadOnlyList<string> NamesAlways(IReadOnlyList<TargetDeployments> others) =>
+        [.. Environments.Select(e => e.Environment).Concat(others.Select(o => o.Target.Environment)).Where(MayBeProduction).Distinct(StringComparer.OrdinalIgnoreCase)];
 
-    private bool MayBeProduction(DeployEnvironment environment) =>
-        environment.IsProduction || Connection.Profile.Environment(environment.Environment) is null || !Connection.Profile.EnvironmentList.Any(e => e.Production);
+    /// <summary>Whether an environment is production, or is not known not to be.</summary>
+    public bool MayBeProduction(string environment) =>
+        Connection.Profile.IsProduction(environment) || Connection.Profile.Environment(environment) is null || !Connection.Profile.EnvironmentList.Any(e => e.Production);
+
+    /// <summary>
+    /// What <see cref="DeploymentPlan.Warning"/> says of the app's own environments, for the other apps' targets the run deploys too
+    /// (<see cref="OtherTargets"/>): older than what runs there, not to be compared, on its way already. A line each.
+    /// </summary>
+    public IReadOnlyList<string> WarningsFor(IReadOnlyList<TargetDeployments> others)
+    {
+        ArgumentNullException.ThrowIfNull(others);
+        return [.. LinesOn([.. others.Select(o => new DeployEnvironment($"{o.Target.App} on {o.Target.Environment}", o, Connection.Profile.IsProduction(o.Target.Environment)))])];
+    }
+
+    /// <summary>What to look at on these, each named by its <see cref="DeployEnvironment.Environment"/>.</summary>
+    protected abstract IEnumerable<string> LinesOn(IReadOnlyList<DeployEnvironment> places);
 
     /// <summary>
     /// What else the profile says this run deploys, beside <see cref="Environments"/>: the other apps' targets of its pipeline there
@@ -138,17 +154,11 @@ public abstract class QueuedRunPlan(ActiveConnection connection, TargetDeploymen
     /// A line for each environment something waits or runs on already, or may: a run whose stages could not be read is named
     /// too, one that has finished as what it may have deployed (nothing of it is on its way).
     /// </summary>
-    protected IEnumerable<string> QueuedAsWell =>
-        Environments.SelectMany(e => new[] { AsWell(InFlight(e)), AsWell(NotKnown(e, finished: false)), NotKnown(e, finished: true) is { } line ? $"{line}." : null })
+    protected static IEnumerable<string> QueuedAsWell(IReadOnlyList<DeployEnvironment> places) =>
+        places.SelectMany(e => new[] { AsWell(InFlight(e)), AsWell(NotKnown(e, finished: false)), NotKnown(e, finished: true) is { } line ? $"{line}." : null })
             .OfType<string>();
 
-    /// <summary>
-    /// The production environments whose current run is not known: whatever is sent there may put an older version back, also a
-    /// ref the profile chose, so the environment's name is typed.
-    /// </summary>
-    protected IEnumerable<DeployEnvironment> NotKnownOn => Environments.Where(e => e.IsProduction && e.Target?.Current is null);
-
-    /// <summary>The warning for one of <see cref="NotKnownOn"/>.</summary>
+    /// <summary>The warning for a production environment whose current run is not known: whatever is sent there may put an older version back.</summary>
     protected static string NotKnownLine(DeployEnvironment environment, string what)
     {
         ArgumentNullException.ThrowIfNull(environment);

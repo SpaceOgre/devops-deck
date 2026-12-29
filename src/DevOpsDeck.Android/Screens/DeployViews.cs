@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Input;
 using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -123,7 +124,11 @@ internal sealed class DeployView : ScreenView
             page.Where is { } spoken ? $"{page.App}, {spoken.Name}" : null, DeployPick.Where)));
         if (page.Mode is { } mode)
         {
-            parts.Add(Part("mode", [mode], () => Pick("Mode", Ui.Text(mode, bold: true), string.Empty, mode, DeployPick.Mode)));
+            parts.Add(Part("mode", [mode, .. page.Goes], () => Pick("Mode", Ui.Column(Sizes.SmallGap, Ui.Text(mode, bold: true), Goes(page.Goes)), string.Empty, $"{mode}, goes to {Spoken(page.Goes)}", DeployPick.Mode)));
+        }
+        else if (page.Goes.Count > 0)
+        {
+            parts.Add(Part("goes", [.. page.Goes], () => Ui.RowOf(Ui.Pair("Goes to", Goes(page.Goes), Sizes.DeployFactName), $"Goes to {Spoken(page.Goes)}", null)));
         }
 
         var isAgain = page.Kind == DeployKind.Redeploy;
@@ -141,6 +146,11 @@ internal sealed class DeployView : ScreenView
         if (page.Warnings.Count > 0)
         {
             parts.Add(Part("warnings", [.. page.Warnings], () => DeployTop.Warnings(page.Warnings)));
+        }
+
+        if (page.MayTurnUp is { } mayTurnUp)
+        {
+            parts.Insert(0, Part("may turn up", [mayTurnUp], () => Ui.Padded(Ui.Banner(mayTurnUp, "Waiting"), Sizes.Gap)));
         }
 
         if (page.Problem is { } problem)
@@ -168,6 +178,12 @@ internal sealed class DeployView : ScreenView
             return DeployTop.Foot(foot);
         });
     }
+
+    // Where the run goes, before anything else is chosen: the mode decides it, not the row that was tapped.
+    private static Control Goes(IReadOnlyList<DeployGoes> goes) => Ui.Wrapped(
+        [Ui.Small("→", "Text.Secondary"), .. goes.Select(g => g.Mark is { } mark ? Ui.Wrapped(Cards.Environment(g.Environment), Ui.Small(mark, "Text.Primary")) : Cards.Environment(g.Environment))]);
+
+    private static string Spoken(IReadOnlyList<DeployGoes> goes) => string.Join(", ", goes.Select(g => g.Mark is { } mark ? $"{g.Environment.Name} ({mark})" : g.Environment.Name));
 
     private Control Pick(string label, Control? chosen, string empty, string? spoken, DeployPick pick)
     {
@@ -240,41 +256,40 @@ internal sealed class DeployAskView : ScreenView
     private readonly Shell _shell;
     private readonly DeploymentStarts _starts;
     private readonly DeployQuestion _question;
+    private readonly Border _header = new();
     private readonly Border _footer = new();
+    private readonly StackPanel _scrolled = new();
+
+    // The bar and the buttons are among what scrolls: with the keyboard up and large text they leave the field no room.
+    private bool _isLow;
 
     internal DeployAskView(Shell shell, DeploymentStarts starts, DeployQuestion question)
     {
         (_shell, _starts, _question) = (shell, starts, question);
-        Children.Add(DeployTop.Build(shell, question.Title, question.App));
+        _header.Child = DeployTop.Build(shell, question.Title, question.App);
+        Children.Add(_header);
         var body = new StackPanel { MaxWidth = Sizes.Reading };
         body.Children.Add(Ui.Padded(Ui.Beside(Ui.StatusIcon(StatusKind.Succeeded), Ui.Text("Azure DevOps has checked the run: it can start.")), Sizes.Gap));
-        body.Children.AddRange(question.Puts.Select(p => Ui.Padded(Put(p), Sizes.Gap)));
-        if (question.Also is { } also)
-        {
-            body.Children.Add(Ui.Padded(Said("Also deploys ", also, "."), Sizes.Gap));
-        }
-
+        body.Children.AddRange(question.Puts.Select(p => Ui.Padded(Put(p, question.IsOfApps), Sizes.Gap)));
+        body.Children.AddRange(question.Facts.Select(f => Ui.Padded(Ui.Pair(f.Label, Ui.Text(f.Text, bold: true), Sizes.DeployFactName), Sizes.Gap)));
         if (question.PartsText is { } parts)
         {
             body.Children.Add(Ui.Padded(Ui.Text(parts), Sizes.Gap));
         }
 
-        if (question.Warnings.Count > 0)
+        // One box, whatever there is to look at.
+        if ((IReadOnlyList<string>)[.. question.Production is { } production ? [production] : Array.Empty<string>(), .. question.Warnings] is { Count: > 0 } warnings)
         {
-            body.Children.Add(DeployTop.Warnings(question.Warnings));
-        }
-
-        if (question.Production is { } production)
-        {
-            body.Children.Add(RunRows.Box(production[..(production.IndexOf(". ", StringComparison.Ordinal) + 1)], [Ui.Small(production[(production.IndexOf(". ", StringComparison.Ordinal) + 2)..], "Text.Secondary")], StatusKind.Waiting));
+            body.Children.Add(DeployTop.Warnings(warnings));
         }
 
         body.Children.AddRange(question.Names.Select(Box));
-        Children.Add(new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }.At(row: 1));
+        _scrolled.Children.Add(body);
+        Children.Add(new ScrollViewer { Content = _scrolled, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }.At(row: 1));
         Children.Add(_footer.At(row: 2));
 
         // The keyboard comes up after the field has the cursor, and takes the room it was in.
-        SizeChanged += (_, _) => Dispatcher.UIThread.Post(() => (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as TextBox)?.BringIntoView(), DispatcherPriority.Background);
+        SizeChanged += (_, _) => Dispatcher.UIThread.Post(Fit, DispatcherPriority.Background);
         _starts.Changed += Draw;
         Draw();
     }
@@ -285,12 +300,36 @@ internal sealed class DeployAskView : ScreenView
 
     internal override void Closed() => _starts.Changed -= Draw;
 
-    private static Control Put(DeployPut put)
+    private static Control Put(DeployPut put, bool isOfApps)
     {
         // The words flow, with the badge among them; a screen reader hears one sentence.
-        var line = Ui.Wrapped(Said("It puts ", put.What, " on"), Cards.Environment(put.Environment), Said("in place of ", put.Before, "."));
-        AutomationProperties.SetName(line, $"It puts {put.What} on {put.Environment.Name} in place of {put.Before}.");
+        var what = isOfApps ? $"{put.App} {put.What}" : put.What;
+        var line = Ui.Wrapped(Said("It puts ", what, " on"), Cards.Environment(put.Environment), Said("in place of ", put.Before, "."));
+        AutomationProperties.SetName(line, $"It puts {what} on {put.Environment.Name} in place of {put.Before}.");
         return line;
+    }
+
+    private void Fit()
+    {
+        var isLow = Bounds.Height > 0 && Bounds.Height - _header.DesiredSize.Height - _footer.DesiredSize.Height < Sizes.FieldRoom;
+        if (isLow != _isLow)
+        {
+            _isLow = isLow;
+            var (from, to) = isLow ? (Children, _scrolled.Children) : (_scrolled.Children, Children);
+            from.RemoveAll([_header, _footer]);
+            to.Insert(0, _header);
+            to.Add(_footer);
+        }
+
+        // After that has its place: the words over the field too, when there is room for them.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box)
+            {
+                (box.Parent as Control)?.BringIntoView();
+                box.BringIntoView();
+            }
+        }, DispatcherPriority.Background);
     }
 
     private static TextBlock Said(string before, string bold, string after)
@@ -307,21 +346,49 @@ internal sealed class DeployAskView : ScreenView
         box.PlaceholderText = "Name of the environment";
         TextInputOptions.SetReturnKeyType(box, TextInputReturnKeyType.Done);
         box.Text = name.Typed;
+        var wrong = Ui.Small(string.Empty, "Status.Failed.Foreground");
+        AutomationProperties.SetLiveSetting(wrong, AutomationLiveSetting.Polite);
+        Tell();
         box.TextChanged += (_, _) =>
         {
-            name.Typed = box.Text ?? string.Empty;
-            Draw();
+            if (name.Typed != (box.Text ?? string.Empty))
+            {
+                name.Typed = box.Text ?? string.Empty;
+                Tell();
+                Draw();
+            }
         };
-        return Ui.Padded(Ui.Column(Sizes.SmallGap, Said("Type ", name.Name, " to go on"), box), Sizes.Gap);
+        box.LostFocus += (_, _) => Left();
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                Left();
+            }
+        };
+        return Ui.Padded(Ui.Column(Sizes.SmallGap, Said("Type ", name.Name, " to go on"), box, wrong), Sizes.Gap);
+
+        void Left()
+        {
+            name.Leave();
+            Tell();
+            if (wrong.IsVisible)
+            {
+                // Once it has its place, which may be under the buttons.
+                Dispatcher.UIThread.Post(() => wrong.BringIntoView(), DispatcherPriority.Background);
+            }
+        }
+
+        void Tell() => (wrong.Text, wrong.IsVisible) = (name.Problem ?? string.Empty, name.Problem is not null);
     }
 
     private void Draw()
     {
-        var isSending = _starts.IsSending(_question);
-        _footer.Child = Part("foot", [_question.IsReady, _question.Problem, _starts.IsBusy, isSending], () =>
+        var (isSending, isOut) = (_starts.IsSending(_question), _starts.IsOut(_question));
+        _footer.Child = Part("foot", [_question.IsReady, _question.Problem, _starts.IsBusy, isSending, isOut], () =>
         {
-            var cancel = Ui.Secondary("Cancel", _shell.Back);
-            cancel.IsEnabled = !isSending;
+            // Until it has gone out, closing the screen stops it, by whatever way.
+            var cancel = Ui.Secondary(isOut ? "Close" : "Cancel", _shell.Back);
             var buttons = new ButtonPair
             {
                 Children =
@@ -331,7 +398,7 @@ internal sealed class DeployAskView : ScreenView
                 },
             };
             var foot = Ui.Column(Sizes.Gap, buttons);
-            if ((isSending ? "Looking once more at what runs there, then it is sent" : _question.Problem) is { } words)
+            if ((isOut ? "It is being started. Closing this does not stop it." : isSending ? "Looking once more at what runs there, then it is sent" : _question.Problem) is { } words)
             {
                 var said = Ui.Small(words, isSending ? "Text.Secondary" : "Status.Failed.Foreground");
                 AutomationProperties.SetLiveSetting(said, AutomationLiveSetting.Polite);

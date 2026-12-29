@@ -65,7 +65,7 @@ public sealed class DeploymentsPage
     internal Func<int> Moment { get; init; } = static () => 0;
 
     /// <summary>All of it was read, by a read begun at this moment.</summary>
-    internal event Action<int>? WasRead;
+    internal event Action<int, IReadOnlyList<DeployRunSnapshot>>? WasRead;
 
     /// <summary>Each app with its environments; empty until something was read.</summary>
     public IReadOnlyList<DeployedApp> Apps { get; private set; } = [];
@@ -253,7 +253,7 @@ public sealed class DeploymentsPage
             await _store.SetAsync(_connection.CacheKey, StoreKey, list, at, TeamJsonContext.Default.DeploymentList);
             if (!read.List.IsPartial)
             {
-                WasRead?.Invoke(moment);
+                WasRead?.Invoke(moment, read.List.Runs);
             }
         }
     }

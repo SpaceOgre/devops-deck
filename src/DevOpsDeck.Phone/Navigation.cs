@@ -555,6 +555,21 @@ public sealed class Navigation
         Changed?.Invoke();
     }
 
+    /// <summary>Every screen of a deployment closes, and what is over one with it.</summary>
+    /// <returns>Whether there was one.</returns>
+    internal bool CloseDeployments()
+    {
+        var first = _stack.FindIndex(s => s is DeployScreen or DeployPickSheet or DeployMenuSheet or DeployAskScreen);
+        if (first < 0)
+        {
+            return false;
+        }
+
+        _stack.RemoveAll(s => s is DeployScreen or DeployPickSheet or DeployMenuSheet or DeployAskScreen);
+        Changed?.Invoke();
+        return true;
+    }
+
     /// <summary>
     /// Another branch was chosen: the choice closes, and the folder under it and those above that one are of the new branch, so
     /// that back goes up in the same branch.

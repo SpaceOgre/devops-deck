@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Profiles;
@@ -21,6 +22,9 @@ public sealed class RedeployPlan(
 {
     private readonly RedeploySettings _redeploy = DeploymentActionRules.RedeployOf(target.Target, connection.Profile)
         ?? throw new InvalidOperationException("The profile says nothing Redeploy queues for this target.");
+
+    /// <summary>The run deployed again; null while none is chosen.</summary>
+    public RedeploySource? Source => source;
 
     /// <inheritdoc />
     public override string ActionName => "Redeploy";
@@ -107,7 +111,7 @@ public sealed class RedeployPlan(
                 lines.Add($"What {Target.Target.Environment} runs now is {DeploymentPresenter.NotKnownText(Target)}: {source.Deployment.Label} may be older.");
             }
 
-            lines.AddRange(QueuedAsWell);
+            lines.AddRange(QueuedAsWell(Environments));
 
             if (source is not null && runs(source.RunId) is null)
             {
@@ -115,6 +119,38 @@ public sealed class RedeployPlan(
             }
 
             return lines.Count == 0 ? null : string.Join("\n", lines);
+        }
+    }
+
+    // Another app has other runs behind it, so what it gets is compared by its version.
+    /// <inheritdoc />
+    protected override IEnumerable<string> LinesOn(IReadOnlyList<DeployEnvironment> places)
+    {
+        if (source?.Deployment is { } again)
+        {
+            foreach (var env in places)
+            {
+                if (env.Target?.Current is not { } now)
+                {
+                    yield return $"What {env.Environment} runs now is {DeploymentPresenter.NotKnownText(env.Target)}: {again.Label} may be older.";
+                    continue;
+                }
+
+                var age = DeployGuards.AgeOf(new RunSource(again.Label, again.Version, source.RunId, again.SourceRef, again.Commit), env.Target);
+                if (age == RunDeployAge.Older)
+                {
+                    yield return $"{again.Label} is older than what {env.Environment} runs now ({now.Label}): this takes {env.Environment} back.";
+                }
+                else if (age == RunDeployAge.Unknown && env.IsProduction)
+                {
+                    yield return $"{env.Environment} is production. It runs {DeploymentPresenter.NowText(env.Target)}, which {again.Label} replaces. Whether that is older or newer cannot be told.";
+                }
+            }
+        }
+
+        foreach (var line in QueuedAsWell(places))
+        {
+            yield return line;
         }
     }
 

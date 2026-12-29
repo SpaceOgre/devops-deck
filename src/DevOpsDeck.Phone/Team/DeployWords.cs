@@ -19,6 +19,11 @@ public enum DeployKind
 /// <param name="IsOn">Whether it is deployed.</param>
 public sealed record DeployPartChoice(string Parameter, string Label, bool IsOn);
 
+/// <summary>An environment the run goes to.</summary>
+/// <param name="Environment">Where.</param>
+/// <param name="Mark">That it is production, or counts as it; else null.</param>
+public sealed record DeployGoes(EnvironmentName Environment, string? Mark);
+
 /// <summary>One line of a target's menu.</summary>
 /// <param name="Kind">What it does.</param>
 /// <param name="Title">Its words.</param>
@@ -62,9 +67,12 @@ internal static class DeployWords
         ? now.PartsNote is { } parts ? $"{now.Label} ({parts})" : now.Label
         : $"what runs there, which is {DeploymentPresenter.NotKnownText(target)}";
 
-    /// <summary>These targets in words; null for none.</summary>
-    internal static string? Named(IReadOnlyList<TargetDeployments> targets) =>
-        targets.Count == 0 ? null : WordText.Join([.. targets.Select(t => $"{t.Target.App} on {t.Target.Environment}")]);
+    /// <summary>Every environment the run goes to, production marked.</summary>
+    internal static IReadOnlyList<DeployGoes> Goes(QueuedRunPlan plan) =>
+    [
+        .. plan.Environments.Select(e => new DeployGoes(
+            EnvironmentName.Of(plan.Connection.Profile, e.Environment), e.IsProduction ? "production" : plan.MayBeProduction(e.Environment) ? "counts as production" : null)),
+    ];
 
     /// <summary>What the run deploys beyond the environment it was started on; null for nothing.</summary>
     internal static string? Also(QueuedRunPlan plan, IReadOnlyList<TargetDeployments> others)
@@ -72,17 +80,18 @@ internal static class DeployWords
         var target = plan.Target.Target;
         List<string> also =
         [
-            .. plan.Environments.Where(e => !string.Equals(e.Environment, target.Environment, StringComparison.OrdinalIgnoreCase)).Select(e => $"{target.App} on {e.Environment}"),
-            .. others.Select(o => $"{o.Target.App} on {o.Target.Environment}"),
+            .. plan.Environments.Where(e => !string.Equals(e.Environment, target.Environment, StringComparison.OrdinalIgnoreCase)).Select(e => $"{target.App} on {e.Environment} in place of {Runs(e.Target)}"),
+            .. others.Select(o => $"{o.Target.App} on {o.Target.Environment} in place of {Runs(o)}"),
         ];
         return also.Count == 0 ? null : WordText.Join(also);
     }
 
-    /// <summary>What to look at first, a line each.</summary>
-    internal static IReadOnlyList<string> Warnings(QueuedRunPlan plan) =>
+    /// <summary>What to look at first, a line each: of every target the run reaches, whichever app it belongs to.</summary>
+    internal static IReadOnlyList<string> Warnings(QueuedRunPlan plan, IReadOnlyList<TargetDeployments> others) =>
     [
         .. (plan as DeployPlan)?.NotCountedNote is { } note ? [note] : Array.Empty<string>(),
         .. plan.Warning?.Split('\n') ?? [],
+        .. plan.WarningsFor(others),
     ];
 
     /// <summary><c>Deploys API. Leaves out Web and Docs site.</c>; null without parts.</summary>

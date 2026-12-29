@@ -167,6 +167,26 @@ public class DeployLastLookTests
         await Assert.That(none.OtherTargets(opened.Targets)).IsEmpty();
     }
 
+    /// <summary>Another app's target gets the same lines as an environment of the app: taken back, not to be compared, on its way already.</summary>
+    [Test]
+    public async Task What_else_it_deploys_is_warned_of_as_its_own_is()
+    {
+        using var opened = await Opened.NewAsync();
+        var docs = opened.Targets.Single(t => t.Key == "orders-api docs/Test");
+        var web = opened.Targets.Single(t => t.Key == "web/Prod");
+        var older = DeployPlanTests.Version(opened.Plan.Connection, opened.Targets, "v2.6.1", [new DeployVersion("v2.6.1", new VersionNumber(2, 6, 1))]);
+        await Assert.That(older.WarningsFor([docs])).Contains("v2.6.1 is older than what orders-api docs on Test runs now (v2.7.1): this takes orders-api docs on Test back.");
+        await Assert.That(older.WarningsFor([web]).Any(l => l.StartsWith("web on Prod is production. It runs ", StringComparison.Ordinal) && l.Contains("cannot be told", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(older.WarningsFor([opened.Targets.Single(t => t.Key == "orders-api/Test")]).Any(l => l.Contains("this run is queued as well", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(older.WarningsFor([])).IsEmpty();
+
+        var prod = opened.Targets.Single(t => t.Key == "orders-api/Prod");
+        var source = DeploymentActionRules.Sources(prod)[^1];
+        var again = new RedeployPlan(opened.Plan.Connection, prod, opened.Run, source, [.. DeploymentActionRules.RedeployOf(prod.Target, opened.Plan.Connection.Profile)!.Parts!.Select(p => (p, true))]);
+        await Assert.That(again.WarningsFor([docs])).Contains($"{source.Deployment.Label} is older than what orders-api docs on Test runs now (v2.7.1): this takes orders-api docs on Test back.");
+        await Assert.That(again.WarningsFor([docs with { Now = new NoSuccessRead() }])).Contains($"What orders-api docs on Test runs now is not known: {source.Deployment.Label} may be older.");
+    }
+
     [Test]
     public async Task Every_production_and_every_environment_not_known_can_be_asked_for_by_name()
     {
@@ -174,7 +194,13 @@ public class DeployLastLookTests
         var profile = opened.Plan.Connection.Profile;
 
         // To production in place of a known version: the desktop asks for no name, the stricter rule does.
-        await Assert.That(opened.Plan.NamesAlways).IsEquivalentTo(["Prod"]);
+        await Assert.That(opened.Plan.NamesAlways([])).IsEquivalentTo(["Prod"]);
+
+        // Another app's target counts like its own, whatever environment it is on.
+        var docs = DeploymentActionRules.Modes(profile.Deployments!.Deploy!, "Test").Single(m => m.Name == "Docs");
+        var test = new DeployPlan(opened.Plan.Connection, opened.Targets.Single(t => t.Key == "orders-api/Test"), opened.Targets, [], docs, new DeployChoice.OfVersion(new DeployVersion("v2.8.0", null)), []);
+        await Assert.That(test.NamesAlways([])).IsEmpty();
+        await Assert.That(test.NamesAlways([opened.Targets.Single(t => t.Key == "web/Prod")])).IsEquivalentTo(["Prod"]);
 
         await Assert.That(With(profile with { Environments = [.. profile.EnvironmentList.Where(e => e.Name != "Demo")] })).IsEquivalentTo(["Prod", "Demo"]);
         await Assert.That(With(profile with { Environments = [.. profile.EnvironmentList.Select(e => e with { Production = false })] })).IsEquivalentTo(["Test", "Prod", "Demo"]);
@@ -183,7 +209,7 @@ public class DeployLastLookTests
         IReadOnlyList<string> With(ConnectionProfile other)
         {
             var shown = opened.Plan.Connection;
-            return DeployPlanTests.Version(new ActiveConnection(shown.Session, shown.Project, shown.ProjectId, shown.Team, shown.TeamId, other), opened.Targets, "v2.8.0").NamesAlways;
+            return DeployPlanTests.Version(new ActiveConnection(shown.Session, shown.Project, shown.ProjectId, shown.Team, shown.TeamId, other), opened.Targets, "v2.8.0").NamesAlways([]);
         }
     }
 

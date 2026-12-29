@@ -20,14 +20,23 @@ internal sealed class DeploySheets
     internal void Follow(PhoneSession session)
     {
         session.Starts.HasScreenLock = _app.Environment.HasScreenLock;
-        session.Starts.Asks += question => Ask(session, question);
+        session.Starts.Asks += (question, page) => Ask(session, question, page);
         session.Starts.Ended += (question, sent) => Ended(session, question, sent);
+        session.TeamReplaced += () => Close(session);
     }
 
-    private void Ask(PhoneSession session, DeployQuestion question)
+    // What was chosen with the profile before is not of this one, and its pages are gone.
+    private void Close(PhoneSession session)
     {
-        if (_app.Session == session && _app is { Front: PhoneFront.Screens, IsAway: false } && _app.Navigation.Top is DeployScreen { Kind: var kind, Target: var target }
-            && session.Team?.Deploy(new DeployScreen(kind, target))?.Plan?.Target.Key == question.Plan.Target.Key)
+        if (_app.Session == session && _app.Navigation.CloseDeployments())
+        {
+            _app.Say("The team profile was replaced, so the deployment you were choosing was closed.");
+        }
+    }
+
+    private void Ask(PhoneSession session, DeployQuestion question, object page)
+    {
+        if (_app.Session == session && _app is { Front: PhoneFront.Screens, IsAway: false } && _app.Navigation.Top is DeployScreen screen && session.Team?.Deploy(screen) == page)
         {
             _app.Navigation.Push(new DeployAskScreen(question));
         }
@@ -39,7 +48,7 @@ internal sealed class DeploySheets
 
     private void Withdraw()
     {
-        if (_app.Session?.Starts is { Asking: { } question } starts && _app.Navigation.Top != new DeployAskScreen(question))
+        if (_app.Session?.Starts is { Open: { } question } starts && _app.Navigation.Top != new DeployAskScreen(question))
         {
             starts.Withdraw();
         }
@@ -80,8 +89,9 @@ internal sealed class DeploySheets
             _app.Navigation.EndDeployment(question, sent.Started is { Run.Id: var run } ? new RunScreen(run) : null);
         }
 
-        // Back at the choice the reason stands there; anywhere else it is a line over whatever is on the screen by now.
-        if (outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent || !isThere)
+        // Back at the choice the reason stands there, also when the question was closed; anywhere else it is a line over whatever is on the screen by now.
+        var isSaid = isThere || _app.Navigation.Top is DeployScreen screen && session.Team?.Deploy(screen)?.Problem == sent.Result.Text;
+        if (outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent || !isSaid)
         {
             _app.Say(words, outcome == SendOutcome.MayHaveBeenSent ? () => session.Starts.Said(question.Plan.Pipeline) : null);
         }

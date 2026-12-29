@@ -242,12 +242,16 @@ public sealed class PhoneSession : IDisposable
         EnableMultipleHttp2Connections = true,
     };
 
+    /// <summary>Another team profile, or none, took the place of the one there was: what was chosen with that one is over.</summary>
+    internal event Action? TeamReplaced;
+
     /// <summary>
     /// Uses a team profile, or none. The deployments and the releases have a connection of their own with it: every other
     /// screen reads and says the same with a profile as without one.
     /// </summary>
     internal void Use(ConnectionProfile? profile, DateTimeOffset since = default)
     {
+        var wasThere = Team is not null;
         // What is asked was worked out with the profile before.
         Starts.Withdraw();
         Starts.Leave();
@@ -259,6 +263,11 @@ public sealed class PhoneSession : IDisposable
         foreach (var page in _approvals.Values)
         {
             page.Follow();
+        }
+
+        if (wasThere)
+        {
+            TeamReplaced?.Invoke();
         }
     }
 

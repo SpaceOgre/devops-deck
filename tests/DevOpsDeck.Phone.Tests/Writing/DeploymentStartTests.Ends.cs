@@ -1,4 +1,6 @@
+using System.Text.Json.Nodes;
 using DevOpsDeck.Phone.Fixtures;
+using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
 using DevOpsDeck.Phone.Tests.Support;
 using DevOpsDeck.Phone.Writing;
@@ -67,8 +69,205 @@ public sealed partial class DeploymentStartTests
         await page.RefreshAsync();
         await Assert.That(Starts(phone).IsUnsure(51)).IsFalse();
         await Assert.That(page.WhyNot).IsNull();
-        await Assert.That(page.Problem!).Contains("it may still turn up");
+        await Assert.That(page.MayTurnUp!).Contains("It may still turn up");
         await Assert.That(wire.Written).HasSingleItem();
+    }
+
+    /// <summary>What may still turn up is said on the choice and on the question, whatever is chosen, turned or left, for as long as it may.</summary>
+    [Test]
+    public async Task What_may_still_turn_up_stays_said()
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        var time = new Later();
+        using var phone = await OpenAsync(wire, environment: built => built with { Time = time });
+        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        await ConfirmAsync(phone);
+        var page = Page(phone, DeployKind.Deploy, OnProd);
+        await page.RefreshAsync();
+        await Assert.That(page.MayTurnUp!).StartsWith("It is not known whether orders-api v2.8.0 to Prod and Demo was started at ");
+        page.Choose(DeployPick.Version, "v2.7.1");
+        page.Turn("deployWeb", isOn: false);
+        await Assert.That(page.MayTurnUp).IsNotNull();
+        phone.App.Back();
+        phone.App.Session!.Keep(phone.App.Navigation.Stack);
+        var question = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        await Assert.That(question.Warnings[0]).IsEqualTo(Page(phone, DeployKind.Deploy, OnProd).MayTurnUp);
+        phone.App.Back();
+
+        // Another one that Azure DevOps refuses, or starts, says nothing about it either.
+        wire.Answer = _ => Wire.Answered(403);
+        await CheckAndConfirmAsync(phone);
+        await Assert.That(Page(phone, DeployKind.Deploy, OnProd).MayTurnUp).IsNotNull();
+        wire.Answer = null;
+        await CheckAndConfirmAsync(phone);
+        await Deployments(phone).RefreshAsync();
+        await Assert.That(Starts(phone).MayTurnUp(51)).IsNotNull();
+
+        // Also after a restart: it is still stored.
+        var saved = phone.App.Session!.Saved;
+        await Assert.That(phone.App.Unsure.DeploymentsOf(saved.Organisation, saved.UserId, saved.ProjectId)).HasSingleItem();
+
+        time.By = TimeSpan.FromMinutes(14);
+        await Assert.That(Starts(phone).MayTurnUp(51)).IsNotNull();
+        time.By = TimeSpan.FromMinutes(16);
+        await Assert.That(Starts(phone).MayTurnUp(51)).IsNull();
+        await Deployments(phone).RefreshAsync();
+        await Assert.That(phone.App.Unsure.Flush()).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(phone.Folder, "changes"))).IsFalse();
+    }
+
+    /// <summary>It is over with once the run is among the deployments: this person's, through that pipeline, of then, with what was sent.</summary>
+    [Test]
+    [Arguments("it", true)]
+    [Arguments("another person's", false)]
+    [Arguments("another version", false)]
+    [Arguments("another mode", false)]
+    [Arguments("an earlier one", false)]
+    public async Task A_run_that_turned_up_ends_it(string which, bool ends)
+    {
+        var me = Guid.Parse("5a3c1e00-0000-4000-8000-000000000001");
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire, environment: built => built with { Invented = (built.Invented!.Value.Connection with { UserId = me }, built.Invented.Value.Token) });
+        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        await ConfirmAsync(phone);
+        var now = phone.Invented.Time.GetUtcNow();
+        wire.Rewrite = (path, text) => WithRun(path, text, run =>
+        {
+            (run["id"], run["sourceBranch"], run["queueTime"]) = (9197, which == "another version" ? "refs/tags/v2.7.1" : "refs/tags/v2.8.0", now.AddMinutes(which == "an earlier one" ? -5 : 0).ToString("O"));
+            run["templateParameters"]!["environment"] = which == "another mode" ? "Release" : "Hotfix";
+            run["requestedFor"]!["id"] = which == "another person's" ? "5a3c1e00-0000-4000-8000-000000000002" : me.ToString("D");
+        });
+        wire.OnRead = ("/builds/9197/timeline", static async () => Json(await File.ReadAllTextAsync(Path.Combine(InventedPhone.Fixtures("default"), "deployments", "timeline-9129.json"))));
+        await Deployments(phone).RefreshAsync();
+        await Assert.That(Deployments(phone).Runs.Value!.List.Runs.Select(r => r.Id)).Contains(9197);
+        await Assert.That(Starts(phone).IsUnsure(51)).IsFalse();
+        await Assert.That(Starts(phone).MayTurnUp(51) is null).IsEqualTo(ends);
+    }
+
+    /// <summary>The moment of a read is that of its beginning: one that was under way while it was sent says nothing about it.</summary>
+    [Test]
+    public async Task A_read_that_was_under_way_does_not_make_it_known()
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire);
+        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        var (reached, goOn) = (new TaskCompletionSource(), new TaskCompletionSource());
+        wire.Hold = _ =>
+        {
+            reached.TrySetResult();
+            return goOn.Task;
+        };
+        var read = Deployments(phone).RefreshAsync();
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        wire.Hold = null;
+        await ConfirmAsync(phone);
+        await Assert.That((read.IsCompleted, Starts(phone).IsUnsure(51))).IsEqualTo((false, true));
+        goOn.SetResult();
+        await read;
+        await Assert.That(Deployments(phone).Runs.Value!.List.IsPartial).IsFalse();
+        await Assert.That(Starts(phone).IsUnsure(51)).IsTrue();
+        await Deployments(phone).RefreshAsync();
+        await Assert.That(Starts(phone).IsUnsure(51)).IsFalse();
+    }
+
+    /// <summary>A read that misses a part does not say that the run is not there.</summary>
+    [Test]
+    public async Task A_read_in_part_does_not_make_it_known()
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire);
+        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        await ConfirmAsync(phone);
+        wire.OnRead = ("statusFilter=notStarted", () => Task.FromResult(Wire.Answered(500)));
+        await Deployments(phone).RefreshAsync();
+        await Assert.That((Deployments(phone).Runs.Trouble, Deployments(phone).Runs.Value!.List.IsPartial)).IsEqualTo((null, true));
+        await Assert.That(Starts(phone).IsUnsure(51)).IsTrue();
+    }
+
+    /// <summary>The phone stores which pipeline and when, whatever is kept beside it, and no name or version.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task What_is_stored_of_it_is_a_number_and_a_time(bool remembers)
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire);
+        phone.App.Set(s => s with { RememberLists = remembers });
+        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        await ConfirmAsync(phone);
+        await Assert.That(phone.App.Unsure.Flush()).IsTrue();
+        var stored = new UnsureChanges(Path.Combine(phone.Folder, "changes"), phone.Keys, isOn: true);
+        await stored.LoadAsync();
+        var saved = phone.App.Session!.Saved;
+        var (item, state) = stored.DeploymentsOf(saved.Organisation, saved.UserId, saved.ProjectId).Single();
+        await Assert.That(item).IsEqualTo(new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 51, IsDeployment: true));
+        await Assert.That(DateTimeOffset.TryParseExact(state.State, "O", null, System.Globalization.DateTimeStyles.None, out _)).IsTrue();
+
+        var next = phone.Again();
+        await next.StartAsync();
+        await Assert.That(next.Session!.Starts.IsUnsure(51)).IsTrue();
+        if (!remembers)
+        {
+            await Assert.That(next.TakeWords()).StartsWith("It is not known whether the run was started (pipeline 51, ");
+        }
+
+        // Turned off, it stays, and what else there was goes.
+        next.Unsure.Note(new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 4101), "Active");
+        await Assert.That(next.Unsure.Flush()).IsTrue();
+        next.Set(s => s with { RememberLists = false });
+        var left = new UnsureChanges(Path.Combine(phone.Folder, "changes"), phone.Keys, isOn: true);
+        await left.LoadAsync();
+        await Assert.That((left.DeploymentsOf(saved.Organisation, saved.UserId, saved.ProjectId).Count, left.Of(saved.Organisation, saved.UserId, saved.ProjectId).Count)).IsEqualTo((1, 0));
+    }
+
+    /// <summary>What the phone cannot store is not sent, whether it keeps the rest or not.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task What_cannot_be_stored_is_not_sent(bool remembers)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        phone.App.Set(s => s with { RememberLists = remembers });
+        _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
+        phone.Keys.Made = () => throw new IOException("No room, invented.");
+        await ConfirmAsync(phone);
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(Page(phone, DeployKind.Deploy, OnProd).Problem!).Contains("the phone could not store that a run may be started");
+        phone.Keys.Made = null;
+    }
+
+    private static async Task CheckAndConfirmAsync(InventedApp phone)
+    {
+        var page = Page(phone, DeployKind.Deploy, OnProd);
+        await page.OpenAsync();
+        await page.CheckAsync();
+        Starts(phone).Asking!.Names.ToList().ForEach(n => n.Typed = n.Name);
+        await ConfirmAsync(phone);
+    }
+
+    // The run that waits on Prod once more, changed.
+    private static string WithRun(string path, string text, Action<JsonNode> change)
+    {
+        if (!path.Contains("/builds?", StringComparison.Ordinal) || JsonNode.Parse(text) is not { } read || read["value"] is not JsonArray runs
+            || runs.FirstOrDefault(r => (int?)r!["id"] == 9119) is not { } run)
+        {
+            return text;
+        }
+
+        var more = run.DeepClone();
+        change(more);
+        runs.Insert(0, more);
+        return read.ToJsonString();
+    }
+
+    private sealed class Later : TimeProvider
+    {
+        private readonly TimeProvider _of = System;
+
+        public TimeSpan By { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => _of.GetUtcNow() + By;
     }
 
     /// <summary>A read that began before it was sent says nothing about it.</summary>
@@ -78,12 +277,12 @@ public sealed partial class DeploymentStartTests
         var wire = new Wire { Answer = _ => Wire.Answered(500) };
         using var phone = await OpenAsync(wire);
         _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
-        Starts(phone).Seen(Starts(phone).Moment);
+        Starts(phone).Seen(Starts(phone).Moment, []);
         var before = Starts(phone).Moment;
         await ConfirmAsync(phone);
-        Starts(phone).Seen(before);
+        Starts(phone).Seen(before, []);
         await Assert.That(Starts(phone).IsUnsure(51)).IsTrue();
-        Starts(phone).Seen(Starts(phone).Moment);
+        Starts(phone).Seen(Starts(phone).Moment, []);
         await Assert.That(Starts(phone).IsUnsure(51)).IsFalse();
     }
 

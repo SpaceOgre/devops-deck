@@ -21,7 +21,7 @@ change (two: both).
 | [android-writing.md](docs/agents/android-writing.md) | Writing | **anything the phone sends** |
 | [android-my-work.md](docs/agents/android-my-work.md) | My work | `MyWork`, `My*View` |
 | [android-tests.md](docs/agents/android-tests.md) | Tests | `TestsPage`, `TestWords`, `TestViews` |
-| [android-team.md](docs/agents/android-team.md) | Profile, deployments, versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
+| [android-team.md](docs/agents/android-team.md) | Profile, versions | `src/DevOpsDeck.Phone/Team/` |
 | [android-deploying.md](docs/agents/android-deploying.md) | Deploying | `DeployPage`, `DeploymentStarts` |
 | [android-code.md](docs/agents/android-code.md) | Code | `FileView`, `CodeBar` |
 | [android-wiki.md](docs/agents/android-wiki.md) | Wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |

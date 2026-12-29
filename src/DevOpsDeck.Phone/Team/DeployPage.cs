@@ -81,6 +81,9 @@ public sealed class DeployPage
     /// <summary>The mode; null when there is none to choose between.</summary>
     public string? Mode { get; private set; }
 
+    /// <summary>Every environment the run goes to, production marked; empty for a redeploy, which goes to <see cref="Where"/> alone.</summary>
+    public IReadOnlyList<DeployGoes> Goes { get; private set; } = [];
+
     /// <summary>The version, or the run to deploy again.</summary>
     public string? What { get; private set; }
 
@@ -101,10 +104,13 @@ public sealed class DeployPage
     /// <summary>What could not be read of what it needs, or null.</summary>
     public Trouble? Trouble => _deployments.Runs.Trouble ?? (Kind == DeployKind.Deploy ? _team.Releases?.Versions.Trouble : null);
 
-    public bool IsChecking => _starts.IsChecking;
+    public bool IsChecking => _starts.IsCheckingFor(this);
 
     /// <summary>What became of the last try, or null.</summary>
     public string? Problem => Plan is { } plan ? _starts.ProblemOf(plan.Pipeline) : null;
+
+    /// <summary>That a run before this one, whose answer did not come, may still turn up; or null. It stays whatever is chosen.</summary>
+    public string? MayTurnUp => Plan is { } plan ? _starts.MayTurnUp(plan.Pipeline) : null;
 
     /// <summary>Why it cannot be checked now; null when it can.</summary>
     public string? WhyNot
@@ -181,11 +187,8 @@ public sealed class DeployPage
     /// <summary>Chooses a line of a choice.</summary>
     public void Choose(DeployPick pick, string key)
     {
-        if (IsChecking)
-        {
-            return;
-        }
-
+        // A check on its way is of what was chosen before.
+        _starts.Drop(this);
         switch (pick)
         {
             case DeployPick.Where when !string.Equals(_target, key, StringComparison.OrdinalIgnoreCase):
@@ -213,12 +216,10 @@ public sealed class DeployPage
     /// <summary>Whether a part is deployed.</summary>
     public void Turn(string parameter, bool isOn)
     {
-        if (!IsChecking)
-        {
-            _ticks[parameter] = isOn;
-            _starts.Forget();
-            Work();
-        }
+        _starts.Drop(this);
+        _ticks[parameter] = isOn;
+        _starts.Forget();
+        Work();
     }
 
     /// <summary>Reads what it needs, when it is due or only what the phone kept.</summary>
@@ -228,7 +229,7 @@ public sealed class DeployPage
     public Task RefreshAsync() => ReadAsync(pulled: true);
 
     /// <summary>The person tapped Check it.</summary>
-    public Task CheckAsync() => WhyNot is null && Plan is { } plan && What is { } what ? _starts.CheckAsync(plan, Targets, what, Parts) : Task.CompletedTask;
+    public Task CheckAsync() => WhyNot is null && Plan is { } plan && What is { } what ? _starts.CheckAsync(plan, Targets, what, Parts, this) : Task.CompletedTask;
 
     internal void Close()
     {
@@ -237,6 +238,7 @@ public sealed class DeployPage
         _team.Releases?.Changed -= Work;
         _starts.Changed -= Tell;
         News.Stop();
+        _starts.Drop(this);
         _starts.Forget();
     }
 
@@ -280,7 +282,8 @@ public sealed class DeployPage
             : Kind == DeployKind.Redeploy ? Again(target)
             : New(target);
         Facts = Plan is { } plan ? FactsOf(plan) : [];
-        Warnings = Plan is { Body: not null } warned ? DeployWords.Warnings(warned) : [];
+        Goes = Plan is DeployPlan going ? DeployWords.Goes(going) : [];
+        Warnings = Plan is { Body: not null } warned ? DeployWords.Warnings(warned, warned.OtherTargets(Targets)) : [];
         Changed?.Invoke();
     }
 
