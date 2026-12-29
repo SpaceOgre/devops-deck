@@ -14,7 +14,7 @@ namespace DevOpsDeck.App.Features.Releases;
 /// One row of the Releases page: a tagged version with one cell per environment, or the next version, not tagged yet.
 /// Updated in place on a refresh (<see cref="Update"/>), so the selection stays. No Avalonia types.
 /// </summary>
-public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneSubject
+public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneSubject, IMayHaveNoId
 {
     /// <summary>The kind a version's <see cref="Ref"/> names; no page opens it beside.</summary>
     public const string ItemKind = "version";
@@ -82,6 +82,8 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
 
     /// <summary>Whether it is the next version, not tagged yet.</summary>
     public bool IsNext => Next is not null;
+
+    bool IMayHaveNoId.HasNoId => IsNext;
 
     public ItemRef Ref => new(ItemKind, Name);
 
