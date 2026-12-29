@@ -387,7 +387,7 @@
                 <ScrollViewer IsVisible="{Binding IsDiscussionTab}">
                     <c:ReadableWidth>
                     <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.2}">
-                        <TextBlock Classes="small muted" Text="Loading the discussion…" IsVisible="{Binding Discussion.IsLoading}" />
+                        <TextBlock Classes="small muted" Text="Loading the discussion…" IsVisible="{Binding IsLoadingDiscussion}" />
                         <TextBlock Classes="small" Text="{Binding Discussion.Error}" TextWrapping="Wrap"
                                    IsVisible="{Binding Discussion.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <TextBlock Classes="small muted" Text="No comments yet." IsVisible="{Binding HasNoComments}" />
@@ -401,10 +401,16 @@
                                 <!-- The same comment unit as a pull request thread (Shared/Design/Controls/CommentBlock); a work
                                      item's comments are a flat list, newest first, so none is a reply. -->
                                 <DataTemplate x:DataType="wi:WorkItemCommentRow">
-                                    <c:CommentBlock Person="{Binding Author}" Author="{Binding AuthorName}" Age="{Binding Age}"
+                                    <c:CommentBlock IsFaceOpen="{Binding IsPickerOpen}" Person="{Binding Author}" Author="{Binding AuthorName}" Age="{Binding Age}"
                                                     AgeToolTip="{Binding AgeToolTip}"
                                                     EditCommand="{Binding Edit}" EditCommandParameter="{Binding}" EditToolTip="{Binding EditToolTip}" IsEditOff="{Binding IsEditOff}">
-                                        <ContentControl Content="{Binding Text}" ContentTemplate="{StaticResource WorkItemTextTemplate}" />
+                                        <c:CommentBlock.Face>
+                                            <wi:ReactionFace />
+                                        </c:CommentBlock.Face>
+                                        <StackPanel Spacing="{StaticResource Space.2}">
+                                            <ContentControl Content="{Binding Text}" ContentTemplate="{StaticResource WorkItemTextTemplate}" />
+                                            <wi:ReactionChips IsVisible="{Binding HasReactions}" />
+                                        </StackPanel>
                                     </c:CommentBlock>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

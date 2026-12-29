@@ -12,7 +12,11 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// <param name="CreatedAt">When it was written.</param>
 /// <param name="Text">Its text, in its marked format (else decided from the text).</param>
 /// <param name="RawText">The text as Azure DevOps sent it (the mentions in it are read from this).</param>
-public sealed record WorkItemCommentSnapshot(int Id, int Version, PersonKey Author, DateTimeOffset? CreatedAt, WorkItemText Text, string RawText);
+public sealed record WorkItemCommentSnapshot(int Id, int Version, PersonKey Author, DateTimeOffset? CreatedAt, WorkItemText Text, string RawText)
+{
+    /// <summary>The reactions it has, known kinds only, in the order both apps show them.</summary>
+    public IReadOnlyList<CommentReaction> Reactions { get; init; } = [];
+}
 
 /// <summary>The selected work item's discussion: its newest comments, newest first, and how many it has in all.</summary>
 /// <param name="Comments">At most <see cref="LoadWorkItemDiscussion.MaxComments"/>, newest first, deleted ones left out.</param>
@@ -24,7 +28,7 @@ public sealed record WorkItemDiscussion(IReadOnlyList<WorkItemCommentSnapshot> C
 }
 
 /// <summary>
-/// Reads the selected work item's discussion: one Comments - Get Comments call (api-version 7.2-preview.4), the newest
+/// Reads the selected work item's discussion: one Comments - Get Comments call (api-version 7.2-preview.4, with the reactions), the newest
 /// <see cref="MaxComments"/> newest first, as the work item form shows its discussion.
 /// </summary>
 public static class LoadWorkItemDiscussion
@@ -69,6 +73,9 @@ public static class LoadWorkItemDiscussion
             author,
             comment.CreatedDate,
             WorkItemText.Of(comment.Text, comment.Format),
-            comment.Text ?? string.Empty);
+            comment.Text ?? string.Empty)
+        {
+            Reactions = CommentReactions.Map(comment.Reactions),
+        };
     }
 }

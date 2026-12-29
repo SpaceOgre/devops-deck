@@ -505,6 +505,8 @@
                 <Border Name="PART_Rule" BorderBrush="{DynamicResource Border.Subtle}">
                     <StackPanel Spacing="{StaticResource Space.1}">
                         <DockPanel IsVisible="{TemplateBinding Author, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <ContentPresenter Name="PART_Face" DockPanel.Dock="Right" Content="{TemplateBinding Face}" VerticalAlignment="Center"
+                                              Opacity="0" IsHitTestVisible="False" />
                             <!-- The likes: a thumb and the count, a click likes or removes the like (see CommentBlock). -->
                             <Button Name="PART_Like" DockPanel.Dock="Right" Classes="ghost" IsVisible="False" Opacity="0" IsHitTestVisible="False"
                                     VerticalAlignment="Center"
@@ -544,6 +546,10 @@
              and takes clicks, once the comment has likes, the pointer is over the comment, or the focus is in it (Tab
              reaches the thumb, so the keyboard shows it). -->
         <Style Selector="^:hasLikes /template/ Button#PART_Like, ^:pointerover /template/ Button#PART_Like, ^:focus-within /template/ Button#PART_Like">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_Face, ^:focus-within /template/ ContentPresenter#PART_Face, ^:face-open /template/ ContentPresenter#PART_Face">
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="True" />
         </Style>

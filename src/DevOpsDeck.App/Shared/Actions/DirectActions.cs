@@ -19,6 +19,9 @@ public static class DirectActions
         // Pull request comments: a like and its removal.
         "like-comment", "remove-like",
 
+        // A reaction on a work item's comment, mine: each is the other's undo.
+        "add-reaction", "remove-reaction",
+
         // A thread's status, a work item's assignee and state (not to a completed or
         // removed state, which stays confirmed), and the merge queue's priority label.
         "resolve-thread", "reactivate-thread",
