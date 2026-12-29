@@ -43,8 +43,21 @@ public sealed record ReleaseCalendar(
     IReadOnlyList<CalendarSprint> Sprints,
     IReadOnlyList<CalendarEnvironment> Environments)
 {
+    /// <summary>The most environments the calendar is unfolded with by itself.</summary>
+    public const int UnfoldedEnvironments = 6;
+
     /// <summary>Everything the calendar says, in one text (its accessible name).</summary>
     public string Said => string.Join(' ', Sprints.Select(s => s.Said).Concat(Environments.Select(e => e.Said)));
+
+    /// <summary>
+    /// Whether this one can stay in <paramref name="later"/>'s place: it says the same and today's place has moved by less
+    /// than an hour. What is drawn then stays, with what a tap or a screen reader is on.
+    /// </summary>
+    public bool StandsFor(ReleaseCalendar later)
+    {
+        ArgumentNullException.ThrowIfNull(later);
+        return later.Said == Said && later.Today - Today < 1.0 / 24;
+    }
 
     /// <summary>The Mondays up to <paramref name="days"/> days in, which may be further than <see cref="Days"/>.</summary>
     public IEnumerable<CalendarWeek> Weeks(double days)

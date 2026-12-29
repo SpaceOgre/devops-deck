@@ -13,7 +13,7 @@ namespace DevOpsDeck.App.Features.Releases;
 public sealed partial class ReleaseHeadViewModel(SettingsStore settings, IReadOnlyList<EnvironmentHeader> environments) : ObservableObject
 {
     /// <summary>The most environments the calendar is unfolded with by itself.</summary>
-    public const int UnfoldedEnvironments = 6;
+    public const int UnfoldedEnvironments = ReleaseCalendar.UnfoldedEnvironments;
 
     /// <summary>The words, or null when the page shows no sprint.</summary>
     [ObservableProperty]
@@ -47,7 +47,7 @@ public sealed partial class ReleaseHeadViewModel(SettingsStore settings, IReadOn
     public void Update(ReleaseHead? words, ReleaseCalendar? calendar)
     {
         Words = words;
-        if (calendar is null || Calendar is null || calendar.Said != Calendar.Said || calendar.Today - Calendar.Today >= 1.0 / 24)
+        if (calendar is null || Calendar is null || !Calendar.StandsFor(calendar))
         {
             Calendar = calendar;
             Labels = [.. Environments.Select((e, i) => new CalendarEnvironmentLabel(e, calendar is not null && i < calendar.Environments.Count ? calendar.Environments[i].Runs : null))];

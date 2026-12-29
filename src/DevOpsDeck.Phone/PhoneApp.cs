@@ -1008,6 +1008,10 @@ public sealed partial class PhoneApp : IDisposable
     {
         var profile = Profiles.Of(session.Saved.ProjectId);
         session.Use(profile?.Used, profile?.Added ?? default);
+        if (session.Team is { } team && Settings.Find(session.Saved.ProjectId) is { } stored)
+        {
+            team.Show(stored.PipelinesTab);
+        }
     }
 
     private void Begin(ConnectFlow? connecting)
