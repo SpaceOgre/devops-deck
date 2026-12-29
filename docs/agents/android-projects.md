@@ -9,7 +9,7 @@ items have the same ids (`Support/TwoProjects.cs`). A new page or write gets its
 
 | Each project's own (`PhoneProject`) | The phone's |
 |---|---|
-| Team, profile, lists, Change pull requests, hidden pipelines, what the token check read, begun texts, changes without an answer | Organisation, person, token, when each write last went through, lock, theme, Remember the lists |
+| Team, profile, lists, Change pull requests, hidden pipelines, what the token check read, begun texts, changes without an answer | Organisation, person, token, when each write last went through, lock, theme, Remember the lists, whether the line about Change pull requests was hidden |
 
 - Every kept thing has the project's **id** with it: a folder for its lists and a file for its profile (`ProjectLists`, `TeamProfiles`), a
   field in the encrypted files. Never its name, which can change. **Anything new that is stored** is put on one side of the table.

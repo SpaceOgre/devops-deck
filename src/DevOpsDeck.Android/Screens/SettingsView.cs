@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using DevOpsDeck.App.Shared.About;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.Phone;
@@ -25,6 +27,13 @@ internal sealed class SettingsView : ScreenView
     private readonly Phone.PhoneApp _app;
     private readonly PhoneSession _session;
     private readonly StackPanel _rows = new() { MaxWidth = Sizes.Reading };
+    private readonly ScrollViewer _scroll;
+
+    // The heading over the switch "Change pull requests".
+    private Control? _doHeading;
+
+    // The screen was asked to begin at that switch, and has.
+    private bool _wentToSwitch;
 
     internal SettingsView(Shell shell, Phone.PhoneApp app, PhoneSession session)
     {
@@ -36,7 +45,8 @@ internal sealed class SettingsView : ScreenView
         var header = Ui.Column(0, Ui.BackButton(app.Back), Ui.Padded(title));
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
-        Children.Add(ScrollHandle.Over(new ScrollViewer { Content = _rows }).At(row: 1));
+        _scroll = new ScrollViewer { Content = _rows };
+        Children.Add(ScrollHandle.Over(_scroll).At(row: 1));
         app.Changed += Draw;
         app.Updates.Changed += Draw;
         Draw();
@@ -45,6 +55,18 @@ internal sealed class SettingsView : ScreenView
     internal override bool ShowsPlaces => false;
 
     internal override bool IsOf(Screen screen) => screen is SettingsScreen;
+
+    // Once, after the rows have their places: a finger's own scrolling is not undone when the screen is shown again.
+    internal override void Show(Screen screen)
+    {
+        if (screen is SettingsScreen { AtSwitch: true } && !_wentToSwitch)
+        {
+            _wentToSwitch = true;
+            Dispatcher.UIThread.Post(
+                () => _scroll.Offset = new Vector(0, _doHeading?.TranslatePoint(default, _rows)?.Y ?? 0),
+                DispatcherPriority.Background);
+        }
+    }
 
     // Also when the app is back from Android's page.
     internal override void Opened() => Draw();
@@ -73,7 +95,7 @@ internal sealed class SettingsView : ScreenView
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
             Part("writing", [], () => Ui.Setting(
                 "To comment, change a status or text, or approve", $"optional: {WriteScopes.WorkItems}, for comments on pull requests {WriteScopes.Threads}, and to approve or reject deployments {WriteScopes.Approvals} on the token. {WriteScopes.NotSeen}", null, "To comment, change a status or text, or approve", null)),
-            Part("do heading", [here], () => Ui.Section(here)),
+            Part("do heading", [here], () => _doHeading = Ui.Section(here)),
             Part("vote", [changes], () => Voting(changes)),
             Part("links heading", [], () => Ui.Section("Links")),
             Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
