@@ -22,7 +22,8 @@ public sealed partial class DeckApp : Application
         Resources["FontSize.Large"] = 17d;
         Resources["FontSize.Heading"] = 22d;
         Resources["ControlContentThemeFontSize"] = 15d;
-        // The system's own fonts, by character: no list of fonts by name, as the desktop has. Menlo comes with iOS.
+        // The app's default font (AppDelegate) and what it falls back to by character: no list of fonts by name, as the
+        // desktop has. Menlo comes with iOS.
         Resources["Font.Ui"] = FontFamily.Default;
         Resources["Font.Emoji"] = FontFamily.Default;
         Resources["Font.Mono"] = new FontFamily("Menlo");

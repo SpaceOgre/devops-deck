@@ -22,6 +22,9 @@ UIApplication.Main(args, null, typeof(AppDelegate));
 [Register("AppDelegate")]
 internal sealed class AppDelegate : AvaloniaAppDelegate<DeckApp>
 {
+    // Inter, not the system's font: with that one Avalonia draws spaces and digits far too wide on iOS.
+    protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) => base.CustomizeAppBuilder(builder).WithInterFont();
+
     public AppDelegate()
     {
         Trial.Ready += () =>

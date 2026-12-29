@@ -35,7 +35,7 @@ jobs:
     if: ${{ !github.event.repository.private }}
     # GitHub's standard runner with Xcode 27; macos-26 stops at Xcode 26.
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,9 +82,13 @@ jobs:
             # Code is coloured, and a diagram drawn, shortly after the screen.
             sleep 6
             xcrun simctl io "$device" screenshot "shots/$name.png"
-            cat "$data/Documents/ready.txt"
-            ! grep -q '^FAILED' "$data/Documents/ready.txt"
+            # All the pictures are taken before a failed one fails the step.
+            if ! cat "$data/Documents/ready.txt" || grep -q '^FAILED' "$data/Documents/ready.txt"; then
+              echo "::error::$name did not open"
+              failed=1
+            fi
           }
+          failed=0
 
           for theme in light dark; do
             xcrun simctl ui "$device" appearance "$theme"
@@ -94,6 +98,7 @@ jobs:
           done
           xcrun simctl ui "$device" appearance light
           shoot mywork-landscape --landscape
+          exit $failed
 
       - name: What the app said when it failed
         if: failure()

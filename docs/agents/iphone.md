@@ -11,6 +11,7 @@ phone app is.
   Its own screens, made for the trial; the Android project's are not used or moved.
 - The app of `DevOpsDeck.Phone` on `DevOpsDeck.Phone.Fixtures`, with `fixtures/default` as files in the app. Its token is
   the fixtures' fixed word, kept in memory.
+- Its font is Inter: with `FontFamily.Default` Avalonia drew spaces and digits far too wide in the simulator.
 - The design is linked from the desktop app, as in the Android project; Core shows it its internals.
 - Id `io.github.spaceogre.devopsdeck.fixtures`, name "DevOpsDeck invented". SideStore signs it again with another id and
   team, so it may depend on no entitlement, app group or fixed Keychain group.

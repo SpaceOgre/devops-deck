@@ -28,7 +28,14 @@ internal static class Trial
     internal static async Task<PhoneApp> OpenAsync(TrialStart start)
     {
         var invented = InventedAzureDevOps.Open(start.Fixtures);
-        var app = new PhoneApp(new PhoneEnvironment(Path.Combine(start.Folder, "app"), new InMemorySecretStore(), invented.Time, () => invented.Network, "trial")
+        // Each start is the first one: the token is kept in memory only, and settings that outlived it would ask for another.
+        var folder = Path.Combine(start.Folder, "app");
+        if (Directory.Exists(folder))
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        var app = new PhoneApp(new PhoneEnvironment(folder, new InMemorySecretStore(), invented.Time, () => invented.Network, "trial")
         {
             Invented = (invented.Connection, InventedAzureDevOps.Token),
             SystemName = start.System,
