@@ -165,6 +165,46 @@ public class AnsweredApprovalsTests
         await Assert.That(AnsweredApprovals.For(fixtures.Connection).IsAnswered(_plain)).IsFalse();
     }
 
+    // A success that does not show my answer in this approval: nothing of it says it was recorded.
+    [Test]
+    [Arguments("""{"count":0,"value":[]}""")]
+    [Arguments("""{"count":1,"value":[{"id":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved"}]}""")]
+    [Arguments("""{"count":1,"value":[{"id":"5a3c1e00-0000-4000-8000-00000000a131","status":"pending"}]}""")]
+    [Arguments("""{"count":1,"value":[{"id":"5a3c1e00-0000-4000-8000-00000000a131","status":"approved","steps":[{"actualApprover":{"id":"5a3c1e00-0000-4000-8000-000000000002"},"status":"approved"}]}]}""")]
+    [Arguments("""{"count":1,"value":[{"id":"5a3c1e00-0000-4000-8000-00000000a131","status":"pending","steps":[{"actualApprover":{"id":"5a3c1e00-0000-4000-8000-000000000001"},"status":"rejected"}]}]}""")]
+    [Arguments("not what was expected")]
+    public async Task An_answer_that_does_not_show_mine_says_it_is_not_known_and_reads_again(string body)
+    {
+        using var fixtures = new DefaultFixtures();
+        var approval = (await LoadApprovals.RunAsync(fixtures.Connection, null, false, CancellationToken.None)).Approvals.Single(a => a.Id == _plain);
+        fixtures.Capture.MapBody = (uri, read) => uri.Contains("/_apis/pipelines/approvals?api-version", StringComparison.Ordinal) ? body : read;
+        var refreshed = 0;
+        var pipeline = new ActionPipeline();
+        var sending = pipeline.RunAsync(ApproveDeployment.Create(fixtures.Connection, approval, () => refreshed++));
+        pipeline.Confirm();
+
+        await Assert.That(await sending).IsEqualTo(ActionOutcome.Failed);
+
+        await Assert.That(pipeline.LastResult!.Message).StartsWith("It is not known whether your answer was recorded: ");
+        await Assert.That(refreshed).IsEqualTo(1);
+        await Assert.That(AnsweredApprovals.For(fixtures.Connection).IsAnswered(_plain)).IsFalse();
+        await Assert.That(fixtures.Bodies.Count(b => b.Method == "PATCH")).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task An_answer_that_shows_mine_counts_while_others_are_still_asked()
+    {
+        using var fixtures = new DefaultFixtures();
+        var approval = (await LoadApprovals.RunAsync(fixtures.Connection, null, false, CancellationToken.None)).Approvals.Single(a => a.Id == _plain);
+        var pipeline = new ActionPipeline();
+        var sending = pipeline.RunAsync(ApproveDeployment.Create(fixtures.Connection, approval, null));
+        pipeline.Confirm();
+
+        await Assert.That(await sending).IsEqualTo(ActionOutcome.Sent);
+
+        await Assert.That(AnsweredApprovals.For(fixtures.Connection).Answer(_plain)!.Text).EndsWith("waiting for 1 more approver.");
+    }
+
     [Test]
     public async Task A_read_that_says_the_others_approved_ends_the_waiting_text()
     {

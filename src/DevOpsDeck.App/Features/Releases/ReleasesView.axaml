@@ -100,12 +100,14 @@
                                                     </ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="rel:EnvironmentHeader">
-                                                            <Panel Width="{StaticResource Size.ReleaseCell}" ClipToBounds="True" ToolTip.Tip="{Binding Name}">
-                                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" HorizontalAlignment="Center">
-                                                                    <c:ColourDot Status="Neutral" IsVisible="{Binding HasColour}" VerticalAlignment="Center"
+                                                            <!-- A long name trims inside its column, with the whole name in the tooltip. -->
+                                                            <Panel Width="{StaticResource Size.ReleaseCell}" Background="Transparent" ToolTip.Tip="{Binding Name}">
+                                                                <DockPanel HorizontalSpacing="{StaticResource Space.1}" HorizontalAlignment="Center"
+                                                                           Margin="{StaticResource Inset.ColumnHeader}">
+                                                                    <c:ColourDot DockPanel.Dock="Left" Status="Neutral" IsVisible="{Binding HasColour}" VerticalAlignment="Center"
                                                                                  Colour="{Binding Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
-                                                                    <c:Badge Text="{Binding Name}" Tone="{Binding Tone}" VerticalAlignment="Center" />
-                                                                </StackPanel>
+                                                                    <c:Badge Text="{Binding Name}" Tone="{Binding Tone}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                                </DockPanel>
                                                             </Panel>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>

@@ -414,10 +414,10 @@ GitRefs.cs              refs/heads/ and refs/tags/, and a ref's short name: the 
   and only its tail is kept (`TextTailLimits`: lines, kept bytes, a line's characters, and the bytes downloaded, past
   which it stops reading, also inside a line, and says so, `TextTail.ReachedDownloadCap`), with the total line count, so line numbers stay
   true. A 203, an HTML content type or a body whose first character is `<` is `SignInRequired` (the page's text is
-  never kept); other failures are the same `AdoApiException`s as JSON reads (an error body is read up to 64 KB). The
-  text never reaches a log line or an exception message. `BuildLogTests`.
+  never kept); other failures are the same `AdoApiException`s as JSON reads. `BuildLogTests`.
 - One `HttpClient` for the app, from `AdoHttp.CreateHttpClient()` (HTTP/2, 60 s timeout). The credential is
   added to each request by `AdoHttp`; never put it in `DefaultRequestHeaders`.
+- After the headers, `AnswerPatience` limits each wait for more of a body (`AdoHttpStalledAnswerTests`).
 - Paths are relative to the organisation (`_apis/projects`, `{project}/{team}/_apis/...`). Escape every name a
   user can type with `AdoPath.Segment` (team `Åland Team` → `%C3%85land%20Team`). Query parameters go in an
   `AdoQuery`, never in the path; `AdoHttp` adds `api-version` (default `AdoApiVersion.Default`, or pass

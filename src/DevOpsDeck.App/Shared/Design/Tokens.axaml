@@ -606,6 +606,8 @@
     <x:Double x:Key="Size.ViewPicker.Min">112</x:Double>
     <!-- A version row's cell per environment on the Releases page, and its column header above (the same width, so they line up). -->
     <x:Double x:Key="Size.ReleaseCell">64</x:Double>
+    <!-- Inside such a column header, so two long names beside each other never touch. -->
+    <Thickness x:Key="Inset.ColumnHeader">2,0</Thickness>
     <!-- The calendar in the Releases page's head (ReleaseCalendarPanel): a row, a bar in it, the space between the sprints
          and the environments, the line of dates; the label column's width (a long environment name trims past the
          widest); the room kept after today for "since … · v2.8.0 waits"; a tag's diamond; the freeze and today lines;
