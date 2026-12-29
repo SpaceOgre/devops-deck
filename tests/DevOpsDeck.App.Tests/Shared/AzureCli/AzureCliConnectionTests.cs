@@ -82,7 +82,7 @@ public class AzureCliConnectionTests
         await test.Connection.VerifyAsync();
 
         await Assert.That(test.Connection.State).IsEqualTo(ConnectionState.Failed);
-        await Assert.That(test.Connection.Error).IsEqualTo("You are not signed in to the Azure CLI. Run az login in a terminal, then try again.");
+        await Assert.That(test.Connection.Error).IsEqualTo("You are not signed in to the Azure CLI. Run az login --allow-no-subscriptions in a terminal, then try again.");
         await Assert.That(test.Azure.Requests).IsEmpty();
         await Assert.That(test.Connection.Primary).IsNotNull();
     }

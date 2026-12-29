@@ -82,7 +82,7 @@ public class AzureCliCredentialTests
         await Assert.That(await test.GetAsync()).IsEqualTo("token-1");
 
         test.Time.Advance(TimeSpan.FromMinutes(3));
-        await Assert.That((await test.FailAsync()).Message).IsEqualTo("Your Azure CLI sign-in has expired. Run az login in a terminal, then try again.");
+        await Assert.That((await test.FailAsync()).Message).IsEqualTo("Your Azure CLI sign-in has expired. Run az login --allow-no-subscriptions in a terminal, then try again.");
         await Assert.That(test.Credential.Problem).IsEqualTo(new AzureCliProblem.Expired(null));
         await Assert.That(test.Problems).IsEqualTo(1);
     }
