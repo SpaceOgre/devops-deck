@@ -77,7 +77,18 @@ internal sealed class InstalledAzureCli(Func<string?> find, TimeSpan limit) : IA
 
     private async Task<AzureCliAnswer> RunAsync(AdoOrganization organization, Guid? tenant, CancellationToken cancellationToken)
     {
-        if (find() is not { } az)
+        string? az;
+        try
+        {
+            // A folder that does not answer is not waited for longer than the Azure CLI itself.
+            az = await Task.Run(find, cancellationToken).WaitAsync(limit, cancellationToken);
+        }
+        catch (TimeoutException)
+        {
+            return new AzureCliProblem.TookTooLong();
+        }
+
+        if (az is null)
         {
             return new AzureCliProblem.NotInstalled();
         }
@@ -94,15 +105,15 @@ internal sealed class InstalledAzureCli(Func<string?> find, TimeSpan limit) : IA
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         stop.CancelAfter(limit);
-        var output = new Written();
-        var errors = new Written();
-        using (process)
+        var output = new AzureCliText(MostBytes);
+        var errors = new AzureCliText(MostBytes);
+        var read = Task.CompletedTask;
         using (stop.Token.Register(() => End(process)))
         {
             try
             {
                 process.StandardInput.Close();
-                var read = Task.WhenAll(output.ReadAsync(process.StandardOutput.BaseStream), errors.ReadAsync(process.StandardError.BaseStream));
+                read = Task.WhenAll(output.ReadAsync(process.StandardOutput.BaseStream), errors.ReadAsync(process.StandardError.BaseStream));
                 await process.WaitForExitAsync(stop.Token);
                 await Task.WhenAny(read, Task.Delay(_lastWords, stop.Token));
                 stop.Token.ThrowIfCancellationRequested();
@@ -123,10 +134,21 @@ internal sealed class InstalledAzureCli(Func<string?> find, TimeSpan limit) : IA
             finally
             {
                 End(process);
-                output.Clear();
-                errors.Clear();
+
+                // A process it left behind may still write: nothing of that is kept.
+                output.End();
+                errors.End();
+                _ = CloseAsync(process, read);
             }
         }
+    }
+
+    // Closing a stream waits for a read that is on its way, for as long as a process left behind keeps the other end open: so
+    // the reads end first, and nobody waits for this.
+    private static async Task CloseAsync(Process process, Task read)
+    {
+        await read;
+        process.Dispose();
     }
 
     private static void End(Process process)
@@ -141,59 +163,6 @@ internal sealed class InstalledAzureCli(Func<string?> find, TimeSpan limit) : IA
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException or AggregateException)
         {
             // It has ended by itself meanwhile.
-        }
-    }
-
-    // What one of its streams wrote, up to the limit; the rest is read and dropped, so it never waits for a reader.
-    private sealed class Written
-    {
-        private readonly byte[] _bytes = new byte[MostBytes];
-        private volatile int _length;
-        private volatile bool _isCut;
-
-        public ReadOnlySpan<byte> Bytes => _bytes.AsSpan(0, _length);
-
-        public bool IsCut => _isCut;
-
-        public async Task ReadAsync(Stream from)
-        {
-            byte[]? rest = null;
-            try
-            {
-                while (true)
-                {
-                    var isFull = _length == _bytes.Length;
-                    rest ??= isFull ? new byte[4096] : null;
-                    var read = await from.ReadAsync(isFull ? rest : _bytes.AsMemory(_length)).ConfigureAwait(false);
-                    if (read == 0)
-                    {
-                        return;
-                    }
-
-                    if (isFull)
-                    {
-                        _isCut = true;
-                    }
-                    else
-                    {
-                        _length += read;
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
-            {
-                // The process was ended.
-            }
-            finally
-            {
-                rest?.AsSpan().Clear();
-            }
-        }
-
-        public void Clear()
-        {
-            _length = 0;
-            Array.Clear(_bytes);
         }
     }
 }

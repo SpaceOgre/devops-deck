@@ -30,11 +30,20 @@ internal sealed partial class AzureCliJsonContext : JsonSerializerContext;
 /// </summary>
 internal static partial class AzureCliReply
 {
-    // Microsoft Entra's error numbers that say the person is not known in the tenant, or that there is no such tenant.
-    private static readonly HashSet<int> _otherCompany = [50020, 50034, 90002, 90072];
+    // Microsoft Entra's error numbers, each as Microsoft's page describes it (see azure-cli.md). Those that say that the
+    // person is not known in the tenant, or that there is no such tenant.
+    private static readonly HashSet<int> _otherCompany = [50020, 50034, 51004, 90002, 90072];
 
-    // Those that signing in again does not change: a policy that gives no token, or an account that is off or not let in.
-    private static readonly HashSet<int> _notLetIn = [50057, 50105, 53000, 53001, 53002, 53003, 53004, 530031, 530032, 530033];
+    // Those that signing in again does not change: a policy, the account, the app or the resource, or a consent that is missing.
+    private static readonly HashSet<int> _notLetIn =
+    [
+        50053, 50057, 50097, 50105, 50129, 50131, 53000, 53001, 53002, 53003, 53011, 65001, 65004, 65005, 90094, 500011, 500014, 500021, 500022,
+        530032, 530034, 530035, 650052, 650056, 650057, 700016, 7000112,
+    ];
+
+    // Those that signing in again repairs: a sign-in, a password or a second factor that is missing or has expired.
+    private static readonly HashSet<int> _signInAgain =
+        [50055, 50058, 50072, 50074, 50076, 50078, 50079, 50089, 50126, 50132, 50133, 50140, 50144, 50173, 53004, 70008, 70043, 700082, 700084];
 
     private static readonly string[] _noNetwork =
         ["Max retries exceeded", "Failed to establish a new connection", "NameResolutionError", "getaddrinfo failed", "Connection aborted", "ConnectionError"];
@@ -72,12 +81,13 @@ internal static partial class AzureCliReply
         int[] numbers = [.. EntraError().Matches(errors).Select(m => int.Parse(m.Groups[1].ValueSpan, System.Globalization.CultureInfo.InvariantCulture))];
         return numbers.Any(_otherCompany.Contains) ? new AzureCliProblem.OtherCompany(organization.Name, tenant)
             : numbers.Any(_notLetIn.Contains) ? new AzureCliProblem.NotLetIn(organization.Name)
-            : numbers.Length > 0 ? new AzureCliProblem.NotSignedIn(tenant)
+            : numbers.Any(_signInAgain.Contains) ? new AzureCliProblem.NotSignedIn(tenant)
+            : numbers.Length > 0 ? new AzureCliProblem.OtherError(numbers[0])
             : _noNetwork.Any(w => errors.Contains(w, StringComparison.OrdinalIgnoreCase)) ? new AzureCliProblem.NotAsked(AdoErrorKind.Network)
             : errors.Contains("az login", StringComparison.OrdinalIgnoreCase) ? new AzureCliProblem.NotSignedIn(null)
             : new AzureCliProblem.NotUnderstood();
     }
 
-    [GeneratedRegex(@"AADSTS(\d{1,9})", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"AADSTS(\d{1,9})(?!\d)", RegexOptions.CultureInvariant)]
     private static partial Regex EntraError();
 }

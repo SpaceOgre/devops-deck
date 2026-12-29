@@ -15,6 +15,7 @@ public closed record AzureCliProblem(string Message, string Advice, string? Comm
     private static readonly string[] _openings =
     [
         "The Azure CLI was not found", "You are not signed in to the Azure CLI.", "Your sign-in is for another company", "Your Azure CLI sign-in has expired.",
+        "Microsoft Entra ID refused your Azure CLI sign-in", "Azure DevOps has no organisation at this address that your account can see.",
         "The Azure CLI took too long", "The Azure CLI gave an answer", "The Azure CLI is now signed in as someone else.", "Your Azure CLI sign-in could not be checked.",
     ];
 
@@ -48,6 +49,16 @@ public closed record AzureCliProblem(string Message, string Advice, string? Comm
     /// <summary>It did not answer in time, and was ended.</summary>
     public sealed record TookTooLong() : AzureCliProblem("The Azure CLI took too long to answer.", $"Try again, {OrToken}");
 
+    /// <summary>Microsoft Entra ID gave an error the app has no words for: its number finds what it means.</summary>
+    public sealed record OtherError(int Number) : AzureCliProblem(
+        $"Microsoft Entra ID refused your Azure CLI sign-in (AADSTS{Number}).", "An access token may still work.");
+
+    /// <summary>There is no such organisation, as far as the person's account sees.</summary>
+    public sealed record NoOrganization() : AzureCliProblem("Azure DevOps has no organisation at this address that your account can see.", "Check the URL.")
+    {
+        public override AdoErrorKind Kind => AdoErrorKind.NotFound;
+    }
+
     /// <summary>It answered in a form the app does not know, or failed in a way it does not know.</summary>
     public sealed record NotUnderstood() : AzureCliProblem("The Azure CLI gave an answer the app does not understand.", $"Update the Azure CLI, {OrToken}");
 
@@ -63,7 +74,9 @@ public closed record AzureCliProblem(string Message, string Advice, string? Comm
         "The Azure CLI is now signed in as someone else.", $"Sign in as before, or connect to {Organization} again.", Login(Tenant));
 
     /// <summary>Nobody could be asked: no network, or Azure DevOps has a problem. It says nothing about the sign-in.</summary>
-    public sealed record NotAsked(AdoErrorKind Why) : AzureCliProblem("Your Azure CLI sign-in could not be checked.", "Check your connection and try again.")
+    public sealed record NotAsked(AdoErrorKind Why) : AzureCliProblem(
+        "Your Azure CLI sign-in could not be checked.",
+        Why == AdoErrorKind.Network ? "Check your connection and try again." : "Azure DevOps had a problem. Try again in a moment.")
     {
         public override AdoErrorKind Kind => Why;
     }

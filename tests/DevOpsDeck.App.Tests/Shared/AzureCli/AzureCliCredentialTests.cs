@@ -210,6 +210,185 @@ public class AzureCliCredentialTests
     }
 
     [Test]
+    public async Task Without_a_network_the_pause_stays_short_and_the_token_is_kept_to_be_checked_again()
+    {
+        using var test = new Setup();
+        test.Unreachable = true;
+        await test.FailAsync();
+        for (var i = 2; i <= 8; i++)
+        {
+            await test.FailAsync();
+            test.Time.Advance(TimeSpan.FromSeconds(11));
+            await test.FailAsync();
+            await Assert.That(test.Checked.Count).IsEqualTo(i);
+        }
+
+        await Assert.That(test.Cli.Asked.Count).IsEqualTo(1);
+        await Assert.That(test.Credential.IsIn("it says token-1")).IsTrue();
+        test.Unreachable = false;
+        test.Time.Advance(TimeSpan.FromSeconds(11));
+
+        await Assert.That(await test.GetAsync()).IsEqualTo("token-1");
+        await Assert.That(test.Cli.Asked.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_kept_token_that_is_refused_makes_place_for_a_new_one()
+    {
+        using var test = new Setup();
+        test.Unreachable = true;
+        await test.FailAsync();
+        test.Unreachable = false;
+        test.Refused.Add("token-1");
+        test.Time.Advance(TimeSpan.FromSeconds(11));
+
+        await Assert.That(await test.GetAsync()).IsEqualTo("token-2");
+    }
+
+    [Test]
+    public async Task The_azure_cli_without_a_network_is_asked_again_after_the_same_short_pause()
+    {
+        using var test = new Setup();
+        test.Cli.Answer = () => new AzureCliProblem.NotAsked(AdoErrorKind.Network);
+        for (var i = 1; i <= 8; i++)
+        {
+            await test.FailAsync();
+            await test.FailAsync();
+            await Assert.That(test.Cli.Asked.Count).IsEqualTo(i);
+            test.Time.Advance(TimeSpan.FromSeconds(11));
+        }
+    }
+
+    [Test]
+    public async Task A_press_asks_at_once_but_presses_in_a_row_ask_once()
+    {
+        using var test = new Setup();
+        test.Cli.Answer = () => new AzureCliProblem.NotSignedIn(null);
+        await test.FailAsync();
+        for (var i = 0; i < 5; i++)
+        {
+            test.Credential.PersonAsks();
+            await test.FailAsync();
+        }
+
+        await Assert.That(test.Cli.Asked.Count).IsEqualTo(2);
+        test.Time.Advance(TimeSpan.FromSeconds(6));
+        await test.FailAsync();
+        await Assert.That(test.Cli.Asked.Count).IsEqualTo(2);
+
+        test.Cli.Answer = test.NextToken;
+        test.Credential.PersonAsks();
+        await Assert.That(await test.GetAsync()).IsEqualTo("token-1");
+        test.Time.Advance(TimeSpan.FromSeconds(6));
+        test.Credential.PersonAsks();
+        await test.GetAsync();
+        await Assert.That(test.Cli.Asked.Count).IsEqualTo(3);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_token_refused_while_it_is_being_renewed_is_checked_before_it_is_dropped(bool isRevoked)
+    {
+        using var test = new Setup();
+        var sent = await test.Credential.GetAuthorizationAsync(default);
+        test.Time.Advance(TimeSpan.FromMinutes(57));
+        var hold = new TaskCompletionSource();
+        test.Cli.Until = hold.Task;
+        test.Cli.Answer = () => new AzureCliProblem.TookTooLong();
+        await test.GetAsync();
+        if (isRevoked)
+        {
+            test.Refused.Add("token-1");
+        }
+
+        await Assert.That(test.Credential.Refused(sent)).IsTrue();
+        var next = isRevoked ? null : test.GetAsync();
+        var failing = isRevoked ? test.FailAsync() : null;
+        hold.SetResult();
+
+        await Assert.That(next is null ? null : await next).IsEqualTo(isRevoked ? null : "token-1");
+        await Assert.That(failing is null ? null : (await failing).Message).IsEqualTo(isRevoked ? new AzureCliProblem.TookTooLong().Text : null);
+        await Assert.That(test.Checked).IsEquivalentTo(["token-1", "token-1"]);
+        await Assert.That(test.Problems).IsEqualTo(isRevoked ? 1 : 0);
+    }
+
+    [Test]
+    public async Task Separate_refusals_do_not_add_up_and_a_new_token_starts_from_the_beginning()
+    {
+        using var test = new Setup();
+        var sent = await test.Credential.GetAuthorizationAsync(default);
+
+        // Each on its own, minutes apart: looked at every time.
+        for (var i = 0; i < 6; i++)
+        {
+            await Assert.That(test.Credential.Refused(sent)).IsTrue();
+            await test.GetAsync();
+            test.Time.Advance(TimeSpan.FromMinutes(6));
+        }
+
+        // One after the other: less and less often.
+        var looked = test.Checked.Count;
+        for (var i = 0; i < 30; i++)
+        {
+            test.Credential.Refused(sent);
+            await test.GetAsync();
+            test.Time.Advance(TimeSpan.FromSeconds(20));
+        }
+
+        await Assert.That(test.Checked.Count - looked).IsLessThan(6);
+
+        test.Time.Advance(TimeSpan.FromMinutes(20));
+        sent = await test.Credential.GetAuthorizationAsync(default);
+        await Assert.That(sent.Parameter).IsEqualTo("token-2");
+        test.Refused.Add("token-2");
+        await Assert.That(test.Credential.Refused(sent)).IsTrue();
+        await Assert.That(await test.GetAsync()).IsEqualTo("token-3");
+        test.Refused.Add("token-3");
+        await Assert.That(test.Credential.Refused(new AuthenticationHeaderValue("Bearer", "token-3"))).IsTrue();
+        await Assert.That(await test.GetAsync()).IsEqualTo("token-4");
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_question_begun_before_the_press_does_not_answer_it(bool isF5)
+    {
+        using var test = new Setup();
+        var hold = new TaskCompletionSource();
+        test.Cli.Until = hold.Task;
+        var answers = new Queue<AzureCliAnswer>([new AzureCliProblem.NotSignedIn(null), test.NextToken()]);
+        test.Cli.Answer = answers.Dequeue;
+        var before = test.GetAsync();
+        await Wait.UntilAsync(() => test.Cli.Asked.Count == 1);
+
+        if (isF5)
+        {
+            test.Credential.PersonAsks();
+        }
+
+        var trying = isF5 ? null : test.Credential.TryAgainAsync();
+        hold.SetResult();
+
+        await Assert.That(await before).IsEqualTo("token-1");
+        await Assert.That(trying is null ? null : await trying).IsNull();
+        await Assert.That(test.Cli.Asked.Count).IsEqualTo(2);
+        await Assert.That(test.Problems).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task An_address_without_an_organisation_is_told_as_that()
+    {
+        using var test = new Setup();
+        test.IsMissing = true;
+
+        var error = await test.FailAsync();
+
+        await Assert.That(error.Kind).IsEqualTo(AdoErrorKind.NotFound);
+        await Assert.That(error.Message).IsEqualTo("Azure DevOps has no organisation at this address that your account can see. Check the URL.");
+    }
+
+    [Test]
     public async Task A_token_that_has_already_ended_is_not_understood()
     {
         using var test = new Setup();
@@ -254,7 +433,8 @@ public class AzureCliCredentialTests
 
         await waiting;
         await Assert.That(test.Cli.Ended).IsEqualTo(1);
-        await Assert.That(test.Credential.Redact("token-1")).IsEqualTo("token-1");
+        await Assert.That(test.Credential.Redact("an answer still under way with token-1")).IsEqualTo("***");
+        await Assert.That(test.Credential.IsIn("token-1")).IsFalse();
         await Assert.That(test.Credential.Refused(new AuthenticationHeaderValue("Bearer", "token-1"))).IsFalse();
         await test.FailAsync();
         await Assert.That(test.Cli.Asked.Count).IsEqualTo(2);
@@ -289,6 +469,8 @@ public class AzureCliCredentialTests
 
         public bool Unreachable { get; set; }
 
+        public bool IsMissing { get; set; }
+
         public int Problems { get; private set; }
 
         public AzureCliAnswer NextToken() => new AzureCliToken($"token-{++_given}", Time.GetUtcNow().AddHours(1));
@@ -304,6 +486,7 @@ public class AzureCliCredentialTests
             var token = (await credential.GetAuthorizationAsync(cancellationToken)).Parameter!;
             Checked.Add(token);
             return Unreachable ? throw new AdoApiException(AdoErrorKind.Network, "No network.")
+                : IsMissing ? throw new AdoApiException(AdoErrorKind.NotFound, "None.")
                 : Refused.Contains(token) ? throw new AdoApiException(AdoErrorKind.Unauthorized, "No.")
                 : Person;
         }

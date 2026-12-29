@@ -194,7 +194,7 @@ public sealed partial class ConnectionService : ObservableObject
 
             if (string.IsNullOrEmpty(token))
             {
-                Error = $"No token for {organization.Name} was found in {_secrets.Description}. Connect again.";
+                Error = $"No sign-in for {organization.Name} is stored on this computer. Connect again and choose how to sign in.";
                 return false;
             }
 

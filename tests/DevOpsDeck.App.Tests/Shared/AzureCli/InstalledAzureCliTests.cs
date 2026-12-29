@@ -36,7 +36,7 @@ public class InstalledAzureCliTests
         using var az = new InventedAz("""
             @cd > "%~dp0where.txt"
             @set answer=nothing
-            @set /p answer=Password:
+            @set /p answer=
             @echo %answer%> "%~dp0answer.txt"
             """, """
             pwd > "$here/where.txt"
@@ -44,12 +44,13 @@ public class InstalledAzureCliTests
             echo "$answer" > "$here/answer.txt"
             """, Token);
 
-        await az.AskAsync(null);
+        // Without the end of its input it would wait for an answer until the limit.
+        await Assert.That((await az.AskAsync(null, Wait.Limit)).Value).IsTypeOf<AzureCliToken>();
 
         await Assert.That(az.Read("answer.txt")).IsEqualTo("nothing");
         await Assert.That(az.Read("where.txt")).IsEqualTo(OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.System) : "/", StringComparison.OrdinalIgnoreCase);
         var start = InstalledAzureCli.StartOf(az.Path, null);
-        await Assert.That(start.CreateNoWindow && !start.UseShellExecute).IsTrue();
+        await Assert.That(start.CreateNoWindow && start.RedirectStandardInput && !start.UseShellExecute).IsTrue();
         await Assert.That(Path.IsPathFullyQualified(start.FileName)).IsTrue();
     }
 
@@ -66,10 +67,46 @@ public class InstalledAzureCliTests
     [Test]
     public async Task An_answer_without_end_is_read_to_a_limit()
     {
-        using var az = new InventedAz("""@for /l %%i in (1,1,40) do @type "%~dp0long.txt" """, """for i in $(seq 40); do cat "$here/long.txt"; done""", Token);
-        az.Write("long.txt", new string('x', 8000));
+        // Cut at the limit it is a whole answer still: only the limit tells that there was more.
+        using var az = new InventedAz("", "", Token.PadRight(200_000));
+        using var under = new InventedAz("", "", Token.PadRight(60_000));
 
         await Assert.That((await az.AskAsync(null)).Value).IsEqualTo(new AzureCliProblem.NotUnderstood());
+        await Assert.That((await under.AskAsync(null)).Value).IsTypeOf<AzureCliToken>();
+    }
+
+    [Test]
+    public async Task A_program_it_leaves_behind_with_its_output_open_is_not_waited_for()
+    {
+        // It goes on until the test says stop, so waiting for it would end at the limit.
+        using var az = new InventedAz(
+            """@start "" /b cmd /d /c call "%~dp0left.cmd" """, """(while [ ! -f "$here/stop.txt" ]; do sleep 1; done) &""", Token);
+        az.Write("left.cmd", "@echo off\r\n:again\r\nif exist \"%~dp0stop.txt\" exit\r\nping -n 2 127.0.0.1 >nul\r\ngoto again\r\n");
+        try
+        {
+            await Assert.That((await az.AskAsync(null, Wait.Limit)).Value).IsTypeOf<AzureCliToken>();
+        }
+        finally
+        {
+            az.Write("stop.txt", "");
+        }
+    }
+
+    [Test]
+    public async Task What_comes_after_the_end_is_not_kept()
+    {
+        var pipe = new System.IO.Pipelines.Pipe();
+        var text = new AzureCliText(100);
+        var reading = text.ReadAsync(pipe.Reader.AsStream());
+        await pipe.Writer.WriteAsync("first"u8.ToArray());
+        await Wait.UntilAsync(() => text.Bytes.Length == 5);
+
+        text.End();
+        await Assert.That(text.Bytes.Length).IsEqualTo(0);
+        await pipe.Writer.WriteAsync("eyJ0.late"u8.ToArray());
+        await reading.WaitAsync(Wait.Limit);
+
+        await Assert.That(text.Bytes.Length).IsEqualTo(0);
     }
 
     [Test]
@@ -123,14 +160,63 @@ public class InstalledAzureCliTests
         using var az = new InventedAz("", "");
         using var other = new InventedAz("", "");
         var folder = Path.GetDirectoryName(az.Path)!;
-        var relative = Path.GetRelativePath(Environment.CurrentDirectory, folder);
 
-        await Assert.That(new AzureCliFinder(["", ".", " ", @"\\server\share", "//server/share", $"\"{folder}\"", Path.GetDirectoryName(other.Path)!]).Find()).IsEqualTo(az.Path);
+        await Assert.That(new AzureCliFinder([az.File("no-such-folder"), $"\"{folder}\"", Path.GetDirectoryName(other.Path)!]).Find()).IsEqualTo(az.Path);
         await Assert.That(new AzureCliFinder([az.File("no-such-folder")]).Find()).IsNull();
-        if (!Path.IsPathFullyQualified(relative))
+    }
+
+    [Test]
+    [Arguments("")]
+    [Arguments(" ")]
+    [Arguments(".")]
+    [Arguments("tools")]
+    [Arguments(@"tools\cli")]
+    [Arguments(@"\\server\share")]
+    [Arguments("//server/share")]
+    [Arguments(@"\/server\share")]
+    [Arguments(@"/\server\share")]
+    [Arguments(@"\\?\UNC\server\share")]
+    [Arguments("\"//server/share\"")]
+    public async Task A_folder_that_is_not_a_whole_one_of_this_computer_is_not_even_looked_in(string folder)
+    {
+        List<string> looked = [];
+        var finder = new AzureCliFinder([folder], path =>
         {
-            await Assert.That(new AzureCliFinder([relative]).Find()).IsNull();
-        }
+            looked.Add(path);
+            return true;
+        });
+
+        await Assert.That(finder.Find()).IsNull();
+        await Assert.That(looked).IsEmpty();
+    }
+
+    [Test]
+    [Arguments(DriveType.Network, false)]
+    [Arguments(DriveType.Fixed, true)]
+    public async Task A_mapped_network_drive_is_left_out(DriveType drive, bool isFound)
+    {
+        var folder = OperatingSystem.IsWindows() ? @"Z:\cli" : "/cli";
+
+        var found = new AzureCliFinder([folder], _ => true, _ => drive).Find();
+
+        await Assert.That(found is not null).IsEqualTo(isFound || !OperatingSystem.IsWindows());
+    }
+
+    [Test]
+    public async Task A_folder_that_does_not_answer_is_not_waited_for_for_ever()
+    {
+        using var never = new ManualResetEventSlim();
+        var cli = new InstalledAzureCli(
+            () =>
+            {
+                never.Wait();
+                return null;
+            },
+            TimeSpan.FromMilliseconds(50));
+        cli.Allow();
+
+        await Assert.That((await cli.AskAsync(_organization, null, CancellationToken.None)).Value).IsEqualTo(new AzureCliProblem.TookTooLong());
+        never.Set();
     }
 
     [Test]
@@ -188,6 +274,8 @@ public class InstalledAzureCliTests
 
         public void Write(string name, string text) => System.IO.File.WriteAllText(File(name), text);
 
+        // Whether the programs it started have ended, by a file they keep open. Checked on Windows only: elsewhere an open file
+        // can be opened again, so there these tests say nothing about the process tree.
         public bool HasLetGo()
         {
             if (!OperatingSystem.IsWindows())

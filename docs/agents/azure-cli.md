@@ -23,11 +23,14 @@ Settings do not offer it yet: a connection gets it only through `ConnectionServi
 ## Running it
 
 - `AzureCliFinder` looks in the folders the installers use, then in those of `PATH`, before every run. Only whole local
-  paths count: never the working folder, a relative one or a share. On Windows a folder whose name holds what `cmd.exe`
-  gives a meaning even in quotes (`%`, `^`, `!`) is left out.
+  paths count: never the working folder, a relative one, a share (two separators first, in any mix) or a mapped network drive,
+  whose kind Windows gives by its letter. On Windows a folder whose name holds what `cmd.exe` gives a meaning even in quotes
+  (`%`, `^`, `!`) is left out. The search has the run's own time limit. Not seen: a mounted share or a link to one elsewhere.
 - `InstalledAzureCli` runs `az.cmd` through the system's own `cmd.exe /d /s /c`, `az.exe` and the script of other systems
   directly. No window, the input closed, the system folder as working folder, 64 KB read of each stream, 30 s. When the time is up or the
-  connection ends, its whole process tree is ended.
+  connection ends, its whole process tree is ended (tested on Windows only). A process it leaves behind with the output open is
+  not waited for: `AzureCliText` takes nothing more after the end, and the streams close once their last read returns (closing
+  one before that would wait for that process).
 - `App.axaml.cs` calls `Allow` once the first frame is drawn (`FirstFrame`), or 5 s after the window opened when it
   draws none. Who asks before that waits.
 
@@ -51,9 +54,14 @@ Settings do not offer it yet: a connection gets it only through `ConnectionServi
   was refused is told as refused. Without a token nothing is sent (`AdoApiException.NothingWasSent`). What the three off-host
   addresses refuse never counts against the sign-in.
 - **What fails is not asked again** for 30 s, then 1, 2, 5 and 10 minutes; requests in between fail at once with the same
-  reason. `TryAgainAsync` is the person's own press and asks at once.
+  reason. Without a network (`NotAsked`) it is always 10 s, and a token the CLI gave is kept and only shown to the organisation again.
+- **A person's press does not wait for that pause**: F5, Shift+F5, an action's button and its Send call `PersonAsks` (one in 5 s
+  counts), and `TryAgainAsync` asks at once. A question that began before the press and fails is asked once more, as is one
+  during which the token in use was refused: that token is checked before it is dropped.
+- **Refusals are counted per token**, and from the beginning after 5 minutes without one.
+- **After the end** `Redact` gives `***` for any text: the token is forgotten, and a late answer could repeat it.
 
-Where the token is in memory: `AzureCliCredential` (the one in use and the one before it, for `Redact`), the header of a
+Where the token is in memory: `AzureCliCredential` (the one in use, one not checked yet, and the one before, for `Redact`), the header of a
 request on its way, and the buffer its answer was read into, which is cleared. Strings stay until the garbage collector
 takes them.
 
@@ -64,9 +72,11 @@ takes them.
 | Outcome | When |
 |---|---|
 | `NotInstalled` | No `az` in those folders |
-| `NotSignedIn` | It says to run `az login`, or gives another Microsoft Entra error (`AADSTS…`), such as one that asks for a second factor |
-| `OtherCompany` | `AADSTS` 50020, 50034, 90002, 90072, or a token of another tenant than asked |
-| `NotLetIn` | `AADSTS` 50057, 50105, 53000 to 53004 and 530031 to 530033 (policies), or the organisation refuses a first token |
+| `NotSignedIn` | A Microsoft Entra error (`AADSTS…`) that signing in again repairs, or it says to run `az login` without a number |
+| `OtherCompany` | A number for an account or tenant that is not known there, or a token of another tenant than asked |
+| `NotLetIn` | A number for a policy, the account, the app or a missing consent, or the organisation refuses a first token |
+| `OtherError` | Any other number: it is named, and nothing else of the text |
+| `NoOrganization` | The organisation's address is not found (404) |
 | `Expired` | `NotSignedIn`, or a refused token, where it worked before |
 | `AnotherPerson` | The token is of another person than the connection |
 | `NoTenant` | The organisation belongs to no tenant |
@@ -74,7 +84,8 @@ takes them.
 | `NotAsked` | No network, or Azure DevOps has a problem: nothing is said against the sign-in |
 | `NotUnderstood` | Anything else |
 
-A new outcome also goes into `AzureCliProblem.IsIn`, so that a page over several projects says it once
+The numbers are in `AzureCliReply`, in three lists. Several in one text: another company first, then not let in, then sign in
+again. A new outcome also goes into `AzureCliProblem.IsIn`, so that a page over several projects says it once
 (`AzureCliReplyTests` fails until it does).
 
 ## The connection
@@ -83,19 +94,20 @@ A new outcome also goes into `AzureCliProblem.IsIn`, so that a page over several
   HEAD without a credential that follows no redirect (`OrganizationTenant`); only a GUID that parses is taken.
 - **Saved** as `SavedConnection.SignIn` (`signIn` in `settings.json`: the kind and the tenant, no secret); absent with an access
   token, so those files are as before. A version from before it finds no token and asks to connect again; it leaves the property out when it
-  writes. A kind this version does not know does the same (`SavedSignInConverter`), and costs nothing else of the file.
+  writes, and this one then says that no sign-in is stored and to choose one again. A kind this version does not know does the same (`SavedSignInConverter`), and costs nothing else of the file.
 - **Changing the way** (`SaveAsync`): to the CLI removes the stored access token and what was seen of it, once the new
   connection is in place; to a typed token ends the CLI's. Saving without either (another project, team or profile) keeps
   the way there is.
-- **No scopes**: nothing is checked or kept in `TokenAccess`, and no error text speaks of a token or a scope
-  (`AdoApiException.SignIn`).
+- **No scopes**: nothing is checked or kept in `TokenAccess`. `ConnectionErrors` speaks of the account in place of the token
+  (`AdoApiException.SignIn`); several pages' own texts still speak of a token.
 
 ## What is known of Microsoft's side
 
-- Documented on Microsoft Learn: the command and Azure DevOps's resource id; `expires_on` since CLI 2.54; that a token is valid
+- Documented on Microsoft Learn: what each `AADSTS` number here means (its page of error codes says they may change);
+  the command and Azure DevOps's resource id; `expires_on` since CLI 2.54; that a token is valid
   for 5 to 60 minutes; `--tenant`.
 - From Microsoft's open source, not documented: the tenant in the answer's `X-VSS-ResourceTenant` (all zeros: personal
   accounts) or `WWW-Authenticate` (Git Credential Manager); running `az` through `cmd.exe`, and that its errors carry `AADSTS`
   numbers and `az login` (the Azure SDK).
-- Assumed, never tried against Azure DevOps: that a HEAD carries those headers; the meaning of each `AADSTS` number here; that
+- Assumed, never tried against Azure DevOps: that a HEAD carries those headers; that
   pictures, identities and search take such a token. Where they do not, they fail as for an access token without the scope.

@@ -9,12 +9,13 @@ public static class ConnectionErrors
     public static string Describe(AdoApiException exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
-        if (exception.SignIn == AdoSignIn.AzureCli && exception.Kind is AdoErrorKind.SignInRequired or AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden)
+        if (exception.SignIn == AdoSignIn.AzureCli && (exception.NothingWasSent || exception.Kind is AdoErrorKind.SignInRequired or AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden))
         {
             // It says what is wrong with the sign-in and how to repair it; there is no token to replace or give a scope.
             return exception.Message;
         }
 
+        var who = exception.SignIn == AdoSignIn.AzureCli ? "your account" : "the token";
         return exception.Kind switch
         {
             AdoErrorKind.SignInRequired or AdoErrorKind.Unauthorized =>
@@ -22,7 +23,7 @@ public static class ConnectionErrors
             AdoErrorKind.Forbidden =>
                 "The token works but lacks a scope this needs. Give it the scopes the app needs and try again.",
             AdoErrorKind.NotFound =>
-                "Azure DevOps has no organisation, project or team at this address that the token can see. Check the URL.",
+                $"Azure DevOps has no organisation, project or team at this address that {who} can see. Check the URL.",
             AdoErrorKind.Network =>
                 "Azure DevOps could not be reached. Check that you are online (and on the VPN, if your organisation needs it).",
             AdoErrorKind.RateLimited =>

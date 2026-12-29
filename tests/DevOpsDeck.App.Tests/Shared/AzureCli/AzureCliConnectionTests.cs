@@ -1,8 +1,10 @@
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.AzureCli;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.App.Shared.Settings;
+using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Auth;
@@ -83,6 +85,69 @@ public class AzureCliConnectionTests
         await Assert.That(test.Connection.Error).IsEqualTo("You are not signed in to the Azure CLI. Run az login in a terminal, then try again.");
         await Assert.That(test.Azure.Requests).IsEmpty();
         await Assert.That(test.Connection.Primary).IsNotNull();
+    }
+
+    [Test]
+    public async Task F5_and_a_write_ask_at_once_after_a_failure_and_a_poll_does_not()
+    {
+        using var test = new Setup();
+        test.SeedCli();
+        test.Cli.Answer = () => new AzureCliProblem.NotSignedIn(null);
+        test.Connection.LoadSaved();
+        await test.Connection.VerifyAsync();
+        await test.Connection.VerifyAsync();
+        await Assert.That(test.Cli.Asked.Count).IsEqualTo(1);
+
+        var shell = new ShellBuilder();
+        DevOpsDeck.App.Shell.Features.RegisterAll(shell);
+        var window = new MainWindowViewModel(shell.Registry, test.Services.Services);
+        window.Refresh();
+        await test.Connection.VerifyAsync();
+        await Assert.That(test.Cli.Asked.Count).IsEqualTo(2);
+
+        test.Services.Time.Advance(TimeSpan.FromSeconds(6));
+        window.RefreshFocusedPane();
+        await test.Connection.VerifyAsync();
+        await Assert.That(test.Cli.Asked.Count).IsEqualTo(3);
+
+        // What a button reads before its dialog is asked for at once too.
+        test.Services.Time.Advance(TimeSpan.FromSeconds(6));
+        var bound = new BoundActions<string>(test.Services.Services.Actions, () => "a pull request");
+        bound.Add(new ActionDescriptor("sample", "Sample", "Sample", ""), null, async _ =>
+        {
+            await test.Connection.VerifyAsync();
+            return null;
+        });
+        await Assert.That(bound.Start("sample")).IsTrue();
+        await Wait.UntilAsync(() => test.Cli.Asked.Count == 4);
+
+        test.Services.Time.Advance(TimeSpan.FromSeconds(6));
+        test.Cli.Answer = test.Token;
+        test.Services.Services.Actions.TrackWrite!("comment", null);
+        await test.Connection.VerifyAsync();
+        await Assert.That(test.Connection.State).IsEqualTo(ConnectionState.Connected);
+    }
+
+    [Test]
+    public async Task What_the_connection_says_of_a_missing_address_names_no_token()
+    {
+        foreach (var isSent in (bool[])[true, false])
+        {
+            var error = new AdoApiException(AdoErrorKind.NotFound, new AzureCliProblem.NoOrganization().Text) { SignIn = AdoSignIn.AzureCli, NothingWasSent = !isSent };
+            await Assert.That(ConnectionErrors.Describe(error)).Contains("that your account can see. Check the URL.").And.DoesNotContain("token");
+        }
+
+        await Assert.That(ConnectionErrors.Describe(new AdoApiException(AdoErrorKind.NotFound, "x"))).Contains("that the token can see");
+    }
+
+    [Test]
+    public async Task A_sign_in_an_older_version_left_out_is_asked_for_again_in_words_that_help()
+    {
+        using var test = new Setup();
+        SampleConnection.Seed(test.Services, token: null);
+
+        await Assert.That(test.Connection.LoadSaved()).IsFalse();
+        await Assert.That(test.Connection.Error).IsEqualTo("No sign-in for sample-org is stored on this computer. Connect again and choose how to sign in.");
     }
 
     [Test]
