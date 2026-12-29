@@ -68,7 +68,10 @@ internal sealed class PullRequestView : ScreenView
     {
         var pr = _page.Shown;
         _header.Child = Part("header", [_page.Repository, _page.Address], () => ItemHeader.Build(
-            _shell, _page.Repository is { } repository ? $"!{_page.Id}, {repository}" : $"!{_page.Id}", $"!{_page.Id} {_page.Title}", _page.Address));
+            _shell,
+            ItemHeader.WithId(_shell, $"!{_page.Id}", _page.Id, Ui.Text(_page.Repository ?? string.Empty, colour: "Text.Secondary", wrap: false), isIdFirst: true),
+            $"!{_page.Id} {_page.Title}",
+            _page.Address));
 
         List<Control> parts = [];
         if (_page.Details.Trouble is { } trouble && !_page.Details.IsReading)

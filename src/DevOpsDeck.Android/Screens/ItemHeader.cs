@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
@@ -36,5 +38,37 @@ internal static class ItemHeader
         grid.Children.Add(share.At(column: 3));
         grid.Children.Add(open.At(column: 4));
         return grid;
+    }
+
+    /// <summary>
+    /// What an item is, with its id as a button that copies the number. The id is measured first, so it is whole, and the
+    /// rest of the line is cut.
+    /// </summary>
+    /// <param name="shell">The shell.</param>
+    /// <param name="shown">The id as the bar writes it: <c>!4809</c>, <c>4102</c>, <c>#9117</c>.</param>
+    /// <param name="id">The number that is copied.</param>
+    /// <param name="rest">What else the line says.</param>
+    /// <param name="isIdFirst">Whether the id stands before the rest.</param>
+    /// <param name="size">The id's text size.</param>
+    internal static Control WithId(Shell shell, string shown, int id, Control rest, bool isIdFirst, string size = TextSize.Base)
+    {
+        var number = CopiedId.Of(id);
+        var content = Ui.Row(Sizes.SmallGap, Ui.Text(shown, size, "Text.Secondary", wrap: false), Ui.Icon("Icon.Copy", Sizes.SmallIcon));
+        var copy = Ui.Flat(content, () => Copy(shell, number), $"Copy {number}");
+
+        // The bar is no higher with large text.
+        copy.Padding = new Thickness(Sizes.SmallGap, 0);
+        DockPanel.SetDock(copy, isIdFirst ? Dock.Left : Dock.Right);
+        rest.VerticalAlignment = VerticalAlignment.Center;
+        return new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, HorizontalSpacing = Sizes.SmallGap, Children = { copy, rest } };
+    }
+
+    // Android itself says that it was copied.
+    private static void Copy(Shell shell, string number)
+    {
+        if (MainActivity.Current is { } activity && !activity.Copy("Id", number))
+        {
+            shell.Notice(CopiedId.Failed);
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Features.WorkItems;
@@ -15,7 +16,7 @@ public static class CopyWorkItem
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(clipboard);
-        var id = item.Id.ToString(CultureInfo.InvariantCulture);
+        var id = CopiedId.Of(item.Id);
         return ActionRequest.Copy($"the id of {item.Name}", id, $"Copied {id}", clipboard.SetTextAsync);
     }
 
