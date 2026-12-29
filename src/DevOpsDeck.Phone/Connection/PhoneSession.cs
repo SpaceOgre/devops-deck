@@ -57,7 +57,7 @@ public sealed class PhoneSession : IDisposable
     // The search that was last in sight: a file opened from a hit looks for its words.
     private SearchPage? _searching;
 
-    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, KeptTexts texts, UnsureChanges unsure, TimeProvider time, PullFilters filters)
+    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, KeptTexts texts, UnsureChanges unsure, TimeProvider time, PullChoices choices)
     {
         Saved = saved;
         Time = time;
@@ -69,7 +69,7 @@ public sealed class PhoneSession : IDisposable
         _send = new SendStep(http, permit, saved.Project, saved.ProjectId, time);
         _connection = new ActiveConnection(http, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, userName: saved.UserName);
         _answered = AnsweredApprovals.For(_connection);
-        Lists = new PhoneLists(_connection, store, time, filters);
+        Lists = new PhoneLists(_connection, store, time, choices);
         Sprints = new SprintsPage(_connection, Lists, store, time);
         Code = new RepositoriesPage(_connection, Lists, store, time);
         Wiki = new WikiTreePage(_connection, store, time);
@@ -203,12 +203,12 @@ public sealed class PhoneSession : IDisposable
     /// <param name="time">The clock.</param>
     /// <param name="texts">The comments that are not sent; null: in memory only.</param>
     /// <param name="unsure">The changes without an answer; null: in memory only.</param>
-    /// <param name="filters">Each project's pull request filter; null: this session's own.</param>
-    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time, KeptTexts? texts = null, UnsureChanges? unsure = null, PullFilters? filters = null)
+    /// <param name="choices">Each project's pull request tab and filter; null: this session's own.</param>
+    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time, KeptTexts? texts = null, UnsureChanges? unsure = null, PullChoices? choices = null)
     {
         ArgumentNullException.ThrowIfNull(saved);
         return AdoOrganization.TryParse(saved.Organisation, out var organisation, out var error)
-            ? new PhoneSession(saved, organisation, token, network, store, texts ?? new KeptTexts(null, null, time, isOn: false), unsure ?? new UnsureChanges(null, null, isOn: false), time, filters ?? new PullFilters())
+            ? new PhoneSession(saved, organisation, token, network, store, texts ?? new KeptTexts(null, null, time, isOn: false), unsure ?? new UnsureChanges(null, null, isOn: false), time, choices ?? new PullChoices())
             : throw new ArgumentException(error, nameof(saved));
     }
 

@@ -201,6 +201,57 @@ public sealed class PullFilterTests
     }
 
     [Test]
+    public async Task Back_from_another_project_the_stored_rows_are_read_again_for_the_filter()
+    {
+        using var both = await TwoProjects.OpenAsync();
+        await both.Session.RefreshAsync(Place.PullRequests, pulled: false);
+        var filter = new PullFilter(Repository: "orders-api");
+        both.Session.Lists.Show(filter);
+        var left = both.Session.Lists.Left;
+        var groups = Choices(both.Session.Lists);
+        await both.ToAsync(TwoProjects.Twin);
+        await both.ToAsync(TwoProjects.Sample);
+        var lists = both.Session.Lists;
+
+        // As stored: nothing to filter by. My work does not read them again for that.
+        await both.Session.RefreshAsync(Place.MyWork, pulled: false);
+        await Assert.That(lists.NotFiltered).IsGreaterThan(0);
+
+        await both.Session.RefreshAsync(Place.PullRequests, pulled: false);
+        await Assert.That(lists.NotFiltered).IsEqualTo(0);
+        await Assert.That(lists.Left).IsEqualTo(left);
+        await Assert.That(lists.Filtered(lists.Created.Value!).Select(r => r.Repository).Distinct()).IsEquivalentTo(["orders-api"]);
+        await Assert.That(Choices(lists)).IsEquivalentTo(groups);
+
+        // Once: what was read is fresh.
+        var read = lists.Created.Value;
+        await both.Session.RefreshAsync(Place.PullRequests, pulled: false);
+        await Assert.That(lists.Created.Value).IsSameReferenceAs(read);
+
+        static string[] Choices(PhoneLists lists) =>
+            [.. lists.Filter.Groups(lists.ReadForTab, Me).SelectMany(g => g.Options.Select(o => $"{g.Name}: {o.Label}"))];
+    }
+
+    [Test]
+    public async Task The_tab_is_kept_for_its_project_and_my_work_reads_mine_whatever_it_is()
+    {
+        using var both = await TwoProjects.OpenAsync();
+        both.Session.Lists.Show(PullTab.AllActive);
+        await both.ToAsync(TwoProjects.Twin);
+        await Assert.That(both.Session.Lists.Tab).IsEqualTo(PullTab.Mine);
+        await both.ToAsync(TwoProjects.Sample);
+        await Assert.That(both.Session.Lists.Tab).IsEqualTo(PullTab.AllActive);
+
+        using var phone = new InventedPhone();
+        var lists = phone.Session.Lists;
+        lists.Show(PullTab.AllActive);
+        await phone.Session.RefreshAsync(Place.MyWork, pulled: false);
+        await Assert.That(lists.ToReview.Value).IsNotNull();
+        await Assert.That(lists.Created.Value).IsNotNull();
+        await Assert.That(lists.AllActive.Value).IsNull();
+    }
+
+    [Test]
     public async Task A_list_that_was_cut_says_so()
     {
         using var phone = new InventedPhone(network: inner => new FailingNetwork(inner)

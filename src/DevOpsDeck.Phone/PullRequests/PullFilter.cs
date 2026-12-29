@@ -155,14 +155,23 @@ public sealed record PullFilter(PullStatus? Status = null, string? Repository = 
             : new(name, [new PullFilterOption("Any", isAny, any), .. values.Select(v => new PullFilterOption(label(v), isChosen(v), gives(v)))]);
 }
 
-/// <summary>Each project's filter, kept while the app runs and no longer.</summary>
-public sealed class PullFilters
+/// <summary>Each project's tab and filter, kept while the app runs and no longer.</summary>
+public sealed class PullChoices
 {
-    private readonly Dictionary<Guid, PullFilter> _of = [];
+    private readonly Dictionary<Guid, PullFilter> _filters = [];
+    private readonly Dictionary<Guid, PullTab> _tabs = [];
 
-    public PullFilter Of(Guid project) => _of.GetValueOrDefault(project) ?? PullFilter.None;
+    public PullFilter FilterOf(Guid project) => _filters.GetValueOrDefault(project) ?? PullFilter.None;
 
-    public void Keep(Guid project, PullFilter filter) => _of[project] = filter;
+    public PullTab TabOf(Guid project) => _tabs.GetValueOrDefault(project);
 
-    public void Clear() => _of.Clear();
+    public void Keep(Guid project, PullFilter filter) => _filters[project] = filter;
+
+    public void Keep(Guid project, PullTab tab) => _tabs[project] = tab;
+
+    public void Clear()
+    {
+        _filters.Clear();
+        _tabs.Clear();
+    }
 }

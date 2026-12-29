@@ -176,10 +176,11 @@ The list's page has two tabs, Mine (the lists of My work) and All active, and a 
   are the desktop's `PullRequestFilterRules`; the choices are those of the rows read, and a chosen one that is gone stays
   as a chip. It asks for nothing. The statuses are those the list's answer knows: draft, conflicts and waits for the
   author; not approved, which needs the branch's policies.
-- **It is kept in memory, per project** (`PullFilters`), never written: it holds names of people and branches. Disconnect
-  clears it.
-- **A row kept from before the app started** has not the facts to filter by (`PullRequestRow.Facts` is never stored): while
-  a filter is on it is left out, and a line says how many.
+- **The tab and the filter are kept in memory, per project** (`PullChoices`), never written: a filter holds names of
+  people and branches. Disconnect clears them.
+- **A row as stored** (after a restart or a change of project) has not the facts to filter by (`PullRequestRow.Facts` is
+  never stored): Pull requests reads such a list again however fresh it is, and while a filter is on the row is left out
+  until then, with a line that says how many.
 
 ## Sprints, work items and search
 

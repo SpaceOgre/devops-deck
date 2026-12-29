@@ -179,7 +179,9 @@ internal sealed class ListsView : ScreenView
             Ui.RemovableChips(chips.Select(c => (c.Label, (Action)(() => _lists.Show(c.Without)))))));
         if (_lists.NotFiltered is > 0 and var count)
         {
-            var words = $"{Ui.Count(count)} kept from before the app started {(count == 1 ? "is" : "are")} not shown: the filter cannot look at {(count == 1 ? "it" : "them")}. Pull down to read again.";
+            var (are, them) = count == 1 ? ("is", "it") : ("are", "them");
+            var words = $"{Ui.Count(count)} from an earlier read {are} not shown until read again: the filter cannot look at {them}."
+                + (_lists.IsReading(Place.PullRequests) ? "" : " Pull down to read again.");
             parts.Add(Part($"{tab} stored", [words], () => Line(words)));
         }
 

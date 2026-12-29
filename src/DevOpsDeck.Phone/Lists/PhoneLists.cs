@@ -26,14 +26,14 @@ public sealed class PhoneLists
 
     // Those of All active, which are read without their checks: they never take the place of one read with them.
     private readonly Dictionary<int, PullRequestSnapshot> _others = [];
-    private readonly PullFilters _filters;
+    private readonly PullChoices _choices;
 
-    internal PhoneLists(ActiveConnection connection, ISnapshotStore store, TimeProvider time, PullFilters filters)
+    internal PhoneLists(ActiveConnection connection, ISnapshotStore store, TimeProvider time, PullChoices choices)
     {
         _connection = connection;
         _store = store;
         _time = time;
-        _filters = filters;
+        _choices = choices;
         _states = WorkItemStatesCache.For(connection, store, time);
         ToReview = new(ReadSubject.PullRequests, time);
         Created = new(ReadSubject.PullRequests, time);
@@ -62,15 +62,15 @@ public sealed class PhoneLists
     /// <summary>Every active pull request of the project: read only when its tab is shown, and never stored.</summary>
     public Load<AllPullRequests> AllActive { get; }
 
-    /// <summary>The tab of the Pull requests place that is shown.</summary>
-    public PullTab Tab { get; private set; }
+    /// <summary>The tab of the Pull requests place that is shown; kept as the filter is.</summary>
+    public PullTab Tab => _choices.TabOf(_connection.ProjectId);
 
     /// <summary>What the Pull requests place is filtered by; kept while the app runs, per project.</summary>
-    public PullFilter Filter => _filters.Of(_connection.ProjectId);
+    public PullFilter Filter => _choices.FilterOf(_connection.ProjectId);
 
     public void Show(PullTab tab)
     {
-        Tab = tab;
+        _choices.Keep(_connection.ProjectId, tab);
         Changed?.Invoke();
     }
 
@@ -78,11 +78,11 @@ public sealed class PhoneLists
     public void Show(PullFilter filter)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        _filters.Keep(_connection.ProjectId, filter);
+        _choices.Keep(_connection.ProjectId, filter);
         Changed?.Invoke();
     }
 
-    /// <summary>The rows the filter leaves. One that the phone kept from before says too little: it is left out.</summary>
+    /// <summary>The rows the filter leaves. One from an earlier read, as the phone stored it, says too little: it is left out.</summary>
     public IReadOnlyList<PullRequestRow> Filtered(IReadOnlyList<PullRequestRow> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
@@ -113,7 +113,10 @@ public sealed class PhoneLists
         await ShowAsync(WorkItems, "my-work-items", RowsJsonContext.Default.IReadOnlyListWorkItemRow);
     }
 
-    /// <summary>Reads the lists <paramref name="place"/> shows: all of them when <paramref name="pulled"/>, else those not fresh.</summary>
+    /// <summary>
+    /// Reads the lists <paramref name="place"/> shows: all of them when <paramref name="pulled"/>, else those not fresh, and on
+    /// Pull requests also those of an earlier read, which the filter cannot look at.
+    /// </summary>
     public async Task RefreshAsync(Place place, bool pulled)
     {
         var wanted = new List<Task<bool>>();
@@ -123,9 +126,10 @@ public sealed class PhoneLists
         }
         else if (place is Place.MyWork or Place.PullRequests)
         {
-            wanted.Add(ReadAsync<IReadOnlyList<PullRequestRow>>(ToReview, "to-review", RowsJsonContext.Default.IReadOnlyListPullRequestRow, pulled, async ct =>
+            var isFiltering = place == Place.PullRequests;
+            wanted.Add(ReadAsync<IReadOnlyList<PullRequestRow>>(ToReview, "to-review", RowsJsonContext.Default.IReadOnlyListPullRequestRow, pulled || isFiltering && LacksFacts(ToReview), async ct =>
                 Rows((await LoadPullRequests.ReviewingAsync(_connection, ct)).Items.Where(p => p.Group == PullRequestGroup.NeedsMyReview))));
-            wanted.Add(ReadAsync<IReadOnlyList<PullRequestRow>>(Created, "created", RowsJsonContext.Default.IReadOnlyListPullRequestRow, pulled, async ct =>
+            wanted.Add(ReadAsync<IReadOnlyList<PullRequestRow>>(Created, "created", RowsJsonContext.Default.IReadOnlyListPullRequestRow, pulled || isFiltering && LacksFacts(Created), async ct =>
                 Rows((await LoadPullRequests.CreatedByMeAsync(_connection, ct)).Items)));
         }
 
@@ -218,6 +222,11 @@ public sealed class PhoneLists
             yield return (WorkItems.Trouble, WorkItems.ReadAt, WorkItems.IsReading, WorkItems.IsSlow);
         }
     }
+
+    // Rows as stored, which a change of project within their freshness would else keep for minutes. Not after a failure:
+    // then the list's own rule says when to try again.
+    private static bool LacksFacts(Load<IReadOnlyList<PullRequestRow>> list) =>
+        list.Trouble is null && list.Value?.Any(r => r.Facts is null) == true;
 
     private List<PullRequestRow> Rows(IEnumerable<PullRequestSnapshot> read)
     {
