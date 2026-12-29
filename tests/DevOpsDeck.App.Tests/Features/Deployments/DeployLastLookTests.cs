@@ -143,7 +143,7 @@ public class DeployLastLookTests
             await Assert.That(opened.Asked).IsEmpty();
         }
 
-        RollBackPlan RollBack(TargetDeployments target, DeployRunSnapshot? read) => new(connection, target, _ => read, back);
+        RollBackPlan RollBack(TargetDeployments target, DeployRunSnapshot? read) => new(connection, target, opened.Targets, _ => read, back);
     }
 
     [Test]

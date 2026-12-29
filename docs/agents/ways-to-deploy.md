@@ -12,12 +12,17 @@ What a deployment decides and says has no window: it is in Core, for the desktop
   `PartsOf`, `Sources`, `FirstSource`, `RollbackRuns`).
 - **What it does** (`DeploymentPlan`: `DeployPlan`, `AppDeployPlan`, `RedeployPlan`, `RollBackPlan`): the environments and what
   each runs now, the facts, the warnings, the names to type, whether it reaches production, what is missing, and the body.
-  A plan is one set of choices: another choice is another plan. It reads and sends nothing.
-- **Right before the send** (`DeployLastLook`): the one order in which everything shown is compared again. An app gives it the
-  reads. Only `NothingChanged` lets it be sent.
-- **After it**: `Announce` shows the run on its targets, `StartedText` says it, and `SendFailure` what a failure means.
+  A plan is one set of choices: another choice is another plan. It reads and sends nothing. A choice its mode does not offer,
+  or parts that are not the mode's, is a `Problem` with no body: never the mode's own ref or the pipeline's defaults instead.
+- **Right before the send** (`DeployLastLook`): the one order in which everything shown is compared again, for the very plan the
+  person saw, never one built again from fresh targets. A plan with a `Problem` never passes. An app gives it the reads
+  (`IDeploymentReads`); a plan of a branch asks for the branch's commit itself, so it cannot be sent without that. A target
+  missing from the second read could not be compared, and nothing is sent. Only `NothingChanged` lets it be sent.
+- **After it**: `RunAnswer` says whether the answer names a run. Only such a `RunStarted` can be shown on its targets
+  (`Announce`) and said (`StartedText`). `SendFailure` says what a failure means.
 
-What must change together: a plan, its dialog, `DeployPlanTests`, `DeployLastLookTests` and the tests of the dialogs.
+What must change together: a plan, its dialog, `DeployPlanTests`, `RollBackPlanTests`, `DeployLastLookTests` and the tests of
+the dialogs.
 
 ## Deploy from a branch
 
@@ -47,10 +52,10 @@ removes the property (the form keeps the names until it is closed).
 - **What is shown is what is deployed**: the dialog names the branch and its latest commit (title, short id, author, time)
   in plain words. Check reads the branch again first (`PrepareDryRunAsync`), shows a newer commit with "has moved since",
   and the dry run and the run both name that commit (`version` beside `refName`). Right before the send
-  (`DeployForm.LookAtSourceAsync`) the body's own branch is held against the mode's patterns and read once more: moved, gone,
+  (`DeployPlan.LookAtSourceAsync`) the body's own branch is held against the mode's patterns and read once more: moved, gone,
   unreadable or not allowed means nothing is sent (`ActionNotSentException`) and a new dry run is needed. So does a profile
-  or connection changed since the dialog opened, asked before and after that read, for every run queued
-  (`DeployLastLook`: a version, a fixed ref, an app's own pipeline and Redeploy too). When Azure DevOps answers that the run has
+  or connection changed since the dialog opened, asked before and after that read, for every way
+  (`DeployLastLook`: a version, a fixed ref, an app's own pipeline, Redeploy and Roll back too). When Azure DevOps answers that the run has
   another commit, the toast says so and the page shows the one that is built; when it names none, the toast says that.
   The order before a send, for every run queued: the connection, what runs there now (that read can take 30 s), the branch,
   the connection again, the send. The branch's read stays the last one.
@@ -211,7 +216,7 @@ Prod-US"); the line under the box says to type it exactly as written.
 | Deploy a branch the user chose | `deploy` | per environment, and the branch's latest commit | Enter never confirms | the environment's name always typed | the same: always typed; a dry run is always needed first, and the branch is read again right before the send | never |
 | Deploy a mode's fixed ref, or an app's own pipeline | `deploy` | per environment | Enter never confirms | does not apply: the profile chose what is deployed, and there is no version to compare | the environment's name when what runs there is not known; a dry run is always needed first | never |
 | Redeploy | `redeploy` | the target | Enter never confirms | the environment's name typed | a source not newest counts as older; the environment's name when what runs there is not known | never |
-| Roll back | `roll-back` | the target, and the later stages that may run again | Enter never confirms | the environment's name always typed, also for a later stage's | the same: always typed | never |
+| Roll back | `roll-back` | the target, and the later stages that may run again | Enter never confirms | the environment's name always typed, also for a later stage's or one that shares the stage | the same: always typed; [stages that are not known count as production](#rules-of-single-ways) | never |
 | Rerun failed jobs, Retry stage or jobs (a run of a deploy pipeline) | `rerun-failed` | per target of the failed stages and those after them | Enter never confirms | the environment's name typed | on production the environment's name; no target read or found: the first failed stage's name (the pipeline's, for the implicit stage); a failed stage that fits none beside one that does is only named in the warning | never |
 | Approve, in a list or opened beside | `approve-deployment` | the verdict of every target the stage deploys | Enter confirms, unless it is older or cannot be compared | Enter never confirms, the environment's name typed | on production the environment's name; no target waits for it: the stage's name (the pipeline's, for the implicit stage); it cannot be answered until the approval and the targets are read | never |
 | Approve on the phone | `AnswerApprovalAsync` | the same, with every part of it read in this visit | Android asks who it is, always | the environment's name typed, then Android asks | as Approve; read and compared again after Android's yes, and not sent when anything differs | never |
@@ -241,7 +246,8 @@ whether it arrived. A dry run starts nothing and is retried.
 Deploy, Redeploy, Roll back, a rerun and Approve (Reject starts nothing): just before the request, what each target runs is
 compared with what the dialog said. Deploy, Redeploy and Roll back compare the runs on their way there too (the ids of
 `Incoming`, those that only may go there included), and stop at a run whose stages could not be read since, which may have
-deployed something newer. `DeploymentLists.ReadLatelyAsync` gives the targets:
+deployed something newer. Roll back compares the targets of the later stages, and those that share its stage, as well as its own.
+`DeploymentLists.ReadLatelyAsync` gives the targets:
 
 | Where it deploys | Read at Confirm | Requests |
 |---|---|---|
@@ -254,6 +260,10 @@ toast says what runs there now or why it is not known, and the dialog has to be 
 took the stage's name because nothing could be compared is not compared again. `DeployConfirmTests` checks each.
 
 ### Rules of single ways
+
+**A roll back** (`RollBackPlan`) of a run that was not read is refused: an unknown run is not a finished one. When the run was
+read but not its stages, or the target's stage is not among them, every target its pipeline may deploy counts as reached: the
+dialog says so, compares them all again, and takes the names of the production ones.
 
 **A rerun** (`RerunFailedJobs.Deploys`: a run of one of the profile's deploy pipelines; one that validates a pull request
 only when a stage that runs again is a target's, which the stage decides and never the ref alone)

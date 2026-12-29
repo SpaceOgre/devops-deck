@@ -15,22 +15,28 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// "retryDependencies": false }</c>). Nothing is rebuilt. Refused where the profile does not allow it (a stage
 /// shared with another target, or <c>rollback: false</c>). Always a danger action; it has no default run and no dry run
 /// (Azure DevOps offers none for a stage retry). On production the environment's name must be typed, also when only a stage
-/// after the target's deploys to it: Azure DevOps may run that one again.
+/// after the target's deploys to it, or may: Azure DevOps may run that one again.
 /// </summary>
 public static class RollBackTarget
 {
     public static ActionAvailability Check(TargetDeployments target) => DeploymentActionRules.RollbackCheck(target);
 
-    /// <summary>The dialog for <paramref name="target"/>; <paramref name="runs"/> finds a run read (whether it has finished).</summary>
+    /// <summary>
+    /// The dialog for <paramref name="target"/>; <paramref name="targets"/> is every target, for what the stages after its own
+    /// run now, <paramref name="runs"/> finds a run read (whether it has finished, its stages), <paramref name="current"/> the
+    /// connection as it is now.
+    /// </summary>
     public static ActionRequest Create(
         ActiveConnection connection,
         TargetDeployments target,
+        IReadOnlyList<TargetDeployments> targets,
         Func<int, DeployRunSnapshot?> runs,
         Func<IItemOpener?> opener,
-        Action? refresh)
+        Action? refresh,
+        Func<ActiveConnection?> current)
     {
         ArgumentNullException.ThrowIfNull(target);
-        var form = new RollBackForm(connection, target, runs, opener);
+        var form = new RollBackForm(connection, target, targets, runs, opener, current);
         return ActionRequest.ForForm(
             $"Roll back {DeploymentPresenter.KeyText(target.Key)}?",
             $"Reruns {(DeploymentPresenter.IsImplicitStage(target.Target.Stage) ? "the pipeline's jobs" : $"{target.Target.Stage}, with all its jobs,")} on the earlier run you pick: {target.Target.Environment} gets that run's artifacts again. Nothing is rebuilt.",
@@ -46,11 +52,19 @@ public static class RollBackTarget
 /// <summary>The Roll back dialog's choice: the earlier run to go back to (none at first).</summary>
 public sealed class RollBackForm : DeploymentForm
 {
+    private readonly IReadOnlyList<TargetDeployments> _targets;
     private readonly Func<int, DeployRunSnapshot?> _runs;
 
-    public RollBackForm(ActiveConnection connection, TargetDeployments target, Func<int, DeployRunSnapshot?> runs, Func<IItemOpener?> opener)
-        : base(connection, target, opener)
+    public RollBackForm(
+        ActiveConnection connection,
+        TargetDeployments target,
+        IReadOnlyList<TargetDeployments> targets,
+        Func<int, DeployRunSnapshot?> runs,
+        Func<IItemOpener?> opener,
+        Func<ActiveConnection?>? current = null)
+        : base(connection, target, opener, current)
     {
+        _targets = targets ?? throw new ArgumentNullException(nameof(targets));
         _runs = runs ?? throw new ArgumentNullException(nameof(runs));
         var options = DeploymentActionRules.RollbackRuns(target)
             .Select(d => new FormChoice($"{d.Label} · run {Number(d.RunId)}", DeploymentPresenter.DeploymentNote(d), d, Number(d.RunId)))
@@ -63,7 +77,7 @@ public sealed class RollBackForm : DeploymentForm
     public FormChoiceGroup Run { get; }
 
     /// <inheritdoc />
-    public override RollBackPlan Plan => new(Connection, Target, _runs, Run.Selected?.Value as Deployment);
+    public override RollBackPlan Plan => new(Connection, Target, _targets, _runs, Run.Selected?.Value as Deployment);
 
     /// <inheritdoc />
     public override IReadOnlyList<WriteRequest> Requests => Plan.Run is { } run
@@ -87,12 +101,9 @@ public sealed class RollBackForm : DeploymentForm
     {
         var plan = Plan;
         var run = plan.Run!;
-        var held = plan.RunRead;
-
-        // The connection is not compared here: the dialog is not told of another one.
-        await LookAgainAsync(plan, () => Connection, cancellationToken);
+        await LookAgainAsync(plan, cancellationToken);
         await SendWriteAsync(plan, () => Connection.Builds.RetryStageAsync(Connection.Project, run.RunId, Target.Target.Stage, allJobs: true, cancellationToken));
-        if (held is not null)
+        if (plan.RunRead is { } held)
         {
             plan.Announce(held);
             DeploymentLists.Peek(Connection)?.ShowStarted();

@@ -115,11 +115,19 @@ public sealed partial class FormPart : ObservableObject
 /// </summary>
 public abstract class DeploymentForm : ActionForm
 {
-    protected DeploymentForm(ActiveConnection connection, TargetDeployments target, Func<IItemOpener?> opener)
+    private readonly Func<ActiveConnection?> _current;
+
+    /// <param name="connection">The connection the dialog was opened with.</param>
+    /// <param name="target">The target it was opened on.</param>
+    /// <param name="opener">Opens the run beside.</param>
+    /// <param name="current">The connection as it is now (a profile applied meanwhile replaces it): it is sent only while it
+    /// still is <paramref name="connection"/>. Null: it never changes.</param>
+    protected DeploymentForm(ActiveConnection connection, TargetDeployments target, Func<IItemOpener?> opener, Func<ActiveConnection?>? current)
     {
         Connection = connection ?? throw new ArgumentNullException(nameof(connection));
         Target = target ?? throw new ArgumentNullException(nameof(target));
         Opener = opener ?? throw new ArgumentNullException(nameof(opener));
+        _current = current ?? (() => connection);
     }
 
     protected ActiveConnection Connection { get; }
@@ -263,11 +271,10 @@ public abstract class DeploymentForm : ActionForm
 
     /// <summary>The last look before the send (<see cref="DeployLastLook"/>): when it finds anything, nothing is sent, and it is said what changed.</summary>
     /// <param name="plan">What was shown.</param>
-    /// <param name="current">The connection as it is now.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    protected async Task LookAgainAsync(DeploymentPlan plan, Func<ActiveConnection?> current, CancellationToken cancellationToken)
+    protected async Task LookAgainAsync(DeploymentPlan plan, CancellationToken cancellationToken)
     {
-        var changed = await DeployLastLook.RunAsync(plan, new Reads(this, current), cancellationToken) switch
+        var changed = await DeployLastLook.RunAsync(plan, new Reads(this), cancellationToken) switch
         {
             NothingChanged => null,
             SomethingChanged something => something.Message,
@@ -283,9 +290,9 @@ public abstract class DeploymentForm : ActionForm
     protected virtual Task<BranchAgain> ReadBranchAsync(string branch, CancellationToken cancellationToken) =>
         Task.FromResult<BranchAgain>(new BranchNotRead("This dialog reads no branch."));
 
-    private sealed class Reads(DeploymentForm form, Func<ActiveConnection?> current) : IDeploymentReads
+    private sealed class Reads(DeploymentForm form) : IDeploymentReads
     {
-        public ActiveConnection? Connection => current();
+        public ActiveConnection? Connection => form._current();
 
         public Task<TargetsAgain> TargetsAsync(bool readNow, CancellationToken cancellationToken) => form.ReadTargetsAsync(readNow, cancellationToken);
 

@@ -62,7 +62,7 @@ public class DeployPlanTests
             await Assert.That(plan.Body).IsNull();
         }
 
-        await Assert.That(new RollBackPlan(connection, target, _ => null, null).Problem).IsEqualTo("Pick the run to go back to: Roll back has no default.");
+        await Assert.That(new RollBackPlan(connection, target, targets, _ => null, null).Problem).IsEqualTo("Pick the run to go back to: Roll back has no default.");
     }
 
     [Test]

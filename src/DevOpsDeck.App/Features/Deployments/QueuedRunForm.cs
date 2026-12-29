@@ -18,10 +18,8 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// <param name="current">The connection as it is now (a profile applied meanwhile replaces it): a run is sent only while it still
 /// is <paramref name="connection"/>. Null: it never changes.</param>
 public abstract class QueuedRunForm(ActiveConnection connection, TargetDeployments target, Func<IItemOpener?> opener, Func<ActiveConnection?>? current)
-    : DeploymentForm(connection, target, opener)
+    : DeploymentForm(connection, target, opener, current)
 {
-    private readonly Func<ActiveConnection?> _current = current ?? (() => connection);
-
     /// <inheritdoc />
     public abstract override QueuedRunPlan Plan { get; }
 
@@ -59,7 +57,7 @@ public abstract class QueuedRunForm(ActiveConnection connection, TargetDeploymen
         // Taken before anything is awaited: what is sent is what was checked, and what is announced is what was sent.
         var plan = Plan;
         var body = plan.Body!;
-        await LookAgainAsync(plan, _current, cancellationToken);
+        await LookAgainAsync(plan, cancellationToken);
         var started = await SendRunAsync(plan, body, cancellationToken);
 
         plan.Announce(started);

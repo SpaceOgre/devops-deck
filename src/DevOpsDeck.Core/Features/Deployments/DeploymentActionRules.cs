@@ -491,13 +491,17 @@ public static class DeploymentActionRules
     }
 
     /// <summary>
-    /// Why the deploy stage of <paramref name="run"/> cannot be retried now, or null: a run that has not finished cannot have
-    /// a stage retried (assumed; see "Quirks found").
+    /// Why the deploy stage of the run <paramref name="id"/> cannot be retried now, or null: a run that has not finished cannot
+    /// have a stage retried (assumed; see "Quirks found"), and one that was not read may not have.
     /// </summary>
-    public static string? CannotRetry(DeployRunSnapshot? run) =>
-        run is { IsCompleted: false }
-            ? $"Run {Number(run.Id)} has not finished; a stage of it can be retried once it has."
-            : null;
+    /// <param name="id">The run.</param>
+    /// <param name="read">The run as it was read, or null when it was not.</param>
+    public static string? CannotRetry(int id, DeployRunSnapshot? read) => read switch
+    {
+        null => $"Whether run {Number(id)} has finished is not known: it could not be read. A stage of it can be retried once it has.",
+        { IsCompleted: false } => $"Run {Number(id)} has not finished; a stage of it can be retried once it has.",
+        _ => null,
+    };
 
     private static string Number(int n) => n.ToString(CultureInfo.InvariantCulture);
 

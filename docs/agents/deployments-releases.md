@@ -370,13 +370,13 @@ the profile's, and a template parameter the profile does not name is never sent.
   orders-api docs/Test."), when the stage is shared and the profile does not say `rollback: true` ("orders-api/Test
   shares its stage deploy_test with orders-api docs/Test: a rollback would take them back too, …"), and with no earlier
   successful deployment. **Run**: the target's history without the current run, **no default**. A run that
-  has not finished is refused. It sends Stages - Update on the target's stage of that run, `{"state":"retry",
+  has not finished, or was not read, is refused. It sends Stages - Update on the target's stage of that run, `{"state":"retry",
   "forceRetryAllJobs":true,"retryDependencies":false}` (`BuildClient.RetryStage(allJobs: true)`): the stage runs again
   with all its jobs and that run's artifacts. It has **no dry run** (Azure DevOps has none for a stage retry; the dialog
   says so) and is always the danger style. The facts: nothing is rebuilt, database migrations are not undone, the
   stages after it that Azure DevOps may run again (see below), the stage's approval is asked again, and who requests it.
   Whether a stage's retry runs the later stages again is not known ([Quirks found](quirks.md#quirks-found)), so the
-  dialog never says that they stay as they are: it names the chosen run's later stages with the targets they deploy
+  dialog names the chosen run's later stages with the targets they deploy
   ("Azure DevOps may run the stages after it again: Deploy to Prod (web · Prod, production) and …"), and when one of them
   deploys to production the dialog has the production rules with that environment's name (`RollBackPlan.Names`).
 - **The dry run**: Deploy and Redeploy run Runs - Run Pipeline with `previewRun: true` and exactly the body
