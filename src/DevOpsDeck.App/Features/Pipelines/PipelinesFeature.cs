@@ -277,7 +277,7 @@ public static class PipelinesFeature
         {
             foreach (var action in PipelineListActions.All)
             {
-                yield return new PaletteCommand(action.Title, () => pipelineDetail.StartAction(action.Name)) { Detail = pipeline.SubjectName }.For(action, pipelineDetail.CanStart(action.Name));
+                yield return new PaletteCommand(action.Title, () => pipelineDetail.StartAction(action.Name)) { Detail = pipeline.SubjectName, Shortcut = action.Shortcut }.For(action, pipelineDetail.CanStart(action.Name));
             }
 
             // Its recent runs, beside.

@@ -236,8 +236,8 @@ seldom touch the same line.
   memory), `branch`, `requested-by`, `result=succeeded|failed|cancelled|partially-succeeded|running|waiting`,
   `reason=manual|ci|pull-request|schedule`, `text`), `clear-filters` and `show-filters`.
   `view:pipelines` and `view:runs` switch; in Pipelines: `select-pipeline:<id>`,
-  `filter:text=<text>`, `clear-filters`, `run-pipeline:<id>` (selects it and opens Run new), `pipeline-run-new` and
-  `pipeline-open`. In `view:library`: `select-group:<id>`, `select-variable:<name>`, `filter:text=<text>`,
+  `filter:text=<text>`, `clear-filters`, `run-pipeline:<id>` (selects it and opens Run new), `pipeline-run-new`, `open` and
+  `copy-id`/`copy-link`. In `view:library`: `select-group:<id>`, `select-variable:<name>`, `filter:text=<text>`,
   `copy-value`, `copy-lines`, `edit` ([its names](library.md#fixtures-and-tests)).
 - **The Deployments page**: `select-target[:<app>/<environment>]` (the first target, or that one), `select-approval`,
   `show-new-items`, `select-superseded-approval`, `show-other-approvals`, `hide-other-approvals`, `select-other-approval[:<n>]` (opens
