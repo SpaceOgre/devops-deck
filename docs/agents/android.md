@@ -420,9 +420,12 @@ need no button (pull down).
   sprint name is cut in its middle. When the line is too long its time goes first, whole, and only then is the rest cut. What
   went wrong, and that an answer takes long, stands under the header (`ScreenView.Says`), never in the line.
 - A page opened from a place has back, share and the browser in a bar that stays when it scrolls (`ItemHeader`). A work item's
-  has its type's icon, name and number there (`ItemRows.TypeAndNumber`): the icon and colour of the lists, and the lists' icon
+  has its type's icon and name there (`ItemRows.TypeWithIcon`): the icon and colour of the lists, and the lists' icon
   for an unknown type until it is known, in the same place. A long type name is cut, not the
   number, and both stop growing at 1.3 (`TextSize.Type`): `User Story` is whole on a phone 360 dp wide.
+- On a pull request, a work item and a run the id in that bar is a button that copies the number alone (`CopiedId`, as
+  the desktop's Copy id; a run's build id). It is measured first (`ItemHeader.WithId`), and no toast of ours follows:
+  Android says it was copied.
 - A link to a pull request, a work item or code on a branch of this project opens here, and anything else in the browser.
 - A line at the bottom (`Shell.Notice`) stays 3 seconds, a long one 6.
 - While a finger is down, nothing scrolls itself into view (`ScreenView.Scrolled`): a long text takes the focus when it is touched,

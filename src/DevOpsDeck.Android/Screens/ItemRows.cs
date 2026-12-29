@@ -139,19 +139,16 @@ internal static class ItemRows
 
     private static void Open(Shell shell, WorkItemRow item) => shell.Navigation.Push(new WorkItemScreen(item.Id));
 
-    /// <summary>A work item's type and number for the bar over its page. A long type is cut, not the number after it.</summary>
+    /// <summary>A work item's type with its icon, for the bar over its page: a long type is cut.</summary>
     /// <param name="type">The type's name.</param>
-    /// <param name="id">The number.</param>
     /// <param name="item">The work item, or null while it is not known: the icon is then the one of a type without its own.</param>
-    internal static Control TypeAndNumber(string type, int id, WorkItemRow? item)
+    internal static Control TypeWithIcon(string type, WorkItemRow? item)
     {
         var icon = item is null ? Ui.Icon(WorkItemRules.IconKey(type)) : TypeIcon(item);
         var name = Ui.Text(type, TextSize.Type, bold: true, wrap: false);
-        var number = Ui.Text(Ui.Count(id), TextSize.Number, "Text.Muted", wrap: false);
         icon.Margin = new Thickness(0, 0, Sizes.SmallGap, 0);
         DockPanel.SetDock(icon, Dock.Left);
-        DockPanel.SetDock(number, Dock.Right);
-        return new SpokenLine { HorizontalAlignment = HorizontalAlignment.Left, HorizontalSpacing = Sizes.Gap, Children = { icon, number, name } }.Named($"{type} {id}");
+        return new SpokenLine { Children = { icon, name } }.Named(type);
     }
 
     /// <summary>The icon of a work item's type, as far as it is known.</summary>

@@ -69,7 +69,10 @@ internal sealed class WorkItemView : ScreenView
     {
         var item = _page.Shown;
         _header.Child = Part("header", [_page.TypeName, item?.TypeColour, item?.Title, _page.OtherProject], () => ItemHeader.Build(
-            _shell, ItemRows.TypeAndNumber(_page.TypeName, _page.Id, item), $"{_page.Id} {item?.Title}", Address));
+            _shell,
+            ItemHeader.WithId(_shell, Ui.Count(_page.Id), _page.Id, ItemRows.TypeWithIcon(_page.TypeName, item), isIdFirst: false, TextSize.Number),
+            $"{_page.Id} {item?.Title}",
+            Address));
 
         List<Control> parts = [];
         if (_page.Read.Trouble is { } trouble && !_page.Read.IsReading)

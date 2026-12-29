@@ -48,7 +48,11 @@ internal sealed class RunView : ScreenView
         var run = _page.Shown;
         var title = run?.Pipeline ?? _page.Row?.Pipeline;
         var number = run?.RunName ?? _page.Row?.Name;
-        _header.Child = Part("header", [title, number], () => ItemHeader.Build(_shell, "Run", title is null ? "Pipeline run" : $"{title} {number}", _page.Address));
+        _header.Child = Part("header", [title, number], () => ItemHeader.Build(
+            _shell,
+            ItemHeader.WithId(_shell, $"#{_page.Id}", _page.Id, Ui.Text("Run", colour: "Text.Secondary", wrap: false), isIdFirst: false),
+            title is null ? "Pipeline run" : $"{title} {number}",
+            _page.Address));
 
         List<Control> parts = [];
         var trouble = _page.Run is { Trouble: { } ofRun, IsReading: false } ? ofRun : _page.Stages is { Trouble: { } ofStages, IsReading: false } ? ofStages : null;

@@ -439,7 +439,7 @@ public sealed record ActionRequest(
             {
                 if (!await copy(text))
                 {
-                    throw new ActionFailedException("The clipboard could not be written.");
+                    throw new ActionFailedException(CopiedId.Failed);
                 }
             })
         {
