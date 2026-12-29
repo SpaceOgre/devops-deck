@@ -79,7 +79,7 @@ public sealed class KeptPullRequest(PullRequestPanel panel, ActiveConnection con
             { MyVote: <= PullRequestRules.Rejected } when asked => "Rejected by you",
             { MyVote: <= PullRequestRules.WaitingForAuthor } when asked => "Waiting for the author",
             { IsDraft: true } when asked => "Now a draft",
-            not null when panel.Filter.Narrows && !PullRequestFilterRules.Matches(panel.Filter, row) => "No longer matches the filter",
+            not null when panel.Filter.Narrows && !PullRequestRowFilter.Matches(panel.Filter, row) => "No longer matches the filter",
             _ => null,
         };
     }

@@ -616,7 +616,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IPullRequestLis
     private IReadOnlyList<PullRequestRowViewModel> Matching(IReadOnlyList<PullRequestRowViewModel> rows)
     {
         var filter = Filter;
-        return !filter.Narrows ? rows : [.. rows.Where(r => PullRequestFilterRules.Matches(filter, r))];
+        return !filter.Narrows ? rows : [.. rows.Where(r => PullRequestRowFilter.Matches(filter, r))];
     }
 
     // The latest read of the list the selected row is shown from.
