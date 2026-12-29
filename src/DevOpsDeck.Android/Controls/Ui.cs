@@ -62,7 +62,7 @@ internal static class Ui
     internal static TextBlock Small(string text, string colour = "Text.Muted", bool bold = false) => Text(text, TextSize.Small, colour, bold);
 
     /// <summary>A design icon: 1.5 px round strokes on a 16 x 16 grid, scaled.</summary>
-    internal static Viewbox Icon(string key, double size = Sizes.Icon, string colour = "Text.Secondary", IBrush? brush = null)
+    internal static Viewbox Icon(string key, double size = Sizes.Icon, string colour = "Text.Secondary", IBrush? brush = null, bool isFilled = false)
     {
         var path = new Avalonia.Controls.Shapes.Path
         {
@@ -73,6 +73,11 @@ internal static class Ui
             StrokeJoin = PenLineJoin.Round,
         };
         path.Token(Avalonia.Controls.Shapes.Path.DataProperty, key);
+        if (isFilled)
+        {
+            path.Token(Avalonia.Controls.Shapes.Shape.FillProperty, colour);
+        }
+
         if (brush is null)
         {
             path.Token(Avalonia.Controls.Shapes.Shape.StrokeProperty, colour);

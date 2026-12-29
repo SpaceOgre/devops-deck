@@ -23,6 +23,9 @@ internal sealed class Wire
 
     internal Task Until { get; set; } = Task.CompletedTask;
 
+    /// <summary>Holds a read's answer back after it was made, so that it lands late with what was true when it was asked.</summary>
+    internal Func<string, Task>? Hold { get; set; }
+
     /// <summary>The pull request is completed from now on.</summary>
     internal bool IsCompleted { get; set; }
 
@@ -67,10 +70,10 @@ internal sealed class Wire
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.PathAndQuery;
-            if (request.Method == HttpMethod.Patch || request.Method == HttpMethod.Put
+            if (request.Method == HttpMethod.Patch || request.Method == HttpMethod.Put || path.Contains("/likes?", StringComparison.Ordinal)
                 || request.Method == HttpMethod.Post && (path.Contains("/comments?", StringComparison.Ordinal) || path.Contains("/threads?", StringComparison.Ordinal) || IsUpload(path)))
             {
-                var bytes = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
+                var bytes = request.Content is { } content ? await content.ReadAsByteArrayAsync(cancellationToken) : [];
                 var body = IsUpload(path) ? $"{bytes.Length} bytes" : Encoding.UTF8.GetString(bytes);
                 if (IsUpload(path))
                 {
@@ -125,6 +128,11 @@ internal sealed class Wire
             {
                 var text = await response.Content.ReadAsStringAsync(cancellationToken);
                 response.Content = new StringContent(System.Text.RegularExpressions.Regex.Replace(text, "\"System.TeamProject\":\\s*\"[^\"]*\"", $"\"System.TeamProject\":\"{project}\""), Encoding.UTF8, "application/json");
+            }
+
+            if (request.Method == HttpMethod.Get && wire.Hold is { } hold)
+            {
+                await hold(path);
             }
 
             return response;
