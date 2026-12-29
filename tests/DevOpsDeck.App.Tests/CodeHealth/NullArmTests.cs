@@ -12,7 +12,7 @@ public sealed class NullArmTests
     // In this order, as each may use the ones before it. A new project is read after them.
     private static readonly string[] _projects =
     [
-        "DevOpsDeck.AzureDevOps", "DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.Phone.Fixtures", "DevOpsDeck.App", "DevOpsDeck.Android",
+        "DevOpsDeck.AzureDevOps", "DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.Phone.Fixtures", "DevOpsDeck.App", "DevOpsDeck.Android", "DevOpsDeck.iOS",
     ];
 
     // Over 5 s on a busy machine: it compiles every project of src/ far enough to know each switch's type.
