@@ -177,7 +177,14 @@ public sealed class FilePage
             return false;
         }
 
-        (_versions, _threads) = (files.Versions, details.Threads);
+        // The same list while every card is the same: the rows are built from it.
+        _versions = files.Versions;
+        PullRequestThread[] cards = [.. details.Threads.Select(PullRequest.CardOf)];
+        if (!cards.SequenceEqual(_threads, ReferenceEqualityComparer.Instance))
+        {
+            _threads = cards;
+        }
+
         Diff.Take(kept.Diff, kept.ReadAt);
         OnChanged();
         return true;

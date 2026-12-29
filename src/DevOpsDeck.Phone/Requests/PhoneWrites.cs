@@ -72,10 +72,6 @@ public static partial class PhoneWrites
     /// <summary>What there is only while Change pull requests is on in Settings.</summary>
     internal static IReadOnlyList<string> NeedChangePullRequests { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor, PublishFor, DescriptionFor, PullRequestImageFor];
 
-    /// <summary>What a token may only do with Pull Request Threads: Read &amp; write.</summary>
-    internal static IReadOnlyList<string> NeedThreads { get; } =
-        ["a comment on a pull request itself", "the text of an own comment on a pull request", LikeFor, UnlikeFor];
-
     public static IReadOnlyList<PhoneWrite> All { get; } =
     [
         new(new("WorkItemsClient.AddCommentAsync", "POST", "{name}/_apis/wit/workItems/{n}/comments", "a comment on a work item"),

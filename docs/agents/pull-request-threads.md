@@ -127,17 +127,19 @@ alike.
 
 A thumb on every comment of a pull request, on the Comments tab and where a file shows it (`ThreadCard`, `CommentLikes`). One tap likes, the next takes it back: **no question, no prompt, no toast for a success**, and not behind [Change pull requests](android-writing.md#a-vote-on-a-pull-request), as it needs what a comment needs. When it can be done and the words are the ones above, in Core (`CommentLikeRules`). What is the phone's own:
 
-- **A count and no thumb** on a completed or abandoned pull request, while it is not known who is signed in, and while the newest write that needed Pull Request Threads was refused and no [token check](android-token-check.md) came after it (`TokenNotes.WasThreadWriteRefused`): nothing is asked to find that out. A deleted or system comment has neither.
-- **What is shown changes when Azure DevOps has accepted it**, then the threads are read again, in one request. While it is on its way a second tap does nothing, on any thumb.
+- **A count and no thumb** on a completed or abandoned pull request and while it is not known who is signed in. A deleted or system comment has neither. A refusal does not take the thumbs away, as it does not take an own comment's Edit away.
+- **What is shown changes when Azure DevOps has accepted it**, then the threads are read again, in one request. A second tap on the same comment does nothing meanwhile; another comment's like waits its turn.
+- **A read that began before an accepted like does not undo it**, also on a page that was left and opened again (`CommentLikes` keeps what was taken).
+- **Only the thumb is drawn again** (`LikeSlot`). A card stays while its thread says the same but for the likes (`PullRequestPage.CardOf`), on every read, so an opened part, a selected text and a screen reader's place stay.
 - **409 is "already so"**: the thumb becomes what was asked for, with no error.
-- **Without a clear answer** nothing is shown as done, and the next tap after a read that failed only reads. Nothing is sent twice by itself. This is kept in memory only, as a restart reads the pull request anew.
+- **Without a clear answer** nothing is shown as done, and the next tap after a read that failed only reads, one read at a time, and says that it is still not known. Nothing is sent twice by itself. This is kept in memory only, as a restart reads the pull request anew.
 - It goes from the page's connection and project, also when another was chosen meanwhile, and switching project waits for it as for any write.
 
 | Answer | Said | Then |
 |---|---|---|
 | A success, or 409 | Nothing | The threads are read again |
 | 404 | The desktop's words | The threads are read again |
-| 403; 401 or a sign-in page while the token still reads | The sheet that names Pull Request Threads | No thumbs, until a write that needs it goes through or the token is checked |
+| 403; 401 or a sign-in page while the token still reads | The sheet that names Pull Request Threads | |
 | 429, no connection to send on, a refused token | Why | |
 | The connection broke, a time-out, a 5xx, another redirect | It is not known whether it was sent | The threads are read again |
 

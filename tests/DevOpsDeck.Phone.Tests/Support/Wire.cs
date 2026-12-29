@@ -23,6 +23,9 @@ internal sealed class Wire
 
     internal Task Until { get; set; } = Task.CompletedTask;
 
+    /// <summary>Holds a read's answer back after it was made, so that it lands late with what was true when it was asked.</summary>
+    internal Func<string, Task>? Hold { get; set; }
+
     /// <summary>The pull request is completed from now on.</summary>
     internal bool IsCompleted { get; set; }
 
@@ -125,6 +128,11 @@ internal sealed class Wire
             {
                 var text = await response.Content.ReadAsStringAsync(cancellationToken);
                 response.Content = new StringContent(System.Text.RegularExpressions.Regex.Replace(text, "\"System.TeamProject\":\\s*\"[^\"]*\"", $"\"System.TeamProject\":\"{project}\""), Encoding.UTF8, "application/json");
+            }
+
+            if (request.Method == HttpMethod.Get && wire.Hold is { } hold)
+            {
+                await hold(path);
             }
 
             return response;

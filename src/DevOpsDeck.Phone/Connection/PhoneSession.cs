@@ -108,7 +108,7 @@ public sealed class PhoneSession : IDisposable
     /// Something is being written, asked about, or can still be undone: the session is not opened anew under it, as its button
     /// would go dead.
     /// </summary>
-    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
+    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || Likes.OnItsWay is not null || PullRequestWrites.Any(w => w.IsWriting) || _comments.Values.Any(c => c.IsBusy);
 
     /// <summary>The write that is on its way, or null: the person does not go to another project under it.</summary>
     internal OnItsWay? OnItsWay => _comments.Values.Select(c => c.OnItsWay).FirstOrDefault(o => o is not null) ?? States.OnItsWay ?? Answers.OnItsWay ?? Likes.OnItsWay

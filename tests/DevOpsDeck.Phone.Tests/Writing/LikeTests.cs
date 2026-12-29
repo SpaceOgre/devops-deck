@@ -66,7 +66,6 @@ public sealed class LikeTests
         await wire.Arrived;
 
         await TapAsync(phone, Own);
-        await TapAsync(phone, Liked);
         await Assert.That(wire.Written).HasSingleItem();
         await Assert.That(Thumb(phone, Own)).IsEqualTo(new LikeThumb(0, IsMine: false, CanTap: true));
         await Assert.That(phone.App.Session!.OnItsWay?.Now).IsEqualTo("Your like on !4821 is being sent.");
@@ -144,11 +143,9 @@ public sealed class LikeTests
 
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(new WriteRefusedSheet());
         await Assert.That(wire.Read).IsEmpty();
-        await Assert.That(Thumb(phone, Own)).IsEqualTo(new LikeThumb(0, IsMine: false, CanTap: false));
-        await Assert.That(Thumb(phone, Liked)).IsEqualTo(new LikeThumb(2, IsMine: true, CanTap: false));
-        await Assert.That(Thumb(phone, Liked).Name).IsEqualTo("2 likes");
-        await TapAsync(phone, Liked);
-        await Assert.That(wire.Written).HasSingleItem();
+
+        // The thumb stays, as an own comment's Edit does: the next tap is another try.
+        await Assert.That(Thumb(phone, Own)).IsEqualTo(new LikeThumb(0, IsMine: false, CanTap: true));
     }
 
     [Test]
@@ -183,21 +180,6 @@ public sealed class LikeTests
     }
 
     [Test]
-    [Arguments(false, false, false)]
-    [Arguments(true, false, true)]
-    [Arguments(true, true, false)]
-    public async Task What_the_app_knows_of_the_token_is_the_last_write_until_a_check(bool isRefused, bool isCheckedAfter, bool hides)
-    {
-        var at = new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero);
-        var notes = new TokenNotes
-        {
-            Writes = [new("a comment on a pull request itself", at, !isRefused), new("a comment on a work item", at.AddHours(1), Worked: false)],
-            Check = isCheckedAfter ? new(at.AddMinutes(1), "Alex Example", IsRefused: false, []) : new(at.AddMinutes(-1), "Alex Example", IsRefused: false, []),
-        };
-        await Assert.That(notes.WasThreadWriteRefused).IsEqualTo(hides);
-    }
-
-    [Test]
     public async Task A_read_that_was_on_its_way_is_changed_too()
     {
         var load = new Load<string>(ReadSubject.PullRequest, TimeProvider.System);
@@ -208,6 +190,185 @@ public sealed class LikeTests
         await running;
         await Assert.That(load.Value).IsEqualTo("old, liked");
         await Assert.That(load.IsOutdated).IsFalse();
+    }
+
+    [Test]
+    public async Task A_read_that_began_before_a_like_does_not_undo_it()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var late = HoldOnce(wire);
+
+        // The first like's read is out while the second is taken, and the second's fails.
+        var first = TapAsync(phone, Own);
+        await late.Held;
+        wire.OnRead = ("/threads?", () => Task.FromResult(Wire.Answered(500)));
+        await TapAsync(phone, Liked);
+        await Assert.That(Thumb(phone, Liked).IsMine).IsFalse();
+        wire.OnRead = null;
+        late.Release();
+        await first;
+
+        await Assert.That(Thumb(phone, Own).IsMine).IsTrue();
+        await Assert.That(Thumb(phone, Liked)).IsEqualTo(new LikeThumb(1, IsMine: false, CanTap: true));
+    }
+
+    [Test]
+    public async Task A_read_of_all_of_it_that_began_before_a_like_does_not_undo_it()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var late = HoldOnce(wire);
+        var pulled = Page(phone).RefreshAsync();
+        await late.Held;
+        wire.OnRead = ("/threads?", () => Task.FromResult(Wire.Answered(500)));
+        await TapAsync(phone, Own);
+        wire.OnRead = null;
+        late.Release();
+        await pulled;
+
+        await Assert.That(Thumb(phone, Own).IsMine).IsTrue();
+    }
+
+    [Test]
+    public async Task An_older_read_of_the_comments_does_not_take_the_place_of_a_newer_one()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var late = HoldOnce(wire);
+        var older = Page(phone).ReadThreadsAsync();
+        await late.Held;
+        wire.Rewrite = (_, text) => text.Replace("Holding my vote", "Holding my vote still", StringComparison.Ordinal);
+        await Page(phone).ReadThreadsAsync();
+        late.Release();
+        await older;
+
+        await Assert.That(Comment(phone, Liked).Content).StartsWith("Holding my vote still");
+    }
+
+    [Test]
+    public async Task The_page_that_is_opened_again_shows_what_was_taken_meanwhile()
+    {
+        var answer = new TaskCompletionSource();
+        var wire = new Wire { Until = answer.Task };
+        using var phone = await OpenAsync(wire);
+        var left = Page(phone);
+        var sending = TapAsync(phone, Own);
+        await wire.Arrived;
+
+        phone.App.Navigation.Back();
+        phone.App.Session!.Keep(phone.App.Navigation.Stack);
+        phone.App.Navigation.Push(new PullRequestScreen(PullRequest) { Tab = PullRequestTab.Comments });
+        var again = Page(phone);
+        await Assert.That(ReferenceEquals(again, left)).IsFalse();
+        await again.OpenAsync();
+        await Assert.That(Thumb(phone, Own).IsMine).IsFalse();
+        answer.SetResult();
+        await sending;
+
+        await Assert.That(Thumb(phone, Own)).IsEqualTo(new LikeThumb(1, IsMine: true, CanTap: true));
+    }
+
+    [Test]
+    public async Task After_no_answer_one_read_at_a_time_and_it_is_said_that_it_is_still_not_known()
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire);
+        wire.OnRead = ("/threads?", () => Task.FromResult(Wire.Answered(500)));
+        await TapAsync(phone, Own);
+        _ = phone.App.TakeWords();
+
+        var read = new TaskCompletionSource<HttpResponseMessage>();
+        wire.OnRead = ("/threads?", () => read.Task);
+        wire.Clear();
+        var first = TapAsync(phone, Own);
+        await TapAsync(phone, Own);
+        await TapAsync(phone, Own);
+        read.SetResult(Wire.Answered(500));
+        await first;
+
+        await Assert.That(wire.Read).HasSingleItem();
+        await Assert.That(wire.Written).HasSingleItem();
+        await Assert.That(phone.App.TakeWords()).IsEqualTo("It is still not known whether your like on !4821 was sent: the comments could not be read.");
+    }
+
+    [Test]
+    public async Task Likes_of_two_comments_go_one_after_the_other()
+    {
+        var answer = new TaskCompletionSource();
+        var wire = new Wire { Until = answer.Task };
+        using var phone = await OpenAsync(wire);
+        var first = TapAsync(phone, Own);
+        await wire.Arrived;
+        var second = TapAsync(phone, Liked);
+        await TapAsync(phone, Liked);
+        await Assert.That(wire.Written).HasSingleItem();
+        await Assert.That(second.IsCompleted).IsFalse();
+
+        answer.SetResult();
+        await first;
+        await second;
+        await Assert.That(wire.Written).IsEquivalentTo([$"POST {Likes}{Thread}/comments/{Own}/likes?api-version=7.1 ", $"DELETE {Likes}{Thread}/comments/{Liked}/likes?api-version=7.1 "]);
+        await Assert.That(Thumb(phone, Own).IsMine).IsTrue();
+        await Assert.That(Thumb(phone, Liked).IsMine).IsFalse();
+        await Assert.That(phone.App.Session!.OnItsWay).IsNull();
+    }
+
+    [Test]
+    public async Task A_sign_in_that_is_not_accepted_for_it_is_a_refusal_and_a_token_that_reads_nothing_is_said()
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(401) };
+        using var phone = await OpenAsync(wire);
+        await TapAsync(phone, Own);
+        await Assert.That(phone.App.Navigation.Top).IsEqualTo(new WriteRefusedSheet());
+
+        phone.App.Navigation.Back();
+        wire.OnRead = ("connectionData", () => Task.FromResult(Wire.Answered(401)));
+        await TapAsync(phone, Own);
+        await Assert.That(phone.App.TakeWords()).Contains("token");
+        await Assert.That(Thumb(phone, Own).IsMine).IsFalse();
+    }
+
+    [Test]
+    public async Task The_same_comments_read_again_keep_their_cards()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var page = Page(phone);
+        var cards = page.Threads.Select(page.CardOf).ToList();
+        var file = phone.App.Session!.File(PullRequest, "/src/Export/RetryBudget.cs");
+        await file.OpenAsync();
+        var rows = file.Rows.OfType<ThreadRow>().ToList();
+        await Assert.That(rows).IsNotEmpty();
+
+        await TapAsync(phone, Own);
+        await page.RefreshAsync();
+        await file.RefreshAsync();
+        await Assert.That(cards.SequenceEqual(page.Threads.Select(page.CardOf), ReferenceEqualityComparer.Instance)).IsTrue();
+        await Assert.That(file.Rows.OfType<ThreadRow>()).IsEquivalentTo(rows);
+
+        wire.Rewrite = (_, text) => text.Replace("Holding my vote", "Holding my vote still", StringComparison.Ordinal);
+        await page.ReadThreadsAsync();
+        await Assert.That(cards.Zip(page.Threads.Select(page.CardOf)).Count(c => !ReferenceEquals(c.First, c.Second))).IsEqualTo(1);
+    }
+
+    // The next read of the comments is answered when it is released, with what was true when it was asked.
+    private static (Task Held, Action Release) HoldOnce(Wire wire)
+    {
+        var held = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        wire.Hold = path =>
+        {
+            if (!path.Contains("/threads?", StringComparison.Ordinal))
+            {
+                return Task.CompletedTask;
+            }
+
+            wire.Hold = null;
+            held.SetResult();
+            return release.Task;
+        };
+        return (held.Task, release.SetResult);
     }
 
     private static async Task<InventedApp> OpenAsync(Wire wire)
@@ -221,8 +382,9 @@ public sealed class LikeTests
 
     private static PullRequestPage Page(InventedApp phone) => phone.App.Session!.PullRequest(PullRequest);
 
-    private static LikeThumb Thumb(InventedApp phone, int comment) =>
-        phone.App.Session!.Likes.Of(Page(phone), Page(phone).Threads.Single(t => t.Id == Thread).Comments.Single(c => c.Id == comment));
+    private static ThreadComment Comment(InventedApp phone, int comment) => Page(phone).Threads.Single(t => t.Id == Thread).Comments.Single(c => c.Id == comment);
+
+    private static LikeThumb Thumb(InventedApp phone, int comment) => phone.App.Session!.Likes.Of(Page(phone), Thread, Comment(phone, comment));
 
     private static Task TapAsync(InventedApp phone, int comment) => phone.App.Session!.Likes.TapAsync(Page(phone), Thread, comment);
 }

@@ -260,7 +260,7 @@ internal sealed class PullRequestView : ScreenView
         }
 
         var all = _page.ShowsAll(_screen.AllThreads);
-        var choice = Part("choice", [all, details], () =>
+        var choice = Part("choice", [all, _page.OpenThreads, _page.Threads.Count], () =>
         {
             var row = Ui.Wrapped(
                 Ui.Chip($"Open {_page.OpenThreads}", !all, () => _shell.Navigation.Replace(_screen with { AllThreads = false })),
@@ -279,7 +279,10 @@ internal sealed class PullRequestView : ScreenView
     private Control Thread(PullRequestThread thread)
     {
         var file = _page.FileOf(thread);
-        return Part($"thread {thread.Id}", [thread, file?.Path, .. thread.Comments.Select(c => _session.OwnComments.Of(_page, thread, c).Value), .. thread.Comments.Select(c => _session.Likes.Of(_page, c))], () => ThreadCard.Build(
+
+        // A card stays while it says the same: its thumbs follow the likes by themselves.
+        thread = _page.CardOf(thread);
+        return Part($"thread {thread.Id}", [thread, file?.Path, .. thread.Comments.Select(c => _session.OwnComments.Of(_page, thread, c).Value)], () => ThreadCard.Build(
             _shell, _session, _page, thread, thread.Location ?? "On the pull request",
             file is null ? null : () => _shell.Navigation.Push(new FileScreen(_page.Id, file.Path, thread.Id))));
     }

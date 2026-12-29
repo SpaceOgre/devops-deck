@@ -25,6 +25,7 @@ public sealed class PullRequestPage
     private readonly LinkedWorkItems _linked;
     private readonly TimeProvider _time;
     private readonly List<KeptFile> _files = [];
+    private readonly Dictionary<int, PullRequestThread> _cards = [];
     private (IReadOnlyList<LinkedWorkItem> Items, IReadOnlyList<MentionedPullRequest> PullRequests) _mentioned = ([], []);
     private Task? _reading;
 
@@ -104,6 +105,24 @@ public sealed class PullRequestPage
 
     public bool ShowsAll(bool? all) => all ?? OpenThreads == 0;
 
+    /// <summary>
+    /// The thread to draw a card from: the one given before while it says the same but for its likes, so that the card stays
+    /// (an opened part of it, a selected text, the place of a screen reader). The thumbs take the likes from <see cref="Threads"/>.
+    /// </summary>
+    public PullRequestThread CardOf(PullRequestThread thread)
+    {
+        ArgumentNullException.ThrowIfNull(thread);
+        return _cards.TryGetValue(thread.Id, out var card) && SaysTheSame(card, thread) ? card : _cards[thread.Id] = thread;
+    }
+
+    // All that a card and its place in a file come from. Not the likes, and not when it last changed, which a card does not say.
+    private static bool SaysTheSame(PullRequestThread a, PullRequestThread b) =>
+        Bare(a) == Bare(b) && a.Comments.Select(Bare).SequenceEqual(b.Comments.Select(Bare));
+
+    private static PullRequestThread Bare(PullRequestThread thread) => thread with { Comments = [], Identities = [], LastUpdated = null };
+
+    private static ThreadComment Bare(ThreadComment comment) => comment with { Likes = [] };
+
     /// <summary>The changed file at <paramref name="path"/>, or null.</summary>
     public ChangedFile? File(string? path) =>
         Files.Value?.Shown.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.Ordinal))
@@ -181,14 +200,6 @@ public sealed class PullRequestPage
         Details.Change(d => d.Read > read ? d : d with { Threads = threads, Read = read });
         ShowMentions(_mentioned.Items, _mentioned.PullRequests);
     }
-
-    /// <summary>What Azure DevOps has accepted of one comment, shown before the comments are read again.</summary>
-    internal void ChangeComment(int threadId, int commentId, Func<ThreadComment, ThreadComment> change) => Details.Change(d => d with
-    {
-        Threads = new PullRequestThreads(
-            [.. d.Threads.Select(t => t.Id != threadId ? t : t with { Comments = [.. t.Comments.Select(c => c.Id == commentId ? change(c) : c)] })],
-            d.Threads is PullRequestThreads known ? known.Votes : []),
-    });
 
     /// <summary>The comments are being read, or will be when what is read before them is there.</summary>
     public bool IsReadingComments => _waiting > 0 || Details.IsReading;

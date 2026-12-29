@@ -722,7 +722,6 @@ public sealed partial class PhoneApp : IDisposable
                 Checking.Note(write, outcome);
             }
         };
-        session.Likes.MayWriteThreads = () => Settings.Find(id)?.AboutToken is not { WasThreadWriteRefused: true };
         session.Likes.Ended += (about, result) => Ended(session, about, result);
         session.States.Asks += move => Ask(session, move);
         session.States.Changed += () => CloseQuestion(session);
