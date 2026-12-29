@@ -329,14 +329,9 @@ internal sealed class ConnectView : ScreenView
             yield return scope;
         }
 
-        if (_app.Settings.Shown is { ChangePullRequests: true })
+        foreach (var need in StartNeeds.Of(_app.Session).ForToken(_app.Settings.Shown is { ChangePullRequests: true }, _app.Settings.Shown is { StartDeployments: true }))
         {
-            yield return (WriteScopes.Code, $"for votes, auto-complete, drafts, descriptions and pictures of pull requests, as {WriteScopes.ChangePullRequests} is on, instead of Read. {WriteScopes.CodeWarning}");
-        }
-
-        if (_app.Settings.Shown is { StartDeployments: true })
-        {
-            yield return (WriteScopes.Build, $"for starting deployments, as {WriteScopes.StartDeployments} is on, instead of Read. {WriteScopes.BuildWarning}");
+            yield return (need.Scope, need.For);
         }
     }
 

@@ -75,7 +75,11 @@ internal static class DeployWords
 
     /// <summary>That an environment is production, or counts as it; else null.</summary>
     internal static string? MarkOf(DeploymentPlan plan, string environment) =>
-        plan.Connection.Profile.IsProduction(environment) ? "production" : plan.MayBeProduction(environment) ? "counts as production" : null;
+        MarkOf(plan.Connection.Profile, environment);
+
+    /// <summary>The same by the profile alone.</summary>
+    internal static string? MarkOf(ConnectionProfile profile, string environment) =>
+        profile.IsProduction(environment) ? "production" : DeployGuards.MayBeProduction(environment, profile) ? "counts as production" : null;
 
     /// <summary>What the run deploys beyond the environment it was started on; null for nothing.</summary>
     internal static string? Also(QueuedRunPlan plan, IReadOnlyList<TargetDeployments> others)

@@ -298,24 +298,17 @@ internal sealed class DeployPickView : SheetView
 /// The second screen of a deployment: what it puts where, in place of what, and the name of each production to type; its button asks who it
 /// is. Nothing was started before that.
 /// </summary>
-internal sealed class DeployAskView : ScreenView
+internal sealed class DeployAskView : QuestionView
 {
     private readonly Shell _shell;
     private readonly DeploymentStarts _starts;
     private readonly DeployQuestion _question;
-    private readonly Border _header = new();
-    private readonly Border _footer = new();
-    private readonly StackPanel _scrolled = new();
-
-    // The bar and the buttons are among what scrolls: with the keyboard up and large text they leave the field no room.
-    private bool _isLow;
 
     internal DeployAskView(Shell shell, DeploymentStarts starts, DeployQuestion question)
     {
         (_shell, _starts, _question) = (shell, starts, question);
-        _header.Child = DeployTop.Build(shell, question.Title, question.App);
-        Children.Add(_header);
-        var body = new StackPanel { MaxWidth = Sizes.Reading };
+        Header.Child = DeployTop.Build(shell, question.Title, question.App);
+        var body = Body;
         body.Children.Add(Ui.Padded(question.IsChecked ? Ui.Beside(Ui.StatusIcon(StatusKind.Succeeded), Ui.Text("Azure DevOps has checked the run: it can start."))
             : Ui.Text("Not checked by Azure DevOps: there is no dry run for a roll back."), Sizes.Gap));
         body.Children.AddRange(question.Puts.Select(p => Ui.Padded(Put(p, question.IsOfApps), Sizes.Gap)));
@@ -331,18 +324,10 @@ internal sealed class DeployAskView : ScreenView
             body.Children.Add(DeployTop.Warnings(warnings));
         }
 
-        body.Children.AddRange(question.Names.Select(Box));
-        _scrolled.Children.Add(body);
-        Children.Add(new ScrollViewer { Content = _scrolled, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }.At(row: 1));
-        Children.Add(_footer.At(row: 2));
-
-        // The keyboard comes up after the field has the cursor, and takes the room it was in.
-        SizeChanged += (_, _) => Dispatcher.UIThread.Post(Fit, DispatcherPriority.Background);
+        body.Children.AddRange(question.Names.Select(n => Box(n, Draw)));
         _starts.Changed += Draw;
         Draw();
     }
-
-    internal override bool ShowsPlaces => false;
 
     internal override bool IsOf(Screen screen) => screen is DeployAskScreen { Question: var question } && question == _question;
 
@@ -358,83 +343,10 @@ internal sealed class DeployAskView : ScreenView
         return line;
     }
 
-    private void Fit()
-    {
-        var isLow = Bounds.Height > 0 && Bounds.Height - _header.DesiredSize.Height - _footer.DesiredSize.Height < Sizes.FieldRoom;
-        if (isLow != _isLow)
-        {
-            _isLow = isLow;
-            var (from, to) = isLow ? (Children, _scrolled.Children) : (_scrolled.Children, Children);
-            from.RemoveAll([_header, _footer]);
-            to.Insert(0, _header);
-            to.Add(_footer);
-        }
-
-        // After that has its place: the words over the field too, when there is room for them.
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box)
-            {
-                (box.Parent as Control)?.BringIntoView();
-                box.BringIntoView();
-            }
-        }, DispatcherPriority.Background);
-    }
-
-    private static TextBlock Said(string before, string bold, string after)
-    {
-        var words = Ui.Text(string.Empty);
-        words.Inlines!.AddRange([new Run(before), new Run(bold) { FontWeight = FontWeight.SemiBold }, new Run(after)]);
-        return words;
-    }
-
-    private Border Box(DeployName name)
-    {
-        // The keyboard is asked to suggest and to learn nothing.
-        var box = Ui.Quiet(Ui.Field($"The name of the environment, {name.Name}, to go on"));
-        box.PlaceholderText = "Name of the environment";
-        TextInputOptions.SetReturnKeyType(box, TextInputReturnKeyType.Done);
-        box.Text = name.Typed;
-        var wrong = Ui.Small(string.Empty, "Status.Failed.Foreground");
-        AutomationProperties.SetLiveSetting(wrong, AutomationLiveSetting.Polite);
-        Tell();
-        box.TextChanged += (_, _) =>
-        {
-            if (name.Typed != (box.Text ?? string.Empty))
-            {
-                name.Typed = box.Text ?? string.Empty;
-                Tell();
-                Draw();
-            }
-        };
-        box.LostFocus += (_, _) => Left();
-        box.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter)
-            {
-                Left();
-            }
-        };
-        return Ui.Padded(Ui.Column(Sizes.SmallGap, Said("Type ", name.Name, " to go on"), box, wrong), Sizes.Gap);
-
-        void Left()
-        {
-            name.Leave();
-            Tell();
-            if (wrong.IsVisible)
-            {
-                // Once it has its place, which may be under the buttons.
-                Dispatcher.UIThread.Post(() => wrong.BringIntoView(), DispatcherPriority.Background);
-            }
-        }
-
-        void Tell() => (wrong.Text, wrong.IsVisible) = (name.Problem ?? string.Empty, name.Problem is not null);
-    }
-
     private void Draw()
     {
         var (isSending, isOut) = (_starts.IsSending(_question), _starts.IsOut(_question));
-        _footer.Child = Part("foot", [_question.IsReady, _question.Problem, _starts.IsBusy, isSending, isOut], () =>
+        Footer.Child = Part("foot", [_question.IsReady, _question.Problem, _starts.IsBusy, isSending, isOut], () =>
         {
             // Until it has gone out, closing the screen stops it, by whatever way.
             var cancel = Ui.Secondary(isOut ? "Close" : "Cancel", _shell.Back);

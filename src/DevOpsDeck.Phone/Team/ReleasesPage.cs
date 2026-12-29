@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
@@ -7,6 +8,8 @@ using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shared.Sync;
+using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.Phone.Writing;
 
 namespace DevOpsDeck.Phone.Team;
 
@@ -33,12 +36,15 @@ public sealed record ReleaseRow(string Key, string Name, string Note, bool IsNex
 
     public string Spoken => string.Join(". ", Cells.Select(c => $"{c.Environment.Name}: {c.Sentence}").Prepend($"{Name}, {Note}"));
 
-    internal static ReleaseRow Of(ReleaseEntry entry, ConnectionProfile profile) => new(
+    /// <param name="entry">The version.</param>
+    /// <param name="profile">The team profile.</param>
+    /// <param name="last">The version its branch has no commits since; null when it has some, or when that is not known.</param>
+    internal static ReleaseRow Of(ReleaseEntry entry, ConnectionProfile profile, string? last) => new(
         entry.Key,
         NameOf(entry, profile),
         WordText.Capital(entry.Tag is { } tag
             ? (tag.Day is { } day ? $"tagged {ReleaseGroups.Day(day)}" : "tagged") + ReleaseWords.RunNewsText(entry.RunNews)
-            : ReleaseWords.NextText(entry.Next!)),
+            : ReleaseWords.NextText(entry.Next!, last)),
         entry.Next is not null,
         [.. entry.Cells.Select(c => ReleaseCell.Of(c, profile))]);
 
@@ -78,6 +84,9 @@ public sealed class ReleasesPage
     private readonly ReadTurn _turn;
     private bool _isStopped;
 
+    // The newest commit of each branch, as read with the versions; null until then, and empty when they could not be read.
+    private IReadOnlyDictionary<string, string>? _tips;
+
     internal ReleasesPage(ActiveConnection connection, ActiveConnection others, DeploymentsPage? deployments, ISnapshotStore store, TimeProvider time)
     {
         Connection = connection;
@@ -94,6 +103,15 @@ public sealed class ReleasesPage
     }
 
     public event Action? Changed;
+
+    /// <summary>What <see cref="WasRead"/> says of when a read began.</summary>
+    internal Func<int> Moment { get; init; } = static () => 0;
+
+    /// <summary>Whether the branches of the next versions are read too, one request: what has no new commits is nothing to tag.</summary>
+    internal Func<bool> ReadsBranches { get; init; } = static () => false;
+
+    /// <summary>The versions were read, by a read that began at this <see cref="Moment"/>.</summary>
+    internal event Action<int, ReleaseData>? WasRead;
 
     /// <summary>The team's sprints and the version tags.</summary>
     public Load<ReleaseData> Versions { get; }
@@ -220,6 +238,22 @@ public sealed class ReleasesPage
             : null;
     }
 
+    /// <summary>What the next version of this key is tagged as, or null: it is no next version, the one before it has to be tagged first, or its branch has nothing new.</summary>
+    internal TagWanted? ToTag(string key) => Find(key) is { Next: { Range: not null, Branch.Length: > 0 } next } entry && LastOf(entry) is null && Connection.Profile.Versioning is { } versioning
+        ? new TagWanted(VersionNames.TagName(versioning.Tag, next.Version), next.Branch, Versions.Value?.RepositoryId)
+        : null;
+
+    // The version its branch has no commits since, as far as the branches were read.
+    private string? LastOf(ReleaseEntry entry) => entry.Next is { Range: not null, Branch: var branch } && _tips?.GetValueOrDefault(branch) is { } tip
+        ? TagPlan.VersionOn(tip, Versions.Value?.Tags ?? [])?.Name : null;
+
+    /// <summary>The row's version can be tagged from the phone, once Start deployments is on.</summary>
+    public bool CanTag(ReleaseRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.IsNext && ToTag(row.Key) is not null;
+    }
+
     /// <summary><see cref="Old"/>, or the same for the page of one version, which says it also of what the phone kept and has not read yet.</summary>
     internal string? OldText(bool ofOne)
     {
@@ -297,15 +331,38 @@ public sealed class ReleasesPage
     private Task ReadAsync(bool pulled)
     {
         return _isStopped ? Task.CompletedTask : Task.WhenAll(
-            pulled || Versions.IsDue ? ReadVersionsAsync() : Task.CompletedTask,
+            pulled || Versions.IsDue || _tips is null && ReadsBranches() ? ReadVersionsAsync() : Task.CompletedTask,
             (pulled ? Deployments?.RefreshAsync() : Deployments?.OpenAsync()) ?? Task.CompletedTask);
     }
 
     private async Task ReadVersionsAsync()
     {
-        if (!_isStopped && await Versions.RunAsync(ct => LoadVersionTags.RunAsync(Connection, Versions.Value, ct)) && !_isStopped && Versions is { Value: { } read, ReadAt: { } at })
+        var moment = Moment();
+        if (!_isStopped && await Versions.RunAsync(ReadWithBranchesAsync) && !_isStopped && Versions is { Value: { } read, ReadAt: { } at })
         {
             await _store.SetAsync(Connection.CacheKey, StoreKey, read, at, TeamJsonContext.Default.ReleaseData);
+            WasRead?.Invoke(moment, read);
+        }
+    }
+
+    private async Task<ReleaseData> ReadWithBranchesAsync(CancellationToken cancellationToken)
+    {
+        var branches = ReadsBranches() ? ReadTipsAsync(cancellationToken) : null;
+        var read = await LoadVersionTags.RunAsync(Connection, Versions.Value, cancellationToken);
+        _tips = branches is null ? null : await branches;
+        return read;
+    }
+
+    // Without them every next version is offered: the question looks for itself.
+    private async Task<IReadOnlyDictionary<string, string>> ReadTipsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await new TagReads(Connection, Connection.Profile.Versioning!.Repository, null).BranchesAsync(cancellationToken)).Tips;
+        }
+        catch (AdoApiException)
+        {
+            return new Dictionary<string, string>();
         }
     }
 
@@ -377,8 +434,8 @@ public sealed class ReleasesPage
             WordText.Capital(ReleaseGroups.DatesLine(section)),
             section.Note,
             ReleaseGroups.EmptyText(section, versioning),
-            [.. rows.Concat(section.Entries.Where(e => e.Tag is null)).Select(e => ReleaseRow.Of(e, profile))],
-            [.. hotfixes.Select(e => ReleaseRow.Of(e, profile))],
+            [.. rows.Concat(section.Entries.Where(e => e.Tag is null)).Select(e => ReleaseRow.Of(e, profile, LastOf(e)))],
+            [.. hotfixes.Select(e => ReleaseRow.Of(e, profile, LastOf(e)))],
             hidden > 0 ? ReleaseGroups.OlderText(hidden) : showsAll && ReleaseGroups.HasOlder(section) ? ReleaseGroups.FewerText : null);
     }
 }

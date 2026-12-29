@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Edits;
@@ -84,8 +85,11 @@ public static partial class PhoneWrites
     /// <summary>What a stage that runs again is for.</summary>
     internal const string RollBackFor = "a deploy stage of the team profile once more, on the earlier run the person chose";
 
+    /// <summary>What a new tag is for.</summary>
+    internal const string TagFor = "one new tag of a version, on the commit the person was shown, in the team profile's repository";
+
     /// <summary>What there is only while Start deployments is on in Settings. Each is of the team profile only (<see cref="ProfileRuns"/>).</summary>
-    internal static IReadOnlyList<string> NeedStartDeployments { get; } = [CheckRunFor, RunFor, RollBackFor];
+    internal static IReadOnlyList<string> NeedStartDeployments { get; } = [CheckRunFor, RunFor, RollBackFor, TagFor];
 
     /// <summary>What there is only while Change pull requests is on in Settings.</summary>
     internal static IReadOnlyList<string> NeedChangePullRequests { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor, PublishFor, DescriptionFor, PullRequestImageFor];
@@ -153,6 +157,10 @@ public static partial class PhoneWrites
         // The same switch. Which stage may is the profile's to say too; which run, the permit's.
         new(new("BuildClient.RetryStageAsync", "PATCH", "{name}/_apis/build/builds/{n}/stages/{stage}", RollBackFor),
             "api-version=7.1", "application/json", new JsonBody(IsStageAgain)),
+
+        // The same switch. The address creates, moves and deletes every kind of ref: what it does is the body's to say, so that is all of it.
+        new(new("GitClient.CreateTagAsync", "POST", "{name}/_apis/git/repositories/{name}/refs", TagFor),
+            "api-version=7.1", "application/json", new JsonBody(IsNewTag)),
     ];
 
     /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
@@ -325,6 +333,22 @@ public static partial class PhoneWrites
 
     // Without the word that it only checks, whatever its value: one that says "false" is not what the app sends either.
     private static bool IsRun(JsonElement body) => (Has(body, "resources") || Has(body, "resources", "templateParameters")) && RunsAtOneRef(body);
+
+    // One ref that is not there, a tag, on a commit. An old id that is one would move a ref, a new one of zeros would delete it, and a second
+    // entry would be another ref.
+    private static bool IsNewTag(JsonElement body) =>
+        body.ValueKind == JsonValueKind.Array
+        && body.GetArrayLength() == 1
+        && Has(body[0], "name", "oldObjectId", "newObjectId")
+        && IsText(body[0].GetProperty("name"))
+        && body[0].GetProperty("name").GetString() is { } name
+        && name.StartsWith(GitRefs.TagsPrefix, StringComparison.Ordinal)
+        && GitTagNames.Problem(name[GitRefs.TagsPrefix.Length..]) is null
+        && body[0].GetProperty("oldObjectId") is { ValueKind: JsonValueKind.String } old
+        && old.ValueEquals(GitClient.NoObject)
+        && body[0].GetProperty("newObjectId") is { ValueKind: JsonValueKind.String } made
+        && GitClient.IsObjectId(made.GetString())
+        && !made.ValueEquals(GitClient.NoObject);
 
     // Every job of the stage, and not the stages before it. Another state would cancel it.
     private static bool IsStageAgain(JsonElement body) =>

@@ -29,7 +29,7 @@ rules apply: read it first. What a version is, its pattern and its branches are 
 
 | Part | What it does |
 |---|---|
-| `Features/GitTags/` in Core | `TagReads` (every read), `GitTagNames` (git's rules for a name), `CommitBuild` (a commit's build), `TagCommit`, `EarlierTagChoice` and `TagTyping` ([When no name is typed](#when-no-name-is-typed)) |
+| `Features/GitTags/` in Core | `TagReads` (every read), `GitTagNames` (git's rules for a name), `CommitBuild` (a commit's build), `TagCommit`, `EarlierTagChoice` and `TagTyping` ([When no name is typed](#when-no-name-is-typed)), `TagEffects` (what it starts and deploys, in words), `TagWords` (a refusal in words). [The phone](android-tagging.md) tags the next version with them |
 | `Features/GitTags/` in the app | `TagForm` (the dialog, whatever kind of tag), `TagBranchField`, `TagCommitPicker`, `CreateGitTag` (the request, its answer in words), `TagContext` (what opening one needs) |
 | the same, for any tag | `GitTagForm`, `TagRepositoryField`, `NewGitTag` (opens it), `TagsAlike` in Core (which tags are named like a name) |
 | the ways in to it | `GitTagsFeature` (the palette), `TagPipelineRun` (a run), `TagMergeCommit` (a pull request): whether it can be tagged, and where the dialog starts |
@@ -154,7 +154,7 @@ token create and manage repositories. The app never needs it and cannot see whet
   [Actions](actions.md#a-form-that-asks-again)). The refusal is kept with the token's other seen writes, and the box then
   starts empty with a line that says why, in the project it was refused in only.
 - **A tag without a message** that is answered with 401 says nothing about a scope: it is said as such, and nothing is kept.
-- **A missing permission** ("Create tag" of the repository) is told apart (`CreateGitTag.IsPermission`, and the plain
+- **A missing permission** ("Create tag" of the repository) is told apart (`TagWords.IsPermission`, and the plain
   tag's `updateStatus`): no scope helps, so it is never kept as a refused scope.
 
 ## Right before sending

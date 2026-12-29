@@ -470,6 +470,7 @@ internal sealed class Shell : Grid
         DeployScreen deploy => new DeployView(this, session, deploy),
         DeployPickSheet pick => new DeployPickView(this, session, pick),
         DeployAskScreen ask => new DeployAskView(this, session.Starts, ask.Question),
+        TagScreen tag => new TagView(this, session, tag),
     };
 
     private ScreenView PlaceOf(Phone.Connection.PhoneSession session, Place place) => place switch

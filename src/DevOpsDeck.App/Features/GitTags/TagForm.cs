@@ -113,37 +113,17 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         get
         {
-            const string General = "Pipelines that start on a new tag will start.";
             if (_started.IsLoading || _deploys.IsLoading)
             {
-                return $"{General} {ReadingStarts}";
+                return $"{TagEffects.General} {ReadingStarts}";
             }
 
-            if (_startedRuns is not { } started)
-            {
-                return General;
-            }
-
-            var pipelines = WordText.Join([.. started.Runs.Select(r => r.Definition!.Name ?? "a pipeline").Distinct(StringComparer.Ordinal)]);
-            var text = started is TagStarts.Unread ? $"What {started.Tag} started could not be read."
-                : pipelines.Length > 0 ? $"{started.Tag} started {pipelines}"
-                : _earlier!.Alike.Count == 0 ? "There is no earlier tag to tell which."
-                : $"{WordText.Join(_earlier.Alike)} started none that Azure DevOps still has.";
-            if (StartsNothing)
-            {
-                text = $"{WordText.Join(_earlier!.Judged)} started nothing.";
-            }
-
-            var isOpen = pipelines.Length > 0;
-            return $"{General} {text}" + (_deploysNow.Count == 0 ? isOpen ? "." : string.Empty
-                : started.IsAll ? ", which may deploy it to:"
-                : $"{(isOpen ? "." : string.Empty)} It is not known what it deploys. By the profile it may be:");
+            return Effects?.Text ?? TagEffects.General;
         }
     }
 
     /// <summary>Where a pipeline that starts may deploy it, and what runs there now, a line each.</summary>
-    public IReadOnlyList<string> DeployLines =>
-        [.. _deploysNow.Select(d => $"{d.Target}: runs {d.Now} now{(d.InFlight is { } other ? $", has {other}" : string.Empty)}")];
+    public IReadOnlyList<string> DeployLines => Effects?.Lines ?? [];
 
     /// <summary>The offer after a message was refused: the same tag without it.</summary>
     public bool OffersWithoutMessage => _messageRefusal is not null && Message.Length > 0;
@@ -199,8 +179,10 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
     public override bool IsDestructive => !Commit.IsOpen && _deploysNow.Any(d => d.IsProduction);
 
-    // The earlier tags show that one like this starts nothing: what the profile says it may deploy asks for no name.
-    private bool StartsNothing => _startedRuns is not null && _notShown is null;
+    // What is known of what it starts; null while the earlier tags are not read.
+    private TagEffects? Effects => _startedRuns is { } started && _earlier is { } earlier ? new(earlier, started, _notShown, _deploysNow) : null;
+
+    private bool StartsNothing => Effects?.StartsNothing == true;
 
     private TypedNames? Production => Commit.IsOpen || StartsNothing ? null : TypedNames.For(Doubtful.Select(d => d.Environment));
 
@@ -211,9 +193,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
     public override string RequiredNameOf => Production?.Of ?? "environment";
 
-    public override string? RequiredNameWhy => RequiredName is null ? null
-        : _startedRuns is { SawDeploy: true, Tag: { } tag } ? $"Asked because {tag}'s pipelines may deploy it there."
-        : $"Asked because it is not known what it deploys: {_notShown}.";
+    public override string? RequiredNameWhy => RequiredName is null ? null : Effects?.NameWhy;
 
     public override string? Warning
     {
@@ -235,16 +215,10 @@ public abstract partial class TagForm : ActionForm, IDisposable
                 lines.AddRange(NameNotes);
             }
 
-            foreach (var deploy in Doubtful)
-            {
-                lines.Add(deploy.Age == RunDeployAge.Older
-                    ? $"{TagName} is older than what {deploy.Target} runs now, {deploy.Now}."
-                    : $"{TagName} could not be compared with what {deploy.Target} runs now, {deploy.Now}: it may be older.");
-            }
-
+            lines.AddRange(Doubtful.Select(d => TagEffects.AgeText(TagName, d)));
             if (StartsNothing && Doubtful.Any())
             {
-                lines.Add($"{WordText.Join(_earlier!.Judged)} started nothing, so no name is asked for.");
+                lines.Add(Effects!.NoNameText);
             }
 
             var said = lines.OfType<string>().ToList();
@@ -370,7 +344,6 @@ public abstract partial class TagForm : ActionForm, IDisposable
         }
 
         var (reads, areAll) = (Reads, _areAllTagsRead);
-        var judged = choice.Judged.Select(name => tags.First(t => t.Name == name)).ToList();
 
         // What the tags before started says nothing of a name of another kind, nor does where that deploys.
         (_earlier, _startedRuns) = (choice, null);
@@ -383,16 +356,11 @@ public abstract partial class TagForm : ActionForm, IDisposable
                     await Task.Delay(pause, Time, ct);
                 }
 
-                var (starts, runs) = await reads.EarlierAsync(choice, ct);
-                IReadOnlyList<DateTimeOffset?> made = runs is EarlierRuns.Quiet && areAll && judged.Count >= TagReads.EarlierTags
-                    ? await reads.MadeAsync(judged, ct)
-                    : new DateTimeOffset?[judged.Count];
-                return (Starts: starts, Runs: runs, Made: made);
+                return await reads.StartsAsync(choice, tags, areAll, Time, ct);
             },
             read =>
             {
-                _startedRuns = read.Starts;
-                _notShown = TagTyping.WhyNotShown(read.Runs, areAll, read.Made, choice.Alike.Count, Time.GetUtcNow());
+                (_startedRuns, _notShown) = read;
                 ReadDeploys();
                 Shown();
             },
@@ -551,7 +519,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
         {
             if (await Reads.NamedAsync(tag.Name, cancellationToken) is { } there)
             {
-                throw new ActionNotSentException(CreateGitTag.ExistsText(there, await ByAsync(there, cancellationToken)));
+                throw new ActionNotSentException(TagWords.Exists(there, await ByAsync(there, cancellationToken)));
             }
 
             await RequireOnBranchAsync(tag, branch, cancellationToken);

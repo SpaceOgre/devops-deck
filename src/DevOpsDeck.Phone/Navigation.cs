@@ -184,6 +184,10 @@ public sealed record DeployPickSheet(DeployScreen Of, Team.DeployPick Pick) : Sc
 /// <summary>The question before a deployment: of this one and no other. It is asked for as long as this is open (<see cref="Writing.DeploymentStarts.Asking"/>).</summary>
 public sealed record DeployAskScreen(Writing.DeployQuestion Question) : Screen;
 
+/// <summary>The question before a new version is tagged, with everything it says (<see cref="Team.TagPage"/>). Never saved: after a restart nobody has just asked for one.</summary>
+/// <param name="Version">The key of the version in Releases, <c>next:2.8.1</c>.</param>
+public sealed record TagScreen(string Version) : Screen;
+
 /// <summary>The six reactions for a comment on a work item. Never saved: a tap opens it.</summary>
 /// <param name="Id">The work item's number.</param>
 /// <param name="Comment">The comment's id.</param>
@@ -570,6 +574,21 @@ public sealed class Navigation
         return true;
     }
 
+    /// <summary>The screen that tags a version closes, and what is over it with it.</summary>
+    /// <returns>Whether there was one.</returns>
+    internal bool CloseTag()
+    {
+        var first = _stack.FindIndex(s => s is TagScreen);
+        if (first < 0)
+        {
+            return false;
+        }
+
+        _stack.RemoveRange(first, _stack.Count - first);
+        Changed?.Invoke();
+        return true;
+    }
+
     /// <summary>
     /// Another branch was chosen: the choice closes, and the folder under it and those above that one are of the new branch, so
     /// that back goes up in the same branch.
@@ -617,7 +636,7 @@ public sealed class Navigation
 
     /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change that was begun, nor a diagram, which is its text.</summary>
     /// <param name="project">The project whose screens they are: the same number is another item in another one.</param>
-    internal string Save(Guid? project) => JsonSerializer.Serialize(new SavedScreens(project, [.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or ReactionSheet or StoppedWriteSheet or RemoveProjectSheet or ProfileForSheet or DiagramScreen or FileMenuSheet or DeployMenuSheet or DeployScreen or DeployPickSheet or DeployAskScreen))]), NavigationJsonContext.Default.SavedScreens);
+    internal string Save(Guid? project) => JsonSerializer.Serialize(new SavedScreens(project, [.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or ReactionSheet or StoppedWriteSheet or RemoveProjectSheet or ProfileForSheet or DiagramScreen or FileMenuSheet or DeployMenuSheet or DeployScreen or DeployPickSheet or DeployAskScreen or TagScreen))]), NavigationJsonContext.Default.SavedScreens);
 
     /// <summary>
     /// Shows a saved stack again, or its place only when it is of another project than <paramref name="project"/>; a text it cannot read

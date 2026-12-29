@@ -63,8 +63,7 @@ public abstract class DeploymentPlan(ActiveConnection connection, TargetDeployme
         Task.FromResult<LastLook>(new NothingChanged());
 
     /// <summary>Whether an environment is production, or is not known not to be.</summary>
-    public bool MayBeProduction(string environment) =>
-        Connection.Profile.IsProduction(environment) || Connection.Profile.Environment(environment) is null || !Connection.Profile.EnvironmentList.Any(e => e.Production);
+    public bool MayBeProduction(string environment) => DeployGuards.MayBeProduction(environment, Connection.Profile);
 
     /// <summary>Whether the target's own environment is production.</summary>
     protected bool IsProduction => Connection.Profile.IsProduction(Target.Target.Environment);

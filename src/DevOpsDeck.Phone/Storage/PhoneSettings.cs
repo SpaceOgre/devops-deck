@@ -94,6 +94,9 @@ public sealed record PhoneSettings
     /// <summary>What <see cref="LeftUnheard"/> is about is a deployment that was started, not an answer.</summary>
     public bool LeftUnheardIsRun { get; init; }
 
+    /// <summary>What <see cref="LeftUnheard"/> is about is a new tag, and neither of the two.</summary>
+    public bool LeftUnheardIsTag { get; init; }
+
     /// <summary>The run it is of when that deployment is a roll back, else null.</summary>
     public int? LeftUnheardRollBack { get; init; }
 

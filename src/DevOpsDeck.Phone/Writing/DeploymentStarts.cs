@@ -58,6 +58,9 @@ public sealed class DeploymentStarts
     // Whose check is on its way; null when nobody waits for its answer any more.
     private object? _checker;
 
+    // Noted before it is sent and until its answer, with its pipeline: whatever is stored meanwhile has it too.
+    private (Unheard Sent, int Pipeline)? _out;
+
     // How often the app was left or locked, or a question closed: what was begun before is not gone on with.
     private int _left;
 
@@ -138,7 +141,7 @@ public sealed class DeploymentStarts
     internal string? WhyNot(int pipeline) =>
         !IsOn ? $"{WriteScopes.StartDeployments} is off in Settings."
         : !HasScreenLock() ? NoScreenLock
-        : IsUnsure(pipeline) ? $"{string.Join(' ', Of(pipeline).Where(u => !u.IsRead).Select(u => NotKnown(u, pipeline)))} Nothing more can be started through this pipeline until the deployments were read again: pull down there."
+        : IsUnsure(pipeline) ? $"{string.Join(' ', Of(pipeline).Where(u => !u.IsRead).Select(u => NotKnown(u, pipeline)))} Nothing more can be started through this pipeline until the deployments were read again: pull down where you choose what to deploy."
         : _confirmed is { } confirmed ? IsAnyOut ? $"{confirmed.Named} is being started. Closing the screen did not stop it." : "Another deployment is on its way."
         : IsChecking ? "The check before this one is not answered yet."
         : null;
@@ -415,10 +418,10 @@ public sealed class DeploymentStarts
         }
     }
 
-    // As they are now, and whether the person was told of all of them.
+    // As they are now, with the one that is out, and whether the person was told of all of them.
     private void Store(int pipeline)
     {
-        var all = Of(pipeline);
+        var all = _out is ({ } sent, var through) && through == pipeline ? [.. Of(pipeline), sent] : Of(pipeline);
         _unsure.Note(_keyOf(pipeline), all.Count == 0 ? null : Stored(all));
         if (all.All(u => u.IsSaid))
         {
@@ -463,7 +466,7 @@ public sealed class DeploymentStarts
         if (Of(pipeline) is { Count: > 0 } all)
         {
             _mayBe[pipeline] = [.. all.Select(u => u with { IsSaid = true })];
-            _unsure.Said(_keyOf(pipeline));
+            Store(pipeline);
             _ = Task.Run(_unsure.Flush);
         }
     }
@@ -524,7 +527,7 @@ public sealed class DeploymentStarts
         finally
         {
             permission.End();
-            (_permission, _confirmed, _isClosed) = (null, null, false);
+            (_permission, _confirmed, _out, _isClosed) = (null, null, null, false);
             _giveUp = null;
             await _givingUp;
         }
@@ -538,8 +541,6 @@ public sealed class DeploymentStarts
         }
         else
         {
-            // Those before it stay noted.
-            Store(pipeline);
             if (sent.RunId is not null)
             {
                 Announce(question, sent);
@@ -550,6 +551,7 @@ public sealed class DeploymentStarts
             }
         }
 
+        Store(pipeline);
         if (outcome is SendOutcome.Sent or SendOutcome.MayHaveBeenSent or SendOutcome.ChangedMeanwhile)
         {
             _outdate();
@@ -601,7 +603,8 @@ public sealed class DeploymentStarts
     private async Task<RunSent> SendAsync(DeployQuestion question, Permission permission, Func<Task<RunAnswered>> send, DateTimeOffset at)
     {
         // First on the phone: when Android stops the app before the answer, the next start says that it may have been started.
-        _unsure.Note(_keyOf(question.Pipeline), Stored([.. Of(question.Pipeline), new Unheard(at, 0, null, null, question.Again)]));
+        _out = (new Unheard(at, 0, null, null, question.Again), question.Pipeline);
+        Store(question.Pipeline);
         if (!await Task.Run(_unsure.Flush))
         {
             return NotSent($"{NothingStarted}: the phone could not store that a run may be started, and it does that before it sends one. Try again.");

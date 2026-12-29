@@ -98,7 +98,7 @@ internal sealed class SettingsView : ScreenView
                 "To comment, change a status or text, or approve", $"optional: {WriteScopes.WorkItems}, for comments on pull requests {WriteScopes.Threads}, and to approve or reject deployments {WriteScopes.Approvals} on the token. {WriteScopes.NotSeen}", null, "To comment, change a status or text, or approve", null)),
             Part("do heading", [here], () => _doHeading = Ui.Section(here)),
             Part("vote", [changes], () => Voting(changes)),
-            .. _session.Team?.Deployments is null && !deploys ? Array.Empty<Control>() : [Part("deploy", [deploys], () => Deploying(deploys))],
+            .. _session.Team is not ({ Deployments: not null } or { Releases: not null }) && !deploys ? Array.Empty<Control>() : [Part("deploy", [deploys, StartNeeds.Of(_session)], () => Deploying(deploys, StartNeeds.Of(_session)))],
             Part("links heading", [], () => Ui.Section("Links")),
             Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
             Part("app heading", [], () => Ui.Section("This phone")),
@@ -144,12 +144,12 @@ internal sealed class SettingsView : ScreenView
         return block;
     }
 
-    // Shown only for a project with deploy targets, or where it is on.
-    private StackPanel Deploying(bool isOn)
+    // Shown only for a project with deploy targets or versions, or where it is on.
+    private StackPanel Deploying(bool isOn, StartNeeds needs)
     {
         var block = new StackPanel();
-        block.Children.Add(Ui.Switch(WriteScopes.StartDeployments, WriteScopes.StartDeploymentsUnder, isOn, () => _ = ToggleDeploymentsAsync()));
-        block.Children.Add(RunRows.Box($"Needs {WriteScopes.Build} on the token", [Ui.Small(WriteScopes.BuildWarning, "Text.Secondary")], StatusKind.Waiting));
+        block.Children.Add(Ui.Switch(WriteScopes.StartDeployments, needs.Under, isOn, () => _ = ToggleDeploymentsAsync()));
+        block.Children.AddRange(needs.Boxes.Select(n => RunRows.Box($"Needs {n.Scope} on the token", [Ui.Small(n.For, "Text.Secondary")], StatusKind.Waiting)));
         if (!isOn)
         {
             block.Children.Add(Line("Off, nothing of this shows, and the token does not need it."));

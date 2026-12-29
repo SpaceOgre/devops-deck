@@ -193,6 +193,7 @@ internal sealed class ReleasesView : ScreenView
             }
         };
         _page.Changed += Draw;
+        _session.Tags.Changed += Draw;
         Draw();
     }
 
@@ -201,7 +202,11 @@ internal sealed class ReleasesView : ScreenView
 
     internal override void Opened() => _ = _page.OpenAsync();
 
-    internal override void Closed() => _page.Changed -= Draw;
+    internal override void Closed()
+    {
+        _page.Changed -= Draw;
+        _session.Tags.Changed -= Draw;
+    }
 
     private void Draw()
     {
@@ -298,7 +303,7 @@ internal sealed class ReleasesView : ScreenView
         {
             foreach (var row in rows)
             {
-                Add($"version {group.Sprint} {row.Key}", [row.Spoken, column], () => Row(row, column));
+                Add($"version {group.Sprint} {row.Key}", [row.Spoken, column, CanTag(row)], () => Row(row, column));
             }
         }
     }
@@ -365,8 +370,23 @@ internal sealed class ReleasesView : ScreenView
             .Token(Border.BorderBrushProperty, "Border.Subtle");
     }
 
-    private Control Row(ReleaseRow row, double? column)
+    private bool CanTag(ReleaseRow row) => _session.Tags.IsOn && _page.CanTag(row);
+
+    // Beside the row, and not in it: a button within one is not found by a screen reader. An untagged version is nowhere, so its cells say nothing.
+    private Grid Tagged(ReleaseRow row)
     {
+        var tag = Ui.Flat(Ui.Text("Tag…", colour: "Text.Accent"), () => _shell.Navigation.Push(new TagScreen(row.Key)), $"Tag {row.Name}…");
+        var end = new Border { Child = tag, Padding = new Thickness(0, 0, Sizes.SmallGap, 0), BorderThickness = new Thickness(0, 0, 0, 1) }.Token(Border.BorderBrushProperty, "Border.Subtle");
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { Row(row with { Cells = [] }, null, isTagged: true), end.At(column: 1) } };
+    }
+
+    private Control Row(ReleaseRow row, double? column, bool isTagged = false)
+    {
+        if (!isTagged && CanTag(row))
+        {
+            return Tagged(row);
+        }
+
         var words = Ui.Column(2, Ui.Text(row.Name, colour: row.IsNext ? "Text.Secondary" : "Text.Primary", bold: true), Ui.Small(row.Note));
         if (column is null && row.Cells.Count > 0)
         {

@@ -59,6 +59,7 @@ public sealed class TokenCheckPage
         (PhoneWrites.CheckRunFor, "Check a deployment before it starts", "pipeline"),
         (PhoneWrites.RunFor, "Start deployments", "pipeline"),
         (PhoneWrites.RollBackFor, "Roll back a deployment", "pipeline"),
+        (PhoneWrites.TagFor, "Tag the next version", "version"),
     ];
 
     private readonly PhoneApp _app;
@@ -136,8 +137,11 @@ public sealed class TokenCheckPage
     public IReadOnlyList<WriteLine> Writes => Title is null || IsLastCheck ? [] :
     [
         .. _writes.Where(w => (_app.Settings.Shown is { ChangePullRequests: true } || !PhoneWrites.NeedChangePullRequests.Contains(w.Line))
-            && (_app.Settings.Shown is { StartDeployments: true } || !PhoneWrites.NeedStartDeployments.Contains(w.Line))).Select(Written),
+            && (!PhoneWrites.NeedStartDeployments.Contains(w.Line) || _app.Settings.Shown is { StartDeployments: true } && IsOfProfile(w.Line))).Select(Written),
     ];
+
+    // What the team profile has nothing for is not named.
+    private bool IsOfProfile(string line) => StartNeeds.Of(_app.Session) is var needs && (line == PhoneWrites.TagFor ? needs.Tags : needs.Deploys);
 
     /// <summary>Something is not in the token, needed or not, that can be ticked on the same one.</summary>
     public bool CanExtend => !IsChecking && Title is not null && !IsLastCheck && Kept!.Parts.Any(p => p.State is PartState.Missing or PartState.Without);

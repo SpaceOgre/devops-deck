@@ -92,6 +92,10 @@ public static class PhoneRequests
 
         // With a team profile that says how versions are tagged.
         new("GitClient.ListTagsAsync", "GET", Versioned + "/refs", "the version tags"),
+        new("GitClient.ListBranchesAsync", "GET", Versioned + "/refs", "the branches, for the commit of a new version"),
+        new("GitClient.GetBranchAsync", "GET", Versioned + "/refs", "one branch, where there are more than are read at once"),
+        new("GitClient.ListCommitsAsync", "GET", Versioned + "/commits", "the commit of a new version"),
+        new("GitClient.FindCommitAsync", "GET", Versioned + "/commits/{name}", "when a tag without a date of its own was made, before a new one"),
         new("GitClient.GetAnnotatedTagAsync", "GET", Versioned + "/annotatedtags/{name}", "when a version was tagged"),
         new("GitClient.GetCommitsAsync", "POST", Versioned + "/commitsbatch", "when a tag without a date of its own was committed"),
         new("GitClient.GetCommitRangeAsync", "POST", Versioned + "/commitsbatch", "the commits of a version"),
@@ -117,6 +121,7 @@ public static class PhoneRequests
         new("BuildClient.ListRunsAsync", "GET", Runs, "my runs that failed"),
         new("BuildClient.ListRunsByIdAsync", "GET", Runs, "one run, and the runs that wait for an approval"),
         new("BuildClient.ListDefinitionRunsAsync", "GET", Runs, "the last runs of the team profile's pipelines"),
+        new("BuildClient.ListRepositoryRunsAsync", "GET", Runs, "the builds of a new version's commit, and what earlier tags started"),
         new("BuildClient.ListPipelineRunsAsync", "GET", Runs, "the later runs of a pipeline whose run waits for an approval"),
         new("BuildClient.ListUnfinishedRunsAsync", "GET", Runs, "the runs that have not finished, for what is on its way"),
         new("BuildClient.ListDefinitionsAsync", "GET", "{name}/_apis/build/definitions", "the project's pipelines, while some are hidden from the list"),

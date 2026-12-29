@@ -23,7 +23,7 @@ change (two: both).
 | [android-my-work.md](docs/agents/android-my-work.md) | My work | `MyWork`, `My*View` |
 | [android-tests.md](docs/agents/android-tests.md) | Tests | `TestsPage`, `TestWords`, `TestViews` |
 | [android-team.md](docs/agents/android-team.md) | Profile, versions | `src/DevOpsDeck.Phone/Team/` |
-| [android-deploying.md](docs/agents/android-deploying.md) | Deploying | `DeployPage`, `DeploymentStarts` |
+| [android-deploying.md](docs/agents/android-deploying.md), [android-tagging.md](docs/agents/android-tagging.md) | Deploying, tagging | `DeployPage`, `DeploymentStarts`, `TagPage` |
 | [android-code.md](docs/agents/android-code.md) | Code | `FileView`, `CodeBar` |
 | [android-wiki.md](docs/agents/android-wiki.md) | Wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
 | [android-projects.md](docs/agents/android-projects.md) | Projects | **anything the phone stores** |
@@ -42,7 +42,7 @@ change (two: both).
 | [merge-queue.md](docs/agents/merge-queue.md) | The Merge queue page: when it exists, groups, the row, the read, its priority actions, notifications, its form | `Features/MergeQueue/`, `MergeQueueForm`, `Shared/Settings/MergeQueuePageSettings.cs`, `LoadPullRequests.MergeQueueAsync`, the label calls in `GitClient`, `fixtures/default/pullrequests/statuses-48*.json` and `label-*.json` |
 | [work-items-sprints.md](docs/agents/work-items-sprints.md) | Sprint phase rules, the Sprints page (team items, scope, filters), work items (rows, the pane, its tabs, comments, actions, states and colours), environments of a work item | `Features/Sprints/`, `Features/WorkItems/`, `fixtures/default/workitems/`, `iterations.json`, `tools/fixtures/make_workitem_*.py` |
 | [reactions.md](docs/agents/reactions.md) | Reactions | `*Reaction*` |
-| [images.md](docs/agents/images.md) | Images in a text | `Shared/Images/`; **anything that uploads a file** |
+| [images.md](docs/agents/images.md) | Images | `Shared/Images/`; **anything that uploads a file** |
 | [wiki.md](docs/agents/wiki.md) | The Wiki page, editing | `Features/Wiki/`, `WikiClient`, `WikiLink`, `make_wiki.py`; **an Avalonia upgrade** |
 | [edit-work-item.md](docs/agents/edit-work-item.md) | Edit: what it reads, sends, keeps | `EditWorkItem*`, `WorkItemEdit*` |
 | [backlog-levels.md](docs/agents/backlog-levels.md) | The Backlog view's levels above the requirement level: requests, creating, rearranging | `BacklogLevels`, `TeamBacklog.Levels`, `LoadBacklog.RunLevelAsync`, `OrderQueue`; anything that decides by a work item type's name |
@@ -468,8 +468,8 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   merge, no vote, nothing whose way back the app cannot send), sent at once with Undo in the toast. A direct action names
   its undo and is one of the compiled list `DirectActions.Names`, which the pipeline enforces ([the table of all of them](docs/agents/actions.md#direct-actions)); an
   `--action` runs one only in fixture mode
-  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its twenty-one writes (two comments, their changes, two images, an approval's answer, a vote, auto-complete on or off, a draft published, two long texts, a
-  work item's state, a like, a reaction, their end, a deployment, its check, a roll back) go through one send step, on a tap ([Writing on the phone](docs/agents/android-writing.md)).
+  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its twenty-two writes (two comments, their changes, two images, an approval's answer, a vote, auto-complete on or off, a draft published, two long texts, a
+  work item's state, a like, a reaction, their end, a deployment, its check, a roll back, a version's tag) go through one send step, on a tap ([Writing on the phone](docs/agents/android-writing.md)).
 - **Markdown never renders HTML** (of attributes only a span's plain colour shows), loads an image with the token only from the organisation's own host, and opens a
   link only on a click ([Markdown](docs/agents/markdown.md#markdown)). Only the help topic view turns on bundled pictures
   (`MarkdownView.Bundled`): an image named by a plain file name read from the app's own embedded help pictures, never a

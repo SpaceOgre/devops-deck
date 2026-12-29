@@ -3,7 +3,7 @@ namespace DevOpsDeck.Phone.Writing;
 /// <summary>
 /// What a token needs to write, as Azure DevOps' own page names it. All are optional, and the app cannot see whether a token
 /// has them: it says so, and never that one is there or missing before a write was refused. More of Code than Read is named only
-/// while Change pull requests is on, and more of Build only while Start deployments is.
+/// while Change pull requests or Start deployments is on, and more of Build only while Start deployments is.
 /// </summary>
 public static class WriteScopes
 {
@@ -18,7 +18,7 @@ public static class WriteScopes
     /// </summary>
     public const string Approvals = "Pipeline Resources: Use";
 
-    /// <summary>For a vote, auto-complete, publishing a draft, and the description and the pictures of a pull request, and nothing else. It lets whoever has the token push code too, which the app never does: only for who turned <see cref="ChangePullRequests"/> on.</summary>
+    /// <summary>For a vote, auto-complete, publishing a draft, and the description and the pictures of a pull request, and for a new version tag, and nothing else. It lets whoever has the token push code too, which the app never does: only for who turned <see cref="ChangePullRequests"/> or <see cref="StartDeployments"/> on.</summary>
     public const string Code = "Code: Read & write";
 
     /// <summary>The switch in Settings.</summary>
@@ -33,17 +33,17 @@ public static class WriteScopes
     /// <summary>For starting a deployment or a roll back, and nothing else: only for who turned <see cref="StartDeployments"/> on. No other write of the app asks for more of Build than Read.</summary>
     public const string Build = "Build: Read & execute";
 
-    /// <summary>The switch in Settings.</summary>
+    /// <summary>The switch in Settings; <see cref="StartNeeds"/> says what it turns on.</summary>
     public const string StartDeployments = "Start deployments";
-
-    /// <summary>What it turns on.</summary>
-    public const string StartDeploymentsUnder = "Deploy, redeploy and roll back from the Deployments tab. It asks for your fingerprint or screen lock, now and before each deployment";
 
     /// <summary>What a token with <see cref="Build"/> can do.</summary>
     public const string BuildWarning = "Azure DevOps cannot limit that to some pipelines: whoever has that token can start every pipeline you can. Give the token a short life, such as 90 days.";
 
     /// <summary>For a deployment, or its check, that was refused.</summary>
     public const string RunRefused = $"Nothing was started. The token may lack {Build}, or you may not start this pipeline.";
+
+    /// <summary>For a new version tag that was refused.</summary>
+    public const string TagRefused = $"Nothing was created. The token may lack {Code}, or you may not create tags in this repository.";
 
     public const string NotSeen = "The app cannot see whether a token may write.";
 

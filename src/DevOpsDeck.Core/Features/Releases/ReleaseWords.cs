@@ -55,10 +55,17 @@ public static class ReleaseWords
     /// A next row's line: <c>next · release/2.8 since v2.8.0, not tagged yet</c>, <c>next · main since v2.8.0 · expected Mon 28
     /// Dec · w53</c>, or without a range <c>next · expected Mon 11 Jan · w2, after v2.9.0</c>.
     /// </summary>
-    public static string NextText(NextVersion next)
+    /// <param name="next">The version.</param>
+    /// <param name="last">The version its branch is known to have no commits since: <c>next · release/2.8, no new commits since v2.8.1</c>.</param>
+    public static string NextText(NextVersion next, string? last = null)
     {
         ArgumentNullException.ThrowIfNull(next);
         var expected = next.ExpectedOn is { } day ? $"expected {ReleaseGroups.DayWithWeek(day)}" : null;
+        if (next.Range is not null && last is not null)
+        {
+            return $"next · {next.Branch}, no new commits since {last}" + (expected is null ? string.Empty : $" · {expected}");
+        }
+
         if (next.Range is { } range)
         {
             return expected is null

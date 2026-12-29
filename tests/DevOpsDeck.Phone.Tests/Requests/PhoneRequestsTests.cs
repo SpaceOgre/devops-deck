@@ -26,14 +26,10 @@ public sealed class PhoneRequestsTests
     [
         "BuildClient.GetDefinitionAsync",
         "BuildClient.ListDefinitionsAsync",
-        "BuildClient.ListRepositoryRunsAsync",
         "CoreClient.ListTeamMembersAsync",
-        "GitClient.FindCommitAsync",
-        "GitClient.GetBranchAsync",
         "GitClient.GetCommonCommitAsync",
         "GitClient.GetIterationChangesSinceAsync",
         "GitClient.ListAbandonedPullRequestsAsync",
-        "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
         "TestClient.GetCoverageModulesAsync",
     ];
@@ -65,6 +61,8 @@ public sealed class PhoneRequestsTests
         "GitClient.CommentUpdateBody",
         "GitClient.DescriptionBody",
         "GitClient.DraftBody",
+        "GitClient.RefsPath",
+        "GitClient.TagBody",
         "GitClient.IsObjectId",
         "GitClient.LikesPath",
         "GitClient.PullRequestPath",
@@ -120,9 +118,9 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A twenty-second write is a decision, not a line somebody adds.</summary>
+    /// <summary>A twenty-third write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_twenty_one_writes() =>
+    public async Task There_are_exactly_twenty_two_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
@@ -146,6 +144,7 @@ public sealed class PhoneRequestsTests
             "PipelinesClient.PreviewRunAsync POST {name}/_apis/pipelines/{n}/runs?api-version=7.1 application/json",
             "PipelinesClient.RunAsync POST {name}/_apis/pipelines/{n}/runs?api-version=7.1 application/json",
             "BuildClient.RetryStageAsync PATCH {name}/_apis/build/builds/{n}/stages/{stage}?api-version=7.1 application/json",
+            "GitClient.CreateTagAsync POST {name}/_apis/git/repositories/{name}/refs?api-version=7.1 application/json",
         ]);
 
     /// <summary>One class sends the writes and allows them: nothing else in the app names either.</summary>
@@ -253,6 +252,21 @@ public sealed class PhoneRequestsTests
 
         // The switch is stored as on in one place, after Android's yes; it is read from the file at a start.
         await Assert.That(CallersIn(phone, ["PhoneProject.set_StartDeployments"]).Select(c => c.Caller).Distinct().Except(["PhoneProject", "PhoneApp", "PhoneJsonContext", "SettingsJsonContext"])).IsEmpty();
+    }
+
+    /// <summary>And for a tag, which cannot be taken back and may start something: a screen's tap confirms it, Android's yes makes its one permission, and one class sends it.</summary>
+    [Test]
+    public async Task Nothing_tags_by_itself()
+    {
+        var phone = typeof(PhoneRequests).Assembly.Location;
+        await Assert.That(CallersIn(phone, ["SendStep.CreateTagAsync"])).IsEquivalentTo([("VersionTags", "SendStep.CreateTagAsync")]);
+        await Assert.That(CallersIn(phone, ["GitClient.CreateTagAsync"])).IsEquivalentTo([("SendStep", "GitClient.CreateTagAsync")]);
+        await Assert.That(CallersIn(phone, ["TagPermission..ctor"])).IsEquivalentTo([("VersionTags", "TagPermission..ctor")]);
+        await Assert.That(CallersIn(phone, ["TagPermission.TryUse"])).IsEquivalentTo([("SendStep", "TagPermission.TryUse")]);
+        await Assert.That(CallersIn(phone, ["VersionTags.CreateAsync"])).IsEquivalentTo([("VersionTags", "VersionTags.CreateAsync")]);
+        await Assert.That(CallersIn(phone, ["VersionTags.ConfirmAsync"])).IsEquivalentTo([("TagPage", "VersionTags.ConfirmAsync")]);
+        await Assert.That(CallersIn(phone, ["TagPage.ConfirmAsync"])).IsEmpty();
+        await Assert.That(CallersIn(phone, ["TagScreen..ctor"]).Select(c => c.Caller).Distinct().Except(["TagScreen", "NavigationJsonContext"])).IsEmpty();
     }
 
     /// <summary>And for a vote: the screens choose and confirm, a yes makes the one permission there is, and only the app itself says whether pull requests may be changed.</summary>
