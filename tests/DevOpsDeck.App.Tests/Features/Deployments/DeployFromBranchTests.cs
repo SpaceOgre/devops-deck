@@ -276,7 +276,7 @@ public class DeployFromBranchTests
         await Assert.That(form.ChosenBranch!.Commit).IsEqualTo(Moved);
         await Assert.That(form.Facts.Single(f => f.StartsWith("Latest commit of ", StringComparison.Ordinal)))
             .StartsWith("Latest commit of main: Release 2.8: raise the import limit (8a0b1c2) by Robin Sample");
-        await Assert.That(form.Facts).Contains("main has moved since this dialog first read it, from 5d1e7a2 to 8a0b1c2.");
+        await Assert.That(form.Facts).Contains("main has moved since it was first read here, from 5d1e7a2 to 8a0b1c2.");
         await Assert.That(Sent(fixtures).Single().Body).Contains($"\"version\":\"{Moved}\"");
         test.Services.Actions.Confirm();
         await Assert.That(await test.Services.Actions.LastRun).IsEqualTo(ActionOutcome.Sent);
@@ -288,7 +288,7 @@ public class DeployFromBranchTests
     [Arguments("gone", "Nothing was sent: there is no branch main any more.")]
     [Arguments("refused", "Nothing was sent: main could not be read again just before the send. ")]
     [Arguments("no answer", "Nothing was sent: main could not be read again just before the send. ")]
-    [Arguments("profile", "Nothing was sent: the connection or its profile changed since this dialog opened. Start Deploy again.")]
+    [Arguments("profile", "Nothing was sent: the connection or its profile changed since this was opened. Start Deploy again.")]
     public async Task Whatever_changed_between_the_dry_run_and_the_send_sends_nothing(string change, string message)
     {
         using var fixtures = new DefaultFixtures();
@@ -576,7 +576,7 @@ public class DeployFromBranchTests
         };
 
         var stopped = await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionNotSentException>();
-        await Assert.That(stopped!.Message).IsEqualTo("Nothing was sent: the connection or its profile changed since this dialog opened. Start Deploy again.");
+        await Assert.That(stopped!.Message).IsEqualTo("Nothing was sent: the connection or its profile changed since this was opened. Start Deploy again.");
         await Assert.That(now).IsNull();
         await Assert.That(Sent(fixtures).Single().Body).Contains("previewRun");
     }
@@ -600,7 +600,7 @@ public class DeployFromBranchTests
 
         var stopped = await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionNotSentException>();
 
-        await Assert.That(stopped!.Message).IsEqualTo("Nothing was sent: the connection or its profile changed since this dialog opened. Start Deploy again.");
+        await Assert.That(stopped!.Message).IsEqualTo("Nothing was sent: the connection or its profile changed since this was opened. Start Deploy again.");
         await Assert.That(Sent(fixtures).Single().Body).Contains("previewRun");
         await Assert.That(form.IsReady).IsFalse();
         await CancelAsync(test);
@@ -622,7 +622,7 @@ public class DeployFromBranchTests
 
         var stopped = await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionNotSentException>();
 
-        await Assert.That(stopped!.Message).IsEqualTo($"Nothing was sent: the connection or its profile changed since this dialog opened. Start {name} again.");
+        await Assert.That(stopped!.Message).IsEqualTo($"Nothing was sent: the connection or its profile changed since this was opened. Start {name} again.");
         await Assert.That(Sent(fixtures).Single().Body).Contains("previewRun");
         await Assert.That(form.IsReady).IsFalse();
         await CancelAsync(test);

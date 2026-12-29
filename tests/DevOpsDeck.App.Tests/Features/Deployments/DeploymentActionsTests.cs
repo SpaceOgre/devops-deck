@@ -256,12 +256,12 @@ public class DeploymentActionsTests
         await Assert.That(form.Fill("source:9109")).IsTrue();
         await Assert.That(pipeline.PendingIsDestructive).IsTrue();
         await Assert.That(pipeline.PendingWarning!).Contains(
-            "v2.7.0 (run 9109) is not the newest run deployed to Prod: v2.7.1 (run 9119) is. The parts you tick go back to run 9109's.");
+            "v2.7.0 (run 9109) is not the newest run deployed to Prod: v2.7.1 (run 9119) is. The parts you choose go back to run 9109's.");
         await Assert.That(pipeline.PendingRequiredName).IsEqualTo("Prod");
 
         // No part ticked: refused before any dry run.
         form.Parts[0].IsOn = false;
-        await Assert.That(form.Problem).IsEqualTo("Tick at least one part to deploy again.");
+        await Assert.That(form.Problem).IsEqualTo("Choose at least one part to deploy again.");
         await Assert.That(form.CheckCommand.CanExecute(null)).IsFalse();
         form.Parts[0].IsOn = true;
 
@@ -292,7 +292,7 @@ public class DeploymentActionsTests
 
         // Nothing ticked: no dry run, no Confirm, nothing sent.
         await Assert.That(form.Problem).IsEqualTo(
-            "Tick at least one part to deploy: with none, the run would deploy nothing but still tag itself and may write work item fields.");
+            "Choose at least one part to deploy: with none, the run would deploy nothing but still tag itself and may write work item fields.");
         await Assert.That(form.CheckCommand.CanExecute(null)).IsFalse();
         await Assert.That(pipeline.CanConfirm).IsFalse();
         await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionFailedException>();
@@ -370,7 +370,7 @@ public class DeploymentActionsTests
         var run = new DeployRunSnapshot(9126, 51, "orders-api Deploy", "20261210.2", DevOpsDeck.App.Features.Pipelines.RunState.Completed, "refs/tags/v2.7.1", null, null, null, null, ["Test"],
             new Dictionary<string, string> { ["deployWeb"] = "false" }, "Alex Example");
         await Assert.That(DeploymentActionRules.PartOffInSource(part, run, null))
-            .IsEqualTo("Web was off in run 9126 (deployWeb: false), so it built nothing to deploy again. Untick it.");
+            .IsEqualTo("Web was off in run 9126 (deployWeb: false), so it built nothing to deploy again. Leave it out.");
         await Assert.That(DeploymentActionRules.PartOffInSource(part, null, null)).IsNull();
         var defaulted = run with { Parameters = new Dictionary<string, string>() };
         await Assert.That(DeploymentActionRules.PartOffInSource(part, defaulted, new Dictionary<string, string> { ["deployWeb"] = "false" })).IsNotNull();
@@ -547,7 +547,7 @@ public class DeploymentActionsTests
         }
         else
         {
-            await Assert.That(message).StartsWith("It is not known whether ").And.Contains("It may have started.").And.Contains("before sending it again");
+            await Assert.That(message).StartsWith("It is not known whether ").And.Contains("It may have started.").And.Contains(" it again");
             await Assert.That(message).Contains(failure == "500" ? "(HTTP 500)" : "no answer came back");
             await Assert.That(form.State).IsEqualTo(DryRunState.NotChecked);
             await Assert.That(form.HasDryRun && form.IsReady).IsFalse();

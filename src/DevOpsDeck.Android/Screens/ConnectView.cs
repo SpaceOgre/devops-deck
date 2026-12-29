@@ -297,7 +297,7 @@ internal sealed class ConnectView : ScreenView
         }
 
         column.Children.Add(Ui.Text("Only if you want to comment, change work items or answer approvals from the phone:"));
-        foreach (var (scope, what) in _app.Settings.Shown is { ChangePullRequests: true } ? [.. _writeScopes, (WriteScopes.Code, $"for votes, auto-complete, drafts, descriptions and pictures of pull requests, as {WriteScopes.ChangePullRequests} is on, instead of Read. {WriteScopes.CodeWarning}")] : _writeScopes)
+        foreach (var (scope, what) in ScopesNow())
         {
             column.Children.Add(Ui.Beside(Ui.Icon("Icon.Neutral", colour: "Text.Muted"), Ui.Column(2, Ui.Text(scope), Ui.Small(what))));
         }
@@ -319,6 +319,25 @@ internal sealed class ConnectView : ScreenView
         }
 
         return Ui.Padded(column, Sizes.IconGap);
+    }
+
+    // What a switch in Settings needs is named only while that switch is on.
+    private IEnumerable<(string Scope, string For)> ScopesNow()
+    {
+        foreach (var scope in _writeScopes)
+        {
+            yield return scope;
+        }
+
+        if (_app.Settings.Shown is { ChangePullRequests: true })
+        {
+            yield return (WriteScopes.Code, $"for votes, auto-complete, drafts, descriptions and pictures of pull requests, as {WriteScopes.ChangePullRequests} is on, instead of Read. {WriteScopes.CodeWarning}");
+        }
+
+        if (_app.Settings.Shown is { StartDeployments: true })
+        {
+            yield return (WriteScopes.Build, $"for starting deployments, as {WriteScopes.StartDeployments} is on, instead of Read. {WriteScopes.BuildWarning}");
+        }
     }
 
     // It is under the field, and at a large font size under the edge of the screen.

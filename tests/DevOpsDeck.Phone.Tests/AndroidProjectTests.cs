@@ -82,6 +82,7 @@ public sealed partial class AndroidProjectTests
         [
             ("ApprovalViews.cs", "Ui.Primary(_question.Verb, () => _ = _answers.ConfirmAsync(_question, AskAsync), _question.IsReady && !_answers.IsBusy, isDanger: !_question.Approves), cancel);"),
             ("CommentView.cs", "_ = _page.SendAsync();"),
+            ("DeployViews.cs", "Ui.Primary(isSending ? \"Starting\" : $\"{_question.Verb} with fingerprint\", () => _ = _starts.ConfirmAsync(_question, AskAsync), _question.IsReady && !_starts.IsBusy, isDanger: true),"),
             ("Shell.cs", "_ = states.TapAsync(undo);"),
             ("ThreadCard.cs", "var button = Ui.Flat(row, () => _ = _session.Likes.TapAsync(_page, _thread, _comment.Id), like.Name);"),
             ("ReactionViews.cs", "now = _canTap ? ReactionParts.Tappable(chip, () => _ = _session.Reactions.TapAsync(_page, _comment.Id, kind), spoken) : chip.Named(spoken);"),
@@ -101,12 +102,13 @@ public sealed partial class AndroidProjectTests
     [Test]
     [Arguments("ApprovalViews.cs", "AnswerQuestion")]
     [Arguments("PullRequestWriteViews.cs", "TQuestion")]
+    [Arguments("DeployViews.cs", "DeployQuestion")]
     public async Task What_deploys_or_merges_asks_who_it_is(string file, string question)
     {
         var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == file).Text, @"\s+", " ");
         await Assert.That(text).Contains(
             $"private static Task<bool> AskAsync({question} question) => MainActivity.Current is {{ }} activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, question.PromptTitle, question.PromptText) : Task.FromResult(false);");
-        await Assert.That(Sources().Count(s => s.Text.Contains("Fingerprint.AskAsync(", StringComparison.Ordinal))).IsEqualTo(4);
+        await Assert.That(Sources().Count(s => s.Text.Contains("Fingerprint.AskAsync(", StringComparison.Ordinal))).IsEqualTo(6);
     }
 
     /// <summary>Beside every button that sends a comment stands who is told of it.</summary>

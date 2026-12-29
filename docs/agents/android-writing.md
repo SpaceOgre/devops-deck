@@ -1,6 +1,6 @@
 # Writing on the phone
 
-What may leave the phone app, and how it sends the eighteen things it writes ([the list](android.md#what-it-may-send)). Read [android.md](android.md) first. The desktop's pipeline ([actions.md](actions.md)) is not on the phone:
+What may leave the phone app, and how it sends the twenty things it writes ([the list](android.md#what-it-may-send)). Read [android.md](android.md) first. The desktop's pipeline ([actions.md](actions.md)) is not on the phone:
 this step takes its place.
 
 ## What leaves the phone
@@ -16,15 +16,15 @@ Three locks, each enough alone:
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
    not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
    commits and the work items linked to them: their question does not fit in an address).
-   **`PhoneWrites.All` is the list of writes**, apart: eighteen lines, each with its method, path, whole query, form and what its body may
-   say. The same tests fail for a nineteenth line, for a write that is called and has no line, and for a write or its permit
+   **`PhoneWrites.All` is the list of writes**, apart: twenty lines, each with its method, path, whole query, form and what its body may
+   say. The same tests fail for a twenty-first line, for a write that is called and has no line, and for a write or its permit
    named anywhere but in `SendStep`.
 3. **Nothing else leaves the phone.** `RequestGuard` is the outermost part of the only `HttpClient`. A request that is
    not in the list of reads, by host, method and path, or that has a header naming another method, is refused before it is sent. On
    the search host only the listed searches of the connected project pass, with the desktop's own check (`IsSearch`).
    **A write passes only when both hold**: it is one of `PhoneWrites.All`, in the connected project, with exactly that query and
    a body that says that and nothing more (a file, a line or an answer to a comment is another property, so refused; a change of an item is the test of `/rev`
-   and `/fields/System.State`, those two and in that order, so no other field and none without the test; a change of a long text is that test, one of the four fields with words, and `Markdown` for the same field, those three; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`; a vote is `vote` alone, one of the five numbers; [auto-complete](#auto-complete) is one of two bodies, and at the same address go `description` alone, not blank and at most 4,000 characters, and [`isDraft` alone, `false`](#publishing-a-draft): each body goes through one line, two together through none; a change of a comment is its text alone, by the id of the comment; an image is [the one body that is not JSON](#images)); and
+   and `/fields/System.State`, those two and in that order, so no other field and none without the test; a change of a long text is that test, one of the four fields with words, and `Markdown` for the same field, those three; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`; a vote is `vote` alone, one of the five numbers; [auto-complete](#auto-complete) is one of two bodies, and at the same address go `description` alone, not blank and at most 4,000 characters, and [`isDraft` alone, `false`](#publishing-a-draft): each body goes through one line; a change of a comment is its text alone, by the id of the comment; an image is [no JSON](#images); a run is [the profile's](android-deploying.md)); and
    `SendStep` has just allowed exactly this method, address and body (`WritePermit`). A permit is for one try: any write that is
    tried uses it up, also a refused one; a GET is none, and takes nothing from it. A client that only checks a token has no permit at all.
    The address of a change of an item has no project, as Azure DevOps wants it: the client reads which one the item is in first (`WorkItemsClient.UpdateAsync`), and sends nothing to another's. A state and a long text have the same address: the query tells them apart, and each body takes its own fields only.

@@ -163,6 +163,27 @@ public sealed record ApprovalAskSheet(Writing.AnswerQuestion Question) : Screen
     public override bool IsSheet => true;
 }
 
+/// <summary>The dots of a deploy target: what can be started there. Never saved: a tap opens it.</summary>
+/// <param name="Target">The target's key.</param>
+public sealed record DeployMenuSheet(string Target) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>What to deploy, and where (<see cref="Team.DeployPage"/>). Never saved, as nothing of a deployment is: after a restart nobody has just chosen anything.</summary>
+/// <param name="Kind">Deploy or Redeploy.</param>
+/// <param name="Target">The target it was started on; null for none yet.</param>
+public sealed record DeployScreen(Team.DeployKind Kind, string? Target) : Screen;
+
+/// <summary>One of its choices.</summary>
+public sealed record DeployPickSheet(DeployScreen Of, Team.DeployPick Pick) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>The question before a deployment: of this one and no other. It is asked for as long as this is open (<see cref="Writing.DeploymentStarts.Asking"/>).</summary>
+public sealed record DeployAskScreen(Writing.DeployQuestion Question) : Screen;
+
 /// <summary>The six reactions for a comment on a work item. Never saved: a tap opens it.</summary>
 /// <param name="Id">The work item's number.</param>
 /// <param name="Comment">The comment's id.</param>
@@ -514,6 +535,26 @@ public sealed class Navigation
         }
     }
 
+    /// <summary>A deployment has ended: its screens close, all of them or the question alone, and <paramref name="next"/> is over what was under them.</summary>
+    /// <param name="question">The question that has ended.</param>
+    /// <param name="next">What is shown then; null for the choice before the question, which stays.</param>
+    internal void EndDeployment(Writing.DeployQuestion question, Screen? next)
+    {
+        if (Top is not DeployAskScreen { Question: var shown } || shown != question)
+        {
+            return;
+        }
+
+        _stack.RemoveAt(_stack.Count - 1);
+        if (next is not null)
+        {
+            _stack.RemoveAll(s => s is DeployScreen or DeployPickSheet or DeployMenuSheet);
+            _stack.Add(next);
+        }
+
+        Changed?.Invoke();
+    }
+
     /// <summary>
     /// Another branch was chosen: the choice closes, and the folder under it and those above that one are of the new branch, so
     /// that back goes up in the same branch.
@@ -561,7 +602,7 @@ public sealed class Navigation
 
     /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change that was begun, nor a diagram, which is its text.</summary>
     /// <param name="project">The project whose screens they are: the same number is another item in another one.</param>
-    internal string Save(Guid? project) => JsonSerializer.Serialize(new SavedScreens(project, [.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or ReactionSheet or StoppedWriteSheet or RemoveProjectSheet or ProfileForSheet or DiagramScreen or FileMenuSheet))]), NavigationJsonContext.Default.SavedScreens);
+    internal string Save(Guid? project) => JsonSerializer.Serialize(new SavedScreens(project, [.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or PublishAskSheet or ReactionSheet or StoppedWriteSheet or RemoveProjectSheet or ProfileForSheet or DiagramScreen or FileMenuSheet or DeployMenuSheet or DeployScreen or DeployPickSheet or DeployAskScreen))]), NavigationJsonContext.Default.SavedScreens);
 
     /// <summary>
     /// Shows a saved stack again, or its place only when it is of another project than <paramref name="project"/>; a text it cannot read

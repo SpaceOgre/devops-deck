@@ -68,7 +68,7 @@ public sealed class RedeployPlan(
 
             if (parts.Count > 0 && !parts.Any(p => p.IsOn))
             {
-                return "Tick at least one part to deploy again.";
+                return "Choose at least one part to deploy again.";
             }
 
             var original = runs(source.RunId);
@@ -99,7 +99,7 @@ public sealed class RedeployPlan(
             if (source is not null && IsOlderSource)
             {
                 var newest = DeploymentActionRules.Sources(Target)[0];
-                lines.Add($"{source.Deployment.Label} (run {Number(source.RunId)}) is not the newest run {(MayBeOlder ? "known to have deployed" : "deployed")} to {Target.Target.Environment}: {newest.Deployment.Label} (run {Number(newest.RunId)}) is. The parts you tick go back to run {Number(source.RunId)}'s.");
+                lines.Add($"{source.Deployment.Label} (run {Number(source.RunId)}) is not the newest run {(MayBeOlder ? "known to have deployed" : "deployed")} to {Target.Target.Environment}: {newest.Deployment.Label} (run {Number(newest.RunId)}) is. The parts you choose go back to run {Number(source.RunId)}'s.");
             }
 
             if (source is not null && MayBeOlder)
@@ -111,7 +111,7 @@ public sealed class RedeployPlan(
 
             if (source is not null && runs(source.RunId) is null)
             {
-                lines.Add($"Run {Number(source.RunId)}'s parameters were not read, so whether it built every part ticked is not known: the redeploy pipeline's own first stage checks it.");
+                lines.Add($"Run {Number(source.RunId)}'s parameters were not read, so whether it built every part chosen is not known: the redeploy pipeline's own first stage checks it.");
             }
 
             return lines.Count == 0 ? null : string.Join("\n", lines);

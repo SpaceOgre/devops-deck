@@ -142,7 +142,7 @@ public class AppDeployActionsTests
 
         // Its one part unticked: nothing deploys, so no dry run and no Confirm.
         form.Parts[0].IsOn = false;
-        await Assert.That(form.Problem!).StartsWith("Tick at least one part to deploy");
+        await Assert.That(form.Problem!).StartsWith("Choose at least one part to deploy");
         await Assert.That(form.CheckCommand.CanExecute(null)).IsFalse();
 
         // Back to Release: the shared parts, each as it was ticked before.

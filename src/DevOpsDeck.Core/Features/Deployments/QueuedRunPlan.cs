@@ -45,11 +45,44 @@ public abstract class QueuedRunPlan(ActiveConnection connection, TargetDeploymen
     /// <inheritdoc />
     public sealed override IEnumerable<TargetDeployments> Compared => Environments.Select(e => e.Target).OfType<TargetDeployments>();
 
+    /// <summary>
+    /// The names to type, each by itself, where every deployment to production asks for them, whatever it puts there: a rule stricter than
+    /// <see cref="DeploymentPlan.Names"/>, for an app where a finger slips more easily. An environment the profile does not list
+    /// counts as production, and so does every one of a profile that marks none: which it is, is not known then.
+    /// </summary>
+    public IReadOnlyList<string> NamesAlways => [.. Environments.Where(MayBeProduction).Select(e => e.Environment).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    private bool MayBeProduction(DeployEnvironment environment) =>
+        environment.IsProduction || Connection.Profile.Environment(environment.Environment) is null || !Connection.Profile.EnvironmentList.Any(e => e.Production);
+
+    /// <summary>
+    /// What else the profile says this run deploys, beside <see cref="Environments"/>: the other apps' targets of its pipeline there
+    /// whose conditions its parameters meet, or may meet. None without a <see cref="Body"/>.
+    /// </summary>
+    /// <param name="targets">Every target, with what runs there now.</param>
+    public IReadOnlyList<TargetDeployments> OtherTargets(IReadOnlyList<TargetDeployments> targets)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        if (Body is not { } body)
+        {
+            return [];
+        }
+
+        var sent = body.TemplateParameters ?? new Dictionary<string, string>();
+        return
+        [
+            .. targets.Where(t => t.Target.Pipelines.Contains(Pipeline)
+                && Environments.Any(e => string.Equals(e.Environment, t.Target.Environment, StringComparison.OrdinalIgnoreCase))
+                && Compared.All(c => !string.Equals(c.Key, t.Key, StringComparison.OrdinalIgnoreCase))
+                && DeploymentRules.MayMeetWhen(t.Target.When, sent, Connection.Profile.Deployments?.DefaultsFor(Pipeline))),
+        ];
+    }
+
     /// <inheritdoc />
     public sealed override string NotKnownText => $"It is not known whether {PipelineText} started a run";
 
     /// <inheritdoc />
-    public sealed override string LookText => "Look at the pipeline's runs before sending it again; the dialog needs a new dry run first.";
+    public sealed override string LookText => "Look at the pipeline's runs before you send it again; it needs a new dry run first.";
 
     /// <summary>
     /// Shows <paramref name="started"/> on its targets at once, from Azure DevOps's answer and what was chosen; at the commit the

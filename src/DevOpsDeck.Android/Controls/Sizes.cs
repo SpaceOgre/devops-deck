@@ -61,6 +61,9 @@ internal static class Sizes
     internal const double Dot = 8;
     /// <summary>The least width of a fact's name, so that the facts under each other start at one line.</summary>
     internal const double FactName = 88;
+
+    /// <summary>The same on the screen of a deployment, whose names are longer.</summary>
+    internal const double DeployFactName = 108;
     internal const double Radius = 8;
     internal const double SmallRadius = 5;
 

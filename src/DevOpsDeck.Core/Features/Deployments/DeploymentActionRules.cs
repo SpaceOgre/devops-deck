@@ -9,7 +9,8 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// <summary>A version the Deploy dialog offers for a tag mode: the tag's name and, when it matches the pattern, its version.</summary>
 /// <param name="Name">The tag's name (<c>v2.8.0</c>): what <c>refs/tags/…</c> is built from.</param>
 /// <param name="Version">Its version, or null when it does not match <c>versioning.tag</c>.</param>
-public sealed record DeployVersion(string Name, VersionNumber? Version);
+/// <param name="Commit">The commit the tag names, when it was read: the last look then reads it again. Null: the tag is not looked at again.</param>
+public sealed record DeployVersion(string Name, VersionNumber? Version, string? Commit = null);
 
 /// <summary>A run Redeploy can deploy again: the original deploy run of a target's history entry.</summary>
 /// <param name="RunId">The source run's build id (a redeploy resolved to the run it deployed again).</param>
@@ -479,7 +480,7 @@ public static class DeploymentActionRules
         var value = source.Parameters.FirstOrDefault(p => string.Equals(p.Key, part.Parameter, StringComparison.OrdinalIgnoreCase)).Value
             ?? defaults?.FirstOrDefault(p => string.Equals(p.Key, part.Parameter, StringComparison.OrdinalIgnoreCase)).Value;
         return bool.TryParse(value?.Trim(), out var on) && !on
-            ? $"{part.Label ?? part.Parameter} was off in run {Number(source.Id)} ({part.Parameter}: false), so it built nothing to deploy again. Untick it."
+            ? $"{part.Label ?? part.Parameter} was off in run {Number(source.Id)} ({part.Parameter}: false), so it built nothing to deploy again. Leave it out."
             : null;
     }
 

@@ -23,6 +23,9 @@ public sealed record PhoneProject(PhoneConnection Connection)
     /// </summary>
     public bool ChangePullRequests { get; init; }
 
+    /// <summary>Starting deployments from the phone, turned on as <see cref="ChangePullRequests"/> is, and only after Android said who it is.</summary>
+    public bool StartDeployments { get; init; }
+
     /// <summary>What a check and the writes showed of the stored token in this project; null when nothing is known. Never the token.</summary>
     public TokenNotes? AboutToken { get; init; }
 
@@ -87,6 +90,9 @@ public sealed record PhoneSettings
     /// connection the removing is not done yet: the next start does it. Without one it is said, until the phone is connected again.
     /// </summary>
     public bool LeftUnheard { get; init; }
+
+    /// <summary>What <see cref="LeftUnheard"/> is about is a deployment that was started, not an answer.</summary>
+    public bool LeftUnheardIsRun { get; init; }
 
     /// <summary>The pipelines hidden from the list of runs, per project, by the desktop's rules; null: none.</summary>
     public IReadOnlyList<HiddenPipelines>? HiddenPipelines { get; init; }

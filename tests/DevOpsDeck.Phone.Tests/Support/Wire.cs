@@ -21,6 +21,12 @@ internal sealed class Wire
     /// <summary>Changes a work item as every read of it with its texts gives it.</summary>
     internal Action<System.Text.Json.Nodes.JsonObject>? Item { get; set; }
 
+    /// <summary>The answer to the check of a run, which starts nothing, instead of the invented one.</summary>
+    internal Func<Task<HttpResponseMessage>>? OnCheck { get; set; }
+
+    /// <summary>The checks of a run, as they were asked.</summary>
+    internal List<string> Checked { get; } = [];
+
     internal Task Until { get; set; } = Task.CompletedTask;
 
     /// <summary>Holds a read's answer back after it was made, so that it lands late with what was true when it was asked.</summary>
@@ -61,6 +67,8 @@ internal sealed class Wire
         return answer;
     }
 
+    private static bool IsRun(string path) => path.Contains("/_apis/pipelines/", StringComparison.Ordinal) && path.Contains("/runs?", StringComparison.Ordinal);
+
     private static bool IsUpload(string path) => path.Contains("/attachments?", StringComparison.Ordinal) || path.Contains("/attachments/", StringComparison.Ordinal);
 
     internal HttpMessageHandler Around(HttpMessageHandler inner) => new Handler(this, inner);
@@ -70,7 +78,16 @@ internal sealed class Wire
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.PathAndQuery;
-            if (request.Method == HttpMethod.Patch || request.Method == HttpMethod.Put || path.Contains("/likes?", StringComparison.Ordinal) || path.Contains("/reactions/", StringComparison.Ordinal)
+            var run = request.Method == HttpMethod.Post && IsRun(path) ? await request.Content!.ReadAsStringAsync(cancellationToken) : null;
+            if (run?.Contains("\"previewRun\":true", StringComparison.Ordinal) == true)
+            {
+                wire.Checked.Add($"{request.Method} {path} {run}");
+                if (wire.OnCheck is { } check)
+                {
+                    return await check();
+                }
+            }
+            else if (run is not null || request.Method == HttpMethod.Patch || request.Method == HttpMethod.Put || path.Contains("/likes?", StringComparison.Ordinal) || path.Contains("/reactions/", StringComparison.Ordinal)
                 || request.Method == HttpMethod.Post && (path.Contains("/comments?", StringComparison.Ordinal) || path.Contains("/threads?", StringComparison.Ordinal) || IsUpload(path)))
             {
                 var bytes = request.Content is { } content ? await content.ReadAsByteArrayAsync(cancellationToken) : [];

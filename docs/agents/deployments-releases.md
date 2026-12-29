@@ -330,7 +330,7 @@ the profile's, and a template parameter the profile does not name is never sent.
 - **Parts per mode**: a mode with `parts` shows those (`[]`: none, and then nothing-ticked never applies), one without
   shows `deploy.parts` (`DeploySettings.PartsOf`). Changing the mode rebuilds the checkboxes: a part the user ticked or
   unticked keeps that tick by parameter across changes, also through a mode that does not show it; an untouched part
-  starts at the chosen mode's own default (`DeploymentActionRules.PartsOf`), and "Tick at least one part" applies to the chosen
+  starts at the chosen mode's own default (`DeploymentActionRules.PartsOf`), and "Choose at least one part" applies to the chosen
   mode's parts.
 - **An app with its own pipeline** (`deployments.appDeploys`, `AppDeploySettings`): for a target whose app has an entry
   covering its environment (`DeploymentSettings.AppDeployOf`: the entry's `environments`, or left out every environment
@@ -359,7 +359,7 @@ the profile's, and a template parameter the profile does not name is never sent.
   per source run (a redeploy counts as the run it redeployed), the current one chosen. **Parts**: the profile's
   `redeploy.parts`, ticked unless their `default` is false; at least one must be ticked, and a part the source run had
   off (its parameter as queued, else `parameterDefaults`) is refused ("Web was off in run 9126 (deployWeb: false), so it
-  built nothing to deploy again. Untick it."); a source whose parameters were not read (a redeploy's source, read by id
+  built nothing to deploy again. Leave it out."); a source whose parameters were not read (a redeploy's source, read by id
   without them) warns instead. The body: `environmentParameter` = the target's environment, `sourceRunParameter` = the
   run's id, then the parts; queued at `refs/heads/{versioning.mainBranch}` (`main` without it): the profile names no ref
   for the redeploy pipeline (an assumption, in [Quirks found](quirks.md#quirks-found)). Any source other than the newest
@@ -401,7 +401,7 @@ the profile's, and a template parameter the profile does not name is never sent.
 - **When the send fails** (`SendFailure.Of`, for all four): a refusal (4xx) or a sign-in page says "Nothing
   was started. …". Anything else (no answer, a timeout, a 5xx, an answer that could not be read or names no run) says "It
   is not known whether orders-api Deploy started a run: no answer came back. It may have started. Look at the pipeline's
-  runs before sending it again; the dialog needs a new dry run first." (Roll back: "… whether the rollback of orders-api ·
+  runs before you send it again; it needs a new dry run first." (Roll back: "… whether the rollback of orders-api ·
   Prod started …", look at the run). A passed dry run then no longer counts, the lists are read again at once
   (`ActionFailedException.ReadAgain`), and no target is shown as queued, since nothing is known.
 - **Requests**: opening Deploy reads the version tags only when no page leases `ReleaseLists` (6 on an empty store, 2

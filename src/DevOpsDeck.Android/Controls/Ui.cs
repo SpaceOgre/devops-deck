@@ -159,10 +159,10 @@ internal static class Ui
         };
 
     /// <summary>A name with its value. The name goes over the value when both do not fit beside each other.</summary>
-    internal static Control Pair(string name, Control value)
+    internal static Control Pair(string name, Control value, double width = Sizes.FactName)
     {
         var words = Text(name, colour: "Text.Secondary");
-        words.MinWidth = Sizes.FactName;
+        words.MinWidth = width;
         return new WrapPanel { ItemSpacing = Sizes.IconGap, LineSpacing = 2, Children = { words, value } };
     }
 

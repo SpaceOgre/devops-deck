@@ -297,6 +297,10 @@ public abstract class DeploymentForm : ActionForm
         public Task<TargetsAgain> TargetsAsync(bool readNow, CancellationToken cancellationToken) => form.ReadTargetsAsync(readNow, cancellationToken);
 
         public Task<BranchAgain> BranchAsync(string branch, CancellationToken cancellationToken) => form.ReadBranchAsync(branch, cancellationToken);
+
+        // The dialog gives its versions no commit, so it is not asked.
+        public Task<TagAgain> TagAsync(string tag, CancellationToken cancellationToken) =>
+            Task.FromResult<TagAgain>(new TagNotRead("This dialog reads no tag."));
     }
 
     private async Task<TargetsAgain> ReadTargetsAsync(bool readNow, CancellationToken cancellationToken) =>

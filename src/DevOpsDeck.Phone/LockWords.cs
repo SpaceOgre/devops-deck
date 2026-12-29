@@ -31,6 +31,7 @@ public static class LockWords
             + "• vote on pull requests, change their descriptions, add images to them, cancel auto-complete and publish your drafts, if you turned that on",
         "These ask for your finger, face or PIN every time, also with the lock off:\n"
             + "• approving or rejecting a deployment\n"
+            + "• turning on Start deployments, and starting each deployment\n"
             + "• setting auto-complete\n"
             + "• approving a pull request, or publishing a draft, that can merge by it",
         "The app also asks within the minute when it sees that the phone was locked meanwhile, and whenever Android had stopped the app.",

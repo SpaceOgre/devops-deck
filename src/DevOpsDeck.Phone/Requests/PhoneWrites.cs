@@ -75,6 +75,15 @@ public static partial class PhoneWrites
     /// <summary>What an image of a pull request is for.</summary>
     internal const string PullRequestImageFor = "an image for a comment on a pull request or its description";
 
+    /// <summary>What a run of the profile's deploy or redeploy pipeline is for.</summary>
+    internal const string RunFor = "a run that deploys what the person chose, through the team profile's own pipeline";
+
+    /// <summary>What its dry run is for.</summary>
+    internal const string CheckRunFor = "the check of such a run, which starts nothing";
+
+    /// <summary>What there is only while Start deployments is on in Settings. Each goes to a pipeline of the team profile only (<see cref="ProfileRuns"/>).</summary>
+    internal static IReadOnlyList<string> NeedStartDeployments { get; } = [CheckRunFor, RunFor];
+
     /// <summary>What there is only while Change pull requests is on in Settings.</summary>
     internal static IReadOnlyList<string> NeedChangePullRequests { get; } = [VoteFor, SetAutoCompleteFor, CancelAutoCompleteFor, PublishFor, DescriptionFor, PullRequestImageFor];
 
@@ -130,6 +139,13 @@ public static partial class PhoneWrites
             "api-version=7.1", "application/json", new JsonBody(IsDescription)),
         new(new("GitClient.UploadAttachmentAsync", "POST", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/attachments/{name}", PullRequestImageFor),
             "api-version=7.1", AdoHttp.BytesMediaType, new ImageBody(IsNameInPath: true)),
+
+        // Only while Start deployments is on in Settings. One address, told apart by the body: the first always says that it only checks.
+        // Which pipeline, and which of these bodies, is the team profile's to say (ProfileRuns).
+        new(new("PipelinesClient.PreviewRunAsync", "POST", "{name}/_apis/pipelines/{n}/runs", CheckRunFor),
+            "api-version=7.1", "application/json", new JsonBody(IsRunChecked)),
+        new(new("PipelinesClient.RunAsync", "POST", "{name}/_apis/pipelines/{n}/runs", RunFor),
+            "api-version=7.1", "application/json", new JsonBody(IsRun)),
     ];
 
     /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
@@ -294,6 +310,33 @@ public static partial class PhoneWrites
     // The text and nothing beside it, never emptied, and never longer than Azure DevOps takes: a cut text would be somebody's loss.
     private static bool IsDescription(JsonElement body) =>
         Has(body, "description") && IsText(body.GetProperty("description")) && body.GetProperty("description").GetString()!.Length <= EditRules.MaxDescription;
+
+    private static bool IsRunChecked(JsonElement body) =>
+        (Has(body, "previewRun", "resources") || Has(body, "previewRun", "resources", "templateParameters"))
+        && body.GetProperty("previewRun").ValueKind == JsonValueKind.True
+        && RunsAtOneRef(body);
+
+    // Without the word that it only checks, whatever its value: one that says "false" is not what the app sends either.
+    private static bool IsRun(JsonElement body) => (Has(body, "resources") || Has(body, "resources", "templateParameters")) && RunsAtOneRef(body);
+
+    // The pipeline's own repository at a ref, and parameters of text. Another property would be a commit, a variable, a stage to skip
+    // or a pipeline's own text in place of the one in the repository.
+    private static bool RunsAtOneRef(JsonElement body) =>
+        Has(body.GetProperty("resources"), "repositories")
+        && body.GetProperty("resources").GetProperty("repositories") is var repositories
+        && Has(repositories, PipelinesClient.SelfRepository)
+        && Has(repositories.GetProperty(PipelinesClient.SelfRepository), "refName")
+        && repositories.GetProperty(PipelinesClient.SelfRepository).GetProperty("refName") is { ValueKind: JsonValueKind.String } at
+        && at.GetString() is { } name
+        && (name.StartsWith(GitRefs.TagsPrefix, StringComparison.Ordinal) || name.StartsWith(GitRefs.HeadsPrefix, StringComparison.Ordinal))
+        && (!body.TryGetProperty("templateParameters", out var parameters) || AreTexts(parameters));
+
+    // Each name once: of two values for one the server alone would know which counts.
+    private static bool AreTexts(JsonElement parameters) =>
+        parameters.ValueKind == JsonValueKind.Object
+        && parameters.EnumerateObject().All(p => p.Value.ValueKind == JsonValueKind.String)
+        && parameters.EnumerateObject().Select(p => p.Name).ToList() is var names
+        && names.Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Count;
 
     private static Guid? IdOf(JsonElement person) =>
         Has(person, "id") && person.GetProperty("id") is { ValueKind: JsonValueKind.String } id && Guid.TryParseExact(id.GetString(), "D", out var read) ? read : null;

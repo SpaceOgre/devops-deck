@@ -1,0 +1,101 @@
+using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Profiles;
+
+namespace DevOpsDeck.Phone.Team;
+
+/// <summary>What can be done with a target from the phone.</summary>
+public enum DeployKind
+{
+    Deploy,
+    Redeploy,
+    RollBack,
+}
+
+/// <summary>A part of the run that can be left out.</summary>
+/// <param name="Parameter">The pipeline's parameter.</param>
+/// <param name="Label">Its name.</param>
+/// <param name="IsOn">Whether it is deployed.</param>
+public sealed record DeployPartChoice(string Parameter, string Label, bool IsOn);
+
+/// <summary>One line of a target's menu.</summary>
+/// <param name="Kind">What it does.</param>
+/// <param name="Title">Its words.</param>
+/// <param name="WhyNot">Why it cannot be done; null when it can.</param>
+public sealed record DeployOption(DeployKind Kind, string Title, string? WhyNot);
+
+/// <summary>What the phone offers of a deployment, and its words. What is so, is decided by the desktop's rules.</summary>
+internal static class DeployWords
+{
+    internal const string OwnPipeline = "It has a pipeline of its own, which takes no version. Use the desktop app.";
+    internal const string OnlyBranches = "It is deployed from a branch, and the phone deploys versions only. Use the desktop app.";
+    internal const string NoVersions = "The team profile does not say how versions are tagged, so there is none to choose. Use the desktop app.";
+    internal const string NoRollBack = "Not from the phone yet. Use the desktop app.";
+
+    /// <summary>The menu of a target.</summary>
+    internal static IReadOnlyList<DeployOption> Of(TargetDeployments target, ConnectionProfile profile) =>
+    [
+        new(DeployKind.Deploy, "Deploy…", Check(DeployKind.Deploy, target, profile).Reason),
+        new(DeployKind.Redeploy, "Redeploy…", Check(DeployKind.Redeploy, target, profile).Reason),
+        new(DeployKind.RollBack, "Roll back…", Check(DeployKind.RollBack, target, profile).Reason),
+    ];
+
+    /// <summary>Whether it can be done from the phone: never more than on the desktop.</summary>
+    internal static ActionAvailability Check(DeployKind kind, TargetDeployments target, ConnectionProfile profile) => kind switch
+    {
+        DeployKind.Deploy => DeploymentActionRules.DeployCheck(target, profile) is { CanRun: false } no ? no
+            : profile.Deployments?.AppDeployOf(target.Target) is not null ? ActionAvailability.Unavailable(OwnPipeline)
+            : ModesOf(target, profile).Count == 0 ? ActionAvailability.Unavailable(OnlyBranches)
+            : !profile.HasVersioning ? ActionAvailability.Unavailable(NoVersions)
+            : ActionAvailability.Available,
+        DeployKind.Redeploy => DeploymentActionRules.RedeployCheck(target, profile),
+        DeployKind.RollBack => DeploymentActionRules.RollbackCheck(target) is { CanRun: false } no ? no : ActionAvailability.Unavailable(NoRollBack),
+    };
+
+    /// <summary>The modes that deploy a version to the target's environment. One that also takes a branch is offered with versions only.</summary>
+    internal static IReadOnlyList<DeployMode> ModesOf(TargetDeployments target, ConnectionProfile profile) =>
+        profile.Deployments?.Deploy is { } deploy ? [.. DeploymentActionRules.Modes(deploy, target.Target.Environment).Where(m => m.OffersVersions)] : [];
+
+    /// <summary>What runs there now: <c>v2.7.1</c>, else that it is not known.</summary>
+    internal static string Runs(TargetDeployments? target) => target?.Current is { } now
+        ? now.PartsNote is { } parts ? $"{now.Label} ({parts})" : now.Label
+        : $"what runs there, which is {DeploymentPresenter.NotKnownText(target)}";
+
+    /// <summary>These targets in words; null for none.</summary>
+    internal static string? Named(IReadOnlyList<TargetDeployments> targets) =>
+        targets.Count == 0 ? null : WordText.Join([.. targets.Select(t => $"{t.Target.App} on {t.Target.Environment}")]);
+
+    /// <summary>What the run deploys beyond the environment it was started on; null for nothing.</summary>
+    internal static string? Also(QueuedRunPlan plan, IReadOnlyList<TargetDeployments> others)
+    {
+        var target = plan.Target.Target;
+        List<string> also =
+        [
+            .. plan.Environments.Where(e => !string.Equals(e.Environment, target.Environment, StringComparison.OrdinalIgnoreCase)).Select(e => $"{target.App} on {e.Environment}"),
+            .. others.Select(o => $"{o.Target.App} on {o.Target.Environment}"),
+        ];
+        return also.Count == 0 ? null : WordText.Join(also);
+    }
+
+    /// <summary>What to look at first, a line each.</summary>
+    internal static IReadOnlyList<string> Warnings(QueuedRunPlan plan) =>
+    [
+        .. (plan as DeployPlan)?.NotCountedNote is { } note ? [note] : Array.Empty<string>(),
+        .. plan.Warning?.Split('\n') ?? [],
+    ];
+
+    /// <summary><c>Deploys API. Leaves out Web and Docs site.</c>; null without parts.</summary>
+    internal static string? Parts(IReadOnlyList<DeployPartChoice> parts)
+    {
+        if (parts.Count == 0)
+        {
+            return null;
+        }
+
+        List<string> on = [.. parts.Where(p => p.IsOn).Select(p => p.Label)], off = [.. parts.Where(p => !p.IsOn).Select(p => p.Label)];
+        return off.Count == 0 ? $"Deploys {WordText.Join(on)}."
+            : on.Count == 0 ? $"Leaves out {WordText.Join(off)}."
+            : $"Deploys {WordText.Join(on)}. Leaves out {WordText.Join(off)}.";
+    }
+}

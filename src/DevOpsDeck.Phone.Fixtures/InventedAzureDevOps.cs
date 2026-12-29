@@ -268,9 +268,9 @@ public sealed class InventedAzureDevOps : IDisposable
                     return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
                 case Pretend.NoWikiAccess when IsWiki(request.RequestUri):
                     return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
-                case Pretend.OnlyReads when IsWrite(request):
+                case Pretend.OnlyReads when IsWrite(request) || IsRun(request):
                     return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
-                case Pretend.BreaksWhileSending when IsWrite(request):
+                case Pretend.BreaksWhileSending when IsWrite(request) || await IsRealRunAsync(request, cancellationToken):
                     (await AnswerAsync(request, cancellationToken)).Dispose();
                     throw new HttpRequestException(HttpRequestError.ResponseEnded, "The connection broke, pretended.");
                 case Pretend.CommentOvertaken:
@@ -333,6 +333,13 @@ public sealed class InventedAzureDevOps : IDisposable
         }
 
         private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsLike(request) || InventedComments.IsReaction(request) || InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request) || InventedPullRequests.IsVote(request) || InventedPullRequests.IsChange(request);
+
+        // A run of a pipeline, or only its check.
+        private static bool IsRun(HttpRequestMessage request) =>
+            request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath is var path && path.Contains("/_apis/pipelines/", StringComparison.OrdinalIgnoreCase) && path.EndsWith("/runs", StringComparison.OrdinalIgnoreCase);
+
+        private static async Task<bool> IsRealRunAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            IsRun(request) && !(await request.Content!.ReadAsStringAsync(cancellationToken)).Contains("\"previewRun\":true", StringComparison.Ordinal);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 

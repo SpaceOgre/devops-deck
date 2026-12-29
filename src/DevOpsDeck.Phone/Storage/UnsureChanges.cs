@@ -13,10 +13,11 @@ namespace DevOpsDeck.Phone.Storage;
 /// <param name="IsPullRequest">It is a pull request: the two number apart from each other.</param>
 /// <param name="IsAutoComplete">Not a vote on it, but its auto-complete: one does not stand in for the other.</param>
 /// <param name="IsPublish">Neither of the two, but that the draft was published. A file from before this has none.</param>
-public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id, Guid? Approval = null, bool IsPullRequest = false, bool IsAutoComplete = false, bool IsPublish = false);
+/// <param name="IsDeployment">A deployment that was started: <paramref name="Id"/> is the pipeline's. A file from before this has none.</param>
+public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id, Guid? Approval = null, bool IsPullRequest = false, bool IsAutoComplete = false, bool IsPublish = false, bool IsDeployment = false);
 
 /// <summary>
-/// The changes of a state, the answers to approvals, the votes, the changes of auto-complete and the published drafts that were sent and whose answer is not known: noted before one is sent, and taken away when it is
+/// The changes of a state, the answers to approvals, the votes, the changes of auto-complete and the published drafts and the deployments that were sent and whose answer is not known: noted before one is sent, and taken away when it is
 /// answered, or when the work item, the approval or the pull request was read again. In memory, and in one small file that is encrypted as the token is
 /// (<see cref="EncryptedFile"/>). Off, nothing is on the phone's storage. Nothing here is ever sent again.
 /// </summary>
@@ -51,7 +52,7 @@ public sealed class UnsureChanges
 
     /// <summary>The changes of this person in this project: the work item, the state it may have now, and whether the person was told.</summary>
     internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId) =>
-        Of(organisation, user, projectId, static c => c is { Approval: null, IsPullRequest: false });
+        Of(organisation, user, projectId, static c => c is { Approval: null, IsPullRequest: false, IsDeployment: false });
 
     /// <summary>The answers of this person in this project: the approval, what it may be answered with, and whether the person was told.</summary>
     internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> ApprovalsOf(string organisation, Guid? user, Guid projectId) =>
@@ -68,6 +69,10 @@ public sealed class UnsureChanges
     /// <summary>The drafts this person published in this project: the pull request, that it was published, and whether the person was told.</summary>
     internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> PublishedOf(string organisation, Guid? user, Guid projectId) =>
         Of(organisation, user, projectId, static c => c is { IsPullRequest: true, IsPublish: true });
+
+    /// <summary>The deployments this person started in this project: the pipeline, what was started, and whether the person was told.</summary>
+    internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> DeploymentsOf(string organisation, Guid? user, Guid projectId) =>
+        Of(organisation, user, projectId, static c => c.IsDeployment);
 
     private IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId, Func<ChangeFor, bool> isOne)
     {

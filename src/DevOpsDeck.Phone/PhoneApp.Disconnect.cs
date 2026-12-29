@@ -3,10 +3,12 @@ using DevOpsDeck.Phone.Storage;
 
 namespace DevOpsDeck.Phone;
 
-/// <summary>Removing everything from the phone, which waits for an answer to an approval that is on its way.</summary>
+/// <summary>Removing everything from the phone, which waits for an answer to an approval, or a deployment, that is on its way.</summary>
 public sealed partial class PhoneApp
 {
     internal const string NotHeard = "The app did not hear whether your last answer to an approval arrived. Look at the run in the browser.";
+
+    internal const string RunNotHeard = "The app did not hear whether your last deployment was started. Look at the pipeline's runs in the browser.";
 
     internal const string VoteNotHeard = "The app did not hear whether your last vote arrived. Look at the pull request in the browser.";
 
@@ -15,10 +17,13 @@ public sealed partial class PhoneApp
     // What became of a vote, or another write to a pull request, that ended while it waited for the answer to an approval.
     private string? _writeWords;
 
+    // Of an answer and a deployment, what became of the one that ended first.
+    private string? _firstWords;
+
     // How many times it began to wait: the limit of one that was called off does not end the next.
     private int _waits;
 
-    /// <summary><see cref="Disconnect"/> waits until the answer to an approval that is on its way has ended.</summary>
+    /// <summary><see cref="Disconnect"/> waits until the answer to an approval, or the deployment, that is on its way has ended.</summary>
     public bool IsDisconnecting { get; private set; }
 
     /// <summary>How long it waits at the most. The start of an answer is under the 60 seconds of a request; one that stops in its middle ends by itself never.</summary>
@@ -37,20 +42,34 @@ public sealed partial class PhoneApp
         }
 
         // A vote or another write to a pull request that has not gone out does not go any more either.
-        _writeWords = null;
+        (_writeWords, _firstWords) = (null, null);
         LeavePullRequestWrites();
-        if (Session?.Answers is { IsAnySending: true } answers)
+        if (Session is { } session && (session.Answers.IsAnySending || session.Starts.IsAnySending))
         {
             // One that has not gone out yet does not go any more. Of one that has, nothing would be left that says that it may have been sent.
-            answers.Leave();
+            session.Answers.Leave();
+            session.Starts.Leave();
             IsDisconnecting = true;
-            _ = Try(() => Set(s => s with { LeftUnheard = true }));
-            _ = EndLateAsync(answers);
+            var isRun = session.Starts.IsAnySending;
+            _ = Try(() => Set(s => s with { LeftUnheard = true, LeftUnheardIsRun = isRun }));
+            _ = EndLateAsync(session);
             return;
         }
 
         // From the lock too, when Android stopped the app while it waited.
-        EndDisconnect(Settings.LeftUnheard ? NotHeard : null);
+        EndDisconnect(!Settings.LeftUnheard ? null : Settings.LeftUnheardIsRun ? RunNotHeard : NotHeard);
+    }
+
+    /// <summary>An answer or a deployment that it waited for has ended. When the other is still on its way, it goes on waiting for that one.</summary>
+    internal void WaitedFor(string words)
+    {
+        if (Session is { } session && (session.Answers.IsAnySending || session.Starts.IsAnySending))
+        {
+            _firstWords = words;
+            return;
+        }
+
+        EndDisconnect(words);
     }
 
     /// <param name="answer">What became of the answer it waited for, or null when there was none.</param>
@@ -67,7 +86,8 @@ public sealed partial class PhoneApp
         _pullChoices.Clear();
 
         // Android may stop the app before anybody has seen it.
-        Settings = new PhoneSettings { LeftUnheard = answer == NotHeard };
+        var isRunUnheard = answer == RunNotHeard || _firstWords == RunNotHeard;
+        Settings = new PhoneSettings { LeftUnheard = isRunUnheard || answer == NotHeard || _firstWords == NotHeard, LeftUnheardIsRun = isRunUnheard };
         var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll();
         Lists.Turn(Settings.RememberLists);
         _ = Try(() => Texts.Turn(Settings.RememberLists));
@@ -77,7 +97,7 @@ public sealed partial class PhoneApp
 
         // Also from the lock, on a phone without a screen lock any more: there is nothing left to lock.
         (IsLocked, _isStarted) = (false, true);
-        Begin(ConnectFlow.New(this, Joined(Joined(LeftWords(isTokenGone, isRestGone), answer), write)));
+        Begin(ConnectFlow.New(this, Joined(Joined(LeftWords(isTokenGone, isRestGone), Joined(_firstWords, answer)), write)));
     }
 
     /// <summary>A vote or another write to a pull request has ended while it waited: the screen that connects again says how.</summary>
@@ -94,13 +114,16 @@ public sealed partial class PhoneApp
 
     private static string? Joined(string? first, string? second) => first is null ? second : second is null ? first : $"{first} {second}";
 
-    private async Task EndLateAsync(Writing.ApprovalAnswers answers)
+    private async Task EndLateAsync(PhoneSession session)
     {
         var wait = ++_waits;
         await Task.Delay(WaitsAtMost, Environment.Time);
         if (IsDisconnecting && wait == _waits)
         {
-            EndDisconnect(answers.IsAnyOut ? NotHeard : "Your last answer to an approval was not sent.");
+            var answer = !session.Answers.IsAnySending ? null : session.Answers.IsAnyOut ? NotHeard : "Your last answer to an approval was not sent.";
+            var run = !session.Starts.IsAnySending ? null : session.Starts.IsAnyOut ? RunNotHeard : "Your last deployment was not started.";
+            _firstWords = Joined(_firstWords, run is null ? null : answer);
+            EndDisconnect(run ?? answer);
         }
     }
 
@@ -110,7 +133,7 @@ public sealed partial class PhoneApp
         if (IsDisconnecting)
         {
             IsDisconnecting = false;
-            _ = Try(() => Set(s => s with { LeftUnheard = false }));
+            _ = Try(() => Set(s => s with { LeftUnheard = false, LeftUnheardIsRun = false }));
         }
     }
 }

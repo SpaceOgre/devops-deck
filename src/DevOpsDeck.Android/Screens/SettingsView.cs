@@ -82,6 +82,7 @@ internal sealed class SettingsView : ScreenView
         var settings = _app.Settings;
         var links = LinkState.Now();
         var changes = settings.Shown?.ChangePullRequests == true;
+        var deploys = settings.Shown?.StartDeployments == true;
         var here = _app.Projects.HasSeveral ? $"What you can do in {_session.Saved.Project}" : "What you can do from here";
         var token = _session.Saved.UserName is { } person ? $"as {person}. {_app.Checking.Row}" : _app.Checking.Row;
         List<Control> rows =
@@ -97,6 +98,7 @@ internal sealed class SettingsView : ScreenView
                 "To comment, change a status or text, or approve", $"optional: {WriteScopes.WorkItems}, for comments on pull requests {WriteScopes.Threads}, and to approve or reject deployments {WriteScopes.Approvals} on the token. {WriteScopes.NotSeen}", null, "To comment, change a status or text, or approve", null)),
             Part("do heading", [here], () => _doHeading = Ui.Section(here)),
             Part("vote", [changes], () => Voting(changes)),
+            .. _session.Team?.Deployments is null && !deploys ? Array.Empty<Control>() : [Part("deploy", [deploys], () => Deploying(deploys))],
             Part("links heading", [], () => Ui.Section("Links")),
             Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
             Part("app heading", [], () => Ui.Section("This phone")),
@@ -140,6 +142,33 @@ internal sealed class SettingsView : ScreenView
             ? RunRows.Box($"Needs {WriteScopes.Code} on the token", [Ui.Small(WriteScopes.CodeWarning, "Text.Secondary")], StatusKind.Waiting)
             : Line("Off, nothing of this shows, and the token does not need it."));
         return block;
+    }
+
+    // Shown only for a project with deploy targets, or where it is on.
+    private StackPanel Deploying(bool isOn)
+    {
+        var block = new StackPanel();
+        block.Children.Add(Ui.Switch(WriteScopes.StartDeployments, WriteScopes.StartDeploymentsUnder, isOn, () => _ = ToggleDeploymentsAsync()));
+        block.Children.Add(RunRows.Box($"Needs {WriteScopes.Build} on the token", [Ui.Small(WriteScopes.BuildWarning, "Text.Secondary")], StatusKind.Waiting));
+        if (!isOn)
+        {
+            block.Children.Add(Line("Off, nothing of this shows, and the token does not need it."));
+        }
+
+        return block;
+    }
+
+    private async Task ToggleDeploymentsAsync()
+    {
+        if (_app.Settings.Shown?.StartDeployments == true)
+        {
+            _app.TurnDeploymentsOff();
+        }
+        else if (await _app.TurnDeploymentsOnAsync(() => MainActivity.Current is { } activity && PhoneUi.Fingerprint.IsPossible(activity)
+            ? PhoneUi.Fingerprint.AskAsync(activity, $"Turn on {WriteScopes.StartDeployments}", _session.Saved.Project) : Task.FromResult(false)) is { } why)
+        {
+            _shell.Notice(why);
+        }
     }
 
     private Control Project(ProjectRow project) => ProjectSign.Row(

@@ -1,0 +1,12 @@
+namespace DevOpsDeck.Phone.Writing;
+
+/// <summary>
+/// That the person has just said who they are, for one run of one pipeline with exactly this body. <see cref="DeploymentStarts"/> makes
+/// one when Android's question succeeds and at no other time.
+/// </summary>
+internal sealed class RunPermission(int pipeline, string body, TimeProvider time) : Permission<(int Pipeline, string Body)>((pipeline, body), time)
+{
+    internal const string GoneWords = "Nothing was started: the app was left, or it took too long after you said who you are. Check it again.";
+
+    internal bool TryUse(int id, string sent) => TryUse((id, sent));
+}

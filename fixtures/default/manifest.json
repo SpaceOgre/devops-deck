@@ -1494,6 +1494,7 @@
     // (9150 Deploy, 9151 Redeploy, 9162 search-indexer): queued, not tagged yet, their stages pending.
     { "path": "Sample Project/_apis/build/builds", "query": "definitions=51,53&statusFilter=notStarted,inProgress&queryOrder=queueTimeDescending&$top=50", "file": "deployments/runs-unfinished.json" },
     { "path": "Sample Project/_apis/build/builds/9150", "file": "deployments/run-9150.json" },
+    { "path": "Sample Project/_apis/build/builds", "query": "buildIds=9150", "file": "deployments/runs-9150.json" },
     { "path": "Sample Project/_apis/build/builds/9150/timeline", "file": "deployments/timeline-9150.json" },
     { "path": "Sample Project/_apis/build/builds/9151", "file": "deployments/run-9151.json" },
     { "path": "Sample Project/_apis/build/builds/9162", "file": "deployments/run-9162.json" },
@@ -1554,6 +1555,20 @@
     { "method": "POST", "path": "Sample Project/_apis/pipelines/53/runs", "body": ["\"templateParameters\":"], "file": "deployments/run-started-53.json" },
     { "method": "POST", "path": "Sample Project/_apis/pipelines/54/runs", "body": ["\"previewRun\":true"], "file": "deployments/preview-accepted-54.json" },
     { "method": "POST", "path": "Sample Project/_apis/pipelines/54/runs", "body": ["{}"], "file": "deployments/run-started-54.json" },
+    // Deploy a version from the phone: its tag is read again right before the send. Azure DevOps answers with every tag that
+    // begins with the name; here that is all of them, and the one with exactly the name counts.
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.6.0&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.6.1&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.6.2&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.6.3&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.6.4&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.6.5&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.6.6&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.6.7&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.6.8&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.7.0&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.7.1&peelTags=true", "file": "releases/tags.json" },
+    { "path": "Sample Project/_apis/git/repositories/orders-api/refs", "query": "filter=tags/v2.8.0&peelTags=true", "file": "releases/tags.json" },
     // Deploy from a branch (the mode Trial): the repository orders-api Deploy builds, by id (Definitions - Get), its
     // branches by the start of the names the mode allows (Refs - List), their latest commits (one batch), and each branch
     // alone, as it is read just before the dry run and the send.

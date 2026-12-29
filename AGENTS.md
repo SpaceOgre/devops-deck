@@ -22,12 +22,13 @@ change (two: both).
 | [android-my-work.md](docs/agents/android-my-work.md) | My work | `MyWork`, `My*View` |
 | [android-tests.md](docs/agents/android-tests.md) | Tests | `TestsPage`, `TestWords`, `TestViews` |
 | [android-team.md](docs/agents/android-team.md) | Profile, deployments, versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
+| [android-deploying.md](docs/agents/android-deploying.md) | Deploying | `DeployPage`, `DeploymentStarts` |
 | [android-code.md](docs/agents/android-code.md) | Code | `FileView`, `CodeBar` |
 | [android-wiki.md](docs/agents/android-wiki.md) | Wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
 | [android-projects.md](docs/agents/android-projects.md) | Projects | **anything the phone stores** |
 | [android-token-check.md](docs/agents/android-token-check.md) | Token check | `TokenCheck*` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
-| [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form; when in doubt |
+| [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form |
 | [running-and-screenshots.md](docs/agents/running-and-screenshots.md) | Fixture mode (the manifest's entries), every app argument (`--view`, `--action`, `--screenshot`, …), the screenshot commands and policy | `fixtures/`, `Shell/Fixtures/`; **a fixture**; a new `--action` name or argument; **a screenshot**; running the app |
 | [home-connect-settings.md](docs/agents/home-connect-settings.md) | The Connect page (change and first-time modes, profile import), home (My work), the Settings page, Settings › Team profile (the profile editor) | `Features/Connect/`, `Features/MyWork/`, `Features/Settings/` (and `ProfileEditor/`) |
 | [pull-requests.md](docs/agents/pull-requests.md) | The Pull requests page and pane: groups, views, filters, abandoned ones, the row, the tabs, what is read and when, review state and flag, drafts, auto-complete and merge strategy, tags, the fixtures | `Features/PullRequests/`, `Shared/Tags/`, `fixtures/default/pullrequests/`, `fixtures/stress/` |
@@ -58,7 +59,7 @@ change (two: both).
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the prompt texts, the links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
 | [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its commands | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
 | [updates.md](docs/agents/updates.md) | In-app updates: the signed file, installing, putting back, the key | `Shared/Updates/`, `UpdateInstaller`, `UpdateStart`, `tools/release/`, `release.yml` |
-| [code-health.md](docs/agents/code-health.md) | Eleven rules against growing the same thing twice, each with its check | **every change to code or to a guide** (one page) |
+| [code-health.md](docs/agents/code-health.md) | Eleven rules against growing the same thing twice, each with its check | **every change to code or to a guide** |
 | [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the pull request rows section, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
 
 The rules of this file apply to every guide; nothing in a guide relaxes them.
@@ -462,8 +463,8 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   merge, no vote, nothing whose way back the app cannot send), sent at once with Undo in the toast. A direct action names
   its undo and is one of the compiled list `DirectActions.Names`, which the pipeline enforces ([the table of all of them](docs/agents/actions.md#direct-actions)); an
   `--action` runs one only in fixture mode
-  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its eighteen writes (two comments, their changes, two images, an approval's answer, a vote, auto-complete on or off, a draft published, two long texts, a
-  work item's state, a like, a reaction, their end) go through one send step, on a tap ([Writing on the phone](docs/agents/android-writing.md)).
+  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its twenty writes (two comments, their changes, two images, an approval's answer, a vote, auto-complete on or off, a draft published, two long texts, a
+  work item's state, a like, a reaction, their end, a deployment, its check) go through one send step, on a tap ([Writing on the phone](docs/agents/android-writing.md)).
 - **Markdown never renders HTML** (of attributes only a span's plain colour shows), loads an image with the token only from the organisation's own host, and opens a
   link only on a click ([Markdown](docs/agents/markdown.md#markdown)). Only the help topic view turns on bundled pictures
   (`MarkdownView.Bundled`): an image named by a plain file name read from the app's own embedded help pictures, never a
