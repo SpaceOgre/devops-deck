@@ -133,6 +133,21 @@ public static class DeploymentActionRules
     /// <summary>The deploy modes that deploy to <paramref name="environment"/> (a mode without <c>environments</c> deploys everywhere), in profile order.</summary>
     public static IReadOnlyList<DeployMode> Modes(DeploySettings deploy, string environment) => DeploymentRules.Modes(deploy, environment);
 
+    /// <summary>What a mode deploys and where, beside its name: <c>a version tag → Test, Prod</c>.</summary>
+    public static string ModeNote(DeployMode mode)
+    {
+        ArgumentNullException.ThrowIfNull(mode);
+        var refText = (mode.OffersVersions, mode.OffersBranches) switch
+        {
+            (true, false) => "a version tag",
+            (true, true) => "a version tag or a branch",
+            (false, true) => "a branch",
+            _ => mode.Ref,
+        };
+        var environments = mode.Environments is { } names ? string.Join(", ", names) : "every environment";
+        return $"{refText} → {environments}";
+    }
+
     /// <summary>
     /// The environments a run of <paramref name="mode"/> deploys, in the profile's promotion order, each with the target of
     /// <paramref name="app"/> on it (from <paramref name="targets"/>): a mode without <c>environments</c> deploys every one
@@ -210,6 +225,23 @@ public static class DeploymentActionRules
                 || sent.Any(s => string.Equals(s.Key, p.Key, StringComparison.OrdinalIgnoreCase)
                     && string.Equals(s.Value?.Trim(), p.Value?.Trim(), StringComparison.OrdinalIgnoreCase))))
             ?? groups[0];
+    }
+
+    /// <summary>
+    /// The parts of <paramref name="mode"/> (its own, else the deploy's; the deploy's before a mode is chosen), each as the user
+    /// set it, else as it starts (<see cref="PartDefault"/>).
+    /// </summary>
+    /// <param name="deploy">The profile's deploy.</param>
+    /// <param name="mode">The mode chosen, or null.</param>
+    /// <param name="target">The target Deploy was started on.</param>
+    /// <param name="ticks">What the user set, by parameter, in any mode.</param>
+    public static IReadOnlyList<(DeployPart Part, bool IsOn)> PartsOf(
+        DeploySettings deploy, DeployMode? mode, DeployTarget target, IReadOnlyDictionary<string, bool> ticks)
+    {
+        ArgumentNullException.ThrowIfNull(deploy);
+        ArgumentNullException.ThrowIfNull(ticks);
+        var parts = mode is null ? deploy.Parts ?? [] : deploy.PartsOf(mode);
+        return [.. parts.Select(p => (p, ticks.TryGetValue(p.Parameter, out var ticked) ? ticked : PartDefault(p, target, mode)))];
     }
 
     /// <summary>
@@ -299,6 +331,18 @@ public static class DeploymentActionRules
             .ThenBy(v => v.Name, StringComparer.Ordinal)];
     }
 
+    /// <summary>Where <paramref name="app"/> runs <paramref name="version"/> now: <c>now on Test, Prod</c>; null for nowhere.</summary>
+    public static string? VersionNote(DeployVersion version, string app, IEnumerable<TargetDeployments> targets)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(targets);
+        var on = targets.Where(t => string.Equals(t.Target.App, app, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(t.Current?.Label, version.Name, StringComparison.Ordinal))
+            .Select(t => t.Target.Environment)
+            .ToList();
+        return on.Count > 0 ? $"now on {string.Join(", ", on)}" : null;
+    }
+
     /// <summary>
     /// Whether Redeploy's <paramref name="chosen"/> source is older (the warning, the danger style and, on production, the
     /// environment's name to type): any source but the newest of <see cref="Sources"/>, whatever the versions say (a
@@ -337,6 +381,26 @@ public static class DeploymentActionRules
         return [.. target.History
             .GroupBy(d => d.RedeployOf ?? d.RunId)
             .Select(g => new RedeploySource(g.Key, g.First()))];
+    }
+
+    /// <summary>Whether <paramref name="source"/> is what the target runs now.</summary>
+    public static bool RunsNow(RedeploySource source, TargetDeployments target)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(target);
+        return target.Current is { } now && source.RunId == (now.RedeployOf ?? now.RunId);
+    }
+
+    /// <summary>What to know of a source beside its name: <c>now on Test</c>, else when it was deployed.</summary>
+    public static string SourceNote(RedeploySource source, TargetDeployments target) =>
+        RunsNow(source, target) ? $"now on {target.Target.Environment}" : DeploymentPresenter.DeploymentNote(source.Deployment);
+
+    /// <summary>The source chosen at first: what runs there now, else the newest. None while what runs there is not known: any may be older.</summary>
+    public static RedeploySource? FirstSource(TargetDeployments target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        var sources = Sources(target);
+        return target.Current is null ? null : sources.FirstOrDefault(s => RunsNow(s, target)) ?? (sources is [var newest, ..] ? newest : null);
     }
 
     /// <summary>

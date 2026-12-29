@@ -62,10 +62,11 @@ public sealed class RollBackForm : DeploymentForm
 
     public FormChoiceGroup Run { get; }
 
-    private Deployment? Chosen => Run.Selected?.Value as Deployment;
+    /// <inheritdoc />
+    public override RollBackPlan Plan => new(Connection, Target, _runs, Run.Selected?.Value as Deployment);
 
     /// <inheritdoc />
-    public override IReadOnlyList<WriteRequest> Requests => Chosen is { } run
+    public override IReadOnlyList<WriteRequest> Requests => Plan.Run is { } run
         ?
         [
             WriteRequest.Json(
@@ -77,118 +78,27 @@ public sealed class RollBackForm : DeploymentForm
         ]
         : [new WriteRequest("PATCH", Connection.Http.BuildUri(BuildClient.BuildsPath(Connection.Project)), "(pick the run above: the request names it, then its stage)")];
 
-    // The stage the request names (the target's), in words; a pipeline without stages has only its jobs.
-    private string SentStage => DeploymentPresenter.IsImplicitStage(Target.Target.Stage) ? "the pipeline's jobs" : Target.Target.Stage;
-
-    /// <inheritdoc />
-    public override string Subject => Chosen is { } run
-        ? $"{DeploymentPresenter.KeyText(Target.Key)} · back to {run.Label} · {OpenDeployTarget.RunName(run)} (run {Number(run.RunId)}) · {SentStage}"
-        : $"{DeploymentPresenter.KeyText(Target.Key)} · no run picked yet";
-
-    /// <inheritdoc />
-    public override string? Problem => Chosen is not { } run
-        ? "Pick the run to go back to: Roll back has no default."
-        : DeploymentActionRules.CannotRetry(_runs(run.RunId));
-
     /// <inheritdoc />
     public override string NoDryRunNote =>
         "Roll back has no dry run: Azure DevOps offers none for a stage retry. Check the facts above before confirming.";
 
     /// <inheritdoc />
-    public override bool IsDestructive => true;
-
-    /// <summary>
-    /// The stages of the chosen run after the target's, which Azure DevOps may run again too (it is not known for this
-    /// request: see "Quirks found"), each with the targets it deploys; empty when none is known.
-    /// </summary>
-    private IReadOnlyList<(DeployStageSnapshot Stage, IReadOnlyList<DeployTarget> Targets)> Later
-    {
-        get
-        {
-            if (Chosen is not { } chosen || _runs(chosen.RunId) is not { Stages: { } stages } run)
-            {
-                return [];
-            }
-
-            return
-            [
-                .. stages
-                    .SkipWhile(s => !IsStage(s, Target.Target))
-                    .Skip(1)
-                    .Select(s => (s, (IReadOnlyList<DeployTarget>)[.. Connection.Profile.Targets.Where(t => IsStage(s, t) && DeploymentRules.Counts(t, run, Connection.Profile.Deployments))])),
-            ];
-
-            static bool IsStage(DeployStageSnapshot stage, DeployTarget target) =>
-                string.Equals(stage.Identifier, target.Stage, StringComparison.OrdinalIgnoreCase);
-        }
-    }
-
-    // Production by the target itself and by every stage after it that may run again.
-    private TypedNames? Production => TypedNames.For(
-        Later.SelectMany(l => l.Targets).Select(t => t.Environment).Prepend(Target.Target.Environment).Where(Connection.Profile.IsProduction));
-
-    private string LaterLine
-    {
-        get
-        {
-            var later = Later;
-            return later.Count > 0
-                ? $"Azure DevOps may run the stages after it again: {WordText.Join([.. later.Select(l => l.Targets.Count == 0
-                    ? l.Stage.Name
-                    : $"{l.Stage.Name} ({WordText.Join([.. l.Targets.Select(t => $"{DeploymentPresenter.KeyText(t.Key)}{(Connection.Profile.IsProduction(t.Environment) ? ", production" : string.Empty)}")])})")])}. They would go back to that run too."
-                : Chosen is { } run && _runs(run.RunId)?.Stages is not null
-                    ? "That run has no stage after it."
-                    : "Azure DevOps may run the stages after it again.";
-        }
-    }
-
-    /// <inheritdoc />
-    public override bool ConfirmsOnEnter => Production is null;
-
-    /// <inheritdoc />
-    public override string? RequiredName => Production?.Text;
-
-    /// <inheritdoc />
-    public override string RequiredNameOf => Production?.Of ?? base.RequiredNameOf;
-
-    /// <inheritdoc />
-    public override string? Warning => Target.SharesStageWith.Count > 0
-        ? $"{string.Join(", ", Target.SharesStageWith.Select(DeploymentPresenter.KeyText))} share{(Target.SharesStageWith.Count == 1 ? "s" : string.Empty)} {(DeploymentPresenter.IsImplicitStage(Target.Target.Stage) ? "the pipeline's jobs" : $"the stage {Target.Target.Stage}")}: they go back to what that run deployed too (the profile allows it: rollback: true)."
-        : null;
-
-    /// <inheritdoc />
-    public override IReadOnlyList<string> Facts =>
-    [
-        $"{Target.Target.Environment}{(IsProduction ? " (production)" : string.Empty)}: {Now(Target)} → {Chosen?.Label ?? "?"}",
-        DeploymentPresenter.IsImplicitStage(Target.Target.Stage)
-            ? "Nothing is rebuilt: the jobs deploy that run's artifacts again."
-            : "Nothing is rebuilt: the stage deploys that run's artifacts again.",
-        "Database migrations and anything else the deploy did outside its artifacts are not undone.",
-        .. DeploymentPresenter.IsImplicitStage(Target.Target.Stage) ? Array.Empty<string>() : [LaterLine],
-        $"The stage's checks run again: an approval {Target.Target.Environment} asks for is asked for again.",
-        RequesterLine,
-    ];
-
-    /// <inheritdoc />
     protected override async Task SendCoreAsync(CancellationToken cancellationToken)
     {
-        var run = Chosen!;
-        var held = _runs(run.RunId);
-        await RequireSameRunningAsync([Target], Production is not null, cancellationToken);
-        await SendWriteAsync(
-            () => Connection.Builds.RetryStageAsync(Connection.Project, run.RunId, Target.Target.Stage, allJobs: true, cancellationToken),
-            $"It is not known whether the rollback of {DeploymentPresenter.KeyText(Target.Key)} started",
-            $"Look at run {Number(run.RunId)} before sending it again.");
+        var plan = Plan;
+        var run = plan.Run!;
+        var held = plan.RunRead;
+
+        // The connection is not compared here: the dialog is not told of another one.
+        await LookAgainAsync(plan, () => Connection, _ => Task.FromResult<LastLook>(new NothingChanged()), cancellationToken);
+        await SendWriteAsync(plan, () => Connection.Builds.RetryStageAsync(Connection.Project, run.RunId, Target.Target.Stage, allJobs: true, cancellationToken));
         if (held is not null)
         {
-            var sharing = Target.SharesStageWith
-                .Select(key => Connection.Profile.Targets.FirstOrDefault(t => t.Key == key)?.Environment)
-                .OfType<string>();
-            StartedRuns.For(Connection).AddRetry(held, Target.Target.Stage, run.LatestAttempt, [Target.Target.Environment, .. sharing]);
+            plan.Announce(held);
             DeploymentLists.Peek(Connection)?.ShowStarted();
         }
 
-        SuccessMessage = $"Rolling back {DeploymentPresenter.KeyText(Target.Key)} to {run.Label}: {SentStage} of run {Number(run.RunId)} runs again with all its jobs.";
+        SuccessMessage = plan.StartedText;
         OfferRun(run.RunId);
     }
 

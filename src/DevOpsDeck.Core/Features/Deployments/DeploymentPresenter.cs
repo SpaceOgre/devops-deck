@@ -45,6 +45,13 @@ public static class DeploymentPresenter
         };
     }
 
+    /// <summary>A deployment's run as the app names it: <c>orders-api Deploy 20261209.1</c>.</summary>
+    public static string RunName(Deployment deployment)
+    {
+        ArgumentNullException.ThrowIfNull(deployment);
+        return $"{deployment.PipelineName} {deployment.RunName}";
+    }
+
     /// <summary>A deployment on its way: <c>v2.8.0 waiting for approval (run 9131)</c>.</summary>
     public static string InFlightRun(Deployment deployment)
     {

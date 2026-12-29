@@ -1,0 +1,99 @@
+using System.Text.Json;
+using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Tests.Support;
+using DevOpsDeck.AzureDevOps.Dtos;
+using DevOpsDeck.AzureDevOps.Json;
+using TUnit.Core.Executors;
+
+namespace DevOpsDeck.App.Tests.Features.Deployments;
+
+/// <summary>
+/// A deployment worked out from choices alone (<see cref="DeploymentPlan"/>), as an app without the desktop's dialogs does it:
+/// the same words, checks and body as the dialog with the same choices.
+/// </summary>
+[TestExecutor<DedicatedThreadExecutor>]
+public class DeployPlanTests
+{
+    [Test]
+    public async Task A_plan_says_checks_and_sends_what_the_dialog_does()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var page = await DeploymentActionsTests.OpenAsync(test);
+        var connection = test.Services.Connection.Primary!;
+        var targets = page.Targets.Lists!.Targets;
+        var versions = DeploymentActionRules.Versions([], targets);
+
+        foreach (var version in versions)
+        {
+            var target = targets.Single(t => t.Key == "orders-api/Test");
+            using var form = new DeployForm(connection, target, targets, versions, () => null);
+            await Assert.That(form.Fill($"version:{version.Name}")).IsTrue();
+            var plan = Version(connection, targets, version.Name);
+
+            await Assert.That((plan.Subject, plan.Problem, plan.Warning, plan.IsDestructive)).IsEqualTo((form.Subject, form.Problem, form.Warning, form.IsDestructive));
+            await Assert.That((plan.Names?.Text, plan.IsOnProduction)).IsEqualTo((form.RequiredName, !form.ConfirmsOnEnter));
+            await Assert.That(plan.Facts).IsEquivalentTo(form.Facts);
+            await Assert.That(Text(plan.Body!)).IsEqualTo(Text(form.Body!));
+        }
+    }
+
+    [Test]
+    public async Task Nothing_chosen_has_a_problem_and_no_body()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var page = await DeploymentActionsTests.OpenAsync(test);
+        var connection = test.Services.Connection.Primary!;
+        var targets = page.Targets.Lists!.Targets;
+        var target = targets.Single(t => t.Key == "orders-api/Test");
+        var mode = DeploymentActionRules.Modes(connection.Profile.Deployments!.Deploy!, "Test")[0];
+
+        foreach (var (plan, problem) in new (QueuedRunPlan, string)[]
+        {
+            (new DeployPlan(connection, target, targets, [], null, new DeployChoice.None(), []), "Pick the mode."),
+            (new DeployPlan(connection, target, targets, [], mode, new DeployChoice.None(), []), "Pick the version to deploy."),
+            (new RedeployPlan(connection, target, _ => null, null, []), "Pick the run to deploy again."),
+        })
+        {
+            await Assert.That(plan.Problem).IsEqualTo(problem);
+            await Assert.That(plan.Body).IsNull();
+        }
+
+        await Assert.That(new RollBackPlan(connection, target, _ => null, null).Problem).IsEqualTo("Pick the run to go back to: Roll back has no default.");
+    }
+
+    [Test]
+    public async Task Redeploy_starts_at_what_runs_there_and_at_nothing_while_that_is_not_known()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var page = await DeploymentActionsTests.OpenAsync(test);
+        var target = page.Targets.Lists!.Target("orders-api/Test")!;
+
+        var first = DeploymentActionRules.FirstSource(target)!;
+        await Assert.That(DeploymentActionRules.RunsNow(first, target)).IsTrue();
+        await Assert.That(DeploymentActionRules.SourceNote(first, target)).IsEqualTo("now on Test");
+        await Assert.That(DeploymentActionRules.FirstSource(target with { Now = new NoSuccessRead() })).IsNull();
+    }
+
+    /// <summary>The version called <paramref name="name"/> to the environments of the first mode that deploys orders-api's Test, with the parts as they start.</summary>
+    internal static DeployPlan Version(ActiveConnection connection, IReadOnlyList<TargetDeployments> targets, string name)
+    {
+        var target = targets.Single(t => t.Key == "orders-api/Test");
+        var deploy = connection.Profile.Deployments!.Deploy!;
+        var mode = DeploymentActionRules.Modes(deploy, target.Target.Environment)[0];
+        var versions = DeploymentActionRules.Versions([], targets);
+        return new DeployPlan(
+            connection,
+            target,
+            targets,
+            versions,
+            mode,
+            new DeployChoice.OfVersion(versions.Single(v => v.Name == name)),
+            DeploymentActionRules.PartsOf(deploy, mode, target.Target, new Dictionary<string, bool>()));
+    }
+
+    private static string Text(RunPipelineParameters body) => JsonSerializer.Serialize(body, AdoJsonContext.Default.RunPipelineParameters);
+}

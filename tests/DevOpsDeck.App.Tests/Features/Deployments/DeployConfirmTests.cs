@@ -69,7 +69,7 @@ public class DeployConfirmTests
         await Assert.That(CurrentOf(fixtures, second, "orders-api/Prod")).IsEqualTo(Now);
         await Assert.That(second.Running!["orders-api/Prod"]).IsEqualTo(Now);
         var target = StateOf(fixtures, second, "orders-api/Prod");
-        await Assert.That(DeploymentForm.Now(target)).IsEqualTo(refused ? "v2.7.1 (run 9119)" : "v2.7.1 (run 9119, the run is no longer in Azure DevOps)");
+        await Assert.That(DeploymentPresenter.NowText(target)).IsEqualTo(refused ? "v2.7.1 (run 9119)" : "v2.7.1 (run 9119, the run is no longer in Azure DevOps)");
         await Assert.That(DeploymentPresenter.DeploymentNote(target.Current!).EndsWith(" · the run is no longer in Azure DevOps", StringComparison.Ordinal)).IsEqualTo(!refused);
 
         // Known by its id alone: an unread one is asked for again, a deleted one is not.
@@ -91,8 +91,8 @@ public class DeployConfirmTests
         await Assert.That(target.Current).IsNull();
         await Assert.That(target.LastKnown!.RunId).IsEqualTo(Now);
         await Assert.That(DeploymentPresenter.CurrentLabel(target)).IsEqualTo("not known");
-        await Assert.That(DeploymentForm.Now(target)).StartsWith("not known (v2.7.1 on ");
-        await Assert.That(DeploymentForm.Now(target)).EndsWith(", later runs not all read)");
+        await Assert.That(DeploymentPresenter.NowText(target)).StartsWith("not known (v2.7.1 on ");
+        await Assert.That(DeploymentPresenter.NowText(target)).EndsWith(", later runs not all read)");
         await Assert.That(DeploymentPresenter.EmptyLineOrNone(target)).Contains("later runs were not all read");
         await Assert.That(OpenDeployTarget.Check(target).Reason!).Contains("later runs were not all read");
         var newer = second.Runs.Single(r => r.Id == 9131);

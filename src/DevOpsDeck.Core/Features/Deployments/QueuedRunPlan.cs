@@ -1,0 +1,146 @@
+using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.AzureDevOps.Dtos;
+
+namespace DevOpsDeck.App.Features.Deployments;
+
+/// <summary>What a <see cref="QueuedRunPlan"/> queues.</summary>
+/// <param name="Branch">The ref it is queued at, or <c>default branch</c> when none is sent.</param>
+/// <param name="Parameters">The parameters sent.</param>
+/// <param name="What">What goes where, for the message after it: <c>v2.8.0 to Test, Prod</c>.</param>
+/// <param name="Commit">The commit it is queued at, when the request names one.</param>
+public sealed record QueuedRun(string Branch, IReadOnlyList<KeyValuePair<string, string>> Parameters, string What, string? Commit = null);
+
+/// <summary>
+/// A deployment that queues a run of a pipeline (Deploy, an app's own-pipeline Deploy, Redeploy): its body, what its answer
+/// means, and the run shown on its targets at once.
+/// </summary>
+public abstract class QueuedRunPlan(ActiveConnection connection, TargetDeployments target) : DeploymentPlan(connection, target)
+{
+    /// <inheritdoc />
+    public override string ActionName => "Deploy";
+
+    /// <summary>The pipeline queued.</summary>
+    public abstract int Pipeline { get; }
+
+    /// <summary>The pipeline as the runs read name it: <c>orders-api Deploy</c>, else <c>pipeline 51</c>.</summary>
+    public abstract string PipelineText { get; }
+
+    /// <summary>The body sent, by the dry run and the run alike; null while a choice is missing.</summary>
+    public abstract RunPipelineParameters? Body { get; }
+
+    /// <summary>The environments the run deploys, in promotion order, with what each runs now.</summary>
+    public abstract IReadOnlyList<DeployEnvironment> Environments { get; }
+
+    /// <summary>What is queued; only for a plan with a <see cref="Body"/>.</summary>
+    protected abstract QueuedRun Queued { get; }
+
+    /// <inheritdoc />
+    public sealed override bool IsOnProduction => Environments.Any(e => e.IsProduction);
+
+    /// <inheritdoc />
+    public sealed override IEnumerable<TargetDeployments> Compared => Environments.Select(e => e.Target).OfType<TargetDeployments>();
+
+    /// <inheritdoc />
+    public sealed override string NotKnownText => $"It is not known whether {PipelineText} started a run";
+
+    /// <inheritdoc />
+    public sealed override string LookText => "Look at the pipeline's runs before sending it again; the dialog needs a new dry run first.";
+
+    /// <summary>
+    /// Shows <paramref name="run"/> on its targets at once, from Azure DevOps's answer and what was chosen; at the commit the
+    /// answer says it builds.
+    /// </summary>
+    public void Announce(PipelineRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        var queued = Queued;
+        var sent = new DeployRunSnapshot(
+            run.Id,
+            Pipeline,
+            run.Pipeline?.Name ?? PipelineText,
+            run.Name ?? Number(run.Id),
+            RunState.Queued,
+            queued.Branch,
+            queued.Commit is null || string.IsNullOrEmpty(run.SelfVersion) ? queued.Commit : run.SelfVersion,
+            null,
+            null,
+            null,
+            [],
+            queued.Parameters.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal),
+            Connection.UserName ?? "you",
+            Connection.UserId?.ToString("D"),
+            Connection.UserDescriptor,
+            null,
+            []);
+        StartedRuns.For(Connection).AddRun(sent, [.. Environments.Select(e => e.Environment)]);
+    }
+
+    /// <summary>What was started, for the message after it, and that it builds another commit than the one sent.</summary>
+    public string StartedText(PipelineRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        var queued = Queued;
+        return $"Started {run.Pipeline?.Name ?? PipelineText} run {run.Name ?? Number(run.Id)} (run {Number(run.Id)}): {queued.What}.{OtherCommit(queued, run)}";
+    }
+
+    // Azure DevOps's answer may name the commit the run builds: one other than the commit sent, or none, is said, never
+    // passed over.
+    private static string OtherCommit(QueuedRun queued, PipelineRun run) => (queued.Commit, run.SelfVersion) switch
+    {
+        (null, _) => string.Empty,
+        (_, null or "") => " Azure DevOps did not say which commit it builds.",
+        ({ } sent, { } built) when !string.Equals(sent, built, StringComparison.OrdinalIgnoreCase) =>
+            $" Azure DevOps says it builds {DeployBranch.ShortId(built)}, not the commit checked ({DeployBranch.ShortId(sent)}): look at the run before anyone approves it.",
+        _ => string.Empty,
+    };
+
+    /// <summary>
+    /// A line for each environment something waits or runs on already, or may: a run whose stages could not be read is named
+    /// too, one that has finished as what it may have deployed (nothing of it is on its way).
+    /// </summary>
+    protected IEnumerable<string> QueuedAsWell =>
+        Environments.SelectMany(e => new[] { AsWell(InFlight(e)), AsWell(NotKnown(e, finished: false)), NotKnown(e, finished: true) is { } line ? $"{line}." : null })
+            .OfType<string>();
+
+    /// <summary>
+    /// The production environments whose current run is not known: whatever is sent there may put an older version back, also a
+    /// ref the profile chose, so the environment's name is typed.
+    /// </summary>
+    protected IEnumerable<DeployEnvironment> NotKnownOn => Environments.Where(e => e.IsProduction && e.Target?.Current is null);
+
+    /// <summary>The warning for one of <see cref="NotKnownOn"/>.</summary>
+    protected static string NotKnownLine(DeployEnvironment environment, string what)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        return $"{environment.Environment} is production. What it runs now is {DeploymentPresenter.NowText(environment.Target)}, so {what} may be older.";
+    }
+
+    /// <summary>The pipeline's name as the runs read name it, else <c>pipeline 51</c>.</summary>
+    protected static string PipelineName(int pipeline, IEnumerable<TargetDeployments> targets) =>
+        targets.SelectMany(t => t.Deployments).FirstOrDefault(d => d.PipelineId == pipeline)?.PipelineName
+            ?? $"pipeline {Number(pipeline)}";
+
+    private static string? AsWell(string? line) => line is null ? null : $"{line}: this run is queued as well.";
+
+    // What waits or runs on an environment already, in a sentence's start: "Test has v2.8.0 waiting for approval (run 9131)
+    // already", or for a run that only may go there "v2.8.0 (run 9131) may go to Test"; null for nothing.
+    private static string? InFlight(DeployEnvironment environment)
+    {
+        var incoming = environment.Target?.Incoming ?? [];
+        return incoming.FirstOrDefault(d => d.MayGoTo is null) is { } sure
+            ? $"{environment.Environment} has {DeploymentPresenter.InFlightRun(sure)} already"
+            : incoming is [var unsure, ..] ? $"{RunText(unsure)} {DeploymentPresenter.InFlightText(unsure)}" : null;
+    }
+
+    // The runs of an environment's target whose stages could not be read: "Whether run 9131 deploys Test is not known (its
+    // stages could not be read)", and "deployed" for those that have finished; null for none.
+    private static string? NotKnown(DeployEnvironment environment, bool finished)
+    {
+        var runs = (environment.Target?.UnknownRuns ?? []).Where(r => r.IsFinished == finished).ToList();
+        return runs.Count > 0
+            ? $"Whether {(runs.Count == 1 ? "run" : "runs")} {WordText.Join([.. runs.Select(r => Number(r.RunId))])} {(finished ? "deployed" : runs.Count == 1 ? "deploys" : "deploy")} {environment.Environment} is not known ({(runs.Count == 1 ? "its" : "their")} stages could not be read)"
+            : null;
+    }
+}

@@ -3,6 +3,22 @@
 Deploying a branch, and the guards that every way to production shares, and what the app knows of what runs now. The targets, the page and the dialogs they belong
 to are in [Deployments and Releases](deployments-releases.md). The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 
+## The plan of a deployment
+
+What a deployment decides and says has no window: it is in Core, for the desktop's dialogs and any other app. The dialogs
+(`DeploymentForm`) hold the choices and send; they say nothing of their own.
+
+- **What may be chosen**: `DeploymentActionRules` (`DeployCheck`, `RedeployCheck`, `RollbackCheck`, `Modes`, `Versions`,
+  `PartsOf`, `Sources`, `FirstSource`, `RollbackRuns`).
+- **What it does** (`DeploymentPlan`: `DeployPlan`, `AppDeployPlan`, `RedeployPlan`, `RollBackPlan`): the environments and what
+  each runs now, the facts, the warnings, the names to type, whether it reaches production, what is missing, and the body.
+  A plan is one set of choices: another choice is another plan. It reads and sends nothing.
+- **Right before the send** (`DeployLastLook`): the one order in which everything shown is compared again. An app gives it the
+  reads. Only `NothingChanged` lets it be sent.
+- **After it**: `Announce` shows the run on its targets, `StartedText` says it, and `SendFailure` what a failure means.
+
+What must change together: a plan, its dialog, `DeployPlanTests`, `DeployLastLookTests` and the tests of the dialogs.
+
 ## Deploy from a branch
 
 A deploy mode says what may be chosen ("some deploys should only be from tags"). `ref` is
@@ -31,10 +47,10 @@ removes the property (the form keeps the names until it is closed).
 - **What is shown is what is deployed**: the dialog names the branch and its latest commit (title, short id, author, time)
   in plain words. Check reads the branch again first (`PrepareDryRunAsync`), shows a newer commit with "has moved since",
   and the dry run and the run both name that commit (`version` beside `refName`). Right before the send
-  (`DeployForm.BeforeSendAsync`) the body's own branch is held against the mode's patterns and read once more: moved, gone,
+  (`DeployForm.LookAtSourceAsync`) the body's own branch is held against the mode's patterns and read once more: moved, gone,
   unreadable or not allowed means nothing is sent (`ActionNotSentException`) and a new dry run is needed. So does a profile
   or connection changed since the dialog opened, asked before and after that read, for every run queued
-  (`QueuedRunForm.SendCoreAsync`: a version, a fixed ref, an app's own pipeline and Redeploy too). When Azure DevOps answers that the run has
+  (`DeployLastLook`: a version, a fixed ref, an app's own pipeline and Redeploy too). When Azure DevOps answers that the run has
   another commit, the toast says so and the page shows the one that is built; when it names none, the toast says that.
   The order before a send, for every run queued: the connection, what runs there now (that read can take 30 s), the branch,
   the connection again, the send. The branch's read stays the last one.
@@ -44,7 +60,7 @@ removes the property (the form keeps the names until it is closed).
   the profile chose the branch, not the user, and no name is asked for while what production runs is known.
 - **The branch's own pipeline file** decides where the run deploys: "production" in the dialog is the mode's `environments`,
   and a branch whose YAML has a production stage would reach production from a mode for Test without the name. The dialog
-  says so among the branch's facts (`DeployForm.BranchFacts`), and the help topic advises a branch check on the production
+  says so among the branch's facts (`DeployPlan.Facts`), and the help topic advises a branch check on the production
   environment and narrow patterns. Not built: reading the stages from the final YAML the dry run answers with.
 - **Requests**: 1 definition, 1 to 10 refs and 0 to 3 commit batches when such a mode is first shown; Check 1 refs (and 1
   commit when it moved) and the dry run; Confirm what [Compared again at Confirm](#compared-again-at-confirm) says, 1 refs and the run.
@@ -55,7 +71,7 @@ What must change together: `BranchPatterns`, `ProfileValidation`, the Deploy for
 `BranchPatternsTests`; the field and `DeployFromBranchTests`; the body's commit, `DeploymentsClientTests` and
 [Quirks found](quirks.md#quirks-found).
 
-- **Already on its way** (`QueuedRunForm.QueuedAsWell`): the dialog names what waits or runs on each environment it
+- **Already on its way** (`QueuedRunPlan.QueuedAsWell`): the dialog names what waits or runs on each environment it
   deploys, or may go there, and every run whose stages could not be read, since those may be deploying too; one that
   has finished (`UnknownRun.IsFinished`) as "Whether run 9200 deployed Test is not known".
 
@@ -234,7 +250,7 @@ deployed something newer. `DeploymentLists.ReadLatelyAsync` gives the targets:
 
 A read takes at most 30 s (`MaxWait`), and opening a dialog never forces one. Changed, or not read: nothing is sent, the
 toast says what runs there now or why it is not known, and the dialog has to be opened again
-(`DeploymentForm.RequireSameRunningAsync`, `RerunFailedJobs`' `readAgain`, `IDeployTargetSource.RequireSameAsync`). What
+(`DeployLastLook`, `RerunFailedJobs`' `readAgain`, `IDeployTargetSource.RequireSameAsync`). What
 took the stage's name because nothing could be compared is not compared again. `DeployConfirmTests` checks each.
 
 ### Rules of single ways
@@ -258,10 +274,10 @@ What must change together: an action's rule or reason (`DeploymentActionRules`, 
 `DeploymentActionsTests.Each_action_says_why_it_does_not_apply`); a body (`DeploymentActionRules.DeployRun` or
 `RedeployParameters`, `PipelinesClient.RunBody` or `PlainRunBody`, `BuildClient.RetryStage`, the manifest's `body` texts,
 `DeploymentActionsTests` and `AppDeployActionsTests`); a choice (`DeploymentForm`, the form's `Fill`, `DeploymentFormView`, the arguments above);
-the production rules (the table above, the forms' and `ActionRequest`'s `ConfirmsOnEnter` and `RequiredName`, `DeployGuardTests`, `ActionPipeline.IsTypedName`,
+the production rules (the table above, `DeploymentPlan.Names` and `DeploymentPlan.IsOnProduction`, `ActionRequest`'s `ConfirmsOnEnter` and `RequiredName`, `DeployGuardTests`, `ActionPipeline.IsTypedName`,
 `ConfirmDialog.PrimaryTakesEnter`, `ActionFormTests` and `ActionFormDialogTests`); what is logged (`LogSafetyTests`);
 the profile fields they read (`DeploymentSettings.cs` and `DeploymentProfileTests`); what shows before a read
-(`StartedRuns`, `DeploymentOverlay`, `QueuedRunForm.Queued`, `StartedRunsTests`).
+(`StartedRuns`, `DeploymentOverlay`, `QueuedRunPlan.Announce`, `StartedRunsTests`).
 
 What must change together: the row (`DeploymentTargetRow`, `DeploymentTargetRowViewModel`, `DeploymentPresenter` and
 `DeploymentTargetRowLayoutTests`); the detail pane's links (`DeploymentTargetDetailViewModel.LinksOf`, its view and

@@ -282,7 +282,7 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         KindIcons.PipelineRun,
         null,
         deployment.Label,
-        OpenDeployTarget.RunName(deployment),
+        DeploymentPresenter.RunName(deployment),
         note,
         () => _actions.RunAsync(OpenDeployTarget.OpenRun(_connection, deployment, _launcher)));
 

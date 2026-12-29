@@ -77,6 +77,8 @@ public sealed class PhoneRequestsTests
         "GitRefs.Tag",
         "GitVersionDescriptor.Branch",
         "GitVersionDescriptor.Commit",
+        "PipelinesClient.PlainRunBody",
+        "PipelinesClient.RunBody",
         "WorkItem.GetString",
         "WorkItemsClient.AttachmentQuery",
         "WorkItemsClient.AttachmentsPath",
