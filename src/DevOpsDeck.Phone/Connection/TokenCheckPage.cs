@@ -58,6 +58,7 @@ public sealed class TokenCheckPage
         (PhoneWrites.PullRequestImageFor, "Add images to comments and descriptions of pull requests", "pull request"),
         (PhoneWrites.CheckRunFor, "Check a deployment before it starts", "pipeline"),
         (PhoneWrites.RunFor, "Start deployments", "pipeline"),
+        (PhoneWrites.RollBackFor, "Roll back a deployment", "pipeline"),
     ];
 
     private readonly PhoneApp _app;

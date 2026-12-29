@@ -36,7 +36,6 @@ internal static class DeployWords
     internal const string OwnPipeline = "It has a pipeline of its own, which takes no version. Use the desktop app.";
     internal const string OnlyBranches = "It is deployed from a branch, and the phone deploys versions only. Use the desktop app.";
     internal const string NoVersions = "The team profile does not say how versions are tagged, so there is none to choose. Use the desktop app.";
-    internal const string NoRollBack = "Not from the phone yet. Use the desktop app.";
 
     /// <summary>The menu of a target.</summary>
     internal static IReadOnlyList<DeployOption> Of(TargetDeployments target, ConnectionProfile profile) =>
@@ -55,7 +54,7 @@ internal static class DeployWords
             : !profile.HasVersioning ? ActionAvailability.Unavailable(NoVersions)
             : ActionAvailability.Available,
         DeployKind.Redeploy => DeploymentActionRules.RedeployCheck(target, profile),
-        DeployKind.RollBack => DeploymentActionRules.RollbackCheck(target) is { CanRun: false } no ? no : ActionAvailability.Unavailable(NoRollBack),
+        DeployKind.RollBack => DeploymentActionRules.RollbackCheck(target),
     };
 
     /// <summary>The modes that deploy a version to the target's environment. One that also takes a branch is offered with versions only.</summary>
@@ -86,12 +85,29 @@ internal static class DeployWords
         return also.Count == 0 ? null : WordText.Join(also);
     }
 
+    /// <summary>What a roll back takes back beyond its target; null for nothing.</summary>
+    internal static string? Also(RollBackPlan plan) => plan.AlsoReached is { Count: > 0 } also
+        ? WordText.Join([.. also.Select(o => $"{(o.IsSure ? string.Empty : "perhaps ")}{o.Target.Target.App} on {o.Target.Target.Environment} in place of {Runs(o.Target)}")])
+        : null;
+
     /// <summary>What to look at first, a line each: of every target the run reaches, whichever app it belongs to.</summary>
     internal static IReadOnlyList<string> Warnings(QueuedRunPlan plan, IReadOnlyList<TargetDeployments> others) =>
     [
         .. (plan as DeployPlan)?.NotCountedNote is { } note ? [note] : Array.Empty<string>(),
         .. plan.Warning?.Split('\n') ?? [],
         .. plan.WarningsFor(others),
+    ];
+
+    /// <summary>What runs again in a roll back, and with which parameters: those its run was started with.</summary>
+    internal static IReadOnlyList<DeployFact> RollBackFacts(RollBackPlan plan) => plan.RunsAgainText is not { } again ? [] :
+    [
+        new("Runs again", again),
+        new("Parameters", plan.RunRead switch
+        {
+            null => "not known",
+            { Parameters.Count: 0 } => "none given",
+            { Parameters: var parameters } => string.Join(", ", parameters.Select(p => $"{p.Key} = {p.Value}")),
+        }),
     ];
 
     /// <summary><c>Deploys API. Leaves out Web and Docs site.</c>; null without parts.</summary>

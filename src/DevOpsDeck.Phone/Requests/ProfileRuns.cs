@@ -7,20 +7,25 @@ using DevOpsDeck.AzureDevOps;
 namespace DevOpsDeck.Phone.Requests;
 
 /// <summary>
-/// Which runs of a pipeline <see cref="RequestGuard"/> lets out: only what a team profile's Deploy with a version, or its Redeploy,
-/// can ask for. It is worked out from the profile alone, without the code that built the request, so a mistake there does not
+/// Which runs of a pipeline, and which stages once more, <see cref="RequestGuard"/> lets out: only what a team profile's Deploy with a
+/// version, its Redeploy, or Roll back on one of its targets can ask for. It is worked out from the profile alone, without the code that built the request, so a mistake there does not
 /// start another pipeline, a branch, or an environment the profile does not have.
 /// </summary>
 internal static class ProfileRuns
 {
-    /// <summary>Whether <paramref name="profile"/> can ask for this run, or for its check.</summary>
+    /// <summary>Whether <paramref name="profile"/> can ask for this run, for its check, or for this stage once more.</summary>
     /// <param name="profile">The team profile of now.</param>
-    /// <param name="uri">Where it goes: the runs of one pipeline (<see cref="PhoneWrites"/> has checked that).</param>
-    /// <param name="body">What it says, one of the two forms in <see cref="PhoneWrites"/>.</param>
+    /// <param name="uri">Where it goes: the runs of one pipeline, or one stage of a run (<see cref="PhoneWrites"/> has checked that).</param>
+    /// <param name="body">What it says, one of the forms in <see cref="PhoneWrites"/>.</param>
     internal static bool Allows(ConnectionProfile profile, Uri uri, ReadOnlySpan<byte> body)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(uri);
+        if (uri.Segments is [.., "stages/", var stage])
+        {
+            return IsRollBack(profile, Uri.UnescapeDataString(stage));
+        }
+
         if (profile.Deployments is not { } deployments
             || uri.Segments is not [.., var id, _]
             || !int.TryParse(id.TrimEnd('/'), NumberStyles.None, CultureInfo.InvariantCulture, out var pipeline))
@@ -56,6 +61,10 @@ internal static class ProfileRuns
             && int.TryParse(run, NumberStyles.None, CultureInfo.InvariantCulture, out var source)
             && source > 0
             && Are(sent, new Dictionary<string, string> { [redeploy.EnvironmentParameter] = t.Environment, [redeploy.SourceRunParameter] = run }, redeploy.Parts ?? []));
+
+    // The stage of a target that may be rolled back: the body and the address name no pipeline, and the run is the permit's to know.
+    private static bool IsRollBack(ConnectionProfile profile, string stage) =>
+        profile.Targets.Any(t => string.Equals(t.Stage, stage, StringComparison.Ordinal) && DeploymentRules.RollbackOf(t, profile.Targets) == RollbackPolicy.Allowed);
 
     // These values as they are, each part that they do not set as true or false, and nothing else.
     private static bool Are(Dictionary<string, string> sent, IReadOnlyDictionary<string, string> set, IReadOnlyList<DeployPart> parts)

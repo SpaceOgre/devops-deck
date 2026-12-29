@@ -74,7 +74,12 @@ internal union PullRequestAnswered(SendResult, SendIsBusy);
 /// <summary>What became of a deployment, or of its check.</summary>
 /// <param name="Result">How it ended. For a check, <see cref="SendOutcome.Sent"/>: Azure DevOps says that the run can start.</param>
 /// <param name="Started">The run, when one was started.</param>
-internal sealed record RunSent(SendResult Result, RunStarted? Started = null);
+/// <param name="Again">The run of which a stage runs again, for a roll back that was taken.</param>
+internal sealed record RunSent(SendResult Result, RunStarted? Started = null, int? Again = null)
+{
+    /// <summary>The run to look at; null when nothing is known to have started.</summary>
+    internal int? RunId => Started?.Run.Id ?? Again;
+}
 
 /// <summary>What came of trying to start a deployment, or to check it.</summary>
 internal union RunAnswered(RunSent, SendIsBusy);
@@ -109,6 +114,7 @@ internal sealed class SendStep
     private readonly WorkItemsClient _workItems;
     private readonly ApprovalsClient _approvals;
     private readonly PipelinesClient _pipelines;
+    private readonly BuildClient _builds;
     private bool _isStopped;
 
     /// <summary>What one ends as that came to be sent after the app had gone on: it never left.</summary>
@@ -125,6 +131,7 @@ internal sealed class SendStep
         _workItems = new WorkItemsClient(_http, project, projectId);
         _approvals = new ApprovalsClient(_http);
         _pipelines = new PipelinesClient(_http);
+        _builds = new BuildClient(_http);
     }
 
     /// <summary>
@@ -549,12 +556,52 @@ internal sealed class SendStep
         return result is null ? new SendIsBusy() : new RunSent(InRunWords(result), started);
     }
 
+    /// <summary>
+    /// Has the stage of <paramref name="plan"/> run again on its earlier run, with all its jobs. It goes as <see cref="StartRunAsync"/> does, with
+    /// <paramref name="permission"/>, given for exactly this run and this stage. The answer has no body: a yes is a yes.
+    /// </summary>
+    internal async Task<RunAnswered> RollBackAsync(RollBackPermission permission, RollBackPlan plan)
+    {
+        if (permission.IsOver)
+        {
+            return new RunSent(new SendResult(SendOutcome.NotSent, RunPermission.GoneWords));
+        }
+
+        if (WhyNotRun(plan, isWhole: plan.Run is not null) is { } why)
+        {
+            permission.End();
+            return new RunSent(why);
+        }
+
+        if (IsBusy)
+        {
+            return new SendIsBusy();
+        }
+
+        var (run, stage) = (plan.Run!.RunId, plan.Target.Target.Stage);
+        if (!permission.TryUse(run, stage))
+        {
+            return new RunSent(new SendResult(SendOutcome.NotSent, RunPermission.GoneWords));
+        }
+
+        var result = await SendAsync(
+            "PATCH",
+            _http.BuildUri(BuildClient.StagePath(_project, run, stage)),
+            Json(BuildClient.RetryStage(allJobs: true), AdoJsonContext.Default.UpdateStageParameters),
+            () => _builds.RetryStageAsync(_project, run, stage, allJobs: true),
+            NothingStarted,
+            RollBackResultOf);
+        return result is null ? new SendIsBusy() : new RunSent(InRunWords(result), Again: result.Outcome == SendOutcome.Sent ? run : null);
+    }
+
     /// <summary>The body of a plan as it is sent: what a <see cref="RunPermission"/> is for.</summary>
     internal static string TextOf(QueuedRunPlan plan) => System.Text.Encoding.UTF8.GetString(Json(plan.Body!, AdoJsonContext.Default.RunPipelineParameters));
 
-    private SendResult? WhyNotRun(QueuedRunPlan plan) =>
+    private SendResult? WhyNotRun(QueuedRunPlan plan) => WhyNotRun(plan, isWhole: plan.Body is not null);
+
+    private SendResult? WhyNotRun(DeploymentPlan plan, bool isWhole) =>
         !MayStartDeployments() ? new(SendOutcome.NotSent, $"{NothingStarted} {WriteScopes.StartDeployments} is off in Settings.")
-        : plan.Problem is { } problem || plan.Body is null ? new(SendOutcome.NotSent, $"{NothingStarted} {plan.Problem ?? "Something is still to be chosen."}")
+        : plan.Problem is not null || !isWhole ? new(SendOutcome.NotSent, $"{NothingStarted} {plan.Problem ?? "Something is still to be chosen."}")
         : null;
 
     private static SendResult InRunWords(SendResult result) => result.Outcome == SendOutcome.Refused ? result with { Text = WriteScopes.RunRefused } : result;
@@ -733,14 +780,18 @@ internal sealed class SendStep
     };
 
     // Azure DevOps says itself what is wrong with a run: a parameter, a tag that is gone, a pipeline that is off.
-    private SendResult RunResultOf(AdoApiException ex) => ex switch
+    private SendResult RunResultOf(AdoApiException ex) => RunResultOf(ex, "run", "Its pipeline or its version may be gone, or the pipeline is turned off.");
+
+    private SendResult RollBackResultOf(AdoApiException ex) => RunResultOf(ex, "roll back", "Its run may be gone, or runs again already.");
+
+    private SendResult RunResultOf(AdoApiException ex, string what, string mayBe) => ex switch
     {
         { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest, ServerMessage: { Length: > 0 } words } =>
-            new(SendOutcome.Rejected, $"Azure DevOps did not take the run: {words} {NothingStarted}"),
+            new(SendOutcome.Rejected, $"Azure DevOps did not take the {what}: {words} {NothingStarted}"),
         {
             WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
                 or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
-        } => new(SendOutcome.Rejected, $"Azure DevOps did not take the run. Its pipeline or its version may be gone, or the pipeline is turned off. {NothingStarted}"),
+        } => new(SendOutcome.Rejected, $"Azure DevOps did not take the {what}. {mayBe} {NothingStarted}"),
         _ => ResultOf(ex) is { Outcome: SendOutcome.NotSent } no ? no with { Text = $"{no.Text} {NothingStarted}" } : ResultOf(ex),
     };
 

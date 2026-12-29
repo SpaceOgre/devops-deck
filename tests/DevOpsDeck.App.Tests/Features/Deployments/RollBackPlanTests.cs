@@ -67,6 +67,29 @@ public class RollBackPlanTests
         await Assert.That(plan.Compared.Select(t => t.Key)).IsEquivalentTo(["web/Test", "web/Prod"]);
     }
 
+    /// <summary>What the phone types: the same as the dialog, and what is not known not to be production too.</summary>
+    [Test]
+    public async Task The_names_that_are_always_typed()
+    {
+        using var opened = await Opened.NewAsync();
+        var read = opened.Run(9105);
+        var own = read.Stages!.Single(s => s.Identifier == opened.Target.Target.Stage);
+        var other = own with { Identifier = "smoke_test", Name = "Smoke test" };
+
+        await Assert.That(opened.Plan(read).NamesAlways).IsEquivalentTo(["Prod"]);
+        await Assert.That(opened.Plan(null).NamesAlways).IsEquivalentTo(["Prod"]);
+        await Assert.That(opened.Plan(read with { Stages = null }).NamesAlways).IsEquivalentTo(["Prod"]);
+        await Assert.That(opened.Plan(read with { Stages = [own] }).NamesAlways).IsEmpty();
+
+        // A stage before it does not run again; one after it that is no target's may deploy anything.
+        await Assert.That(opened.Plan(read with { Stages = [other, own] }).NamesAlways).IsEmpty();
+        await Assert.That(opened.Plan(read with { Stages = [own, other] }).NamesAlways).IsEquivalentTo(["Test"]);
+        var shared = opened.Plan(read with { Stages = [own] }, opened.Target with { SharesStageWith = ["web/Demo"] });
+        await Assert.That(shared.AlsoReached.Select(a => (a.Target.Key, a.IsSure))).IsEquivalentTo([("web/Demo", true)]);
+        await Assert.That(opened.Plan(read).AlsoReached.Select(a => (a.Target.Key, a.IsSure))).IsEquivalentTo([("web/Prod", false), ("web/Demo", false)]);
+        await Assert.That(new RollBackPlan(opened.Connection, opened.Target, opened.Targets, opened.Run, null).NamesAlways).IsEmpty();
+    }
+
     [Test]
     public async Task What_the_later_stages_deploy_is_compared_again()
     {

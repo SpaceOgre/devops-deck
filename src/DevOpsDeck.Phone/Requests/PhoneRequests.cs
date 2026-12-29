@@ -44,6 +44,7 @@ public sealed record PhoneRequest(string Client, string Method, string Path, str
             && !given.StartsWith('_')
             && !given.Contains("%2f", StringComparison.OrdinalIgnoreCase)
             && !given.Contains("%5c", StringComparison.OrdinalIgnoreCase),
+        "{stage}" => given == App.Features.Pipelines.PipelineRunRules.ImplicitStageName || Fits("{name}", given),
         "{n}" => given.Length > 0 && given.All(char.IsAsciiDigit),
         "{id}" => Guid.TryParseExact(given, "D", out _),
         "{reaction}" => CommentReactions.Kinds.Any(k => string.Equals(CommentReactions.ApiType(k), given, StringComparison.Ordinal)),

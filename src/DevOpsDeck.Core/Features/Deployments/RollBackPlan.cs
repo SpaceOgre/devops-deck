@@ -111,6 +111,54 @@ public sealed class RollBackPlan(
     public override TypedNames? Names => TypedNames.For(
         Reached.Select(t => t.Environment).Prepend(Target.Target.Environment).Where(Connection.Profile.IsProduction));
 
+    /// <summary>
+    /// The names to type, each by itself, where every roll back that reaches production, or may, asks for them, as
+    /// <see cref="QueuedRunPlan.NamesAlways"/> does: an environment that is not known not to be production counts as it. So does a stage after
+    /// the target's of which it is not known what it deploys: with no name to type for it, the target's own is typed.
+    /// </summary>
+    public IReadOnlyList<string> NamesAlways
+    {
+        get
+        {
+            if (run is null)
+            {
+                return [];
+            }
+
+            IReadOnlyList<string> names =
+                [.. Reached.Select(t => t.Environment).Prepend(Target.Target.Environment).Where(MayBeProduction).Distinct(StringComparer.OrdinalIgnoreCase)];
+            return names.Count > 0 || IsAllKnown ? names : [Target.Target.Environment];
+        }
+    }
+
+    // Whether the profile says of each stage after the target's what it deploys.
+    private bool IsAllKnown => IsWithoutStages
+        || Later is { } later && later.All(l => Connection.Profile.Targets.Any(t =>
+            t.Pipelines.Contains(run!.PipelineId) && string.Equals(t.Stage, l.Stage.Identifier, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>The other targets it takes back, with what runs there now: for sure (they share the stage), or perhaps (a stage after it).</summary>
+    public IReadOnlyList<(TargetDeployments Target, bool IsSure)> AlsoReached =>
+        [.. Reached.Select(StateOf).OfType<TargetDeployments>().Select(t => (t, Target.SharesStageWith.Contains(t.Key, StringComparer.OrdinalIgnoreCase)))];
+
+    /// <summary>
+    /// What to look at first, a line each: what is on its way to a target it reaches, which targets share the stage, which stages may run
+    /// again after it, and what it does not undo.
+    /// </summary>
+    public IReadOnlyList<string> Warnings =>
+    [
+        .. OnTheWay(
+            [.. Compared.Select(t => new DeployEnvironment(DeploymentPresenter.KeyText(t.Key), t, Connection.Profile.IsProduction(t.Target.Environment)))],
+            "the roll back runs as well"),
+        .. Warning is { } shared ? [shared] : Array.Empty<string>(),
+        .. run is null || IsWithoutStages || Later is [] ? Array.Empty<string>() : [LaterLine],
+        NotUndoneLine,
+    ];
+
+    private const string NotUndoneLine = "Database migrations and anything else the deploy did outside its artifacts are not undone.";
+
+    /// <summary>What runs again: <c>deploy_prod of run 9109</c>; null while no run is chosen.</summary>
+    public string? RunsAgainText => run is null ? null : $"{SentStage} of run {Number(run.RunId)}";
+
     /// <inheritdoc />
     public override bool IsOnProduction => Names is not null;
 
@@ -148,7 +196,7 @@ public sealed class RollBackPlan(
         IsWithoutStages
             ? "Nothing is rebuilt: the jobs deploy that run's artifacts again."
             : "Nothing is rebuilt: the stage deploys that run's artifacts again.",
-        "Database migrations and anything else the deploy did outside its artifacts are not undone.",
+        NotUndoneLine,
         .. IsWithoutStages ? Array.Empty<string>() : [LaterLine],
         $"The stage's checks run again: an approval {Target.Target.Environment} asks for is asked for again.",
         RequesterLine,

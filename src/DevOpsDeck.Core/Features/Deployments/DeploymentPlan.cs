@@ -1,6 +1,7 @@
 using System.Globalization;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Lists;
 
 namespace DevOpsDeck.App.Features.Deployments;
 
@@ -61,6 +62,10 @@ public abstract class DeploymentPlan(ActiveConnection connection, TargetDeployme
     internal virtual Task<LastLook> LookAtSourceAsync(IDeploymentReads reads, CancellationToken cancellationToken) =>
         Task.FromResult<LastLook>(new NothingChanged());
 
+    /// <summary>Whether an environment is production, or is not known not to be.</summary>
+    public bool MayBeProduction(string environment) =>
+        Connection.Profile.IsProduction(environment) || Connection.Profile.Environment(environment) is null || !Connection.Profile.EnvironmentList.Any(e => e.Production);
+
     /// <summary>Whether the target's own environment is production.</summary>
     protected bool IsProduction => Connection.Profile.IsProduction(Target.Target.Environment);
 
@@ -73,6 +78,38 @@ public abstract class DeploymentPlan(ActiveConnection connection, TargetDeployme
     {
         ArgumentNullException.ThrowIfNull(environment);
         return $"{environment.Environment}{(environment.IsProduction ? " (production)" : string.Empty)}: {DeploymentPresenter.NowText(environment.Target)} → {what}";
+    }
+
+    /// <summary>
+    /// A line for each environment something waits or runs on already, or may: a run whose stages could not be read is named
+    /// too, one that has finished as what it may have deployed (nothing of it is on its way).
+    /// </summary>
+    /// <param name="places">The environments.</param>
+    /// <param name="also">What this one does beside it.</param>
+    protected static IEnumerable<string> OnTheWay(IReadOnlyList<DeployEnvironment> places, string also) =>
+        places.SelectMany(e => new[] { AsWell(InFlight(e), also), AsWell(NotKnown(e, finished: false), also), NotKnown(e, finished: true) is { } line ? $"{line}." : null })
+            .OfType<string>();
+
+    private static string? AsWell(string? line, string also) => line is null ? null : $"{line}: {also}.";
+
+    // What waits or runs on an environment already, in a sentence's start: "Test has v2.8.0 waiting for approval (run 9131)
+    // already", or for a run that only may go there "v2.8.0 (run 9131) may go to Test"; null for nothing.
+    private static string? InFlight(DeployEnvironment environment)
+    {
+        var incoming = environment.Target?.Incoming ?? [];
+        return incoming.FirstOrDefault(d => d.MayGoTo is null) is { } sure
+            ? $"{environment.Environment} has {DeploymentPresenter.InFlightRun(sure)} already"
+            : incoming is [var unsure, ..] ? $"{RunText(unsure)} {DeploymentPresenter.InFlightText(unsure)}" : null;
+    }
+
+    // The runs of an environment's target whose stages could not be read: "Whether run 9131 deploys Test is not known (its
+    // stages could not be read)", and "deployed" for those that have finished; null for none.
+    private static string? NotKnown(DeployEnvironment environment, bool finished)
+    {
+        var runs = (environment.Target?.UnknownRuns ?? []).Where(r => r.IsFinished == finished).ToList();
+        return runs.Count > 0
+            ? $"Whether {(runs.Count == 1 ? "run" : "runs")} {WordText.Join([.. runs.Select(r => Number(r.RunId))])} {(finished ? "deployed" : runs.Count == 1 ? "deploys" : "deploy")} {environment.Environment} is not known ({(runs.Count == 1 ? "its" : "their")} stages could not be read)"
+            : null;
     }
 
     /// <summary>A deployment by its label and run: <c>v2.8.0 (run 9131)</c>.</summary>

@@ -24,7 +24,10 @@ public partial class WaysToProductionTests
         ["Features/Pipelines/AnswerApproval.cs"] = ["approve-deployment", "reject-deployment"],
         ["Features/Pipelines/CancelPipelineRun.cs"] = ["cancel-run"],
         ["Features/PullRequests/RequeueCheck.cs"] = ["Re-queue a check"],
-        ["Writing/SendStep.cs"] = ["AnswerApprovalAsync", "StartRunAsync"],
+        ["Writing/SendStep.cs"] = ["AnswerApprovalAsync", "StartRunAsync", "RollBackAsync"],
+
+        // Sends nothing: the phone's list of writes names the call.
+        ["Requests/PhoneWrites.cs"] = ["RollBackAsync"],
     };
 
     [Test]
