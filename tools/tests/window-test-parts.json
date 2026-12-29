@@ -76,6 +76,7 @@
     "PipelineRunPageRowLayoutTests",
     "PriorityRowPanelClipTests",
     "PullRequestRowLayoutTests",
+    "ReactionWindowTests",
     "RefreshKeyTests",
     "RunPaneTabsViewTests",
     "RunTestsLayoutTests",

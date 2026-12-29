@@ -673,7 +673,7 @@ Data and requests (`WorkItemsClient`):
 | Change state | `PATCH _apis/wit/workitems/{id}` (`application/json-patch+json`) | `test /rev`, then `add /fields/System.State`; after a failure of this or Assign to me the list is read again, so the next try has the right revision (`WorkItemUndo.UpdateAsync`) |
 | Assign to me (direct) | the same | `test /rev`, then `add /fields/System.AssignedTo` with my unique name from `connectionData`; Undo: `test /rev` (the answer's), then `add` the earlier assignee's unique name (`WorkItemSnapshot.AssignedToUniqueName`, read from `System.AssignedTo.uniqueName`) or `remove /fields/System.AssignedTo` |
 | One item's texts and relations | `POST _apis/wit/workitemsbatch?api-version=7.2-preview.1` body `{"ids":[id],"errorPolicy":"omit","$expand":"all"}` | selected row only; every field, `relations` and `multilineFieldsFormat` (`WorkItemsClient.GetDetailsAsync`) |
-| Comments | `GET {project}/_apis/wit/workItems/{id}/comments?$top=50&order=desc&api-version=7.2-preview.4` | selected row only, one page |
+| Comments | `GET {project}/_apis/wit/workItems/{id}/comments?$top=50&order=desc&$expand=reactions&api-version=7.2-preview.4` | selected row only, one page; [reactions](reactions.md) |
 | Comment | `POST {project}/_apis/wit/workItems/{id}/comments?format=markdown&api-version=7.2-preview.4` body `{"text": …}` | `WorkItemsClient.CommentBody` |
 
 - One `SyncSource` (`WorkItemLists`, visible 60 s, background 5 min), shared per connection by every page that shows

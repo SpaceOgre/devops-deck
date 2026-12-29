@@ -32,6 +32,7 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
             row.Update(comment, now);
             var check = WorkItemCommentText.Check(comment);
             row.ShowEdit(Offers(comment) ? EditCommand : null, check);
+            pane.Reactions.Show(row, comment);
         });
 
     // Also pressed when it is off: the reason is then said, for the keyboard too.
@@ -81,7 +82,7 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
         {
             if (await MentionedPeople.ReadAsync(connection, people, [], actions.Log, CancellationToken.None))
             {
-                pane.ShowMentions(row);
+                pane.Mentioned.Show(row);
             }
         }
     }

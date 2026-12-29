@@ -18,8 +18,8 @@ public partial class DirectActionsTests
 {
     private static readonly string[] _expected =
     [
-        "add-tag", "assign-to-me", "flag", "like-comment", "make-priority", "move-bottom", "move-down", "move-to-sprint", "move-to-state",
-        "move-top", "move-up", "next-state", "reactivate-thread", "remove-flag", "remove-like", "remove-priority", "remove-tag", "resolve-thread",
+        "add-reaction", "add-tag", "assign-to-me", "flag", "like-comment", "make-priority", "move-bottom", "move-down", "move-to-sprint", "move-to-state",
+        "move-top", "move-up", "next-state", "reactivate-thread", "remove-flag", "remove-like", "remove-priority", "remove-reaction", "remove-tag", "resolve-thread",
         "restore-assignee", "restore-order",
     ];
 
@@ -103,6 +103,7 @@ public partial class DirectActionsTests
                 ("Features/PullRequests/ThreadStatusChange.cs", "name"),
                 ("Features/PullRequests/ThreadStatusChange.cs", "name"),
                 ("Features/Sprints/ReorderBacklogStory.cs", "change.Action"),
+                ("Features/WorkItems/AddCommentReaction.cs", "give ? WorkItemActions.AddReaction.Name : WorkItemActions.RemoveReaction.Name"),
                 ("Features/WorkItems/AssignWorkItemToMe.cs", "WorkItemActions.AssignToMe.Name"),
                 ("Features/WorkItems/AssignWorkItemToMe.cs", "WorkItemActions.RestoreAssignee"),
                 ("Features/WorkItems/ChangeWorkItemState.cs", "name"),

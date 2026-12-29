@@ -38,6 +38,7 @@ change (two: both).
 | [limited-access.md](docs/agents/limited-access.md) | A person who may not see everything: when a page, block, notification or item is left out, what is asked again | `Shared/Access/`, `LeftOutLine`, `ItemRefusals`, `fixtures/work-items-only/`; **a new list, page, home block, notification kind or item kind** |
 | [merge-queue.md](docs/agents/merge-queue.md) | The Merge queue page: when it exists, groups, the row, the read, its priority actions, notifications, its form | `Features/MergeQueue/`, `MergeQueueForm`, `Shared/Settings/MergeQueuePageSettings.cs`, `LoadPullRequests.MergeQueueAsync`, the label calls in `GitClient`, `fixtures/default/pullrequests/statuses-48*.json` and `label-*.json` |
 | [work-items-sprints.md](docs/agents/work-items-sprints.md) | Sprint phase rules, the Sprints page (team items, scope, filters), work items (rows, the pane, its tabs, comments, actions, states and colours), environments of a work item | `Features/Sprints/`, `Features/WorkItems/`, `fixtures/default/workitems/`, `iterations.json`, `tools/fixtures/make_workitem_*.py` |
+| [reactions.md](docs/agents/reactions.md) | Reactions | `*Reaction*` |
 | [images.md](docs/agents/images.md) | Images in a text | `Shared/Images/`; **anything that uploads a file** |
 | [wiki.md](docs/agents/wiki.md) | The Wiki page, editing | `Features/Wiki/`, `WikiClient`, `WikiLink`, `make_wiki.py`; **an Avalonia upgrade** |
 | [edit-work-item.md](docs/agents/edit-work-item.md) | Edit: what it reads, sends, keeps | `EditWorkItem*`, `WorkItemEdit*` |
@@ -55,9 +56,9 @@ change (two: both).
 | [diagrams.md](docs/agents/diagrams.md) | Mermaid diagrams | `Shared/Design/Diagrams/`, `DiagramBlocks`, `LargeDiagram*`, `tools/fixtures/diagrams.py`; **an upgrade of Mermaider** |
 | [local-checkouts.md](docs/agents/local-checkouts.md) | Linking a repository to a local clone and opening a pull request's files in an editor: safe paths, what is never read, logged or sent | `Shared/Checkouts/`, `Features/Settings/LocalFolders*`, `PullRequestDetailViewModel.Checkouts.cs`, `fixtures/default/checkouts.json`; anything that reads a local folder or starts a program |
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the prompt texts, the links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
-| [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its commands, adding a topic or picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
+| [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its commands | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
 | [updates.md](docs/agents/updates.md) | In-app updates: the signed file, installing, putting back, the key | `Shared/Updates/`, `UpdateInstaller`, `UpdateStart`, `tools/release/`, `release.yml` |
-| [code-health.md](docs/agents/code-health.md) | Eleven rules that keep the code from growing the same thing twice, each with what checks it | **every change to code or to a guide** (one page) |
+| [code-health.md](docs/agents/code-health.md) | Eleven rules against growing the same thing twice, each with its check | **every change to code or to a guide** (one page) |
 | [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the pull request rows section, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
 
 The rules of this file apply to every guide; nothing in a guide relaxes them.
