@@ -27,6 +27,7 @@ internal sealed class DefaultFixtures : IDisposable
 
     private static readonly Lazy<FixtureMode> _runsOnTheirWay = Shared("runs-on-their-way");
     private static readonly Lazy<FixtureMode> _runAgain = Shared("run-again");
+    private static readonly Lazy<FixtureMode> _azureCli = Shared("azure-cli");
 
     private static Lazy<FixtureMode> Shared(string name) => new(() =>
     {
@@ -41,6 +42,7 @@ internal sealed class DefaultFixtures : IDisposable
     });
 
     private readonly FixtureMode _fixtures;
+    private readonly bool _hasCli;
     private readonly HttpClient _http;
 
     /// <param name="knowsUserId">Whether the connection knows the signed-in user's id.</param>
@@ -57,6 +59,8 @@ internal sealed class DefaultFixtures : IDisposable
     /// <param name="fiveEnvironments">That team with a profile of five environments with long names (fixtures/five-environments).</param>
     /// <param name="runsOnTheirWay">The first team with unfinished runs that the app did not start (fixtures/runs-on-their-way).</param>
     /// <param name="runAgain">The first team where a deploy stage was run again (fixtures/run-again).</param>
+    /// <param name="azureCli">The first team, signed in with an invented Azure CLI (fixtures/azure-cli); <see cref="Services"/> has it.</param>
+    /// <param name="inventedCli">Whether <see cref="Services"/> has the invented Azure CLI though the connection has a token.</param>
     /// <param name="profile">Changes the connection's profile last (a test's own environment names, say), when given.</param>
     public DefaultFixtures(
         bool knowsUserId = true,
@@ -67,10 +71,13 @@ internal sealed class DefaultFixtures : IDisposable
         bool fiveEnvironments = false,
         bool runsOnTheirWay = false,
         bool runAgain = false,
+        bool azureCli = false,
+        bool inventedCli = false,
         Func<ConnectionProfile, ConnectionProfile>? profile = null)
     {
-        var fixtures = (runAgain ? _runAgain : runsOnTheirWay ? _runsOnTheirWay : fiveEnvironments ? _fiveEnvironments : otherTeam ? _otherTeam : _default).Value;
+        var fixtures = (azureCli ? _azureCli : runAgain ? _runAgain : runsOnTheirWay ? _runsOnTheirWay : fiveEnvironments ? _fiveEnvironments : otherTeam ? _otherTeam : _default).Value;
         _fixtures = fixtures;
+        _hasCli = azureCli || inventedCli;
         // The manifest's delays are for screenshots of a loading state (!4874: 30 s): no test waits for them.
         Handler = new FixtureHandler(fixtures.Folder, fixtures.Organization.BaseUri, fixtures.Manifest.Responses!, fixtures.Organization.Name) { HonoursDelays = false, WikiChanges = fixtures.Manifest.WikiChanges ?? [] };
         Capture = new CapturingHandler(Handler);
@@ -134,7 +141,9 @@ internal sealed class DefaultFixtures : IDisposable
     /// <summary>App services connected to the fixtures' organisation (saved connection and token), not yet loaded.</summary>
     public TestServices Services()
     {
-        var test = TestServices.Over(Capture);
+        var cli = _hasCli ? new FixtureAzureCli(Time, TextWriter.Null) : null;
+        Handler.RefusesBearer = cli is null ? null : () => !cli.Works;
+        var test = TestServices.Over(Capture, cli);
         _fixtures.Seed(test.Services.Settings, test.Secrets, DevOpsDeck.App.Shared.Design.ThemePreference.Dark);
         _fixtures.Checkouts.AddTo(test.Files, _fixtures.Folder);
         test.Services.Settings.Update(s => s with { LocalCheckouts = _fixtures.CheckoutSettings() });

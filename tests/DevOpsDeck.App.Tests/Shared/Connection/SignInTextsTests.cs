@@ -24,7 +24,7 @@ public partial class SignInTextsTests
         ["ConnectAccess.cs"] = (2, "Connect with a token only: the look at its scopes"),
         ["ConnectView.axaml"] = (3, "the choice of the token, and what shows once it is chosen"),
         ["TagForm.cs"] = (2, "the note is null without scopes"),
-        ["HelpTopics.cs"] = (3, "the names of help topics"),
+        ["HelpTopics.cs"] = (4, "the names of help topics"),
         ["PullRequestsView.axaml"] = (1, "the list's scope, not a token's"),
         ["AboutSettingsViewModel.cs"] = (1, "what the log never holds, true for both"),
         ["ConnectionSettingsView.axaml"] = (2, "the card that is there with a token only"),

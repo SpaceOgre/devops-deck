@@ -131,6 +131,7 @@
     "ThreadOrderViewTests",
     "SlowdownWindowTests",
     "RowsPanelTests",
-    "ScrollHandleTests"
+    "ScrollHandleTests",
+    "AzureCliScreensTests"
   ]
 ]

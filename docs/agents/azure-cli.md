@@ -1,8 +1,8 @@
 # Signing in with the Azure CLI
 
 A connection can sign in with the Azure CLI (`az`) of the same computer in place of an access token. The access token stays
-the first choice. Everything is in `Shared/AzureCli/`; the transport's part is in `AdoHttp`. The Connect page and
-Settings do not offer it yet: a connection gets it only through `ConnectionService.SaveAsync`'s `azureCli`.
+the first choice. It is in `Shared/AzureCli/`; the transport's part is in `AdoHttp`, [the screens](#the-screens) are in
+Connect, Settings › Connection and the window.
 
 ## Rules
 
@@ -11,12 +11,12 @@ Settings do not offer it yet: a connection gets it only through `ConnectionServi
   outcomes below and thrown away; `AzureCliReply` is the only code that sees it.
 - **It goes where an access token may go and nowhere else**: `AdoOrganization.Owns` and
   [the three exceptions](platform.md#azure-devops-client), each through its own check.
-- **The app runs one command**: `az account get-access-token`. It never signs in, installs, or changes the CLI's
-  files or settings: what the person has to run is shown for them to copy (`AzureCliProblem.Command`), and never a command
-  that prints a token.
+- **The app runs two commands**: `az account get-access-token`, and `az login`, the latter never by itself, only on the
+  person's press of "Sign in…" ([the window](#the-window-that-signs-in)). It never installs, or changes the CLI's files or
+  settings itself. The command is also shown to copy (`AzureCliLogin`), and never one that prints a token.
 - **Its arguments are constants**, and a tenant id written from a `Guid` the app parsed. No name, address or text of a server gets
   into them: on Windows `az` is a script, so `cmd.exe` reads the line.
-- **Never before the first frame, never on the UI thread, never in fixture mode** (which has `NoAzureCli`, as the tests).
+- **Never before the first frame, never on the UI thread, never in fixture mode** (which has [an invented one](#fixtures)).
 - **Tests use an invented `az`** in a folder of their own (`InstalledAzureCliTests`), or `FakeAzureCli`. Never run the real one,
   not even for its version: the person at the computer is signed in there.
 
@@ -33,6 +33,17 @@ Settings do not offer it yet: a connection gets it only through `ConnectionServi
   one before that would wait for that process).
 - `App.axaml.cs` calls `Allow` once the first frame is drawn (`FirstFrame`), or 5 s after the window opened when it
   draws none. Who asks before that waits.
+
+## The window that signs in
+
+`IAzureCli.SignInAsync` (`InstalledAzureCli`) opens a window the person sees, which runs `az login --allow-no-subscriptions`, with
+`--tenant` when it is known. `AzureCliLogin` writes both that line and the one to copy.
+
+- The app reads nothing of the window and gives it nothing. When it has closed the app checks again, however it ended.
+- Cancel only stops the waiting: the window is the person's, and stays.
+- Before the first press the screens say that it signs the CLI in on this computer, for the other tools that use it too
+  (`AzureCliWay.WhatSignInDoes`).
+- Where the app cannot see the window's end, "Check again" does the rest.
 
 ## The token's life
 
@@ -67,7 +78,7 @@ takes them.
 
 ## Outcomes
 
-`AzureCliProblem` has every one, with its words. `Text` is one line for an error line; `Message`, `Advice` and `Command` are its parts.
+`AzureCliProblem` has every one, with its words. `Text` is one line for an error line; `Message`, `Advice` and `Login` are its parts.
 
 | Outcome | When |
 |---|---|
@@ -99,7 +110,29 @@ again. A new outcome also goes into `AzureCliProblem.IsIn`, so that a page over 
   connection is in place; to a typed token ends the CLI's. Saving without either (another project, team or profile) keeps
   the way there is.
 - **No scopes**: nothing is checked or kept in `TokenAccess`. `ConnectionErrors` speaks of the account in place of the token
-  (`AdoApiException.SignIn`); several pages' own texts still speak of a token.
+  (`AdoApiException.SignIn`).
+
+## The screens
+
+- **`AzureCliWay`** is the part they share: what is wrong, "Sign in…", the waiting, "Check again" and the command with Copy
+  (`AzureCliWayView`). "Sign in…" is the main button where signing in helps, else "Check again".
+- **Connect**, step 2: two choices, the token first (`ConnectSignIn`). With the CLI step 3 says "What it may do: everything
+  you may do in Azure DevOps", and no scopes are looked at.
+- **Settings › Connection**: a card "Sign-in" with **Change…** to the other way; the card "Token" is there with a token only.
+  The dialog is the one that replaces a token (`ReplaceTokenViewModel`, `SignInChange`): the same checks, and the project,
+  team, lists and drafts stay. The old token is deleted only once the new way has worked, and the dialog says so.
+- **The line at the top of the window** (`SignInLine`), when the sign-in of the first connection no longer works: "Sign in…",
+  "Try again" and Copy. Once it works again the page shown is read again.
+- **Texts**: one that names a token or a scope asks how the person signed in (`SignInWords`: `HasScopes`, `Who`, `Lacks`).
+  `SignInTextsTests` reads every string of the app, and lists the ones that are right for both with why.
+
+## Fixtures
+
+An invented CLI (`FixtureAzureCli`) that starts no process and opens no window. `--action azure-cli:<state>` sets how it is:
+`works`, `not-installed`, `not-signed-in`, `other-company`, `not-let-in`, `other-error`, `no-organisation`, `no-tenant`,
+`too-long`, `not-understood`, `no-answer`, `another-person` or `expired`. `azure-cli:sign-in` presses "Sign in…" (the
+invented window closes after 20 s, and it works then), `azure-cli:check` "Check again". They are refused outside fixture mode.
+`fixtures/azure-cli` is the default set connected with it. On Connect: `connect:way:azure-cli` and `connect:way:token`.
 
 ## What is known of Microsoft's side
 
