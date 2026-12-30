@@ -283,6 +283,168 @@ public sealed class RunGuardTests
     public async Task More_or_less_than_one_tag_is_refused_even_when_it_was_allowed(string body) =>
         await Assert.That(await SentAsync(Refs, body.Replace("NEW", NewTag, StringComparison.Ordinal))).IsEqualTo(0);
 
+    private const string Trial = """{"environment":"Trial","deployApi":"true","deployWeb":"false","includeDocs":"false"}""";
+    private const string OnCommit = "4c1d9e2a0b1c2d3e4f5061728394a5b6c7d8e9f0";
+
+    /// <summary>A branch that a mode of the profile allows, with that mode's parameters and at a named commit, goes once.</summary>
+    [Test]
+    [Arguments("refs/heads/main")]
+    [Arguments("refs/heads/release/2.8")]
+    [Arguments("refs/heads/feature/export-retry")]
+    public async Task A_branch_of_the_profile_goes_once_at_its_commit(string refName)
+    {
+        foreach (var isCheck in new[] { true, false })
+        {
+            var body = BranchBody(refName, OnCommit, Trial, isCheck);
+            await Assert.That(await SentAsync(Deploy, body)).IsEqualTo(1);
+            await Assert.That(await SentAsync(Deploy, body, times: 2)).IsEqualTo(1);
+            await Assert.That(await SentAsync(Deploy, body, isAllowed: false)).IsEqualTo(0);
+            await Assert.That(await SentAsync(Deploy, body, profile: null)).IsEqualTo(0);
+            await Assert.That(await SentAsync(Deploy, body, ConnectionProfile.None)).IsEqualTo(0);
+
+            // Another commit or branch than the permitted one, though either could be permitted; and a check is no run.
+            await Assert.That(await SentAsync(Deploy, body, allowed: BranchBody(refName, Commit, Trial, isCheck))).IsEqualTo(0);
+            await Assert.That(await SentAsync(Deploy, body, allowed: BranchBody("refs/heads/release/2.7", OnCommit, Trial, isCheck))).IsEqualTo(0);
+            await Assert.That(await SentAsync(Deploy, body, allowed: BranchBody(refName, OnCommit, Trial, !isCheck))).IsEqualTo(0);
+        }
+    }
+
+    /// <summary>Each allowed by the permit as it is, as a run and as its check.</summary>
+    [Test]
+    [Arguments("a branch without a commit", Deploy, "refs/heads/main", null, Trial)]
+    [Arguments("a branch no mode allows", Deploy, "refs/heads/hotfix/1", OnCommit, Trial)]
+    [Arguments("the branch in other letters", Deploy, "refs/heads/Main", OnCommit, Trial)]
+    [Arguments("the kind in other letters", Deploy, "refs/Heads/main", OnCommit, Trial)]
+    [Arguments("a branch without its kind", Deploy, "main", OnCommit, Trial)]
+    [Arguments("a branch that only starts as an allowed one", Deploy, "refs/heads/main2", OnCommit, Trial)]
+    [Arguments("no name", Deploy, "refs/heads/", OnCommit, Trial)]
+    [Arguments("the start of a pattern alone", Deploy, "refs/heads/feature/", OnCommit, Trial)]
+    [Arguments("a way out", Deploy, "refs/heads/feature/../main", OnCommit, Trial)]
+    [Arguments("the pattern itself", Deploy, "refs/heads/feature/*", OnCommit, Trial)]
+    [Arguments("a space", Deploy, "refs/heads/feature/a b", OnCommit, Trial)]
+    [Arguments("a space after it", Deploy, "refs/heads/main ", OnCommit, Trial)]
+    [Arguments("a control character", Deploy, "refs/heads/feature/a\\u0007b", OnCommit, Trial)]
+    [Arguments("a line break", Deploy, "refs/heads/feature/a\\nb", OnCommit, Trial)]
+    [Arguments("a character that turns the writing", Deploy, "refs/heads/feature/a\\u202Eb", OnCommit, Trial)]
+    [Arguments("a character without a width", Deploy, "refs/heads/feature/a\\u200Bb", OnCommit, Trial)]
+    [Arguments("a blank letter", Deploy, "refs/heads/feature/a\\u3164b", OnCommit, Trial)]
+    [Arguments("a pull request's code", Deploy, "refs/pull/4821/merge", OnCommit, Trial)]
+    [Arguments("a tag at a commit", Deploy, Tag, OnCommit, Hotfix)]
+    [Arguments("a tag at a commit in the mode of a branch", Deploy, Tag, OnCommit, Trial)]
+    [Arguments("a tag in the mode of a branch", Deploy, Tag, null, Trial)]
+    [Arguments("a branch in the mode of a version", Deploy, "refs/heads/main", OnCommit, Hotfix)]
+    [Arguments("a parameter too many", Deploy, "refs/heads/main", OnCommit, """{"environment":"Trial","deployApi":"true","deployWeb":"true","includeDocs":"false","skipTests":"true"}""")]
+    [Arguments("a parameter too few", Deploy, "refs/heads/main", OnCommit, """{"environment":"Trial","deployApi":"true","deployWeb":"true"}""")]
+    [Arguments("a part that is neither", Deploy, "refs/heads/main", OnCommit, """{"environment":"Trial","deployApi":"yes","deployWeb":"true","includeDocs":"false"}""")]
+    [Arguments("no parameters", Deploy, "refs/heads/main", OnCommit, "{}")]
+    [Arguments("a short commit", Deploy, "refs/heads/main", "4c1d9e2", Trial)]
+    [Arguments("a commit with a digit too many", Deploy, "refs/heads/main", OnCommit + "0", Trial)]
+    [Arguments("a commit in large letters", Deploy, "refs/heads/main", "4C1D9E2A0B1C2D3E4F5061728394A5B6C7D8E9F0", Trial)]
+    [Arguments("a commit in mixed letters", Deploy, "refs/heads/main", "4C1d9e2a0b1c2d3e4f5061728394a5b6c7d8e9f0", Trial)]
+    [Arguments("a commit of other characters", Deploy, "refs/heads/main", "gc1d9e2a0b1c2d3e4f5061728394a5b6c7d8e9f0", Trial)]
+    [Arguments("the commit of nothing", Deploy, "refs/heads/main", None, Trial)]
+    [Arguments("an empty commit", Deploy, "refs/heads/main", "", Trial)]
+    [Arguments("a commit that is a name", Deploy, "refs/heads/main", "refs/heads/main", Trial)]
+    [Arguments("the redeploy pipeline", Redeploy, "refs/heads/main", OnCommit, Trial)]
+    [Arguments("a redeploy at a commit", Redeploy, "refs/heads/main", OnCommit, Again)]
+    [Arguments("another pipeline of the profile", Base + "Sample%20Project/_apis/pipelines/50/runs?api-version=7.1", "refs/heads/main", OnCommit, Trial)]
+    [Arguments("an app's own pipeline", Base + "Sample%20Project/_apis/pipelines/54/runs?api-version=7.1", "refs/heads/main", OnCommit, Trial)]
+    [Arguments("an app's own pipeline without parameters", Base + "Sample%20Project/_apis/pipelines/54/runs?api-version=7.1", "refs/heads/main", OnCommit, "{}")]
+    [Arguments("another project", Base + "Another%20Project/_apis/pipelines/51/runs?api-version=7.1", "refs/heads/main", OnCommit, Trial)]
+    [Arguments("another organisation", "https://dev.azure.com/another/Sample%20Project/_apis/pipelines/51/runs?api-version=7.1", "refs/heads/main", OnCommit, Trial)]
+    [Arguments("a query with more in it", Deploy + "&pipelineVersion=3", "refs/heads/main", OnCommit, Trial)]
+    public async Task Another_branch_run_is_refused_even_when_it_was_allowed(string why, string address, string refName, string? commit, string parameters)
+    {
+        foreach (var isCheck in new[] { true, false })
+        {
+            var body = commit is null ? Body(refName, parameters, isCheck) : BranchBody(refName, commit, parameters, isCheck);
+            await Assert.That(await SentAsync(address, body)).IsEqualTo(0).Because(why);
+        }
+    }
+
+    /// <summary>Another form of a branch's body: a further field, a second repository, a value of another kind.</summary>
+    [Test]
+    [Arguments("""{"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":"COMMIT","token":"x"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":"COMMIT","version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"repositories":{"self":{"refName":"refs/heads/feature/x","refName":"refs/heads/main","version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"repositories":{"self":{"refName":"refs/heads/main","Version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":null}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":1}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":["COMMIT"]}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"repositories":{"self":{"version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":"COMMIT"},"other":{"refName":"refs/heads/main","version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"repositories":{"other":{"refName":"refs/heads/main","version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"pipelines":{"x":{"version":"1"}},"repositories":{"self":{"refName":"refs/heads/main","version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"variables":{"x":{"value":"y"}},"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"stagesToSkip":["deploy_test"],"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"yamlOverride":"steps: []","resources":{"repositories":{"self":{"refName":"refs/heads/main","version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"previewRun":false,"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":"COMMIT"}}},"templateParameters":TRIAL}""")]
+    [Arguments("""{"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":"COMMIT"}}}}""")]
+    [Arguments("""{"resources":{"repositories":{"self":{"refName":"refs/heads/main","version":"COMMIT"}}},"templateParameters":TRIAL} {}""")]
+    public async Task Another_form_with_a_branch_is_refused_even_when_it_was_allowed(string body) =>
+        await Assert.That(await SentAsync(Deploy, body.Replace("TRIAL", Trial, StringComparison.Ordinal).Replace("COMMIT", OnCommit, StringComparison.Ordinal))).IsEqualTo(0);
+
+    /// <summary>A mode with one full ref lets out that branch alone, at a commit; a ref that is no plain branch lets out nothing.</summary>
+    [Test]
+    public async Task A_mode_with_a_branch_of_its_own_lets_out_that_one_alone()
+    {
+        var profile = With(new DeployMode("Nightly", "refs/heads/main", Of("Nightly"), ["Test"]));
+        const string nightly = """{"environment":"Nightly","deployApi":"true","deployWeb":"true","includeDocs":"false"}""";
+        foreach (var isCheck in new[] { true, false })
+        {
+            await Assert.That(await SentAsync(Deploy, BranchBody("refs/heads/main", OnCommit, nightly, isCheck), profile)).IsEqualTo(1);
+            await Assert.That(await SentAsync(Deploy, Body("refs/heads/main", nightly, isCheck), profile)).IsEqualTo(0);
+            await Assert.That(await SentAsync(Deploy, BranchBody("refs/heads/main", OnCommit, Trial, isCheck), profile)).IsEqualTo(0);
+            foreach (var other in new[] { "refs/heads/Main", "refs/heads/main2", "refs/heads/release/2.8", "refs/heads/", "refs/tags/main", "refs/tags/v2.8.0" })
+            {
+                await Assert.That(await SentAsync(Deploy, BranchBody(other, OnCommit, nightly, isCheck), profile)).IsEqualTo(0).Because(other);
+                await Assert.That(await SentAsync(Deploy, Body(other, nightly, isCheck), profile)).IsEqualTo(0).Because(other);
+            }
+
+            foreach (var odd in new[] { "refs/heads/", "refs/heads/feature/*", "refs/heads/a..b", "refs/heads/a b", "refs/pull/1/merge", "refs/tags/v2.8.0", "main", "refs/Heads/main" })
+            {
+                await Assert.That(await SentAsync(Deploy, BranchBody(odd, OnCommit, nightly, isCheck), With(new DeployMode("Nightly", odd, Of("Nightly"), ["Test"])))).IsEqualTo(0).Because(odd);
+                await Assert.That(await SentAsync(Deploy, Body(odd, nightly, isCheck), With(new DeployMode("Nightly", odd, Of("Nightly"), ["Test"])))).IsEqualTo(0).Because(odd);
+            }
+        }
+    }
+
+    /// <summary>Where a pattern and a full ref allow the same branch, the parameters say which mode it is, and each keeps its own branches.</summary>
+    [Test]
+    public async Task The_parameters_say_which_of_two_modes_it_is()
+    {
+        var profile = With(new DeployMode("Nightly", "refs/heads/main", Of("Nightly"), ["Test"]), new DeployMode("Trial", "branch", Of("Trial"), ["Test"], Branches: ["*"]));
+        var nightly = Trial.Replace("Trial", "Nightly", StringComparison.Ordinal);
+        await Assert.That(await SentAsync(Deploy, BranchBody("refs/heads/main", OnCommit, nightly, isCheck: false), profile)).IsEqualTo(1);
+        await Assert.That(await SentAsync(Deploy, BranchBody("refs/heads/main", OnCommit, Trial, isCheck: false), profile)).IsEqualTo(1);
+        await Assert.That(await SentAsync(Deploy, BranchBody("refs/heads/feature/x", OnCommit, Trial, isCheck: false), profile)).IsEqualTo(1);
+        await Assert.That(await SentAsync(Deploy, BranchBody("refs/heads/feature/x", OnCommit, nightly, isCheck: false), profile)).IsEqualTo(0);
+    }
+
+    /// <summary>A mode that takes either lets out a version without a commit and an allowed branch with one, and not the other way round.</summary>
+    [Test]
+    public async Task A_mode_with_versions_and_branches_keeps_their_two_forms_apart()
+    {
+        var profile = With(new DeployMode("Trial", "any", Of("Trial"), ["Test"], Branches: ["main", "v*"]));
+        await Assert.That(await SentAsync(Deploy, Body(Tag, Trial, isCheck: false), profile)).IsEqualTo(1);
+        await Assert.That(await SentAsync(Deploy, BranchBody("refs/heads/v2.8.0", OnCommit, Trial, isCheck: false), profile)).IsEqualTo(1);
+        await Assert.That(await SentAsync(Deploy, BranchBody(Tag, OnCommit, Trial, isCheck: false), profile)).IsEqualTo(0);
+        await Assert.That(await SentAsync(Deploy, Body("refs/heads/v2.8.0", Trial, isCheck: false), profile)).IsEqualTo(0);
+
+        // Without versions there are only its branches, and without branches named there is none.
+        await Assert.That(await SentAsync(Deploy, Body(Tag, Trial, isCheck: false), profile with { Versioning = null })).IsEqualTo(0);
+        await Assert.That(await SentAsync(Deploy, BranchBody("refs/heads/main", OnCommit, Trial, isCheck: false), profile with { Versioning = null })).IsEqualTo(1);
+        await Assert.That(await SentAsync(Deploy, BranchBody("refs/heads/main", OnCommit, Trial, isCheck: false), With(new DeployMode("Trial", "branch", Of("Trial"), ["Test"])))).IsEqualTo(0);
+    }
+
+    private static Dictionary<string, string> Of(string environment) => new() { ["environment"] = environment };
+
+    private static ConnectionProfile With(params DeployMode[] modes) =>
+        Profile() is var profile ? profile with { Deployments = profile.Deployments! with { Deploy = profile.Deployments.Deploy! with { Modes = modes } } } : profile;
+
+    private static string BranchBody(string refName, string commit, string parameters, bool isCheck) =>
+        Body(refName + "\",\"version\":\"" + commit, parameters, isCheck);
+
     private static string Body(string refName, string parameters, bool isCheck) =>
         "{" + (isCheck ? "\"previewRun\":true," : string.Empty) + "\"resources\":{\"repositories\":{\"self\":{\"refName\":\"" + refName + "\"}}},\"templateParameters\":" + parameters + "}";
 

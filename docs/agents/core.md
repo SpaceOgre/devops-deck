@@ -32,8 +32,8 @@ package.
 - Code for one operating system: `WindowsCredentialStore`, `MacKeychainStore` and `SecretStores` (which picks one),
   `PowerStatus`, the notifications' interop.
 - The page the phone app does not have: Merge queue. Of the others, what only the desktop does: Run new, rerun, cancel,
-  the pipelines' filters, the list of pipelines and the coverage tree; the branches a deployment offers
-  (`DeployBranches`, `DeploySourceField`); the profile editor.
+  the pipelines' filters, the list of pipelines and the coverage tree; the field for a deployment's branch
+  (`DeploySourceField`; its reads, `DeployBranches`, are in Core); the profile editor.
 
 ## Rules
 

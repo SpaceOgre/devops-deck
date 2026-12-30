@@ -400,12 +400,7 @@ public sealed partial class DeploySourceField : ObservableObject, IDisposable
         var query = Query.Trim();
         bool Wanted(string name) => query.Length == 0 || name.Contains(query, StringComparison.OrdinalIgnoreCase);
         var versions = mode.OffersVersions ? _versions.Where(v => Wanted(v.Label)).ToList() : [];
-        var branches = _heads.Values
-            .Where(b => mode.AllowsBranch(b.Name) && Wanted(b.Name))
-            .OrderByDescending(b => string.Equals(b.Name, mode.DefaultBranch, StringComparison.Ordinal))
-            .ThenByDescending(b => b.At ?? DateTimeOffset.MinValue)
-            .ThenBy(b => b.Name, StringComparer.Ordinal)
-            .ToList();
+        var branches = DeployBranches.Offered(_heads.Values.Where(b => Wanted(b.Name)), mode).ToList();
         if (mode.OffersVersions && versions.Count > 0)
         {
             Matches.Add(PickOption.Heading("Versions"));

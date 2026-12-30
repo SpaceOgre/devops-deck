@@ -22,6 +22,12 @@ public closed record DeployChoice
     /// <param name="Age">How long ago that commit was made (<c>45m ago</c>); null when that is not known.</param>
     /// <param name="MovedFrom">The commit it had when it was first read, when it has moved since; else null.</param>
     public sealed record OfBranch(DeployBranch Branch, string? Age, string? MovedFrom) : DeployChoice;
+
+    /// <summary>
+    /// The one branch a mode always deploys (<see cref="DeployMode.OwnBranch"/>), at its latest commit as last read. The phone makes it, so
+    /// that what is sent names the commit that was shown; the desktop deploys such a mode with <see cref="None"/>, at whatever commit it has then.
+    /// </summary>
+    public sealed record OfModesBranch(DeployBranch Branch) : DeployChoice;
 }
 
 /// <summary>Deploy through the profile's deploy pipeline: a mode, what is chosen in it, and the parts.</summary>
@@ -49,7 +55,15 @@ public sealed class DeployPlan(
     /// <summary>The version chosen; null for none, or a branch.</summary>
     public DeployVersion? Version => _version;
 
-    private readonly DeployBranch? _branch = (choice as DeployChoice.OfBranch)?.Branch;
+    private readonly DeployBranch? _branch = choice switch
+    {
+        DeployChoice.OfBranch { Branch: var picked } => picked,
+        DeployChoice.OfModesBranch { Branch: var own } => own,
+        DeployChoice.OfVersion or DeployChoice.None => null,
+    };
+
+    /// <summary>The branch, with the commit that is deployed; null for a version, for none, and for a mode's own ref without its commit.</summary>
+    public DeployBranch? Branch => _branch;
 
     /// <inheritdoc />
     public override int Pipeline { get; } =
@@ -64,7 +78,9 @@ public sealed class DeployPlan(
 
     private (string? RefName, IReadOnlyList<KeyValuePair<string, string>> Parameters, string? Problem) Run =>
         mode is null ? (null, [], "Pick the mode.")
-        : DeploymentActionRules.DeployRun(mode, _version, parts, _branch?.Name) is var run && run.Problem is null && !DeploymentActionRules.AreTheParts(Connection.Profile.Deployments!.Deploy!.PartsOf(mode), parts)
+        : choice is DeployChoice.OfModesBranch { Branch.Name: var own } && !string.Equals(own, mode.OwnBranch, StringComparison.Ordinal)
+            ? (null, [], $"The mode {mode.Name} always deploys {mode.Ref}, so {own} cannot be deployed with it.")
+        : DeploymentActionRules.DeployRun(mode, _version, parts, (choice as DeployChoice.OfBranch)?.Branch.Name) is var run && run.Problem is null && !DeploymentActionRules.AreTheParts(Connection.Profile.Deployments!.Deploy!.PartsOf(mode), parts)
             ? (null, run.Parameters, $"The parts are not those of the mode {mode.Name}, so what the run would deploy is not known.")
             : run;
 
@@ -92,13 +108,16 @@ public sealed class DeployPlan(
 
     // What is chosen against what an environment runs now, by the rule every way to production has; null for a mode's own ref,
     // which the profile chose.
-    private RunDeployAge? AgeOn(DeployEnvironment environment) => choice switch
-    {
-        DeployChoice.OfVersion(var version) => DeployGuards.AgeOf(new RunSource(version.Name, version.Version, null), environment.Target),
-        DeployChoice.OfBranch { Branch: var branch } =>
-            DeployGuards.AgeOf(new RunSource(branch.Label, null, null, GitRefs.HeadsPrefix + branch.Name, branch.Commit), environment.Target),
-        DeployChoice.None => null,
-    };
+    private RunDeployAge? AgeOn(DeployEnvironment environment) => AgeOver(environment.Target);
+
+    private RunDeployAge? AgeOver(TargetDeployments? target) =>
+        _version is { } version ? DeployGuards.AgeOf(new RunSource(version.Name, version.Version, null), target)
+        : _branch is { } branch ? DeployGuards.AgeOf(new RunSource(branch.Label, null, null, GitRefs.HeadsPrefix + branch.Name, branch.Commit), target)
+        : null;
+
+    /// <summary>Whether each of <paramref name="others"/> and of the mode's environments runs this very commit of this branch already. Of anything else a branch is not known to be older or newer.</summary>
+    public bool RunsThereAlready(IReadOnlyList<TargetDeployments> others) =>
+        _branch is not null && Environments.Count > 0 && Environments.All(e => AgeOn(e) == RunDeployAge.NotOlder) && others.All(o => AgeOver(o) == RunDeployAge.NotOlder);
 
     /// <summary>Those the chosen version is older than what they run now.</summary>
     private IReadOnlyList<DeployEnvironment> OlderOn(IReadOnlyList<DeployEnvironment> places) => [.. places.Where(e => AgeOn(e) == RunDeployAge.Older)];
@@ -293,7 +312,7 @@ public sealed class DeployPlan(
             return await LookAtTagAsync(version.Name, tagged, reads, cancellationToken);
         }
 
-        if (choice is not DeployChoice.OfBranch)
+        if (_branch is null)
         {
             return new NothingChanged();
         }
@@ -305,7 +324,7 @@ public sealed class DeployPlan(
         }
 
         var branch = GitRefs.Branch(self.RefName)!;
-        if (!mode.AllowsBranch(branch))
+        if (!(choice is DeployChoice.OfModesBranch ? string.Equals(branch, mode.OwnBranch, StringComparison.Ordinal) : mode.AllowsBranch(branch)))
         {
             return SomethingChanged.Because(DeploymentActionRules.NotAllowed(mode, branch));
         }
@@ -325,7 +344,7 @@ public sealed class DeployPlan(
             BranchNotRead(var problem) => SomethingChanged.Because($"{branch} could not be read again just before the send. {problem}"),
             BranchGone => SomethingChanged.Because($"there is no branch {branch} any more."),
             BranchAt(var latest) when !string.Equals(latest, commit, StringComparison.OrdinalIgnoreCase) =>
-                SomethingChanged.Because($"{branch} has moved since the dry run, from {DeployBranch.ShortId(commit)} to {DeployBranch.ShortId(latest)}. Start Deploy again to see the new commit and check it."),
+                SomethingChanged.Because($"{branch} has moved since the dry run, from {DeployBranch.ShortId(commit)} to {DeployBranch.ShortId(latest)}. Start Deploy again to see the new commit and check it.") with { MovedBranch = branch },
             BranchAt => new NothingChanged(),
         };
     }

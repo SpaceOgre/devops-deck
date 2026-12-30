@@ -17,6 +17,10 @@ public enum DeployPick
     Mode,
     Version,
     Run,
+    Branch,
+
+    /// <summary>A version or a branch: a mode may deploy either.</summary>
+    Source,
 }
 
 /// <summary>One line of a choice.</summary>
@@ -29,7 +33,10 @@ public enum DeployPick
 public sealed record DeployRow(string Key, string Title, string? Note, EnvironmentName? Environment, bool IsChosen, string? WhyNot = null);
 
 /// <summary>What is known of the deployment that is chosen.</summary>
-public sealed record DeployFact(string Label, string Text);
+/// <param name="Label">What it is about.</param>
+/// <param name="Text">What is so.</param>
+/// <param name="Note">More of it, on a line of its own; null for none.</param>
+public sealed record DeployFact(string Label, string Text, string? Note = null);
 
 /// <summary>
 /// The first screen of Deploy, of Redeploy and of Roll back: where, what, and what that means. It sends nothing; Check it asks Azure DevOps
@@ -43,12 +50,23 @@ public sealed class DeployPage
     private readonly DeploymentsPage _deployments;
     private readonly DeploymentStarts _starts;
     private readonly LoadApprovalContents? _contents;
+    private readonly DeployBranchReads? _branches;
+    private readonly TimeProvider _time;
     private readonly Dictionary<string, bool> _ticks = new(StringComparer.Ordinal);
 
     private string? _target;
     private string? _mode;
     private string? _version;
+    private string? _branch;
     private int? _run;
+
+    // In a mode that takes either, what the person chose last: a branch or a version. Null while they chose none.
+    private bool? _isBranchPicked;
+    private string _find = string.Empty;
+
+    // The last reason that was seen, and that one of Check it is on its way, which reads a branch again by itself.
+    private string? _told;
+    private bool _isAsking;
 
     // What was chosen for the person is chosen once: a read that finds a newer version does not change it under them.
     private bool _isVersionChosen;
@@ -57,13 +75,18 @@ public sealed class DeployPage
 
     internal DeployPage(DeployKind kind, string? target, TeamPages team, DeploymentsPage deployments, DeploymentStarts starts, ISnapshotStore store, TimeProvider time)
     {
-        (Kind, _target, _team, _deployments, _starts) = (kind, target, team, deployments, starts);
+        (Kind, _target, _team, _deployments, _starts, _time) = (kind, target, team, deployments, starts, time);
+        if (kind == DeployKind.Deploy && Profile.Deployments?.Deploy is { } deploy)
+        {
+            _branches = new DeployBranchReads(team.Connection, deploy, time, Work);
+        }
+
         _contents = team.Releases is null ? null : new LoadApprovalContents(team.Connection, store, time);
         News = new(ReadSubject.VersionContents, time);
         News.Changed += Tell;
         _deployments.Changed += Work;
         _team.Releases?.Changed += Work;
-        _starts.Changed += Tell;
+        _starts.Changed += OnStarts;
         Work();
     }
 
@@ -93,7 +116,15 @@ public sealed class DeployPage
     /// <summary>Every environment the run goes to, production marked; empty for a redeploy, which goes to <see cref="Where"/> alone.</summary>
     public IReadOnlyList<DeployGoes> Goes { get; private set; } = [];
 
-    /// <summary>The version, or that of the run to deploy again or to go back to.</summary>
+    /// <summary>What there is to choose of what is deployed; null when the mode always deploys the same.</summary>
+    public DeployPick? WhatPick => Kind != DeployKind.Deploy ? DeployPick.Run : ChosenMode switch
+    {
+        { OwnBranch: not null } => null,
+        { } mode when DeployWords.TakesBranches(mode) => DeployWords.TakesVersions(mode, Profile) ? DeployPick.Source : DeployPick.Branch,
+        _ => DeployPick.Version,
+    };
+
+    /// <summary>The version or the branch, or that of the run to deploy again or to go back to.</summary>
     public string? What { get; private set; }
 
     public string? WhatNote { get; private set; }
@@ -108,10 +139,10 @@ public sealed class DeployPage
     internal Load<ApprovalContents> News { get; }
 
     /// <summary>Something it needs is being read.</summary>
-    public bool IsReading => _deployments.Runs.IsReading || Kind == DeployKind.Deploy && _team.Releases?.Versions.IsReading == true;
+    public bool IsReading => _deployments.Runs.IsReading || (IsOfBranch ? _branches!.IsReading : Kind == DeployKind.Deploy && _team.Releases?.Versions.IsReading == true);
 
     /// <summary>What could not be read of what it needs, or null.</summary>
-    public Trouble? Trouble => _deployments.Runs.Trouble ?? (Kind == DeployKind.Deploy ? _team.Releases?.Versions.Trouble : null);
+    public Trouble? Trouble => _deployments.Runs.Trouble ?? (IsOfBranch ? _branches!.Trouble : Kind == DeployKind.Deploy ? _team.Releases?.Versions.Trouble : null);
 
     public bool IsChecking => _starts.IsCheckingFor(this);
 
@@ -165,6 +196,14 @@ public sealed class DeployPage
 
     private TargetDeployments? Target => Targets.FirstOrDefault(t => string.Equals(t.Key, _target, StringComparison.OrdinalIgnoreCase));
 
+    // The mode deploys a branch, as chosen.
+    private bool IsOfBranch => _branches is not null && ChosenMode is { } mode && DeployWords.TakesBranches(mode)
+        && (!DeployWords.TakesVersions(mode, Profile) || (_isBranchPicked ?? mode.DefaultBranch is not null));
+
+    // The name of the branch: the mode's own, the one chosen while the mode allows it, else the one the mode starts at.
+    private string? BranchName => !IsOfBranch || ChosenMode is not { } mode ? null
+        : mode.OwnBranch ?? (mode.AllowsBranch(_branch) ? _branch : mode.AllowsBranch(mode.DefaultBranch) ? mode.DefaultBranch : null);
+
     // Only what was read of now is deployed on: what the phone kept may be from yesterday.
     private string? NotRead
     {
@@ -176,6 +215,7 @@ public sealed class DeployPage
                 { Trouble: not null } => $"What runs where could not be read. {LookText}",
                 { IsReading: true } or { Value: null } or { IsStored: true } or { IsOutdated: true } => "What runs where is being read.",
                 { Value.List.IsPartial: true } => $"A part of the deployments could not be read. {LookText}",
+                _ when IsOfBranch => BranchName is { } branch ? _branches!.WhyNot(branch) : _branches!.NotRead,
                 _ => versions switch
                 {
                     { Trouble: not null } => $"The versions could not be read. {LookText}",
@@ -195,7 +235,11 @@ public sealed class DeployPage
                 t.Key, t.Target.App, $"runs {DeployWords.Runs(t)}", EnvironmentName.Of(Profile, t.Target.Environment), t == Target)),
         ],
         DeployPick.Mode => [.. Modes.Select(m => new DeployRow(m.Name, m.Name, EnvironmentsOf(m), null, m == ChosenMode))],
-        DeployPick.Version => [.. Versions.Select(v => new DeployRow(v.Name, v.Name, NoteOf(v), null, v.Name == _version))],
+        DeployPick.Version => [.. WholeFirst(Versions.Where(v => v.Name.Contains(_find, StringComparison.OrdinalIgnoreCase)), v => v.Name).Select(v => new DeployRow(v.Name, v.Name, NoteOf(v), null, !IsOfBranch && v.Name == _version))],
+        DeployPick.Branch => ChosenMode is not { } mode || _branches is not { } branches ? []
+            : [.. WholeFirst(DeployBranches.Offered(branches.All.Where(b => b.Name.Contains(_find, StringComparison.OrdinalIgnoreCase)), mode), b => b.Name)
+                .Select(b => new DeployRow(b.Name, b.Name, DeployWords.NoteOf(b, _time.GetUtcNow()), null, b.Name == BranchName))],
+        DeployPick.Source => [.. RowsOf(DeployPick.Branch), .. RowsOf(DeployPick.Version)],
         DeployPick.Run when Kind == DeployKind.RollBack => Target is not { } target ? []
             : [.. DeploymentActionRules.RollbackRuns(target).Select(d => new DeployRow(DeploymentPlan.Number(d.RunId), d.Label, NoteOf(d), null, d.RunId == _run,
                 DeploymentActionRules.CannotRetry(d.RunId, RunOf(d.RunId), target.Target.Stage)))],
@@ -204,8 +248,35 @@ public sealed class DeployPage
                 DeploymentPlan.Number(s.RunId), s.Deployment.Label, $"run {DeploymentPlan.Number(s.RunId)}, {DeploymentActionRules.SourceNote(s, target)}", null, s.RunId == _run))],
     };
 
-    /// <summary>That the choice does not hold all there is, or null.</summary>
-    public string? CutOf(DeployPick pick) => pick == DeployPick.Version ? _team.Releases?.Cut : null;
+    /// <summary>That the choice does not hold all there is, or why it holds nothing yet; or null.</summary>
+    public string? CutOf(DeployPick pick) => pick switch
+    {
+        DeployPick.Version => _team.Releases switch
+        {
+            { Versions.Trouble: not null } => $"The versions could not be read. {LookText}",
+            { Versions: { Value: null, IsReading: true } } => "The versions are being read.",
+            { Versions.Value: not null } when _find.Length > 0 && RowsOf(pick).Count == 0 && Versions.Count > 0 => "None of these versions has that in its name.",
+            var releases => releases?.Cut,
+        },
+        DeployPick.Branch when _branches is { } branches => branches.NotRead
+            ?? (branches.IsFinding ? $"Looking for {_find}."
+                : branches.NoteOn(_find)
+                ?? (branches.IsCut ? "There are more branches than the list holds. Type the whole name of one that is not in it."
+                    : _find.Length > 0 && RowsOf(pick).Count == 0 ? "None of these branches has that in its name." : null)),
+        DeployPick.Where or DeployPick.Mode or DeployPick.Branch or DeployPick.Source or DeployPick.Run => null,
+    };
+
+    /// <summary>Which branches there are to choose from; null where none is.</summary>
+    public string? AllowedText => WhatPick is DeployPick.Branch or DeployPick.Source ? $"Only branches that the team profile allows for {ChosenMode!.Name}." : null;
+
+    /// <summary>Looks for a branch, or a version, by a part of its name. A whole name that a cut list does not hold is read by itself.</summary>
+    public void Find(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        _find = text.Trim();
+        _ = _branches?.FindAsync(_find, _starts.IsOn && ChosenMode?.AllowsBranch(_find) == true);
+        Tell();
+    }
 
     /// <summary>Chooses a line of a choice.</summary>
     public void Choose(DeployPick pick, string key)
@@ -216,24 +287,31 @@ public sealed class DeployPage
         {
             case DeployPick.Where when !string.Equals(_target, key, StringComparison.OrdinalIgnoreCase):
                 (_target, _mode, _run, _isRunChosen) = (key, null, null, false);
+
+                // A branch starts again at the mode's own there; a version that was chosen stays.
+                (_branch, _isBranchPicked) = (null, _isBranchPicked == true ? null : _isBranchPicked);
                 _ticks.Clear();
                 break;
             case DeployPick.Mode:
                 _mode = key;
                 break;
             case DeployPick.Version:
-                (_version, _isVersionChosen) = (key, true);
+                (_version, _isVersionChosen, _isBranchPicked) = (key, true, false);
+                break;
+            case DeployPick.Branch:
+                (_branch, _isBranchPicked) = (key, true);
                 break;
             case DeployPick.Run:
                 (_run, _isRunChosen) = (int.TryParse(key, out var run) ? run : null, true);
                 break;
-            case DeployPick.Where:
+            case DeployPick.Where or DeployPick.Source:
                 break;
         }
 
         _starts.Forget();
         Work();
         _ = ReadNewsAsync();
+        _ = ReadSourcesAsync();
     }
 
     /// <summary>Whether a part is deployed.</summary>
@@ -252,11 +330,11 @@ public sealed class DeployPage
     public Task RefreshAsync() => ReadAsync(pulled: true);
 
     /// <summary>The person tapped Check it, or Go on for a roll back.</summary>
-    public Task CheckAsync()
+    public async Task CheckAsync()
     {
         if (WhyNot is not null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         if (Plan is RollBackPlan back)
@@ -264,7 +342,22 @@ public sealed class DeployPage
             _starts.Ask(back, this);
         }
 
-        return Plan is QueuedRunPlan plan && What is { } what ? _starts.CheckAsync(plan, Targets, what, Parts, this) : Task.CompletedTask;
+        // A branch goes at the commit that is shown or not at all, so it is read again first; one that moved is for another tap.
+        var branch = (Plan as DeployPlan)?.Branch;
+        if (Plan is not QueuedRunPlan plan || What is not { } what || branch?.Name != BranchName)
+        {
+            return;
+        }
+
+        _isAsking = true;
+        try
+        {
+            await _starts.CheckAsync(plan, Targets, branch is null ? what : DeployWords.Called(branch, Versions, Profile), Parts, this, branch is null ? null : () => _branches!.LookAgainAsync(branch));
+        }
+        finally
+        {
+            _isAsking = false;
+        }
     }
 
     internal void Close()
@@ -272,11 +365,16 @@ public sealed class DeployPage
         _isClosed = true;
         _deployments.Changed -= Work;
         _team.Releases?.Changed -= Work;
-        _starts.Changed -= Tell;
+        _starts.Changed -= OnStarts;
+        _branches?.Stop();
         News.Stop();
         _starts.Drop(this);
         _starts.Forget();
     }
+
+    // One whose whole name was typed is not lost among those that only hold it.
+    private IEnumerable<T> WholeFirst<T>(IEnumerable<T> rows, Func<T, string> nameOf) =>
+        rows.OrderByDescending(r => nameOf(r) == _find).ThenByDescending(r => string.Equals(nameOf(r), _find, StringComparison.OrdinalIgnoreCase));
 
     private IReadOnlyList<DeployMode> Modes => Target is { } target ? DeployWords.ModesOf(target, Profile) : [];
 
@@ -288,6 +386,19 @@ public sealed class DeployPage
         .. (_team.Releases?.Versions.Value?.Tags ?? []).Where(t => t.CommitId is { Length: > 0 })
             .OrderByDescending(t => t.Version).Select(t => new DeployVersion(t.Name, t.Version, t.CommitId)),
     ];
+
+    // A branch that was not sent after all may have moved: it is shown as it is now, for the person to look at and to check.
+    private void OnStarts()
+    {
+        var problem = Problem;
+        if (!_isClosed && !_isAsking && _starts.IsOn && problem is not null && problem != _told && Plan is DeployPlan { Branch: { } shown })
+        {
+            _ = _branches!.LookAgainAsync(shown);
+        }
+
+        _told = problem;
+        Tell();
+    }
 
     private void Tell()
     {
@@ -341,15 +452,26 @@ public sealed class DeployPage
     private (DeploymentPlan, IReadOnlyList<DeployPartChoice>, string?, string?, string?) New(TargetDeployments target)
     {
         var versions = Versions;
-        var version = versions.FirstOrDefault(v => v.Name == _version);
         var mode = ChosenMode;
+        var name = BranchName;
+        var branch = name is null ? null : _branches!.Of(name);
+        var version = IsOfBranch ? null : versions.FirstOrDefault(v => v.Name == _version);
+        DeployChoice choice = (version, branch) switch
+        {
+            ({ } tagged, _) => new DeployChoice.OfVersion(tagged),
+            (_, { } own) when mode?.OwnBranch is not null => new DeployChoice.OfModesBranch(own),
+            (_, { } picked) => new DeployChoice.OfBranch(picked, null, null),
+            _ => new DeployChoice.None(),
+        };
         var parts = DeploymentActionRules.PartsOf(Profile.Deployments!.Deploy!, mode, target.Target, _ticks);
         var plan = new DeployPlan(
-            _team.Connection, target, Targets, versions, mode, version is null ? new DeployChoice.None() : new DeployChoice.OfVersion(version), parts);
+            _team.Connection, target, Targets, versions, mode, choice, parts);
 
         // One that the mode sets itself is not the person's to choose.
         var free = parts.Where(p => mode?.Parameters?.ContainsKey(p.Part.Parameter) != true);
-        return (plan, ChoicesOf(free), version?.Name, version is null ? null : NoteOf(version), Modes.Count > 1 ? mode?.Name : null);
+        var note = version is not null ? NoteOf(version)
+            : branch is not null && DeployWords.CommitOf(branch, _time.GetUtcNow()) is var commit ? $"{commit.Text}\n{commit.Note}" : null;
+        return (plan, ChoicesOf(free), version?.Name ?? name, note, Modes.Count > 1 ? mode?.Name : null);
     }
 
     private (DeploymentPlan, IReadOnlyList<DeployPartChoice>, string?, string?, string?) Again(TargetDeployments target)
@@ -380,10 +502,17 @@ public sealed class DeployPage
         if (PairOf(plan) is { } pair)
         {
             facts.Add(new("New in it", News.Value is { } news && news.Running == pair.Running && news.Coming == pair.Coming ? NewsText(news)
-                : News.Trouble is null ? "Reading" : "Not known: it could not be read"));
+                : News.Trouble is not null ? "Not known: it could not be read"
+                : NotRead is null || IsReading ? "Reading" : "Not known yet"));
         }
 
         facts.Add(new("Also deploys", plan.Body is null ? "Not known yet" : DeployWords.Also(plan, plan.OtherTargets(Targets)) ?? "nothing else"));
+        if (plan is DeployPlan { Branch: not null } branch)
+        {
+            facts.Add(new("Order", branch.RunsThereAlready(plan.OtherTargets(Targets)) ? DeployWords.SameCommit : DeployWords.NotCompared));
+            facts.Add(new("Pipeline file", DeployWords.OwnFile));
+        }
+
         if ((plan as DeployPlan)?.ParametersText is { } parameters)
         {
             facts.Add(new("Parameters", parameters));
@@ -434,14 +563,59 @@ public sealed class DeployPage
         }
 
         List<Task> reads = [pulled || _deployments.Runs.IsStored ? _deployments.RefreshAsync() : _deployments.OpenAsync()];
-        if (Kind == DeployKind.Deploy && _team.Releases is { } releases)
+        if (WantsVersions && _team.Releases is { } releases)
         {
             reads.Add(pulled || releases.Versions.IsStored ? releases.RefreshVersionsAsync() : releases.OpenAsync());
         }
 
+        var isBegun = _branches is { HasBegun: true } || Target is not null;
+        if (isBegun)
+        {
+            reads.Add(ReadBranchesAsync(pulled));
+        }
+
         await Task.WhenAll(reads);
+        if (!isBegun)
+        {
+            // Which mode it is, and so whether there are branches to read, was not known before.
+            await ReadBranchesAsync(pulled: false);
+        }
+
         await ReadNewsAsync();
     }
+
+    // Not where every mode deploys a branch.
+    private bool WantsVersions => Kind == DeployKind.Deploy && (Target is null || Modes.Any(m => DeployWords.TakesVersions(m, Profile)));
+
+    // Something else was chosen: what it needs and was not read yet.
+    private async Task ReadSourcesAsync()
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        var branches = _branches is { HasBegun: true } ? KnowBranchAsync() : ReadBranchesAsync(pulled: false);
+        if (WantsVersions && _team.Releases is { Versions: { Trouble: null, IsReading: false } versions } releases && (versions.Value is null || versions.IsStored || versions.IsOutdated))
+        {
+            await releases.RefreshVersionsAsync();
+            await ReadNewsAsync();
+        }
+
+        await branches;
+    }
+
+    // Only for a mode that deploys one, and never while nothing can be started anyway.
+    private async Task ReadBranchesAsync(bool pulled)
+    {
+        if (!_isClosed && _branches is { } branches && _starts.IsOn && ChosenMode is { } mode && DeployWords.TakesBranches(mode))
+        {
+            await branches.ReadAsync(pulled);
+            await KnowBranchAsync();
+        }
+    }
+
+    private Task KnowBranchAsync() => !_isClosed && _starts.IsOn && BranchName is { } name ? _branches!.KnowAsync(name) : Task.CompletedTask;
 
     // Nothing of it is needed to deploy: a failure is a word in its line.
     private async Task ReadNewsAsync()

@@ -679,10 +679,9 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   as accepted (whatever its `id` and `state`) and any error as refused; that a parameter the template refuses comes back
   as HTTP 400 with Azure DevOps's JSON error (shown redacted and cut; `DeploymentsClientTests` and the fixture's
   `PipelineValidationException` use an invented one) is assumed. Whether a dry run checks everything a real run would
-  (an environment's checks are not: they run when the stage starts) is not known; the dialog calls it a dry run, not a
-  guarantee. That the run's answer carries `pipeline.name` (read for the toast) is documented (`Run.pipeline`), not
+  (an environment's checks are not: they run when the stage starts) is not known. That the run's answer carries `pipeline.name` (read for the toast) is documented (`Run.pipeline`), not
   seen.
-- A chosen branch's commit and repository: [What is assumed](ways-to-deploy.md#what-is-assumed).
+- A chosen branch's commit and repository: [What is assumed](ways-to-deploy.md#what-is-assumed). That `version` pins the run is assumed.
 - Annotated Tags - Get: documented; its sample answer is marked 302 with a JSON body (the table says 200). The tag's
   `name` may come with or without `refs/tags/` (the sample has it).
 - A tag's date is the annotated tag's `taggedBy.date`, else its commit's committer date ([ext]); a tag re-pointed keeps

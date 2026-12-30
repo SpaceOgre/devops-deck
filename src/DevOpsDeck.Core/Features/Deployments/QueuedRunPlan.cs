@@ -135,6 +135,13 @@ public abstract class QueuedRunPlan(ActiveConnection connection, TargetDeploymen
         return $"Started {run.Pipeline?.Name ?? PipelineText} run {run.Name ?? Number(run.Id)} (run {Number(run.Id)}): {queued.What}.{OtherCommit(queued, run)}";
     }
 
+    /// <summary>That the run builds another commit than the one sent, or that its commit is not known; null when it is as sent, or none was.</summary>
+    public string? CommitNote(RunStarted started)
+    {
+        ArgumentNullException.ThrowIfNull(started);
+        return OtherCommit(Queued, started.Run).Trim() is { Length: > 0 } note ? note : null;
+    }
+
     // Azure DevOps's answer may name the commit the run builds: one other than the commit sent, or none, is said, never
     // passed over.
     private static string OtherCommit(QueuedRun queued, PipelineRun run) => (queued.Commit, run.SelfVersion) switch

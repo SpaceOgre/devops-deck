@@ -5,6 +5,7 @@ using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.Images;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -358,17 +359,26 @@ public static partial class PhoneWrites
         && body.GetProperty("forceRetryAllJobs").ValueKind == JsonValueKind.True
         && body.GetProperty("retryDependencies").ValueKind == JsonValueKind.False;
 
-    // The pipeline's own repository at a ref, and parameters of text. Another property would be a commit, a variable, a stage to skip
-    // or a pipeline's own text in place of the one in the repository.
+    // The pipeline's own repository at a tag, or at a branch, and parameters of text. A branch may name its commit, a tag may not. Another
+    // property would be a variable, a stage to skip or a pipeline's own text in place of the one in the repository.
     private static bool RunsAtOneRef(JsonElement body) =>
         Has(body.GetProperty("resources"), "repositories")
         && body.GetProperty("resources").GetProperty("repositories") is var repositories
         && Has(repositories, PipelinesClient.SelfRepository)
-        && Has(repositories.GetProperty(PipelinesClient.SelfRepository), "refName")
-        && repositories.GetProperty(PipelinesClient.SelfRepository).GetProperty("refName") is { ValueKind: JsonValueKind.String } at
+        && repositories.GetProperty(PipelinesClient.SelfRepository) is var self
+        && (Has(self, "refName") || Has(self, "refName", "version") && IsCommit(self.GetProperty("version")))
+        && self.GetProperty("refName") is { ValueKind: JsonValueKind.String } at
         && at.GetString() is { } name
-        && (name.StartsWith(GitRefs.TagsPrefix, StringComparison.Ordinal) || name.StartsWith(GitRefs.HeadsPrefix, StringComparison.Ordinal))
+        && (name.StartsWith(GitRefs.TagsPrefix, StringComparison.Ordinal) && !self.TryGetProperty("version", out _) || GitRefs.IsBranch(name) && BranchPatterns.IsBranchName(GitRefs.Branch(name)))
         && (!body.TryGetProperty("templateParameters", out var parameters) || AreTexts(parameters));
+
+    // A whole commit id as the app writes one, in small letters, and one that can be a commit: a short one could come to mean another.
+    private static bool IsCommit(JsonElement version) =>
+        version.ValueKind == JsonValueKind.String
+        && version.GetString() is { } id
+        && GitClient.IsObjectId(id)
+        && !id.Any(char.IsAsciiLetterUpper)
+        && id != GitClient.NoObject;
 
     // Each name once: of two values for one the server alone would know which counts.
     private static bool AreTexts(JsonElement parameters) =>

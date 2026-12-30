@@ -12,6 +12,9 @@ public sealed record NothingChanged;
 /// <param name="Message">That nothing was sent, why, and what to do instead.</param>
 public sealed record SomethingChanged(string Message)
 {
+    /// <summary>The branch that is at another commit than the one shown, when that is all; else null.</summary>
+    public string? MovedBranch { get; init; }
+
     /// <summary>Nothing was sent, and <paramref name="why"/>.</summary>
     public static SomethingChanged Because(string why) => new($"Nothing was sent: {why}");
 }

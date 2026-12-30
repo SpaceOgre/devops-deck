@@ -8,8 +8,8 @@ namespace DevOpsDeck.Phone.Requests;
 
 /// <summary>
 /// Which runs of a pipeline, which stages once more, and which new tags <see cref="RequestGuard"/> lets out: only what a team profile's Deploy with a
-/// version, its Redeploy, Roll back on one of its targets, or its next version can ask for. It is worked out from the profile alone, without the code that built the request, so a mistake there does not
-/// start another pipeline, a branch, or an environment the profile does not have, nor tag another repository.
+/// version or an allowed branch at a named commit, its Redeploy, Roll back on one of its targets, or its next version can ask for. It is worked out from the profile alone, without the code that built the request, so a mistake there does not
+/// start another pipeline, another branch, or an environment the profile does not have, nor tag another repository.
 /// </summary>
 internal static class ProfileRuns
 {
@@ -40,11 +40,14 @@ internal static class ProfileRuns
 
         var reader = new Utf8JsonReader(body);
         using var json = JsonDocument.ParseValue(ref reader);
-        var refName = json.RootElement.GetProperty("resources").GetProperty("repositories").GetProperty(PipelinesClient.SelfRepository).GetProperty("refName").GetString();
+        var self = json.RootElement.GetProperty("resources").GetProperty("repositories").GetProperty(PipelinesClient.SelfRepository);
+        var refName = self.GetProperty("refName").GetString();
         var sent = json.RootElement.TryGetProperty("templateParameters", out var parameters)
             ? parameters.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? string.Empty, StringComparer.Ordinal)
             : [];
-        return IsDeploy(profile, deployments.Deploy, pipeline, refName, sent) || IsRedeploy(profile, pipeline, refName, sent);
+        return self.TryGetProperty("version", out _)
+            ? IsBranchDeploy(deployments.Deploy, pipeline, refName, sent)
+            : IsDeploy(profile, deployments.Deploy, pipeline, refName, sent) || IsRedeploy(profile, pipeline, refName, sent);
     }
 
     // A version tag, in one of the modes that deploy one, with what that mode says and its parts on or off.
@@ -54,6 +57,16 @@ internal static class ProfileRuns
         && GitRefs.Tag(refName) is { } tag
         && VersionNames.TryParseTag(versioning.Tag, tag) is not null
         && (deploy.Modes ?? []).Any(m => m.OffersVersions && Are(sent, m.Parameters ?? new Dictionary<string, string>(), deploy.PartsOf(m)));
+
+    // A branch at a commit, in one of the modes that offer that branch or always deploy it, with what that same mode says. Which commit is
+    // the permit's to know: a profile names none.
+    private static bool IsBranchDeploy(DeploySettings? deploy, int pipeline, string? refName, Dictionary<string, string> sent) =>
+        deploy?.Pipeline == pipeline
+        && GitRefs.IsBranch(refName)
+        && GitRefs.Branch(refName) is var branch
+        && (deploy.Modes ?? []).Any(m =>
+            (m.AllowsBranch(branch) || string.Equals(m.OwnBranch, branch, StringComparison.Ordinal))
+            && Are(sent, m.Parameters ?? new Dictionary<string, string>(), deploy.PartsOf(m)));
 
     // A run by its number to one environment that the profile has a target on, through the redeploy pipeline of that target.
     private static bool IsRedeploy(ConnectionProfile profile, int pipeline, string? refName, Dictionary<string, string> sent) =>

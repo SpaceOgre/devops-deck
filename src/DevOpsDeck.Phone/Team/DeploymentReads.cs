@@ -35,8 +35,34 @@ internal sealed class DeploymentReads(Func<TeamPages?> now, AnsweredApprovals an
         }
     }
 
-    public Task<BranchAgain> BranchAsync(string branch, CancellationToken cancellationToken) =>
-        Task.FromResult<BranchAgain>(new BranchNotRead("The phone deploys no branch."));
+    // The pipeline's repository too: it may build another one since.
+    public async Task<BranchAgain> BranchAsync(string branch, CancellationToken cancellationToken)
+    {
+        if (now() is not { Connection: { Profile.Deployments.Deploy: { } deploy } connection })
+        {
+            return new BranchNotRead("The team profile has no deploy pipeline any more.");
+        }
+
+        var reader = new DeployBranches(connection, deploy.Pipeline, isOwnProjectOnly: true);
+        var subject = ReadSubject.DeployPipeline;
+        try
+        {
+            switch (await reader.RepositoryAsync(cancellationToken))
+            {
+                case PipelineRepository.NotReadable { Problem: var problem }:
+                    return new BranchNotRead(problem);
+                case PipelineRepository.InAzureRepos { Id: var id }:
+                    subject = ReadSubject.DeployBranches;
+                    return await reader.HeadAsync(id, branch, cancellationToken) is { Commit: var commit } ? new BranchAt(commit) : new BranchGone();
+                default:
+                    throw new System.Diagnostics.UnreachableException();
+            }
+        }
+        catch (AdoApiException ex)
+        {
+            return new BranchNotRead(Trouble.Of(ex, subject, time).Text);
+        }
+    }
 
     public async Task<TagAgain> TagAsync(string tag, CancellationToken cancellationToken)
     {

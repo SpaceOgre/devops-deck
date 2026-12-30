@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.Phone.Connection;
 
 namespace DevOpsDeck.Phone.Writing;
@@ -57,9 +58,12 @@ internal sealed class DeploySheets
     private void Ended(PhoneSession session, DeployQuestion question, RunSent sent)
     {
         var outcome = sent.Result.Outcome;
+
+        // That it builds another commit than the one that was sent, or that this is not known: never passed over.
+        var commit = question.Sends is QueuedRunPlan plan && sent.Started is { } started && plan.CommitNote(started) is { } note ? $" {note}" : null;
         var words = outcome switch
         {
-            SendOutcome.Sent => $"Started {question.Subject}.",
+            SendOutcome.Sent => $"Started {question.Subject}.{commit}",
             SendOutcome.MayHaveBeenSent => DeploymentStarts.NotKnown(question),
             SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused =>
                 $"{question.Named}: {sent.Result.Text}",
@@ -69,7 +73,7 @@ internal sealed class DeploySheets
             // It waited for this. What became of it is said where it connects again.
             _app.WaitedFor(outcome switch
             {
-                SendOutcome.Sent => "Your last deployment was started.",
+                SendOutcome.Sent => $"Your last deployment was started.{commit}",
                 SendOutcome.MayHaveBeenSent => question.Again is { Run: var run } ? PhoneApp.RollBackNotHeard(run) : PhoneApp.RunNotHeard,
                 SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused => "Your last deployment was not started.",
             });

@@ -101,6 +101,44 @@ public class DeployPlanTests
         }
     }
 
+    /// <summary>
+    /// A mode that always deploys one branch: the desktop sends the ref alone, as it always has, and a plan with the commit that was shown
+    /// (the phone's) sends that too. No other branch goes with it, and no other mode takes such a choice.
+    /// </summary>
+    [Test]
+    public async Task A_modes_own_branch_goes_as_before_and_with_its_commit_where_that_was_shown()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var page = await DeploymentActionsTests.OpenAsync(test);
+        var connection = test.Services.Connection.Primary!;
+        var targets = page.Targets.Lists!.Targets;
+        var target = targets.Single(t => t.Key == "orders-api/Test");
+        var mode = new DeployMode("Nightly", "refs/heads/main", new Dictionary<string, string> { ["environment"] = "Trial" }, ["Test"]);
+        DeployPlan Plan(DeployMode of, DeployChoice choice) =>
+            new(connection, target, targets, [], of, choice, DeploymentActionRules.PartsOf(connection.Profile.Deployments!.Deploy!, of, target.Target, new Dictionary<string, bool>()));
+        const string Rest = "\"templateParameters\":{\"environment\":\"Trial\",\"deployApi\":\"true\",\"deployWeb\":\"true\",\"includeDocs\":\"false\"}}";
+        var main = new DeployBranch("main", DeployFromBranchTests.Main);
+
+        await Assert.That(Text(Plan(mode, new DeployChoice.None()).Body!)).IsEqualTo($"{{\"resources\":{{\"repositories\":{{\"self\":{{\"refName\":\"refs/heads/main\"}}}}}},{Rest}");
+        await Assert.That(Text(Plan(mode, new DeployChoice.OfModesBranch(main)).Body!)).IsEqualTo(
+            $"{{\"resources\":{{\"repositories\":{{\"self\":{{\"refName\":\"refs/heads/main\",\"version\":\"{DeployFromBranchTests.Main}\"}}}}}},{Rest}");
+
+        foreach (var (of, branch) in new[]
+        {
+            (mode, main with { Name = "Main" }),
+            (mode, main with { Name = "release/2.8" }),
+            (mode with { Ref = "refs/heads/release/2.8" }, main),
+            (mode with { Ref = "refs/tags/main" }, main),
+            (mode with { Ref = "branch", Branches = ["main"] }, main),
+            (mode with { Ref = "tag" }, main),
+        })
+        {
+            var plan = Plan(of, new DeployChoice.OfModesBranch(branch));
+            await Assert.That((plan.Body, plan.Problem is null)).IsEqualTo((null, false));
+        }
+    }
+
     [Test]
     public async Task Parts_left_out_are_a_problem_and_not_the_pipelines_defaults()
     {

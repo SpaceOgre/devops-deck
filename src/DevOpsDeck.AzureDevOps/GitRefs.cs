@@ -14,6 +14,9 @@ public static class GitRefs
     /// <summary>What a tag's full ref name starts with.</summary>
     public const string TagsPrefix = "refs/tags/";
 
+    /// <summary>Whether <paramref name="refName"/> is a branch's full ref name.</summary>
+    public static bool IsBranch([NotNullWhen(true)] string? refName) => refName?.StartsWith(HeadsPrefix, StringComparison.Ordinal) == true;
+
     /// <summary>A branch by its short name (<c>main</c>); any other text, and null, as it is.</summary>
     /// <param name="refName">The ref name.</param>
     /// <param name="comparison">How the prefix is compared: exactly, as git does, unless the caller says otherwise.</param>

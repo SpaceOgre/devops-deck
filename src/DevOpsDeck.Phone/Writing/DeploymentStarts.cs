@@ -157,7 +157,9 @@ public sealed class DeploymentStarts
     /// <param name="what">What is deployed.</param>
     /// <param name="parts">Its parts, on or off.</param>
     /// <param name="page">The page it was chosen on: once that is closed (<see cref="Drop"/>), nobody waits for the answer.</param>
-    internal async Task CheckAsync(QueuedRunPlan plan, IReadOnlyList<TargetDeployments> targets, string what, IReadOnlyList<DeployPartChoice> parts, object page)
+    /// <param name="lookFirst">What is read again before Azure DevOps is asked: why it is not asked then, or null. Null for nothing to read.</param>
+    internal async Task CheckAsync(
+        QueuedRunPlan plan, IReadOnlyList<TargetDeployments> targets, string what, IReadOnlyList<DeployPartChoice> parts, object page, Func<Task<string?>>? lookFirst = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         if (Asking is not null || IsBusy || IsChecking || WhyNot(plan.Pipeline) is not null || plan.Problem is not null || plan.Body is null)
@@ -172,11 +174,17 @@ public sealed class DeploymentStarts
         string? problem;
         try
         {
-            problem = await _send.CheckRunAsync(plan) switch
+            problem = lookFirst is null ? null : await lookFirst();
+
+            // Closed, or something else chosen, while it was read: nobody waits for a check any more.
+            if (problem is null && _checker == page)
             {
-                RunSent { Result: { Outcome: var outcome, Text: var text } } => outcome == SendOutcome.Sent ? null : text,
-                SendIsBusy => $"{NothingStarted}: a comment or a change is on its way. Try again when it is sent.",
-            };
+                problem = await _send.CheckRunAsync(plan) switch
+                {
+                    RunSent { Result: { Outcome: var outcome, Text: var text } } => outcome == SendOutcome.Sent ? null : text,
+                    SendIsBusy => $"{NothingStarted}: a comment or a change is on its way. Try again when it is sent.",
+                };
+            }
         }
 #pragma warning disable CA1031 // The check starts nothing, so whatever happens to it is a line on the screen.
         catch (Exception)
@@ -199,7 +207,7 @@ public sealed class DeploymentStarts
         {
             if (left == _left && IsOn && ReferenceEquals(_reads().Connection, plan.Connection))
             {
-                Asking = new DeployQuestion(plan, targets, what, parts, MayTurnUp(plan.Pipeline));
+                Asking = new DeployQuestion(plan, targets, what, parts, _time.GetUtcNow(), MayTurnUp(plan.Pipeline));
                 Asks?.Invoke(Asking, page);
             }
 
@@ -496,8 +504,11 @@ public sealed class DeploymentStarts
         && _keyOf(pipeline).User is { } me && string.Equals(run.RequestedForId, me.ToString("D"), StringComparison.OrdinalIgnoreCase)
         && (last.Body is not { } body || IsOf(run, body));
 
+    // A branch's run also by its commit: one of another commit is not taken for it.
     private static bool IsOf(DeployRunSnapshot run, RunPipelineParameters body) =>
-        string.Equals(run.SourceBranch, body.Resources?.Repositories?.GetValueOrDefault(PipelinesClient.SelfRepository)?.RefName, StringComparison.Ordinal)
+        body.Resources?.Repositories?.GetValueOrDefault(PipelinesClient.SelfRepository) is var self
+        && string.Equals(run.SourceBranch, self?.RefName, StringComparison.Ordinal)
+        && (self?.Version is not { } commit || string.Equals(run.Commit, commit, StringComparison.OrdinalIgnoreCase))
         && (body.TemplateParameters ?? new Dictionary<string, string>()).All(p =>
             !run.Parameters.TryGetValue(p.Key, out var value) || string.Equals(value, p.Value, StringComparison.OrdinalIgnoreCase));
 
@@ -595,6 +606,8 @@ public sealed class DeploymentStarts
 
         // Left or closed: that is the reason, whatever the reads that were given up say.
         return permission.IsOver ? Gone(question)
+            : found is SomethingChanged { MovedBranch: { } branch }
+                ? new RunSent(new SendResult(SendOutcome.ChangedMeanwhile, $"{NothingStarted}. {branch} has moved since you checked it. Look at its latest commit and check again."))
             : found is SomethingChanged { Message: var changed } ? new RunSent(new SendResult(SendOutcome.ChangedMeanwhile, changed))
             : null;
     }
