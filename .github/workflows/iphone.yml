@@ -63,17 +63,22 @@ jobs:
         run: |
           set -euo pipefail
           app=$(find src/DevOpsDeck.iOS/bin -type d -name 'DevOpsDeck.iOS.app' -path '*iossimulator-arm64*' | head -1)
-          # The newest iOS runtime that is not newer than Xcode's own SDK, and an iPhone that runtime says it supports: the
-          # runner's image gains runtimes and device types that do not go together.
+          # The newest plain iOS runtime that is not newer than Xcode's own SDK, and a numbered iPhone it says it supports.
+          # The runner's image also has runtimes of single devices, and device types that no plain runtime takes.
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
           read -r runtime kind < <(xcrun simctl list runtimes -j | python3 -c '
-          import json, sys
+          import json, re, sys
           number = lambda v: [int(n) for n in v.split(".")][:2]
-          fitting = [r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and r["platform"] == "iOS" and number(r["version"]) <= number(sys.argv[1])]
-          runtime = max(fitting, key=lambda r: number(r["version"]))
-          phones = [d["identifier"] for d in runtime["supportedDeviceTypes"] if d["productFamily"] == "iPhone"]
-          wanted = [p for p in phones if p.endswith(".iPhone-17")]
-          print(runtime["identifier"], (wanted or phones)[-1])
+          found = []
+          for r in json.load(sys.stdin)["runtimes"]:
+              if not r["isAvailable"] or not re.search(r"SimRuntime\.iOS-\d+-\d+$", r["identifier"]) or number(r["version"]) > number(sys.argv[1]):
+                  continue
+              for d in r["supportedDeviceTypes"]:
+                  match = re.search(r"SimDeviceType\.iPhone-(\d+)$", d["identifier"])
+                  if match:
+                      # The iPhone 17 where there is one, so that the pictures stay the same size.
+                      found.append((number(r["version"]), match[1] == "17", int(match[1]), r["identifier"], d["identifier"]))
+          print(*max(found)[3:])
           ' "$sdk")
           echo "Xcode SDK $sdk: $runtime on $kind"
           device=$(xcrun simctl create trial "$kind" "$runtime")
