@@ -82,15 +82,16 @@
                             ToolTip.Tip="{Binding Projects.AddTip}" ToolTip.ShowOnDisabled="True" />
                 </StackPanel>
 
-                <c:SettingCard IsVisible="{Binding IsConnected}">
-                    <c:SettingRow Title="Sign-in" Description="{Binding SignInNote}" IsProblem="{Binding HasSignInProblem}">
+                <c:SettingCard Title="Sign-in" IsVisible="{Binding IsConnected}"
+                               HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static help:HelpTopics.YourTokenId}" HelpTip="Help: Your token, or the Azure CLI">
+                    <c:SettingRow Title="How you sign in" Description="{Binding SignInNote}" IsProblem="{Binding HasSignInProblem}">
                         <Button Content="Change…" Command="{Binding ChangeSignInCommand}" AutomationProperties.Name="Change how you sign in" />
                     </c:SettingRow>
                     <c:SettingRow Title="What it may do" Description="Everything you may do in Azure DevOps" IsVisible="{Binding HasAzureCli}" />
                 </c:SettingCard>
 
                 <c:SettingCard Title="Token" IsVisible="{Binding HasToken}"
-                               HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static help:HelpTopics.YourTokenId}" HelpTip="Help: Your token">
+                               HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static help:HelpTopics.YourTokenId}" HelpTip="Help: Your token, or the Azure CLI">
                     <c:SettingRow Title="Your token" Description="{Binding TokenNote}" IsProblem="{Binding HasTokenProblem}">
                         <Button Content="Replace…" Command="{Binding ReplaceTokenCommand}" AutomationProperties.Name="Replace the token" />
                     </c:SettingRow>

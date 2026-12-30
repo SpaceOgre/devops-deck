@@ -203,7 +203,8 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
         }
 
         Error = null;
-        ForgetSignIn();
+        Token = SignIn.IsAzureCli ? string.Empty : Token;
+        ForgetSignIn(keepsProblem: true);
         var stop = Restart(ref _tokenCheck);
         IsCheckingToken = true;
         try
@@ -685,7 +686,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
     }
 
     // What was picked is picked again after the next check.
-    private void ForgetSignIn()
+    private void ForgetSignIn(bool keepsProblem = false)
     {
         Stop(ref _projectLoad);
         if (SelectedProject is { } picked)
@@ -693,7 +694,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
             _wanted = (picked.Name, SelectedTeam?.Name);
         }
 
-        SignIn.Forget();
+        (keepsProblem ? (Action)SignIn.DropHeld : SignIn.Forget)();
         (_checked, _userId, SignedInAs) = (null, null, null);
         SelectedProject = null;
         ProjectChoices.All.Clear();

@@ -19,7 +19,7 @@ public class AzureCliWayTests
         ];
         AzureCliProblem[] doesNot =
         [
-            new AzureCliProblem.NotLetIn("sample-org"), new AzureCliProblem.OtherError(50196), new AzureCliProblem.NoOrganization(),
+            new AzureCliProblem.NotLetIn("sample-org"), new AzureCliProblem.NoLongerLetIn("sample-org"), new AzureCliProblem.OtherError(50196), new AzureCliProblem.NoOrganization(),
             new AzureCliProblem.TookTooLong(), new AzureCliProblem.NotUnderstood(), new AzureCliProblem.NoTenant("sample-org"),
             new AzureCliProblem.NotAsked(DevOpsDeck.AzureDevOps.AdoErrorKind.Network),
         ];

@@ -80,6 +80,21 @@ public class InstalledAzureCliTests
     }
 
     [Test]
+    [Arguments(0, true)]
+    [Arguments(1, false)]
+    public async Task A_script_that_could_not_be_handed_over_is_not_left_behind(int exitCode, bool isOpened)
+    {
+        using var opener = new InventedAz($"@exit /b {exitCode}", $"exit {exitCode}");
+        opener.Write("sign-in.command", "");
+        var start = new ProcessStartInfo(opener.Path) { UseShellExecute = false, CreateNoWindow = true };
+
+        await Assert.That(await InstalledAzureCli.HandOverAsync(start, opener.File("sign-in.command"), _long, CancellationToken.None)).IsEqualTo(isOpened);
+
+        // One that was handed over removes itself.
+        await Assert.That(File.Exists(opener.File("sign-in.command"))).IsEqualTo(isOpened);
+    }
+
+    [Test]
     public async Task No_longer_waiting_for_the_window_leaves_it_open()
     {
         if (!OperatingSystem.IsWindows())

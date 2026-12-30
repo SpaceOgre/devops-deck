@@ -87,7 +87,7 @@ public class AzureCliReplyTests
         AzureCliProblem[] all =
         [
             new AzureCliProblem.NotInstalled(), new AzureCliProblem.NotSignedIn(null), new AzureCliProblem.NotSignedIn(_tenant),
-            new AzureCliProblem.OtherCompany("sample-org", _tenant), new AzureCliProblem.NotLetIn("sample-org"), new AzureCliProblem.Expired(_tenant),
+            new AzureCliProblem.OtherCompany("sample-org", _tenant), new AzureCliProblem.NotLetIn("sample-org"), new AzureCliProblem.NoLongerLetIn("sample-org"), new AzureCliProblem.Expired(_tenant),
             new AzureCliProblem.TookTooLong(), new AzureCliProblem.NotUnderstood(), new AzureCliProblem.AnotherPerson("sample-org", _tenant),
             new AzureCliProblem.NotAsked(AdoErrorKind.Network), new AzureCliProblem.NotAsked(AdoErrorKind.Server), new AzureCliProblem.OtherError(50196),
             new AzureCliProblem.NoOrganization(),

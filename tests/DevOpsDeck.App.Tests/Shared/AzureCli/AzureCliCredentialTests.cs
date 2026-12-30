@@ -166,6 +166,22 @@ public class AzureCliCredentialTests
     }
 
     [Test]
+    public async Task A_new_token_that_is_refused_after_it_worked_has_not_expired()
+    {
+        using var test = new Setup();
+        var sent = await test.Credential.GetAuthorizationAsync(default);
+        test.Refused.Add("token-1");
+        test.Refused.Add("token-2");
+
+        test.Credential.Refused(sent);
+        var failure = await test.FailAsync();
+
+        await Assert.That(test.Credential.Problem).IsEqualTo(new AzureCliProblem.NoLongerLetIn("sample-org"));
+        await Assert.That(AzureCliProblem.IsIn(failure.Message)).IsTrue();
+        await Assert.That(failure.Message).Contains("An access token may still work.");
+    }
+
+    [Test]
     public async Task A_first_token_that_is_refused_is_not_let_in()
     {
         using var test = new Setup();
@@ -385,7 +401,7 @@ public class AzureCliCredentialTests
         var error = await test.FailAsync();
 
         await Assert.That(error.Kind).IsEqualTo(AdoErrorKind.NotFound);
-        await Assert.That(error.Message).IsEqualTo("Azure DevOps has no organisation at this address that your account can see. Check the URL.");
+        await Assert.That(error.Message).IsEqualTo("Azure DevOps has no organisation at this address that your account can see. It may have been renamed or removed, or your account has lost its access.");
     }
 
     [Test]

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Connect;
 using DevOpsDeck.App.Shared.AzureCli;
@@ -122,6 +123,131 @@ public class AzureCliScreensTests
         }, startPage: MainWindowViewModel.ConnectPage, azureCli: false);
 
         await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task In_the_line_the_keyboard_goes_to_cancel_and_back_and_to_the_page_once_it_works()
+    {
+        var problems = await RunAsync(async (window, _, test, found) =>
+        {
+            await StateAsync(test, "expired");
+            await Layouts.SettleAsync(window);
+            var line = window.GetVisualDescendants().OfType<SignInLineView>().Single();
+            await SignInAndCancelAsync(window, line, "the line", found);
+
+            line.FindControl<Button>("AgainButton")!.Focus(NavigationMethod.Tab);
+            await StateAsync(test, "works");
+            await Layouts.SettleAsync(window);
+            if (window.GetVisualDescendants().OfType<SignInLineView>().Any() || Focused(window) is not { IsEffectivelyVisible: true })
+            {
+                found.Add($"after the line went the keyboard is on {Keys.Describe(Focused(window))}");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task In_the_dialog_the_keyboard_stays_inside_and_esc_closes_it_while_it_waits()
+    {
+        var problems = await RunAsync(async (window, _, test, found) =>
+        {
+            var asked = test.Services.ReplaceToken.AskAsync(DevOpsDeck.App.Shared.Connection.SignInChange.ToAzureCli);
+            await Layouts.SettleAsync(window);
+            await StateAsync(test, "not-signed-in");
+            var overlay = window.GetVisualDescendants().OfType<DevOpsDeck.App.Shared.Connection.ReplaceTokenOverlay>().Single();
+            var dialog = test.Services.ReplaceToken.Current!;
+            Keys.Press(window, Key.Enter, RawInputModifiers.None);
+            if (dialog.IsChecking)
+            {
+                StaysIn(window, overlay, "while it is checked", found);
+            }
+
+            await (dialog.CheckCommand.ExecutionTask ?? Task.CompletedTask);
+            await Layouts.SettleAsync(window);
+            StaysIn(window, overlay, "after the check", found);
+
+            // The dialog has it itself while no button can.
+            var body = overlay.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "Body");
+            foreach (var modifiers in (RawInputModifiers[])[RawInputModifiers.None, RawInputModifiers.Shift])
+            {
+                body.Focus(NavigationMethod.Tab);
+                StaysIn(window, overlay, $"from the dialog itself, {modifiers}", found, modifiers);
+            }
+
+            await SignInAndCancelAsync(window, overlay, "the dialog", found);
+
+            Keys.Press(window, Key.Enter, RawInputModifiers.None);
+            await Layouts.SettleAsync(window);
+            StaysIn(window, overlay, "while it waits", found);
+            Keys.Press(window, Key.Escape, RawInputModifiers.None);
+            await Layouts.SettleAsync(window);
+            if (test.Services.ReplaceToken.IsOpen || await asked)
+            {
+                found.Add("Esc does not close the dialog while it waits");
+            }
+
+            if (Focused(window) is not { IsEffectivelyVisible: true } after || overlay.IsVisualAncestorOf(after))
+            {
+                found.Add($"after the dialog the keyboard is on {Keys.Describe(Focused(window))}");
+            }
+        }, azureCli: false);
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task On_connect_the_keyboard_goes_to_cancel_and_back()
+    {
+        var problems = await RunAsync(async (window, shell, test, found) =>
+        {
+            var connect = (ConnectViewModel)shell.CurrentPage!;
+            connect.StartAction("connect:address:" + ConnectViewModel.SampleAddress);
+            connect.StartAction("connect");
+            connect.StartAction("connect:way:azure-cli");
+            await StateAsync(test, "not-signed-in");
+            connect.StartAction("connect");
+            await connect.WhenLoadedAsync();
+            await Layouts.SettleAsync(window);
+            await SignInAndCancelAsync(window, window.GetVisualDescendants().OfType<ConnectView>().Single(), "Connect", found);
+        }, startPage: MainWindowViewModel.ConnectPage, azureCli: false);
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    private static Control? Focused(MainWindow window) => window.FocusManager?.GetFocusedElement() is Control control and not TopLevel ? control : null;
+
+    // "Sign in…" with the keyboard: it hides, and Cancel has the keyboard; Cancel hides, and "Sign in…" has it again.
+    private static async Task SignInAndCancelAsync(MainWindow window, Control place, string name, List<string> found)
+    {
+        Named(place, "SignInButton").Focus(NavigationMethod.Tab);
+        foreach (var next in (string[])["StopButton", "SignInButton"])
+        {
+            Keys.Press(window, Key.Enter, RawInputModifiers.None);
+            await Layouts.SettleAsync(window);
+            if (Focused(window)?.Name != next)
+            {
+                found.Add($"{name}: the keyboard is on {Keys.Describe(Focused(window))}, not {next}");
+                Named(place, next).Focus(NavigationMethod.Tab);
+            }
+        }
+    }
+
+    private static Button Named(Control place, string name) =>
+        place.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name && b.IsEffectivelyVisible);
+
+    private static void StaysIn(MainWindow window, Control place, string when, List<string> found, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        for (var i = 0; i < 8; i++)
+        {
+            if (Focused(window) is not { } focused || !place.IsVisualAncestorOf(focused))
+            {
+                found.Add($"{when}, after {i} Tabs: the keyboard is on {Keys.Describe(Focused(window))}");
+                return;
+            }
+
+            Keys.Press(window, Key.Tab, modifiers);
+        }
     }
 
     private static async Task StateAsync(TestServices test, string state)

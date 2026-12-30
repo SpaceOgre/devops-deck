@@ -25,7 +25,8 @@
             <ContentControl Content="{Binding Current}">
                 <ContentControl.ContentTemplate>
                     <DataTemplate x:DataType="connection:ReplaceTokenViewModel">
-                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+                        <!-- Has the keyboard while no button can. Not the card: Tab leaves a cycle that takes the focus itself. -->
+                        <Grid Name="Body" Focusable="True" IsTabStop="False" RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
                             <StackPanel Spacing="{StaticResource Space.2}">
                                 <TextBlock Classes="large title" Text="{Binding Title}" TextWrapping="Wrap" />
                                 <TextBlock Classes="secondary" Text="{Binding Consequence}" TextWrapping="Wrap" />
@@ -36,6 +37,8 @@
                                     <Panel IsVisible="{Binding UsesAzureCli}">
                                         <cli:AzureCliWayView DataContext="{Binding Cli}" />
                                     </Panel>
+                                    <TextBlock Classes="secondary" Text="{Binding StillInUseNote}" TextWrapping="Wrap"
+                                               IsVisible="{Binding StillInUseNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                     <Panel IsVisible="{Binding UsesToken}">
                                         <connection:TokenGuideView DataContext="{Binding Guide}" />
                                     </Panel>

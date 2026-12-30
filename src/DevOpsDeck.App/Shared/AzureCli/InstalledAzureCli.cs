@@ -111,7 +111,7 @@ internal sealed class InstalledAzureCli(Func<string?> find, TimeSpan limit, Proc
 
             if (OperatingSystem.IsMacOS())
             {
-                return OpenTerminal(ScriptOf(az, login)) ? AzureCliWindow.EndNotSeen : AzureCliWindow.NotOpened;
+                return await OpenTerminalAsync(ScriptOf(az, login), cancellationToken) ? AzureCliWindow.EndNotSeen : AzureCliWindow.NotOpened;
             }
 
             if (!OperatingSystem.IsWindows())
@@ -138,7 +138,7 @@ internal sealed class InstalledAzureCli(Func<string?> find, TimeSpan limit, Proc
     }
 
     // Terminal opens a file, not a command. Its folder is the person's own.
-    private static bool OpenTerminal(string script)
+    private async Task<bool> OpenTerminalAsync(string script, CancellationToken cancellationToken)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -156,8 +156,34 @@ internal sealed class InstalledAzureCli(Func<string?> find, TimeSpan limit, Proc
             stream.Write(Encoding.UTF8.GetBytes(script));
         }
 
-        using var open = Process.Start(new ProcessStartInfo("/usr/bin/open", ["-a", "Terminal", file]) { UseShellExecute = false });
-        return open is not null;
+        return await HandOverAsync(new ProcessStartInfo("/usr/bin/open", ["-a", "Terminal", file]) { UseShellExecute = false }, file, limit, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs what opens <paramref name="file"/>, which removes itself once it runs; when that fails nothing ever runs it, so it
+    /// is removed here. Internal for the tests.
+    /// </summary>
+    internal static async Task<bool> HandOverAsync(ProcessStartInfo opener, string file, TimeSpan limit, CancellationToken cancellationToken)
+    {
+        var isOpened = false;
+        try
+        {
+            using var open = Process.Start(opener);
+            if (open is not null)
+            {
+                await open.WaitForExitAsync(cancellationToken).WaitAsync(limit, cancellationToken);
+                isOpened = open.ExitCode == 0;
+            }
+
+            return isOpened;
+        }
+        finally
+        {
+            if (!isOpened)
+            {
+                File.Delete(file);
+            }
+        }
     }
 
     private async Task<AzureCliAnswer> RunAsync(AdoOrganization organization, Guid? tenant, CancellationToken cancellationToken)

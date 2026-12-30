@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Design;
 
 namespace DevOpsDeck.App.Shared.Connection;
 
@@ -15,6 +16,7 @@ public partial class ReplaceTokenOverlay : UserControl
 {
     private ReplaceTokenPrompt? _prompt;
     private IInputElement? _focusBefore;
+    private ReplaceTokenViewModel? _dialog;
 
     public ReplaceTokenOverlay()
     {
@@ -38,6 +40,11 @@ public partial class ReplaceTokenOverlay : UserControl
             return;
         }
 
+        _dialog?.PropertyChanged -= OnDialogChanged;
+        _dialog?.Cli.PropertyChanged -= OnDialogChanged;
+        _dialog = _prompt.Current;
+        _dialog?.PropertyChanged += OnDialogChanged;
+        _dialog?.Cli.PropertyChanged += OnDialogChanged;
         if (_prompt.IsOpen)
         {
             _focusBefore = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
@@ -59,4 +66,17 @@ public partial class ReplaceTokenOverlay : UserControl
             FocusFallback?.Invoke();
         }
     }
+
+    // Its buttons hide and are switched off while something is asked: the keyboard stays in the dialog, or Esc and Tab would not
+    // work. The dialog itself takes it when no button can.
+    private void OnDialogChanged(object? sender, PropertyChangedEventArgs e) => FocusKeeper.BringBack(this, () =>
+    {
+        if (_prompt?.IsOpen != true)
+        {
+            return [];
+        }
+
+        var parts = this.GetVisualDescendants().OfType<Control>().Where(c => c.Focusable).ToList();
+        return ((string[])["StopButton", "SignInButton", "PrimaryButton", "Body"]).Select(n => parts.FirstOrDefault(p => p.Name == n));
+    });
 }

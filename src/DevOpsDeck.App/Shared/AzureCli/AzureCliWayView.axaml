@@ -48,7 +48,7 @@
                     <c:StatusDot Status="Running" ShowGlyph="True" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Text="Waiting for the sign-in in the other window" TextWrapping="Wrap" VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Polite" />
-                    <Button Grid.Column="2" Content="Cancel" Command="{Binding StopWaitingCommand}" ToolTip.Tip="Stops waiting. The other window stays open"
+                    <Button Name="StopButton" Grid.Column="2" Content="Cancel" Command="{Binding StopWaitingCommand}" ToolTip.Tip="Stops waiting. The other window stays open"
                             AutomationProperties.Name="Stop waiting for the sign-in" />
                 </Grid>
                 <StackPanel Spacing="{StaticResource Space.1}">

@@ -250,6 +250,7 @@ public partial class App : Application
         window.Activated += (_, _) => services.Checkouts.Refocus();
         // "Send to Claude" files older than a day go, off the UI thread and after the window is up.
         window.Opened += (_, _) => Dispatcher.UIThread.Post(() => _ = Task.Run(services.Claude.Files.DeleteOld), DispatcherPriority.Background);
+        window.Opened += (_, _) => FirstFrame.WhenDrawn(window, () => Dispatcher.UIThread.Post(connection.RemoveTokenLeftBehind, DispatcherPriority.Background));
         if (cli is not null)
         {
             // Only once the first frame is drawn; a window that draws none (minimised) lets it start a little later.

@@ -55,7 +55,7 @@ public class FixtureAzureCliTests
     [Test]
     public async Task Its_actions_are_for_fixture_mode_only()
     {
-        foreach (var name in (string[])["azure-cli:expired", " Azure-CLI:sign-in", "azure-cli:check"])
+        foreach (var name in (string[])["azure-cli:expired", " Azure-CLI:sign-in", "azure-cli:check", "connect:way:azure-cli"])
         {
             await Assert.That(AppArguments.RefusedAction(name, fixtureMode: false)).IsNotNull().Because(name);
             await Assert.That(AppArguments.RefusedAction(name, fixtureMode: true)).IsNull().Because(name);

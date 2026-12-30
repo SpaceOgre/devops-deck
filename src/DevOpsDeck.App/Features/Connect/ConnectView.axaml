@@ -149,7 +149,7 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
                         <Button Content="Back" Command="{Binding PreviousCommand}" IsVisible="{Binding !IsOrganisationStep}" />
                         <Button Classes="primary" Content="Next" Command="{Binding NextCommand}" IsVisible="{Binding IsOrganisationStep}" />
-                        <Button Classes.primary="{Binding SignIn.Cli.IsCheckMain}" Content="{Binding SignIn.Cli.CheckText}" Command="{Binding CheckTokenCommand}" IsVisible="{Binding IsTokenStep}" />
+                        <Button Name="CheckButton" Classes.primary="{Binding SignIn.Cli.IsCheckMain}" Content="{Binding SignIn.Cli.CheckText}" Command="{Binding CheckTokenCommand}" IsVisible="{Binding IsTokenStep}" />
                         <Button Classes="primary" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}" IsVisible="{Binding IsProjectStep}" />
                     </StackPanel>
                 </StackPanel>

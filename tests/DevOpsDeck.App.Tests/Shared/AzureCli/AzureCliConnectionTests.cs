@@ -134,7 +134,7 @@ public class AzureCliConnectionTests
         foreach (var isSent in (bool[])[true, false])
         {
             var error = new AdoApiException(AdoErrorKind.NotFound, new AzureCliProblem.NoOrganization().Text) { SignIn = AdoSignIn.AzureCli, NothingWasSent = !isSent };
-            await Assert.That(ConnectionErrors.Describe(error)).Contains("that your account can see. Check the URL.").And.DoesNotContain("token");
+            await Assert.That(ConnectionErrors.Describe(error)).Contains("that your account can see. " + (isSent ? "Check the URL." : "It may have been renamed or removed,")).And.DoesNotContain("token");
         }
 
         await Assert.That(ConnectionErrors.Describe(new AdoApiException(AdoErrorKind.NotFound, "x"))).Contains("that the token can see");

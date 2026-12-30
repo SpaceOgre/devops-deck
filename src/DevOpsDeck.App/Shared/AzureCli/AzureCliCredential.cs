@@ -435,7 +435,7 @@ public sealed class AzureCliCredential : IAdoCredential, IDisposable
                 // The one just refused, handed out again: there is no better one.
                 if (doubted?.Header.Parameter == held.Header.Parameter)
                 {
-                    return NotAccepted();
+                    return HasWorked ? new AzureCliProblem.Expired(Tenant) : NotAccepted();
                 }
 
                 var problemOfNew = await CheckAsync(held.Credential).ConfigureAwait(false);
@@ -485,7 +485,7 @@ public sealed class AzureCliCredential : IAdoCredential, IDisposable
     }
 
     private AzureCliProblem NotAccepted() =>
-        HasWorked ? new AzureCliProblem.Expired(Tenant) : new AzureCliProblem.NotLetIn(_organization.Name);
+        HasWorked ? new AzureCliProblem.NoLongerLetIn(_organization.Name) : new AzureCliProblem.NotLetIn(_organization.Name);
 
     // Whether the organisation lets it in, and as whom. Null: as the person the connection is for.
     private async Task<AzureCliProblem?> CheckAsync(BearerCredential credential)

@@ -44,7 +44,7 @@ To change what the token may do, edit it in Azure DevOps (**Add it** opens the p
 
 ## With the Azure CLI
 
-If you use the Azure CLI (`az`) on this computer, the app can use its sign-in in place of a token. There is nothing to make, store or renew. It can do everything you can do in Azure DevOps; a token can be limited to what the app needs. Every change still asks first, as with a token.
+If you use the Azure CLI (`az`) on this computer, the app can use its sign-in in place of a token. There is nothing to make, store or renew. It can do everything you can do in Azure DevOps; a token can be limited to what the app needs. Most changes still ask first, as with a token.
 
 Choose it when you connect, or with **Change…** in [Settings › Connection](place:settings-connection). Your project, team, lists and drafts stay, and your token is removed only once the new way has worked.
 

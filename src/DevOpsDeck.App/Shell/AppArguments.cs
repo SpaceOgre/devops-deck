@@ -82,6 +82,7 @@ public sealed record AppArguments
             return $"{ActionArgument}: '{name}' can run any palette row, so it runs only in fixture mode (--fixtures); nothing was run.";
         }
 
+        // The Azure CLI chosen, the next press of Check it would run it.
         if (_startsPrograms.Contains(name.Trim(), StringComparer.OrdinalIgnoreCase)
             || name.Trim().StartsWith(Fixtures.FixtureAzureCli.ActionPrefix, StringComparison.OrdinalIgnoreCase))
         {
@@ -93,7 +94,7 @@ public sealed record AppArguments
             : null;
     }
 
-    private static readonly string[] _startsPrograms = ["open-in-editor", "open-folder-in-editor"];
+    private static readonly string[] _startsPrograms = ["open-in-editor", "open-folder-in-editor", DevOpsDeck.App.Features.Connect.ConnectSignIn.AzureCliAction];
 
     /// <summary>Where <c>--screenshot</c> writes the PNG of the window's content, or null.</summary>
     public string? ScreenshotPath { get; init; }

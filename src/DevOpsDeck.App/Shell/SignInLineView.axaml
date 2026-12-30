@@ -24,15 +24,17 @@
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding Way.IsWaiting}">
                     <c:StatusDot Status="Running" ShowGlyph="True" VerticalAlignment="Center" />
                     <TextBlock Text="Waiting for the sign-in in the other window" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
-                    <Button Content="Cancel" Command="{Binding Way.StopWaitingCommand}" ToolTip.Tip="Stops waiting. The other window stays open"
+                    <Button Name="StopButton" Content="Cancel" Command="{Binding Way.StopWaitingCommand}" ToolTip.Tip="Stops waiting. The other window stays open"
                             AutomationProperties.Name="Stop waiting for the sign-in" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !Way.IsWaiting}">
-                    <Button Classes="primary" Content="Sign in…" Command="{Binding Way.SignInCommand}" IsVisible="{Binding Way.CanSignIn}"
+                    <Button Name="SignInButton" Classes="primary" Content="Sign in…" Command="{Binding Way.SignInCommand}" IsVisible="{Binding Way.CanSignIn}"
                             AutomationProperties.HelpText="{x:Static cli:AzureCliWay.WhatSignInDoes}" />
                     <Button Content="How to install it" Command="{Binding Way.HowToInstallCommand}" IsVisible="{Binding Way.ShowsInstall}" />
                     <Button Classes="ghost" Content="Copy az login" ToolTip.Tip="{Binding Way.Command}" Command="{Binding Way.CopyCommand}" IsVisible="{Binding Way.CanSignIn}" />
-                    <Button Content="Try again" Command="{Binding TryAgainCommand}" />
+                    <Button Content="Change in Settings…" Command="{Binding ChangeInSettingsCommand}" IsVisible="{Binding OffersSettings}"
+                            AutomationProperties.Name="Change how you sign in, in Settings" />
+                    <Button Name="AgainButton" Content="Try again" Command="{Binding TryAgainCommand}" />
                 </StackPanel>
             </StackPanel>
         </Grid>

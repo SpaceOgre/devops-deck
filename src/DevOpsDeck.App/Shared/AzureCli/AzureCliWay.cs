@@ -23,6 +23,12 @@ public sealed partial class AzureCliWay(AzureCliSignIn signIn, ActionPipeline ac
 
     private CancellationTokenSource? _waiting;
 
+    /// <summary>What the place calls its button that asks again: "Try again" in the line at the top, which shows no command either.</summary>
+    public string AgainText { get; init; } = "Check again";
+
+    /// <summary>Whether the place shows <see cref="Command"/>; else its Copy button is what names it.</summary>
+    public bool ShowsCommand { get; init; } = true;
+
     /// <summary>The organisation it is for.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Intro))]
@@ -47,7 +53,7 @@ public sealed partial class AzureCliWay(AzureCliSignIn signIn, ActionPipeline ac
     public bool ShowsInstall => Problem is AzureCliProblem.NotInstalled;
 
     /// <summary>The label of the button that asks: another after something was wrong.</summary>
-    public string CheckText => HasProblem ? "Check again" : "Check it";
+    public string CheckText => HasProblem ? AgainText : "Check it";
 
     /// <summary>Whether that button is the main one: not where signing in is what helps.</summary>
     public bool IsCheckMain => !CanSignIn;
@@ -108,10 +114,12 @@ public sealed partial class AzureCliWay(AzureCliSignIn signIn, ActionPipeline ac
                 await check();
                 break;
             case AzureCliWindow.EndNotSeen:
-                Note = "Check again when you have signed in in the other window.";
+                Note = $"{AgainText} when you have signed in in the other window.";
                 break;
             case AzureCliWindow.NotOpened:
-                Note = "No window could be opened. Run the command in a terminal, then check again.";
+                Note = ShowsCommand
+                    ? "No window could be opened. Run the command in a terminal, then check again."
+                    : "No window could be opened. Copy az login and run it in a terminal, then try again.";
                 break;
         }
     }

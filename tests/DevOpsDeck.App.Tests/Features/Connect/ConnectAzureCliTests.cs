@@ -81,6 +81,31 @@ public class ConnectAzureCliTests
     }
 
     [Test]
+    public async Task What_is_wrong_stays_until_there_is_an_answer_and_a_pasted_token_is_forgotten_by_the_check()
+    {
+        using var test = new Setup();
+        test.Cli.Answer = () => new AzureCliProblem.NotSignedIn(null);
+        using var connect = test.AtSecondStep();
+        connect.Token = SampleJson.Token;
+        connect.SignIn.UseAzureCli();
+        await Assert.That(connect.Token).IsEqualTo(SampleJson.Token);
+        await connect.CheckTokenAsync();
+        await Assert.That(connect.Token).IsEmpty();
+
+        var hold = new TaskCompletionSource();
+        test.Cli.Until = hold.Task;
+        test.Cli.Answer = test.Token;
+        var again = connect.CheckTokenAsync();
+        await Wait.UntilAsync(() => test.Cli.Asked.Count == 2, "it is asked again");
+        await Assert.That(connect.IsCheckingToken && connect.SignIn.Cli.HasProblem && connect.SignIn.Cli.CanSignIn).IsTrue();
+
+        hold.SetResult();
+        await again;
+        await Assert.That(connect.SignIn.Cli.HasProblem).IsFalse();
+        await Assert.That(connect.Step).IsEqualTo(ConnectStep.Project);
+    }
+
+    [Test]
     public async Task No_such_organisation_is_the_first_steps()
     {
         using var test = new Setup();

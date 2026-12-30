@@ -24,7 +24,8 @@ public sealed partial class SignInLine : ObservableObject, IDisposable
     {
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
         _sync = sync ?? throw new ArgumentNullException(nameof(sync));
-        Way = new AzureCliWay(connection.AzureCli, actions, openLink, () => TryAgainCommand.ExecuteAsync(null));
+        Way = new AzureCliWay(connection.AzureCli, actions, openLink, () => TryAgainCommand.ExecuteAsync(null)) { AgainText = "Try again", ShowsCommand = false };
+        Way.PropertyChanged += (_, _) => OnPropertyChanged(nameof(OffersSettings));
         connection.Changed += OnConnectionChanged;
         connection.PropertyChanged += OnConnectionPropertyChanged;
         sync.ReadEnded += OnReadEnded;
@@ -33,6 +34,15 @@ public sealed partial class SignInLine : ObservableObject, IDisposable
 
     /// <summary>It works again: the pages read what they could not.</summary>
     public event EventHandler? Repaired;
+
+    /// <summary>The person wants to sign in in another way: Settings has it.</summary>
+    public event EventHandler? SettingsAsked;
+
+    /// <summary>Whether the button to Settings shows: signing in to the Azure CLI again does not help.</summary>
+    public bool OffersSettings => Way.HasProblem && !Way.CanSignIn;
+
+    [RelayCommand]
+    private void ChangeInSettings() => SettingsAsked?.Invoke(this, EventArgs.Empty);
 
     /// <summary>The window to sign in, and the command.</summary>
     public AzureCliWay Way { get; }
@@ -117,7 +127,7 @@ public sealed partial class SignInLine : ObservableObject, IDisposable
         _of = _connection.CliSignIn;
         _of?.ProblemChanged += OnProblemChanged;
         Way.StopWaiting();
-        (Way.Organization, Tried, Shown) = (_connection.Primary?.Organization.Name, null, null);
+        (Way.Organization, Tried, Shown, _lastRead) = (_connection.Primary?.Organization.Name, null, null, null);
         Way.Show(null);
         Read();
     }

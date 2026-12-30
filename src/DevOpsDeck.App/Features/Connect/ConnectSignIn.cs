@@ -105,7 +105,8 @@ public sealed partial class ConnectSignIn : ObservableObject, IDisposable
     /// <summary>Asks Azure DevOps whose sign-in it is and which projects it can see. Throws only when it was stopped.</summary>
     internal async Task<ConnectCheck> CheckAsync(AdoOrganization organization, string token, CancellationToken stop)
     {
-        Forget();
+        // What was wrong stays on the screen until there is an answer.
+        DropHeld();
         AdoHttp http;
         if (IsAzureCli)
         {
@@ -113,10 +114,13 @@ public sealed partial class ConnectSignIn : ObservableObject, IDisposable
             {
                 case AzureCliCredential credential:
                     _held = credential;
+                    Cli.Show(null);
                     http = _connection.AzureCli.CreateHttp(organization, credential);
                     break;
                 case AzureCliProblem.NoOrganization problem:
-                    return new ConnectRefused(problem.Text, IsAddress: true);
+                    stop.ThrowIfCancellationRequested();
+                    Cli.Show(null);
+                    return new ConnectRefused($"{problem.Message} Check the URL.", IsAddress: true);
                 case AzureCliProblem problem:
                     stop.ThrowIfCancellationRequested();
                     Cli.Show(problem);
@@ -157,7 +161,7 @@ public sealed partial class ConnectSignIn : ObservableObject, IDisposable
         {
             if (!isIn)
             {
-                Forget();
+                DropHeld();
             }
         }
     }
@@ -176,9 +180,14 @@ public sealed partial class ConnectSignIn : ObservableObject, IDisposable
     /// <summary>The sign-in that was checked is no longer meant.</summary>
     internal void Forget()
     {
+        DropHeld();
+        Cli.Show(null);
+    }
+
+    internal void DropHeld()
+    {
         _held?.Dispose();
         _held = null;
-        Cli.Show(null);
     }
 
     public void Dispose()

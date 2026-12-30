@@ -41,6 +41,7 @@ public sealed class FixtureAzureCli(TimeProvider time, TextWriter console) : IAz
         ["not-signed-in"] = _ => new AzureCliProblem.NotSignedIn(null),
         ["other-company"] = name => new AzureCliProblem.OtherCompany(name, Tenant),
         ["not-let-in"] = name => new AzureCliProblem.NotLetIn(name),
+        ["no-longer-let-in"] = name => new AzureCliProblem.NoLongerLetIn(name),
         ["other-error"] = _ => new AzureCliProblem.OtherError(50196),
         ["no-organisation"] = _ => new AzureCliProblem.NoOrganization(),
         ["no-tenant"] = name => new AzureCliProblem.NoTenant(name),

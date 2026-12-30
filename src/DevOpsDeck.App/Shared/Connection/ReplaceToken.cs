@@ -90,6 +90,9 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     private (Guid Id, string Name, bool IsOtherPerson)? _confirmed;
     private bool _saving;
 
+    // The check on its way: a later one takes over.
+    private CancellationTokenSource? _checking;
+
     // The Azure CLI's sign-in that was checked, until the connection has it.
     private AzureCliCredential? _checked;
 
@@ -105,8 +108,12 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         _drafts = drafts ?? throw new ArgumentNullException(nameof(drafts));
         _log = log ?? throw new ArgumentNullException(nameof(log));
         Guide = new TokenGuide(() => _current.Organization, actions, openLink);
-        Cli = new AzureCliWay(connection.AzureCli, actions, openLink, () => CheckCommand.ExecuteAsync(null)) { Organization = current.Organization.Name };
-        Cli.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PrimaryText));
+        Cli = new AzureCliWay(connection.AzureCli, actions, openLink, CheckAfterWindowAsync) { Organization = current.Organization.Name };
+        Cli.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(PrimaryText));
+            OnPropertyChanged(nameof(StillInUseNote));
+        };
     }
 
     public string Title => _change switch
@@ -164,6 +171,9 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
 
     private string StillInUse => _change == SignInChange.ToToken ? "The Azure CLI is still in use." : UsesAzureCli ? "Your access token is still in use." : "The old token is still in use.";
 
+    /// <summary>Beside what is wrong with the Azure CLI: that nothing has changed yet; null while nothing is.</summary>
+    public string? StillInUseNote => UsesAzureCli && Cli.HasProblem ? StillInUse : null;
+
     internal Task<bool> Completed => _completed.Task;
 
     /// <summary>Completes once the check started last has ended (tests, screenshots).</summary>
@@ -172,6 +182,11 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanCheck))]
     private async Task CheckAsync()
     {
+        if (_saving || _completed.Task.IsCompleted)
+        {
+            return;
+        }
+
         var token = Token.Trim();
         Error = null;
 
@@ -190,15 +205,25 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         }
     }
 
+    // The window in which the person signed in has closed. That says yes to nothing: what a notice asked is asked again.
+    private Task CheckAfterWindowAsync()
+    {
+        (_confirmed, Notice) = (null, null);
+        return CheckCommand.ExecuteAsync(null);
+    }
+
     private async Task<string> CheckThenSaveAsync(string token, List<string> times)
     {
-        var closed = _closed.Token;
+        _checking?.Cancel();
+        using var checking = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        _checking = checking;
+        var closed = checking.Token;
         IsChecking = true;
         try
         {
             if (await TransportAsync(token, closed) is not { } http)
             {
-                return "failed";
+                return closed.IsCancellationRequested ? "cancelled" : "failed";
             }
 
             var core = new CoreClient(http);
@@ -249,23 +274,35 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
 
             return await SaveAsync(token, me.Id, name, isOtherPerson: false, times);
         }
+        catch (AdoApiException) when (closed.IsCancellationRequested)
+        {
+            return "cancelled";
+        }
         catch (AdoApiException) when (Token.Trim() != token)
         {
             return TokenChanged;
         }
         catch (AdoApiException ex)
         {
-            Error = $"{ConnectionErrors.Describe(ex)} {StillInUse}";
+            // The connection has its address already: there is none to check here.
+            var why = ex.Kind == AdoErrorKind.NotFound
+                ? $"{_current.Organization.Name} was not found: it may have been renamed or removed, or {(UsesAzureCli ? "your account" : "this token")} cannot see it."
+                : ConnectionErrors.Describe(ex);
+            Error = $"{why} {StillInUse}";
             return "failed";
         }
         catch (OperationCanceledException) when (closed.IsCancellationRequested)
         {
-            // Closed while it was checked: nothing was replaced.
+            // Closed while it was checked, or checked again since: nothing was replaced.
             return "cancelled";
         }
         finally
         {
-            IsChecking = false;
+            if (_checking == checking)
+            {
+                _checking = null;
+                IsChecking = false;
+            }
         }
     }
 
@@ -288,6 +325,8 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
                 Cli.Show(null);
                 _checked = credential;
                 return _connection.AzureCli.CreateHttp(_current.Organization, credential);
+            case AzureCliProblem when closed.IsCancellationRequested:
+                return null;
             case AzureCliProblem problem:
                 Cli.Show(problem);
                 return null;
@@ -423,11 +462,11 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
                 _ = _connection.VerifyAsync();
             }
         }
-        catch (SecretStoreException ex)
+        catch (Exception ex) when (ex is SecretStoreException or IOException or UnauthorizedAccessException)
         {
             _saving = false;
             _checked = cli;
-            Error = ex.Message;
+            Error = $"{(ex is SecretStoreException ? ex.Message : $"The change could not be saved: {ex.Message}")} {StillInUse}";
             return "not saved";
         }
         finally
