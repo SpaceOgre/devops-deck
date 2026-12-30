@@ -146,26 +146,6 @@ public sealed class PipelinesPlaceTests
         await Assert.That(page.Calendar.Environments[0].Said).IsEqualTo("Test: what runs there is not known.");
     }
 
-    [Test]
-    public async Task A_label_leaves_out_its_second_part_and_the_column_is_capped()
-    {
-        await Assert.That(CalendarFit.LabelColumn([40, 90], 360)).IsEqualTo(90);
-        await Assert.That(CalendarFit.LabelColumn([200], 320)).IsEqualTo(320 * CalendarFit.ColumnShare);
-        await Assert.That(CalendarFit.LabelColumn([], 320)).IsEqualTo(0);
-        await Assert.That((CalendarFit.ShowsSecond(30, 6, 54, 90), CalendarFit.ShowsSecond(30, 6, 55, 90))).IsEqualTo((true, false));
-    }
-
-    [Test]
-    public async Task A_tap_says_the_tag_or_the_part_there_and_else_the_row()
-    {
-        var sprint = new CalendarSprint("v2.8", "Sprint 23",
-            [new CalendarPart(CalendarPhase.Development, 0, 14, false, ["Dev"], "development"), new CalendarPart(CalendarPhase.Test, 14, 19, true, ["Test"], "test")],
-            14, [new CalendarTag(14.5, "tagged")], "all of it");
-
-        await Assert.That((CalendarFit.Tip(sprint, 2, 0.5), CalendarFit.Tip(sprint, 14.8, 0.5), CalendarFit.Tip(sprint, 17, 0.5), CalendarFit.Tip(sprint, 25, 0.5)))
-            .IsEqualTo(("development", "tagged", "test", "all of it"));
-    }
-
     private static TeamPages Use(InventedPhone phone)
     {
         phone.Session.Use(TeamPagesTests.ProfileOf("default"));

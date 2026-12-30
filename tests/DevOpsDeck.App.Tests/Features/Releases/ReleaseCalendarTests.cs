@@ -243,6 +243,81 @@ public class ReleaseCalendarTests
         await Assert.That(sprint.Said).DoesNotContain("release (now)");
     }
 
+    [Test]
+    public async Task A_branch_build_of_two_parts_gives_the_branch_and_the_parts_apart()
+    {
+        var environment = Environment(
+            [Some(Branch("main @ 4c1d9e2", 1, 9), "API", "Web")]);
+
+        var run = ((RunningAlike)environment.Running).Run;
+        await Assert.That((run.Name, run.Label, run.OnlyText)).IsEqualTo(("main", "main @ 4c1d9e2", "Only API and Web"));
+        await Assert.That(run.OnlyParts).IsEquivalentTo(["API", "Web"], CollectionOrdering.Matching);
+
+        // The desktop's words are as they were.
+        await Assert.That(environment.Runs).IsEqualTo("main (API, Web only)");
+        await Assert.That(environment.Said).StartsWith("Test: runs main @ 4c1d9e2 (API, Web only) since 9 Dec.");
+    }
+
+    [Test]
+    public async Task A_version_of_one_part_says_which_and_its_days()
+    {
+        var environment = Environment(
+            [Sample.Ran("Test", "v2.7.2", 1, DeployStageState.Succeeded, 2), Sample.Ran("Test", "v2.7.3", 2, DeployStageState.Succeeded, 9, parts: "API")]);
+
+        await Assert.That(((RunningAlike)environment.Running).Run.OnlyParts).IsEquivalentTo(["API"]);
+        await Assert.That(environment.Spans.Select(s => (((RunningAlike)s.Running).Run.Name, s.Since, s.Until, s.IsSinceKnown))).IsEquivalentTo(
+            [("v2.7.2", Sample.Day("2026-12-02"), Sample.Day("2026-12-09"), true), ("v2.7.3", Sample.Day("2026-12-09"), Sample.Day("2026-12-14"), true)],
+            CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Targets_on_different_things_are_each_named()
+    {
+        var apart = Environment(
+            [
+                Sample.Ran("Test", "v2.7.0", 1, DeployStageState.Succeeded, 2, app: "api"),
+                Sample.Ran("Test", "v2.7.1", 2, DeployStageState.Succeeded, 3, app: "web"),
+            ]).Running;
+        var parts = Environment(
+            [
+                Sample.Ran("Test", "v2.7.0", 1, DeployStageState.Succeeded, 2, app: "api"),
+                Sample.Ran("Test", "v2.7.0", 2, DeployStageState.Succeeded, 3, app: "web", parts: "API"),
+            ]).Running;
+
+        var different = (RunningApart)apart;
+        await Assert.That((different.Name, different.IsOfParts)).IsEqualTo(((string?)null, false));
+        await Assert.That(different.Apps.Select(a => (a.App, a.Label))).IsEquivalentTo([("api", "v2.7.0"), ("web", "v2.7.1")], CollectionOrdering.Matching);
+        await Assert.That((((RunningApart)parts).Name, ((RunningApart)parts).IsOfParts)).IsEqualTo(("v2.7.0", true));
+    }
+
+    [Test]
+    public async Task What_is_not_known_is_its_own_case()
+    {
+        var environment = Environment([Sample.Ran("Test", "v2.7.0", 1, DeployStageState.Running, 9)]);
+
+        await Assert.That(environment.Running).IsTypeOf<RunningUnknown>();
+        await Assert.That(environment.Runs).IsNull();
+    }
+
+    [Test]
+    public async Task A_sprint_has_its_days_apart_for_a_table()
+    {
+        var sprint = Of([Section("Sprint 23", "2026-11-30", "2026-12-18", "2026-12-14", "2026-12-21", ReleasePhase.Test, "v2.8.0")]).Sprints.Single();
+
+        await Assert.That(sprint.Parts.Select(p => (p.First, p.Last))).IsEquivalentTo(
+            [
+                (Sample.Day("2026-11-30"), Sample.Day("2026-12-13")),
+                (Sample.Day("2026-12-14"), Sample.Day("2026-12-18")),
+                (Sample.Day("2026-12-19"), Sample.Day("2026-12-21")),
+            ],
+            CollectionOrdering.Matching);
+        await Assert.That((sprint.FreezeDay, sprint.ProdDay, sprint.DaysLeft, sprint.Note)).IsEqualTo(
+            (Sample.Day("2026-12-14"), Sample.Day("2026-12-21"), (string?)null, (string?)null));
+        await Assert.That((sprint.Tags.Single().Name, sprint.Tags.Single().Day)).IsEqualTo(("v2.8.0", Sample.Day("2026-12-14")));
+    }
+
+    private static VersionDeployment Some(VersionDeployment given, params string[] parts) => given with { Deployment = given.Deployment with { OnlyParts = parts } };
+
     // A stage run again: attempt 2 of a run queued on an earlier day of December.
     private static VersionDeployment Rerun(VersionDeployment given, int queued) =>
         given with { Deployment = given.Deployment with { Attempt = 2, BeganBy = given.Deployment.Time, QueuedAt = new DateTimeOffset(2026, 12, queued, 8, 0, 0, TimeSpan.Zero) } };
