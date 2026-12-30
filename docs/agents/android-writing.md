@@ -7,8 +7,8 @@ this step takes its place.
 
 Three locks, each enough alone:
 
-1. **The screens cannot name a request.** The Android project has `DisableTransitiveProjectReferences` and refers to
-   `DevOpsDeck.Phone` and `DevOpsDeck.Core` only, so the compiler does not know the Azure DevOps client there.
+1. **The screens cannot name a request.** The screens and both apps have `DisableTransitiveProjectReferences` and refer
+   to no client library, so the compiler does not know the Azure DevOps client there.
    `AndroidProjectTests` reads the project, its sources and the desktop's that are linked in: no reference to the client,
    and nothing that sends by itself.
 2. **Every call is in a list.** `PhoneRequests.All` names each client method, its HTTP method, its path and what it is
