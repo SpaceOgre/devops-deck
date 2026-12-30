@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shared.Profiles;
 
@@ -211,6 +212,13 @@ public sealed record DeployMode(
 
     /// <summary>Whether the dialog offers the branch <paramref name="name"/> (its short name): never for a mode without branches.</summary>
     public bool AllowsBranch(string? name) => OffersBranches && BranchPatterns.Allows(Branches, name);
+
+    /// <summary>
+    /// The short name of the one branch this mode always deploys, when its <see cref="Ref"/> is a branch's full name; null for a mode in
+    /// which something is chosen, for a tag, and for a name that no branch can have.
+    /// </summary>
+    [JsonIgnore]
+    public string? OwnBranch => GitRefs.IsBranch(Ref) && GitRefs.Branch(Ref) is var name && BranchPatterns.IsBranchName(name) ? name : null;
 
     private bool Is(string word) => string.Equals(Ref, word, StringComparison.OrdinalIgnoreCase);
 }
