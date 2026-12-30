@@ -1,0 +1,7 @@
+{
+  // Fixture mode (--fixtures fixtures/azure-cli): the default set for a person who signed in with the Azure CLI in place of
+  // an access token. The CLI is invented: no process is started, and --action azure-cli:expired (and the other states) says
+  // what is wrong with it.
+  "basedOn": "../default",
+  "azureCli": true
+}

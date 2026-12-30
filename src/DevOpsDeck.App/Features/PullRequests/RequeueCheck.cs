@@ -181,7 +181,7 @@ public static class RequeueCheck
             {
                 AdoErrorKind.Forbidden => $"{check} was not re-queued: it needs permission to contribute to pull requests in this repository.",
                 AdoErrorKind.NotFound => $"{check} was not re-queued: Azure DevOps no longer has this check's evaluation, so the policy may no longer apply. Refresh and look again.",
-                AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired => $"{check} was not re-queued: Azure DevOps did not accept the token. Replace it in Settings › Connection.",
+                AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired => $"{check} was not re-queued: Azure DevOps did not accept {(exception.SignIn.HasScopes ? "the token. Replace it" : "your Azure CLI sign-in. See")} in Settings › Connection.",
                 AdoErrorKind.RateLimited => $"{check} was not re-queued: Azure DevOps asked to slow down. Try again in a moment.",
                 AdoErrorKind.Network or AdoErrorKind.Server or AdoErrorKind.OtherProject or AdoErrorKind.Unexpected => status == 409
                     ? $"{check} was not re-queued: Azure DevOps refused it as a conflict (the evaluation changed meanwhile). Refresh and look again."

@@ -556,7 +556,7 @@ public partial class EditWorkItemTests
         await Assert.That(edit.Form.CheckPassed).IsTrue();
         edit.Fixtures.Capture.MapBody = (uri, body) => uri.Contains("workitemsbatch", StringComparison.Ordinal) ? """{"count":0,"value":[]}""" : body;
         await edit.SaveAsync();
-        await Assert.That(edit.Actions.LastResult!.Message).StartsWith("Nothing was saved: User Story 4101 was deleted, or the token cannot read it.");
+        await Assert.That(edit.Actions.LastResult!.Message).StartsWith("Nothing was saved: User Story 4101 was deleted, or you may not read it.");
         await Assert.That(WorkItemEditStore.For(edit.Services.Services).Unsent).IsNotNull();
     }
 

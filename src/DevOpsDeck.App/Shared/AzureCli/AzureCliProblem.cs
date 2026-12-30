@@ -7,10 +7,10 @@ namespace DevOpsDeck.App.Shared.AzureCli;
 /// </summary>
 /// <param name="Message">What is wrong, in a sentence.</param>
 /// <param name="Advice">What to do about it.</param>
-/// <param name="Command">The command that repairs it, for the person to copy: the app never runs it. Null: none does.</param>
-public closed record AzureCliProblem(string Message, string Advice, string? Command = null)
+/// <param name="Login">The sign-in that repairs it: it is run when the person presses for it, or copied. Null: none does.</param>
+public closed record AzureCliProblem(string Message, string Advice, AzureCliLogin? Login = null)
 {
-    private const string RunIt = "Run this in a terminal, then check again.";
+    private const string SignIn = "Sign in to it, or use an access token.";
 
     private static readonly string[] _openings =
     [
@@ -25,26 +25,32 @@ public closed record AzureCliProblem(string Message, string Advice, string? Comm
     public virtual AdoErrorKind Kind => AdoErrorKind.SignInRequired;
 
     /// <summary>All of it in one line, where the command has no box of its own.</summary>
-    public string Text => $"{Message} {(Command is null ? Advice : $"Run {Command} in a terminal, then try again.")}";
+    public string Text => $"{Message} {(Login is null ? Advice : $"Run {Login.Command} in a terminal, then try again.")}";
 
     /// <summary>There is no Azure CLI in the folders it is looked for in.</summary>
     public sealed record NotInstalled() : AzureCliProblem("The Azure CLI was not found on this computer.", $"Install it, {OrToken}");
 
     /// <summary>Nobody is signed in to it, or it wants the person to sign in again.</summary>
     /// <param name="Tenant">The tenant to sign in to, when signing in to any would not do.</param>
-    public sealed record NotSignedIn(Guid? Tenant) : AzureCliProblem("You are not signed in to the Azure CLI.", RunIt, Login(Tenant));
+    public sealed record NotSignedIn(Guid? Tenant) : AzureCliProblem("You are not signed in to the Azure CLI.", SignIn, new AzureCliLogin(Tenant));
 
     /// <summary>Who is signed in to it is not known in the organisation's tenant.</summary>
     public sealed record OtherCompany(string Organization, Guid? Tenant)
-        : AzureCliProblem($"Your sign-in is for another company than the one {Organization} belongs to.", RunIt, Login(Tenant));
+        : AzureCliProblem($"Your sign-in is for another company than the one {Organization} belongs to.",
+            "Sign in with your account there, or use an access token.", new AzureCliLogin(Tenant));
 
     /// <summary>There is a token, or a policy that gives none, and the organisation does not let it in.</summary>
     public sealed record NotLetIn(string Organization) : AzureCliProblem(
         $"{Organization} did not accept your Azure CLI sign-in.",
         "Your company may not allow it, or your account has no access there. An access token may still work.");
 
+    /// <summary>It worked before, and the organisation refuses a token that the Azure CLI gave just now: signing in again gives no better one.</summary>
+    public sealed record NoLongerLetIn(string Organization) : AzureCliProblem(
+        $"{Organization} no longer accepts your Azure CLI sign-in.",
+        "Your company may not allow it any more, or your account may have lost its access. An access token may still work.");
+
     /// <summary>It worked before, and does not any more.</summary>
-    public sealed record Expired(Guid? Tenant) : AzureCliProblem("Your Azure CLI sign-in has expired.", RunIt, Login(Tenant));
+    public sealed record Expired(Guid? Tenant) : AzureCliProblem("Your Azure CLI sign-in has expired.", "Sign in again to go on.", new AzureCliLogin(Tenant));
 
     /// <summary>It did not answer in time, and was ended.</summary>
     public sealed record TookTooLong() : AzureCliProblem("The Azure CLI took too long to answer.", $"Try again, {OrToken}");
@@ -54,7 +60,7 @@ public closed record AzureCliProblem(string Message, string Advice, string? Comm
         $"Microsoft Entra ID refused your Azure CLI sign-in (AADSTS{Number}).", "An access token may still work.");
 
     /// <summary>There is no such organisation, as far as the person's account sees.</summary>
-    public sealed record NoOrganization() : AzureCliProblem("Azure DevOps has no organisation at this address that your account can see.", "Check the URL.")
+    public sealed record NoOrganization() : AzureCliProblem("Azure DevOps has no organisation at this address that your account can see.", "It may have been renamed or removed, or your account has lost its access.")
     {
         public override AdoErrorKind Kind => AdoErrorKind.NotFound;
     }
@@ -71,7 +77,7 @@ public closed record AzureCliProblem(string Message, string Advice, string? Comm
     /// person's, and what is sent would go in the other's name.
     /// </summary>
     public sealed record AnotherPerson(string Organization, Guid? Tenant) : AzureCliProblem(
-        "The Azure CLI is now signed in as someone else.", $"Sign in as before, or connect to {Organization} again.", Login(Tenant));
+        "The Azure CLI is now signed in as someone else.", "Sign in as before to go on. To work as the other person, disconnect in Settings and connect again: that removes your team profile and drafts from this computer.", new AzureCliLogin(Tenant));
 
     /// <summary>Nobody could be asked: no network, or Azure DevOps has a problem. It says nothing about the sign-in.</summary>
     public sealed record NotAsked(AdoErrorKind Why) : AzureCliProblem(
@@ -86,8 +92,7 @@ public closed record AzureCliProblem(string Message, string Advice, string? Comm
     {
         ArgumentNullException.ThrowIfNull(text);
         return _openings.Any(o => text.StartsWith(o, StringComparison.Ordinal))
-            || text.Contains(" did not accept your Azure CLI sign-in. Your company", StringComparison.Ordinal);
+            || text.Contains(" did not accept your Azure CLI sign-in. Your company", StringComparison.Ordinal)
+            || text.Contains(" no longer accepts your Azure CLI sign-in. Your company", StringComparison.Ordinal);
     }
-
-    private static string Login(Guid? tenant) => tenant is { } id ? $"az login --tenant {id:D}" : "az login";
 }

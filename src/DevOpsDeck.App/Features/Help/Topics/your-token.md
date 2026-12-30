@@ -1,4 +1,4 @@
-DevOpsDeck signs in with a personal access token that you make in Azure DevOps. It is kept by the system's secret store (Windows Credential Manager, or the macOS Keychain), never in a file, the team profile or the log.
+DevOpsDeck signs in with a personal access token, or with the Azure CLI (below). You make the token in Azure DevOps. It is kept by the system's secret store (Windows Credential Manager, or the macOS Keychain), never in a file, the team profile or the log.
 
 ## What to tick when you make it
 
@@ -41,6 +41,18 @@ To change what the token may do, edit it in Azure DevOps (**Add it** opens the p
 ## Replace it
 
 **Replace…** checks the new token first. The old one is used until the new one has signed in and sees your project. If the new one belongs to someone else, the app says whose it is and asks once more. It does the same when the new one cannot see another of your projects.
+
+## With the Azure CLI
+
+If you use the Azure CLI (`az`) on this computer, the app can use its sign-in in place of a token. There is nothing to make, store or renew. It can do everything you can do in Azure DevOps; a token can be limited to what the app needs. Most changes still ask first, as with a token.
+
+Choose it when you connect, or with **Change…** in [Settings › Connection](place:settings-connection). Your project, team, lists and drafts stay, and your token is removed only once the new way has worked.
+
+- **Sign in…** opens a window where the Azure CLI signs you in on this computer. Other tools that use it are then signed in too. The app opens it only when you press the button, and reads nothing in it. You can also copy the command and run it yourself.
+- **When the sign-in expires**, a line at the top says so. Sign in there, or press **Try again**.
+- **If it does not work**, your company may not allow it, or your organisation may not be connected to Microsoft Entra ID. An access token may still work.
+
+The app asks the Azure CLI for a key about once an hour and keeps it in memory only, never on disk or in the log.
 
 ## Where it is sent
 

@@ -660,10 +660,10 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         _pictures?.Refused -= OnPicturesRefused;
         _pictures = pictures;
         _pictures?.Refused += OnPicturesRefused;
-        PicturesText = pictures?.IsRefused == true ? WikiPictures.RefusedText : null;
+        PicturesText = pictures?.IsRefused == true ? pictures.WhyRefused : null;
     }
 
-    private void OnPicturesRefused(object? sender, EventArgs e) => PicturesText = WikiPictures.RefusedText;
+    private void OnPicturesRefused(object? sender, EventArgs e) => PicturesText = _pictures?.WhyRefused;
 
     private Task OpenLinkAsync(Uri? uri)
     {

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using DevOpsDeck.App.Shared.AzureCli;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps;
@@ -52,6 +53,82 @@ public class InstalledAzureCliTests
         var start = InstalledAzureCli.StartOf(az.Path, null);
         await Assert.That(start.CreateNoWindow && start.RedirectStandardInput && !start.UseShellExecute).IsTrue();
         await Assert.That(Path.IsPathFullyQualified(start.FileName)).IsTrue();
+    }
+
+    [Test]
+    public async Task Signing_in_opens_a_window_and_waits_until_it_has_closed()
+    {
+        using var az = new InventedAz("""@echo %*> "%~dp0args.txt" """, """echo "$*" > "$here/args.txt" """);
+        var cli = new InstalledAzureCli(() => az.Path, _long, ProcessWindowStyle.Hidden);
+        cli.Allow();
+        if (!OperatingSystem.IsWindows())
+        {
+            // Terminal is not opened by a test: only the script is looked at.
+            await Assert.That(InstalledAzureCli.ScriptOf("/it's/az", new AzureCliLogin(null))).IsEqualTo("#!/bin/sh\nrm -f \"$0\"\nexec '/it'\\''s/az' login --allow-no-subscriptions\n");
+            return;
+        }
+
+        await Assert.That(await cli.SignInAsync(new AzureCliLogin(_tenant), CancellationToken.None)).IsEqualTo(AzureCliWindow.Closed);
+        await Assert.That(az.Read("args.txt")).IsEqualTo("login --allow-no-subscriptions --tenant 0a1b2c3d-0000-4000-8000-0000000000aa");
+
+        await cli.SignInAsync(new AzureCliLogin(null), CancellationToken.None);
+        await Assert.That(az.Read("args.txt")).IsEqualTo("login --allow-no-subscriptions");
+
+        var start = InstalledAzureCli.WindowOf(az.Path, new AzureCliLogin(null));
+        await Assert.That(start.UseShellExecute && !start.RedirectStandardOutput && start.WindowStyle == ProcessWindowStyle.Normal).IsTrue();
+        await Assert.That(Path.IsPathFullyQualified(start.FileName)).IsTrue();
+    }
+
+    [Test]
+    [Arguments(0, true)]
+    [Arguments(1, false)]
+    public async Task A_script_that_could_not_be_handed_over_is_not_left_behind(int exitCode, bool isOpened)
+    {
+        using var opener = new InventedAz($"@exit /b {exitCode}", $"exit {exitCode}");
+        opener.Write("sign-in.command", "");
+        var start = new ProcessStartInfo(opener.Path) { UseShellExecute = false, CreateNoWindow = true };
+
+        await Assert.That(await InstalledAzureCli.HandOverAsync(start, opener.File("sign-in.command"), _long, CancellationToken.None)).IsEqualTo(isOpened);
+
+        // One that was handed over removes itself.
+        await Assert.That(File.Exists(opener.File("sign-in.command"))).IsEqualTo(isOpened);
+    }
+
+    [Test]
+    public async Task No_longer_waiting_for_the_window_leaves_it_open()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var az = new InventedAz("""
+            @echo open> "%~dp0open.txt"
+            :again
+            @ping -n 2 127.0.0.1 >nul
+            @if not exist "%~dp0stop.txt" goto again
+            @echo done> "%~dp0done.txt"
+            """, "");
+        var cli = new InstalledAzureCli(() => az.Path, _long, ProcessWindowStyle.Hidden);
+        cli.Allow();
+        using var stop = new CancellationTokenSource();
+        var waiting = cli.SignInAsync(new AzureCliLogin(null), stop.Token);
+        await Wait.UntilAsync(() => File.Exists(az.File("open.txt")));
+
+        await stop.CancelAsync();
+        await Assert.That(() => waiting).Throws<OperationCanceledException>();
+
+        az.Write("stop.txt", "");
+        await Wait.UntilAsync(() => File.Exists(az.File("done.txt")));
+    }
+
+    [Test]
+    public async Task Without_an_azure_cli_no_window_opens()
+    {
+        var cli = new InstalledAzureCli(() => null, _long, ProcessWindowStyle.Hidden);
+        cli.Allow();
+
+        await Assert.That(await cli.SignInAsync(new AzureCliLogin(null), CancellationToken.None)).IsEqualTo(AzureCliWindow.NotOpened);
     }
 
     [Test]

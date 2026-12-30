@@ -22,6 +22,16 @@ public sealed class AzureCliSignIn(IAzureCli cli, HttpClient http, AdoHttpOption
         time,
         log);
 
+    /// <summary>A transport for <paramref name="organization"/> that signs in with <paramref name="credential"/>.</summary>
+    public AdoHttp CreateHttp(AdoOrganization organization, AzureCliCredential credential) => new(http, organization, credential, options);
+
+    /// <inheritdoc cref="IAzureCli.SignInAsync"/>
+    public Task<AzureCliWindow> OpenWindowAsync(AzureCliLogin login, CancellationToken cancellationToken)
+    {
+        log.Info("connection", "Azure CLI sign-in: a window is opened, as the person asked.");
+        return cli.SignInAsync(login, cancellationToken);
+    }
+
     /// <summary>
     /// Tries it for an organisation that is not connected this way yet: asks the organisation for its tenant, without any
     /// credential, then the Azure CLI for a token, and shows that to the organisation. The caller disposes the credential

@@ -1,4 +1,4 @@
-<!-- Settings › Connection: where the app works, the token and what it can do, what is stored, and leaving. -->
+<!-- Settings › Connection: where the app works, how the person is signed in, the token and what it can do, what is stored, and leaving. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
@@ -82,9 +82,17 @@
                             ToolTip.Tip="{Binding Projects.AddTip}" ToolTip.ShowOnDisabled="True" />
                 </StackPanel>
 
-                <c:SettingCard Title="Token" IsVisible="{Binding IsConnected}"
-                               HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static help:HelpTopics.YourTokenId}" HelpTip="Help: Your token">
-                    <c:SettingRow Title="{Binding SignedInAs}" Description="{Binding TokenNote}" IsProblem="{Binding HasTokenProblem}">
+                <c:SettingCard Title="Sign-in" IsVisible="{Binding IsConnected}"
+                               HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static help:HelpTopics.YourTokenId}" HelpTip="Help: Your token, or the Azure CLI">
+                    <c:SettingRow Title="How you sign in" Description="{Binding SignInNote}" IsProblem="{Binding HasSignInProblem}">
+                        <Button Content="Change…" Command="{Binding ChangeSignInCommand}" AutomationProperties.Name="Change how you sign in" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="What it may do" Description="Everything you may do in Azure DevOps" IsVisible="{Binding HasAzureCli}" />
+                </c:SettingCard>
+
+                <c:SettingCard Title="Token" IsVisible="{Binding HasToken}"
+                               HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static help:HelpTopics.YourTokenId}" HelpTip="Help: Your token, or the Azure CLI">
+                    <c:SettingRow Title="Your token" Description="{Binding TokenNote}" IsProblem="{Binding HasTokenProblem}">
                         <Button Content="Replace…" Command="{Binding ReplaceTokenCommand}" AutomationProperties.Name="Replace the token" />
                     </c:SettingRow>
                     <c:SettingRow Title="What it can do" TitleNote="{Binding Token.CheckedText}" Description="{Binding Token.CheckNote}">

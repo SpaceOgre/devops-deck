@@ -15,6 +15,9 @@ public sealed class WikiPictures(ActiveConnection connection, WikiPlace place, I
     public static string RefusedText { get; } =
         $"The pictures do not show: they are files of the wiki's repository, which this token may not read. It needs {TokenScopes.Code.Scope} (Read).";
 
+    /// <summary>The same for this connection: without a token there is no scope to name.</summary>
+    public string WhyRefused => connection.Http.SignIn.HasScopes ? RefusedText : "The pictures do not show: they are files of the wiki's repository, which you may not read.";
+
     private readonly string _own = WikiFiles.PicturesOf(connection, place);
 
     /// <summary>Raised once, when the token may not read the wiki's repository: its pictures cannot show.</summary>

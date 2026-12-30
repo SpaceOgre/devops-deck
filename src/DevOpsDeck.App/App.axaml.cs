@@ -129,7 +129,9 @@ public partial class App : Application
         var time = fixtures?.Time ?? TimeProvider.System;
         var sync = new SyncEngine(snapshots, time, visibility) { Log = log };
         var slowdown = new Slowdown(time, log, action => Dispatcher.UIThread.Post(action));
-        // Fixture mode has none, so it starts no process.
+        // Fixture mode has an invented one, so it starts no process.
+        var inventedCli = fixtures is null ? null : new FixtureAzureCli(time, Console.Error);
+        fixtures?.Handler.RefusesBearer = () => !inventedCli!.Works;
         var cli = fixtures is null ? new InstalledAzureCli(() => AzureCliFinder.ForThisComputer().Find(), InstalledAzureCli.Limit) : null;
         var connection = new ConnectionService(
             settings,
@@ -138,7 +140,7 @@ public partial class App : Application
             httpClient,
             new AdoHttpOptions { OnFailure = ex => log.Warning("ado", LogText.Failure(ex)), OnRateLimit = slowdown.Record, Sent = slowdown.Sent },
             log,
-            cli);
+            cli ?? (IAzureCli?)inventedCli);
         // Toasts and their registration on Windows (not in fixture mode); a click arrives on a COM thread and is handed to
         // the UI thread, which brings the window forward and opens the item.
         NotificationPlatform.SetProcessIdentity(fixtures is not null, log);
@@ -187,6 +189,7 @@ public partial class App : Application
             Log = log,
             AnonymousHttp = anonymousHttp,
             IsFixtureMode = fixtures is not null,
+            InventedAzureCli = inventedCli,
             Time = time,
             Notifier = notifier,
             NotificationRegistrar = registrar,
@@ -247,6 +250,7 @@ public partial class App : Application
         window.Activated += (_, _) => services.Checkouts.Refocus();
         // "Send to Claude" files older than a day go, off the UI thread and after the window is up.
         window.Opened += (_, _) => Dispatcher.UIThread.Post(() => _ = Task.Run(services.Claude.Files.DeleteOld), DispatcherPriority.Background);
+        window.Opened += (_, _) => FirstFrame.WhenDrawn(window, () => Dispatcher.UIThread.Post(connection.RemoveTokenLeftBehind, DispatcherPriority.Background));
         if (cli is not null)
         {
             // Only once the first frame is drawn; a window that draws none (minimised) lets it start a little later.

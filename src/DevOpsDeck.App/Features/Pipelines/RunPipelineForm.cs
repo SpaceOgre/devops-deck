@@ -290,7 +290,7 @@ public sealed partial class RunPipelineForm : ActionForm
                 var n => $" with {n.ToString(CultureInfo.InvariantCulture)} variables changed.",
             },
         .. Variables.Where(v => v.IsChanged).Select(v => $"{v.Name} = \"{v.Value}\" (the pipeline's value: \"{v.Default}\")"),
-        $"Azure DevOps records it as requested by {_connection.UserName ?? "the token's user"} (the token's user).",
+        $"Azure DevOps records it as requested by {_connection.UserName ?? "the person who is signed in"}.",
     ];
 
     /// <inheritdoc />

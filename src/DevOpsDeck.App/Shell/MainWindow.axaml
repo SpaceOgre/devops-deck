@@ -45,47 +45,57 @@
     </Window.Resources>
 
     <Panel x:Name="Layers">
-        <Grid x:Name="Columns" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="*,Auto">
-            <!-- Rail: a click or Enter on a page's button shows the page and gives its focused pane the keyboard focus
-                 (MainWindow.GiveFocusToPage); Tab reaches the rail, Up and Down move between its buttons. -->
-            <Border x:Name="Rail"
-                    Grid.RowSpan="2"
-                    Width="{StaticResource Size.Rail}"
-                    Background="{DynamicResource Surface.App}"
-                    BorderBrush="{DynamicResource Border.Subtle}"
-                    BorderThickness="{StaticResource Edge.Right}"
-                    Padding="{StaticResource Inset.Rail}">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Spacing="{StaticResource Space.1}" HorizontalAlignment="Center">
-                        <Button Classes="ghost icon"
-                                Command="{Binding OpenPaletteCommand}"
-                                ToolTip.Tip="Command palette (Ctrl+K)"
-                                AutomationProperties.Name="Command palette">
-                            <c:GlyphIcon Data="{StaticResource Icon.Search}" />
-                        </Button>
-                        <ItemsControl ItemsSource="{Binding RailBottom}"
+        <DockPanel>
+            <!-- While the Azure CLI's sign-in does not work; made when it first happens. -->
+            <ContentControl DockPanel.Dock="Top" Content="{Binding Services.SignInLine.Shown}" Focusable="False">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="shell:SignInLine">
+                        <shell:SignInLineView />
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+            <Grid x:Name="Columns" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="*,Auto">
+                <!-- Rail: a click or Enter on a page's button shows the page and gives its focused pane the keyboard focus
+                     (MainWindow.GiveFocusToPage); Tab reaches the rail, Up and Down move between its buttons. -->
+                <Border x:Name="Rail"
+                        Grid.RowSpan="2"
+                        Width="{StaticResource Size.Rail}"
+                        Background="{DynamicResource Surface.App}"
+                        BorderBrush="{DynamicResource Border.Subtle}"
+                        BorderThickness="{StaticResource Edge.Right}"
+                        Padding="{StaticResource Inset.Rail}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Spacing="{StaticResource Space.1}" HorizontalAlignment="Center">
+                            <Button Classes="ghost icon"
+                                    Command="{Binding OpenPaletteCommand}"
+                                    ToolTip.Tip="Command palette (Ctrl+K)"
+                                    AutomationProperties.Name="Command palette">
+                                <c:GlyphIcon Data="{StaticResource Icon.Search}" />
+                            </Button>
+                            <ItemsControl ItemsSource="{Binding RailBottom}"
+                                          ItemTemplate="{StaticResource RailItemTemplate}"
+                                          ItemsPanel="{StaticResource RailPanel}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding RailTop}"
                                       ItemTemplate="{StaticResource RailItemTemplate}"
-                                      ItemsPanel="{StaticResource RailPanel}" />
-                    </StackPanel>
-                    <ItemsControl ItemsSource="{Binding RailTop}"
-                                  ItemTemplate="{StaticResource RailItemTemplate}"
-                                  ItemsPanel="{StaticResource RailPanel}"
-                                  HorizontalAlignment="Center" />
-                </DockPanel>
-            </Border>
+                                      ItemsPanel="{StaticResource RailPanel}"
+                                      HorizontalAlignment="Center" />
+                    </DockPanel>
+                </Border>
 
-            <!-- Page -->
-            <ContentControl Grid.Column="1" Grid.RowSpan="2" Name="PageHost" Content="{Binding CurrentPage}" />
+                <!-- Page -->
+                <ContentControl Grid.Column="1" Grid.RowSpan="2" Name="PageHost" Content="{Binding CurrentPage}" />
 
-            <!-- A side tab's item in the main area comes here, over the page's place, when one is first moved (MainArea). -->
+                <!-- A side tab's item in the main area comes here, over the page's place, when one is first moved (MainArea). -->
 
-            <!-- The side pane beside the detail pane (wide), or over it while it has the focus (narrow); hidden without a
-                 tab or on a page without a detail pane. Its divider's drag is saved as sidePaneWidth. -->
-            <!-- MinWidth: Fluent's GridSplitter is at least 6 px wide, and the column rule counts Size.Splitter. -->
-            <GridSplitter x:Name="SideSplitter" Grid.Column="2" Grid.RowSpan="2" Classes="pane" ResizeDirection="Columns"
-                          MinWidth="{StaticResource Size.Splitter}" IsVisible="False" />
-            <side:SidePaneView x:Name="Side" Grid.Column="3" Grid.RowSpan="2" DataContext="{Binding SidePane}" IsVisible="False" />
-        </Grid>
+                <!-- The side pane beside the detail pane (wide), or over it while it has the focus (narrow); hidden without a
+                     tab or on a page without a detail pane. Its divider's drag is saved as sidePaneWidth. -->
+                <!-- MinWidth: Fluent's GridSplitter is at least 6 px wide, and the column rule counts Size.Splitter. -->
+                <GridSplitter x:Name="SideSplitter" Grid.Column="2" Grid.RowSpan="2" Classes="pane" ResizeDirection="Columns"
+                              MinWidth="{StaticResource Size.Splitter}" IsVisible="False" />
+                <side:SidePaneView x:Name="Side" Grid.Column="3" Grid.RowSpan="2" DataContext="{Binding SidePane}" IsVisible="False" />
+            </Grid>
+        </DockPanel>
 
         <!-- A new version of the app, once; an action's result comes in its place. -->
         <ContentControl Name="UpdateMessage" Content="{Binding News.Message}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Focusable="False">

@@ -195,7 +195,7 @@ public class AddLinkedProjectTests
     }
 
     [Test]
-    [Arguments("missing", "The project was not added: it was not found in fabrikam-sample, or the token cannot see it.")]
+    [Arguments("missing", "The project was not added: it was not found in fabrikam-sample, or you may not see it.")]
     [Arguments("refused", "The project was not added. ")]
     [Arguments("teams refused", "The project was not added. ")]
     public async Task A_project_that_cannot_be_added_changes_nothing_and_says_why(string what, string why)

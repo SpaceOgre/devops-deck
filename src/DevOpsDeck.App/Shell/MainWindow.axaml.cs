@@ -154,6 +154,8 @@ public partial class MainWindow : Window
             _shell.SidePane.PropertyChanged -= OnShellChanged;
             _shell.SidePane.Arranged -= OnArranged;
             _shell.PageShown -= OnPageShown;
+            _shell.Services.SignInLine.Repaired -= OnSignInRepaired;
+            _shell.Services.SignInLine.SettingsAsked -= OnSignInSettingsAsked;
             _shell.Palette.PropertyChanged -= OnPaletteChanged;
             _shell.RailTop.CollectionChanged -= OnRailRebuilt;
             _shell.RailBottom.CollectionChanged -= OnRailRebuilt;
@@ -169,6 +171,8 @@ public partial class MainWindow : Window
             _shell.SidePane.Arranged += OnArranged;
             _shell.SidePane.Main.RememberPlaces = () => new ScrollPlaces(Columns).Restore;
             _shell.PageShown += OnPageShown;
+            _shell.Services.SignInLine.Repaired += OnSignInRepaired;
+            _shell.Services.SignInLine.SettingsAsked += OnSignInSettingsAsked;
             _shell.Palette.PropertyChanged += OnPaletteChanged;
             _shell.RailTop.CollectionChanged += OnRailRebuilt;
             _shell.RailBottom.CollectionChanged += OnRailRebuilt;
@@ -176,6 +180,26 @@ public partial class MainWindow : Window
 
         PlaceItems();
         LayOut();
+    }
+
+    // What could not be read meanwhile is read now, and who is signed in is checked, as after a start.
+    private void OnSignInRepaired(object? sender, EventArgs e)
+    {
+        _ = _shell?.Services.Connection.VerifyAsync();
+        _shell?.Refresh();
+
+        // The line is gone, and its button may have had the keyboard.
+        FocusKeeper.BringBack(this, () =>
+        {
+            RestoreFocus();
+            return [];
+        });
+    }
+
+    private void OnSignInSettingsAsked(object? sender, EventArgs e)
+    {
+        _shell?.NavigateTo(MainWindowViewModel.SettingsPage);
+        _shell?.StartAction("tab:connection");
     }
 
     // A tab went to the main area or came back: its view goes with it, then everything is laid out once.

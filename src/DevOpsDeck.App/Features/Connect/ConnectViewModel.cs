@@ -18,7 +18,7 @@ public enum ConnectStep
     /// <summary>An address, any link of the organisation, or a profile file.</summary>
     Organisation = 1,
 
-    /// <summary>The token, checked before the next step.</summary>
+    /// <summary>How to sign in, checked before the next step.</summary>
     Token,
 
     /// <summary>Who is signed in, what will be missing, and the project and team.</summary>
@@ -29,7 +29,8 @@ public enum ConnectStep
 /// The Connect page, for the first connection and for Settings' Switch…: three steps, one at a time. Nothing is saved
 /// before the last button, so with Switch… the connection there is, its token and its stored lists stay until then, and
 /// leaving earlier changes nothing. The project, team and token of the connection there is are changed in Settings ›
-/// Connection, not here. The token is in its field only: never in a message, a log or the settings file.
+/// Connection, not here. The token is in its field only: never in a message, a log or the settings file. The other way to sign
+/// in, the Azure CLI, is <see cref="ConnectSignIn"/>'s.
 /// </summary>
 public sealed partial class ConnectViewModel : ObservableObject, IActionPage, ILoadingPage, IPageLifecycle, IDisposable
 {
@@ -69,6 +70,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
         _current = Connection.Primary;
         _withoutToken = Connection.WithoutToken;
         Guide = new TokenGuide(() => Organization, services.Actions, services.Launcher.OpenAsync);
+        SignIn = new ConnectSignIn(Connection, services.Actions, services.Launcher.OpenAsync, () => CheckTokenCommand.ExecuteAsync(null), DropCheck);
         StartOver();
         Notice = _current is null ? Connection.Error : null;
     }
@@ -93,7 +95,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
     public string StepTitle => Step switch
     {
         ConnectStep.Organisation => "Your organisation",
-        ConnectStep.Token => "Your token",
+        ConnectStep.Token => "How to sign in",
         ConnectStep.Project => "Project and team",
     };
 
@@ -134,7 +136,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
 
         if (_current is { } current && ConnectionService.IsSameOrganization(current.Organization, organization))
         {
-            Error = $"You are connected to {current.Organization.Name} already. Its project, team and token are changed in Settings › Connection.";
+            Error = $"You are connected to {current.Organization.Name} already. Its project, team and sign-in are changed in Settings › Connection.";
             return;
         }
 
@@ -160,6 +162,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
         }
 
         Organization = organization;
+        SignIn.Cli.Organization = organization.Name;
         _wanted = _import is { } file ? (file.Profile.Project, file.Profile.Team)
             : IsAgain ? (_withoutToken!.Project, _withoutToken.Team)
             : (null, null);
@@ -170,7 +173,10 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
     private bool IsAgain => _withoutToken is { } saved && Organization is { } organization
         && AdoOrganization.TryParse(saved.OrganizationUrl, out var its, out _) && ConnectionService.IsSameOrganization(its, organization);
 
-    // --- Step 2: the token
+    // --- Step 2: how to sign in
+
+    /// <summary>The two ways, and the check of the one chosen.</summary>
+    public ConnectSignIn SignIn { get; }
 
     /// <summary>What to tick, and the link to the page where a token is made.</summary>
     public TokenGuide Guide { get; }
@@ -187,7 +193,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
     [NotifyCanExecuteChangedFor(nameof(CheckTokenCommand))]
     public partial bool IsCheckingToken { get; private set; }
 
-    /// <summary>Asks Azure DevOps whose token it is and which projects it can see; only then the last step shows.</summary>
+    /// <summary>Asks Azure DevOps whose sign-in it is and which projects it can see; only then the last step shows.</summary>
     [RelayCommand(CanExecute = nameof(CanCheckToken))]
     public async Task CheckTokenAsync()
     {
@@ -197,47 +203,33 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
         }
 
         Error = null;
-        ForgetSignIn();
-        var http = Connection.CreateHttp(organization, Token.Trim());
+        Token = SignIn.IsAzureCli ? string.Empty : Token;
+        ForgetSignIn(keepsProblem: true);
         var stop = Restart(ref _tokenCheck);
         IsCheckingToken = true;
         try
         {
-            var core = new CoreClient(http);
-            var me = (await core.GetConnectionDataAsync(stop)).AuthenticatedUser;
-            var projects = await ConnectionSwitcher.ListProjectsAsync(core, stop);
-            if (stop.IsCancellationRequested)
+            switch (await SignIn.CheckAsync(organization, Token.Trim(), stop))
             {
-                return;
-            }
+                case ConnectSignedIn(var http, var me, var projects):
+                    (_checked, _userId) = (http, me.Id);
+                    SignedInAs = me.DisplayName ?? me.UniqueName ?? "you";
+                    foreach (var project in projects)
+                    {
+                        ProjectChoices.All.Add(project);
+                    }
 
-            if (projects.Count == 0)
-            {
-                Error = $"The token was accepted, but it can see no projects in {organization.Name}. It needs {TokenScopes.ProjectAndTeam.Label}, and you must be a member of a project.";
-                return;
-            }
-
-            (_checked, _userId) = (http, me.Id);
-            SignedInAs = me.DisplayName ?? me.UniqueName ?? "you";
-            foreach (var project in projects)
-            {
-                ProjectChoices.All.Add(project);
-            }
-
-            Notice = null;
-            Step = ConnectStep.Project;
-            PickProject(projects);
-        }
-        catch (AdoApiException ex)
-        {
-            if (!stop.IsCancellationRequested)
-            {
-                Error = ConnectionErrors.Describe(ex);
-                if (ex.Kind == AdoErrorKind.NotFound)
-                {
-                    // There is no such organisation: that is the first step's.
-                    Step = ConnectStep.Organisation;
-                }
+                    Notice = null;
+                    SignIn.Cli.StopWaiting();
+                    Step = ConnectStep.Project;
+                    PickProject(projects);
+                    break;
+                case ConnectRefused(var text, var isAddress):
+                    Error = text;
+                    Step = isAddress ? ConnectStep.Organisation : Step;
+                    break;
+                default:
+                    throw new System.Diagnostics.UnreachableException();
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -253,23 +245,30 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
         }
     }
 
-    private bool CanCheckToken() => IsTokenStep && !IsCheckingToken && !string.IsNullOrWhiteSpace(Token);
+    private bool CanCheckToken() => IsTokenStep && !IsCheckingToken && (SignIn.IsAzureCli || !string.IsNullOrWhiteSpace(Token));
 
     // What is saved is what was checked: a token changed meanwhile drops the check of the one before.
-    partial void OnTokenChanged(string value)
+    partial void OnTokenChanged(string value) => DropCheck();
+
+    private void DropCheck()
     {
         Error = null;
         Stop(ref _tokenCheck);
         IsCheckingToken = false;
+        CheckTokenCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnAddressChanged(string value) => Error = null;
 
     // --- Step 3: the project and team
 
-    /// <summary>Who the token belongs to, once checked.</summary>
+    /// <summary>Who is signed in, once checked.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WithAzureCli))]
     public partial string? SignedInAs { get; private set; }
+
+    /// <summary>After the name: that it is the Azure CLI's sign-in; empty with a token.</summary>
+    public string WithAzureCli => SignIn.IsAzureCli ? "with the Azure CLI" : string.Empty;
 
     /// <summary>The project picker's items and what is typed in it.</summary>
     public SearchPickerItems<ConnectOption> ProjectChoices { get; } = new(o => o.Name);
@@ -303,7 +302,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
             var unapplied = Kept.UnappliedInWords is { } changes ? $"{changes}, " : string.Empty;
             if (_current is { } current)
             {
-                return $"{current.Organization.Name} is then removed from this computer: its token, {Profile(", ")}{unapplied}the stored lists, which pipeline runs you hid and which wiki you chose.";
+                return $"{current.Organization.Name} is then removed from this computer: {(current.Http.SignIn.HasScopes ? "its token, " : string.Empty)}{Profile(", ")}{unapplied}the stored lists, which pipeline runs you hid and which wiki you chose.";
             }
 
             if (_withoutToken is not { } saved || Organization is null)
@@ -326,7 +325,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
 
             if (IsOtherPerson)
             {
-                gone.Add($"This is not {saved.SignedInAs ?? "the same person"}'s token: the stored lists are then removed and read again, and pipeline runs you hid show again.");
+                gone.Add($"This is not {saved.SignedInAs ?? "the same person"}'s {(SignIn.IsAzureCli ? "sign-in" : "token")}: the stored lists are then removed and read again, and pipeline runs you hid show again.");
             }
 
             return gone.Count == 0 ? null : string.Join(' ', gone);
@@ -365,7 +364,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
 
         if (_wanted.Project is { } missing)
         {
-            Notice = $"The project {missing} was not found, or the token cannot see it. Pick the one to use.";
+            Notice = $"The project {missing} was not found, or {SignIn.Kind.Who} cannot see it. Pick the one to use.";
         }
         else if (projects.Count == 1)
         {
@@ -404,7 +403,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
             }
 
             SelectedTeam = ConnectionSwitcher.DefaultTeam(teams, project.Name, _wanted.Team);
-            Error = teams.Count == 0 ? $"{project.Name} has no teams the token can see. Pick another project." : null;
+            Error = teams.Count == 0 ? $"{project.Name} has no teams {SignIn.Kind.Who} can see. Pick another project." : null;
             var isWanted = string.Equals(project.Name, _wanted.Project, StringComparison.OrdinalIgnoreCase);
             Notice = isWanted && _wanted.Team is { } wanted && SelectedTeam is { } picked && ConnectionSwitcher.Find(teams, wanted) is null
                 ? $"The team {wanted} was not found, so {picked.Name} is picked."
@@ -429,7 +428,8 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
             }
         }
 
-        if (!stop.IsCancellationRequested && SelectedTeam is { } forTeam)
+        // Only a token has scopes to look at.
+        if (!stop.IsCancellationRequested && SelectedTeam is { } forTeam && http.SignIn.HasScopes)
         {
             await Access.CheckAsync(
                 Connection.TokenAccess, new ActiveConnection(http, project.Name, project.Id, forTeam.Name, forTeam.Id), stop);
@@ -457,21 +457,17 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
             : (null, null);
         string? left;
         _isSaved = true;
+        var cli = SignIn.Take();
         try
         {
             left = await Connection.SaveAsync(
-                organization, Token, project.Name, project.Id, team.Name, team.Id, SignedInAs, _userId, profile, document);
+                organization, Token, project.Name, project.Id, team.Name, team.Id, SignedInAs, _userId, profile, document, azureCli: cli);
         }
-        catch (SecretStoreException ex)
+        catch (Exception ex) when (ex is SecretStoreException or IOException or UnauthorizedAccessException)
         {
             _isSaved = false;
-            Error = ex.Message;
-            return;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _isSaved = false;
-            Error = $"The connection could not be saved: {ex.Message}";
+            SignIn.GiveBack(cli);
+            Error = ex is SecretStoreException ? ex.Message : $"The connection could not be saved: {ex.Message}";
             return;
         }
 
@@ -529,6 +525,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
     {
         Stop(ref _tokenCheck);
         Stop(ref _projectLoad);
+        SignIn.Cli.StopWaiting();
         (IsCheckingToken, IsLoadingTeams) = (false, false);
         (Error, Notice) = (null, null);
         Step = Step == ConnectStep.Project ? ConnectStep.Token : ConnectStep.Organisation;
@@ -547,6 +544,8 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
     public void StartOver()
     {
         Stop(ref _tokenCheck);
+        SignIn.Cli.StopWaiting();
+        SignIn.UseToken();
         Token = string.Empty;
         Address = string.Empty;
         ForgetSignIn();
@@ -594,6 +593,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
         }
 
         Token = string.Empty;
+        SignIn.Cli.StopWaiting();
         ForgetSignIn();
         if (IsProjectStep)
         {
@@ -627,7 +627,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
             return _services.IsFixtureMode && int.TryParse(name[StepAction.Length..], out var step) && GoToStep(step);
         }
 
-        return Is(ConnectAction) && PressNext();
+        return (IsTokenStep && SignIn.StartAction(name)) || (Is(ConnectAction) && PressNext());
 
         bool Is(string action) => string.Equals(name, action, StringComparison.OrdinalIgnoreCase);
     }
@@ -660,7 +660,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
 
         if (IsTokenStep && step == 3)
         {
-            Token = FixtureMode.Token;
+            Token = SignIn.IsAzureCli ? string.Empty : FixtureMode.Token;
             _ = CheckTokenCommand.ExecuteAsync(null);
         }
 
@@ -682,10 +682,11 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
     {
         Stop(ref _tokenCheck);
         Stop(ref _projectLoad);
+        SignIn.Dispose();
     }
 
     // What was picked is picked again after the next check.
-    private void ForgetSignIn()
+    private void ForgetSignIn(bool keepsProblem = false)
     {
         Stop(ref _projectLoad);
         if (SelectedProject is { } picked)
@@ -693,6 +694,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
             _wanted = (picked.Name, SelectedTeam?.Name);
         }
 
+        (keepsProblem ? (Action)SignIn.DropHeld : SignIn.Forget)();
         (_checked, _userId, SignedInAs) = (null, null, null);
         SelectedProject = null;
         ProjectChoices.All.Clear();

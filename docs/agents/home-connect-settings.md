@@ -23,7 +23,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
   [Settings › Connection](#settings--connection), never here: that organisation typed in step 1 is answered with where to go.
   1. **Organisation**: an address or any link of it (`AdoOrganization.TryParse`, both address forms), or **Use a profile
      file…**. Next sends nothing.
-  2. **Token**: what to tick, the optional ones on demand and the user's own tokens page (`TokenGuideView`, shared with the
+  2. **Sign in**: an access token, or [the Azure CLI](azure-cli.md#the-screens). For a token what to tick, the optional ones on demand and the user's own tokens page (`TokenGuideView`, shared with the
      Replace dialog). **Check it** asks who the token belongs to and which projects it sees (2 requests).
   3. **Project and team**: who is signed in, what will be missing (`ConnectAccess`), two `SearchPicker`s (typing filters,
      Up/Down and Enter pick) and the last button, "Open DevOpsDeck" or "Switch to …". A project is picked by itself only
@@ -49,7 +49,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
   it names it is not used, and the last step says so (`ConnectViewModel.ImportNotice`). Left before the last button, a
   notice says it is not applied. One for the organisation in use is applied at once, as Settings › Team profile's **Import…** does
   (`ConnectionSwitcher.ImportAsync`, [with several projects](projects.md#each-projects-own-profile) for the one it names; that Import… opens Connect with a file for another: `ConnectionSwitcher.Start`, taken once).
-  A profile is made for its project, so when that project is not found, cannot be read or has no team the token can see,
+  A profile is made for its project, so when that project is not found, cannot be read or has no team you can see,
   `ApplyAsync` changes **nothing** and the notice says why; a team that is not found keeps the one in use (or takes the
   project's own) and is named. A team profile there already is replaced only after "Replace the team profile …?", with its
   export offered (`ConnectionSwitcherTests`).
@@ -196,7 +196,7 @@ Where a prompt opens and the prompt texts, one row each with its box opened by E
 
 ## Settings › Connection
 
-`ConnectionSettingsViewModel`, `ConnectionSettingsView`. Four cards: where the app is connected, the token, what is stored on
+`ConnectionSettingsViewModel`, `ConnectionSettingsView`. Cards: where the app is connected, [the sign-in](azure-cli.md#the-screens) (**Change…**, `--action sign-in:change`), the token, what is stored on
 this computer, and leaving. Opening the page sends nothing.
 
 - **Switch…** opens Connect for another organisation (`ConnectionSwitcher.Start`; `--action switch-organisation`). The current connection stays until Connect's last step.
@@ -211,7 +211,7 @@ this computer, and leaving. Opening the page sends nothing.
     notice offers **Undo**, unless something was lost: a removed profile or a dropped plan, which the notice names. With an
     unsent plan or [work item edits](edit-work-item.md) it asks "Discard your plan and switch?" first; when a profile goes too, the keyboard starts on "Keep the plan".
   - The keyboard starts in the project box, and Enter there never presses Change. The buttons stay in view in the least window; what is between them and the title scrolls.
-  - Projects that cannot be read, or a project without a team the token can see, say so in the dialog; Change stays off.
+  - Projects that cannot be read, or a project without a team you can see, say so in the dialog; Change stays off.
 - **Replace…** (`ReplaceTokenPrompt`, `ReplaceTokenViewModel`, `ReplaceTokenOverlay`; `--action token:replace`): the new
   token is checked by itself before the old one is overwritten: `connectionData` and the projects, asked at the same
   time, where the one that fails stops the other. Every project of the connection is looked for in the list, by id (by name

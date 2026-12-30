@@ -1,0 +1,42 @@
+<!-- The line at the top of the window while the Azure CLI's sign-in does not work (SignInLine). -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:cli="using:DevOpsDeck.App.Shared.AzureCli"
+             xmlns:shell="using:DevOpsDeck.App.Shell"
+             x:Class="DevOpsDeck.App.Shell.SignInLineView"
+             x:DataType="shell:SignInLine">
+    <Border Background="{DynamicResource Status.Waiting.Background}" BorderBrush="{DynamicResource Border.Subtle}"
+            BorderThickness="{StaticResource Edge.Bottom}" Padding="{StaticResource Inset.Panel}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+            <c:GlyphIcon Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Top" />
+            <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive">
+                    <Run FontWeight="SemiBold" Text="{Binding Way.Problem.Message, Mode=OneWay}" /> <Run Text="{Binding Detail, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Classes="small secondary" Text="{x:Static cli:AzureCliWay.WhatSignInDoes}" TextWrapping="Wrap" IsVisible="{Binding Way.CanSignIn}" />
+                <TextBlock Classes="small" Text="{Binding Tried}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding Tried, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="small" Text="{Binding Way.Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding Way.Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding Way.IsWaiting}">
+                    <c:StatusDot Status="Running" ShowGlyph="True" VerticalAlignment="Center" />
+                    <TextBlock Text="Waiting for the sign-in in the other window" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    <Button Name="StopButton" Content="Cancel" Command="{Binding Way.StopWaitingCommand}" ToolTip.Tip="Stops waiting. The other window stays open"
+                            AutomationProperties.Name="Stop waiting for the sign-in" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !Way.IsWaiting}">
+                    <Button Name="SignInButton" Classes="primary" Content="Sign in…" Command="{Binding Way.SignInCommand}" IsVisible="{Binding Way.CanSignIn}"
+                            AutomationProperties.HelpText="{x:Static cli:AzureCliWay.WhatSignInDoes}" />
+                    <Button Content="How to install it" Command="{Binding Way.HowToInstallCommand}" IsVisible="{Binding Way.ShowsInstall}" />
+                    <Button Classes="ghost" Content="Copy az login" ToolTip.Tip="{Binding Way.Command}" Command="{Binding Way.CopyCommand}" IsVisible="{Binding Way.CanSignIn}" />
+                    <Button Content="Change in Settings…" Command="{Binding ChangeInSettingsCommand}" IsVisible="{Binding OffersSettings}"
+                            AutomationProperties.Name="Change how you sign in, in Settings" />
+                    <Button Name="AgainButton" Content="Try again" Command="{Binding TryAgainCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

@@ -4,6 +4,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Design.Controls;
 
 namespace DevOpsDeck.App.Features.Connect;
 
@@ -35,6 +37,11 @@ public partial class ConnectView : UserControl
             // Once the step's field is laid out.
             Dispatcher.UIThread.Post(FocusStep, DispatcherPriority.Loaded);
         }
+        else if (e.PropertyName == nameof(ConnectViewModel.IsCheckingToken) && _steps is { IsCheckingToken: false, IsTokenStep: true })
+        {
+            // "Check it" was switched off while it asked.
+            FocusKeeper.BringBack(this, () => [CheckButton]);
+        }
     }
 
     private void FocusStep()
@@ -42,7 +49,7 @@ public partial class ConnectView : UserControl
         Control? field = _steps?.Step switch
         {
             ConnectStep.Organisation => AddressBox,
-            ConnectStep.Token => TokenBox,
+            ConnectStep.Token => _steps.SignIn.IsToken ? TokenBox : Ways.GetVisualDescendants().OfType<ChoiceButton>().FirstOrDefault(b => b.IsSelected),
             ConnectStep.Project => ProjectPicker.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(),
             null => null,
         };

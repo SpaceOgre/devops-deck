@@ -166,7 +166,7 @@ seldom touch the same line.
   the notes`, `select-approval,reject-deployment`.
 - **Settings**: `disconnect`, `clear-cache`, `switch-organisation`, `tab:general`, `tab:pages`, `tab:notifications`, `tab:connection`, `tab:profile`, `tab:claude`, `tab:about`, `tab:localfolders` (then `local-find-clones`, `local-tick:<n>`,
   `local-editor:vscode|program`; see [Local folders](local-checkouts.md#--action-and-fixtures)), `claude-route:desktop|terminal|vscode`,
-  `claude-template:pull-request|comment|failed-job|story|selection` (on the Claude page), `tab:token` (Connection), `token:scopes`, `token:replace`, `project:change`, `project:add`, `token:check` (see [Settings › Connection](home-connect-settings.md#what-the-token-can-do)), `page:<key>:on|off|up|down|anyway|leave-out` and
+  `claude-template:pull-request|comment|failed-job|story|selection` (on the Claude page), `tab:token` (Connection), `sign-in:change`, `token:scopes`, `token:replace`, `project:change`, `project:add`, `token:check` (see [Settings › Connection](home-connect-settings.md#what-the-token-can-do)), `page:<key>:on|off|up|down|anyway|leave-out` and
   `block:<key>:on|off|up|down|anyway|leave-out` (Settings › Pages; a block of home), `check-access`, `start:<key>`, `reset-pages`, `close:exit|tray` (what
   the close button does), `notifications:on|off`, `technical-details:on|off`, `merge-queue-page:on|off` (only with a merge queue in the profile), `update:<state>` ([invented](updates.md#what-the-person-sees)), `test-notification` and
   `remove-notification-registration` (its dialog), and Settings › Team profile's `profile:edit:<section>` (`environments`,
@@ -179,7 +179,7 @@ seldom touch the same line.
   `profile:set:environments[0].name=`), `profile:rename-environment:<from>=<to>` (as typed in the Environments form: the
   targets, deploy modes and app deploys follow; see [Settings › Team profile](home-connect-settings.md#settings--team-profile)).
 - **Connect**: `connect` (Next or Check it, never the last button), `connect:address:<text>`, `connect:step:1|2|3` (fixture
-  mode: with the address typed, or `fabrikam-other`), `another-organisation` (step 1 again) and `import-profile`.
+  mode: with the address typed, or `fabrikam-other`), `another-organisation`, `connect:way:azure-cli|token`, [`azure-cli:<state>`](azure-cli.md#fixtures) and `import-profile`.
 - **Any page, dialog and pane**: `preview` in an open reply or comment dialog (Write/Preview, as Ctrl+Shift+P),
   [`add-image:<path>`](images.md#fixtures-and---action),
   `save-draft`, `publish-drafts`, `show-drafts` ([drafts](draft-comments.md#publishing)),

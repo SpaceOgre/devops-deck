@@ -82,7 +82,7 @@ public class AzureCliConnectionTests
         await test.Connection.VerifyAsync();
 
         await Assert.That(test.Connection.State).IsEqualTo(ConnectionState.Failed);
-        await Assert.That(test.Connection.Error).IsEqualTo("You are not signed in to the Azure CLI. Run az login in a terminal, then try again.");
+        await Assert.That(test.Connection.Error).IsEqualTo("You are not signed in to the Azure CLI. Run az login --allow-no-subscriptions in a terminal, then try again.");
         await Assert.That(test.Azure.Requests).IsEmpty();
         await Assert.That(test.Connection.Primary).IsNotNull();
     }
@@ -134,7 +134,7 @@ public class AzureCliConnectionTests
         foreach (var isSent in (bool[])[true, false])
         {
             var error = new AdoApiException(AdoErrorKind.NotFound, new AzureCliProblem.NoOrganization().Text) { SignIn = AdoSignIn.AzureCli, NothingWasSent = !isSent };
-            await Assert.That(ConnectionErrors.Describe(error)).Contains("that your account can see. Check the URL.").And.DoesNotContain("token");
+            await Assert.That(ConnectionErrors.Describe(error)).Contains("that your account can see. " + (isSent ? "Check the URL." : "It may have been renamed or removed,")).And.DoesNotContain("token");
         }
 
         await Assert.That(ConnectionErrors.Describe(new AdoApiException(AdoErrorKind.NotFound, "x"))).Contains("that the token can see");

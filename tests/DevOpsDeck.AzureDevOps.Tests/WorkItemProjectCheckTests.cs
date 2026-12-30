@@ -12,7 +12,7 @@ public class WorkItemProjectCheckTests
     [Test]
     [Arguments(Elsewhere, AdoErrorKind.OtherProject, "is in Other")]
     [Arguments("""{"count":1,"value":[{"id":7,"rev":1,"fields":{}}]}""", AdoErrorKind.OtherProject, "did not say which project")]
-    [Arguments("""{"count":0,"value":[]}""", AdoErrorKind.NotFound, "work item 7 was deleted, or the token cannot read it")]
+    [Arguments("""{"count":0,"value":[]}""", AdoErrorKind.NotFound, "work item 7 was deleted, or you may not read it")]
     public async Task Nothing_is_changed_unless_the_item_is_in_the_connected_project(string answer, AdoErrorKind kind, string said)
     {
         foreach (var write in new Func<WorkItemsClient, Task>[]

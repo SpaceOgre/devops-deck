@@ -1,7 +1,8 @@
-<!-- The "Replace the token" dialog over the dimmed window (ReplaceTokenPrompt). Esc cancels: the old token stays. -->
+<!-- The "Replace the token" dialog, also from a token to the Azure CLI and back, over the dimmed window (ReplaceTokenPrompt). Esc cancels: the old sign-in stays. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:cli="using:DevOpsDeck.App.Shared.AzureCli"
              xmlns:connection="using:DevOpsDeck.App.Shared.Connection"
              x:Class="DevOpsDeck.App.Shared.Connection.ReplaceTokenOverlay"
              x:DataType="connection:ReplaceTokenPrompt">
@@ -24,16 +25,24 @@
             <ContentControl Content="{Binding Current}">
                 <ContentControl.ContentTemplate>
                     <DataTemplate x:DataType="connection:ReplaceTokenViewModel">
-                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+                        <!-- Has the keyboard while no button can. Not the card: Tab leaves a cycle that takes the focus itself. -->
+                        <Grid Name="Body" Focusable="True" IsTabStop="False" RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
                             <StackPanel Spacing="{StaticResource Space.2}">
-                                <TextBlock Classes="large title" Text="Replace the token" />
+                                <TextBlock Classes="large title" Text="{Binding Title}" TextWrapping="Wrap" />
                                 <TextBlock Classes="secondary" Text="{Binding Consequence}" TextWrapping="Wrap" />
                             </StackPanel>
 
                             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Spacing="{StaticResource Space.3}">
-                                    <connection:TokenGuideView DataContext="{Binding Guide}" />
-                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                    <Panel IsVisible="{Binding UsesAzureCli}">
+                                        <cli:AzureCliWayView DataContext="{Binding Cli}" />
+                                    </Panel>
+                                    <TextBlock Classes="secondary" Text="{Binding StillInUseNote}" TextWrapping="Wrap"
+                                               IsVisible="{Binding StillInUseNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <Panel IsVisible="{Binding UsesToken}">
+                                        <connection:TokenGuideView DataContext="{Binding Guide}" />
+                                    </Panel>
+                                    <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding UsesToken}">
                                         <TextBlock Classes="small secondary" Text="Paste it here" />
                                         <TextBox x:Name="TokenBox" Text="{Binding Token, Mode=TwoWay}" PasswordChar="•"
                                                  PlaceholderText="The new token" AutomationProperties.Name="The new token"
@@ -65,7 +74,7 @@
 
                             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
                                 <Button Content="Cancel" Command="{Binding CancelCommand}" />
-                                <Button Classes="primary" Content="{Binding PrimaryText}" Command="{Binding CheckCommand}" />
+                                <Button Name="PrimaryButton" Classes.primary="{Binding Cli.IsCheckMain}" Content="{Binding PrimaryText}" Command="{Binding CheckCommand}" />
                             </StackPanel>
                         </Grid>
                     </DataTemplate>

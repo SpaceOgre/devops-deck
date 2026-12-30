@@ -77,13 +77,16 @@ internal sealed class TestServices : IDisposable
             NotificationRegistrar = Registrar,
             NotificationMemory = memory ?? Snapshots,
             ViewedFiles = Snapshots,
+            InventedAzureCli = cli as DevOpsDeck.App.Shell.Fixtures.FixtureAzureCli,
         };
     }
 
     public AppServices Services { get; }
 
     /// <summary>Services whose Azure DevOps requests go to <paramref name="transport"/> (a fixture handler), not to routes.</summary>
-    public static TestServices Over(HttpMessageHandler transport) => new(new RouteHandler(), transport);
+    /// <param name="transport">What answers.</param>
+    /// <param name="cli">Fixture mode's Azure CLI, when it takes part.</param>
+    public static TestServices Over(HttpMessageHandler transport, DevOpsDeck.App.Shell.Fixtures.FixtureAzureCli? cli = null) => new(new RouteHandler(), transport, cli: cli);
 
     /// <summary>
     /// <see cref="Over"/> with the database on disk as the app has it, over a copy of the data folder <paramref name="files"/>

@@ -4,6 +4,7 @@ using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Auth;
 
 namespace DevOpsDeck.App.Features.Pipelines.Library;
 
@@ -186,8 +187,9 @@ public static class EditVariableGroup
     }
 
     /// <summary>What a save needs of the token, and of the person: a 401 too, since the group was read with this token right before.</summary>
-    public static string NeedsText =>
-        $"Most likely the token lacks {TokenScopes.VariableGroupsManage.Label}, which is optional and far-reaching, or you may not change this group.";
+    public static string NeedsText(AdoSignIn signIn) => signIn.HasScopes
+        ? $"Most likely the token lacks {TokenScopes.VariableGroupsManage.Label}, which is optional and far-reaching, or you may not change this group."
+        : "Most likely you may not change this group.";
 
     /// <summary>Why the group could not be read, for a notice: Azure DevOps's own words may name it, so they are not in it.</summary>
     public static string UnreadText(AdoApiException error)
@@ -200,7 +202,7 @@ public static class EditVariableGroup
     private static string RefusedText(AdoApiException error) =>
         error.NothingWasSent || error.StatusCode is null ? $"Nothing was saved. {error.Message}"
         : error.Kind is AdoErrorKind.Forbidden or AdoErrorKind.Unauthorized
-            ? $"Azure DevOps refused it, and nothing was saved. {NeedsText}"
+            ? $"Azure DevOps refused it, and nothing was saved. {NeedsText(error.SignIn)}"
             : $"Azure DevOps refused it, and nothing was saved. {error.Message}";
 
     /// <summary>The save as an action: the dialog draws <paramref name="form"/>.</summary>

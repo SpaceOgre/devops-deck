@@ -77,6 +77,9 @@ public sealed class FixtureHandler : HttpMessageHandler
     /// <summary>Parts of an address whose requests are answered 403 (<see cref="FixtureManifest.Refused"/>).</summary>
     public IReadOnlyList<string> Refused { get; init; } = [];
 
+    /// <summary>Whether a request signed in with the Azure CLI's token is answered 401.</summary>
+    public Func<bool>? RefusesBearer { get; set; }
+
     /// <summary>The requests that had no fixture, for tests.</summary>
     public IReadOnlyCollection<string> Unmapped
     {
@@ -113,6 +116,11 @@ public sealed class FixtureHandler : HttpMessageHandler
         lock (_gate)
         {
             _requests.Add($"{request.Method.Method} {shown}{uri.Query}");
+        }
+
+        if (request.Headers.Authorization is { Scheme: "Bearer" } && RefusesBearer?.Invoke() == true)
+        {
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         }
 
         if (Refused.Any(part => path.Contains(part, StringComparison.OrdinalIgnoreCase)))

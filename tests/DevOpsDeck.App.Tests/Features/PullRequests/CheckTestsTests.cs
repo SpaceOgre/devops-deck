@@ -193,8 +193,8 @@ public class CheckTestsTests
         await Assert.That(empty.IsSettled(finished + RunTestRules.PublishWindow)).IsTrue();
         await Assert.That(empty.IsComplete).IsFalse();
         await Assert.That((full with { CoverageError = "x" }).IsSettled(finished + TimeSpan.FromDays(1))).IsFalse();
-        await Assert.That(CheckTests.Refused(finished).IsSettled(finished)).IsTrue();
-        await Assert.That(CheckTests.Refused(finished).IsComplete).IsFalse();
+        await Assert.That(CheckTests.Refused(finished, DevOpsDeck.AzureDevOps.Auth.AdoSignIn.AccessToken).IsSettled(finished)).IsTrue();
+        await Assert.That(CheckTests.Refused(finished, DevOpsDeck.AzureDevOps.Auth.AdoSignIn.AccessToken).IsComplete).IsFalse();
     }
 
     [Test]

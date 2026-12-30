@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Features.Help;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.AzureDevOps;
 
@@ -18,6 +19,9 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
 {
     /// <summary>The <c>--action</c> that opens "Replace the token".</summary>
     public const string ReplaceTokenActionName = "token:replace";
+
+    /// <summary>The <c>--action</c> that opens the dialog from a token to the Azure CLI, or back.</summary>
+    public const string ChangeSignInActionName = "sign-in:change";
 
     /// <summary>The <c>--action</c> that opens "Change the project or team".</summary>
     public const string ChangeProjectActionName = "project:change";
@@ -50,16 +54,37 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
     public ProjectsCard Projects { get; }
 
     /// <summary>What Disconnect removes, in one line.</summary>
-    public string DisconnectNote => _services.KeptProfile.AllInWords is not { } profiles
-        ? "Removes the token and all that was read from this computer"
-        : _services.Connection.Projects.Count > 1 ? $"Removes the token, {profiles} and all that was read from this computer"
-        : "Removes the token, the team profile and all that was read from this computer";
+    public string DisconnectNote
+    {
+        get
+        {
+            string[] gone =
+            [
+                .. HasToken ? ["the token"] : Array.Empty<string>(),
+                .. _services.KeptProfile.AllInWords is { } profiles ? [_services.Connection.Projects.Count > 1 ? profiles : "the team profile"] : Array.Empty<string>(),
+                "all that was read",
+            ];
+            return $"Removes {WordText.Join(gone)} from this computer";
+        }
+    }
 
     public bool IsConnected => _services.Connection.Primary is not null;
 
     public string Organization => _services.Connection.Primary?.Organization.BaseUri.AbsoluteUri.TrimEnd('/') ?? string.Empty;
 
-    public string SignedInAs => _services.Connection.SignedInAs is { } name ? $"Signed in as {name}" : "Signed in";
+    /// <summary>Whether the person signed in with an access token, which has scopes and can be replaced.</summary>
+    public bool HasToken => IsConnected && _services.Connection.CliSignIn is null;
+
+    /// <summary>Whether they did with the Azure CLI, which gives the app all they may do.</summary>
+    public bool HasAzureCli => _services.Connection.CliSignIn is not null;
+
+    /// <summary>How, and as whom.</summary>
+    public string SignedInAs => (HasAzureCli ? "Azure CLI" : "Access token") + (_services.Connection.SignedInAs is { } name ? $", as {name}" : string.Empty);
+
+    /// <summary>What is wrong with the Azure CLI's sign-in, or how and as whom.</summary>
+    public string SignInNote => HasAzureCli && TokenProblem is { } problem ? problem : SignedInAs;
+
+    public bool HasSignInProblem => HasAzureCli && HasTokenProblem;
 
     /// <summary>Where the token is kept, or why it does not work.</summary>
     public string TokenNote => TokenProblem ?? $"The token is kept in {_services.Connection.SecretStoreDescription}";
@@ -90,6 +115,10 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
     /// <summary>Opens the dialog; what the new token can do is checked by itself once it is in use.</summary>
     [RelayCommand(CanExecute = nameof(IsConnected))]
     public Task ReplaceTokenAsync() => _services.ReplaceToken.AskAsync();
+
+    /// <summary>Opens the dialog from the way there is to the other one.</summary>
+    [RelayCommand(CanExecute = nameof(IsConnected))]
+    public Task ChangeSignInAsync() => _services.ReplaceToken.AskAsync(HasAzureCli ? SignInChange.ToToken : SignInChange.ToAzureCli);
 
     /// <summary>
     /// Asks through the action pipeline (a danger button; the dialog names what goes), disconnects on confirm and then
@@ -153,11 +182,16 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
         OnPropertyChanged(nameof(DisconnectNote));
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(Organization));
+        OnPropertyChanged(nameof(HasToken));
+        OnPropertyChanged(nameof(HasAzureCli));
         OnPropertyChanged(nameof(SignedInAs));
+        OnPropertyChanged(nameof(SignInNote));
+        OnPropertyChanged(nameof(HasSignInProblem));
         OnPropertyChanged(nameof(TokenNote));
         OnPropertyChanged(nameof(HasTokenProblem));
         ChangeProjectCommand.NotifyCanExecuteChanged();
         ReplaceTokenCommand.NotifyCanExecuteChanged();
+        ChangeSignInCommand.NotifyCanExecuteChanged();
         DisconnectCommand.NotifyCanExecuteChanged();
         ClearCacheCommand.NotifyCanExecuteChanged();
     }

@@ -121,6 +121,11 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
     public bool Start(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+        if (shell.Services.InventedAzureCli?.Start(name, shell.Services) is { } done)
+        {
+            return done;
+        }
+
         if (name.StartsWith(CommentActionPrefix, StringComparison.OrdinalIgnoreCase))
         {
             if (!shell.Services.Actions.HasComment)

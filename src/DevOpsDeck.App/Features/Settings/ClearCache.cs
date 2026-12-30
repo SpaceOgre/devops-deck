@@ -25,11 +25,11 @@ public static class ClearCache
         return $"Clear the stored lists of {connection.Organization.Name}?";
     }
 
-    public const string Description =
-        "The lists the app keeps for this connection (pull requests, work items, sprints, pipeline runs, approvals), what "
-        + "Settings has seen the token write and its profile pictures are deleted from this computer, as are the files written "
+    public static string Description(bool hasToken) =>
+        "The lists the app keeps for this connection (pull requests, work items, sprints, pipeline runs, approvals)"
+        + (hasToken ? ", what Settings has seen the token write" : string.Empty) + " and its profile pictures are deleted from this computer, as are the files written "
         + "for \"Send to Claude\", and everything loads again from Azure DevOps. The pipeline runs you hid on My work show again. "
-        + "The token, the connection and your settings stay.";
+        + (hasToken ? "The token, the connection" : "The connection, your sign-in") + " and your settings stay.";
 
     /// <summary>Only with a connection.</summary>
     public static ActionAvailability Check(ConnectionService connection)
@@ -48,6 +48,8 @@ public static class ClearCache
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(avatars);
 
+        var hasToken = connection.CliSignIn is null;
+
         // Each project's lists go: with several, all of them are named.
         var projects = connection.Projects;
         var place = projects.Count > 1
@@ -55,7 +57,7 @@ public static class ClearCache
             : $"{current.Organization.Name} · {current.Project} · {current.Team}";
         return ActionRequest.ForLocalChoice(
             Title(current),
-            Description,
+            Description(hasToken),
             place,
             "Clear stored lists",
             async _ =>
@@ -74,9 +76,9 @@ public static class ClearCache
             $"Deleted from this computer:\n"
                 + $"stored lists of {(projects.Count > 1 ? place : current.Organization.Name)}\n"
                 + $"profile pictures of {current.Organization.Name}\n"
-                + $"writes seen with the token on {current.Organization.Name}\n"
+                + (hasToken ? $"writes seen with the token on {current.Organization.Name}\n" : string.Empty)
                 + "files written for Send to Claude\n\n"
-                + $"Kept: token {ConnectionService.SecretKey(current.Organization)}, "
+                + "Kept: " + (hasToken ? $"token {ConnectionService.SecretKey(current.Organization)}, " : string.Empty)
                 + $"connection {place}, settings\n\n"
                 + "Nothing is sent to Azure DevOps; the pages read everything again.");
     }

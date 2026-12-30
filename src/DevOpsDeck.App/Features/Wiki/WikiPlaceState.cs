@@ -34,7 +34,7 @@ internal static class WikiPlaceStates
         WikiPlaceState.Gone => new("The wiki of this text is not shown any more", "It, or its branch, was taken away. Your text is still here: Save lets you put it on another page."),
         WikiPlaceState.Refused => new(
             "The wikis may not be read now",
-            $"Azure DevOps refused them: the token needs {TokenScopes.Wiki.Label}, or you may not see them. Your text is still here, and can be saved once they are shown again."),
+            "Azure DevOps refused them; the Wiki page says more. Your text is still here, and can be saved once they are shown again."),
         WikiPlaceState.Unread => new("The wikis are not read", "Your text is still here, and can be saved once they are. F5 on the Wiki page asks again."),
     };
 }

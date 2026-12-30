@@ -48,17 +48,17 @@ public class AzureCliReplyTests
             .IsEqualTo(new AzureCliProblem.OtherCompany("sample-org", _tenant));
 
     [Test]
-    [Arguments("ERROR: Please run 'az login' to setup account.", "NotSignedIn", "az login")]
-    [Arguments("ERROR: AADSTS700082: The refresh token has expired. To re-authenticate, please run: az login", "NotSignedIn", "az login --tenant " + TenantText)]
-    [Arguments("ERROR: AADSTS50076: use multi-factor authentication. Interactive authentication is needed.", "NotSignedIn", "az login --tenant " + TenantText)]
-    [Arguments("ERROR: AADSTS50020: User account from identity provider does not exist in tenant. az login", "OtherCompany", "az login --tenant " + TenantText)]
-    [Arguments("ERROR: AADSTS90002: Tenant not found.", "OtherCompany", "az login --tenant " + TenantText)]
-    [Arguments("ERROR: AADSTS70043: The refresh token has expired due to sign-in frequency checks.", "NotSignedIn", "az login --tenant " + TenantText)]
+    [Arguments("ERROR: Please run 'az login' to setup account.", "NotSignedIn", "az login --allow-no-subscriptions")]
+    [Arguments("ERROR: AADSTS700082: The refresh token has expired. To re-authenticate, please run: az login", "NotSignedIn", "az login --allow-no-subscriptions --tenant " + TenantText)]
+    [Arguments("ERROR: AADSTS50076: use multi-factor authentication. Interactive authentication is needed.", "NotSignedIn", "az login --allow-no-subscriptions --tenant " + TenantText)]
+    [Arguments("ERROR: AADSTS50020: User account from identity provider does not exist in tenant. az login", "OtherCompany", "az login --allow-no-subscriptions --tenant " + TenantText)]
+    [Arguments("ERROR: AADSTS90002: Tenant not found.", "OtherCompany", "az login --allow-no-subscriptions --tenant " + TenantText)]
+    [Arguments("ERROR: AADSTS70043: The refresh token has expired due to sign-in frequency checks.", "NotSignedIn", "az login --allow-no-subscriptions --tenant " + TenantText)]
     [Arguments("ERROR: AADSTS65001: The user has not consented. Send an interactive authorization request. az login", "NotLetIn", null)]
     [Arguments("ERROR: AADSTS500011: The resource principal was not found. az login", "NotLetIn", null)]
     [Arguments("ERROR: AADSTS7000112: Application is disabled.", "NotLetIn", null)]
     [Arguments("ERROR: AADSTS50196: The server ended the request: a loop. Please run: az login", "OtherError", null)]
-    [Arguments("ERROR: AADSTS1234567890123: no such number. Please run: az login", "NotSignedIn", "az login")]
+    [Arguments("ERROR: AADSTS1234567890123: no such number. Please run: az login", "NotSignedIn", "az login --allow-no-subscriptions")]
     [Arguments("ERROR: AADSTS53003: Access has been blocked by Conditional Access policies. az login", "NotLetIn", null)]
     [Arguments("ERROR: HTTPSConnectionPool(host='login.microsoftonline.com', port=443): Max retries exceeded with url: /x", "NotAsked", null)]
     [Arguments("The command failed with an unexpected error. KeyError", "NotUnderstood", null)]
@@ -68,7 +68,7 @@ public class AzureCliReplyTests
         var problem = (AzureCliProblem)AzureCliReply.Read(1, default, $"{Marked} {errors}", _organization, _tenant).Value!;
 
         await Assert.That(problem.GetType().Name).IsEqualTo(outcome);
-        await Assert.That(problem.Command).IsEqualTo(command);
+        await Assert.That(problem.Login?.Command).IsEqualTo(command);
         await Assert.That(problem.ToString()).DoesNotContain(Marked);
         await Assert.That(problem.Kind).IsEqualTo(outcome == "NotAsked" ? AdoErrorKind.Network : AdoErrorKind.SignInRequired);
     }
@@ -87,7 +87,7 @@ public class AzureCliReplyTests
         AzureCliProblem[] all =
         [
             new AzureCliProblem.NotInstalled(), new AzureCliProblem.NotSignedIn(null), new AzureCliProblem.NotSignedIn(_tenant),
-            new AzureCliProblem.OtherCompany("sample-org", _tenant), new AzureCliProblem.NotLetIn("sample-org"), new AzureCliProblem.Expired(_tenant),
+            new AzureCliProblem.OtherCompany("sample-org", _tenant), new AzureCliProblem.NotLetIn("sample-org"), new AzureCliProblem.NoLongerLetIn("sample-org"), new AzureCliProblem.Expired(_tenant),
             new AzureCliProblem.TookTooLong(), new AzureCliProblem.NotUnderstood(), new AzureCliProblem.AnotherPerson("sample-org", _tenant),
             new AzureCliProblem.NotAsked(AdoErrorKind.Network), new AzureCliProblem.NotAsked(AdoErrorKind.Server), new AzureCliProblem.OtherError(50196),
             new AzureCliProblem.NoOrganization(),
@@ -96,7 +96,7 @@ public class AzureCliReplyTests
         foreach (var problem in all)
         {
             await Assert.That(problem.Text).EndsWith(".").And.DoesNotContain("get-access-token");
-            await Assert.That(problem.Command is null or "az login" or $"az login --tenant {TenantText}").IsTrue();
+            await Assert.That(problem.Login?.Command is null or "az login --allow-no-subscriptions" or $"az login --allow-no-subscriptions --tenant {TenantText}").IsTrue();
             var told = false;
             var said = ProjectGroups.TokenOnce(
                 [new ProjectNote("One", problem.Text, IsError: true), new ProjectNote("Two", problem.Text, IsError: true)], ref told);

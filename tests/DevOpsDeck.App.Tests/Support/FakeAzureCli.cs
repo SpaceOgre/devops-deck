@@ -20,6 +20,32 @@ internal sealed class FakeAzureCli(Func<AzureCliAnswer> answer) : IAzureCli
     /// <summary>How many questions were ended before their answer.</summary>
     public int Ended { get; private set; }
 
+    /// <summary>What became of each window; null: it stays open until the wait is cancelled.</summary>
+    public Func<AzureCliWindow?> Window { get; set; } = () => AzureCliWindow.Closed;
+
+    /// <summary>When set, the window is open until this says what became of it.</summary>
+    public Task<AzureCliWindow>? WindowEnd { get; set; }
+
+    /// <summary>The sign-ins a window was opened for so far.</summary>
+    public List<AzureCliLogin> Opened { get; } = [];
+
+    public async Task<AzureCliWindow> SignInAsync(AzureCliLogin login, CancellationToken cancellationToken)
+    {
+        Opened.Add(login);
+        if (WindowEnd is { } end)
+        {
+            return await end.WaitAsync(cancellationToken);
+        }
+
+        if (Window() is { } window)
+        {
+            return window;
+        }
+
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        return AzureCliWindow.Closed;
+    }
+
     public async Task<AzureCliAnswer> AskAsync(AdoOrganization organization, Guid? tenant, CancellationToken cancellationToken)
     {
         Asked.Add(tenant);

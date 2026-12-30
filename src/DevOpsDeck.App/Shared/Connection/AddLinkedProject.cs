@@ -92,7 +92,7 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
             project = Guid.TryParse(named, out var id) ? projects.FirstOrDefault(p => p.Id == id) : ConnectionSwitcher.Find(projects, named);
             if (project is null)
             {
-                Fail($"The project was not added: it was not found in {current.Organization.Name}, or the token cannot see it.");
+                Fail($"The project was not added: it was not found in {current.Organization.Name}, or you may not see it.");
                 return;
             }
 
@@ -122,7 +122,7 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
 
         if (team is null)
         {
-            Fail($"{project.Name} was not added: it has no team the token can see.");
+            Fail($"{project.Name} was not added: it has no team you can see.");
             return;
         }
 

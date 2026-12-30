@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Drafts;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Features.Wiki;
@@ -163,7 +164,7 @@ public sealed class WikiSave(ActiveConnection connection, WikiPlace place, strin
 
         return error.Kind is AdoErrorKind.Forbidden or AdoErrorKind.Unauthorized
             ? new(
-                $"Azure DevOps refused it. The token needs {TokenScopes.WikiEditing.Label}, or you may not change this wiki{(place.Wiki.IsCode ? ", or its branch takes changes only through a pull request" : string.Empty)}.",
+                $"Azure DevOps refused it. {WordText.Capital(error.SignIn.Lacks(TokenScopes.WikiEditing.Label, "you may not change this wiki"))}{(place.Wiki.IsCode ? ", or its branch takes changes only through a pull request" : string.Empty)}.",
                 error,
                 OffersBrowser: true)
             : new($"Azure DevOps refused it. {error.Message}", OffersBrowser: place.Wiki.IsCode);

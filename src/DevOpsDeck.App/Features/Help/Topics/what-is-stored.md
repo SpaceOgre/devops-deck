@@ -2,7 +2,7 @@ What DevOpsDeck keeps on this computer. [Settings › About](place:settings-abou
 
 | What | Where |
 |---|---|
-| Your token | the system's secret store |
+| Your token | the system's secret store. With the Azure CLI nothing is stored: the app keeps its key in memory only |
 | Settings, the connection, the applied team profile and the wiki you chose | `settings.json` in the data folder |
 | Stored lists (of a wiki its name and branches, never its pages; the Library's variables never), profile pictures, what the last check of the token said, files marked as viewed, what was notified | `snapshots.db` in the data folder |
 | Draft comments on pull requests, until you publish or discard them | `drafts` in the data folder |

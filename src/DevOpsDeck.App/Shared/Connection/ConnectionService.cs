@@ -36,6 +36,7 @@ public sealed partial class ConnectionService : ObservableObject
 {
     private readonly SettingsStore _settings;
     private readonly ISecretStore _secrets;
+    private readonly StoredTokens _tokens;
     private readonly SyncEngine _sync;
     private readonly HttpClient _httpClient;
     private readonly AdoHttpOptions _options;
@@ -50,6 +51,7 @@ public sealed partial class ConnectionService : ObservableObject
         _log = log ?? NullAppLog.Instance;
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
+        _tokens = new StoredTokens(secrets, _log);
         _sync = sync ?? throw new ArgumentNullException(nameof(sync));
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _options = options ?? new AdoHttpOptions();
@@ -259,9 +261,10 @@ public sealed partial class ConnectionService : ObservableObject
             ?? throw new SecretStoreException($"No saved token for {organization.Name}: paste your personal access token."));
         var previous = Primary?.Organization
             ?? (_settings.Current.Connection is { } saved && AdoOrganization.TryParse(saved.OrganizationUrl, out var parsed, out _) ? parsed : null);
+        var tokenBefore = cliBefore is null ? ReadSavedToken(organization) : null;
         if (typed is not null)
         {
-            var isNewToken = !string.Equals(typed, ReadSavedToken(organization), StringComparison.Ordinal);
+            var isNewToken = !string.Equals(typed, tokenBefore, StringComparison.Ordinal);
             _secrets.Write(SecretKey(organization), typed);
             if (isNewToken)
             {
@@ -303,19 +306,9 @@ public sealed partial class ConnectionService : ObservableObject
                     : s.PipelineRuns,
             });
         }
-        catch when (previous is null || !IsSameOrganization(previous, organization) || (typed is not null && cliBefore is not null))
+        catch when (typed is not null)
         {
-            // Not saved, so nothing would ever read or remove this token.
-            try
-            {
-                _secrets.Delete(SecretKey(organization));
-            }
-            catch (SecretStoreException)
-            {
-                // Why the save failed is what to tell, not this.
-                _log.Warning("connection", "The token of a connection that was not saved could not be removed from the secret store.");
-            }
-
+            _tokens.PutBack(organization, tokenBefore);
             throw;
         }
 
@@ -352,15 +345,22 @@ public sealed partial class ConnectionService : ObservableObject
     // The organisation's access token, and what was seen of it, once it is signed in to with the Azure CLI.
     private async Task<string?> RemoveTokenAsync(AdoOrganization organization)
     {
+        // First: whatever ends the app after this leaves no token.
+        var isRemoved = _tokens.Remove(organization);
         await TokenAccess.ForgetStoredAsync(organization.BaseUri.AbsoluteUri);
-        try
+        return isRemoved ? null
+            : $"You are connected with your Azure CLI sign-in, but the access token for {organization.Name} could not be removed: remove it from {_secrets.Description} yourself.";
+    }
+
+    /// <summary>
+    /// Removes the access token that is still stored though the connection signs in with the Azure CLI: the app ended between
+    /// saving that and removing the token. Once, after the start; on the UI thread, before anything can be changed.
+    /// </summary>
+    public void RemoveTokenLeftBehind()
+    {
+        if (CliSignIn is not null && Primary is { } connection && _tokens.Read(connection.Organization) is not null)
         {
-            _secrets.Delete(SecretKey(organization));
-            return null;
-        }
-        catch (SecretStoreException)
-        {
-            return $"You are connected with your Azure CLI sign-in, but the access token for {organization.Name} could not be removed: remove it from {_secrets.Description} yourself.";
+            _log.Info("connection", $"An access token no longer in use was {(_tokens.Remove(connection.Organization) ? "removed" : "found, and not removed")}.");
         }
     }
 
@@ -368,16 +368,9 @@ public sealed partial class ConnectionService : ObservableObject
     private async Task<string?> RemoveAsync(AdoOrganization left, AdoOrganization now)
     {
         var kept = new List<string>();
-        if (!IsSameOrganization(left, now))
+        if (!IsSameOrganization(left, now) && !_tokens.Remove(left))
         {
-            try
-            {
-                _secrets.Delete(SecretKey(left));
-            }
-            catch (SecretStoreException)
-            {
-                kept.Add($"its token (remove it from {_secrets.Description} yourself)");
-            }
+            kept.Add($"its token (remove it from {_secrets.Description} yourself)");
         }
 
         var cacheKey = left.BaseUri.AbsoluteUri;
@@ -753,14 +746,7 @@ public sealed partial class ConnectionService : ObservableObject
             return null;
         }
 
-        try
-        {
-            return _secrets.Read(SecretKey(organization)) is { Length: > 0 } token ? token : null;
-        }
-        catch (SecretStoreException)
-        {
-            return null;
-        }
+        return _tokens.Read(organization);
     }
 
     private async Task VerifyCoreAsync(ActiveConnection connection, CancellationToken cancellationToken)

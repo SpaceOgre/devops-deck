@@ -76,9 +76,9 @@ public class ConnectionSwitcherTests
     }
 
     [Test]
-    [Arguments("Nobody's Project", false, "Its project, Nobody's Project, was not found in sample-org, or the token cannot see it.")]
+    [Arguments("Nobody's Project", false, "Its project, Nobody's Project, was not found in sample-org, or you may not see it.")]
     [Arguments("Zeta Project", true, "Its project could not be read.")]
-    [Arguments("Zeta Project", false, "Zeta Project has no team the token can see.")]
+    [Arguments("Zeta Project", false, "Zeta Project has no team you can see.")]
     public async Task A_profile_whose_project_cannot_be_used_changes_nothing_and_says_why(string project, bool refused, string why)
     {
         var handler = SampleJson.Organisation();

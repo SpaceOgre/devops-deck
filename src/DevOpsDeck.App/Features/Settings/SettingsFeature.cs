@@ -47,8 +47,14 @@ public static class SettingsFeature
 
         yield return new PaletteCommand(ConnectionCommandTitle, () => Open(navigator, $"{SettingsViewModel.TabActionPrefix}connection"))
         {
-            Keywords = "organisation project team change switch replace token disconnect",
+            Keywords = "organisation project team change switch replace token disconnect sign in azure cli",
         };
+        if (context.Services.Connection.CliSignIn is not null)
+        {
+            // The Azure CLI's sign-in has no scopes to show.
+            yield break;
+        }
+
         yield return new PaletteCommand(TokenCommandTitle, () => Open(navigator, TokenTabViewModel.ScopesActionName))
         {
             Keywords = "token scopes permissions pat check refused",

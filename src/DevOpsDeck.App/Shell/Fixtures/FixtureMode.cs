@@ -85,6 +85,7 @@ public sealed class FixtureMode : IDisposable
             {
                 Refused = own.Refused,
                 LeftOut = own.LeftOut,
+                AzureCli = own.AzureCli,
                 MoreProjects = own.MoreProjects?.Select(p => p with { From = Path.Combine(ownFolder, p.From) }).ToList() ?? manifest.MoreProjects,
                 Connection = own.Connection ?? manifest.Connection,
 
@@ -226,13 +227,17 @@ public sealed class FixtureMode : IDisposable
             MoreProjects = MoreProjects.Count == 0 ? null
                 : withProfile ? MoreProjects
                 : [.. MoreProjects.Select(p => SavedProject.Create(p.Project, p.ProjectId, p.Team, p.TeamId, p.Follow, profile: null))],
+            SignIn = Manifest.AzureCli ? new SavedSignIn(DevOpsDeck.AzureDevOps.Auth.AdoSignIn.AzureCli, FixtureAzureCli.Tenant) : null,
         }));
         if (Manifest.LeftOut is { Count: > 0 } known)
         {
             settings.Update(s => s with { Access = AccessSettings.Of(s).WithRefused([.. known.Select(AccessArea.Find).OfType<AccessArea>()], Time.GetUtcNow()) });
         }
 
-        secrets.Write(ConnectionService.SecretKey(Organization), Token);
+        if (!Manifest.AzureCli)
+        {
+            secrets.Write(ConnectionService.SecretKey(Organization), Token);
+        }
     }
 
     public void Dispose()

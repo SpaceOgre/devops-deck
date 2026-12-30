@@ -70,7 +70,7 @@
                 <StackPanel Grid.Row="3" Grid.Column="1" Spacing="{StaticResource Space.1}">
                     <TextBox Text="{Binding Message, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
                              MaxHeight="{StaticResource Size.MessageBox.Min}" Classes.first="{Binding IsAskedAgain}" AutomationProperties.Name="Message, optional" />
-                    <TextBlock Classes="small muted" Text="{Binding MessageNote}" TextWrapping="Wrap" />
+                    <TextBlock Classes="small muted" Text="{Binding MessageNote}" TextWrapping="Wrap" IsVisible="{Binding MessageNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
             </Grid>
 

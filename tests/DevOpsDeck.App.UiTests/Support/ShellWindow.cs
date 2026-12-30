@@ -40,20 +40,22 @@ internal static class ShellWindow
     /// <summary>
     /// The window on <paramref name="startPage"/>, shown and idle, 900 px high, with people's pictures; gives back what
     /// <paramref name="body"/> found wrong. <paramref name="before"/> runs before the start (to hold requests), and with
-    /// <paramref name="waitIdle"/> false the body starts while the first page may still be loading.
+    /// <paramref name="waitIdle"/> false the body starts while the first page may still be loading. <paramref name="fixtures"/>
+    /// makes another set than the default one.
     /// </summary>
     public static Task<List<string>> RunAsync(
         Func<MainWindow, MainWindowViewModel, TestServices, List<string>, Task> body,
         Action<DefaultFixtures>? before = null,
         bool waitIdle = true,
         string startPage = MainWindowViewModel.HomePage,
-        double width = 1440) =>
+        double width = 1440,
+        Func<DefaultFixtures>? fixtures = null) =>
         HeadlessApp.RunAsync(async () =>
         {
             var found = new List<string>();
-            using var fixtures = new DefaultFixtures();
-            before?.Invoke(fixtures);
-            using var test = fixtures.Services();
+            using var azure = fixtures?.Invoke() ?? new DefaultFixtures();
+            before?.Invoke(azure);
+            using var test = azure.Services();
             var (shell, window) = Create(test, width, avatars: true);
             shell.Start(startPage);
             window.Show();

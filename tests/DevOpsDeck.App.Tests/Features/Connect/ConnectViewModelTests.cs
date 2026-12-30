@@ -574,7 +574,7 @@ public class ConnectViewModelTests
         connect.Next();
 
         await Assert.That(connect.Step).IsEqualTo(ConnectStep.Organisation);
-        await Assert.That(connect.Error).IsEqualTo("You are connected to sample-org already. Its project, team and token are changed in Settings › Connection.");
+        await Assert.That(connect.Error).IsEqualTo("You are connected to sample-org already. Its project, team and sign-in are changed in Settings › Connection.");
     }
 
     [Test]
