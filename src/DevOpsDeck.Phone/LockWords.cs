@@ -48,6 +48,6 @@ public static class LockWords
 
     /// <summary>What is under "Remember the lists".</summary>
     public static string UnderLists(bool isOn, PhoneOs os) => isOn
-        ? "Starts faster, and keeps texts you have not sent."
-        : $"Off: the app starts empty. If {os.Name} stops it, it forgets unsent texts, and which changes may have been sent, deployments and tags aside.";
+        ? "Starts faster, and keeps texts you have not sent and which files you viewed."
+        : $"Off: the app starts empty. If {os.Name} stops it, it forgets unsent texts, viewed files, and which changes may have been sent, deployments and tags aside.";
 }

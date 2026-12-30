@@ -8,6 +8,7 @@ using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.App.Shared.Profiles;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Auth;
 using DevOpsDeck.Phone.Code;
@@ -58,9 +59,10 @@ public sealed class PhoneSession : IDisposable
     // The search that was last in sight: a file opened from a hit looks for its words.
     private SearchPage? _searching;
 
-    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, KeptTexts texts, UnsureChanges unsure, TimeProvider time, PullChoices choices)
+    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, KeptTexts texts, UnsureChanges unsure, TimeProvider time, PullChoices choices, IViewedFileStore marks)
     {
         Saved = saved;
+        _marks = new ViewedMarkWrites(marks);
         Time = time;
         _store = store;
         (_texts, _unsure) = (texts, unsure);
@@ -101,6 +103,8 @@ public sealed class PhoneSession : IDisposable
             _send, unsure, new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, IsTag: true),
             () => new DeploymentReads(() => _send.MayStartDeployments() ? Team : null, _answered, time), time, OutdateVersions);
     }
+
+    private readonly ViewedMarkWrites _marks;
 
     /// <summary>Starting a deployment.</summary>
     public DeploymentStarts Starts { get; }
@@ -228,11 +232,11 @@ public sealed class PhoneSession : IDisposable
     /// <param name="texts">The comments that are not sent; null: in memory only.</param>
     /// <param name="unsure">The changes without an answer; null: in memory only.</param>
     /// <param name="choices">Each project's pull request tab and filter; null: this session's own.</param>
-    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time, KeptTexts? texts = null, UnsureChanges? unsure = null, PullChoices? choices = null)
+    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time, KeptTexts? texts = null, UnsureChanges? unsure = null, PullChoices? choices = null, IViewedFileStore? marks = null)
     {
         ArgumentNullException.ThrowIfNull(saved);
         return AdoOrganization.TryParse(saved.Organisation, out var organisation, out var error)
-            ? new PhoneSession(saved, organisation, token, network, store, texts ?? new KeptTexts(null, null, time, isOn: false), unsure ?? new UnsureChanges(null, null, isOn: false), time, choices ?? new PullChoices())
+            ? new PhoneSession(saved, organisation, token, network, store, texts ?? new KeptTexts(null, null, time, isOn: false), unsure ?? new UnsureChanges(null, null, isOn: false), time, choices ?? new PullChoices(), marks ?? new InMemoryViewedFileStore())
             : throw new ArgumentException(error, nameof(saved));
     }
 
@@ -286,7 +290,11 @@ public sealed class PhoneSession : IDisposable
     {
         if (!_pullRequests.TryGetValue(id, out var page))
         {
-            _pullRequests[id] = page = new PullRequestPage(id, _connection, Lists, Time) { Moment = () => Votes.Moment };
+            _pullRequests[id] = page = new PullRequestPage(id, _connection, Lists, Time)
+            {
+                Moment = () => Votes.Moment,
+                Marks = new PullRequestMarks(_marks, PhoneViewedMarks.ConnectionKey(Saved.Organisation, Saved.ProjectId), Time),
+            };
             foreach (var write in PullRequestWrites)
             {
                 page.WasRead += write.Seen;

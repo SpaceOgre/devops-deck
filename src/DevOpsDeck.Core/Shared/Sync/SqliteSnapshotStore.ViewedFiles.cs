@@ -72,6 +72,28 @@ public sealed partial class SqliteSnapshotStore
             cancellationToken);
     }
 
+    /// <summary>Deletes the viewed marks of every connection but these.</summary>
+    public Task KeepViewedFilesOfAsync(IReadOnlyCollection<string> connections, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connections);
+        var kept = connections.ToList();
+        return RunAsync<object?>(
+            db =>
+            {
+                using var command = db.CreateCommand();
+                var names = kept.Select((_, i) => "$kept" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+                command.CommandText = "PRAGMA secure_delete = ON; DELETE FROM viewed_files WHERE connection NOT IN (" + string.Join(", ", names) + ")";
+                for (var i = 0; i < kept.Count; i++)
+                {
+                    command.Parameters.AddWithValue(names[i], kept[i]);
+                }
+
+                command.ExecuteNonQuery();
+                return null;
+            },
+            cancellationToken);
+    }
+
     public Task ClearViewedFilesAsync(string connection, string pullRequest, IReadOnlyCollection<string> paths, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(paths);

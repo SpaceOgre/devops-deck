@@ -290,7 +290,7 @@ internal sealed class PullRequestView : ScreenView
             file is null ? null : () => _shell.Navigation.Push(new FileScreen(_page.Id, file.Path, thread.Id))));
     }
 
-    private Control FilesTab(PullRequestDetails details) => Part("files", [_page.Files.Value, _page.Files.Trouble, _page.Files.IsReading, details], () =>
+    private Control FilesTab(PullRequestDetails details) => Part("files", [_page.Files.Value, _page.Files.Trouble, _page.Files.IsReading, details, _page.Marks?.Version], () =>
     {
         var list = new StackPanel();
         if (_page.Files.Trouble is { } trouble && !_page.Files.IsReading)
@@ -309,9 +309,20 @@ internal sealed class PullRequestView : ScreenView
         }
 
         list.Children.Add(Ui.Padded(Ui.Small(files.SummaryText), Sizes.IconGap));
+        var marks = _page.Marks is { IsRead: true } read ? read : null;
+        if (marks is not null && files.Shown.Count > 0)
+        {
+            list.Children.Add(ViewedViews.Head(marks, files.Shown));
+        }
+
         string? folder = null;
         foreach (var file in files.Shown)
         {
+            if (marks is { HideViewed: true } && marks.IsViewed(file))
+            {
+                continue;
+            }
+
             if (!string.Equals(folder, file.Folder, StringComparison.OrdinalIgnoreCase))
             {
                 folder = file.Folder;
@@ -323,7 +334,13 @@ internal sealed class PullRequestView : ScreenView
                 }.Token(Border.BackgroundProperty, "Surface.Raised").Token(Border.BorderBrushProperty, "Border.Subtle"));
             }
 
-            list.Children.Add(FileRow(file, _page.OpenThreadsOn(file), () => _shell.Navigation.Push(new FileScreen(_page.Id, file.Path))));
+            var row = FileRow(file, _page.OpenThreadsOn(file), marks?.StateOf(file), () => _shell.Navigation.Push(new FileScreen(_page.Id, file.Path)));
+            list.Children.Add(marks is null ? row : ViewedViews.WithBox(row, marks, file));
+        }
+
+        if (marks is not null && ViewedViews.Hidden(marks, files.Shown) is { } hidden)
+        {
+            list.Children.Add(hidden);
         }
 
         if (files.MoreText is { Length: > 0 } more)
@@ -334,7 +351,8 @@ internal sealed class PullRequestView : ScreenView
         return list;
     });
 
-    private static Control FileRow(ChangedFile file, int comments, Action open)
+    /// <param name="viewed">Its mark; null while the marks are not there, and then the row has no box.</param>
+    private static Control FileRow(ChangedFile file, int comments, FileViewedState? viewed, Action open)
     {
         var (letter, word, tone) = file.Kind switch
         {
@@ -346,7 +364,12 @@ internal sealed class PullRequestView : ScreenView
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = Sizes.IconGap };
         var type = FileType.Of(file.Name);
         grid.Children.Add(Ui.Icon(type.Icon, colour: type.Token));
-        var text = Ui.Column(3, Ui.Text(file.Name));
+        var text = Ui.Column(3, Ui.Text(file.Name, colour: viewed == FileViewedState.Viewed ? "Text.Muted" : "Text.Primary"));
+        if (viewed == FileViewedState.ChangedSinceViewed)
+        {
+            text.Children.Add(Ui.Small(ViewedViews.Changed, "Status.Waiting.Foreground", bold: true));
+        }
+
         if (file.OriginalPath is { } original)
         {
             text.Children.Add(Ui.Small($"from {original.TrimStart('/')}"));
@@ -361,6 +384,15 @@ internal sealed class PullRequestView : ScreenView
         }
 
         grid.Children.Add(Ui.Badge(letter, tone).At(column: 3));
-        return Ui.RowOf(grid, $"{file.Name}, {word}{(comments > 0 ? $", {comments} open comments" : null)}", open);
+
+        // The box lies over the end of the row.
+        grid.Margin = new Thickness(0, 0, viewed is null ? 0 : Sizes.Touch - Sizes.SmallGap, 0);
+        var state = viewed switch
+        {
+            FileViewedState.Viewed => ", viewed",
+            FileViewedState.ChangedSinceViewed => ", changed since you viewed it",
+            FileViewedState.NotViewed or null => null,
+        };
+        return Ui.RowOf(grid, $"{file.Name}, {word}{(comments > 0 ? $", {comments} open comments" : null)}{state}", open);
     }
 }
