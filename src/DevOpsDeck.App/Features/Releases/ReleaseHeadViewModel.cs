@@ -50,7 +50,7 @@ public sealed partial class ReleaseHeadViewModel(SettingsStore settings, IReadOn
         if (calendar is null || Calendar is null || !Calendar.StandsFor(calendar))
         {
             Calendar = calendar;
-            Labels = [.. Environments.Select((e, i) => new CalendarEnvironmentLabel(e, calendar is not null && i < calendar.Environments.Count ? calendar.Environments[i].Runs : null))];
+            Labels = [.. Environments.Select((e, i) => CalendarEnvironmentLabel.Of(e, calendar is not null && i < calendar.Environments.Count ? calendar.Environments[i] : null))];
         }
     }
 
@@ -69,5 +69,22 @@ public sealed partial class ReleaseHeadViewModel(SettingsStore settings, IReadOn
 
 /// <summary>An environment's label beside its calendar row.</summary>
 /// <param name="Header">Its name and tone.</param>
-/// <param name="Runs">What runs there now, or null when that is not known.</param>
-public sealed record CalendarEnvironmentLabel(EnvironmentHeader Header, string? Runs);
+/// <param name="Runs">
+/// The version or branch alone; where the apps have none in common, or it is not known, the phone's words for that
+/// (<see cref="CalendarTables.Words"/>). Null only without a calendar.
+/// </param>
+/// <param name="Said">What a screen reader hears of it: the version with its parts note.</param>
+/// <param name="IsName">Whether <paramref name="Runs"/> is a version or branch, not words.</param>
+public sealed record CalendarEnvironmentLabel(EnvironmentHeader Header, string? Runs, string? Said, bool IsName)
+{
+    internal static CalendarEnvironmentLabel Of(EnvironmentHeader header, CalendarEnvironment? environment)
+    {
+        if (environment is null)
+        {
+            return new(header, null, null, false);
+        }
+
+        var (version, note) = CalendarTables.Words(environment.Running);
+        return new(header, version ?? note, version is null || note is null ? version ?? note : $"{version}, {note}", version is not null);
+    }
+}

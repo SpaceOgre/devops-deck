@@ -99,7 +99,7 @@ public sealed class PipelinesPlaceTests
         await Assert.That(head.Then).IsEqualTo("v2.8.0 is on its way to test. Prod expected in 7 days, Mon 21 Dec · w52");
         await Assert.That(calendar.Sprints.Select(s => s.Line)).IsEquivalentTo(_lines, CollectionOrdering.Matching);
         await Assert.That(calendar.Environments.Select(e => e.Environment)).IsEquivalentTo(page.CalendarEnvironments.Select(e => e.Name), CollectionOrdering.Matching);
-        await Assert.That(calendar.Environments.Select(e => (e.Environment, e.Runs))).IsEquivalentTo(
+        await Assert.That(calendar.Environments.Select(e => (e.Environment, CalendarTables.Words(e.Running).Version))).IsEquivalentTo(
             new (string, string?)[] { ("Test", "v2.7.1"), ("Prod", "v2.7.1"), ("Demo", "v2.7.0") }, CollectionOrdering.Matching);
 
         // Another sprint in the list changes nothing over it, and nothing is asked.
@@ -142,7 +142,7 @@ public sealed class PipelinesPlaceTests
         var page = app.App.Session.Team!.Releases!;
         await page.OpenAsync();
 
-        await Assert.That(page.Calendar!.Environments.Select(e => (e.Runs, e.Spans.Count))).IsEquivalentTo([((string?)null, 0), (null, 0), (null, 0)]);
+        await Assert.That(page.Calendar!.Environments.Select(e => (CalendarTables.Words(e.Running).Version, e.Spans.Count))).IsEquivalentTo([((string?)null, 0), (null, 0), (null, 0)]);
         await Assert.That(page.Calendar.Environments[0].Said).IsEqualTo("Test: what runs there is not known.");
     }
 

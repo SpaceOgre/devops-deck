@@ -25,7 +25,7 @@ public enum CalendarPhase
 /// What the Releases page's calendar draws, worked out from the sprints the page shows by itself and, for the
 /// environments, from the deploy targets' states. Days are counted from <see cref="First"/>'s local midnight, so a place
 /// is a number and drawing only scales it. A word that does not fit where it goes is left out by the drawing; every fact
-/// is in a tooltip and in the <c>Said</c> text, so nothing is in colour or in a word that may be left out alone. No bar is
+/// is in a row's table (<see cref="CalendarTables"/>) and in the <c>Said</c> text, so nothing is in colour or in a word that may be left out alone. No bar is
 /// drawn where nothing is known: an environment's history reaches back to the runs read, and ends where a target's
 /// running version is not known. No Avalonia types.
 /// </summary>
@@ -297,13 +297,6 @@ public sealed record RunningUnknown : CalendarRunning;
 /// <param name="Tip">All of it in words.</param>
 public sealed record CalendarSpan(double From, double To, CalendarRunning Running, bool IsNow, bool IsVersion, string Tip)
 {
-    /// <summary>The version or branch every target ran, with the parts where only some; null when they ran different ones.</summary>
-    public string? Word => Running switch
-    {
-        RunningAlike alike => alike.Run.Noted(alike.Run.Name),
-        RunningApart or RunningUnknown => null,
-    };
-
     /// <summary>The day it was first there; earlier than <see cref="From"/> says when it is before the calendar.</summary>
     public DateOnly Since { get; init; }
 
@@ -347,9 +340,6 @@ public sealed record CalendarEnvironment(
     CalendarNote? Note,
     string Said)
 {
-    /// <summary>The version or branch every target runs, with the parts where only some; null when they run different ones or it is not known.</summary>
-    public string? Runs => Spans.Count > 0 && Spans[^1] is { IsNow: true } now ? now.Word : null;
-
     internal static CalendarEnvironment Of(string environment, IReadOnlyList<TargetDeployments> targets, ReleaseCalendar.Scale scale, DateTimeOffset now)
     {
         // A run that could not be read may have deployed anything: no history is claimed then.

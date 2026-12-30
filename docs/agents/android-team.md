@@ -60,7 +60,7 @@ request build has every deploy stage pending, and would be "queued" for producti
   over the whole width; a bar holds the version alone, and the Mondays stand under the bars (`CalendarView`). The line has
   the environment, what runs there, which parts, "since" and what waits. Where apps differ it says so ("different
   versions"), and what is not known is said so: never nothing.
-- **A tap on a row opens its table** under the calendar (`CalendarTables`): a sprint's parts, freeze, expected release and
+- **A tap on a row opens its table** under the calendar (`CalendarTables`, in Core, the computer's too): a sprint's parts, freeze, expected release and
   tags; an environment's versions, newest first, and what failed. The same row or the cross closes it, another takes its
   place, and it stays through a read that says the same until its row is gone (`CalendarChoice`). The rows come from the
   data `ReleaseCalendar` gives (`CalendarRunning`, the days), never from splitting a sentence. A screen reader reads each
