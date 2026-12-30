@@ -81,6 +81,7 @@ A real iPhone, SideStore itself, an iPad, VoiceOver. What only a phone shows, in
 5. Press and hold a description until it ticks, mark words, copy them and paste them in another app.
 6. Share an item, and open it in the browser.
 7. In a comment, add a photo, also a large one taken lying on its side: it stands upright in the preview.
-8. Settings, team profile: choose a `.profile.json` from Files (`profiles/example.profile.json`).
+8. Save `profiles/example.profile.json` to Files. In Settings open the project and choose it as its team profile: the
+   app reads it, or says why it does not fit.
 9. Change the text size in iOS's Settings while the app is open, and come back.
 10. Switch the phone between light and dark, and choose each theme in the app's Settings.
