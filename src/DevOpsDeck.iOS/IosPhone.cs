@@ -155,7 +155,10 @@ internal sealed class IosPhone : IPhoneBrowser, IPhoneTexts, IPhoneLock, IPhoneF
 
     public void LongPress()
     {
+        // Deprecated from iOS 17.5 for one that is tied to a view, which iOS 16 does not have; it still ticks.
+#pragma warning disable CA1422
         using var tick = new UIImpactFeedbackGenerator(UIImpactFeedbackStyle.Medium);
+#pragma warning restore CA1422
         tick.ImpactOccurred();
     }
 

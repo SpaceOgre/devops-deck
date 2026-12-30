@@ -57,11 +57,10 @@ internal static class IosFiles
     // On another thread, until it is ended. The photo as it is where a text can hold its kind, else as iOS can give it.
     private static ChosenFile Read(NSItemProvider provider, CancellationToken ends)
     {
-        var (kind, extension) = new[] { (UTTypes.Jpeg, ".jpg"), (UTTypes.Png, ".png"), (UTTypes.Gif, ".gif") }
-            .Select(k => (Kind: k.Item1.Identifier, Extension: k.Item2))
-            .FirstOrDefault(k => provider.HasItemConformingTo(k.Kind), (UTTypes.Image.Identifier, string.Empty));
+        (UTType Type, string Extension)[] known = [(UTTypes.Jpeg, ".jpg"), (UTTypes.Png, ".png"), (UTTypes.Gif, ".gif")];
+        var (type, extension) = known.FirstOrDefault(k => provider.HasItemConformingTo(k.Type.Identifier), (UTTypes.Image, string.Empty));
         var loaded = new TaskCompletionSource<NSData?>();
-        provider.LoadDataRepresentation(kind, (data, _) => loaded.TrySetResult(data));
+        provider.LoadDataRepresentation(type.Identifier, (data, _) => loaded.TrySetResult(data));
         loaded.Task.Wait(ends);
         var name = provider.SuggestedName is { } suggested ? suggested + extension : null;
         if (loaded.Task.Result is not { } photo)
