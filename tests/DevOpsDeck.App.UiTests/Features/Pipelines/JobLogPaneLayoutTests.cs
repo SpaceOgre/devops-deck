@@ -153,7 +153,8 @@ public class JobLogPaneLayoutTests
             Layouts.Settle(window);
             var key = ((LogJobRow)button.DataContext!).Key;
             var offset = scroll.Offset.Y;
-            var before = fixtures.Requests.Count;
+            // The run's test results are read beside it and may still be arriving.
+            var before = fixtures.RequestsWithoutTests.Count;
 
             log.Update(WithJobs(stages, 300)); // a refresh: new rows from the list
             Layouts.Settle(window);
@@ -169,9 +170,9 @@ public class JobLogPaneLayoutTests
                 found.Add($"{width}: the column scrolled from {offset:0} to {scroll.Offset.Y:0}");
             }
 
-            if (fixtures.Requests.Count != before)
+            if (fixtures.RequestsWithoutTests.Skip(before).ToList() is { Count: > 0 } more)
             {
-                found.Add($"{width}: the refresh of the column read {fixtures.Requests.Count - before} more");
+                found.Add($"{width}: the refresh of the column read more: {string.Join(", ", more)}");
             }
 
             window.Close();
@@ -389,7 +390,8 @@ public class JobLogPaneLayoutTests
             var step = log.Step;
             var document = log.Document;
             var offset = lines.Offset.Y;
-            var before = fixtures.Requests.Count;
+            // The run's test results are read beside it and may still be arriving.
+            var before = fixtures.RequestsWithoutTests.Count;
             var found = new List<string>();
             foreach (var width in _switchWidths)
             {
@@ -406,9 +408,9 @@ public class JobLogPaneLayoutTests
                 found.Add($"the log moved from {offset:0} to {lines.Offset.Y:0}");
             }
 
-            if (fixtures.Requests.Count != before)
+            if (fixtures.RequestsWithoutTests.Skip(before).ToList() is { Count: > 0 } more)
             {
-                found.Add($"the switch read {fixtures.Requests.Count - before} more");
+                found.Add($"the switch read more: {string.Join(", ", more)}");
             }
 
             window.Close();
