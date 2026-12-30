@@ -104,10 +104,10 @@ internal sealed class SettingsView : ScreenView
             Part("app heading", [], () => Ui.Section("This phone")),
             Part("fingerprint", [settings.AskFingerprint], () => Protection.Fingerprint(_shell, _app)),
             .. !Host.Device.Lock.IsOnThisPhone ? Array.Empty<Control>() : [Part("explained", [], () => new LockExplained(_shell, _app))],
-            .. !Host.Device.Window.HidesContent ? Array.Empty<Control>() :
+            .. Host.Device.Window.Hiding is not { } hiding ? Array.Empty<Control>() :
             [
                 Part("hide", [settings.HideContent], () => Ui.Switch(
-                    "Hide the content in recent apps", LockWords.Hide, settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
+                    hiding.Title, hiding.Under, settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
             ],
             Part("theme", [settings.Theme], () => ThemeRow(settings.Theme)),
             Part("lists", [settings.RememberLists], () => Ui.Switch(
@@ -147,7 +147,7 @@ internal sealed class SettingsView : ScreenView
     private StackPanel Deploying(bool isOn, StartNeeds needs)
     {
         var block = new StackPanel();
-        block.Children.Add(Ui.Switch(WriteScopes.StartDeployments, needs.Under, isOn, () => _ = ToggleDeploymentsAsync()));
+        block.Children.Add(Ui.Switch(WriteScopes.StartDeployments, needs.Under(_app.Environment.Os), isOn, () => _ = ToggleDeploymentsAsync()));
         block.Children.AddRange(needs.Boxes.Select(n => RunRows.Box($"Needs {n.Scope} on the token", [Ui.Small(n.For, "Text.Secondary")], StatusKind.Waiting)));
         if (!isOn)
         {

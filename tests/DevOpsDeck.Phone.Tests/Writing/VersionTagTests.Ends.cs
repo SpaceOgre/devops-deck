@@ -279,7 +279,7 @@ public sealed partial class VersionTagTests
         using var phone = await OpenAsync(new Wire(), With(profile => new[] { deploys ? null : "deployments", tags ? null : "versioning" }.OfType<string>().ToList().ForEach(p => profile.AsObject().Remove(p))), isRead: false);
         var needs = StartNeeds.Of(phone.App.Session);
         await Assert.That(needs).IsEqualTo(new StartNeeds(deploys, tags));
-        await Assert.That((needs.Under.Contains("Deployments tab", StringComparison.Ordinal), needs.Under.Contains("ag the next version", StringComparison.Ordinal))).IsEqualTo((deploys, tags));
+        await Assert.That((needs.Under(InventedApp.Android).Contains("Deployments tab", StringComparison.Ordinal), needs.Under(InventedApp.Android).Contains("ag the next version", StringComparison.Ordinal))).IsEqualTo((deploys, tags));
         string[] scopes = [.. deploys ? [WriteScopes.Build] : Array.Empty<string>(), .. tags ? [WriteScopes.Code] : Array.Empty<string>()];
         await Assert.That(needs.Boxes.Select(b => b.Scope)).IsEquivalentTo(scopes);
         await Assert.That(needs.Boxes.Where(b => b.Scope == WriteScopes.Code).All(b => b.For.Contains("push code", StringComparison.Ordinal) && b.For.Contains("still deploy", StringComparison.Ordinal) == deploys)).IsTrue();
@@ -296,7 +296,7 @@ public sealed partial class VersionTagTests
     [Test]
     public async Task With_neither_no_scope_is_named()
     {
-        await Assert.That(new StartNeeds(false, false).Under).Contains("nothing to deploy");
+        await Assert.That(new StartNeeds(false, false).Under(InventedApp.Android)).Contains("nothing to deploy");
         await Assert.That((new StartNeeds(false, false).Boxes.Count, new StartNeeds(false, false).ForToken(false, true).Count)).IsEqualTo((0, 0));
         await Assert.That(StartNeeds.Of(null)).IsEqualTo(new StartNeeds(true, true));
     }

@@ -89,7 +89,7 @@ internal sealed class AndroidPhone : IPhoneBrowser, IPhoneTexts, IPhoneLock, IPh
 
     public void FollowCover() => MainActivity.Current?.FollowCover();
 
-    public bool HidesContent => true;
+    public (string Title, string Under)? Hiding => ("Hide the content in recent apps", DevOpsDeck.Phone.LockWords.Hide);
 
     public bool IsScreenReaderOn => Android.App.Application.Context.GetSystemService(Android.Content.Context.AccessibilityService)
         is Android.Views.Accessibility.AccessibilityManager { IsTouchExplorationEnabled: true };

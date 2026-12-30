@@ -20,19 +20,16 @@ public sealed record StartNeeds(bool Deploys, bool Tags)
         : new(session.Team?.Deployments is not null, session.Team?.Releases is not null);
 
     /// <summary>Under the switch.</summary>
-    public string Under
+    public string Under(PhoneOs os)
     {
-        get
+        var asks = $"It asks for {os.Either}, now and before each";
+        return (Deploys, Tags) switch
         {
-            const string Asks = "It asks for your fingerprint or screen lock, now and before each";
-            return (Deploys, Tags) switch
-            {
-                (true, true) => $"Deploy, redeploy and roll back from the Deployments tab, and tag the next version from Releases. {Asks}",
-                (true, false) => $"Deploy, redeploy and roll back from the Deployments tab. {Asks}",
-                (false, true) => $"Tag the next version from Releases. {Asks}",
-                (false, false) => "This project's team profile has nothing to deploy and no versions to tag",
-            };
-        }
+            (true, true) => $"Deploy, redeploy and roll back from the Deployments tab, and tag the next version from Releases. {asks}",
+            (true, false) => $"Deploy, redeploy and roll back from the Deployments tab. {asks}",
+            (false, true) => $"Tag the next version from Releases. {asks}",
+            (false, false) => "This project's team profile has nothing to deploy and no versions to tag",
+        };
     }
 
     /// <summary>What the token needs for each, in Settings.</summary>

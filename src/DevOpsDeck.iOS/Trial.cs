@@ -44,9 +44,10 @@ internal static class Trial
         var app = new Phone.PhoneApp(new PhoneEnvironment(folder, new InMemorySecretStore(), invented.Time, () => invented.Network, "trial")
         {
             Invented = (invented.Connection, InventedAzureDevOps.Token),
-            Os = new("iOS", "delete this app from the phone"),
+            Os = IosPhone.Os(),
             SystemName = start.System,
-            WhyNotAsk = static () => new CannotAsk.NotBuilt(),
+            WhyNotAsk = IosPhone.WhyNotAsk,
+            MakeSmaller = IosPhotos.Run,
         });
         Dispatcher.UIThread.Post(() => _ = GoAsync(app, start));
         return app;
@@ -135,6 +136,7 @@ internal static class Trial
         {
             start.System,
             $".NET {Environment.Version}, code made at run time: {(System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeCompiled ? "yes" : "no")}",
+            $"Can ask who you are: {(IosLock.IsPossible ? "yes" : "no")}, {IosLock.Kind}; text size {IosWindow.FontScale.ToString(CultureInfo.InvariantCulture)}",
         };
         try
         {

@@ -20,6 +20,8 @@ Trial.Start = new TrialStart(
 var app = new Lazy<DevOpsDeck.Phone.PhoneApp>(() => Trial.Open(Trial.Start));
 Host.Give(IosPhone.Device(() => app.Value));
 
+// Leaving, coming back and the text size, from the start.
+IosWindow.Follow();
 UIApplication.Main(args, null, typeof(AppDelegate));
 
 /// <summary>What iOS starts; Avalonia makes the window.</summary>
@@ -33,6 +35,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<DeckApp>
     {
         Trial.Ready += () =>
         {
+            IosWindow.AddBackSwipe();
             if (Trial.Start.Landscape && OperatingSystem.IsIOSVersionAtLeast(16)
                 && UIApplication.SharedApplication.ConnectedScenes.ToArray<UIScene>().OfType<UIWindowScene>().FirstOrDefault() is { } scene)
             {

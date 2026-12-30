@@ -355,7 +355,7 @@ internal sealed class DeployAskView : QuestionView
                 Children =
                 {
                     cancel,
-                    Ui.Primary(isSending ? "Starting" : $"{_question.Verb} with fingerprint", () => _ = _starts.ConfirmAsync(_question, AskAsync), _question.IsReady && !_starts.IsBusy, isDanger: true),
+                    Ui.Primary(isSending ? "Starting" : $"{_question.Verb} with {Host.App.Environment.Os.Proof}", () => _ = _starts.ConfirmAsync(_question, AskAsync), _question.IsReady && !_starts.IsBusy, isDanger: true),
                 },
             };
             var foot = Ui.Column(Sizes.Gap, buttons);
