@@ -35,7 +35,13 @@ internal sealed record CodeBarState(string Name, string Spoken, string? Under, s
     internal Action<bool>? ShowWhole { get; init; }
 
     internal bool IsWhole { get; init; }
+
+    /// <summary>A changed file's viewed mark, or null where it has none.</summary>
+    internal ViewedTool? Viewed { get; init; }
 }
+
+/// <summary>What the viewed mark does now, and whether it is on.</summary>
+internal sealed record ViewedTool(string Name, bool IsViewed, Action Run);
 
 /// <summary>
 /// The bar of a file or a log: back, the name, the files, next change, whole file, wrap, find and the dots. In one row where
@@ -65,6 +71,7 @@ internal sealed class CodeBar
     private readonly Button _wrap;
     private readonly Button _search;
     private readonly Button _dots;
+    private readonly Button _viewed;
     private readonly TextBlock _says = new() { Opacity = 0, Height = 0, IsHitTestVisible = false };
 
     private readonly Grid _finding = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") };
@@ -94,6 +101,7 @@ internal sealed class CodeBar
         _wrap = IconButton(ToggleWrap);
         _search = IconButton(Begin);
         _dots = IconButton(OpenMenu);
+        _viewed = IconButton(() => _state?.Viewed?.Run());
         _search.Named(findName);
         _dots.Named("More");
 
@@ -182,6 +190,12 @@ internal sealed class CodeBar
             tools.AddRange(state.ShowWhole is null ? [CodeTool.Wrap, CodeTool.Find] : [CodeTool.NextChange, CodeTool.WholeFile, CodeTool.Wrap, CodeTool.Find]);
         }
 
+        // Under the file it is a button of its own; in one row it would take the height that the one row saves.
+        if (state.Viewed is not null && CodeBarRules.IsOneRow(Top.Bounds.Width))
+        {
+            tools.Add(CodeTool.Viewed);
+        }
+
         _plan = CodeBarRules.Of(Top.Bounds.Width, PhoneType.Factor, Ui.NumberWidth(label) + Sizes.Gap, tools);
         Say(state, label);
         Arrange();
@@ -211,6 +225,12 @@ internal sealed class CodeBar
             words.HorizontalAlignment = HorizontalAlignment.Center;
             _label.Content = words;
             _label.Named(CodeBarWords.AllFiles(files.Index, files.Count));
+        }
+
+        if (state.Viewed is { } viewed)
+        {
+            Paint(_viewed, "Icon.Check", viewed.IsViewed ? "Text.Accent" : "Text.Primary", viewed.IsViewed);
+            _viewed.Named(viewed.Name);
         }
 
         Enable(_change, "Icon.NextChange", _code.HasChanges);
@@ -335,6 +355,9 @@ internal sealed class CodeBar
                 case CodeTool.Find:
                     yield return _search;
                     break;
+                case CodeTool.Viewed:
+                    yield return _viewed;
+                    break;
             }
         }
     }
@@ -398,7 +421,7 @@ internal sealed class CodeBar
                 case CodeTool.WholeFile:
                     items.Add(new(CodeBarWords.Switch("Whole file", state.IsWhole), "Icon.WholeFile", ToggleWhole));
                     break;
-                case CodeTool.NextChange or CodeTool.Files or CodeTool.Find:
+                case CodeTool.NextChange or CodeTool.Files or CodeTool.Find or CodeTool.Viewed:
                     break;
             }
         }

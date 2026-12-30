@@ -155,7 +155,8 @@ memory after a long file, and its colour themes failed AA on diff backgrounds.
 The same marks, writes and store class as the desktop's (`ViewedMarkWrites`, `SqliteSnapshotStore`), so another place to
 keep them is another `IViewedFileStore` for both. The Files tab counts them, each file has a box that marks it without
 opening it, "Hide viewed" lasts while the pull request is open, and under a file one button marks it and goes to the next
-that is not (`ViewedViews`). Marking sends nothing.
+that is not (`ViewedViews`). Where the bar is one row, as a phone on its side, that button is an icon in the row
+(`CodeTool.Viewed`), so the file keeps its height. Marking sends nothing.
 
 `PhoneViewedMarks` keeps them per project in `viewed/viewed.db` in the app's private folder (Android backs none of it up; the iPhone trial does not say so yet), not
 encrypted: each marked file's path, what it was then and when. They go with their project, on Disconnect and after 90

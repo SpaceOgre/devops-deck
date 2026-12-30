@@ -64,28 +64,31 @@ internal static class ViewedViews
             : null;
 
     /// <summary>
-    /// Under a file: marks it and goes to the next one that is not viewed; a viewed one can be marked as not viewed.
+    /// What a file offers: marking it and going to the next one that is not viewed; a viewed one can be marked as not
+    /// viewed.
     /// </summary>
-    internal static Control Button(PullRequestMarks marks, IReadOnlyList<ChangedFile> files, ChangedFile file, Action<string> open)
+    internal static ViewedTool Of(PullRequestMarks marks, IReadOnlyList<ChangedFile> files, ChangedFile file, Action<string> open)
     {
-        Button button;
         if (marks.IsViewed(file))
         {
-            button = Ui.Secondary("Mark as not viewed", () => marks.Set(file, false));
-        }
-        else
-        {
-            var next = marks.NextNotViewed(files, file.Path);
-            button = Ui.Primary(next is null ? "Mark as viewed" : "Viewed, next file", () =>
-            {
-                marks.Set(file, true);
-                if (next is not null)
-                {
-                    open(next.Path);
-                }
-            }, icon: "Icon.Check");
+            return new("Mark as not viewed", true, () => marks.Set(file, false));
         }
 
+        var next = marks.NextNotViewed(files, file.Path);
+        return new(next is null ? "Mark as viewed" : "Viewed, next file", false, () =>
+        {
+            marks.Set(file, true);
+            if (next is not null)
+            {
+                open(next.Path);
+            }
+        });
+    }
+
+    /// <summary>The button under a file, where the bar is not in one row.</summary>
+    internal static Control Button(ViewedTool tool)
+    {
+        var button = tool.IsViewed ? Ui.Secondary(tool.Name, tool.Run) : Ui.Primary(tool.Name, tool.Run, icon: "Icon.Check");
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         return new Border { Child = button, Padding = new Thickness(Sizes.Edge, Sizes.Gap), BorderThickness = new Thickness(0, 1, 0, 0) }
             .Token(Border.BorderBrushProperty, "Border.Subtle").Token(Border.BackgroundProperty, "Surface.Panel");

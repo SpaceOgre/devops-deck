@@ -9,6 +9,9 @@ public enum CodeTool
     WholeFile,
     Wrap,
     Find,
+
+    /// <summary>A changed file's viewed mark, where there is one row; else it is a button of its own under the file.</summary>
+    Viewed,
 }
 
 /// <param name="IsOneRow">The tools are beside the name; else in a row of their own at the bottom.</param>
@@ -44,7 +47,7 @@ public static class CodeBarRules
     public static CodeBarPlan Of(double width, double textFactor, double filesLabel, IReadOnlyList<CodeTool> tools)
     {
         ArgumentNullException.ThrowIfNull(tools);
-        var isOneRow = width >= OneRowFrom;
+        var isOneRow = IsOneRow(width);
 
         // Beside back, the name and the dots; or a row of their own.
         var room = isOneRow ? width - (2 * Touch) - (Name * Math.Clamp(textFactor, 1, 1.3)) : width;
@@ -60,6 +63,8 @@ public static class CodeBarRules
 
         return new CodeBarPlan(isOneRow, inRow, under);
     }
+
+    public static bool IsOneRow(double width) => width >= OneRowFrom;
 
     /// <summary>What the buttons of <paramref name="tools"/> need beside each other.</summary>
     public static double Width(IReadOnlyList<CodeTool> tools, double filesLabel)

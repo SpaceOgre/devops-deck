@@ -23,7 +23,7 @@ internal sealed class FileView : ScreenView
     private readonly StackPanel _above = new();
     private readonly CodeBar _bar;
     private readonly ContentControl _viewed = new() { HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
-    private (int Version, ChangedFile File, IReadOnlyList<ChangedFile> Files)? _viewedDrawn;
+    private (int Version, ChangedFile File, string Name)? _viewedDrawn;
     private bool _wentToThread;
 
     internal FileView(Shell shell, PhoneSession session, FileScreen screen)
@@ -36,6 +36,13 @@ internal sealed class FileView : ScreenView
         _code = new CodeList(Between);
         _bar = new CodeBar(shell, _code, _page.Find);
         _header.Children.AddRange([_bar.Top, _above]);
+        _bar.Top.SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged)
+            {
+                ShowViewed();
+            }
+        };
         Children.Add(_header);
         Children.Add(new Panel { Children = { _code.Handled(Pulled(_code, _page.RefreshAsync)), _state } }.At(row: 1));
         Children.Add(new StackPanel { Children = { _viewed, _bar.Bottom } }.At(row: 2));
@@ -95,20 +102,24 @@ internal sealed class FileView : ScreenView
         ShowBar();
     }
 
-    // Only under a file that is there to look at; drawn anew when the marks or the file are others, so it keeps the focus.
+    // Only for a file that is there to look at.
+    private ViewedTool? Viewed() =>
+        _page.Diff.Value is not null && _page.PullRequest is { Marks: { IsRead: true } marks, Files.Value: { } files } && _page.File is { } file
+            ? ViewedViews.Of(marks, files.Shown, file, path => _shell.Navigation.Replace(new FileScreen(_page.PullRequest.Id, path)))
+            : null;
+
+    // Under the file while the bar is in two rows; drawn anew only when it says another thing, so it keeps the focus.
     private void ShowViewed()
     {
-        if (_page.Diff.Value is null || _page.PullRequest is not { Marks: { IsRead: true } marks, Files.Value: { } files } || _page.File is not { } file)
+        var tool = CodeBarRules.IsOneRow(_bar.Top.Bounds.Width) ? null : Viewed();
+        if (tool is null || _page.PullRequest.Marks is not { } marks || _page.File is not { } file)
         {
             (_viewed.Content, _viewedDrawn) = (null, null);
-            return;
         }
-
-        var drawn = (marks.Version, file, files.Shown);
-        if (_viewedDrawn != drawn)
+        else if (_viewedDrawn != (marks.Version, file, tool.Name))
         {
-            _viewedDrawn = drawn;
-            _viewed.Content = ViewedViews.Button(marks, files.Shown, file, path => _shell.Navigation.Replace(new FileScreen(_page.PullRequest.Id, path)));
+            _viewedDrawn = (marks.Version, file, tool.Name);
+            _viewed.Content = ViewedViews.Button(tool);
         }
     }
 
@@ -121,6 +132,7 @@ internal sealed class FileView : ScreenView
         var title = $"!{pr.Id} {pr.Title}";
         _bar.Show(new CodeBarState(name, path, folder, CodeBarWords.BackTo(pr.Id), title, title, pr.Address)
         {
+            Viewed = Viewed(),
             Added = diff?.Added,
             Removed = diff?.Removed,
             Files = new FilePlace(_page.Index, _page.Count, Move(previous), Move(next), AllFiles),

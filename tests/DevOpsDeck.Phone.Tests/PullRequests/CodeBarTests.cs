@@ -165,4 +165,13 @@ public sealed class CodeBarTests
         new(number.ToString(System.Globalization.CultureInfo.InvariantCulture), change, "text", [], []);
 
     private static ThreadRow Comment() => new(new PullRequestThread(1, ThreadStatus.Active, "/a.cs", 1, []), null);
+
+    [Test]
+    public async Task The_viewed_mark_keeps_its_place_in_the_narrowest_one_row()
+    {
+        var plan = CodeBarRules.Of(CodeBarRules.OneRowFrom, 1.3, 60, [CodeTool.Files, CodeTool.NextChange, CodeTool.WholeFile, CodeTool.Wrap, CodeTool.Find, CodeTool.Viewed]);
+
+        await Assert.That(plan.InRow).Contains(CodeTool.Viewed);
+        await Assert.That(plan.UnderDots).DoesNotContain(CodeTool.Viewed);
+    }
 }
