@@ -8,7 +8,7 @@ namespace DevOpsDeck.PhoneUi.Screens;
 internal static class Protection
 {
     internal static Control Fingerprint(Shell shell, Phone.PhoneApp app) =>
-        !Host.Device.Lock.IsOnThisPhone ? Ui.Padded(Ui.Small(Host.Device.Lock.NotPossible, "Text.Secondary"), Sizes.IconGap, Sizes.Edge) : Ui.Switch(LockWords.Ask, LockWords.Under(app.Settings.AskFingerprint), app.Settings.AskFingerprint, () => _ = ToggleAsync(shell, app));
+        !Host.Device.Lock.IsOnThisPhone ? Ui.Padded(Ui.Small(Host.Device.Lock.NotPossible, "Text.Secondary"), Sizes.IconGap, Sizes.Edge) : Ui.Switch(LockWords.Ask(app.Environment.Os), LockWords.Under(app.Settings.AskFingerprint), app.Settings.AskFingerprint, () => _ = ToggleAsync(shell, app));
 
     private static async Task ToggleAsync(Shell shell, Phone.PhoneApp app)
     {

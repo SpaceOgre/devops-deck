@@ -98,8 +98,8 @@ public sealed partial class AndroidProjectTests
         [
             ("ApprovalViews.cs", "Ui.Primary(_question.Verb, () => _ = _answers.ConfirmAsync(_question, AskAsync), _question.IsReady && !_answers.IsBusy, isDanger: !_question.Approves), cancel);"),
             ("CommentView.cs", "_ = _page.SendAsync();"),
-            ("DeployViews.cs", "Ui.Primary(isSending ? \"Starting\" : $\"{_question.Verb} with fingerprint\", () => _ = _starts.ConfirmAsync(_question, AskAsync), _question.IsReady && !_starts.IsBusy, isDanger: true),"),
-            ("TagViews.cs", "Ui.Primary(isSending ? \"Creating\" : \"Create with fingerprint\", () => _ = page.ConfirmAsync(AskAsync), page.CanConfirm, isDanger: true),"),
+            ("DeployViews.cs", "Ui.Primary(isSending ? \"Starting\" : $\"{_question.Verb} with {Host.App.Environment.Os.Proof}\", () => _ = _starts.ConfirmAsync(_question, AskAsync), _question.IsReady && !_starts.IsBusy, isDanger: true),"),
+            ("TagViews.cs", "Ui.Primary(isSending ? \"Creating\" : $\"Create with {Host.App.Environment.Os.Proof}\", () => _ = page.ConfirmAsync(AskAsync), page.CanConfirm, isDanger: true),"),
             ("Shell.cs", "_ = states.TapAsync(undo);"),
             ("ThreadCard.cs", "var button = Ui.Flat(row, () => _ = _session.Likes.TapAsync(_page, _thread, _comment.Id), like.Name);"),
             ("ReactionViews.cs", "now = _canTap ? ReactionParts.Tappable(chip, () => _ = _session.Reactions.TapAsync(_page, _comment.Id, kind), spoken) : chip.Named(spoken);"),

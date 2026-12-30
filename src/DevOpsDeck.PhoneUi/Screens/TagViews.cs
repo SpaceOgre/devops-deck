@@ -142,7 +142,7 @@ internal sealed class TagView : QuestionView
                 Children =
                 {
                     Ui.Secondary(isOut ? "Close" : "Cancel", _shell.Back),
-                    Ui.Primary(isSending ? "Creating" : "Create with fingerprint", () => _ = page.ConfirmAsync(AskAsync), page.CanConfirm, isDanger: true),
+                    Ui.Primary(isSending ? "Creating" : $"Create with {Host.App.Environment.Os.Proof}", () => _ = page.ConfirmAsync(AskAsync), page.CanConfirm, isDanger: true),
                 },
             });
             return DeployTop.Foot(foot);

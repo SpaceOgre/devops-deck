@@ -89,8 +89,8 @@ internal interface IPhoneWindow
     /// <summary>Covers or uncovers what is drawn, as the app now says.</summary>
     void FollowCover();
 
-    /// <summary>What is shown can be kept out of the list of recent apps.</summary>
-    bool HidesContent { get; }
+    /// <summary>The switch that keeps what is shown out of the list of recent apps: its words; null where nothing can.</summary>
+    (string Title, string Under)? Hiding { get; }
 
     /// <summary>A screen reader reads what is touched.</summary>
     bool IsScreenReaderOn { get; }
