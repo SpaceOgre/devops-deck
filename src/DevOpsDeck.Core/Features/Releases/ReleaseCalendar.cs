@@ -136,7 +136,7 @@ public sealed record ReleaseCalendar(
             var days = from == to ? ReleaseGroups.DayWithWeek(from) : $"{ReleaseGroups.DayWithWeek(from)} to {ReleaseGroups.DayWithWeek(to)}";
             var text = $"{word}{(isNow ? " (now)" : string.Empty)} {days}";
             said.Add(text);
-            parts.Add(new CalendarPart(phase, scale.Start(from), scale.Start(to.AddDays(1)), isNow, words, $"{name}: {text}"));
+            parts.Add(new CalendarPart(phase, scale.Start(from), scale.Start(to.AddDays(1)), isNow, words, $"{name}: {text}") { First = from, Last = to });
         }
 
         if (dates is { KnownFreeze: { } freeze, KnownProd: { } prod })
@@ -157,16 +157,17 @@ public sealed record ReleaseCalendar(
             }
         }
 
-        if (sprint.Phase is ReleasePhase.NotOnProduction or ReleasePhase.Ended or ReleasePhase.Planned)
+        var note = sprint.Phase is ReleasePhase.NotOnProduction or ReleasePhase.Ended or ReleasePhase.Planned ? sprint.PhaseName : null;
+        if (note is not null)
         {
-            said.Add(sprint.PhaseName!);
+            said.Add(note);
         }
 
         var tags = section.Entries
             .Where(e => e.Tag is { Date: not null })
             .Select(e => e.Tag!)
             .OrderBy(t => t.Date)
-            .Select(t => new CalendarTag(scale.At(t.Date!.Value), $"{t.Name} tagged {ReleaseGroups.Day(scale.DayOf(t.Date!.Value))}"))
+            .Select(t => new CalendarTag(scale.At(t.Date!.Value), $"{t.Name} tagged {ReleaseGroups.Day(scale.DayOf(t.Date!.Value))}") { Name = t.Name, Day = scale.DayOf(t.Date!.Value) })
             .ToList();
         said.AddRange(tags.Select(t => t.Tip));
         return new CalendarSprint(
@@ -175,7 +176,13 @@ public sealed record ReleaseCalendar(
             parts,
             dates.KnownFreeze is { } day ? scale.Start(day) : null,
             tags,
-            $"{(line is null ? sprint.Sprint.Name : $"{line} {sprint.Sprint.Name}")}: {string.Join(", ", said)}.");
+            $"{(line is null ? sprint.Sprint.Name : $"{line} {sprint.Sprint.Name}")}: {string.Join(", ", said)}.")
+        {
+            FreezeDay = dates.KnownFreeze,
+            ProdDay = dates.KnownProd,
+            DaysLeft = dates.KnownFreeze is null ? sprint.DaysLeftText : null,
+            Note = note,
+        };
     }
 
     /// <summary>Days from a first day, read in one zone.</summary>
@@ -207,7 +214,20 @@ public sealed record CalendarWeek(double At, string Full, string Brief);
 /// <param name="Tags">Its version tags, oldest first.</param>
 /// <param name="Said">All of it in words.</param>
 public sealed record CalendarSprint(
-    string? Line, string Sprint, IReadOnlyList<CalendarPart> Parts, double? Freeze, IReadOnlyList<CalendarTag> Tags, string Said);
+    string? Line, string Sprint, IReadOnlyList<CalendarPart> Parts, double? Freeze, IReadOnlyList<CalendarTag> Tags, string Said)
+{
+    /// <summary>The day of the code freeze; null for a team without a release rhythm.</summary>
+    public DateOnly? FreezeDay { get; init; }
+
+    /// <summary>The day Prod is expected; null for a team without a release rhythm.</summary>
+    public DateOnly? ProdDay { get; init; }
+
+    /// <summary><c>5 days left</c>, for a sprint without a release rhythm that runs.</summary>
+    public string? DaysLeft { get; init; }
+
+    /// <summary>What is said of a sprint that is past, ahead or not on production; null for any other.</summary>
+    public string? Note { get; init; }
+}
 
 /// <summary>A phase of a sprint.</summary>
 /// <param name="Phase">Which.</param>
@@ -216,25 +236,94 @@ public sealed record CalendarSprint(
 /// <param name="IsNow">Whether it is the phase the sprint is in: drawn solid.</param>
 /// <param name="Words">What to write in it, the longest first; the first that fits is drawn.</param>
 /// <param name="Tip">All of it in words.</param>
-public sealed record CalendarPart(CalendarPhase Phase, double From, double To, bool IsNow, IReadOnlyList<string> Words, string Tip);
+public sealed record CalendarPart(CalendarPhase Phase, double From, double To, bool IsNow, IReadOnlyList<string> Words, string Tip)
+{
+    /// <summary>Its first day.</summary>
+    public DateOnly First { get; init; }
+
+    /// <summary>Its last day.</summary>
+    public DateOnly Last { get; init; }
+}
 
 /// <summary>A version tag on a sprint's row, a diamond.</summary>
-public sealed record CalendarTag(double At, string Tip);
+public sealed record CalendarTag(double At, string Tip)
+{
+    /// <summary>The tag's name.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>The day it was tagged.</summary>
+    public DateOnly Day { get; init; }
+}
+
+/// <summary>What one target of an environment ran or runs.</summary>
+/// <param name="App">The target's app.</param>
+/// <param name="Name">The version or branch (<c>v2.8.0</c>, <c>main</c>).</param>
+/// <param name="Label">The same as it is told: a branch with its commit (<c>main @ 4c1d9e2</c>).</param>
+/// <param name="OnlyParts">The parts it took, where it took only some and they were not all there before; else empty.</param>
+public sealed record CalendarRun(string App, string Name, string Label, IReadOnlyList<string> OnlyParts)
+{
+    /// <summary><c>Only API and Web</c>, or null when it has all of it.</summary>
+    public string? OnlyText => OnlyParts.Count == 0 ? null : $"Only {WordText.Join(OnlyParts)}";
+
+    internal string Noted(string what) => OnlyParts.Count == 0 ? what : $"{what} ({string.Join(", ", OnlyParts)} only)";
+}
+
+/// <summary>What the targets of an environment run, together.</summary>
+public closed record CalendarRunning;
+
+/// <summary>Every target runs the same: one version or build, and the same parts of it.</summary>
+public sealed record RunningAlike(CalendarRun Run) : CalendarRunning;
+
+/// <summary>The targets run different things, or different parts.</summary>
+/// <param name="Apps">What each runs, in the profile's order.</param>
+public sealed record RunningApart(IReadOnlyList<CalendarRun> Apps) : CalendarRunning
+{
+    /// <summary>The version or branch they all have, where they differ only in commit or parts; else null.</summary>
+    public string? Name => Apps.Select(a => a.Name).Distinct(StringComparer.Ordinal).Count() == 1 ? Apps[0].Name : null;
+
+    /// <summary>Whether only the parts differ: the version or the build is the same.</summary>
+    public bool IsOfParts => Apps.Select(a => a.Label).Distinct(StringComparer.Ordinal).Count() == 1;
+}
+
+/// <summary>What runs there is not known.</summary>
+public sealed record RunningUnknown : CalendarRunning;
 
 /// <summary>What ran on an environment between two moments.</summary>
 /// <param name="From">From when, in days.</param>
 /// <param name="To">Until when.</param>
-/// <param name="Word">The version or branch every target ran; null when they ran different ones.</param>
+/// <param name="Running">What ran; never <see cref="RunningUnknown"/>, as no bar is drawn for that.</param>
 /// <param name="IsNow">Whether it runs now: drawn solid.</param>
 /// <param name="IsVersion">Whether it is a version of a tag.</param>
 /// <param name="Tip">All of it in words.</param>
-public sealed record CalendarSpan(double From, double To, string? Word, bool IsNow, bool IsVersion, string Tip);
+public sealed record CalendarSpan(double From, double To, CalendarRunning Running, bool IsNow, bool IsVersion, string Tip)
+{
+    /// <summary>The version or branch every target ran, with the parts where only some; null when they ran different ones.</summary>
+    public string? Word => Running switch
+    {
+        RunningAlike alike => alike.Run.Noted(alike.Run.Name),
+        RunningApart or RunningUnknown => null,
+    };
+
+    /// <summary>The day it was first there; earlier than <see cref="From"/> says when it is before the calendar.</summary>
+    public DateOnly Since { get; init; }
+
+    /// <summary>The day it was replaced; today while it runs.</summary>
+    public DateOnly Until { get; init; }
+
+    /// <summary>Whether it got there on <see cref="Since"/>, and was not perhaps there before.</summary>
+    public bool IsSinceKnown { get; init; }
+}
 
 /// <summary>A deployment that did not succeed, on an environment's row.</summary>
 /// <param name="At">When, in days.</param>
 /// <param name="Status">Its colour and shape (<see cref="DeploymentPresenter.FailedStatus"/>: a timeout is not a fault).</param>
-/// <param name="Tip">All of it in words.</param>
-public sealed record CalendarMark(double At, StatusKind Status, string Tip);
+/// <param name="What"><c>v2.8.0 failed on web</c>.</param>
+/// <param name="When">The time of it.</param>
+public sealed record CalendarMark(double At, StatusKind Status, string What, string When)
+{
+    /// <summary>All of it in words.</summary>
+    public string Tip => $"{What}, {When}";
+}
 
 /// <summary>What waits, is queued, deploys or failed on an environment, after today.</summary>
 /// <param name="Text"><c>v2.8.0 waits</c>.</param>
@@ -243,7 +332,7 @@ public sealed record CalendarNote(string Text, StatusKind Status);
 
 /// <summary>An environment's row.</summary>
 /// <param name="Environment">Its name.</param>
-/// <param name="Runs">What runs there now, or null when that is not known.</param>
+/// <param name="Running">What runs there now.</param>
 /// <param name="Spans">What ran when, oldest first.</param>
 /// <param name="Failures">The failed attempts that no success came after.</param>
 /// <param name="Since"><c>since 9 Dec</c>, or null when what runs is not known.</param>
@@ -251,13 +340,16 @@ public sealed record CalendarNote(string Text, StatusKind Status);
 /// <param name="Said">All of it in words.</param>
 public sealed record CalendarEnvironment(
     string Environment,
-    string? Runs,
+    CalendarRunning Running,
     IReadOnlyList<CalendarSpan> Spans,
     IReadOnlyList<CalendarMark> Failures,
     string? Since,
     CalendarNote? Note,
     string Said)
 {
+    /// <summary>The version or branch every target runs, with the parts where only some; null when they run different ones or it is not known.</summary>
+    public string? Runs => Spans.Count > 0 && Spans[^1] is { IsNow: true } now ? now.Word : null;
+
     internal static CalendarEnvironment Of(string environment, IReadOnlyList<TargetDeployments> targets, ReleaseCalendar.Scale scale, DateTimeOffset now)
     {
         // A run that could not be read may have deployed anything: no history is claimed then.
@@ -272,7 +364,8 @@ public sealed record CalendarEnvironment(
             .Select(f => new CalendarMark(
                 scale.At(f.Failed.Time),
                 DeploymentPresenter.FailedStatus(f.Failed),
-                $"{f.Failed.Label} {DeploymentPresenter.FailedWord(f.Failed)}{On(f.t, targets)}, {ReleaseWords.TimeOf(f.Failed.Time)}"))
+                $"{f.Failed.Label} {DeploymentPresenter.FailedWord(f.Failed)}{On(f.t, targets)}",
+                ReleaseWords.TimeOf(f.Failed.Time)))
             .ToList();
         var note = NoteOf(targets);
         var said = new List<string>();
@@ -290,7 +383,7 @@ public sealed record CalendarEnvironment(
 
         return new CalendarEnvironment(
             environment,
-            current?.Span.Word,
+            current?.Span.Running ?? new RunningUnknown(),
             [.. spans.Select(s => s.Span)],
             failures,
             since,
@@ -298,7 +391,7 @@ public sealed record CalendarEnvironment(
             $"{environment}: {string.Join(". ", said)}.");
     }
 
-    // A branch build is named by its branch: the commit is in the tooltip.
+    // A branch build is named by its branch: the commit is in the label.
     private static string Word(Deployment deployment) =>
         deployment.Version is null && deployment.Label.IndexOf(" @ ", StringComparison.Ordinal) is var at and > 0
             ? deployment.Label[..at]
@@ -308,7 +401,7 @@ public sealed record CalendarEnvironment(
 
     private sealed record Told(CalendarSpan Span, string State, DateTimeOffset Since, bool IsSinceKnown);
 
-    private sealed record Run(DateTimeOffset From, DateTimeOffset To, string State, string? Word, bool IsVersion, DateTimeOffset Since, bool IsSinceKnown);
+    private sealed record Run(DateTimeOffset From, DateTimeOffset To, string State, CalendarRunning What, bool IsVersion, DateTimeOffset Since, bool IsSinceKnown);
 
     // What every target ran, moment by moment (EnvironmentHistory). A time at which one target's is not known is left out,
     // and so is the time up to now when what a target runs now is not known.
@@ -329,10 +422,10 @@ public sealed record CalendarEnvironment(
                 continue;
             }
 
-            var labels = states.Select(s => (s.Target, s.Held!.Run, Label: LabelOf(s.Target, s.Held.Run, s.Held.Run.Label))).ToList();
-            var same = labels.Select(l => l.Label).Distinct(StringComparer.Ordinal).Count() == 1;
-            var state = same ? labels[0].Label : string.Join(", ", labels.Select(l => $"{l.Target.Target.App}: {l.Label}"));
-            var word = same ? LabelOf(labels[0].Target, labels[0].Run, Word(labels[0].Run)) : null;
+            var apps = states.Select(s => RunOf(s.Target, s.Held!.Run)).ToList();
+            var same = apps.Select(a => a.Noted(a.Label)).Distinct(StringComparer.Ordinal).Count() == 1;
+            var state = same ? apps[0].Noted(apps[0].Label) : string.Join(", ", apps.Select(a => $"{a.App}: {a.Noted(a.Label)}"));
+            CalendarRunning what = same ? new RunningAlike(apps[0]) : new RunningApart(apps);
             var follows = runs.Count > 0 && runs[^1].To == from;
             if (follows && runs[^1].State == state)
             {
@@ -342,7 +435,7 @@ public sealed record CalendarEnvironment(
             }
 
             var isSinceKnown = follows || states.Where(s => s.Held!.From == from).All(s => s.Held!.IsSinceKnown);
-            runs.Add(new Run(from, to, state, word, same && labels[0].Run.Version is not null, from, isSinceKnown));
+            runs.Add(new Run(from, to, state, what, same && states[0].Held!.Run.Version is not null, from, isSinceKnown));
         }
 
         // Cut to the calendar's days only now: a time before them still says since when.
@@ -359,17 +452,24 @@ public sealed record CalendarEnvironment(
             var since = ReleaseGroups.Day(scale.DayOf(run.Since));
             var until = isNow ? "now" : ReleaseGroups.Day(scale.DayOf(run.To));
             var tip = $"{run.State} on {environment}, {(run.IsSinceKnown ? string.Empty : "at least from ")}{since} to {until}";
-            spans.Add(new Told(new CalendarSpan(start, end, run.Word, isNow, run.IsVersion, tip), run.State, run.Since, run.IsSinceKnown));
+            var span = new CalendarSpan(start, end, run.What, isNow, run.IsVersion, tip)
+            {
+                Since = scale.DayOf(run.Since),
+                Until = scale.DayOf(run.To),
+                IsSinceKnown = run.IsSinceKnown,
+            };
+            spans.Add(new Told(span, run.State, run.Since, run.IsSinceKnown));
         }
 
         return spans;
     }
 
-    // What a success left on its target: the version or build, or "v2.8.0 (API only)" when it took parts of one not there before.
-    private static string LabelOf(TargetDeployments target, Deployment success, string name) =>
-        success.PartsNote is { } parts && ReleaseAttempts.WholeOf(success, target.History) is null
-            ? $"{name} ({parts})"
-            : name;
+    // What a success left on its target: the version or build, and the parts when it took some of one not there before.
+    private static CalendarRun RunOf(TargetDeployments target, Deployment success) => new(
+        target.Target.App,
+        Word(success),
+        success.Label,
+        success.OnlyParts is { Count: > 0 } parts && ReleaseAttempts.WholeOf(success, target.History) is null ? parts : []);
 
     // What matters most next: something waiting or deploying that is newer than the last failure, else the failure, else
     // what is queued. A superseded deployment and one that only may come here are left out.

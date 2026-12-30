@@ -56,11 +56,18 @@ request build has every deploy stage pending, and would be "queued" for producti
   happens to it, a line on the version in test, and under them today, a row for each sprint with its phases and one for
   each environment with what ran there. An unknown time is left empty, and an environment names a version only when it is
   known. It folds to the first line and stays folded (`PhoneProject.CalendarFolded`), and like the desktop's starts
-  folded with more than `ReleaseCalendar.UnfoldedEnvironments` environments. A tap on a row writes under it what is
-  there; a screen reader reads each row as one sentence (`CalendarView`).
-- **What does not fit is left out** (`CalendarFit`): a sprint's name before its version line. What an environment runs
-  goes under its name when it does not fit beside it; its name is cut only when it alone is too wide. A word in a bar or after today's line that does not fit is not
-  drawn, "since" before what waits. Every fact is in the row's sentence.
+  folded with more than `ReleaseCalendar.UnfoldedEnvironments` environments. A row is a line of words and under it a bar
+  over the whole width; a bar holds the version alone, and the Mondays stand under the bars (`CalendarView`). The line has
+  the environment, what runs there, which parts, "since" and what waits. Where apps differ it says so ("different
+  versions"), and what is not known is said so: never nothing.
+- **A tap on a row opens its table** under the calendar (`CalendarTables`): a sprint's parts, freeze, expected release and
+  tags; an environment's versions, newest first, and what failed. The same row or the cross closes it, another takes its
+  place, and it stays through a read that says the same until its row is gone (`CalendarChoice`). The rows come from the
+  data `ReleaseCalendar` gives (`CalendarRunning`, the days), never from splitting a sentence. A screen reader reads each
+  row as one sentence, can press it, and is told when a table opens.
+- **A line that is too narrow** (`CalendarFit`) leaves out "since" first, then puts the parts below, then what waits,
+  which is never left out. Names are only cut short. A word in a bar that does not fit is not drawn; dates that would touch
+  are left out by an even step.
 - **When the deployments could never be read** the versions are there without columns, and a line says that it is not known
   where they are. Nothing then says "not deployed".
 - **A roll-back** made by an old run while the app was closed can be missed, as on a desktop that starts without its lists:

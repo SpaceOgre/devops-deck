@@ -176,6 +176,9 @@ internal sealed class ReleasesView : ScreenView
     private readonly StackPanel _says = new();
     private readonly StackPanel _body;
 
+    // Which row of the calendar has its table open; it stays through every draw.
+    private readonly CalendarChoice _calendarRow = new();
+
     // The headings and versions as drawn, by name: what may stay in its place when a sprint is put away.
     private readonly List<(string Name, Control Drawn)> _places = [];
 
@@ -238,7 +241,7 @@ internal sealed class ReleasesView : ScreenView
         {
             var calendar = _page.Calendar;
             var folded = _shell.IsCalendarFolded(_page.CalendarEnvironments.Count);
-            parts.Add(Part("head", [head, calendar, folded], () => ReleaseHeadBlock.Build(head, calendar, _page.CalendarEnvironments, folded, () =>
+            parts.Add(Part("head", [head, calendar, folded], () => ReleaseHeadBlock.Build(head, calendar, _page.CalendarEnvironments, _calendarRow, folded, () =>
             {
                 _shell.FoldCalendar(!folded);
                 Draw();

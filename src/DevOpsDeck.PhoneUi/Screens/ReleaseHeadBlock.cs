@@ -10,12 +10,13 @@ namespace DevOpsDeck.PhoneUi.Screens;
 
 /// <summary>
 /// The head over the releases, as the desktop has it: the version of what comes next with what happens to it, a line on the
-/// version in test and the calendar. It folds to its first line. Nothing depends on pointing at it: a tap on the calendar
-/// writes under it what is there.
+/// version in test and the calendar. It folds to its first line. Nothing depends on pointing at it: a tap on a row of the
+/// calendar shows its table under it.
 /// </summary>
 internal static class ReleaseHeadBlock
 {
-    internal static Control Build(ReleaseHead head, ReleaseCalendar? calendar, IReadOnlyList<EnvironmentName> environments, bool isFolded, Action fold)
+    internal static Control Build(
+        ReleaseHead head, ReleaseCalendar? calendar, IReadOnlyList<EnvironmentName> environments, CalendarChoice choice, bool isFolded, Action fold)
     {
         var version = Ui.Text(head.Version, TextSize.Heading, bold: true);
         AutomationProperties.SetHeadingLevel(version, 2);
@@ -46,16 +47,7 @@ internal static class ReleaseHeadBlock
 
             if (calendar is not null)
             {
-                var tip = Ui.Small(string.Empty, "Text.Secondary");
-                tip.IsVisible = false;
-                AutomationProperties.SetLiveSetting(tip, AutomationLiveSetting.Polite);
-                block.Children.Add(new CalendarView(calendar, environments, said =>
-                {
-                    // The same again puts it away.
-                    tip.IsVisible = !tip.IsVisible || tip.Text != said;
-                    tip.Text = said;
-                }));
-                block.Children.Add(tip);
+                block.Children.Add(new CalendarView(calendar, environments, choice));
             }
         }
 
