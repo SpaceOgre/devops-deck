@@ -122,6 +122,11 @@ jobs:
           done
           xcrun simctl ui "$device" appearance light
           shoot mywork-landscape --landscape
+          # And with the largest text size set in iOS.
+          xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+          for screen in mywork pr:4821 settings; do
+            shoot "${screen%:*}-largest" --screen "$screen"
+          done
           exit $failed
 
       - name: What the app said when it failed

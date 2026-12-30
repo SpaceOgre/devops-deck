@@ -69,7 +69,7 @@ internal sealed class LockView : ScreenView
         if (isPossible)
         {
             body.Children.Add(Centred(Ui.Text(LockWords.Locked, colour: "Text.Secondary")));
-            body.Children.Add(Ui.Padded(Centred(Ui.Small(LockWords.HowToOpen)), Sizes.SmallGap));
+            body.Children.Add(Ui.Padded(Centred(Ui.Small(LockWords.HowToOpen(Host.App.Environment.Os))), Sizes.SmallGap));
             Children.Add(Ui.Padded(Ui.Primary("Unlock", () => _ = AskAsync(), icon: "Icon.Phone.Fingerprint"), Sizes.Gap, Sizes.Edge).At(row: 2));
         }
         else

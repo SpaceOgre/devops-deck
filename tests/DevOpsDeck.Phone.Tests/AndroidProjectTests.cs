@@ -82,9 +82,12 @@ public sealed partial class AndroidProjectTests
     [Test]
     public async Task Its_code_sends_nothing_and_runs_nothing_in_the_background()
     {
+        // The one address the iPhone gives to iOS to open in the browser, which Android does with an intent.
+        const string Browse = "UIApplication.SharedApplication.OpenUrl(url, new UIApplicationOpenUrlOptions(), opened =>";
+        await Assert.That(Files("ios").Single(f => f.Name == "IosPhone.cs").Text.Split(Browse)).Count().IsEqualTo(2);
         foreach (var (name, text) in Sources())
         {
-            await Assert.That(SendersIn(text)).IsEmpty().Because(name);
+            await Assert.That(SendersIn(text.Replace(Browse, string.Empty, StringComparison.Ordinal))).IsEmpty().Because(name);
             await Assert.That(text).DoesNotContain("DevOpsDeck.AzureDevOps").Because(name);
         }
     }
@@ -98,8 +101,8 @@ public sealed partial class AndroidProjectTests
         [
             ("ApprovalViews.cs", "Ui.Primary(_question.Verb, () => _ = _answers.ConfirmAsync(_question, AskAsync), _question.IsReady && !_answers.IsBusy, isDanger: !_question.Approves), cancel);"),
             ("CommentView.cs", "_ = _page.SendAsync();"),
-            ("DeployViews.cs", "Ui.Primary(isSending ? \"Starting\" : $\"{_question.Verb} with fingerprint\", () => _ = _starts.ConfirmAsync(_question, AskAsync), _question.IsReady && !_starts.IsBusy, isDanger: true),"),
-            ("TagViews.cs", "Ui.Primary(isSending ? \"Creating\" : \"Create with fingerprint\", () => _ = page.ConfirmAsync(AskAsync), page.CanConfirm, isDanger: true),"),
+            ("DeployViews.cs", "Ui.Primary(isSending ? \"Starting\" : $\"{_question.Verb} with {Host.App.Environment.Os.Proof}\", () => _ = _starts.ConfirmAsync(_question, AskAsync), _question.IsReady && !_starts.IsBusy, isDanger: true),"),
+            ("TagViews.cs", "Ui.Primary(isSending ? \"Creating\" : $\"Create with {Host.App.Environment.Os.Proof}\", () => _ = page.ConfirmAsync(AskAsync), page.CanConfirm, isDanger: true),"),
             ("Shell.cs", "_ = states.TapAsync(undo);"),
             ("ThreadCard.cs", "var button = Ui.Flat(row, () => _ = _session.Likes.TapAsync(_page, _thread, _comment.Id), like.Name);"),
             ("ReactionViews.cs", "now = _canTap ? ReactionParts.Tappable(chip, () => _ = _session.Reactions.TapAsync(_page, _comment.Id, kind), spoken) : chip.Named(spoken);"),
@@ -129,7 +132,7 @@ public sealed partial class AndroidProjectTests
         await Assert.That(Files("phone-ui").Count(s => s.Text.Contains("Lock.AskAsync(", StringComparison.Ordinal))).IsEqualTo(7);
     }
 
-    /// <summary>What the screens ask is Android's own question on Android, and on the iPhone, which has none yet, the answer is no.</summary>
+    /// <summary>What the screens ask is the system's own question on both, and anything but a real yes is no.</summary>
     [Test]
     public async Task Each_app_answers_who_it_is_by_the_system_or_not_at_all()
     {
@@ -137,8 +140,13 @@ public sealed partial class AndroidProjectTests
             "public Task<bool> AskAsync(string title, string? about = null) => MainActivity.Current is { } activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, title, about) : Task.FromResult(false);");
         await Assert.That(Files("android").Where(f => f.Text.Contains("Fingerprint.AskAsync(", StringComparison.Ordinal)).Select(f => f.Name)).IsEquivalentTo(["AndroidPhone.cs"]);
 
-        var iphone = Files("ios").Single(f => f.Name == "IosPhone.cs").Text;
-        await Assert.That(iphone).Contains("return Task.FromResult(false);");
+        var iphone = Regex.Replace(Files("ios").Single(f => f.Name == "IosPhone.cs").Text, @"\s+", " ");
+        await Assert.That(iphone).Contains(
+            "public Task<bool> AskAsync(string title, string? about = null) => IosLock.IsPossible ? IosLock.AskAsync(about is null ? title : $\"{title}: {about}\") : Task.FromResult(false);");
+        var asks = Files("ios").Single(f => f.Name == "IosLock.cs").Text;
+        await Assert.That(asks).Contains("context.EvaluatePolicy(LAPolicy.DeviceOwnerAuthentication, reason, (success, error) => said.TrySetResult(success && error is null));");
+        await Assert.That(asks).Contains("return false;");
+        await Assert.That(Files("ios").Where(f => f.Text.Contains("EvaluatePolicy(LAPolicy", StringComparison.Ordinal) && f.Name != "IosLock.cs" && !f.Text.Contains("CanEvaluatePolicy", StringComparison.Ordinal))).IsEmpty();
         await Assert.That(Files("ios").Where(f => Regex.IsMatch(f.Text, @"FromResult\(true\)|Task<bool> AskAsync[^\n]*=>\s*true"))).IsEmpty();
     }
 

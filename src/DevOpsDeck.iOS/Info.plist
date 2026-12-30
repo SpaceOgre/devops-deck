@@ -10,6 +10,8 @@
   <string>DevOpsDeck invented</string>
   <key>LSRequiresIPhoneOS</key>
   <true/>
+  <key>NSFaceIDUsageDescription</key>
+  <string>Asks who you are before the app opens and before it changes something for you.</string>
   <key>UIDeviceFamily</key>
   <array>
     <integer>1</integer>

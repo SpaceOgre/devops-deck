@@ -38,6 +38,21 @@ public sealed partial class DeckApp : Application
         Styles.Add(_markdown = new MarkdownStyles());
     }
 
+    /// <summary>
+    /// Draws everything anew, for an app that has one view for as long as it runs: a changed text size is drawn with it.
+    /// </summary>
+    internal void Redraw()
+    {
+        if (ApplicationLifetime is ISingleViewApplicationLifetime single)
+        {
+            single.MainView = InsetShell();
+        }
+    }
+
+    // In a border: Avalonia keeps what is drawn clear of the status bar and the home bar by the padding of the view it is
+    // given, and the shell, a grid, has none.
+    private static Border InsetShell() => new Border { Child = new Shell(Host.App) }.Token(Border.BackgroundProperty, "Surface.Panel");
+
     public override void OnFrameworkInitializationCompleted()
     {
         // Android asks for a view for each activity; iOS has one.
@@ -47,9 +62,7 @@ public sealed partial class DeckApp : Application
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime single)
         {
-            // In a border: Avalonia keeps what is drawn clear of the status bar and the home bar by the padding of the
-            // view it is given, and the shell, a grid, has none.
-            single.MainView = new Border { Child = new Shell(Host.App) }.Token(Border.BackgroundProperty, "Surface.Panel");
+            single.MainView = InsetShell();
         }
 
         base.OnFrameworkInitializationCompleted();
