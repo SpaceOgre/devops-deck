@@ -17,6 +17,7 @@ internal sealed class ScrollingTable : Panel
 
     private readonly Grid _table;
     private readonly ScrollBar _bar = new() { Orientation = Orientation.Horizontal, AllowAutoHide = false, IsVisible = false };
+    private readonly TableWidths _widths = new();
     private double _least;
 
     internal ScrollingTable(Grid table)
@@ -32,9 +33,12 @@ internal sealed class ScrollingTable : Panel
     /// <summary>How far the table is moved.</summary>
     internal double Offset => _bar.Value;
 
+    /// <summary>How many pieces of the table's text have been measured.</summary>
+    internal int Measured => _widths.Measured;
+
     protected override Size MeasureOverride(Size availableSize)
     {
-        _least = TableWidths.Apply(_table);
+        _least = _widths.Apply(_table, availableSize.Width);
         var wide = _least > availableSize.Width;
         _table.Measure(new Size(wide ? _least : availableSize.Width, double.PositiveInfinity));
         _bar.IsVisible = wide;

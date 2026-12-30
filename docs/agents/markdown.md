@@ -237,7 +237,8 @@ whose attachments use dev.azure.com addresses would load them without the token 
 ## Tables
 
 Each column is weighted by its longest cell (`WeightedTables`) and is never narrower than its longest word
-(`TableWidths`, which has the limits). A table that then does not fit moves sideways in itself: on the desktop a scroll bar,
+(`TableWidths`, which has the limits and keeps what it measured). A table that then does not fit gives its longer
+texts more room, and moves sideways in itself: on the desktop a scroll bar,
 a sideways wheel or Shift and the wheel (`ScrollingTable`), on the phone a finger (`PhoneTables`). `MarkdownTableTests`
 holds this.
 

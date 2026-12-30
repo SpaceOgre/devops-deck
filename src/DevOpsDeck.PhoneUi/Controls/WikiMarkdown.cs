@@ -93,12 +93,12 @@ internal static class WikiMarkdown
 internal sealed class WideBlock : Decorator
 {
     private readonly SideScroll _side = new();
-    private readonly Func<double>? _leastOf;
+    private readonly Func<double, double>? _leastOf;
     private double? _least;
 
     /// <param name="content">What is in it.</param>
-    /// <param name="least">The least width it can be read at, asked when it is measured; null: as wide as it is.</param>
-    internal WideBlock(Control content, Func<double>? least)
+    /// <param name="least">The least width it can be read at, given the room, when it is measured; null: as wide as it is.</param>
+    internal WideBlock(Control content, Func<double, double>? least)
     {
         _leastOf = least;
         Child = content;
@@ -113,7 +113,7 @@ internal sealed class WideBlock : Decorator
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        _least = _leastOf?.Invoke();
+        _least = _leastOf?.Invoke(availableSize.Width);
         var width = _least is { } least ? Math.Max(least, availableSize.Width) : double.PositiveInfinity;
         Child!.Measure(new Size(width, double.PositiveInfinity));
         return new Size(Math.Min(Child.DesiredSize.Width, availableSize.Width), Child.DesiredSize.Height);
@@ -136,5 +136,11 @@ internal sealed class WideBlock : Decorator
 internal static class PhoneTables
 {
     internal static void Register(AvaloniaRenderer renderer) =>
-        renderer.ObjectRenderers.Insert(0, new WeightedTableRenderer(table => new WideBlock(table, () => TableWidths.Apply(table))));
+        renderer.ObjectRenderers.Insert(0, new WeightedTableRenderer(table => new WideBlock(table, Least(table))));
+
+    private static Func<double, double> Least(Grid table)
+    {
+        var widths = new TableWidths();
+        return room => widths.Apply(table, room);
+    }
 }

@@ -25,6 +25,9 @@ public class MarkdownTableTests
 
     private const string Unbreakable = "pneumonoultramicroscopicsilicovolcanoconiosis";
 
+    private static readonly int[] _narrow = [240, 412];
+    private static readonly int[] _others = [320, 1000, 500];
+
     [Test]
     public async Task No_word_breaks_at_any_width_and_a_table_that_does_not_fit_moves_sideways()
     {
@@ -53,6 +56,65 @@ public class MarkdownTableTests
         await Assert.That(bars[240]).IsTrue();
         await Assert.That(bars[1000]).IsFalse();
         await Assert.That(selected).Contains("pneumono").And.Contains("Monday");
+    }
+
+    [Test]
+    public async Task A_longer_text_of_a_table_that_moves_sideways_gets_room_up_to_what_shows()
+    {
+        var widths = await HeadlessApp.RunAsync(async () =>
+        {
+            var (window, view) = await ShowAsync();
+            var widths = new List<(int Window, double Text, double Short, double Character)>();
+            foreach (var width in _narrow)
+            {
+                Layouts.ToWidth(window, width);
+                await Layouts.SettleAsync(window);
+                var grid = view.GetVisualDescendants().OfType<ScrollingTable>().Single().Children.OfType<Grid>().Single();
+                var text = grid.Children.OfType<Border>().SelectMany(c => c.GetVisualDescendants().OfType<TextBlock>()).First();
+                widths.Add((width, grid.ColumnDefinitions[2].ActualWidth, grid.ColumnDefinitions[1].ActualWidth, text.FontSize / 2));
+            }
+
+            window.Close();
+            return widths;
+        });
+
+        foreach (var (window, text, small, character) in widths)
+        {
+            // "What changes in the release": past the 12 characters of a table that fits, never more than what shows.
+            await Assert.That(text).IsGreaterThan(20 * character).And.IsLessThanOrEqualTo(window);
+            await Assert.That(small).IsLessThan(text);
+        }
+    }
+
+    [Test]
+    public async Task Another_width_measures_no_words_again_and_another_text_size_does()
+    {
+        var (first, resized, larger) = await HeadlessApp.RunAsync(async () =>
+        {
+            var (window, view) = await ShowAsync();
+            var table = view.GetVisualDescendants().OfType<ScrollingTable>().Single();
+            var first = table.Measured;
+            foreach (var width in _others)
+            {
+                Layouts.ToWidth(window, width);
+                await Layouts.SettleAsync(window);
+            }
+
+            var resized = table.Measured;
+            foreach (var text in table.GetVisualDescendants().OfType<TextBlock>())
+            {
+                text.FontSize += 4;
+            }
+
+            await Layouts.SettleAsync(window);
+            var larger = table.Measured;
+            window.Close();
+            return (first, resized, larger);
+        });
+
+        await Assert.That(first).IsGreaterThan(0);
+        await Assert.That(resized).IsEqualTo(first);
+        await Assert.That(larger).IsGreaterThan(resized);
     }
 
     [Test]
