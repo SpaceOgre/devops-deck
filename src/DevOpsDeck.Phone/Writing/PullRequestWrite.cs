@@ -295,7 +295,7 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
 
         _mayBe.Remove(pr.Id);
         _unsure.Note(_keyOf(pr.Id), null);
-        _ = Task.Run(_unsure.Flush);
+        _unsure.FlushLater();
         if (IsThere(pr, sent.Change))
         {
             _problems.Remove(pr.Id);
@@ -332,7 +332,7 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
         {
             _mayBe[id] = new Unheard(change, false, ++_turn.Moment, IsOthers: true);
             _unsure.Note(_keyOf(id), change.ToString());
-            _ = Task.Run(_unsure.Flush);
+            _unsure.FlushLater();
             _outdate();
             Changed?.Invoke();
         }
@@ -364,7 +364,7 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
         {
             _mayBe[id] = sent with { IsSaid = true };
             _unsure.Said(_keyOf(id));
-            _ = Task.Run(_unsure.Flush);
+            _unsure.FlushLater();
         }
     }
 

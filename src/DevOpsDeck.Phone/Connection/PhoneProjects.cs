@@ -265,7 +265,7 @@ public sealed class PhoneProjects
 
         _app.SetAnyway(s => s with { LetGo = [.. s.LetGo.Skip(1)] });
         _app.Unsure.SaidIn(first.ProjectId);
-        _ = Task.Run(_app.Unsure.Flush);
+        _app.Unsure.FlushLater();
         return first.Words;
     }
 

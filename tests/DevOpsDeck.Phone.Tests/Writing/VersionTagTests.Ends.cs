@@ -221,6 +221,9 @@ public sealed partial class VersionTagTests
         await Assert.That((stored.Of(saved.Organisation, saved.UserId, saved.ProjectId).Count, stored.DeploymentsOf(saved.Organisation, saved.UserId, saved.ProjectId).Count)).IsEqualTo((0, 0));
 
         var next = phone.Again();
+
+        // Really stopped: its own last write is not in the way of the next one's.
+        await sending;
         await next.StartAsync();
         await Assert.That(next.TakeWords()).StartsWith("It is not known whether a tag was created at ").And.EndsWith("Look at Releases.");
         await Assert.That(next.TakeWords()).IsNull();
@@ -248,7 +251,8 @@ public sealed partial class VersionTagTests
         await Assert.That(phone.App.TakeWords()).IsNotNull();
         wire.Until = never.Task;
         var out_ = new TaskCompletionSource();
-        Tags(phone).Changed += () => _ = Tags(phone).IsAnyOut && out_.TrySetResult();
+        var tags = Tags(phone);
+        tags.Changed += () => _ = tags.IsAnyOut && out_.TrySetResult();
         var sending = OtherAsync(phone);
         await out_.Task.WaitAsync(TimeSpan.FromSeconds(30));
         wire.Rewrite = turnsUp ? static (path, text) => WithTag(path, text, "v2.8.1", Tip) : null;
@@ -264,6 +268,9 @@ public sealed partial class VersionTagTests
         await Assert.That((state.State.Split(';').Length, state.IsSaid)).IsEqualTo((turnsUp ? 1 : 2, false));
 
         var next = phone.Again();
+
+        // Really stopped: its own last write is not in the way of the next one's.
+        await sending;
         await next.StartAsync();
         await Assert.That(next.TakeWords()!.Split("It is not known whether a tag was created").Length - 1).IsEqualTo(turnsUp ? 1 : 2);
         never.TrySetCanceled();

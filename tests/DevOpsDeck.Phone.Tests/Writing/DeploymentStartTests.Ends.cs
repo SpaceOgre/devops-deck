@@ -307,6 +307,9 @@ public sealed partial class DeploymentStartTests
         }
 
         var next = phone.Again();
+
+        // Really stopped: its own last write is not in the way of the next one's.
+        await sending;
         await next.StartAsync();
         await Assert.That(next.TakeWords()).StartsWith("It is not known whether the run was started");
         await Assert.That(next.Session!.Starts.IsUnsure(51)).IsTrue();
@@ -333,7 +336,8 @@ public sealed partial class DeploymentStartTests
         _ = await AskAsync(phone, DeployKind.Deploy, OnProd, "Hotfix");
         wire.Until = never.Task;
         var isOut = new TaskCompletionSource();
-        Starts(phone).Changed += () => _ = Starts(phone).IsAnyOut && isOut.TrySetResult();
+        var starts = Starts(phone);
+        starts.Changed += () => _ = starts.IsAnyOut && isOut.TrySetResult();
         var sending = ConfirmAsync(phone);
         await isOut.Task.WaitAsync(TimeSpan.FromSeconds(30));
         if (what == "read")
@@ -355,6 +359,9 @@ public sealed partial class DeploymentStartTests
         await Assert.That((state.State.Split(';').Length, state.IsSaid)).IsEqualTo((2, false));
 
         var next = phone.Again();
+
+        // Really stopped: its own last write is not in the way of the next one's.
+        await sending;
         await next.StartAsync();
         await Assert.That(next.TakeWords()!.Split("It is not known whether the run was started").Length - 1).IsEqualTo(2);
         never.TrySetCanceled();

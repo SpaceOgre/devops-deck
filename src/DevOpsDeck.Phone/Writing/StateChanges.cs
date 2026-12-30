@@ -262,14 +262,14 @@ public sealed class StateChanges
         {
             _mayBe[id] = change with { IsSaid = true };
             _unsure.Said(_keyOf(id));
-            _ = Task.Run(_unsure.Flush);
+            _unsure.FlushLater();
         }
     }
 
     private void Known(int id)
     {
         _unsure.Note(_keyOf(id), null);
-        _ = Task.Run(_unsure.Flush);
+        _unsure.FlushLater();
     }
 
     private async Task SendAsync(StateMove move)
