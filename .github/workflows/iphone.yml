@@ -63,8 +63,20 @@ jobs:
         run: |
           set -euo pipefail
           app=$(find src/DevOpsDeck.iOS/bin -type d -name 'DevOpsDeck.iOS.app' -path '*iossimulator-arm64*' | head -1)
-          runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS"]; print(max(r, key=lambda x: [int(n) for n in x["version"].split(".")])["identifier"])')
-          device=$(xcrun simctl create trial com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")
+          # The newest iOS runtime that is not newer than Xcode's own SDK, and an iPhone that runtime says it supports: the
+          # runner's image gains runtimes and device types that do not go together.
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          read -r runtime kind < <(xcrun simctl list runtimes -j | python3 -c '
+          import json, sys
+          number = lambda v: [int(n) for n in v.split(".")][:2]
+          fitting = [r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and r["platform"] == "iOS" and number(r["version"]) <= number(sys.argv[1])]
+          runtime = max(fitting, key=lambda r: number(r["version"]))
+          phones = [d["identifier"] for d in runtime["supportedDeviceTypes"] if d["productFamily"] == "iPhone"]
+          wanted = [p for p in phones if p.endswith(".iPhone-17")]
+          print(runtime["identifier"], (wanted or phones)[-1])
+          ' "$sdk")
+          echo "Xcode SDK $sdk: $runtime on $kind"
+          device=$(xcrun simctl create trial "$kind" "$runtime")
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
