@@ -1736,7 +1736,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
             if (previous is null && row?.Snapshot is { } pr && files is not null)
             {
                 var connection = _lists.Connection.CacheKey;
-                var key = ViewedKey(pr);
+                var key = ViewedMarkWrites.Key(pr.RepositoryId, pr.Id);
                 ViewedMarks.Start(ct => ViewedFiles.GetViewedFilesAsync(connection, key, ct), ApplyViewedMarks, "Could not read the viewed marks");
             }
 
@@ -1781,10 +1781,6 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         StartSinceRead(row);
     }
 
-    // The store's key of a pull request's viewed marks: its repository and id (unique in the organisation).
-    private static string ViewedKey(PullRequestSnapshot pr) =>
-        pr.RepositoryId.ToString() + "/" + pr.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
     private void ApplyViewedMarks(IReadOnlyList<Shared.Sync.ViewedFileMark> marks)
     {
         FileTree.SetViewedMarks(marks);
@@ -1810,33 +1806,14 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
             FileDiff.Viewed = FileTree.Viewed.StateOf(open);
         }
 
-        // One write after another, so marking and clearing a file quickly is stored in that order.
-        ViewedWrites = WriteViewedAsync(ViewedWrites, _lists.Connection.CacheKey, ViewedKey(pr), set, cleared, _lists.Now);
+        _marks ??= new(ViewedFiles);
+        _marks.Write(_lists.Connection.CacheKey, ViewedMarkWrites.Key(pr.RepositoryId, pr.Id), (set, cleared), _lists.Now);
     }
+
+    private ViewedMarkWrites? _marks;
 
     /// <summary>The viewed marks' writes so far (for tests: complete once every mark given is stored).</summary>
-    internal Task ViewedWrites { get; private set; } = Task.CompletedTask;
-
-    private async Task WriteViewedAsync(Task before, string connection, string pullRequest, IReadOnlyList<Shared.Sync.ViewedFileMark> set, IReadOnlyList<string> cleared, DateTimeOffset now)
-    {
-        await before;
-        try
-        {
-            if (set.Count > 0)
-            {
-                await ViewedFiles.SetViewedFilesAsync(connection, pullRequest, set, now);
-            }
-
-            if (cleared.Count > 0)
-            {
-                await ViewedFiles.ClearViewedFilesAsync(connection, pullRequest, cleared);
-            }
-        }
-        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException or OperationCanceledException)
-        {
-            // The store is closing (the app exits) or cannot be written: the mark stays for this run.
-        }
-    }
+    internal Task ViewedWrites => _marks?.Done ?? Task.CompletedTask;
 
     /// <summary>A file's Viewed box: marks it viewed, or not.</summary>
     [RelayCommand]

@@ -189,6 +189,7 @@ public sealed class PhoneProjects
 
         // What is not deleted now is at the next start (PhoneApp.FollowProjects).
         _ = PhoneApp.Try(() => _app.Lists.Delete(project));
+        _app.Marks.KeepOnly(_app.MarkKeys());
         _ = _app.Profiles.Forget(project);
         _wrote.Remove(project);
         while (_app.Navigation.Top is RemoveProjectSheet { Project: var asked } && asked == project || _app.Navigation.Top is ProjectScreen { Project: var open } && open == project)

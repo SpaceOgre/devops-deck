@@ -27,10 +27,12 @@ public sealed partial class SqliteSnapshotStore : ISnapshotStore, IAvatarStore, 
     }
 
     /// <summary>A store in the database file <paramref name="path"/>, created (with its folder) when missing.</summary>
-    public static SqliteSnapshotStore Open(string path)
+    /// <param name="path">The database file.</param>
+    /// <param name="pooled">False where the file is opened for one call and must be closed with the store.</param>
+    public static SqliteSnapshotStore Open(string path, bool pooled = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var builder = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate };
+        var builder = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = pooled };
         return new SqliteSnapshotStore(builder.ToString(), Path.GetDirectoryName(Path.GetFullPath(path)));
     }
 

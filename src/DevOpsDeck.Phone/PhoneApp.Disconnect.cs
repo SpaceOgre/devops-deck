@@ -111,8 +111,9 @@ public sealed partial class PhoneApp
             LeftUnheardIsTag = isTagUnheard,
             LeftUnheardRollBack = isRunUnheard ? Settings.LeftUnheardRollBack : null,
         };
-        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll();
+        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(DeleteMarks) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll();
         Lists.Turn(Settings.RememberLists);
+        Marks.Turn(Settings.RememberLists);
         _ = Try(() => Texts.Turn(Settings.RememberLists));
         _ = Try(() => Unsure.Turn(Settings.RememberLists));
         _words = null;

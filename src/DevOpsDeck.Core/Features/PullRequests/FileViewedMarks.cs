@@ -49,6 +49,31 @@ public sealed class FileViewedMarks
             : FileViewedState.ChangedSinceViewed;
     }
 
+    /// <summary>
+    /// The next file after <paramref name="path"/> that is not viewed, going round <paramref name="files"/> in the order
+    /// they are shown, or null when no other one is left.
+    /// </summary>
+    public ChangedFile? NextNotViewed(IReadOnlyList<ChangedFile> files, string? path)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        var at = -1;
+        for (var i = 0; path is not null && i < files.Count && at < 0; i++)
+        {
+            at = files[i].Path == path ? i : -1;
+        }
+
+        for (var i = 1; i <= files.Count; i++)
+        {
+            var file = files[(at + i + files.Count) % files.Count];
+            if (!IsViewed(file) && (at < 0 || i < files.Count))
+            {
+                return file;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Viewed and unchanged since.</summary>
     public bool IsViewed(ChangedFile file) => StateOf(file) == FileViewedState.Viewed;
 

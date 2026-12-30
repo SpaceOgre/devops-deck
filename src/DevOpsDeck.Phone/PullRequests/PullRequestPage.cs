@@ -44,7 +44,11 @@ public sealed class PullRequestPage
         Details = new(ReadSubject.PullRequest, time);
         Files = new(ReadSubject.Files, time);
         WorkItems = new(ReadSubject.WorkItems, time);
-        Details.Changed += () => Changed?.Invoke();
+        Details.Changed += () =>
+        {
+            ReadMarksOnce();
+            Changed?.Invoke();
+        };
         Files.Changed += () => Changed?.Invoke();
         WorkItems.Changed += () => Changed?.Invoke();
     }
@@ -52,6 +56,25 @@ public sealed class PullRequestPage
     public event Action? Changed;
 
     public int Id { get; }
+
+    /// <summary>The files marked viewed; null where the page has no store for them.</summary>
+    public PullRequestMarks? Marks
+    {
+        get;
+        internal init
+        {
+            field = value;
+            value?.Changed += () => Changed?.Invoke();
+        }
+    }
+
+    private void ReadMarksOnce()
+    {
+        if (Shown is { } pr)
+        {
+            Marks?.Read(pr.RepositoryId, Id);
+        }
+    }
 
     /// <summary>Asked when a read of the pull request begins, and given back with what it read.</summary>
     internal Func<int> Moment { get; init; } = static () => 0;

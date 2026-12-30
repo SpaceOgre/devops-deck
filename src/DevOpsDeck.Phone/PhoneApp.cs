@@ -116,6 +116,7 @@ public sealed partial class PhoneApp : IDisposable
         Lists = new ProjectLists(Path.Combine(environment.Folder, "lists"), Settings.RememberLists);
         Projects = new PhoneProjects(this);
         Profiles = new TeamProfiles(this, environment.Folder);
+        Marks = new PhoneViewedMarks(Path.Combine(environment.Folder, "viewed"), Settings.RememberLists);
         FollowProjects();
         Texts = new KeptTexts(Path.Combine(environment.Folder, "comments"), environment.Keys, environment.Time, Settings.RememberLists);
         Unsure = new UnsureChanges(Path.Combine(environment.Folder, "changes"), environment.Keys, Settings.RememberLists);
@@ -238,6 +239,7 @@ public sealed partial class PhoneApp : IDisposable
             // It may work now.
             (Settings, _state) = _file.Read();
             Lists.Turn(Settings.RememberLists);
+            Marks.Turn(Settings.RememberLists);
             _ = Try(() => Texts.Turn(Settings.RememberLists));
             _ = Try(() => Unsure.Turn(Settings.RememberLists));
             FollowProjects();
@@ -261,7 +263,7 @@ public sealed partial class PhoneApp : IDisposable
                 var flow = ConnectFlow.New(this, _state switch
                 {
                     // It says that there is no connection: what is left of one has no other way to be removed.
-                    SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll()), Settings.LeftUnheard ? Unheard : null),
+                    SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(DeleteMarks) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & Profiles.ForgetAll()), Settings.LeftUnheard ? Unheard : null),
                     SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
                         + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
                     SettingsState.None => null,
@@ -507,6 +509,7 @@ public sealed partial class PhoneApp : IDisposable
         if (Lists.IsOn != Settings.RememberLists)
         {
             Lists.Turn(Settings.RememberLists);
+            Marks.Turn(Settings.RememberLists);
         }
 
         _ = Try(() => Texts.Turn(Settings.RememberLists));
@@ -586,6 +589,7 @@ public sealed partial class PhoneApp : IDisposable
         // Another person, or another team: other lists.
         if (wasUnknown || before is not null && !isSamePerson)
         {
+            DeleteMarks();
             Lists.DeleteAll();
         }
         else if (known is not null && known with { UserName = null } != connection with { UserName = null })
@@ -781,7 +785,7 @@ public sealed partial class PhoneApp : IDisposable
     internal PhoneSession Make(PhoneConnection connection, string token)
     {
         var id = connection.ProjectId;
-        var session = PhoneSession.Open(connection, token, Environment.Network(), Lists.Of(id), Environment.Time, Texts, Unsure, _pullChoices);
+        var session = PhoneSession.Open(connection, token, Environment.Network(), Lists.Of(id), Environment.Time, Texts, Unsure, _pullChoices, Marks);
         session.CommentEnded += (page, result) => Ended(session, page, result);
         session.Send.Ended = (write, outcome) =>
         {
@@ -1078,6 +1082,15 @@ public sealed partial class PhoneApp : IDisposable
         RaiseChanged();
     }
 
+    /// <summary>The files marked viewed in pull requests.</summary>
+    internal PhoneViewedMarks Marks { get; }
+
+    private void DeleteMarks() => Marks.KeepOnly([]);
+
+    /// <summary>What the marks of the projects the phone has are kept under.</summary>
+    internal List<string> MarkKeys() =>
+        [.. Settings.Projects.Select(p => PhoneViewedMarks.ConnectionKey(p.Connection.Organisation, p.Connection.ProjectId))];
+
     // The projects are known, or are others: what is kept beside the settings is theirs.
     private void FollowProjects()
     {
@@ -1094,6 +1107,7 @@ public sealed partial class PhoneApp : IDisposable
             HashSet<Guid> projects = [.. Settings.Projects.Select(p => p.Connection.ProjectId)];
             _ = Try(() => Lists.KeepOnly(projects));
             _ = Try(() => Profiles.KeepOnly(projects));
+            Marks.KeepOnly(MarkKeys());
         }
     }
 

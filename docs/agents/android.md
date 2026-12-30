@@ -324,8 +324,8 @@ person whose network needs such an authority sees "No network" and has to use an
   shows the app itself until Android pauses it: the cover is over it then, with either of the two.
 - **The words** about all this are in `LockWords`, the same while connecting and in Settings. A change to when it asks
   changes them too.
-- **Remember the lists** (on at first): off removes them, the kept comments and the changes without an answer from the phone at once, [deployments](android-deploying.md) aside.
-- **Disconnect** asks once more, then removes the token and its key first, and then the settings, the lists, the kept comments and the changes without an answer. What cannot
+- **Remember the lists** (on at first): off removes them, the viewed marks, the kept comments and the changes without an answer from the phone at once, [deployments](android-deploying.md) aside.
+- **Disconnect** asks once more, then removes the token and its key first, and then the settings, the lists, the viewed marks, the kept comments and the changes without an answer. What cannot
   be removed does not keep the rest, and the screen says so. A read still under way writes nothing back: only what a read
   brought is stored, and `ListStore` takes back a write that began before. The token itself works until it is revoked in Azure DevOps, and the question says so.
 - **A link from another app waits** until the lock is open, and while it is not decided whether it asks: nothing of it is shown,
@@ -397,6 +397,7 @@ need no button (pull down).
   known yet (`CodeLinkScreen`, `WikiLinkScreen`), is in memory only.
 - **The comments you began and did not send**, with their images, encrypted ([Kept texts](android-writing.md#kept-texts)). Never where the lists are off.
 - **A change of a state, an answer to an approval, a vote, auto-complete or a published draft without an answer** (its number or id, and what was sent), encrypted, until it is known. Where the lists are off only a deployment: its pipeline and time, and for a roll back three numbers.
+- **The viewed marks** ([on the phone](diff-viewer.md#viewed-marks-on-the-phone)).
 - **Nothing else**: descriptions, read comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,
   work item, folder, file or run closes; search text goes with the search.
 - Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.

@@ -369,25 +369,11 @@ public sealed partial class FileTreeViewModel : ObservableObject, IPaneLinks
     /// <summary>The next file after <paramref name="path"/> (in the tree's order, round) that is not viewed, or null.</summary>
     public FileRow? NextNotViewed(string? path)
     {
-        var files = FileRows;
-        if (files.Count == 0)
-        {
-            return null;
-        }
-
-        var at = path is null ? -1 : files.ToList().FindIndex(f => f.Path == path);
-        for (var i = 1; i <= files.Count; i++)
-        {
-            var file = files[(at + i + files.Count) % files.Count];
-            if (!file.IsViewed && (at < 0 || i < files.Count))
-            {
-                return file;
-            }
-        }
-
-        return null;
+        var files = FileRows.ToList();
+        return Viewed.NextNotViewed([.. files.Select(f => f.File)], files.Find(f => f.Path == path)?.File.Path) is { } next
+            ? files.Find(f => f.File.Path == next.Path)
+            : null;
     }
-
     public bool Move(int delta)
     {
         if (Rows.Count == 0)
