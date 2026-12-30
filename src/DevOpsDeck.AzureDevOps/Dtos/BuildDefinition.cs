@@ -44,7 +44,7 @@ public sealed record BuildDefinitionSummary(
 /// <param name="DefaultBranch">The default branch, a full ref: <c>refs/heads/main</c>.</param>
 /// <param name="Id">The repository's id (a GUID in Azure Repos).</param>
 /// <param name="Type">What holds it: <see cref="AzureReposType"/>, <c>GitHub</c>, …</param>
-public sealed record BuildDefinitionRepository(string? Name, string? DefaultBranch, string? Id = null, string? Type = null)
+public sealed record BuildDefinitionRepository(string? Name, string? DefaultBranch, string? Id = null, string? Type = null, string? Url = null)
 {
     /// <summary>The <see cref="Type"/> of a Git repository in Azure Repos, the only one whose branches the app can read.</summary>
     public const string AzureReposType = "TfsGit";

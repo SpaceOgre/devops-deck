@@ -411,7 +411,7 @@ public sealed partial class DeploymentStartTests
         await Assert.That(Starts(phone).IsOn).IsFalse();
     }
 
-    /// <summary>Each line is there, and one that cannot be done says why. The phone offers versions only.</summary>
+    /// <summary>Each line is there, and one that cannot be done says why.</summary>
     [Test]
     public async Task The_menu_says_why_not()
     {
@@ -432,8 +432,8 @@ public sealed partial class DeploymentStartTests
         await Assert.That(page.RowsOf(DeployPick.Where).Select(r => r.Key)).IsEquivalentTo([OnTest, OnProd, "orders-api/Demo", DocsOnTest]);
         page.Choose(DeployPick.Where, OnTest);
 
-        // Trial deploys a branch: it is not among them.
-        await Assert.That(page.RowsOf(DeployPick.Mode).Select(r => r.Title)).IsEquivalentTo(["Release", "Docs"]);
+        // Trial deploys a branch.
+        await Assert.That(page.RowsOf(DeployPick.Mode).Select(r => r.Title)).IsEquivalentTo(["Release", "Docs", "Trial"]);
         await Assert.That(page.RowsOf(DeployPick.Version)[0]).IsEqualTo(new DeployRow("v2.8.0", "v2.8.0", "tagged Mon 14 Dec", null, IsChosen: true));
     }
 

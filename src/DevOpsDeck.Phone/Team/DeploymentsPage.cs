@@ -132,11 +132,11 @@ public sealed class DeploymentsPage
     public (string App, EnvironmentName Environment)? NameOf(string target) =>
         Targets.FirstOrDefault(t => string.Equals(t.Key, target, StringComparison.OrdinalIgnoreCase)) is { Target: var found } ? (found.App, EnvironmentName.Of(_connection.Profile, found.Environment)) : null;
 
-    /// <summary>A version can be deployed from the phone somewhere.</summary>
+    /// <summary>Something can be deployed from the phone somewhere.</summary>
     public bool CanDeploy => Targets.Any(t => DeployWords.Check(DeployKind.Deploy, t, _connection.Profile, RunOf).CanRun);
 
-    /// <summary>There are targets, and what deploys them takes no version: why there is nothing to deploy from here. Null when there is.</summary>
-    public string? WhyNoDeploy => Targets.Count == 0 || CanDeploy ? null : "Nothing here can be deployed from the phone, which deploys versions only. Use the desktop app.";
+    /// <summary>There are targets, and none is deployed from here: why there is nothing to deploy from here. Null when there is.</summary>
+    public string? WhyNoDeploy => Targets.Count == 0 || CanDeploy ? null : "Nothing here can be deployed from the phone. Use the desktop app.";
 
     /// <summary>An approval was answered or a run started here, or may have been: the targets are read again when they are shown next.</summary>
     internal void Outdate() => Runs.Outdate(null);

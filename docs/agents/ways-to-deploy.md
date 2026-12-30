@@ -44,7 +44,7 @@ removes the property (the form keeps the names until it is closed).
   their own headings. Text that is no allowed branch says why. A name that is both a version and a branch must be picked from the list (it is
   then kept as a full ref); a `defaultBranch` with a version's name starts as the branch, as a full ref. A read of the
   branches that failed leaves **Read the branches again** under the field.
-- **Reads** (`DeployBranches`), only once a mode that offers branches is chosen: Definitions - Get (which repository the
+- **Reads** (`DeployBranches`, Core, shared with [the phone](android-deploying.md#a-branch)), only once a mode that offers branches is chosen: Definitions - Get (which repository the
   pipeline builds), one Refs - List per different start of the patterns (at most 10, else one for every branch; 1000
   names each), then the commits in batches of 100 when there are at most 300 branches: no request per branch. When a list
   was cut, the field says so and a typed name is read alone, 400 ms after typing pauses. A repository outside Azure Repos
@@ -172,7 +172,8 @@ rule (`RerunRules`), for the targets, every guard and the Releases page's calend
   there is none. Not seen on a real
   organisation. Between the last read and the send the branch can still move; then `version` decides.
 - A pipeline's repository (Definitions - Get, `repository.id`, `name`, `type`): `TfsGit` is taken as Azure Repos, and the
-  repository is assumed to be in the connected project; one in another project fails to read (404) and offers no branch.
+  repository is assumed to be in the connected project; one in another project fails to read (404) and offers no branch. The [phone](android-deploying.md#a-branch) also reads
+  `repository.url`, assumed to be `…/{project}/_git/{repository}` (without the project when both have one name), and offers none of another project's.
 - The redeploy pipeline's ref: the profile names none, so the run is queued at `refs/heads/{versioning.mainBranch}`
   (`main` without it); that the redeploy pipeline lives in that branch is an assumption of the app. Without a ref Azure
   DevOps takes the pipeline's default branch, so both send the same run unless the default branch differs. Revisit when

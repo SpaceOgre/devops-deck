@@ -71,6 +71,7 @@ public sealed class PhoneRequestsTests
         "GitClient.VoteBody",
         "GitClient.VotePath",
         "GitRefs.Branch",
+        "GitRefs.IsBranch",
         "GitRefs.Tag",
         "GitVersionDescriptor.Branch",
         "GitVersionDescriptor.Commit",

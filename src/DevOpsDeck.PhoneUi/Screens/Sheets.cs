@@ -123,15 +123,20 @@ internal abstract class SheetView : ScreenView
         grid.Children.Add(mark.At(column: sign is null ? 0 : 2));
 
         // The note goes under the name when both do not fit beside each other.
-        var words = new WrapPanel { ItemSpacing = Sizes.IconGap, Children = { Ui.Text(name, bold: isShown, colour: choose is null ? "Text.Muted" : "Text.Primary") } };
-        if (note is not null)
+        Panel words = new WrapPanel { ItemSpacing = Sizes.IconGap, Children = { Ui.Text(name, bold: isShown, colour: choose is null ? "Text.Muted" : "Text.Primary") } };
+        if (note?.Contains('\n', StringComparison.Ordinal) == true)
+        {
+            // Lines of their own, under the name.
+            words = Ui.Column(2, [words, .. note.Split('\n').Select(l => Ui.Small(l))]);
+        }
+        else if (note is not null)
         {
             words.Children.Add(Ui.Small(note));
         }
 
         words.VerticalAlignment = VerticalAlignment.Center;
         grid.Children.Add(words.At(column: 1));
-        return Ui.RowOf(grid, $"{name}{(note is null ? null : $", {note}")}{(isShown ? ", shown" : null)}", choose);
+        return Ui.RowOf(grid, $"{name}{(note is null ? null : $", {note.ReplaceLineEndings(", ")}")}{(isShown ? ", shown" : null)}", choose);
     }
 }
 

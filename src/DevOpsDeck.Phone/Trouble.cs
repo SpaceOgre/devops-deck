@@ -141,6 +141,16 @@ public sealed record ReadSubject(string What, string Scope)
     /// <summary>What is deployed: the runs of the profile's pipelines.</summary>
     public static ReadSubject Deployments { get; } = new("the deployments", BuildScope) { Unauthorized = Refused("the deployments", BuildScope) };
 
+    /// <summary>Which repository the deploy pipeline builds.</summary>
+    public static ReadSubject DeployPipeline { get; } = new("the deploy pipeline", BuildScope) { Unauthorized = Refused("the deploy pipeline", BuildScope) };
+
+    /// <summary>The branches of that repository, and their latest commits.</summary>
+    public static ReadSubject DeployBranches { get; } = new("the branches", "Code: Read")
+    {
+        Unauthorized = Refused("the branches", "Code: Read"),
+        NotFound = "Azure DevOps cannot show the branches: the repository that the deploy pipeline builds is gone or in another project, or you may not see it.",
+    };
+
     private const string VersionScopes = "Code: Read and Work Items: Read";
 
     /// <summary>The team's sprints and the repository's version tags.</summary>

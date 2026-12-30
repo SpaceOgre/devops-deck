@@ -58,10 +58,12 @@ public sealed class DeployQuestion
 {
     /// <param name="plan">What was chosen, with the targets as they were shown.</param>
     /// <param name="targets">Every target, as they were shown.</param>
-    /// <param name="what">What is deployed, by its version.</param>
+    /// <param name="what">What is deployed, by its version or its branch.</param>
     /// <param name="parts">The parts, on or off.</param>
+    /// <param name="now">When it is asked: a branch's commit is told by its age.</param>
     /// <param name="mayTurnUp">What to know of a run before it whose answer did not come; null for none.</param>
-    internal DeployQuestion(QueuedRunPlan plan, IReadOnlyList<TargetDeployments> targets, string what, IReadOnlyList<DeployPartChoice> parts, string? mayTurnUp = null)
+    internal DeployQuestion(
+        QueuedRunPlan plan, IReadOnlyList<TargetDeployments> targets, string what, IReadOnlyList<DeployPartChoice> parts, DateTimeOffset now, string? mayTurnUp = null)
     {
         (Plan, Sends, Pipeline, What) = (plan, plan, plan.Pipeline, what);
         Body = SendStep.TextOf(plan);
@@ -74,7 +76,7 @@ public sealed class DeployQuestion
             .. Others.Select(o => new DeployPut(what, EnvironmentName.Of(profile, o.Target.Environment), DeployWords.Runs(o), o.Target.App)),
         ];
         IsOfApps = Others.Count > 0;
-        Facts = FactsOf(plan);
+        Facts = FactsOf(plan, isAlone: Puts.Count == 1, now);
         PartsText = DeployWords.Parts(parts);
         Warnings = [.. mayTurnUp is null ? Array.Empty<string>() : [mayTurnUp], .. DeployWords.Warnings(plan, Others)];
         Production = ProductionText(plan, [.. Names.Select(n => n.Name)], "rolling back");
@@ -118,7 +120,7 @@ public sealed class DeployQuestion
     /// <summary>The app it is of.</summary>
     public string App => Plan.Target.Target.App;
 
-    /// <summary>What is deployed: <c>v2.8.0</c>.</summary>
+    /// <summary>What is deployed: <c>v2.8.0</c>, <c>main</c>.</summary>
     public string What { get; }
 
     /// <summary>What it puts where, in place of what: each environment of the app, then every other app's target it reaches.</summary>
@@ -185,9 +187,20 @@ public sealed class DeployQuestion
     /// <summary>What else the profile says the run deploys: compared again before the send too.</summary>
     internal IReadOnlyList<TargetDeployments> Others { get; }
 
-    private static List<DeployFact> FactsOf(QueuedRunPlan plan)
+    private static List<DeployFact> FactsOf(QueuedRunPlan plan, bool isAlone, DateTimeOffset now)
     {
         List<DeployFact> facts = [];
+        if (plan is DeployPlan { Branch: { } branch })
+        {
+            facts.Add(DeployWords.CommitOf(branch, now));
+            if (isAlone)
+            {
+                facts.Add(new("Also deploys", "nothing else"));
+            }
+
+            facts.Add(new("Pipeline file", DeployWords.OwnFile));
+        }
+
         if (plan is DeployPlan { ModeName: { } mode })
         {
             facts.Add(new("Mode", mode));

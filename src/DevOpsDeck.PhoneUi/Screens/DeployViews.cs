@@ -154,18 +154,27 @@ internal sealed class DeployView : ScreenView
             parts.Add(Part("goes", [.. page.Goes], () => Ui.RowOf(Ui.Pair("Goes to", Goes(page.Goes), Sizes.DeployFactName), $"Goes to {Spoken(page.Goes)}", null)));
         }
 
-        var ofRun = page.Kind is DeployKind.Redeploy or DeployKind.RollBack;
         if (page.Where is not null)
         {
-            parts.Add(Part("what", [page.What, page.WhatNote], () =>
+            parts.Add(Part("what", [page.What, page.WhatNote, page.WhatPick], () =>
             {
-                var words = page.What is not { } what ? null : page.WhatNote is { } note ? Ui.Wrapped(Ui.Text(what, bold: true), Ui.Small(note, "Text.Secondary")) : Ui.Wrapped(Ui.Text(what, bold: true));
-                return Pick(ofRun ? RunPick(page.Kind) : "Version", words, ofRun ? "Choose the run" : "Choose the version", page.What is null ? null : $"{page.What}, {page.WhatNote}", ofRun ? DeployPick.Run : DeployPick.Version);
+                // A branch's commit has lines of its own under the name.
+                var words = page.What is not { } what ? null
+                    : page.WhatNote is not { } note ? Ui.Wrapped(Ui.Text(what, bold: true))
+                    : note.Contains('\n', StringComparison.Ordinal) ? Under(what, note)
+                    : Ui.Wrapped(Ui.Text(what, bold: true), Ui.Small(note, "Text.Secondary"));
+                var spoken = page.What is null ? null : page.WhatNote is { } more ? $"{page.What}, {more.ReplaceLineEndings(", ")}" : page.What;
+                return page.WhatPick switch
+                {
+                    null => Ui.RowOf(Ui.Pair("Branch", words ?? Ui.Text("Not known"), Sizes.DeployFactName), $"Branch: {spoken}", null),
+                    DeployPick.Run => Pick(RunPick(page.Kind), words, "Choose the run", spoken, DeployPick.Run),
+                    { } pick => Pick(SourcePick(pick), words, $"Choose the {SourcePick(pick).ToLowerInvariant()}", spoken, pick),
+                };
             }));
         }
 
         parts.AddRange(page.Parts.Select(p => Part($"part {p.Parameter}", [p], () => Ui.Switch(p.Label, p.IsOn ? "is deployed" : "is left out", p.IsOn, () => page.Turn(p.Parameter, !p.IsOn)))));
-        parts.AddRange(page.Facts.Select(f => Part($"fact {f.Label}", [f], () => Ui.RowOf(Ui.Pair(f.Label, Ui.Text(f.Text, bold: true), Sizes.DeployFactName), $"{f.Label}: {f.Text}", null))));
+        parts.AddRange(page.Facts.Select(f => Part($"fact {f.Label}", [f], () => Ui.RowOf(Fact(f), $"{f.Label}: {f.Text}", null))));
         if (page.Warnings.Count > 0)
         {
             parts.Add(Part("warnings", [.. page.Warnings], () => DeployTop.Warnings(page.Warnings)));
@@ -224,6 +233,24 @@ internal sealed class DeployView : ScreenView
         }
     }
 
+    internal static string SourcePick(DeployPick pick) => pick switch
+    {
+        DeployPick.Branch => "Branch",
+        DeployPick.Source => "Version or branch",
+        DeployPick.Version or DeployPick.Where or DeployPick.Mode or DeployPick.Run => "Version",
+    };
+
+    internal static Control Fact(DeployFact fact) =>
+        Ui.Pair(fact.Label, fact.Note is { } note ? Under(fact.Text, note) : Ui.Text(fact.Text, bold: true), Sizes.DeployFactName);
+
+    /// <summary>A name in bold with a line or two under it.</summary>
+    internal static Control Under(string name, string note)
+    {
+        var words = Ui.Column(2, Ui.Text(name, bold: true));
+        words.Children.AddRange(note.Split('\n').Select(l => Ui.Small(l, "Text.Secondary")));
+        return words;
+    }
+
     internal static string RunPick(DeployKind kind) => kind == DeployKind.RollBack ? "Run to go back to" : "Run to deploy again";
 
     // Where the run goes, before anything else is chosen: the mode decides it, not the row that was tapped.
@@ -251,6 +278,9 @@ internal sealed class DeployView : ScreenView
 /// <summary>One of its choices.</summary>
 internal sealed class DeployPickView : SheetView
 {
+    /// <summary>How many branches are drawn; the box finds the others.</summary>
+    private const int Drawn = 100;
+
     private readonly DeployPickSheet _sheet;
     private readonly DeployPage? _page;
 
@@ -259,38 +289,74 @@ internal sealed class DeployPickView : SheetView
         {
             DeployPick.Where => "Where",
             DeployPick.Mode => "Mode",
-            DeployPick.Version => "Version",
+            DeployPick.Version or DeployPick.Branch or DeployPick.Source => DeployView.SourcePick(sheet.Pick),
             DeployPick.Run => DeployView.RunPick(sheet.Of.Kind),
         })
     {
         (_sheet, _page) = (sheet, session.Team?.Deploy(sheet.Of));
+        if (HasBox && _page is { } page)
+        {
+            page.Find(string.Empty);
+            var box = Ui.Filter(sheet.Pick == DeployPick.Source ? "Find a version or a branch" : "Find a branch", string.Empty, page.Find);
+            box.InnerLeftContent = WikiView.Glass();
+            Head.Child = Ui.Padded(box, Sizes.SmallGap);
+            if (page.AllowedText is { } allowed)
+            {
+                Foot.Child = Ui.Padded(Ui.Small(allowed, "Text.Secondary"), Sizes.Gap);
+            }
+        }
+
         _page?.Changed += Draw;
         Draw();
     }
 
+    private bool HasBox => _sheet.Pick is DeployPick.Branch or DeployPick.Source;
+
+    // Its height stays while the box makes the list shorter.
+    protected override bool IsTall => HasBox;
+
     internal override bool IsOf(Screen screen) => screen is DeployPickSheet other && other == _sheet;
 
-    internal override void Closed() => _page?.Changed -= Draw;
-
-    private void Draw()
+    internal override void Closed()
     {
-        var rows = _page?.RowsOf(_sheet.Pick) ?? [];
-        List<Control> parts = [.. rows.Select(r => Part($"row {r.Key}", [r], () => Choice(r.Title, r.WhyNot is { } why ? $"{r.Note}. {why}" : r.Note, r.IsChosen, r.WhyNot is not null ? null : () =>
+        _page?.Changed -= Draw;
+        if (HasBox)
+        {
+            _page?.Find(string.Empty);
+        }
+    }
+
+    private void Draw() => Fill(Rows, _sheet.Pick == DeployPick.Source
+        ? [Heading("Branches"), .. RowsOf(DeployPick.Branch), Heading("Versions"), .. RowsOf(DeployPick.Version)]
+        : RowsOf(_sheet.Pick));
+
+    private Control Heading(string name) => Part($"heading {name}", [], () => Group(name));
+
+    private List<Control> RowsOf(DeployPick pick)
+    {
+        var rows = _page?.RowsOf(pick) ?? [];
+        var cut = _page?.CutOf(pick);
+        List<Control> parts = [.. rows.Take(pick == DeployPick.Branch ? Drawn : rows.Count).Select(r => Part($"{pick} {r.Key}", [r], () => Choice(r.Title, r.WhyNot is { } why ? $"{r.Note}. {why}" : r.Note, r.IsChosen, r.WhyNot is not null ? null : () =>
         {
             Close();
-            _page!.Choose(_sheet.Pick, r.Key);
+            _page!.Choose(pick, r.Key);
         }, r.Environment is { } environment ? Cards.Environment(environment) : null)))];
-        if (rows.Count == 0)
+        if (pick == DeployPick.Branch && rows.Count > Drawn)
         {
-            parts.Add(Part("none", [_page?.IsReading], () => Line(_page?.IsReading == true ? "Reading" : "There is none to choose.")));
+            parts.Add(Part("first", [rows.Count], () => Line($"The first {Drawn} of {Ui.Count(rows.Count)} are shown. The box finds the others.")));
         }
 
-        if (_page?.CutOf(_sheet.Pick) is { } cut)
+        if (rows.Count == 0 && cut is null)
         {
-            parts.Add(Part("cut", [cut], () => Line(cut)));
+            parts.Add(Part($"none {pick}", [_page?.IsReading], () => Line(_page?.IsReading == true ? "Reading" : "There is none to choose.")));
         }
 
-        Fill(Rows, parts);
+        if (cut is not null)
+        {
+            parts.Add(Part($"cut {pick}", [cut], () => Line(cut)));
+        }
+
+        return parts;
     }
 }
 
@@ -312,7 +378,7 @@ internal sealed class DeployAskView : QuestionView
         body.Children.Add(Ui.Padded(question.IsChecked ? Ui.Beside(Ui.StatusIcon(StatusKind.Succeeded), Ui.Text("Azure DevOps has checked the run: it can start."))
             : Ui.Text("Not checked by Azure DevOps: there is no dry run for a roll back."), Sizes.Gap));
         body.Children.AddRange(question.Puts.Select(p => Ui.Padded(Put(p, question.IsOfApps), Sizes.Gap)));
-        body.Children.AddRange(question.Facts.Select(f => Ui.Padded(Ui.Pair(f.Label, Ui.Text(f.Text, bold: true), Sizes.DeployFactName), Sizes.Gap)));
+        body.Children.AddRange(question.Facts.Select(f => Ui.Padded(DeployView.Fact(f), Sizes.Gap)));
         if (question.PartsText is { } parts)
         {
             body.Children.Add(Ui.Padded(Ui.Text(parts), Sizes.Gap));

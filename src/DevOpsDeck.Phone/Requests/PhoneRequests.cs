@@ -63,7 +63,7 @@ public static class PhoneRequests
 
     private const string Runs = "{name}/_apis/build/builds";
 
-    // The one repository that the team profile names, by its name.
+    // The one repository that the team profile names, by its name, or the one that its deploy pipeline builds, by its id.
     private const string Versioned = "{name}/_apis/git/repositories/{name}";
 
     /// <summary>The reads. A POST here is a question that does not fit in an address (<see cref="PostsThatRead"/>).</summary>
@@ -93,11 +93,11 @@ public static class PhoneRequests
         // With a team profile that says how versions are tagged.
         new("GitClient.ListTagsAsync", "GET", Versioned + "/refs", "the version tags"),
         new("GitClient.ListBranchesAsync", "GET", Versioned + "/refs", "the branches, for the commit of a new version"),
-        new("GitClient.GetBranchAsync", "GET", Versioned + "/refs", "one branch, where there are more than are read at once"),
+        new("GitClient.GetBranchAsync", "GET", Versioned + "/refs", "one branch, where there are more than are read at once, and before a branch is deployed"),
         new("GitClient.ListCommitsAsync", "GET", Versioned + "/commits", "the commit of a new version"),
         new("GitClient.FindCommitAsync", "GET", Versioned + "/commits/{name}", "when a tag without a date of its own was made, before a new one"),
         new("GitClient.GetAnnotatedTagAsync", "GET", Versioned + "/annotatedtags/{name}", "when a version was tagged"),
-        new("GitClient.GetCommitsAsync", "POST", Versioned + "/commitsbatch", "when a tag without a date of its own was committed"),
+        new("GitClient.GetCommitsAsync", "POST", Versioned + "/commitsbatch", "when a tag without a date of its own was committed, and the latest commits of the branches to deploy"),
         new("GitClient.GetCommitRangeAsync", "POST", Versioned + "/commitsbatch", "the commits of a version"),
 
         new("WorkClient.ListTeamIterationsAsync", "GET", "{name}/{name}/_apis/work/teamsettings/iterations", "the team's sprints, and whether a token reads work items"),
@@ -125,6 +125,7 @@ public static class PhoneRequests
         new("BuildClient.ListPipelineRunsAsync", "GET", Runs, "the later runs of a pipeline whose run waits for an approval"),
         new("BuildClient.ListUnfinishedRunsAsync", "GET", Runs, "the runs that have not finished, for what is on its way"),
         new("BuildClient.ListDefinitionsAsync", "GET", "{name}/_apis/build/definitions", "the project's pipelines, while some are hidden from the list"),
+        new("BuildClient.GetDefinitionAsync", "GET", "{name}/_apis/build/definitions/{n}", "which repository the deploy pipeline builds, for the branches to deploy"),
         new("BuildClient.GetRunAsync", "GET", Runs + "/{n}", "a run the app started, until the lists have it"),
         new("BuildClient.GetTimelineAsync", "GET", Runs + "/{n}/timeline", "a run's stages, jobs and steps"),
         new("BuildClient.GetEarlierTimelineAsync", "GET", Runs + "/{n}/timeline/{id}", "how a deploy stage ended before it was run again"),
