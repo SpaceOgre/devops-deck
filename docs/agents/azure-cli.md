@@ -116,9 +116,9 @@ again. A new outcome also goes into `AzureCliProblem.IsIn`, so that a page over 
 
 - **`AzureCliWay`** is the part they share: what is wrong, "Sign in…", the waiting, "Check again" and the command with Copy
   (`AzureCliWayView`). "Sign in…" is the main button where signing in helps, else "Check again".
-- **Connect**, step 2: two choices, the token first (`ConnectSignIn`). With the CLI step 3 says "What it may do: everything
-  you may do in Azure DevOps", and no scopes are looked at.
-- **Settings › Connection**: a card "Sign-in" with **Change…** to the other way; the card "Token" is there with a token only.
+- **Connect**, step 2: two choices, the token first (`ConnectSignIn`). With the CLI step 3 says "Signed in as …
+  with the Azure CLI", and no scopes are looked at.
+- **Settings › Connection**: a card "Sign-in" with **Change…** to the other way, and with the CLI "What it may do: everything you may do in Azure DevOps"; the card "Token" is there with a token only.
   The dialog is the one that replaces a token (`ReplaceTokenViewModel`, `SignInChange`): the same checks, and the project,
   team, lists and drafts stay. The old token is deleted only once the new way has worked, and the dialog says so.
 - **The line at the top of the window** (`SignInLine`), when the sign-in of the first connection no longer works: "Sign in…",

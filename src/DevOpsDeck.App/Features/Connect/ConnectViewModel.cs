@@ -210,7 +210,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
         {
             switch (await SignIn.CheckAsync(organization, Token.Trim(), stop))
             {
-                case ConnectSignedIn (var http, var me, var projects):
+                case ConnectSignedIn(var http, var me, var projects):
                     (_checked, _userId) = (http, me.Id);
                     SignedInAs = me.DisplayName ?? me.UniqueName ?? "you";
                     foreach (var project in projects)
@@ -223,7 +223,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
                     Step = ConnectStep.Project;
                     PickProject(projects);
                     break;
-                case ConnectRefused (var text, var isAddress):
+                case ConnectRefused(var text, var isAddress):
                     Error = text;
                     Step = isAddress ? ConnectStep.Organisation : Step;
                     break;

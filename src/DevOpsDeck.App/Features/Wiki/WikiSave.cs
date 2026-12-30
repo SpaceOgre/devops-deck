@@ -1,6 +1,6 @@
 using DevOpsDeck.App.Shared.Connection;
-using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Drafts;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Features.Wiki;
