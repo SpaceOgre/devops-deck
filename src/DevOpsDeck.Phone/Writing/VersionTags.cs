@@ -232,7 +232,7 @@ public sealed class VersionTags
 
         _mayBe = left;
         Store();
-        _ = Task.Run(_unsure.Flush);
+        _unsure.FlushLater();
         Changed?.Invoke();
         if (words.Count > 0)
         {
@@ -268,7 +268,7 @@ public sealed class VersionTags
         {
             _mayBe = [.. _mayBe.Select(u => u with { IsSaid = true })];
             Store();
-            _ = Task.Run(_unsure.Flush);
+            _unsure.FlushLater();
         }
     }
 

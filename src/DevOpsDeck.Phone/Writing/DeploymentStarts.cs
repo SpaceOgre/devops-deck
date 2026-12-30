@@ -367,7 +367,7 @@ public sealed class DeploymentStarts
 
         if (before.Count > 0)
         {
-            _ = Task.Run(_unsure.Flush);
+            _unsure.FlushLater();
             Changed?.Invoke();
         }
     }
@@ -466,7 +466,7 @@ public sealed class DeploymentStarts
         {
             _mayBe[pipeline] = [.. all.Select(u => u with { IsSaid = true })];
             Store(pipeline);
-            _ = Task.Run(_unsure.Flush);
+            _unsure.FlushLater();
         }
     }
 

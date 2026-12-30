@@ -122,6 +122,18 @@ public sealed class UnsureChanges
         }
     }
 
+    /// <summary>The writes of <see cref="FlushLater"/> that are on their way.</summary>
+    internal Task InUse { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Stores what is noted, in a moment and on another thread: nobody waits for it.</summary>
+    internal void FlushLater()
+    {
+        lock (_gate)
+        {
+            InUse = Task.WhenAll(InUse, Task.Run(Flush));
+        }
+    }
+
     /// <summary>Stores what is noted, on this thread.</summary>
     /// <returns>False when something is only in memory, though it should not be: a deployment and a tag always are to be stored.</returns>
     internal bool Flush()

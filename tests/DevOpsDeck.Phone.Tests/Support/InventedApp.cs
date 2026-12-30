@@ -81,6 +81,9 @@ internal sealed class InventedApp : IDisposable
     public PhoneApp Again()
     {
         App.Dispose();
+
+        // A stopped app writes nothing more: what it was writing is not in the way of what the next one reads.
+        App.Unsure.InUse.Wait();
         _stopped.Add(App);
         return App = Start();
     }

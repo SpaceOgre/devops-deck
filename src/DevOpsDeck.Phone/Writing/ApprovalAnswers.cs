@@ -290,7 +290,7 @@ public sealed class ApprovalAnswers
         {
             _mayBe[id] = sent with { Answer = sent.Answer with { IsSaid = true } };
             _unsure.Said(_keyOf(id));
-            _ = Task.Run(_unsure.Flush);
+            _unsure.FlushLater();
         }
     }
 
