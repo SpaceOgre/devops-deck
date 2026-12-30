@@ -12,17 +12,23 @@ first, then [core.md](core.md).
 | `src/DevOpsDeck.Core` | Loaders, models and rules shared with the desktop app | yes |
 | `src/DevOpsDeck.Phone` | The app without its screens: the connection, what each screen reads and when, storage, the back stack, errors in words, and the list of every request. No Avalonia, no Android | yes |
 | `src/DevOpsDeck.Phone.Fixtures` | The invented Azure DevOps behind a fixture build and the tests, from `fixtures/default` or `two-projects` | yes |
-| `src/DevOpsDeck.Android` | Screens (Avalonia, written in C#), and what only Android has | **no**: the desktop app builds and tests without the Android workload |
-| `tests/DevOpsDeck.Phone.Tests` | Tests of `DevOpsDeck.Phone`, and of the Android project's text | yes, in the fast set |
+| `src/DevOpsDeck.PhoneUi` | The screens (Avalonia, written in C#), shared with [the iPhone trial](iphone.md). No Android, no iOS | yes |
+| `src/DevOpsDeck.Android` | What only Android has, around those screens | **no**: the desktop app builds and tests without the Android workload |
+| `tests/DevOpsDeck.Phone.Tests` | Tests of `DevOpsDeck.Phone`, and of the text of the screens and of both apps | yes, in the fast set |
 
 A rule, a state or a text that needs no Android goes in `DevOpsDeck.Phone`, where the normal tests reach it. Its state has no locks: it is
 used from the UI thread, and each test has one thread for the same reason (`Support/OneThread.cs`). A screen draws
 what a page there (`PhoneLists`, `SprintsPage`, `PullRequestPage`, `WorkItemPage`, `SearchPage`, `FilePage`,
 `RepositoriesPage`, `FolderPage`, `BranchesPage`, `CodeFilePage`, `PipelinesPage`, `RunPage`, `LogPage`) says and decides nothing.
 
-The Android project's namespace is `DevOpsDeck.PhoneUi`: in a namespace that ends in `Android`, Android's own cannot be
-written. The design (tokens, icons, Markdown) is linked from the desktop app; what a library would need is in
-[core.md](core.md#left-in-the-app-on-purpose).
+The Android project's namespace is `DevOpsDeck.PhoneUi`, as the screens': in a namespace that ends in `Android`, Android's
+own cannot be written. The design (tokens, icons, Markdown) is linked from the desktop app into the screens; what a library
+would need is in [core.md](core.md#left-in-the-app-on-purpose).
+
+**What a screen needs of the system** (the browser, the clipboard, the lock, a file the person chooses, the window) it asks
+of `Host.Device`, whose interfaces are in `Device.cs` of the screens. Android gives them in `AndroidPhone`, before the
+first screen. A screen names no Android type and has no `#if`. A new need is a member there, which each app answers: a call
+that says why returns the sentence, else null, so that nothing is taken for done that was not.
 
 ## Building it
 

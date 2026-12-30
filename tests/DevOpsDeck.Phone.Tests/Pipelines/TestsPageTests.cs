@@ -525,7 +525,7 @@ public sealed class TestsPageTests
     public async Task No_message_says_no_more_than_is_known()
     {
         await Assert.That(TestWords.NoMessage).IsEqualTo("There is no message here. The browser may have more.");
-        await Assert.That(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "android", "Screens", "TestViews.cs"))).Contains("TestWords.NoMessage");
+        await Assert.That(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "phone-ui", "Screens", "TestViews.cs"))).Contains("TestWords.NoMessage");
     }
 
     private IReadOnlyList<string> OfTests => [.. _watched.Asked.Where(a => a.Contains(Area, StringComparison.Ordinal))];

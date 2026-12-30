@@ -19,7 +19,7 @@ internal sealed class DeploySheets
     /// <summary>The app is connected anew.</summary>
     internal void Follow(PhoneSession session)
     {
-        session.Starts.HasScreenLock = _app.Environment.HasScreenLock;
+        session.Starts.WhyNotAsk = _app.Environment.WhyNotAsk;
         session.Starts.Asks += (question, page) => Ask(session, question, page);
         session.Starts.Ended += (question, sent) => Ended(session, question, sent);
         session.TeamReplaced += () => Close(session);

@@ -12,8 +12,7 @@ namespace DevOpsDeck.Phone.Writing;
 /// </summary>
 public sealed class PullRequestVotes : PullRequestWrite<VoteQuestion, PullRequestVote>
 {
-    internal const string NoScreenLock =
-        "This phone has no screen lock, and the app asks who you are before an approval that can merge. Set one in Android's settings, or approve in the browser.";
+    internal static string Refusal(CannotAsk why) => why.Refusal("before an approval that can merge", "approve in the browser");
 
     // True for each reason: also when I approved it in the browser, or it is completed.
     private const string NotSentTitle = "Your vote was not sent";
@@ -29,7 +28,7 @@ public sealed class PullRequestVotes : PullRequestWrite<VoteQuestion, PullReques
 
     internal override string SeenIn => "your vote";
 
-    private protected override string NoLockWords => NoScreenLock;
+    private protected override string NoLockWords(CannotAsk why) => Refusal(why);
 
     /// <summary>Whether I can give this vote now, or why not.</summary>
     public ActionAvailability Check(PullRequestPage page, PullRequestVote vote)

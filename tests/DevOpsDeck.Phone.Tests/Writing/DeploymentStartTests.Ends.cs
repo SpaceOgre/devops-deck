@@ -399,7 +399,7 @@ public sealed partial class DeploymentStartTests
         await phone.Again().StartAsync();
         await Assert.That(Starts(phone).IsOn).IsTrue();
         phone.HasScreenLock = false;
-        await Assert.That(Starts(phone).WhyNot(51)).IsEqualTo(DeploymentStarts.NoScreenLock);
+        await Assert.That(Starts(phone).WhyNot(51)).IsEqualTo(DeploymentStarts.Refusal(InventedApp.NoLock));
         phone.App.TurnDeploymentsOff();
         await Assert.That(Starts(phone).IsOn).IsFalse();
     }

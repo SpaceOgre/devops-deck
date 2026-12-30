@@ -23,10 +23,10 @@
     <InternalsVisibleTo Include="DevOpsDeck.App.UiTests" />
     <!-- The invented app of the update tests. -->
     <InternalsVisibleTo Include="DevOpsDeck.SwapApp" />
-    <!-- The phone app links the desktop's Markdown renderers, which use the internals of the text model here. -->
+    <!-- The phone apps' screens link the desktop's Markdown renderers, which use the internals of the text model here. -->
+    <InternalsVisibleTo Include="DevOpsDeck.PhoneUi" />
+    <!-- The Android app reads update files with it, for its fixture build. -->
     <InternalsVisibleTo Include="DevOpsDeck.Android" />
-    <!-- The iPhone trial links the same files. -->
-    <InternalsVisibleTo Include="DevOpsDeck.iOS" />
     <!-- The phone says and moves what the diagrams here draw. -->
     <InternalsVisibleTo Include="DevOpsDeck.Phone" />
     <InternalsVisibleTo Include="DevOpsDeck.Phone.Tests" />

@@ -5,6 +5,7 @@
     <Project Path="src/DevOpsDeck.Core/DevOpsDeck.Core.csproj" />
     <Project Path="src/DevOpsDeck.Phone/DevOpsDeck.Phone.csproj" />
     <Project Path="src/DevOpsDeck.Phone.Fixtures/DevOpsDeck.Phone.Fixtures.csproj" />
+    <Project Path="src/DevOpsDeck.PhoneUi/DevOpsDeck.PhoneUi.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DevOpsDeck.App.Tests/DevOpsDeck.App.Tests.csproj" />

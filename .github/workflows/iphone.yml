@@ -10,6 +10,10 @@ on:
   pull_request:
     paths:
       - src/DevOpsDeck.iOS/**
+      # The shared screens and what they run on: a change there can break the iPhone's build, which only a Mac sees.
+      - src/DevOpsDeck.PhoneUi/**
+      - src/DevOpsDeck.Phone/**
+      - tools/licences/make_notices.py
       - .github/workflows/iphone.yml
   workflow_dispatch:
 
@@ -35,7 +39,7 @@ jobs:
     if: ${{ !github.event.repository.private }}
     # GitHub's standard runner with Xcode 27; macos-26 stops at Xcode 26.
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,8 +64,25 @@ jobs:
         run: |
           set -euo pipefail
           app=$(find src/DevOpsDeck.iOS/bin -type d -name 'DevOpsDeck.iOS.app' -path '*iossimulator-arm64*' | head -1)
-          runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS"]; print(max(r, key=lambda x: [int(n) for n in x["version"].split(".")])["identifier"])')
-          device=$(xcrun simctl create trial com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")
+          # The newest plain iOS runtime that is not newer than Xcode's own SDK, and a numbered iPhone it says it supports.
+          # The runner's image also has runtimes of single devices, and device types that no plain runtime takes.
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          read -r runtime kind < <(xcrun simctl list runtimes -j | python3 -c '
+          import json, re, sys
+          number = lambda v: [int(n) for n in v.split(".")][:2]
+          found = []
+          for r in json.load(sys.stdin)["runtimes"]:
+              if not r["isAvailable"] or not re.search(r"SimRuntime\.iOS-\d+-\d+$", r["identifier"]) or number(r["version"]) > number(sys.argv[1]):
+                  continue
+              for d in r["supportedDeviceTypes"]:
+                  match = re.search(r"SimDeviceType\.iPhone-(\d+)$", d["identifier"])
+                  if match:
+                      # The iPhone 17 where there is one, so that the pictures stay the same size.
+                      found.append((number(r["version"]), match[1] == "17", int(match[1]), r["identifier"], d["identifier"]))
+          print(*max(found)[3:])
+          ' "$sdk")
+          echo "Xcode SDK $sdk: $runtime on $kind"
+          device=$(xcrun simctl create trial "$kind" "$runtime")
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
@@ -90,11 +111,14 @@ jobs:
           }
           failed=0
 
+          # The ten screens that are compared with Android's, and the one where this build takes no token: a name for the
+          # picture, and what the app is asked for.
+          screens="mywork sprints pullrequests pipelines code item:4101 pr:4821 run:9111 settings about token"
           for theme in light dark; do
             xcrun simctl ui "$device" appearance "$theme"
-            shoot "mywork-$theme"
-            shoot "item-$theme" --screen 4101
-            shoot "samples-$theme" --screen samples
+            for screen in $screens; do
+              shoot "${screen%:*}-$theme" --screen "$screen"
+            done
           done
           xcrun simctl ui "$device" appearance light
           shoot mywork-landscape --landscape
@@ -123,6 +147,22 @@ jobs:
           mkdir -p dist/Payload
           cp -R "$app" dist/Payload/
           (cd dist && zip -qry DevOpsDeck-invented.ipa Payload)
+
+      # The app's list of licences can only be written here, from this build (tools/licences/make_notices.py). The artifact
+      # is what to commit when the warning says that the committed one differs.
+      - name: Write the licences of what the iPhone app ships
+        run: |
+          set -euo pipefail
+          python3 tools/licences/make_notices.py --iphone
+          git add -N THIRD-PARTY-NOTICES-IPHONE.md
+          git diff --quiet -- THIRD-PARTY-NOTICES-IPHONE.md || echo "::warning::THIRD-PARTY-NOTICES-IPHONE.md differs from the build: commit the artifact iphone-notices."
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-notices
+          path: THIRD-PARTY-NOTICES-IPHONE.md
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Check the ipa
         run: |

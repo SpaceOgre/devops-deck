@@ -12,8 +12,7 @@ namespace DevOpsDeck.Phone.Writing;
 /// </summary>
 public sealed class PullRequestPublish : PullRequestWrite<PublishQuestion, DraftChange>
 {
-    internal const string NoScreenLock =
-        "This phone has no screen lock, and the app asks who you are before it publishes a draft that can merge. Set one in Android's settings, or publish it in the browser.";
+    internal static string Refusal(CannotAsk why) => why.Refusal("before it publishes a draft that can merge", "publish it in the browser");
 
     private const string Bypass = "Its auto-complete is told to merge without what its policies ask for. The app does not do that: publish it in the browser.";
 
@@ -28,7 +27,7 @@ public sealed class PullRequestPublish : PullRequestWrite<PublishQuestion, Draft
 
     internal override string SeenIn => "whether it is a draft";
 
-    private protected override string NoLockWords => NoScreenLock;
+    private protected override string NoLockWords(CannotAsk why) => Refusal(why);
 
     /// <summary>Whether I can publish it now, or why not.</summary>
     public ActionAvailability Check(PullRequestPage page)

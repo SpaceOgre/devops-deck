@@ -453,7 +453,7 @@ public sealed class KeptTexts
         _isRead = true;
         if (_file?.Delete() == false | _images?.DeleteAll() == false)
         {
-            throw new IOException("Android could not remove the comments that are not sent.");
+            throw new IOException("The phone could not remove the comments that are not sent.");
         }
     }
 

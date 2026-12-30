@@ -15,7 +15,7 @@ namespace DevOpsDeck.PhoneUi;
 
 /// <summary>
 /// The app's one activity with a screen; links come through <see cref="LinkActivity"/>. It reads nothing from the intent that starts it. A turned phone, a new theme or a split screen is handled here and nothing is made anew; a new
-/// font size makes a new activity, which finds the state in <see cref="Host"/>. When Android stops the whole app, only
+/// font size makes a new activity, which finds the state in <see cref="AndroidHost"/>. When Android stops the whole app, only
 /// which screens were open is saved (<see cref="Phone.PhoneApp.SaveScreens"/>), or the address when a token was asked for: never a token and nothing that was read.
 /// </summary>
 [Activity(Name = "io.github.spaceogre.devopsdeck.MainActivity", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask,
@@ -57,14 +57,14 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         // Before the first screen is made. Only a stopped process has lost its screens.
-        if (!Host.WasStarted && savedInstanceState is not null)
+        if (!AndroidHost.WasStarted && savedInstanceState is not null)
         {
             Host.App.RestoreScreens(savedInstanceState.GetString(ScreensKey));
             Host.App.AddressToGoOnWith = savedInstanceState.GetString(AddressKey);
             Host.App.Profiles.ChoosingFor = Guid.TryParse(savedInstanceState.GetString(ProfileKey), out var project) ? project : null;
         }
 
-        if (Host.WasStarted && !_isMadeAnew)
+        if (AndroidHost.WasStarted && !_isMadeAnew)
         {
             Host.App.OpenedAnew();
         }
@@ -75,7 +75,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         }
 
         _isMadeAnew = false;
-        Host.WasStarted = true;
+        AndroidHost.WasStarted = true;
         (Avalonia.Application.Current as DeckApp)?.SetFontScale(Resources!.Configuration!.FontScale);
 
         // Null: Avalonia's views keep nothing in Android's saved state, and a text field must not start to.
@@ -494,4 +494,9 @@ public sealed class MainActivity : AvaloniaMainActivity
 }
 
 [Application]
-public sealed class DeckAndroidApplication(IntPtr handle, JniHandleOwnership ownership) : AvaloniaAndroidApplication<DeckApp>(handle, ownership);
+public sealed class DeckAndroidApplication : AvaloniaAndroidApplication<DeckApp>
+{
+    // Before any activity: the screens ask for the phone from the first one on.
+    public DeckAndroidApplication(IntPtr handle, JniHandleOwnership ownership)
+        : base(handle, ownership) => AndroidPhone.Give();
+}

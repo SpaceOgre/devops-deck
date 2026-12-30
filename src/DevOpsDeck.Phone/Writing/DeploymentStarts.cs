@@ -24,8 +24,7 @@ public sealed class DeploymentStarts
     // The phone's clock and that of Azure DevOps are not the same to the second.
     private static readonly TimeSpan _clocksDifferBy = TimeSpan.FromMinutes(1);
 
-    internal const string NoScreenLock =
-        "This phone has no screen lock, and the app asks who you are before each deployment. Set one in Android's settings, or use the desktop app.";
+    internal static string Refusal(CannotAsk why) => why.Refusal("before each deployment", "use the desktop app");
 
     internal const string ClosedWords = "Nothing was started: it was closed before it was sent.";
     internal const string CheckAgain = "Azure DevOps answered the check, but the app was left or something else was open. Nothing was started. Check it again.";
@@ -84,8 +83,8 @@ public sealed class DeploymentStarts
     /// <summary>What is asked now, until Android has said who it is, or the question is closed; else null.</summary>
     public DeployQuestion? Asking { get; private set; }
 
-    /// <summary>Whether the phone has a screen lock to ask for. Without a word from the phone it has none.</summary>
-    public Func<bool> HasScreenLock { get; set; } = static () => false;
+    /// <summary>Why the phone cannot ask who you are, or null. Without a word from the phone it cannot.</summary>
+    public Func<CannotAsk?> WhyNotAsk { get; set; } = static () => new CannotAsk.NotBuilt();
 
     /// <summary>Start deployments is on, and this is the connection there is.</summary>
     public bool IsOn => _send.MayStartDeployments();
@@ -140,7 +139,7 @@ public sealed class DeploymentStarts
     /// <summary>Why nothing goes through this pipeline now; null when it can.</summary>
     internal string? WhyNot(int pipeline) =>
         !IsOn ? $"{WriteScopes.StartDeployments} is off in Settings."
-        : !HasScreenLock() ? NoScreenLock
+        : WhyNotAsk() is { } why ? Refusal(why)
         : IsUnsure(pipeline) ? $"{string.Join(' ', Of(pipeline).Where(u => !u.IsRead).Select(u => NotKnown(u, pipeline)))} Nothing more can be started through this pipeline until the deployments were read again: pull down where you choose what to deploy."
         : _confirmed is { } confirmed ? IsAnyOut ? $"{confirmed.Named} is being started. Closing the screen did not stop it." : "Another deployment is on its way."
         : IsChecking ? "The check before this one is not answered yet."
