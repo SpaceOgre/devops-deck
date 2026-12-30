@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
@@ -46,7 +47,9 @@ public sealed partial class DeckApp : Application
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime single)
         {
-            single.MainView = new Shell(Host.App);
+            // In a border: Avalonia keeps what is drawn clear of the status bar and the home bar by the padding of the
+            // view it is given, and the shell, a grid, has none.
+            single.MainView = new Border { Child = new Shell(Host.App) }.Token(Border.BackgroundProperty, "Surface.Panel");
         }
 
         base.OnFrameworkInitializationCompleted();

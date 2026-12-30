@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Controls;
 using Avalonia.Threading;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.Phone;
@@ -59,6 +60,12 @@ internal static class Trial
             {
                 Shown(["FAILED: the invented connection did not open"]);
                 return;
+            }
+
+            // Only a view in a window can be turned on its side, and the data may be read before there is one.
+            while (Shell.Current is not { } shell || TopLevel.GetTopLevel(shell) is null)
+            {
+                await Task.Delay(100);
             }
 
             Go(app.Navigation, start.Screen);

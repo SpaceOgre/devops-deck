@@ -10,7 +10,8 @@ phone app is.
 - The phone app's screens, `DevOpsDeck.PhoneUi`, the same as Android's; only `IosPhone` is its own.
 - The app of `DevOpsDeck.Phone` on `DevOpsDeck.Phone.Fixtures`, with `fixtures/default` as files in the app. Its token is
   the fixtures' fixed word, kept in memory.
-- Its font is Inter: with the system's own font Avalonia drew spaces and digits far too wide in the simulator.
+- `WithInterFont` stays: without it Avalonia drew spaces and digits far too wide in the simulator.
+- The shell goes in a border, which Avalonia pads clear of the status bar and the home bar.
 - **What is not built yet says so** ("Copying is not on this phone yet.") or is left out: the lock and hiding in recent
   apps, links from other apps, the browser, the clipboard, sharing, choosing an image or a team profile. Nothing says that
   something was done which was not. A new member of `Device.cs` needs its answer in `IosPhone`.
