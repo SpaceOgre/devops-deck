@@ -226,6 +226,32 @@ public sealed partial class DeploymentStartTests
         await Assert.That(wire.Checked[^1]).Contains("\"refName\":\"refs/heads/v2.8.0\",\"version\":\"4b7d0c91e2f3a4b5c6d7e8f901a2b3c4d5e6f708\"}");
     }
 
+    /// <summary>With a branch chosen, the versions beside it never read as none: they are being read, were not read, or have another name.</summary>
+    [Test]
+    public async Task Beside_a_branch_the_versions_say_why_there_are_none()
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var wire = new Wire { OnRead = ("filter=tags", () => answer.Task) };
+        using var phone = await OpenAsync(wire, With(static p => Mode(p, "Trial")["ref"] = "any"));
+        var screen = new DeployScreen(DeployKind.Deploy, OnTest);
+        phone.App.Navigation.Push(screen);
+        var page = phone.App.Session!.Team!.Deploy(screen)!;
+        var opened = page.OpenAsync();
+        await UntilAsync(page, () => page.CutOf(DeployPick.Version) == "The versions are being read.", "that the versions are being read");
+        answer.SetResult(Wire.Answered(500));
+        await opened;
+        page.Choose(DeployPick.Mode, "Trial");
+        await UntilAsync(page, () => page.WhyNot is null, "the branch");
+        await Assert.That((page.WhatPick, page.What)).IsEqualTo((DeployPick.Source, "main"));
+        await Assert.That((page.RowsOf(DeployPick.Version).Count, page.CutOf(DeployPick.Version))).IsEqualTo((0, "The versions could not be read. Pull down to read it again."));
+
+        wire.OnRead = null;
+        await page.RefreshAsync();
+        await Assert.That(page.RowsOf(DeployPick.Version).Count).IsGreaterThan(0);
+        page.Find("feature");
+        await Assert.That((page.RowsOf(DeployPick.Version).Count, page.CutOf(DeployPick.Version))).IsEqualTo((0, "None of these versions has that in its name."));
+    }
+
     /// <summary>A repository that the app does not read, or may not: a reason, and nothing is offered.</summary>
     [Test]
     [Arguments("elsewhere", "The pipeline builds orders-api, which is not in Azure Repos: the app cannot read its branches, so it deploys none.")]

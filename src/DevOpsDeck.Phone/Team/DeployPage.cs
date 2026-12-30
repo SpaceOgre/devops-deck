@@ -251,13 +251,19 @@ public sealed class DeployPage
     /// <summary>That the choice does not hold all there is, or why it holds nothing yet; or null.</summary>
     public string? CutOf(DeployPick pick) => pick switch
     {
-        DeployPick.Version => _team.Releases?.Cut,
+        DeployPick.Version => _team.Releases switch
+        {
+            { Versions.Trouble: not null } => $"The versions could not be read. {LookText}",
+            { Versions: { Value: null, IsReading: true } } => "The versions are being read.",
+            { Versions.Value: not null } when _find.Length > 0 && RowsOf(pick).Count == 0 && Versions.Count > 0 => "None of these versions has that in its name.",
+            var releases => releases?.Cut,
+        },
         DeployPick.Branch when _branches is { } branches => branches.NotRead
             ?? (branches.IsFinding ? $"Looking for {_find}."
                 : branches.NoteOn(_find)
                 ?? (branches.IsCut ? "There are more branches than the list holds. Type the whole name of one that is not in it."
                     : _find.Length > 0 && RowsOf(pick).Count == 0 ? "None of these branches has that in its name." : null)),
-        _ => null,
+        DeployPick.Where or DeployPick.Mode or DeployPick.Branch or DeployPick.Source or DeployPick.Run => null,
     };
 
     /// <summary>Which branches there are to choose from; null where none is.</summary>
@@ -378,7 +384,7 @@ public sealed class DeployPage
     private void OnStarts()
     {
         var problem = Problem;
-        if (!_isClosed && !_isAsking && problem is not null && problem != _told && Plan is DeployPlan { Branch: { } shown })
+        if (!_isClosed && !_isAsking && _starts.IsOn && problem is not null && problem != _told && Plan is DeployPlan { Branch: { } shown })
         {
             _ = _branches!.LookAgainAsync(shown);
         }
