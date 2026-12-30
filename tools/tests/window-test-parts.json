@@ -22,6 +22,7 @@
     "LinkClickTests",
     "LongTextPresenterTests",
     "MarkdownViewTests",
+    "MarkdownTableTests",
     "MergeQueueFormWindowTests",
     "OtherApprovalsViewTests",
     "PaletteViewTests",

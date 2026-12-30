@@ -7,9 +7,7 @@ using Avalonia.Media;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.Phone.Wiki;
-using Markdig.Extensions.Tables;
 using Markdig.Syntax;
-using Markdig.Syntax.Inlines;
 using MarkView.Avalonia.Extensions;
 using MarkView.Avalonia.Rendering;
 using MarkView.Avalonia.SyntaxHighlighting;
@@ -41,7 +39,6 @@ internal static class WikiMarkdown
         {
             ArgumentNullException.ThrowIfNull(renderer);
             mentions.Register(renderer);
-            renderer.ObjectRenderers.Insert(0, new WideTables());
 
             // After what draws diagrams: they are a kind of code.
             var diagrams = renderer.ObjectRenderers.FindIndex(r => r.Accept(renderer, typeof(DiagramBlock)));
@@ -59,59 +56,6 @@ internal static class WikiMarkdown
         var drawn = holder.Children.FirstOrDefault();
         holder.Children.Clear();
         return drawn;
-    }
-
-    private sealed class WideTables : AvaloniaObjectRenderer<Table>
-    {
-        // In characters. A column of words is at least this wide, one long word makes it wider, and none is wider than a phone.
-        private const int Words = 12;
-        private const int Least = 5;
-        private const int Most = 24;
-
-        private readonly WeightedTableRenderer _inner = new();
-
-        protected override void Write(AvaloniaRenderer renderer, Table obj)
-        {
-            if (Drawn(renderer, () => _inner.Write(renderer, obj)) is not Grid table)
-            {
-                return;
-            }
-
-            var least = new int[table.ColumnDefinitions.Count];
-            foreach (var row in obj.OfType<TableRow>())
-            {
-                var column = 0;
-                foreach (var cell in row.OfType<TableCell>())
-                {
-                    if (cell.ColumnSpan == 1 && column < least.Length)
-                    {
-                        least[column] = Math.Max(least[column], LeastOf(cell));
-                    }
-
-                    column += cell.ColumnSpan;
-                }
-            }
-
-            var character = Ui.BaseWidth(new string('n', 10)) / 10;
-            for (var i = 0; i < least.Length; i++)
-            {
-                table.ColumnDefinitions[i].MinWidth = (Math.Clamp(least[i], Least, Most) * character) + (2 * Sizes.Gap);
-            }
-
-            renderer.WriteBlock(new WideBlock(table, table.ColumnDefinitions.Sum(c => c.MinWidth)));
-        }
-
-        private static int LeastOf(TableCell cell)
-        {
-            var text = string.Concat(cell.Descendants<LeafInline>().Select(i => i switch
-            {
-                LiteralInline literal => literal.Content.ToString(),
-                CodeInline code => code.Content,
-                LineBreakInline => " ",
-                _ => string.Empty,
-            }));
-            return Math.Max(Math.Min(text.Length, Words), text.Split(' ').Max(word => word.Length));
-        }
     }
 
     /// <summary>Code as it is written, its lines whole.</summary>
@@ -149,13 +93,14 @@ internal static class WikiMarkdown
 internal sealed class WideBlock : Decorator
 {
     private readonly SideScroll _side = new();
-    private readonly double? _least;
+    private readonly Func<double, double>? _leastOf;
+    private double? _least;
 
     /// <param name="content">What is in it.</param>
-    /// <param name="least">The least width it can be read at; null: as wide as it is.</param>
-    internal WideBlock(Control content, double? least)
+    /// <param name="least">The least width it can be read at, given the room, when it is measured; null: as wide as it is.</param>
+    internal WideBlock(Control content, Func<double, double>? least)
     {
-        _least = least;
+        _leastOf = least;
         Child = content;
         ClipToBounds = true;
         SideDrag.Attach(this, _side);
@@ -168,6 +113,7 @@ internal sealed class WideBlock : Decorator
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        _least = _leastOf?.Invoke(availableSize.Width);
         var width = _least is { } least ? Math.Max(least, availableSize.Width) : double.PositiveInfinity;
         Child!.Measure(new Size(width, double.PositiveInfinity));
         return new Size(Math.Min(Child.DesiredSize.Width, availableSize.Width), Child.DesiredSize.Height);
@@ -183,5 +129,18 @@ internal sealed class WideBlock : Decorator
 
         Child!.Arrange(new Rect(-_side.Offset, 0, width, finalSize.Height));
         return finalSize;
+    }
+}
+
+/// <summary>A table of any text on the phone: its words stay whole, and a finger moves a wide one sideways.</summary>
+internal static class PhoneTables
+{
+    internal static void Register(AvaloniaRenderer renderer) =>
+        renderer.ObjectRenderers.Insert(0, new WeightedTableRenderer(table => new WideBlock(table, Least(table))));
+
+    private static Func<double, double> Least(Grid table)
+    {
+        var widths = new TableWidths();
+        return room => widths.Apply(table, room);
     }
 }

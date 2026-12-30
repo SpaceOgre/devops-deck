@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Markdig.Extensions.Tables;
 using MarkView.Avalonia.Extensions;
 using MarkView.Avalonia.Rendering;
@@ -7,10 +8,10 @@ namespace DevOpsDeck.App.Shared.Design.Markdown;
 
 /// <summary>
 /// MarkView lays a table out as a grid of equal star columns, so a wide table (a dependency update list) squeezes
-/// into the pane and breaks long names letter by letter. This keeps MarkView's own table renderer (its selection and
-/// link focus stay intact) and only weights each column by its longest cell, clamped to 10..40 characters, so wide
-/// columns take the room and short ones (versions, "major") stay narrow. A table still fits the pane: MarkView cannot
-/// scroll a table sideways without losing selection and links inside it.
+/// into the pane and breaks words letter by letter. This keeps MarkView's own table renderer (its selection and
+/// link focus stay intact), weights each column by its longest cell, clamped to 10..40 characters, so wide
+/// columns take the room and short ones (versions, "major") stay narrow, and keeps each column at least as wide as
+/// its longest word (<see cref="TableWidths"/>). A table that then does not fit moves sideways in itself.
 /// </summary>
 internal sealed class WeightedTablesExtension : IMarkViewExtension
 {
@@ -28,6 +29,10 @@ internal sealed class WeightedTableRenderer : AvaloniaObjectRenderer<Table>
     private const int MaxWeight = 40;
 
     private readonly TableRenderer _inner = new();
+    private readonly Func<Grid, Control> _frame;
+
+    /// <param name="frame">What holds the drawn table and moves it sideways; null: <see cref="ScrollingTable"/>.</param>
+    public WeightedTableRenderer(Func<Grid, Control>? frame = null) => _frame = frame ?? (grid => new ScrollingTable(grid));
 
     protected override void Write(AvaloniaRenderer renderer, Table obj)
     {
@@ -49,6 +54,15 @@ internal sealed class WeightedTableRenderer : AvaloniaObjectRenderer<Table>
             }
         }
 
+        var holder = new StackPanel();
+        renderer.Push(holder);
         _inner.Write(renderer, obj);
+        renderer.Pop();
+        var drawn = holder.Children.FirstOrDefault();
+        holder.Children.Clear();
+        if (drawn is not null)
+        {
+            renderer.WriteBlock(drawn is Grid grid ? _frame(grid) : drawn);
+        }
     }
 }
