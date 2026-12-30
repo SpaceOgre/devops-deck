@@ -103,10 +103,10 @@ public sealed partial class DeploymentStartTests
 
     /// <summary>At Check it a branch that is not as it was shown is not checked; its new commit is shown and waits for another tap.</summary>
     [Test]
-    [Arguments("moved", "Nothing was started. main has moved since it was read: there is a newer commit. Look at it and check again.")]
+    [Arguments("moved", "Nothing was started. main has moved since it was read. Look at its latest commit and check again.")]
     [Arguments("deleted", "Nothing was started: there is no branch main any more.")]
-    [Arguments("not read", "Nothing was started: main could not be read again.")]
-    [Arguments("not allowed", "Nothing was started: main could not be read again.")]
+    [Arguments("not read", "Nothing was started: main could not be read again. Azure DevOps had a problem on its side, so the branches could not be read.")]
+    [Arguments("refused", "Nothing was started: main could not be read again. The token may not read the branches. It needs Code: Read")]
     public async Task What_changed_before_the_check_checks_nothing(string what, string says)
     {
         var wire = new Wire();
@@ -131,10 +131,10 @@ public sealed partial class DeploymentStartTests
 
     /// <summary>Right before the send it is read once more, with the repository the pipeline builds.</summary>
     [Test]
-    [Arguments("moved", "Nothing was started. main has moved since you checked it: there is a newer commit. Look at it and check again.")]
+    [Arguments("moved", "Nothing was started. main has moved since you checked it. Look at its latest commit and check again.")]
     [Arguments("deleted", "there is no branch main any more.")]
     [Arguments("not read", "main could not be read again just before the send.")]
-    [Arguments("not allowed", "main could not be read again just before the send.")]
+    [Arguments("refused", "main could not be read again just before the send.")]
     [Arguments("elsewhere", "which is not in Azure Repos")]
     [Arguments("another project", "which is in another project")]
     [Arguments("no pipeline", "main could not be read again just before the send.")]
@@ -214,6 +214,7 @@ public sealed partial class DeploymentStartTests
         await Assert.That(page.RowsOf(DeployPick.Version)[0].IsChosen).IsTrue();
         await Assert.That(page.RowsOf(DeployPick.Branch).Any(r => r.IsChosen)).IsFalse();
         await page.CheckAsync();
+        await Assert.That(Starts(phone).Asking!.Title).IsEqualTo("Deploy v2.8.0 to Test?");
         await Assert.That(wire.Checked[^1]).Contains("\"refName\":\"refs/tags/v2.8.0\"}").And.DoesNotContain("\"version\"");
         phone.App.Back();
 
@@ -224,6 +225,152 @@ public sealed partial class DeploymentStartTests
         await page.CheckAsync();
         await Assert.That(page.Problem).IsNull();
         await Assert.That(wire.Checked[^1]).Contains("\"refName\":\"refs/heads/v2.8.0\",\"version\":\"4b7d0c91e2f3a4b5c6d7e8f901a2b3c4d5e6f708\"}");
+
+        // It is never asked about as if it was the version.
+        var question = Starts(phone).Asking!;
+        await Assert.That((question.Title, question.PromptTitle, question.Subject)).IsEqualTo(("Deploy branch v2.8.0 to Test?", "Deploy branch v2.8.0 to Test", "orders-api branch v2.8.0 to Test"));
+        await Assert.That(question.Puts.Select(p => p.What)).IsEquivalentTo(["branch v2.8.0"]);
+    }
+
+    /// <summary>A branch is called one where its name is a version's, also one that has no tag; any other name says what it is by itself.</summary>
+    [Test]
+    [Arguments("v9.8.7", "branch v9.8.7")]
+    [Arguments("V2.8.0", "branch V2.8.0")]
+    [Arguments("release/2.8", "release/2.8")]
+    [Arguments("main", "main")]
+    public async Task A_branch_with_the_name_of_a_version_is_called_a_branch(string name, string called)
+    {
+        using var phone = await OpenAsync(new Wire());
+        _ = await PageAsync(phone, "Release");
+        var team = phone.App.Session!.Team!;
+        await Assert.That(DeployWords.Called(new DeployBranch(name, Main), [new DeployVersion("v2.8.0", null, Main)], team.Connection.Profile)).IsEqualTo(called);
+    }
+
+    /// <summary>
+    /// The versions that the phone kept are read when a mode that takes them is chosen after one that takes none: "being read" is
+    /// only said while something is.
+    /// </summary>
+    [Test]
+    public async Task Stored_versions_are_read_once_they_are_needed()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, With(static p =>
+        {
+            var modes = p["deployments"]!["deploy"]!["modes"]!.AsArray();
+            _ = modes.Remove(Mode(p, "Release"));
+            _ = modes.Remove(Mode(p, "Docs"));
+        }));
+        _ = await PageAsync(phone, null, OnProd);
+        await phone.Again().StartAsync();
+        wire.Clear();
+
+        // Every mode to Test deploys a branch, so no version is read there.
+        var page = await PageAsync(phone, null);
+        await UntilAsync(page, () => page.WhyNot is null, "the branch");
+        await Assert.That((page.What, phone.App.Session!.Team!.Releases!.Versions.IsStored)).IsEqualTo(("main", true));
+        await Assert.That(wire.Read.Any(r => r.Contains("filter=tags", StringComparison.Ordinal))).IsFalse();
+        page.Choose(DeployPick.Where, OnProd);
+        await UntilAsync(page, () => page.WhyNot is null && page.Facts.Any(f => f.Label == "New in it") && page.Facts.All(f => f.Text != "Reading"), "the versions, and what is new in the newest");
+        await Assert.That(page.What).IsEqualTo("v2.8.0");
+
+        // Outdated: the app wrote a tag since. They are read once more, once.
+        phone.App.Session!.Team!.Releases!.Versions.Outdate(null);
+        wire.Clear();
+        page.Choose(DeployPick.Where, OnTest);
+        await Assert.That(wire.Read.Any(r => r.Contains("filter=tags", StringComparison.Ordinal))).IsFalse();
+        page.Choose(DeployPick.Where, OnProd);
+        await UntilAsync(page, () => phone.App.Session!.Team!.Releases!.Versions is { IsOutdated: false, IsReading: false }, "the versions again");
+        await Assert.That(wire.Read.Count(r => r.Contains("filter=tags", StringComparison.Ordinal))).IsEqualTo(1);
+    }
+
+    /// <summary>What could not be read is not said to be on its way.</summary>
+    [Test]
+    public async Task What_is_new_is_not_reading_when_nothing_is_read()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        _ = await PageAsync(phone, "Release", OnProd);
+        await phone.Again().StartAsync();
+        wire.OnRead = ("filter=tags", static () => Task.FromResult(Wire.Answered(500)));
+        var page = await PageAsync(phone, "Release", OnProd);
+        page.Choose(DeployPick.Version, "v2.8.0");
+        await Assert.That(page.Facts.Any(f => f.Label == "New in it")).IsTrue();
+        await Assert.That(page.WhyNot).IsEqualTo("The versions could not be read. Pull down to read it again.");
+        await Assert.That(page.Facts.Any(f => f.Text == "Reading")).IsFalse();
+    }
+
+    /// <summary>Another place starts at its mode's own branch: one that was chosen for the place before is not carried there. A version is.</summary>
+    [Test]
+    public async Task Another_place_starts_at_its_modes_own_branch()
+    {
+        using var phone = await OpenAsync(new Wire(), With(static p => (Mode(p, "Trial")["ref"], Mode(p, "Trial")["environments"]) = ("any", new JsonArray("Test", "Prod"))));
+        var page = await TrialAsync(phone);
+        page.Choose(DeployPick.Branch, "release/2.8");
+        await Assert.That(page.What).IsEqualTo("release/2.8");
+        page.Choose(DeployPick.Where, OnProd);
+        page.Choose(DeployPick.Mode, "Trial");
+        await Assert.That((page.What, page.RowsOf(DeployPick.Branch).Single(r => r.IsChosen).Key)).IsEqualTo(("main", "main"));
+
+        page.Choose(DeployPick.Version, "v2.7.1");
+        page.Choose(DeployPick.Where, OnTest);
+        page.Choose(DeployPick.Mode, "Trial");
+        await Assert.That(page.What).IsEqualTo("v2.7.1");
+    }
+
+    /// <summary>That one branch could not be read is not said of the next while that is being read.</summary>
+    [Test]
+    public async Task A_failure_is_said_of_its_own_branch_alone()
+    {
+        var wire = new Wire { Rewrite = static (path, text) => path.Contains("filter=heads%2Ffeature%2F&", StringComparison.Ordinal) ? Many(text) : text };
+        using var phone = await OpenAsync(wire);
+        var page = await TrialAsync(phone);
+        wire.OnRead = ("filter=heads%2Frelease%2F2.8&", static () => Task.FromResult(Wire.Answered(500)));
+        page.Choose(DeployPick.Branch, "release/2.8");
+        await UntilAsync(page, () => page.WhyNot == "The latest commit of release/2.8 could not be read. Pull down to read it again.", "the failure");
+        var answer = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        wire.OnRead = ("filter=heads%2Frelease%2F2.7&", () => answer.Task);
+        page.Choose(DeployPick.Branch, "release/2.7");
+        await Assert.That(page.WhyNot).IsEqualTo("The latest commit of release/2.7 is being read.");
+        answer.SetResult(Wire.Answered(500));
+        await UntilAsync(page, () => page.WhyNot == "The latest commit of release/2.7 could not be read. Pull down to read it again.", "its own failure");
+
+        // Chosen again, the first one is read again.
+        wire.OnRead = null;
+        page.Choose(DeployPick.Branch, "release/2.8");
+        await Assert.That(page.WhyNot).IsEqualTo("The latest commit of release/2.8 is being read.");
+        await UntilAsync(page, () => page.WhyNot is null, "the first branch");
+    }
+
+    /// <summary>A hundred lines are drawn, so what is typed whole comes first: before the mode's own start, the newer ones and the higher versions.</summary>
+    [Test]
+    public async Task A_name_that_is_typed_whole_comes_first()
+    {
+        var wire = new Wire
+        {
+            Rewrite = static (path, text) => path.Contains("filter=heads%2Ffeature%2F&", StringComparison.Ordinal) ? Many(text)
+                : path.Contains("filter=tags", StringComparison.Ordinal) ? text.Replace("v2.8.0", "v2.7.10", StringComparison.Ordinal) : text,
+        };
+        using var phone = await OpenAsync(wire, With(static p => (Mode(p, "Trial")["ref"], Mode(p, "Trial")["defaultBranch"]) = ("any", "feature/n10")));
+        var page = await PageAsync(phone, "Trial");
+        page.Find("feature/n1");
+        var rows = page.RowsOf(DeployPick.Branch);
+        await Assert.That(rows.Count).IsGreaterThan(100);
+        await Assert.That((rows[0].Key, rows[1].Key)).IsEqualTo(("feature/n1", "feature/n10"));
+        page.Find("v2.7.1");
+        await Assert.That(page.RowsOf(DeployPick.Version).Select(r => r.Key).ToArray()).IsEquivalentTo(["v2.7.1", "v2.7.10"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    /// <summary>A profile that no longer allows the branch, before it is checked: the screen is closed, and what it still holds asks nothing.</summary>
+    [Test]
+    public async Task Another_profile_before_the_check_checks_nothing()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var page = await TrialAsync(phone);
+        phone.App.Profiles.Choose("team.json", With(static p => (Mode(p, "Trial")["branches"], Mode(p, "Trial")["defaultBranch"]) = (new JsonArray("release/*"), null)));
+        await page.CheckAsync();
+        await Assert.That((wire.Checked.Count, wire.Written.Count, Starts(phone).Asking)).IsEqualTo((0, 0, null));
+        await Assert.That(phone.App.Navigation.Stack.Any(s => s is DeployScreen)).IsFalse();
     }
 
     /// <summary>With a branch chosen, the versions beside it never read as none: they are being read, were not read, or have another name.</summary>
@@ -460,7 +607,7 @@ public sealed partial class DeploymentStartTests
             case "not read":
                 wire.OnRead = (HeadOfMain, static () => Task.FromResult(Wire.Answered(500)));
                 break;
-            case "not allowed":
+            case "refused":
                 wire.OnRead = (HeadOfMain, static () => Task.FromResult(Wire.Answered(403)));
                 break;
             case "no code":

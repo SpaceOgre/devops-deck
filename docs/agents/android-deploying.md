@@ -20,6 +20,7 @@ send step hold here. What a plan is and what every way to production checks is t
 
 - **Only what was read of now is deployed on**: while the deployments or the versions are stored, outdated, being read, failed or read in part, the button
   is off with the reason.
+- **"Being read" is only said while something is, or is about to be**: a choice that needs the versions reads them when they are stored, outdated or not there (`DeployPage.ReadSourcesAsync`).
 - The newest version is chosen at first, as on the desktop, and a read that finds a newer one does not change the choice.
 - **Where the run goes stands under the mode, before the version** (`DeployWords.Goes`), production marked: the mode decides it, not the row that was tapped.
 - "Also deploys" names every other target the run reaches with what it takes the place of, or says "nothing else". **Another app's target is told like one of the
@@ -40,11 +41,13 @@ What the desktop has ([Deploy from a branch](ways-to-deploy.md#deploy-from-a-bra
   compared with that (or that this same commit runs there), and that its own pipeline file decides where the run deploys. The question has the commit and that last line too.
 - `defaultBranch` is chosen at first; without one nothing is, or for `any` the newest version. **A fixed branch is shown and not chosen** (`DeployMode.OwnBranch`,
   `DeployChoice.OfModesBranch`): the phone sends its commit, the desktop as before the ref alone.
+- **Another place** starts at its mode's own branch again; a version that was chosen stays. **A branch with the name of a version**, one that is known or that `versioning.tag` reads, is "branch v2.8.0"
+  in the question, in Android's own and in what is said after it (`DeployWords.Called`).
 - **The list** (`DeployPick.Branch`; for `any` `Source`, branches and versions under their own names) holds what the mode allows, `defaultBranch` first, then the newest commit
-  (`DeployBranches.Offered`). The box finds a part of a name. A hundred are drawn, and a cut list says so: then a whole name that the mode allows is read by itself, 400 ms after typing pauses.
+  (`DeployBranches.Offered`). The box finds a part of a name, a whole one first. A hundred are drawn, and a cut list says so: then a whole name that the mode allows is read by itself, 400 ms after typing pauses.
 - **Only the project's own repository in Azure Repos.** For another one there is the reason and nothing to choose (the definition's `repository.url` names its project).
 - **Nothing is read** before such a mode is chosen, nor while Start deployments is off. What is read is in memory while the page is open (`DeployBranchReads`).
-- **Check it reads the branch again first.** One that moved, is gone or cannot be read is not checked. The newer commit is shown and **waits for another tap**; so it does after the last look has found it.
+- **Check it reads the branch again first.** One that moved, is gone or cannot be read is not checked. Its latest commit is shown and **waits for another tap**; so it does after the last look has found it.
 
 ## The question
 

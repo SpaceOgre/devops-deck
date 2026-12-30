@@ -235,9 +235,9 @@ public sealed class DeployPage
                 t.Key, t.Target.App, $"runs {DeployWords.Runs(t)}", EnvironmentName.Of(Profile, t.Target.Environment), t == Target)),
         ],
         DeployPick.Mode => [.. Modes.Select(m => new DeployRow(m.Name, m.Name, EnvironmentsOf(m), null, m == ChosenMode))],
-        DeployPick.Version => [.. Versions.Where(v => v.Name.Contains(_find, StringComparison.OrdinalIgnoreCase)).Select(v => new DeployRow(v.Name, v.Name, NoteOf(v), null, !IsOfBranch && v.Name == _version))],
+        DeployPick.Version => [.. WholeFirst(Versions.Where(v => v.Name.Contains(_find, StringComparison.OrdinalIgnoreCase)), v => v.Name).Select(v => new DeployRow(v.Name, v.Name, NoteOf(v), null, !IsOfBranch && v.Name == _version))],
         DeployPick.Branch => ChosenMode is not { } mode || _branches is not { } branches ? []
-            : [.. DeployBranches.Offered(branches.All.Where(b => b.Name.Contains(_find, StringComparison.OrdinalIgnoreCase)), mode)
+            : [.. WholeFirst(DeployBranches.Offered(branches.All.Where(b => b.Name.Contains(_find, StringComparison.OrdinalIgnoreCase)), mode), b => b.Name)
                 .Select(b => new DeployRow(b.Name, b.Name, DeployWords.NoteOf(b, _time.GetUtcNow()), null, b.Name == BranchName))],
         DeployPick.Source => [.. RowsOf(DeployPick.Branch), .. RowsOf(DeployPick.Version)],
         DeployPick.Run when Kind == DeployKind.RollBack => Target is not { } target ? []
@@ -287,6 +287,9 @@ public sealed class DeployPage
         {
             case DeployPick.Where when !string.Equals(_target, key, StringComparison.OrdinalIgnoreCase):
                 (_target, _mode, _run, _isRunChosen) = (key, null, null, false);
+
+                // A branch starts again at the mode's own there; a version that was chosen stays.
+                (_branch, _isBranchPicked) = (null, _isBranchPicked == true ? null : _isBranchPicked);
                 _ticks.Clear();
                 break;
             case DeployPick.Mode:
@@ -349,7 +352,7 @@ public sealed class DeployPage
         _isAsking = true;
         try
         {
-            await _starts.CheckAsync(plan, Targets, what, Parts, this, branch is null ? null : () => _branches!.LookAgainAsync(branch));
+            await _starts.CheckAsync(plan, Targets, branch is null ? what : DeployWords.Called(branch, Versions, Profile), Parts, this, branch is null ? null : () => _branches!.LookAgainAsync(branch));
         }
         finally
         {
@@ -368,6 +371,10 @@ public sealed class DeployPage
         _starts.Drop(this);
         _starts.Forget();
     }
+
+    // One whose whole name was typed is not lost among those that only hold it.
+    private IEnumerable<T> WholeFirst<T>(IEnumerable<T> rows, Func<T, string> nameOf) =>
+        rows.OrderByDescending(r => nameOf(r) == _find).ThenByDescending(r => string.Equals(nameOf(r), _find, StringComparison.OrdinalIgnoreCase));
 
     private IReadOnlyList<DeployMode> Modes => Target is { } target ? DeployWords.ModesOf(target, Profile) : [];
 
@@ -495,7 +502,8 @@ public sealed class DeployPage
         if (PairOf(plan) is { } pair)
         {
             facts.Add(new("New in it", News.Value is { } news && news.Running == pair.Running && news.Coming == pair.Coming ? NewsText(news)
-                : News.Trouble is null ? "Reading" : "Not known: it could not be read"));
+                : News.Trouble is not null ? "Not known: it could not be read"
+                : NotRead is null || IsReading ? "Reading" : "Not known yet"));
         }
 
         facts.Add(new("Also deploys", plan.Body is null ? "Not known yet" : DeployWords.Also(plan, plan.OtherTargets(Targets)) ?? "nothing else"));
@@ -587,19 +595,14 @@ public sealed class DeployPage
             return;
         }
 
-        if (WantsVersions && _team.Releases is { Versions: { Value: null, Trouble: null, IsReading: false } } releases)
+        var branches = _branches is { HasBegun: true } ? KnowBranchAsync() : ReadBranchesAsync(pulled: false);
+        if (WantsVersions && _team.Releases is { Versions: { Trouble: null, IsReading: false } versions } releases && (versions.Value is null || versions.IsStored || versions.IsOutdated))
         {
-            _ = releases.OpenAsync();
+            await releases.RefreshVersionsAsync();
+            await ReadNewsAsync();
         }
 
-        if (_branches is { HasBegun: true })
-        {
-            await KnowBranchAsync();
-        }
-        else
-        {
-            await ReadBranchesAsync(pulled: false);
-        }
+        await branches;
     }
 
     // Only for a mode that deploys one, and never while nothing can be started anyway.

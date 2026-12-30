@@ -73,6 +73,11 @@ internal static class DeployWords
     /// <summary>It deploys a branch: one that is chosen, or always the same.</summary>
     internal static bool TakesBranches(DeployMode mode) => mode.OwnBranch is not null || mode is { OffersBranches: true, Branches.Count: > 0 };
 
+    /// <summary>What a branch is called where a version could stand as well: <c>main</c>, but <c>branch v2.8.0</c> for one with the name of a version.</summary>
+    internal static string Called(DeployBranch branch, IEnumerable<DeployVersion> versions, ConnectionProfile profile) =>
+        versions.Any(v => string.Equals(v.Name, branch.Name, StringComparison.OrdinalIgnoreCase)) || profile.Versioning is { Tag: var tag } && VersionNames.TryParseTag(tag, branch.Name) is not null
+            ? $"branch {branch.Name}" : branch.Name;
+
     /// <summary>A branch's latest commit: its title, then <c>5d1e7a2 · Noor Sample · 40m ago</c>.</summary>
     internal static DeployFact CommitOf(DeployBranch branch, DateTimeOffset now) => new("Commit", TitleOf(branch),
         string.Join(" · ", new[] { branch.ShortCommit, Seen(branch.Author), branch.At is { } at ? TimeText.Ago(at, now) : null }.Where(w => w is { Length: > 0 })));

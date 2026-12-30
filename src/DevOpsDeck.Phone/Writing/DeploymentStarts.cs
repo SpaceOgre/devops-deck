@@ -607,7 +607,7 @@ public sealed class DeploymentStarts
         // Left or closed: that is the reason, whatever the reads that were given up say.
         return permission.IsOver ? Gone(question)
             : found is SomethingChanged { MovedBranch: { } branch }
-                ? new RunSent(new SendResult(SendOutcome.ChangedMeanwhile, $"{NothingStarted}. {branch} has moved since you checked it: there is a newer commit. Look at it and check again."))
+                ? new RunSent(new SendResult(SendOutcome.ChangedMeanwhile, $"{NothingStarted}. {branch} has moved since you checked it. Look at its latest commit and check again."))
             : found is SomethingChanged { Message: var changed } ? new RunSent(new SendResult(SendOutcome.ChangedMeanwhile, changed))
             : null;
     }

@@ -97,7 +97,7 @@ internal sealed class DeployBranchReads
     internal string? WhyNot(string name) =>
         NotRead ?? (Of(name) is not null ? null
             : IsMissing(name) ? NoSuch(name)
-            : _one.Trouble is not null && _oneName == name ? $"The latest commit of {name} could not be read. {DeployPage.LookText}"
+            : _one is { IsReading: false, Trouble: not null } && _oneName == name ? $"The latest commit of {name} could not be read. {DeployPage.LookText}"
             : $"The latest commit of {name} is being read.");
 
     /// <summary>What came of reading a name that was typed; null for nothing.</summary>
@@ -156,7 +156,7 @@ internal sealed class DeployBranchReads
             }
 
             Keep(now);
-            return now.Commit == shown.Commit ? null : $"{Nothing}. {shown.Name} has moved since it was read: there is a newer commit. Look at it and check again.";
+            return now.Commit == shown.Commit ? null : $"{Nothing}. {shown.Name} has moved since it was read. Look at its latest commit and check again.";
         }
         catch (AdoApiException ex)
         {

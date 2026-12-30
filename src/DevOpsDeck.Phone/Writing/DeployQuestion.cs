@@ -120,7 +120,7 @@ public sealed class DeployQuestion
     /// <summary>The app it is of.</summary>
     public string App => Plan.Target.Target.App;
 
-    /// <summary>What is deployed: <c>v2.8.0</c>, <c>main</c>.</summary>
+    /// <summary>What is deployed: <c>v2.8.0</c>, <c>main</c>, <c>branch v2.8.0</c> for one with the name of a version.</summary>
     public string What { get; }
 
     /// <summary>What it puts where, in place of what: each environment of the app, then every other app's target it reaches.</summary>
