@@ -3,11 +3,13 @@ using System.Text.RegularExpressions;
 namespace DevOpsDeck.Phone.Tests;
 
 /// <summary>
-/// What the Android project must keep, read from its files: it is not in the solution, so nothing here compiles it.
+/// What the phone apps must keep, read from their files: the screens they share, and the Android and iPhone projects
+/// around them, which are not in the solution, so nothing here compiles those two.
 /// </summary>
 public sealed partial class AndroidProjectTests
 {
     private static readonly string _folder = Path.Combine(AppContext.BaseDirectory, "android");
+    private static readonly string _screens = Path.Combine(AppContext.BaseDirectory, "phone-ui");
 
     /// <summary>What sends to a network by itself, shows a web page in the app or runs without it: whole words.</summary>
     private static readonly string[] _senders =
@@ -16,12 +18,12 @@ public sealed partial class AndroidProjectTests
         "HttpWebRequest", "WebRequest", "WebClient", "HttpURLConnection", "HttpsURLConnection", "URLConnection", "OpenConnection", "OpenStream",
         "TcpClient", "TcpListener", "UdpClient", "Socket", "NetworkStream", "SslStream", "WebSocket", "ClientWebSocket", "QuicConnection", "SmtpClient", "Dns",
         @"Java\.Net", @"Javax\.Net", @"Android\.Net\.Http", @"System\.Net", "OkHttp", "Cronet",
-        "WebView", "DownloadManager", "JobScheduler", "JobService", "WorkManager", "AlarmManager", "NotificationManager", "StartService", "StartForegroundService", "BroadcastReceiver",
+        "WebView", "NSUrlSession", "NSUrlConnection", "NWConnection", "WKWebView", "SFSafariViewController", "OpenUrl", "DownloadManager", "JobScheduler", "JobService", "WorkManager", "AlarmManager", "NotificationManager", "StartService", "StartForegroundService", "BroadcastReceiver",
     ];
 
     /// <summary>What writes to Android's log, which others can read: whole words.</summary>
     private static readonly string[] _loggers =
-        [@"Android\.Util\.Log", @"Log\s*\.\s*(Debug|Info|Warn|Error|Verbose|Wtf|WriteLine)", @"Console\s*\.\s*(Write|WriteLine|Error|Out)", @"(Debug|Trace)\s*\.\s*(Write\w*|Print|Trace\w*)", "LogToTrace", "FileAppLog"];
+        [@"Android\.Util\.Log", @"Log\s*\.\s*(Debug|Info|Warn|Error|Verbose|Wtf|WriteLine)", @"Console\s*\.\s*(Write|WriteLine|Error|Out)", @"(Debug|Trace)\s*\.\s*(Write\w*|Print|Trace\w*)", "LogToTrace", "FileAppLog", "NSLog", "OSLog"];
 
     /// <summary>The desktop files the project compiles in, as it names them.</summary>
     private static readonly string[] _linked =
@@ -34,11 +36,15 @@ public sealed partial class AndroidProjectTests
     [Test]
     public async Task Its_code_was_found()
     {
-        await Assert.That(Files("android").Count()).IsGreaterThan(20);
+        await Assert.That(Files("android").Count()).IsGreaterThan(8);
+        await Assert.That(Files("phone-ui").Count()).IsGreaterThan(60);
+        await Assert.That(Files("ios").Count()).IsGreaterThan(2);
 
         // Another file linked in has to be copied beside these, or nothing here would read it.
-        var project = await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj"));
+        var project = await File.ReadAllTextAsync(Path.Combine(_screens, "DevOpsDeck.PhoneUi.csproj"));
         await Assert.That(Compiled().Matches(project).Select(m => m.Groups[1].Value)).IsEquivalentTo(_linked);
+        await Assert.That(Compiled().Matches(await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj")))).IsEmpty();
+        await Assert.That(Compiled().Matches(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "ios", "DevOpsDeck.iOS.csproj")))).IsEmpty();
         await Assert.That(Files("android-linked").Select(f => f.Name)).Contains("MarkdownView.cs").And.Contains("MarkdownDetails.cs").And.Contains("LinkButton.cs");
         await Assert.That(Files("android-linked").Count()).IsGreaterThan(5);
     }
@@ -49,16 +55,26 @@ public sealed partial class AndroidProjectTests
     [Arguments("new Java.Net.URL(address).OpenStream()")]
     [Arguments("using System.Net.Http;")]
     [Arguments("var client = new global::System.Net.Http.HttpClient();")]
+    [Arguments("NSUrlSession.SharedSession.CreateDataTask(address);")]
+    [Arguments("UIApplication.SharedApplication.OpenUrl(address, new(), null);")]
     public async Task What_sends_is_known(string code) => await Assert.That(SendersIn(code)).IsNotEmpty();
 
-    /// <summary>The compiler does not give it the client's types, so no screen can name one of its calls.</summary>
+    /// <summary>The compiler does not give them the client's types, so no screen can name one of its calls.</summary>
     [Test]
-    public async Task It_does_not_reference_the_azure_devops_client()
+    [Arguments("phone-ui", "DevOpsDeck.PhoneUi", new[] { "DevOpsDeck.Core", "DevOpsDeck.Phone" })]
+    [Arguments("android", "DevOpsDeck.Android", new[] { "DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.PhoneUi", "DevOpsDeck.Phone.Fixtures" })]
+    [Arguments("ios", "DevOpsDeck.iOS", new[] { "DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.PhoneUi", "DevOpsDeck.Phone.Fixtures" })]
+    public async Task It_does_not_reference_the_azure_devops_client(string folder, string name, string[] allowed)
+    {
+        var project = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, folder, $"{name}.csproj"));
+        await Assert.That(project).Contains("<DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>");
+        await Assert.That(References().Matches(project).Select(m => m.Groups[1].Value)).IsEquivalentTo(allowed);
+    }
+
+    [Test]
+    public async Task Only_the_fixture_build_of_the_android_app_has_invented_data()
     {
         var project = await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj"));
-        await Assert.That(project).Contains("<DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>");
-        var references = References().Matches(project).Select(m => m.Groups[1].Value).ToList();
-        await Assert.That(references).IsEquivalentTo(["DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.Phone.Fixtures"]);
         await Assert.That(project.Split('\n').Single(l => l.Contains("DevOpsDeck.Phone.Fixtures.csproj", StringComparison.Ordinal))).Contains("Condition=\"'$(PhoneFixtures)' == 'true'\"");
         await Assert.That(project.Split('\n').Where(l => l.Contains("<AndroidAsset", StringComparison.Ordinal))).IsNotEmpty().And.All(l => l.Contains("Condition=\"'$(PhoneFixtures)' == 'true'\"", StringComparison.Ordinal));
     }
@@ -109,11 +125,53 @@ public sealed partial class AndroidProjectTests
     {
         var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == file).Text, @"\s+", " ");
         await Assert.That(text).Contains(
-            $"private static Task<bool> AskAsync({question} question) => MainActivity.Current is {{ }} activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, question.PromptTitle, question.PromptText) : Task.FromResult(false);");
-        await Assert.That(Sources().Count(s => s.Text.Contains("Fingerprint.AskAsync(", StringComparison.Ordinal))).IsEqualTo(7);
+            $"private static Task<bool> AskAsync({question} question) => Host.Device.Lock.AskAsync(question.PromptTitle, question.PromptText);");
+        await Assert.That(Files("phone-ui").Count(s => s.Text.Contains("Lock.AskAsync(", StringComparison.Ordinal))).IsEqualTo(7);
+    }
+
+    /// <summary>What the screens ask is Android's own question on Android, and on the iPhone, which has none yet, the answer is no.</summary>
+    [Test]
+    public async Task Each_app_answers_who_it_is_by_the_system_or_not_at_all()
+    {
+        await Assert.That(Regex.Replace(Files("android").Single(f => f.Name == "AndroidPhone.cs").Text, @"\s+", " ")).Contains(
+            "public Task<bool> AskAsync(string title, string? about = null) => MainActivity.Current is { } activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, title, about) : Task.FromResult(false);");
+        await Assert.That(Files("android").Where(f => f.Text.Contains("Fingerprint.AskAsync(", StringComparison.Ordinal)).Select(f => f.Name)).IsEquivalentTo(["AndroidPhone.cs"]);
+
+        var iphone = Files("ios").Single(f => f.Name == "IosPhone.cs").Text;
+        await Assert.That(iphone).Contains("return Task.FromResult(false);");
+        await Assert.That(Files("ios").Where(f => Regex.IsMatch(f.Text, @"FromResult\(true\)|Task<bool> AskAsync[^\n]*=>\s*true"))).IsEmpty();
     }
 
     /// <summary>Beside every button that sends a comment stands who is told of it.</summary>
+    [Test]
+    public async Task Only_the_two_apps_give_the_phone_and_ask_who_it_is()
+    {
+        // What the screens ask who it is with is given once, at the start, and nothing else can give another.
+        var all = Sources().ToList();
+        await Assert.That(Naming(all, "Host.Give(")).IsEquivalentTo(["AndroidPhone.cs", "Program.cs"]);
+        await Assert.That(Naming(all, "IPhoneLock")).IsEquivalentTo(["AndroidPhone.cs", "Device.cs", "IosPhone.cs"]);
+        await Assert.That(Files("phone-ui").Single(f => f.Name == "Device.cs").Text).Contains("=> _device ??= device;");
+        await Assert.That(Naming(all, "_device =")).IsEmpty();
+
+        static IEnumerable<string> Naming(List<(string Name, string Text)> files, string what) =>
+            files.Where(f => f.Text.Contains(what, StringComparison.Ordinal)).Select(f => Path.GetFileName(f.Name));
+    }
+
+    [Test]
+    public async Task A_build_that_takes_no_token_has_no_field_for_one()
+    {
+        await Assert.That(Files("ios").Single(f => f.Name == "IosPhone.cs").Text).Contains("public bool TakesToken => false;");
+        await Assert.That(Files("android").Single(f => f.Name == "AndroidPhone.cs").Text).Contains("public bool TakesToken => true;");
+
+        // Only the connect screen has a field for a token, and it leaves before it draws the address or the field.
+        await Assert.That(Sources().Where(s => s.Text.Contains("TokenBox _", StringComparison.Ordinal)).Select(s => Path.GetFileName(s.Name)))
+            .IsEquivalentTo(["ConnectView.cs"]);
+        var draw = Regex.Replace(Body(App().Single(f => f.Name.EndsWith("ConnectView.cs", StringComparison.Ordinal)).Text, "    private void Draw()"), @"\s+", " ");
+        var leaves = draw.IndexOf("if (!Host.Device.Texts.TakesToken && _flow.Step is ConnectStep.Address or ConnectStep.Token) {", StringComparison.Ordinal);
+        await Assert.That(leaves).IsGreaterThan(0);
+        await Assert.That(draw[leaves..draw.IndexOf("switch (_flow.Step)", StringComparison.Ordinal)]).Contains("_footer.Child = null; return;");
+    }
+
     [Test]
     public async Task Who_is_told_stands_before_each_button_that_sends_a_comment()
     {
@@ -160,6 +218,7 @@ public sealed partial class AndroidProjectTests
     [Arguments("Android.Util.Log.Debug(Tag, token);")]
     [Arguments("using Android.Util; Log.Info(Tag, token);")]
     [Arguments("using Log = Android.Util.Log;")]
+    [Arguments("Foundation.NSLog(token);")]
     [Arguments("Console.WriteLine(token);")]
     [Arguments("System.Diagnostics.Debug.WriteLine(token);")]
     public async Task What_logs_is_known(string code) => await Assert.That(LoggersIn(code)).IsNotEmpty();
@@ -180,17 +239,17 @@ public sealed partial class AndroidProjectTests
     [Test]
     public async Task Other_apps_reach_its_screen_and_what_takes_links_only()
     {
-        foreach (var (name, text) in Files("android"))
+        foreach (var (name, text) in App())
         {
             await Assert.That(Regex.IsMatch(text, @"\b(ContentProvider|IntentService|Debuggable)\b")).IsFalse().Because(name);
             await Assert.That(text.Contains("IntentFilter", StringComparison.Ordinal)).IsEqualTo(name == "LinkActivity.cs").Because(name);
         }
 
-        var exported = Files("android").SelectMany(f => Regex.Matches(f.Text, @"\bExported\s*=\s*\w+").Select(m => (f.Name, m.Value)));
+        var exported = App().SelectMany(f => Regex.Matches(f.Text, @"\bExported\s*=\s*\w+").Select(m => (f.Name, m.Value)));
         await Assert.That(exported).IsEquivalentTo([("MainActivity.cs", "Exported = true"), ("LinkActivity.cs", "Exported = true")]);
-        await Assert.That(Files("android").Sum(f => Regex.Count(f.Text, @"\[Activity\b"))).IsEqualTo(2);
+        await Assert.That(App().Sum(f => Regex.Count(f.Text, @"\[Activity\b"))).IsEqualTo(2);
 
-        var link = Files("android").Single(f => f.Name == "LinkActivity.cs").Text;
+        var link = App().Single(f => f.Name == "LinkActivity.cs").Text;
         await Assert.That(Squeezed(link[link.IndexOf("[Activity(", StringComparison.Ordinal)..link.IndexOf("public sealed class", StringComparison.Ordinal)])).IsEqualTo(Squeezed("""
             [Activity(Name = "io.github.spaceogre.devopsdeck.LinkActivity", Exported = true, NoHistory = true, ExcludeFromRecents = true,
                 TaskAffinity = "", Theme = "@android:style/Theme.NoDisplay")]
@@ -223,19 +282,19 @@ public sealed partial class AndroidProjectTests
     [Test]
     public async Task A_link_goes_no_further_than_the_activity_that_takes_it()
     {
-        var link = Files("android").Single(f => f.Name == "LinkActivity.cs").Text;
+        var link = App().Single(f => f.Name == "LinkActivity.cs").Text;
         await Assert.That(link).Contains("links.Receive(Text(isShared), isShared, Browser.IsFrom(this))").And.Contains("GetLaunchIntentForPackage(PackageName!) is { } app")
             .And.Contains("            StartActivity(app);");
         await Assert.That(Regex.Count(link, @"StartActivity\(")).IsEqualTo(1);
         await Assert.That(Regex.IsMatch(link, @"SetContentView|PutExtra|SetData|SetResult|Session|Navigation")).IsFalse();
 
-        foreach (var (name, text) in Files("android").Where(f => f.Name != "LinkActivity.cs"))
+        foreach (var (name, text) in App().Where(f => f.Name != "LinkActivity.cs"))
         {
             await Assert.That(Regex.IsMatch(text, @"\bIntent!?\??\s*\.\s*(Data|DataString|Extras|Get\w+)|\bintent\b\??\s*\.")).IsFalse().Because(name);
         }
 
-        await Assert.That(Files("android").Single(f => f.Name == "Browser.cs").Text).Contains(".SetPackage(browser)");
-        await Assert.That(Body(Files("android").Single(f => f.Name == "MainActivity.cs").Text, "internal bool OpenInBrowser(Uri address)"))
+        await Assert.That(App().Single(f => f.Name == "Browser.cs").Text).Contains(".SetPackage(browser)");
+        await Assert.That(Body(App().Single(f => f.Name == "MainActivity.cs").Text, "internal bool OpenInBrowser(Uri address)"))
             .Contains("if (Phone.Links.LinkScreens.IsAzureDevOps(address))").And.Contains("return Browser.Open(this, address);");
     }
 
@@ -246,7 +305,7 @@ public sealed partial class AndroidProjectTests
     [Test]
     public async Task No_screen_is_made_before_a_link_is_on_top()
     {
-        var show = Body(Files("android").Single(f => f.Name == "Shell.cs").Text, "private void ShowTop()");
+        var show = Body(App().Single(f => f.Name == "Shell.cs").Text, "private void ShowTop()");
         await Assert.That(show).Contains(
             "if (_front is not null || _app.Session is not { } session || !ReferenceEquals(_shown, session) || _app.IsAway && _views.Count == 0)");
         await Assert.That(show.IndexOf("return;", StringComparison.Ordinal)).IsLessThan(show.IndexOf("Shown(i);", StringComparison.Ordinal));
@@ -260,8 +319,8 @@ public sealed partial class AndroidProjectTests
     public async Task The_tabs_of_the_code_place_follow_what_is_in_it()
     {
         var wiki = WikiView();
-        await Assert.That(Files("android").Single(f => f.Name.EndsWith("WikiViews.cs", StringComparison.Ordinal)).Text).DoesNotContain("place.Tabs[");
-        foreach (var draw in new[] { Body(wiki, "    private void Draw()"), Body(Files("android").Single(f => f.Name.EndsWith("CodeView.cs", StringComparison.Ordinal)).Text, "    private void Draw()") })
+        await Assert.That(App().Single(f => f.Name.EndsWith("WikiViews.cs", StringComparison.Ordinal)).Text).DoesNotContain("place.Tabs[");
+        foreach (var draw in new[] { Body(wiki, "    private void Draw()"), Body(App().Single(f => f.Name.EndsWith("CodeView.cs", StringComparison.Ordinal)).Text, "    private void Draw()") })
         {
             await Assert.That(draw).Contains("_tabs.Child = Part(\"tabs\", [.. tabs], ");
         }
@@ -278,7 +337,7 @@ public sealed partial class AndroidProjectTests
     [Test]
     public async Task The_token_step_stays_protected()
     {
-        var activity = Files("android").Single(f => f.Name == "MainActivity.cs").Text;
+        var activity = App().Single(f => f.Name == "MainActivity.cs").Text;
         await Assert.That(activity).Contains("        base.OnCreate(null);");
         await Assert.That(activity).DoesNotContain("base.OnCreate(savedInstanceState)");
         await Assert.That(activity).Contains("        content.ImportantForAutofill = ImportantForAutofill.NoExcludeDescendants;");
@@ -291,26 +350,26 @@ public sealed partial class AndroidProjectTests
         await Assert.That(Body(activity, "protected override void OnStop()")).Contains("        Left();");
         await Assert.That(Body(activity, "public override void OnWindowFocusChanged(")).Contains("        else if (!hasFocus && !IsInMultiWindowMode && !Fingerprint.IsAsking)\n        {\n            Left();");
         await Assert.That(Body(activity, "private void Left()")).Contains("        if (!IsChangingConfigurations)").And.Contains("            Host.App.Left();");
-        await Assert.That(Files("android").Single(f => f.Name == "KeystoreKeys.cs").Text).Contains("            .SetUnlockedDeviceRequired(true)");
+        await Assert.That(App().Single(f => f.Name == "KeystoreKeys.cs").Text).Contains("            .SetUnlockedDeviceRequired(true)");
     }
 
     /// <summary>What closes the app: covered when it leaves, decided before anything is read again, and asked by the phone's own clock.</summary>
     [Test]
     public async Task The_lock_stays_closed_until_it_is_decided()
     {
-        var activity = Files("android").Single(f => f.Name == "MainActivity.cs").Text.ReplaceLineEndings("\n");
-        await Assert.That(Body(activity, "protected override void OnCreate(")).Contains("        if (Host.WasStarted && !_isMadeAnew)\n        {\n            Host.App.OpenedAnew();")
+        var activity = App().Single(f => f.Name == "MainActivity.cs").Text.ReplaceLineEndings("\n");
+        await Assert.That(Body(activity, "protected override void OnCreate(")).Contains("        if (AndroidHost.WasStarted && !_isMadeAnew)\n        {\n            Host.App.OpenedAnew();")
             .And.Contains("        FollowCover();").And.Contains("        Host.App.Changed += FollowCover;");
         var resumed = Body(activity, "protected override void OnResume()");
         await Assert.That(resumed.IndexOf("Host.App.Returned();", StringComparison.Ordinal)).IsPositive().And.IsLessThan(resumed.IndexOf("Shell.Current?.Resumed();", StringComparison.Ordinal));
         await Assert.That(activity).Contains("IsCoverNeeded => Host.App.IsCovered || Shell.Current is not { HasContent: true };");
 
         // The lock is what is shown when nothing else is named, and only Android's answer opens it.
-        await Assert.That(Files("android").Single(f => f.Name == "Shell.cs").Text).Contains("Front(_app.Front switch").And.Contains("_ => _front as LockView ?? new LockView(_app),");
-        await Assert.That(Files("android").Single(f => Path.GetFileName(f.Name) == "LockView.cs").Text).Contains("_app.UnlockAsync(() => Fingerprint.AskAsync(activity, ");
-        await Assert.That(Files("android").Single(f => Path.GetFileName(f.Name) == "Protection.cs").Text).Contains("app.TurnLockOnAsync(() => PhoneUi.Fingerprint.AskAsync(activity, ");
+        await Assert.That(App().Single(f => f.Name == "Shell.cs").Text).Contains("Front(_app.Front switch").And.Contains("_ => _front as LockView ?? new LockView(_app),");
+        await Assert.That(App().Single(f => Path.GetFileName(f.Name) == "LockView.cs").Text).Contains("_app.UnlockAsync(() => Host.Device.Lock.AskAsync(");
+        await Assert.That(App().Single(f => Path.GetFileName(f.Name) == "Protection.cs").Text).Contains("app.TurnLockOnAsync(() => Host.Device.Lock.AskAsync(");
 
-        var state = Files("android").Single(f => f.Name == "PhoneState.cs").Text;
+        var state = App().Single(f => f.Name == "PhoneState.cs").Text;
         await Assert.That(state).Contains("SystemClock.ElapsedRealtime()").And.Contains("GetLastAuthenticationTime(").And.Contains("IsKeyguardLocked").And.Contains("!power.IsInteractive");
         await Assert.That(Regex.IsMatch(state, @"DateTime|TimeProvider|CurrentTimeMillis")).IsFalse();
         await Assert.That(Regex.Count(await File.ReadAllTextAsync(Path.Combine(_folder, "Host.cs")), @"\bMoment = PhoneState\.Now\b")).IsEqualTo(2);
@@ -329,7 +388,7 @@ public sealed partial class AndroidProjectTests
         }
 
         await Assert.That(colours).IsEquivalentTo(panels);
-        var app = await File.ReadAllTextAsync(Path.Combine(_folder, "App.axaml"));
+        var app = await File.ReadAllTextAsync(Path.Combine(_screens, "App.axaml"));
         var drawn = Regex.Matches(await File.ReadAllTextAsync(Path.Combine(resources, "drawable", "start.xml")), @"pathData=""([^""]+)""").Select(m => m.Groups[1].Value).ToList();
         await Assert.That(drawn.Count).IsEqualTo(4);
         await Assert.That(drawn.Where(d => !app.Contains(d, StringComparison.Ordinal))).IsEmpty();
@@ -346,12 +405,12 @@ public sealed partial class AndroidProjectTests
         await Assert.That(fixtures[..fixtures.IndexOf("</PropertyGroup>", StringComparison.Ordinal)]).Contains($"<ApplicationId>{Id}.fixtures</ApplicationId>");
         var trial = project[project.IndexOf("<PropertyGroup Condition=\"'$(PhoneTrial)' == 'true' And '$(PhoneFixtures)' != 'true'\">", StringComparison.Ordinal)..];
         await Assert.That(trial[..trial.IndexOf("</PropertyGroup>", StringComparison.Ordinal)]).Contains($"<ApplicationId>{Id}.trial</ApplicationId>");
-        await Assert.That(Files("android").Single(f => f.Name == "MainActivity.cs").Text).Contains($"[Activity(Name = \"{Id}.MainActivity\"");
+        await Assert.That(App().Single(f => f.Name == "MainActivity.cs").Text).Contains($"[Activity(Name = \"{Id}.MainActivity\"");
 
         // The one it had before is nowhere, and the manifest names none.
         const string Before = "org.devops" + "deck";
         var manifest = await File.ReadAllTextAsync(Path.Combine(_folder, "Properties", "AndroidManifest.xml"));
-        await Assert.That(Files("android").Select(f => f.Text).Append(project).Append(manifest).Where(t => t.Contains(Before, StringComparison.OrdinalIgnoreCase))).IsEmpty();
+        await Assert.That(App().Select(f => f.Text).Append(project).Append(manifest).Where(t => t.Contains(Before, StringComparison.OrdinalIgnoreCase))).IsEmpty();
         await Assert.That(manifest).DoesNotContain("package=");
     }
 
@@ -366,11 +425,11 @@ public sealed partial class AndroidProjectTests
         await Assert.That(Regex.Count(project, "Include=\"ReleaseBuild\"")).IsEqualTo(1);
         await Assert.That(project).Contains("<ItemGroup Condition=\"'$(ReleaseBuild)' == 'true' And '$(PhoneTrial)' != 'true' And '$(PhoneFixtures)' != 'true'\">");
 
-        var downloads = Files("android").Where(f => f.Text.Contains(".Download)", StringComparison.Ordinal)).Select(f => Path.GetFileName(f.Name));
+        var downloads = App().Where(f => f.Text.Contains(".Download)", StringComparison.Ordinal)).Select(f => Path.GetFileName(f.Name));
         await Assert.That(downloads).IsEquivalentTo(["AboutView.cs"]);
-        await Assert.That(Files("android").Single(f => Path.GetFileName(f.Name) == "AboutView.cs").Text)
+        await Assert.That(App().Single(f => Path.GetFileName(f.Name) == "AboutView.cs").Text)
             .Contains("Ui.Primary(PhoneUpdateWords.Download, () => _shell.DownloadInBrowser(offer.Download))");
-        await Assert.That(Files("android").Select(f => f.Text).Where(t => t.Contains("PackageInstaller", StringComparison.Ordinal) || t.Contains("DownloadManager", StringComparison.Ordinal))).IsEmpty();
+        await Assert.That(App().Select(f => f.Text).Where(t => t.Contains("PackageInstaller", StringComparison.Ordinal) || t.Contains("DownloadManager", StringComparison.Ordinal))).IsEmpty();
     }
 
     /// <summary>On 12 to 14 a key tied to an unlocked phone does not work as it should (docs/agents/android.md, "The token").</summary>
@@ -405,9 +464,9 @@ public sealed partial class AndroidProjectTests
     [Test]
     public async Task Photos_are_chosen_in_Androids_own_picker()
     {
-        var activity = Files("android").Single(f => f.Name == "MainActivity.cs").Text;
+        var activity = App().Single(f => f.Name == "MainActivity.cs").Text;
         await Assert.That(Body(activity, "internal void ChooseImage(Phone.CommentScreen screen)")).Contains("new Intent(Android.Provider.MediaStore.ActionPickImages)");
-        foreach (var (name, text) in Files("android"))
+        foreach (var (name, text) in App())
         {
             await Assert.That(Regex.Count(text, @"\bMediaStore\b")).IsEqualTo(name == "MainActivity.cs" ? 1 : 0).Because(name);
             await Assert.That(Regex.IsMatch(text, @"\b(ActionImageCapture|CameraManager|CameraX|ActionGetContent|TakePersistableUriPermission|ReadMedia\w*)\b")).IsFalse().Because(name);
@@ -418,8 +477,8 @@ public sealed partial class AndroidProjectTests
             .Contains("Host.App.ChooseImage(ends => Read(files, file, Phone.PhoneApp.MaxImageFile + 1, ends));");
 
         // It is made ready for the text without whole photos in memory, in both builds.
-        await Assert.That(Regex.Count(Files("android").Single(f => f.Name == "Host.cs").Text, "MakeSmaller = PhotoScaler.Run")).IsEqualTo(2);
-        await Assert.That(Files("android").Single(f => f.Name == "PhotoScaler.cs").Text).Contains("decoder.SetTargetSize(").And.DoesNotContain("BitmapFactory");
+        await Assert.That(Regex.Count(App().Single(f => f.Name == "Host.cs").Text, "MakeSmaller = PhotoScaler.Run")).IsEqualTo(2);
+        await Assert.That(App().Single(f => f.Name == "PhotoScaler.cs").Text).Contains("decoder.SetTargetSize(").And.DoesNotContain("BitmapFactory");
     }
 
     /// <summary>
@@ -429,11 +488,11 @@ public sealed partial class AndroidProjectTests
     [Test]
     public async Task No_symbol_or_emoji_font_is_asked_for_by_name()
     {
-        await Assert.That(Files("android").Single(f => f.Name.EndsWith("PhoneType.cs", StringComparison.Ordinal)).Text).Contains("app.Resources[\"Font.Emoji\"] = FontFamily.Default;");
-        var styles = Regex.Replace(await File.ReadAllTextAsync(Path.Combine(_folder, "MarkdownStyles.axaml")), "<!--.*?-->", string.Empty, RegexOptions.Singleline);
+        await Assert.That(App().Single(f => f.Name.EndsWith("PhoneType.cs", StringComparison.Ordinal)).Text).Contains("app.Resources[\"Font.Emoji\"] = FontFamily.Default;");
+        var styles = Regex.Replace(await File.ReadAllTextAsync(Path.Combine(_screens, "MarkdownStyles.axaml")), "<!--.*?-->", string.Empty, RegexOptions.Singleline);
         await Assert.That(Regex.Replace(styles, @"\s+", " ")).Contains(
             "MarkdownTheme.axaml\" /> <Style Selector=\"TextBlock.markdown-task-list\"> <Setter Property=\"FontFamily\" Value=\"{DynamicResource Font.Ui}\" /> </Style>");
-        var named = Files("android").SelectMany(f => Regex.Matches(f.Text, @"\bnew FontFamily\(([^)]*)\)|\bFontFamily \w+ = new\(([^)]*)\)").Select(m => m.Groups[1].Value + m.Groups[2].Value));
+        var named = App().SelectMany(f => Regex.Matches(f.Text, @"\bnew FontFamily\(([^)]*)\)|\bFontFamily \w+ = new\(([^)]*)\)").Select(m => m.Groups[1].Value + m.Groups[2].Value));
         await Assert.That(named.Distinct()).IsEquivalentTo(["\"monospace\"", "\"avares://Avalonia.Fonts.Inter/Assets#Inter, $Default\""]);
     }
 
@@ -448,7 +507,7 @@ public sealed partial class AndroidProjectTests
     // The tab alone: each view of its file has a Draw.
     private static string WikiView()
     {
-        var views = Files("android").Single(f => f.Name.EndsWith("WikiViews.cs", StringComparison.Ordinal)).Text;
+        var views = App().Single(f => f.Name.EndsWith("WikiViews.cs", StringComparison.Ordinal)).Text;
         var start = views.IndexOf("internal sealed class WikiView ", StringComparison.Ordinal);
         return views[start..views.IndexOf("internal sealed class WikiSheetView ", start, StringComparison.Ordinal)];
     }
@@ -459,8 +518,11 @@ public sealed partial class AndroidProjectTests
         return body[..body.IndexOf("\n    }", StringComparison.Ordinal)];
     }
 
-    // Its own code and the desktop's that is compiled in.
-    private static IEnumerable<(string Name, string Text)> Sources() => Files("android").Concat(Files("android-linked"));
+    // The Android app: its own files and the screens.
+    private static IEnumerable<(string Name, string Text)> App() => Files("android").Concat(Files("phone-ui"));
+
+    // All that a phone app is compiled from, the desktop's files among it.
+    private static IEnumerable<(string Name, string Text)> Sources() => App().Concat(Files("android-linked")).Concat(Files("ios"));
 
     private static IEnumerable<(string Name, string Text)> Files(string folder)
     {

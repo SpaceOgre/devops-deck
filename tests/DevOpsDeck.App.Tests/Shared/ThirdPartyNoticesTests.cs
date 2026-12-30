@@ -18,7 +18,11 @@ public class ThirdPartyNoticesTests
 
     private static readonly string[] _phonePackageFiles = ["Directory.Packages.props", "src/DevOpsDeck.Android/Directory.Packages.props"];
 
-    private static readonly string[] _phoneProjects = ["Android", "Phone", "Core", "AzureDevOps"];
+    private static readonly string[] _phoneProjects = ["Android", "PhoneUi", "Phone", "Core", "AzureDevOps"];
+
+    private static readonly string[] _iPhonePackageFiles = ["Directory.Packages.props", "src/DevOpsDeck.iOS/Directory.Packages.props"];
+
+    private static readonly string[] _iPhoneProjects = ["iOS", "PhoneUi", "Phone", "Core", "AzureDevOps"];
 
     private static readonly string _root = Path.GetFullPath(Path.Combine(AppSources.Folders()[0], "..", ".."));
 
@@ -67,6 +71,30 @@ public class ThirdPartyNoticesTests
             // The one that only brings another along ships nothing itself.
             var shipped = name == "Microsoft.Data.Sqlite" ? "Microsoft.Data.Sqlite.Core" : name;
             await Assert.That(listed).Contains($"{shipped} {versions[name]}").Because($"{name}: {PhoneRemedy}");
+        }
+    }
+
+    /// <summary>
+    /// The iPhone's notices, which only a Mac can write (.github/workflows/iphone.yml): as for the Android app, a package
+    /// that is referenced and not listed, or listed at another version, is seen here.
+    /// </summary>
+    [Test]
+    public async Task Every_package_the_iphone_app_references_is_in_its_notices_at_its_version()
+    {
+        var versions = _iPhonePackageFiles
+            .SelectMany(file => XDocument.Load(Path.Combine(_root, file)).Descendants("PackageVersion"))
+            .ToDictionary(p => (string)p.Attribute("Include")!, p => (string)p.Attribute("Version")!);
+        var listed = Listed("THIRD-PARTY-NOTICES-IPHONE.md").ToList();
+        var referenced = _iPhoneProjects
+            .SelectMany(name => XDocument.Load(Path.Combine(_root, "src", $"DevOpsDeck.{name}", $"DevOpsDeck.{name}.csproj")).Descendants("PackageReference"))
+            .Select(p => (string)p.Attribute("Include")!)
+            .ToList();
+
+        await Assert.That(referenced).Contains("Avalonia.iOS").And.Contains("Mermaider");
+        foreach (var name in referenced)
+        {
+            var shipped = name == "Microsoft.Data.Sqlite" ? "Microsoft.Data.Sqlite.Core" : name;
+            await Assert.That(listed).Contains($"{shipped} {versions[name]}").Because($"{name}: take the artifact iphone-notices of the iPhone workflow.");
         }
     }
 

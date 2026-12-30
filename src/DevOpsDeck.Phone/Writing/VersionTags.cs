@@ -62,8 +62,8 @@ public sealed class VersionTags
     /// <summary>What became known of a tag without an answer, as a sentence.</summary>
     internal event Action<string>? Found;
 
-    /// <summary>Whether the phone has a screen lock to ask for. Without a word from the phone it has none.</summary>
-    public Func<bool> HasScreenLock { get; set; } = static () => false;
+    /// <summary>Why the phone cannot ask who you are, or null. Without a word from the phone it cannot.</summary>
+    public Func<CannotAsk?> WhyNotAsk { get; set; } = static () => new CannotAsk.NotBuilt();
 
     /// <summary>Whether the last tag with this token was refused. Without a word from the app it was not.</summary>
     internal Func<bool> WasRefused { get; set; } = static () => false;
@@ -99,7 +99,7 @@ public sealed class VersionTags
     /// <summary>Why nothing can be tagged now; null when it can.</summary>
     internal string? WhyNot =>
         !IsOn ? $"{WriteScopes.StartDeployments} is off in Settings."
-        : !HasScreenLock() ? "This phone has no screen lock, and the app asks who you are before each tag. Set one in Android's settings, or use the desktop app."
+        : WhyNotAsk() is { } why ? why.Refusal("before each tag", "use the desktop app")
         : _confirmed is { } confirmed ? IsAnyOut ? $"The tag {confirmed.Name} is being created. Closing the screen did not stop it." : "Another tag is on its way."
         : null;
 

@@ -12,7 +12,7 @@ using DevOpsDeck.Phone.Connection;
 namespace DevOpsDeck.PhoneUi;
 
 /// <summary>The app's one state, for as long as the process lives: an activity made anew finds what was there.</summary>
-internal static class Host
+internal static class AndroidHost
 {
     private static readonly Lazy<Phone.PhoneApp> _app = new(Create);
     private static readonly KeystoreKeys _keys = new();
@@ -27,15 +27,17 @@ internal static class Host
         ? context.PackageManager!.GetPackageInfo(context.PackageName!, 0)!.VersionName ?? "?"
         : "?";
 
-    private static string? Commit => AboutVersion.Of(typeof(Host).Assembly).Commit;
+    private static string? Commit => AboutVersion.Of(typeof(AndroidHost).Assembly).Commit;
 
-    private static bool IsRelease => AboutVersion.IsReleaseBuild(typeof(Host).Assembly);
+    private static bool IsRelease => AboutVersion.IsReleaseBuild(typeof(AndroidHost).Assembly);
 
     private static string SystemName => $"Android {Android.OS.Build.VERSION.Release} (API {(int)Android.OS.Build.VERSION.SdkInt})";
 
     private static string Device => $"{Android.OS.Build.Manufacturer} {Android.OS.Build.Model}";
 
-    private static bool HasScreenLock() => Fingerprint.IsPossible(Android.App.Application.Context);
+    private static readonly PhoneOs _os = new("Android", "clear the storage of this app in Android's settings");
+
+    private static CannotAsk? WhyNotAsk() => Fingerprint.IsPossible(Android.App.Application.Context) ? null : new CannotAsk.NoLockSet("Android's settings");
 
     // No backup takes this folder, whatever its rules say.
     private static string Private(string name) => Path.Combine(Android.App.Application.Context.NoBackupFilesDir!.AbsolutePath, name);
@@ -46,12 +48,12 @@ internal static class Host
     private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, Invented.Time, () => Invented.Network, Version)
     {
         Moment = PhoneState.Now,
-        HasScreenLock = HasScreenLock,
+        WhyNotAsk = WhyNotAsk,
         MakeSmaller = PhotoScaler.Run,
         Keys = _keys,
         Invented = (Invented.Connection, InventedAzureDevOps.Token),
         Commit = Commit,
-        SystemName = SystemName,
+        Os = _os, SystemName = SystemName,
         Device = Device,
     });
 
@@ -75,6 +77,6 @@ internal static class Host
             notRead.Count == 0 ? "Every file could be read." : "Not readable: " + string.Join(", ", notRead));
     }
 #else
-    private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, TimeProvider.System, PhoneSession.Network, Version) { Moment = PhoneState.Now, HasScreenLock = HasScreenLock, MakeSmaller = PhotoScaler.Run, Keys = _keys, Commit = Commit, SystemName = SystemName, Device = Device, IsRelease = IsRelease });
+    private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, TimeProvider.System, PhoneSession.Network, Version) { Moment = PhoneState.Now, WhyNotAsk = WhyNotAsk, MakeSmaller = PhotoScaler.Run, Keys = _keys, Commit = Commit, Os = _os, SystemName = SystemName, Device = Device, IsRelease = IsRelease });
 #endif
 }

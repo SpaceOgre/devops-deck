@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.About;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Updates;
@@ -30,8 +31,11 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
     /// <summary>The commit the app was built from, in seven characters; null when the build does not say.</summary>
     public string? Commit { get; init; }
 
+    /// <summary>What the texts call the system.</summary>
+    public required PhoneOs Os { get; init; }
+
     /// <summary>The system and its version ("Android 16 (API 36)").</summary>
-    public string SystemName { get; init; } = "Android";
+    public required string SystemName { get; init; }
 
     /// <summary>The phone's maker and model; null when it does not say.</summary>
     public string? Device { get; init; }
@@ -48,7 +52,7 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
     internal Func<UpdateKey>? SigningKey { get; init; }
 
     /// <summary>What "Copy version details" copies: the build, the system and the phone, nothing else.</summary>
-    public string VersionDetails => App.Shared.About.VersionDetails.Text($"{AboutWords.Name} for Android", Build, SystemName, Device);
+    public string VersionDetails => App.Shared.About.VersionDetails.Text($"{AboutWords.Name} for {Os.Name}", Build, SystemName, Device);
 
     /// <summary>What encrypts the comments that are not sent; null: they are in memory only.</summary>
     public ITokenKeys? Keys { get; init; }
@@ -59,8 +63,11 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
     /// <summary>How the phone makes a photo smaller; without one it adds only images that need not be.</summary>
     public Writing.MakeSmaller MakeSmaller { get; init; } = static (_, _, _) => new Writing.PhotoNotOpened();
 
-    /// <summary>Whether the phone has a screen lock to ask for: without one no approval is answered in the app.</summary>
-    public Func<bool> HasScreenLock { get; init; } = static () => false;
+    /// <summary>
+    /// Why the phone cannot ask who you are, or null where it can: without that no approval is answered in the app. Without a
+    /// word from the app it cannot.
+    /// </summary>
+    public Func<CannotAsk?> WhyNotAsk { get; init; } = static () => new CannotAsk.NotBuilt();
 }
 
 /// <summary>What is on screen.</summary>
@@ -320,9 +327,9 @@ public sealed partial class PhoneApp : IDisposable
             return null;
         }
 
-        if (!Environment.HasScreenLock())
+        if (Environment.WhyNotAsk() is { } why)
         {
-            return "This phone has no screen lock, and the app asks who you are before each deployment and tag. Set one in Android's settings first.";
+            return why.Refusal("before each deployment and tag", instead: null);
         }
 
         var isKnown = false;
@@ -709,11 +716,11 @@ public sealed partial class PhoneApp : IDisposable
     }
 
     // What could not be removed, and what the person can do about it; null when all of it is gone.
-    private static string? LeftWords(bool isTokenGone, bool isRestGone) => (isTokenGone, isRestGone) switch
+    private string? LeftWords(bool isTokenGone, bool isRestGone) => (isTokenGone, isRestGone) switch
     {
         (true, true) => null,
-        (true, false) => "The token is removed, but Android could not remove everything else. Clear the storage of this app in Android's settings.",
-        _ => "Android could not remove the token from this phone. Revoke it in Azure DevOps, and clear the storage of this app in Android's settings.",
+        (true, false) => $"The token is removed, but {Environment.Os.Name} could not remove everything else. {WordText.Capital(Environment.Os.Clearing)}.",
+        _ => $"{Environment.Os.Name} could not remove the token from this phone. Revoke it in Azure DevOps, and {Environment.Os.Clearing}.",
     };
 
     private void Write(PhoneSettings settings)

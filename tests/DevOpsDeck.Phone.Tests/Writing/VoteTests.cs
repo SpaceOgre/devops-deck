@@ -140,7 +140,7 @@ public sealed class VoteTests
 
         phone.HasScreenLock = false;
         await ConfirmAsync(phone);
-        await Assert.That(question.Problem).IsEqualTo(PullRequestVotes.NoScreenLock);
+        await Assert.That(question.Problem).IsEqualTo(PullRequestVotes.Refusal(InventedApp.NoLock));
         phone.HasScreenLock = true;
         await ConfirmAsync(phone, _ => Task.FromResult(false));
         await Assert.That(question.Problem).IsEqualTo("Nothing was sent: the phone did not say who you are.");

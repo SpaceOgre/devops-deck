@@ -14,7 +14,7 @@ internal interface IPullRequestWrite
     /// <summary>The one that was confirmed and has not ended, or null.</summary>
     OnItsWay? OnItsWay { get; }
 
-    Func<bool> HasScreenLock { get; set; }
+    Func<CannotAsk?> WhyNotAsk { get; set; }
 
     /// <summary>One is being read for, confirmed or sent.</summary>
     bool IsBusy { get; }

@@ -1,0 +1,11 @@
+<!-- The desktop's Markdown styles. Apart from App.axaml, because they take the text sizes when they are loaded: a phone's
+     are set first (PhoneType), and a changed font size loads them again. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DevOpsDeck.PhoneUi.MarkdownStyles">
+  <StyleInclude Source="avares://DevOpsDeck.PhoneUi/Design/MarkdownTheme.axaml" />
+  <!-- MarkView asks for symbol fonts by name here, which leaves → and ✓ without a font everywhere (PhoneType). The box itself is drawn. -->
+  <Style Selector="TextBlock.markdown-task-list">
+    <Setter Property="FontFamily" Value="{DynamicResource Font.Ui}" />
+  </Style>
+</Styles>

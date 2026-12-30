@@ -24,11 +24,19 @@ internal static class NullArms
             .Where(path => !Path.GetFileName(path).StartsWith("DevOpsDeck", StringComparison.Ordinal))
             .Select(path => MetadataReference.CreateFromFile(path))]);
 
+    // What the phone apps need of the shared screens, and these of Core, as the project files say it: without it a type
+    // that is internal there cannot be told here.
+    private const string Internals = """
+        [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("DevOpsDeck.PhoneUi")]
+        [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("DevOpsDeck.Android")]
+        [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("DevOpsDeck.iOS")]
+        """;
+
     /// <summary>One project's sources as a compilation that sees <paramref name="earlier"/> ones.</summary>
     public static CSharpCompilation Compile(string name, IEnumerable<(string Path, string Text)> files, IEnumerable<CSharpCompilation> earlier) =>
         CSharpCompilation.Create(
             name,
-            files.Prepend((Path: "Usings.cs", Text: ImplicitUsings)).Select(f => CSharpSyntaxTree.ParseText(f.Text, _parse, f.Path)),
+            files.Prepend((Path: "Usings.cs", Text: ImplicitUsings)).Prepend((Path: "Internals.cs", Text: Internals)).Select(f => CSharpSyntaxTree.ParseText(f.Text, _parse, f.Path)),
             _libraries.Value.Concat(earlier.Select(c => c.ToMetadataReference())),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 

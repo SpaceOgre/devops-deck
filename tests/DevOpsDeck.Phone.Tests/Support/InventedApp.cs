@@ -64,6 +64,11 @@ internal sealed class InventedApp : IDisposable
     /// <summary>The phone has a screen lock to ask for.</summary>
     public bool HasScreenLock { get; set; } = true;
 
+    /// <summary>The words of the Android app, which these tests read the app's texts with.</summary>
+    internal static PhoneOs Android { get; } = new("Android", "clear the storage of this app in Android's settings");
+
+    internal static CannotAsk NoLock { get; } = new CannotAsk.NoLockSet("Android's settings");
+
     /// <summary>What the phone does with a photo that is too large, or lies.</summary>
     public MakeSmaller MakeSmaller { get; set; } = static (_, _, _) => new PhotoNotOpened();
 
@@ -100,7 +105,7 @@ internal sealed class InventedApp : IDisposable
         File.Delete(TokenFile);
     }
 
-    private PhoneApp Start() => new(Changed(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment, Keys = Keys, HasScreenLock = () => HasScreenLock, MakeSmaller = (clean, orientation, most) => MakeSmaller(clean, orientation, most) }));
+    private PhoneApp Start() => new(Changed(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment, Keys = Keys, WhyNotAsk = () => HasScreenLock ? null : NoLock, Os = Android, SystemName = Android.Name, MakeSmaller = (clean, orientation, most) => MakeSmaller(clean, orientation, most) }));
 
     private PhoneEnvironment Changed(PhoneEnvironment built) => _environment?.Invoke(built) ?? built;
 }

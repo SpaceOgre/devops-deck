@@ -1,6 +1,6 @@
-"""Writes THIRD-PARTY-NOTICES.md (the desktop app) and THIRD-PARTY-NOTICES-PHONE.md (the Android app): every package that
-ships, its licence and the licence texts. Each app holds its own file and shows it in About; they are two files because the
-apps ship different packages.
+"""Writes THIRD-PARTY-NOTICES.md (the desktop app), THIRD-PARTY-NOTICES-PHONE.md (the Android app) and
+THIRD-PARTY-NOTICES-IPHONE.md (the iPhone app): every package that ships, its licence and the licence texts. Each app holds
+its own file and shows it in About; they are three files because the apps ship different packages.
 
 Run from the repository root after a restore, when a package is added, removed or upgraded:
     dotnet restore DevOpsDeck.slnx
@@ -9,6 +9,10 @@ Run from the repository root after a restore, when a package is added, removed o
 
 The second restore needs the Android workload. Without its result only the desktop's file is written, and the script says
 so.
+
+The iPhone's file can only be written on a Mac, after a build of src/DevOpsDeck.iOS for a phone: `--iphone` writes that one
+alone. .github/workflows/iphone.yml does so and keeps the file as the run's artifact iphone-notices, to be committed when
+it differs. Every package with an assembly or a native library for iOS is listed, also what the compiler leaves out.
 
 The list comes from each app's obj/project.assets.json: a package ships when it puts an assembly or a native library for
 Windows or macOS into the app. The phone's is what the APK holds: a package counts when the newest Release build's trimmed
@@ -32,6 +36,9 @@ RUNTIME_PACK = 'microsoft.netcore.app.runtime.nativeaot.'
 PHONE_PACK = 'microsoft.netcore.app.runtime.android-'
 # The Android workload's own runtime, under dotnet's packs folder: it is not a NuGet package.
 ANDROID_RUNTIME = 'Microsoft.Android.Runtime.CoreCLR.'
+IPHONE_PACK = 'microsoft.netcore.app.runtime.nativeaot.ios'
+# The iOS workload's own assembly and native code, under dotnet's packs folder.
+IOS_RUNTIME = 'Microsoft.iOS.Runtime.ios-arm64'
 
 # Heading, the packages it covers (a name, or a prefix ending in *), what they carry inside, and the texts: a file name in
 # texts/, or "package:<id>/<file>" for a file of the package itself.
@@ -82,8 +89,20 @@ PHONE_GROUPS = [
 ]
 
 
-def phone_groups():
-    mine = {g[0]: g for g in PHONE_GROUPS}
+IPHONE_GROUPS = [
+    ('SkiaSharp and HarfBuzzSharp', ['SkiaSharp', 'SkiaSharp.*', 'HarfBuzzSharp', 'HarfBuzzSharp.*'],
+     'Drawing and text shaping: Skia (`libSkiaSharp`) and HarfBuzz (`libHarfBuzzSharp`) with the libraries built into '
+     'them. The second text is their own list; it also names parts that are used only to build or test them.',
+     ['package:SkiaSharp/LICENSE.txt', 'package:SkiaSharp.NativeAssets.iOS/THIRD-PARTY-NOTICES.txt']),
+    ('.NET', ['Microsoft.Data.Sqlite.Core', 'Microsoft.Extensions.ObjectPool'], 'The .NET runtime and libraries, compiled '
+     'into the app, Microsoft.Data.Sqlite and Microsoft.Extensions.ObjectPool.',
+     ['runtime:LICENSE.TXT', 'runtime:THIRD-PARTY-NOTICES.TXT']),
+    ('.NET for iOS', [], 'What the iOS workload adds to the app.', ['ios:']),
+]
+
+
+def with_own(own):
+    mine = {g[0]: g for g in own}
     groups = [mine.pop(g[0], g) for g in GROUPS if g[0] != 'ANGLE']
     return groups + list(mine.values())
 
@@ -187,8 +206,24 @@ class Cache:
                     texts.append(text)
         return texts
 
+    # Every licence and notice file of the iOS workload's runtime pack, whatever it is called there.
+    def ios_texts(self):
+        dotnet = shutil.which('dotnet')
+        packs = os.path.join(os.path.dirname(os.path.realpath(dotnet)), 'packs') if dotnet else ''
+        found = sorted(p for p in os.listdir(packs) if p.startswith(IOS_RUNTIME)) if os.path.isdir(packs) else []
+        if not found:
+            sys.exit('%s* is not in %s: install the iOS workload.' % (IOS_RUNTIME, packs))
+        pack = os.path.join(packs, found[-1], newest(os.path.join(packs, found[-1])))
+        files = sorted(f for f in glob.glob(os.path.join(pack, '**', '*'), recursive=True)
+                       if os.path.isfile(f) and re.match(r'(licen[cs]e|third.?party.?notices)', os.path.basename(f), re.I))
+        if not files:
+            sys.exit('No licence file in %s: it holds %s.' % (pack, ', '.join(sorted(os.listdir(pack)))))
+        return [read(f) for f in files]
+
     def texts(self, source):
         kind, _, rest = source.partition(':')
+        if kind == 'ios':
+            return self.ios_texts()
         if kind == 'notices':
             pattern, _, file = rest.partition('/')
             return self.notices(pattern, file)
@@ -242,6 +277,32 @@ PHONE_ABOUT = [
     'Written by `tools/licences/make_notices.py` from the packages themselves: do not edit it by hand.']
 
 
+IPHONE_ABOUT = [
+    'DevOpsDeck itself is under the [MIT licence](LICENSE). The iPhone app also holds the work of others, listed here with '
+    'their licences. A package is listed also when the compiler leaves most of it out.', '',
+    'Written by `tools/licences/make_notices.py` from the packages themselves: do not edit it by hand.']
+
+
+def shipped_on_iphone(assets):
+    target = next((v for k, v in assets['targets'].items() if k.endswith('/ios-arm64')), None)
+    if target is None:
+        sys.exit('Build src/DevOpsDeck.iOS for ios-arm64 first.')
+
+    def ships_here(name, package):
+        files = list(package.get('runtime', {})) + list(package.get('native', {}))
+        files += [f for f, about in package.get('runtimeTargets', {}).items() if about['rid'].startswith('ios')]
+        return name.endswith('.iOS') or any(not f.endswith('_._') for f in files)
+
+    found = (k.split('/') for k, p in target.items() if p['type'] == 'package' and ships_here(k.split('/')[0], p))
+    return sorted(found, key=lambda k: k[0].lower())
+
+
+def write_iphone(assets):
+    packages = shipped_on_iphone(assets)
+    cache = Cache(assets['packageFolders'], packages, IPHONE_PACK)
+    write('THIRD-PARTY-NOTICES-IPHONE.md', document(packages, cache, with_own(IPHONE_GROUPS), IPHONE_ABOUT), len(packages))
+
+
 def assets_of(project):
     path = os.path.join(ROOT, 'src', project, 'obj', 'project.assets.json')
     if not os.path.isfile(path):
@@ -257,6 +318,10 @@ def write(name, text, count):
 
 
 def main():
+    if '--iphone' in sys.argv[1:]:
+        write_iphone(assets_of('DevOpsDeck.iOS') or sys.exit('Build src/DevOpsDeck.iOS first, on a Mac.'))
+        return
+
     assets = assets_of('DevOpsDeck.App') or sys.exit('Restore first: dotnet restore DevOpsDeck.slnx')
     packages = shipped(assets)
     write('THIRD-PARTY-NOTICES.md', document(packages, Cache(assets['packageFolders'], packages), GROUPS, DESKTOP_ABOUT), len(packages))
@@ -271,7 +336,7 @@ def main():
         return
     packages = shipped(assets, built)
     cache = Cache(assets['packageFolders'], packages, PHONE_PACK)
-    write('THIRD-PARTY-NOTICES-PHONE.md', document(packages, cache, phone_groups(), PHONE_ABOUT), len(packages))
+    write('THIRD-PARTY-NOTICES-PHONE.md', document(packages, cache, with_own(PHONE_GROUPS), PHONE_ABOUT), len(packages))
 
 
 if __name__ == '__main__':

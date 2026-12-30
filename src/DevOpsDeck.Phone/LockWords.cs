@@ -17,13 +17,10 @@ public static class LockWords
 
     public const string HowToOpen = "Use your finger, face or PIN to open it";
 
-    public const string NoScreenLock = "The app is locked, and this phone has no fingerprint or screen lock any more. "
-        + "Set one in Android's settings and open the app again, or remove everything and connect anew.";
-
     public const string How = "How the lock and the token work";
 
     /// <summary>Behind <see cref="How"/>, a paragraph each.</summary>
-    public static IReadOnlyList<string> Explained { get; } =
+    public static IReadOnlyList<string> Explained(PhoneOs os) =>
     [
         "With the lock off, anyone who holds your unlocked phone can read what your token can read: code, pull requests and work items. As far as the token may, they can also, in your name:\n"
             + "• comment, like comments, react to them, add images and change your comments\n"
@@ -34,8 +31,8 @@ public static class LockWords
             + "• turning on Start deployments, starting each deployment and creating a tag\n"
             + "• setting auto-complete\n"
             + "• approving a pull request, or publishing a draft, that can merge by it",
-        "The app also asks within the minute when it sees that the phone was locked meanwhile, and whenever Android had stopped the app.",
-        "The token is stored encrypted, and Android decrypts it only while the phone is unlocked. While the app runs, the token is in the phone's memory too.",
+        $"The app also asks within the minute when it sees that the phone was locked meanwhile, and whenever {os.Name} had stopped the app.",
+        $"The token is stored encrypted, and {os.Name} decrypts it only while the phone is unlocked. While the app runs, the token is in the phone's memory too.",
         "The lock closes the app's screens. It is not what encrypts the token.",
         "If you lose the phone, revoke the token in the browser. It then stops working everywhere.",
     ];
@@ -44,7 +41,7 @@ public static class LockWords
     public static string Under(bool isOn) => isOn ? On : Off;
 
     /// <summary>What is under "Remember the lists".</summary>
-    public static string UnderLists(bool isOn) => isOn
+    public static string UnderLists(bool isOn, PhoneOs os) => isOn
         ? "Starts faster, and keeps texts you have not sent."
-        : "Off: the app starts empty. If Android stops it, it forgets unsent texts, and which changes may have been sent, deployments and tags aside.";
+        : $"Off: the app starts empty. If {os.Name} stops it, it forgets unsent texts, and which changes may have been sent, deployments and tags aside.";
 }

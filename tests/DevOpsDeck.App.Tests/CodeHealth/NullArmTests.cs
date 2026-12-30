@@ -12,7 +12,7 @@ public sealed class NullArmTests
     // In this order, as each may use the ones before it. A new project is read after them.
     private static readonly string[] _projects =
     [
-        "DevOpsDeck.AzureDevOps", "DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.Phone.Fixtures", "DevOpsDeck.App", "DevOpsDeck.Android", "DevOpsDeck.iOS",
+        "DevOpsDeck.AzureDevOps", "DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.Phone.Fixtures", "DevOpsDeck.App", "DevOpsDeck.PhoneUi", "DevOpsDeck.Android", "DevOpsDeck.iOS",
     ];
 
     // Over 5 s on a busy machine: it compiles every project of src/ far enough to know each switch's type.
@@ -25,6 +25,8 @@ public sealed class NullArmTests
         var enums = 0;
         foreach (var project in _projects.Union(sources.Select(g => g.Key)))
         {
+            // A project whose files are not found would pass by having no switch in it.
+            await Assert.That(sources[project].Any()).IsTrue().Because($"{project} has no files under src");
             compiled.Add(NullArms.Compile(project, sources[project], compiled));
             var found = NullArms.Check(compiled[^1]);
             wrong.AddRange(found.Wrong);

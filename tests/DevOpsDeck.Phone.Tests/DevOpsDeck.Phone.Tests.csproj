@@ -14,10 +14,18 @@
     <None Include="..\..\fixtures\run-again\**" Link="fixtures\run-again\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\two-projects\**" Link="fixtures\two-projects\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\other-team\**" Link="fixtures\other-team\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The Android project is not in the solution: the tests read its text. -->
-    <None Include="..\..\src\DevOpsDeck.Android\**\*.cs;..\..\src\DevOpsDeck.Android\*.csproj;..\..\src\DevOpsDeck.Android\*.targets;..\..\src\DevOpsDeck.Android\**\AndroidManifest.xml;..\..\src\DevOpsDeck.Android\App.axaml;..\..\src\DevOpsDeck.Android\MarkdownStyles.axaml"
+    <!-- The Android and iPhone projects are not in the solution: the tests read their text, and with it that of the
+         screens they share, each in a folder of its own, so that a project whose files are not found is seen. -->
+    <None Include="..\..\src\DevOpsDeck.Android\**\*.cs;..\..\src\DevOpsDeck.Android\*.csproj;..\..\src\DevOpsDeck.Android\*.targets;..\..\src\DevOpsDeck.Android\**\AndroidManifest.xml"
           Exclude="..\..\src\DevOpsDeck.Android\bin\**;..\..\src\DevOpsDeck.Android\obj\**"
           Link="android\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\DevOpsDeck.Phone\**\*.cs" Exclude="..\..\src\DevOpsDeck.Phone\bin\**;..\..\src\DevOpsDeck.Phone\obj\**" Link="phone\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\DevOpsDeck.PhoneUi\**\*.cs;..\..\src\DevOpsDeck.PhoneUi\*.csproj;..\..\src\DevOpsDeck.PhoneUi\App.axaml;..\..\src\DevOpsDeck.PhoneUi\MarkdownStyles.axaml"
+          Exclude="..\..\src\DevOpsDeck.PhoneUi\bin\**;..\..\src\DevOpsDeck.PhoneUi\obj\**"
+          Link="phone-ui\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\DevOpsDeck.iOS\**\*.cs;..\..\src\DevOpsDeck.iOS\*.csproj"
+          Exclude="..\..\src\DevOpsDeck.iOS\bin\**;..\..\src\DevOpsDeck.iOS\obj\**"
+          Link="ios\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\DevOpsDeck.Android\Resources\**\*.xml" Link="android\Resources\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Tokens.axaml" Link="android\Tokens.axaml" CopyToOutputDirectory="PreserveNewest" />
     <!-- The desktop files it compiles in: AndroidProjectTests checks that these are all of them. -->

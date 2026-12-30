@@ -13,7 +13,7 @@ public sealed record WaitingProfile(string Name, string Project);
 /// </summary>
 public sealed class TeamProfiles
 {
-    private const string NotRemoved = "Android could not remove the file. Try again.";
+    private string NotRemoved => $"{_app.Environment.Os.Name} could not remove the file. Try again.";
 
     private readonly PhoneApp _app;
     private readonly string _folder;
@@ -61,12 +61,12 @@ public sealed class TeamProfiles
         }
         else if (AskedFor(ChoosingFor) is { ProjectId: var project })
         {
-            (_chosen, _refusal) = (null, (project, TeamProfile.NotReadable));
+            (_chosen, _refusal) = (null, (project, TeamProfile.NotReadable(_app.Environment.Os)));
         }
         else
         {
             _chosen = null;
-            _app.Say(TeamProfile.NotReadable);
+            _app.Say(TeamProfile.NotReadable(_app.Environment.Os));
         }
 
         ChoosingFor = null;
@@ -174,7 +174,7 @@ public sealed class TeamProfiles
         _chosen = null;
         if (AskedFor(asked) is not { } project)
         {
-            _app.Say($"{name} was not used: Android closed the app meanwhile, and it does not know which project the file is for. Open the project in Settings and choose it again.");
+            _app.Say($"{name} was not used: {_app.Environment.Os.Name} closed the app meanwhile, and it does not know which project the file is for. Open the project in Settings and choose it again.");
             return;
         }
 
@@ -210,7 +210,7 @@ public sealed class TeamProfiles
 
         if (!PhoneApp.Try(() => FileOf(project).Write(kept)))
         {
-            _refusal = (project, "Android could not keep the file. The phone may be full.");
+            _refusal = (project, $"{_app.Environment.Os.Name} could not keep the file. The phone may be full.");
             return;
         }
 

@@ -89,7 +89,7 @@ public sealed class TeamProfileTests
         }
 
         app.Profiles.Choose(null, null);
-        await Assert.That(app.Profiles.RefusalOf(app.Settings.Connection!.ProjectId)).IsEqualTo(TeamProfile.NotReadable);
+        await Assert.That(app.Profiles.RefusalOf(app.Settings.Connection!.ProjectId)).IsEqualTo(TeamProfile.NotReadable(InventedApp.Android));
         app.Profiles.Choose("good.json", Bytes(_good));
         await Assert.That(app.Profiles.RefusalOf(app.Settings.Connection!.ProjectId)).IsNull();
     }

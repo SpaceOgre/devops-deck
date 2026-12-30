@@ -20,7 +20,7 @@ internal sealed class TagSheets
     /// <summary>The app is connected anew.</summary>
     internal void Follow(PhoneSession session)
     {
-        session.Tags.HasScreenLock = _app.Environment.HasScreenLock;
+        session.Tags.WhyNotAsk = _app.Environment.WhyNotAsk;
         session.Tags.WasRefused = () => _app.Settings.Shown?.AboutToken?.Writes.FirstOrDefault(w => w.Line == PhoneWrites.TagFor) is { Worked: false };
         session.Tags.Ended += (question, sent) => Ended(session, question, sent);
         session.Tags.Found += words =>

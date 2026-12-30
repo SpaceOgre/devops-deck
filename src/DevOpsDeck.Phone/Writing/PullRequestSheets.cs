@@ -32,7 +32,7 @@ internal sealed class PullRequestSheets<TQuestion, TChange>
     internal void Follow(PhoneSession session)
     {
         var write = _of(session);
-        write.HasScreenLock = _app.Environment.HasScreenLock;
+        write.WhyNotAsk = _app.Environment.WhyNotAsk;
         write.Asks += question => Ask(session, question);
         write.Changed += () => Close(session);
         write.Stopped += (change, stop) => Stopped(session, change, stop);

@@ -103,7 +103,7 @@ public sealed class PublishTests
         await Assert.That(question.Problem).IsNotNull();
         if (how == "no lock")
         {
-            await Assert.That(question.Problem).IsEqualTo(PullRequestPublish.NoScreenLock);
+            await Assert.That(question.Problem).IsEqualTo(PullRequestPublish.Refusal(InventedApp.NoLock));
         }
     }
 
