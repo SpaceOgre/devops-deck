@@ -22,12 +22,10 @@ internal sealed class IosPhone : IPhoneBrowser, IPhoneTexts, IPhoneLock, IPhoneF
     /// <summary>What the texts call this phone's system, and what it knows its owner by.</summary>
     internal static PhoneOs Os()
     {
-        var (proof, either, given) = IosLock.Kind switch
-        {
-            LABiometryType.FaceId => ("Face ID", "your Face ID or passcode", "your face or passcode"),
-            LABiometryType.TouchId => ("Touch ID", "your Touch ID or passcode", "your finger or passcode"),
-            _ => ("passcode", "your passcode", "your passcode"),
-        };
+        var kind = IosLock.Kind;
+        var (proof, either, given) = kind == LABiometryType.FaceId ? ("Face ID", "your Face ID or passcode", "your face or passcode")
+            : kind == LABiometryType.TouchId ? ("Touch ID", "your Touch ID or passcode", "your finger or passcode")
+            : ("passcode", "your passcode", "your passcode");
         return new("iOS", "delete this app from the phone") { Proof = proof, Either = either, Given = given, TellsWhetherLocked = false };
     }
 
