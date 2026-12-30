@@ -160,7 +160,9 @@ that is not (`ViewedViews`). Where the bar is one row, as a phone on its side, t
 
 `PhoneViewedMarks` keeps them per project in `viewed/viewed.db` in the app's private folder (Android backs none of it up; the iPhone trial does not say so yet), not
 encrypted: each marked file's path, what it was then and when. They go with their project, on Disconnect and after 90
-days, and are in memory only where the lists are off.
+days, and are in memory only where the lists are off. Calls and deletions go one after another, and a mark given before
+a deletion, or for a removed project, stores nothing (`IViewedFileStore.AsOfNow`); a deletion that was asked for says when
+it failed.
 
 ## Since my last review
 

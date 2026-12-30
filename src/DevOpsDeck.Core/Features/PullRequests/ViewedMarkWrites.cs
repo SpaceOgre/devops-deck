@@ -29,21 +29,21 @@ public sealed class ViewedMarkWrites(IViewedFileStore store)
     /// quickly is stored in that order. A store that cannot be written leaves the mark for this run only.
     /// </summary>
     public void Write(string connection, string pullRequest, (IReadOnlyList<ViewedFileMark> Set, IReadOnlyList<string> Cleared) change, DateTimeOffset now) =>
-        Done = WriteAsync(Done, connection, pullRequest, change, now);
+        Done = WriteAsync(Done, store.AsOfNow(), connection, pullRequest, change, now);
 
-    private async Task WriteAsync(Task before, string connection, string pullRequest, (IReadOnlyList<ViewedFileMark> Set, IReadOnlyList<string> Cleared) change, DateTimeOffset now)
+    private static async Task WriteAsync(Task before, IViewedFileStore to, string connection, string pullRequest, (IReadOnlyList<ViewedFileMark> Set, IReadOnlyList<string> Cleared) change, DateTimeOffset now)
     {
         await before;
         try
         {
             if (change.Set.Count > 0)
             {
-                await store.SetViewedFilesAsync(connection, pullRequest, change.Set, now);
+                await to.SetViewedFilesAsync(connection, pullRequest, change.Set, now);
             }
 
             if (change.Cleared.Count > 0)
             {
-                await store.ClearViewedFilesAsync(connection, pullRequest, change.Cleared);
+                await to.ClearViewedFilesAsync(connection, pullRequest, change.Cleared);
             }
         }
         catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException

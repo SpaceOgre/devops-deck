@@ -25,6 +25,12 @@ public interface IViewedFileStore
     Task<IReadOnlyList<ViewedFileMark>> GetViewedFilesAsync(string connection, string pullRequest, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The store to write a mark given now with, however much later. A store that deletes marks on its own answers one
+    /// that writes nothing once they are deleted.
+    /// </summary>
+    IViewedFileStore AsOfNow() => this;
+
+    /// <summary>
     /// Marks <paramref name="marks"/> viewed (replacing a mark of the same path), then deletes the connection's marks
     /// older than <see cref="KeepFor"/> before <paramref name="now"/> and the oldest past <see cref="MaxMarks"/>.
     /// </summary>

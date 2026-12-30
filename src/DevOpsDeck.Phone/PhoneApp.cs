@@ -239,7 +239,7 @@ public sealed partial class PhoneApp : IDisposable
             // It may work now.
             (Settings, _state) = _file.Read();
             Lists.Turn(Settings.RememberLists);
-            Marks.Turn(Settings.RememberLists);
+            _ = Try(() => Marks.Turn(Settings.RememberLists));
             _ = Try(() => Texts.Turn(Settings.RememberLists));
             _ = Try(() => Unsure.Turn(Settings.RememberLists));
             FollowProjects();
@@ -509,7 +509,7 @@ public sealed partial class PhoneApp : IDisposable
         if (Lists.IsOn != Settings.RememberLists)
         {
             Lists.Turn(Settings.RememberLists);
-            Marks.Turn(Settings.RememberLists);
+            _ = Try(() => Marks.Turn(Settings.RememberLists));
         }
 
         _ = Try(() => Texts.Turn(Settings.RememberLists));
@@ -1085,7 +1085,7 @@ public sealed partial class PhoneApp : IDisposable
     /// <summary>The files marked viewed in pull requests.</summary>
     internal PhoneViewedMarks Marks { get; }
 
-    private void DeleteMarks() => Marks.KeepOnly([]);
+    private void DeleteMarks() => Marks.DeleteAll();
 
     /// <summary>What the marks of the projects the phone has are kept under.</summary>
     internal List<string> MarkKeys() =>
