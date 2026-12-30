@@ -11,22 +11,6 @@ using DevOpsDeck.App.Shared.Design.Controls;
 
 namespace DevOpsDeck.App.Shared.Design;
 
-/// <summary>What letting go where the pointer is would do; the cursor says it.</summary>
-public enum RowDropKind
-{
-    /// <summary>It cannot be dropped here.</summary>
-    None,
-
-    /// <summary>It can, and nothing changes (its own place).</summary>
-    Unchanged,
-
-    /// <summary>It moves within its list: the order changes.</summary>
-    Reorder,
-
-    /// <summary>It goes to another side, sprint or place.</summary>
-    Move,
-}
-
 /// <summary>What the card that follows the pointer says: the row's icon (a resource key) and title, or "3 stories".</summary>
 public sealed record RowDragCard(string Text, string? IconKey = null, HexColour? Colour = null);
 
@@ -42,14 +26,17 @@ public interface IRowDragHandler
     /// <summary>A press on <paramref name="item"/> moved far enough to drag it: what to show; null keeps it a press.</summary>
     RowDragCard? Start(object item);
 
-    /// <summary>The pointer is over a row of one of the lists, in its upper or lower half.</summary>
-    RowDropKind Over(ListBox list, object overItem, bool lowerHalf);
+    /// <summary>
+    /// The pointer is over a row of one of the lists, in its upper or lower half: whether it can be let go there (also
+    /// where that changes nothing, as on its own place).
+    /// </summary>
+    bool Over(ListBox list, object overItem, bool lowerHalf);
 
     /// <summary>The pointer is over no row of any list.</summary>
-    RowDropKind Outside();
+    bool Outside();
 
     /// <summary>As <see cref="Outside"/>, with where the pointer is, for a page with other places to drop (a name in a list).</summary>
-    RowDropKind OutsideAt(PointerEventArgs at) => Outside();
+    bool OutsideAt(PointerEventArgs at) => Outside();
 
     /// <summary>Whether something of the page covers the rows where the pointer is: then only <see cref="OutsideAt"/> is asked.</summary>
     bool Covers(PointerEventArgs at) => false;
@@ -64,8 +51,8 @@ public interface IRowDragHandler
 /// <summary>
 /// Dragging a row with the mouse, within one list or between several: it starts once the pointer moves a few pixels with
 /// the button down on a row, the lists scroll while it is held near their top or bottom edge, and Esc cancels. A card
-/// (<see cref="DragCard"/>) follows the pointer in the window's overlay, and the cursor says what a drop there would do
-/// (<see cref="RowDropKind"/>); both are gone after a drop, Esc, a lost capture, or a page closed or left. No tooltip
+/// (<see cref="DragCard"/>) follows the pointer in the window's overlay, and the cursor is a hand that holds the row
+/// (<see cref="HandCursor"/>) where it can be let go and the "no" cursor where it cannot; both are gone after a drop, Esc, a lost capture, or a page closed or left. No tooltip
 /// shows meanwhile. The pointer
 /// is captured (no system drag and drop), so what a drag may do is all the page's (<see cref="IRowDragHandler"/>).
 /// </summary>
@@ -86,7 +73,9 @@ public sealed class RowDrag
     private IPointer? _pointer;
     private TopLevel? _keys;
     private Cursor? _cursor;
-    private readonly Dictionary<RowDropKind, Cursor> _cursors = [];
+    private Cursor? _hand;
+    private double _handScaling;
+    private Cursor? _no;
     private DragCard? _card;
     private OverlayLayer? _layer;
     private IDisposable? _noToolTips;
@@ -100,7 +89,12 @@ public sealed class RowDrag
         root.AddHandler(InputElement.PointerMovedEvent, OnMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
         root.AddHandler(InputElement.PointerReleasedEvent, OnReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         root.AddHandler(InputElement.PointerCaptureLostEvent, OnCaptureLost, RoutingStrategies.Direct, handledEventsToo: true);
-        root.DetachedFromVisualTree += (_, _) => Cancel();
+        root.DetachedFromVisualTree += (_, _) =>
+        {
+            Cancel();
+            _hand?.Dispose();
+            _hand = null;
+        };
     }
 
     /// <summary>Whether a row is being dragged.</summary>
@@ -317,7 +311,7 @@ public sealed class RowDrag
         }
     }
 
-    // The card goes with the pointer, and the cursor says what a drop there would do.
+    // The card goes with the pointer, and the cursor says whether it can be let go there.
     private void Report()
     {
         if (_last is not { } e)
@@ -326,26 +320,21 @@ public sealed class RowDrag
         }
 
         PlaceCard(e);
-        var kind = KindAt(e);
-        if (!_cursors.TryGetValue(kind, out var cursor))
-        {
-            _cursors[kind] = cursor = new Cursor(CursorFor(kind));
-        }
-
-        _root.Cursor = cursor;
+        _root.Cursor = CanDropAt(e) ? Hand() : _no ??= new Cursor(StandardCursorType.No);
     }
 
-    private static StandardCursorType CursorFor(RowDropKind kind)
+    // Made for the window's scaling when a drag first needs it, and again once the window is on a screen of another.
+    private Cursor Hand()
     {
-#pragma warning disable CS8524 // every named kind is listed
-        return kind switch
+        var scaling = TopLevel.GetTopLevel(_root)?.RenderScaling ?? 1;
+        if (_hand is null || scaling != _handScaling)
         {
-            RowDropKind.None => StandardCursorType.No,
-            RowDropKind.Unchanged => StandardCursorType.Arrow,
-            RowDropKind.Reorder => StandardCursorType.SizeNorthSouth,
-            RowDropKind.Move => StandardCursorType.DragMove,
-        };
-#pragma warning restore CS8524
+            _hand?.Dispose();
+            _hand = HandCursor.Create(_root, scaling);
+            _handScaling = scaling;
+        }
+
+        return _hand;
     }
 
     // Below and right of the pointer, pushed back inside the window.
@@ -363,8 +352,8 @@ public sealed class RowDrag
         Canvas.SetTop(card, Math.Clamp(at.Y, 0, Math.Max(0, layer.Bounds.Height - card.DesiredSize.Height)));
     }
 
-    // The row under the pointer, or none.
-    private RowDropKind KindAt(PointerEventArgs e)
+    // What the page says about the row under the pointer, or about none.
+    private bool CanDropAt(PointerEventArgs e)
     {
         if (_handler.Covers(e))
         {

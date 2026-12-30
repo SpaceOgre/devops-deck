@@ -22,7 +22,7 @@
                 CornerRadius="{StaticResource Radius.Large}"
                 BoxShadow="{StaticResource Shadow.Overlay}"
                 KeyboardNavigation.TabNavigation="Cycle">
-            <ContentControl Content="{Binding Current}">
+            <ContentControl Classes="dialog-body" Content="{Binding Current}">
                 <ContentControl.ContentTemplate>
                     <DataTemplate x:DataType="connection:ReplaceTokenViewModel">
                         <!-- Has the keyboard while no button can. Not the card: Tab leaves a cycle that takes the focus itself. -->

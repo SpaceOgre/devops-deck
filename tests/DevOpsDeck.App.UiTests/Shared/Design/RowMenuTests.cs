@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
@@ -113,6 +114,14 @@ public class RowMenuTests
                     continue;
                 }
 
+                // Only Plan's rows do not show by being selected, so only their menu opens them beside, and first.
+                var headers = menu.Items.OfType<MenuItem>().Select(i => (string)i.Header!).ToList();
+                if (headers.Contains(RowContextMenu.OpenBesideHeader) != (kind == nameof(PlanRow))
+                    || headers.IndexOf(RowContextMenu.OpenBesideHeader) > 0)
+                {
+                    found.Add($"{stop.Name}, {kind}: the menu is {string.Join(", ", headers)}");
+                }
+
                 foreach (var entry in menu.Items.OfType<MenuItem>())
                 {
                     test.Clipboard.Copied.Clear();
@@ -120,6 +129,19 @@ public class RowMenuTests
                     entry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     await shell.WhenIdleAsync();
                     await Layouts.SettleAsync(window);
+                    if ((string)entry.Header! == RowContextMenu.OpenBesideHeader)
+                    {
+                        var title = ((PlanRow)row.DataContext!).Item.Title;
+                        if (shell.SidePane.ActiveTab?.Title != title)
+                        {
+                            found.Add($"{stop.Name}, {kind}: Open beside opened {shell.SidePane.ActiveTab?.Title ?? "nothing"}, not {title}");
+                        }
+
+                        shell.SidePane.CloseAll();
+                        await Layouts.SettleAsync(window);
+                        continue;
+                    }
+
                     var opens = (string)entry.Header! == "Open in browser";
                     if ((opens ? test.Launcher.Opened.Count : test.Clipboard.Copied.Count) != 1)
                     {

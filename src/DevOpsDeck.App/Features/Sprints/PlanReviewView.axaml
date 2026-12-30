@@ -22,7 +22,11 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="sp:PlanReviewLine">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.1}">
-                                        <c:Avatar Classes="row" Person="{Binding Person}" VerticalAlignment="Top" />
+                                        <!-- Nobody assigned: no picture, and its place kept, so the texts of all rows stay in line. -->
+                                        <Panel Width="{StaticResource Size.Avatar.Row}" VerticalAlignment="Top">
+                                            <c:Avatar Classes="row" Person="{Binding Person}"
+                                                      IsVisible="{Binding Person, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </Panel>
                                         <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
                                             <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                                             <TextBlock Classes="small strong" Text="{Binding Mark}" TextWrapping="Wrap"

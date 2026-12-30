@@ -200,20 +200,21 @@ public class BacklogDragWindowTests
             var sprint = page.Backlog.Groups.First(g => g.Rows.Count > 0 && g.Rows.All(r => r.Id != 4165)).Rows[0].Id;
 
             window.MouseDown(own, MouseButton.Left, RawInputModifiers.None);
-            foreach (var (where, at, cursor) in new[]
+            foreach (var (where, at, cursor, line) in new[]
             {
-                ("own row", own + new Point(6, 0), "Arrow"),
-                ("another place in the group", above, "SizeNorthSouth"),
-                ("a story of another group", Centre(window, Row(window, sprint)), "No"),
-                ("the toolbar", new Point(window.Bounds.Width / 2, 4), "No"),
-                ("the corner", new Point(window.Bounds.Width - 2, window.Bounds.Height - 2), "No"),
+                ("own row", own + new Point(6, 0), HandCursors.Shown, false),
+                ("another place in the group", above, HandCursors.Shown, true),
+                ("a story of another group", Centre(window, Row(window, sprint)), "No", false),
+                ("the toolbar", new Point(window.Bounds.Width / 2, 4), "No", false),
+                ("the corner", new Point(window.Bounds.Width - 2, window.Bounds.Height - 2), "No", false),
             })
             {
                 window.MouseMove(at, RawInputModifiers.LeftMouseButton);
                 await Layouts.SettleAsync(window);
-                if (view.Cursor?.ToString() != cursor)
+                var dropLine = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "DropLine");
+                if (view.Cursor?.ToString() != cursor || dropLine.IsVisible != line)
                 {
-                    found.Add($"{where}: cursor {view.Cursor}, not {cursor}");
+                    found.Add($"{where}: cursor {view.Cursor}, not {cursor}; line {dropLine.IsVisible}");
                 }
 
                 var card = Cards(window).SingleOrDefault();
@@ -277,6 +278,12 @@ public class BacklogDragWindowTests
 
             await Layouts.UntilAsync(window, () => !Cards(window).Any(), $"the card to go after {how}");
             await page.Backlog.WhenMovesSettledAsync();
+            var view = window.GetVisualDescendants().OfType<SprintsView>().SingleOrDefault();
+            if (view?.Cursor is not null)
+            {
+                found.Add($"{how}: the cursor is still {view.Cursor}");
+            }
+
             if (how != "drop" && (page.HasUnsent || page.Backlog.Drop is not null))
             {
                 found.Add($"{how}: unsent {page.HasUnsent}, drop {page.Backlog.Drop}");

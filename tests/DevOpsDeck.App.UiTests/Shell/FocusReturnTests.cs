@@ -273,7 +273,7 @@ public class FocusReturnTests
                 {
                     found.Add($"after Tab no focus ring on {Keys.Describe(window.FocusManager?.GetFocusedElement())}");
                 }
-                else if (ClippedRing(window, tabbed) is { } clipper)
+                else if (FocusRings.Clipper(window, tabbed) is { } clipper)
                 {
                     found.Add($"after Tab the focus ring of {Keys.Describe(tabbed)} is clipped by {Keys.Describe(clipper)}");
                 }
@@ -432,7 +432,7 @@ public class FocusReturnTests
                     {
                         found.Add($"{Keys.Describe(first)} shows no ring after the keyboard focus, which is on {Keys.Describe(window.FocusManager?.GetFocusedElement())}");
                     }
-                    else if (ClippedRing(window, ringed) is { } clipper)
+                    else if (FocusRings.Clipper(window, ringed) is { } clipper)
                     {
                         found.Add($"the ring of {Keys.Describe(ringed)} at {window.Bounds.Width} px is clipped by {Keys.Describe(clipper)}");
                     }
@@ -441,22 +441,6 @@ public class FocusReturnTests
 
         await Assert.That(problems).IsEmpty();
         await Assert.That(tried).IsEqualTo(2);
-    }
-
-    // The ancestor that clips the element's focus ring (its PART_FocusRing, which stands outside the element), or the window
-    // when the ring is drawn past its edge, else null.
-    private static Visual? ClippedRing(Window window, Control element)
-    {
-        var ring = element.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "PART_FocusRing" && b.IsVisible);
-        if (ring is null || ring.TranslatePoint(default, window) is not { } at)
-        {
-            return null;
-        }
-
-        var bounds = new Rect(at, ring.Bounds.Size);
-        return ring.GetVisualAncestors().TakeWhile(a => a != window).FirstOrDefault(a =>
-            a.ClipToBounds && a.TranslatePoint(default, window) is { } origin && !new Rect(origin, a.Bounds.Size).Contains(bounds))
-            ?? (new Rect(window.Bounds.Size).Contains(bounds) ? null : window);
     }
 
     [Test]

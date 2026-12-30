@@ -469,6 +469,9 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
         UpdateFooters();
     }
 
+    /// <summary>Whether <see cref="OpenSelected"/> would open <paramref name="row"/> beside.</summary>
+    public bool CanOpenBeside(PlanRow row) => _opener is not null && row?.Item.Snapshot is not null;
+
     /// <summary>Enter: the selected story beside; Shift+Enter or O: in the browser.</summary>
     public bool OpenSelected(bool inBrowser)
     {

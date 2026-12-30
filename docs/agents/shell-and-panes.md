@@ -691,7 +691,7 @@ item's number (`4821`, `4102`), a run's build id (`9117`, which the run's addres
 page). The link is the one Open in browser opens. A copy sends nothing, so it is an `ActionRequest.Copy` (no
 confirmation) whose toast says "Copied 4821" (or "Copied the link to !4821"); a
 clipboard that cannot be written is reported as a failure. The palette has "<Kind>: copy id" and "copy link" while a
-row is selected, and every list row has a right-click menu (`Shared/Design/RowContextMenu`: Copy id, Copy link, Open in browser, with their keys), which selects the row first. No id, no Copy id (`RowMenuTests`).
+row is selected, and every list row has a right-click menu (`Shared/Design/RowContextMenu`: Copy id, Copy link, Open in browser; Plan adds Open beside), selecting the row first. No id, no Copy id (`RowMenuTests`).
 
 Settings (`Shared/Settings/`) are `settings.json` in `%APPDATA%/DevOpsDeck` or
 `~/Library/Application Support/DevOpsDeck`, written through `SettingsJsonContext`; they never hold a secret. The

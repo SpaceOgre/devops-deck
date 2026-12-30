@@ -20,6 +20,17 @@
         <Setter Property="MaxContentWidth" Value="{StaticResource Size.PaneContent.Max}" />
     </Style>
 
+    <!-- A dialog's content over the dimmed window: the focus border of a button at its edge (Inset.FocusRing, outside
+         the button) is drawn into the card's padding, so the content must not clip. -->
+    <Style Selector="ContentControl.dialog-body">
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+
+    <!-- A menu line whose key is Enter: Avalonia writes the key's other name, "Return". -->
+    <Style Selector="MenuItem.enter-key /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="Text" Value="Enter" />
+    </Style>
+
     <!-- The rule between a card's rows, also of a list inside the card. -->
     <Style Selector="c|RuledStackPanel">
         <Setter Property="RuleBrush" Value="{DynamicResource Border.Subtle}" />

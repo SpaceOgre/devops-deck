@@ -64,28 +64,26 @@ public partial class SprintsView : UserControl, IRowDragHandler
         return new RowDragCard(row.Title, row.IconKey, row.TypeColour);
     }
 
-    RowDropKind IRowDragHandler.Over(ListBox list, object overItem, bool lowerHalf)
+    bool IRowDragHandler.Over(ListBox list, object overItem, bool lowerHalf)
     {
         if (Page is not { } page || _dragged is not { } dragged)
         {
-            return RowDropKind.None;
+            return false;
         }
 
         var row = overItem as WorkItemRowViewModel;
         page.Backlog.Drop = row is null ? null : page.Backlog.DropAt(dragged, row.Id, lowerHalf);
-        return page.Backlog.Drop is not null ? RowDropKind.Reorder
-            : row is not null && page.Backlog.IsInGroupOf(dragged, row.Id) ? RowDropKind.Unchanged
-            : RowDropKind.None;
+        return page.Backlog.Drop is not null || (row is not null && page.Backlog.IsInGroupOf(dragged, row.Id));
     }
 
-    RowDropKind IRowDragHandler.Outside()
+    bool IRowDragHandler.Outside()
     {
         if (Page is { } page)
         {
             page.Backlog.Drop = null;
         }
 
-        return RowDropKind.None;
+        return false;
     }
 
     void IRowDragHandler.Drop()
