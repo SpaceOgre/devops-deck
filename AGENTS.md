@@ -88,11 +88,10 @@ src/
                                 Wiki/: the Wiki page and a wiki page as an item)
     Shared/                     code used by two or more slices:
       Design/                   the design system (see "Design system"): tokens and themes, Controls/, Diagrams/, Diff/, Markdown/,
-                                LogText/, TextFind/ (the find box's search and the matching word, shared by the job log
-                                and the diff), Gallery/, ListKeyboard (the key router's view side), ListPaneSplitter, PaneStage
+                                LogText/, TextFind/ (the find box's search and the matching word), Gallery/, ListKeyboard (the key router's view side), ListPaneSplitter, PaneStage
       Lists/                    RowSelection<TRow> (one list's selection, chained across lists), RowCache (rows kept by key),
                                 TimeText (ages, "Updated"), SelectionLoad (data loaded on demand for the selected row), WordText ("a, b and c", a count with
-                                its noun, a capital first letter: never written again in a slice)
+                                its noun, a capital first letter)
       Panes/                    PaneFocus (which pane has the focus, which are hidden), PaneKeys (the key router),
                                 KeyRepeat and HeldKey (a held action key acts once),
                                 IPanePage, IPaneSubject (a pane page's row), LinkCursor, ISidePane, PaneLayout (the page
