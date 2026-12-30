@@ -49,7 +49,7 @@ internal sealed class PipelinesView : ScreenView
         Draw();
     }
 
-    internal override bool IsOf(Screen screen) => 
+    internal override bool IsOf(Screen screen) =>
         screen is PlaceScreen { Place: Place.Pipelines } && PipelinesTop.IsShown(_session, _team, PipelinesTab.Runs)
         && _session.HasProfile == _hadProfile;
 

@@ -9,7 +9,7 @@ namespace DevOpsDeck.PhoneUi.Controls;
 /// </summary>
 internal static class PhoneType
 {
-    private static readonly (string Key, double Size)[] Scale =
+    private static readonly (string Key, double Size)[] _scale =
     [
         (TextSize.Small, 13),
         (TextSize.Base, 15),
@@ -37,7 +37,7 @@ internal static class PhoneType
         }
 
         Factor = factor;
-        foreach (var (key, size) in Scale)
+        foreach (var (key, size) in _scale)
         {
             app.Resources[key] = Math.Round(size * factor, 1);
         }
