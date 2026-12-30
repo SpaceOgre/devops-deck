@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
@@ -25,6 +26,7 @@ public sealed partial class SignInLine : ObservableObject, IDisposable
         _sync = sync ?? throw new ArgumentNullException(nameof(sync));
         Way = new AzureCliWay(connection.AzureCli, actions, openLink, () => TryAgainCommand.ExecuteAsync(null));
         connection.Changed += OnConnectionChanged;
+        connection.PropertyChanged += OnConnectionPropertyChanged;
         sync.ReadEnded += OnReadEnded;
         Follow();
     }
@@ -79,12 +81,22 @@ public sealed partial class SignInLine : ObservableObject, IDisposable
     public void Dispose()
     {
         _connection.Changed -= OnConnectionChanged;
+        _connection.PropertyChanged -= OnConnectionPropertyChanged;
         _sync.ReadEnded -= OnReadEnded;
         _of?.ProblemChanged -= OnProblemChanged;
         Way.Dispose();
     }
 
     private void OnConnectionChanged(object? sender, EventArgs e) => Follow();
+
+    // The saved connection, loaded after the window was made, only says that it is there.
+    private void OnConnectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ConnectionService.Primary))
+        {
+            Follow();
+        }
+    }
 
     private void OnReadEnded(object? sender, SyncReadEnd end)
     {

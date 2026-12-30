@@ -71,7 +71,7 @@
 
                             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
                                 <Button Content="Cancel" Command="{Binding CancelCommand}" />
-                                <Button Name="PrimaryButton" Classes="primary" Content="{Binding PrimaryText}" Command="{Binding CheckCommand}" />
+                                <Button Name="PrimaryButton" Classes.primary="{Binding Cli.IsCheckMain}" Content="{Binding PrimaryText}" Command="{Binding CheckCommand}" />
                             </StackPanel>
                         </Grid>
                     </DataTemplate>

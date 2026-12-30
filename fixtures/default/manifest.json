@@ -94,6 +94,8 @@
   },
   "responses": [
     { "path": "_apis/connectionData", "file": "connectionData.json" },
+    // Asked without any credential, for the tenant to sign in to with the Azure CLI.
+    { "method": "HEAD", "path": "", "file": "connectionData.json", "status": 401, "headers": { "X-VSS-ResourceTenant": "11111111-2222-3333-4444-555555555555" } },
     { "path": "_apis/projects/5a3c1e00-0000-4000-8000-000000000101", "file": "project.json" },
     // Profile pictures (the Avatar control), read from the identity service's Graph avatar API: "host" names that host,
     // and the path is relative to /{organisation name}/ there. Alex Example, Noor Sample and Ivo Sample have a picture

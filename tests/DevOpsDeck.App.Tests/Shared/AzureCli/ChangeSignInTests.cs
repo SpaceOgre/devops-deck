@@ -124,8 +124,11 @@ public class ChangeSignInTests
     [Test]
     public async Task The_line_shows_while_the_sign_in_does_not_work_and_goes_when_it_does()
     {
-        using var test = await Setup.CreateAsync(withCli: true);
+        using var test = await Setup.CreateAsync(withCli: true, isLoaded: false);
+
+        // As the window does: made before the saved connection is loaded.
         using var line = test.Line();
+        test.App.Connection.LoadSaved();
         var repaired = 0;
         line.Repaired += (_, _) => repaired++;
         await test.App.Connection.VerifyAsync();
@@ -189,13 +192,18 @@ public class ChangeSignInTests
 
         public AppServices App => Services.Services;
 
-        public static async Task<Setup> CreateAsync(bool withCli, string signedInAs = "Test User")
+        public static async Task<Setup> CreateAsync(bool withCli, string signedInAs = "Test User", bool isLoaded = true)
         {
             var test = new Setup();
             SampleConnection.Seed(test.Services, token: withCli ? null : SampleJson.Token, signedInAs: signedInAs);
             if (withCli)
             {
                 test.App.Settings.Update(s => s with { Connection = s.Connection! with { SignIn = new SavedSignIn(AdoSignIn.AzureCli) } });
+            }
+
+            if (!isLoaded)
+            {
+                return test;
             }
 
             test.App.Connection.LoadSaved();

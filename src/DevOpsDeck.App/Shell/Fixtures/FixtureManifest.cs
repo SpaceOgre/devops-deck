@@ -21,6 +21,7 @@ namespace DevOpsDeck.App.Shell.Fixtures;
 /// <param name="LeftOut">The areas (<see cref="Shared.Access.AccessArea.Key"/>) the settings know as refused from an earlier start.</param>
 /// <param name="WikiChanges">Saves of others in the wiki, each arriving right before one's own (<see cref="FixtureWikiChange"/>).</param>
 /// <param name="MoreProjects">The organisation's other projects the app works with, each another fixture folder's.</param>
+/// <param name="AzureCli">Whether the connection signs in with the Azure CLI (<see cref="FixtureAzureCli"/>) in place of a token.</param>
 public sealed record FixtureManifest(
     FixtureConnection? Connection,
     IReadOnlyList<FixtureResponse>? Responses,
@@ -29,7 +30,8 @@ public sealed record FixtureManifest(
     IReadOnlyList<string>? Refused = null,
     IReadOnlyList<string>? LeftOut = null,
     IReadOnlyList<FixtureProject>? MoreProjects = null,
-    IReadOnlyList<FixtureWikiChange>? WikiChanges = null)
+    IReadOnlyList<FixtureWikiChange>? WikiChanges = null,
+    bool AzureCli = false)
 {
     /// <summary>The manifest's file name in a fixtures folder.</summary>
     public const string FileName = "manifest.json";

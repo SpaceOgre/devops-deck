@@ -82,7 +82,8 @@ public sealed record AppArguments
             return $"{ActionArgument}: '{name}' can run any palette row, so it runs only in fixture mode (--fixtures); nothing was run.";
         }
 
-        if (_startsPrograms.Contains(name.Trim(), StringComparer.OrdinalIgnoreCase))
+        if (_startsPrograms.Contains(name.Trim(), StringComparer.OrdinalIgnoreCase)
+            || name.Trim().StartsWith(Fixtures.FixtureAzureCli.ActionPrefix, StringComparison.OrdinalIgnoreCase))
         {
             return $"{ActionArgument}: '{name}' starts a program, so it runs only in fixture mode (--fixtures); nothing was started.";
         }

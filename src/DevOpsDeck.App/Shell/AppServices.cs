@@ -125,6 +125,9 @@ public sealed class AppServices
     /// <summary>The "Replace the token" dialog.</summary>
     public ReplaceTokenPrompt ReplaceToken => field ??= new ReplaceTokenPrompt(Connection, Actions, Launcher.OpenAsync, Avatars.ClearAsync, Drafts, Log);
 
+    /// <summary>Fixture mode's Azure CLI, whose states <c>--action</c> sets; null in the real app.</summary>
+    public Fixtures.FixtureAzureCli? InventedAzureCli { get; init; }
+
     /// <summary>The line at the top of the window while the Azure CLI's sign-in does not work.</summary>
     public SignInLine SignInLine => field ??= new SignInLine(Connection, Sync, Actions, Launcher.OpenAsync);
 
@@ -170,6 +173,7 @@ public sealed class AppServices
         await Actions.WhenFormIdleAsync();
         await (Checkouts.Prompt.Current?.WhenIdleAsync() ?? Task.CompletedTask);
         await (Claude.Current?.Ready ?? Task.CompletedTask);
+        await (InventedAzureCli?.Started ?? Task.CompletedTask);
         await (ReplaceToken.Current?.WhenIdleAsync() ?? Task.CompletedTask);
         await (ChangeProject.Current?.WhenIdleAsync() ?? Task.CompletedTask);
     }

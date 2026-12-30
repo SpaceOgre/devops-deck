@@ -33,6 +33,9 @@ public sealed partial class ConnectSignIn : ObservableObject, IDisposable
     /// <summary><c>--action</c> name: choose an access token.</summary>
     public const string TokenAction = "connect:way:token";
 
+    /// <summary><c>--action</c> name, in fixture mode only: press "Sign in…".</summary>
+    public const string SignInAction = "azure-cli:sign-in";
+
     private readonly ConnectionService _connection;
     private readonly Action _chosen;
     private AzureCliCredential? _held;
@@ -87,6 +90,12 @@ public sealed partial class ConnectSignIn : ObservableObject, IDisposable
         if (string.Equals(name, TokenAction, StringComparison.OrdinalIgnoreCase))
         {
             UseToken();
+            return true;
+        }
+
+        if (string.Equals(name, SignInAction, StringComparison.OrdinalIgnoreCase) && Cli.SignInCommand.CanExecute(null))
+        {
+            Cli.SignInCommand.Execute(null);
             return true;
         }
 

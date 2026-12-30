@@ -16,7 +16,7 @@ namespace DevOpsDeck.App.Shared.AzureCli;
 public sealed partial class AzureCliWay(AzureCliSignIn signIn, ActionPipeline actions, Func<Uri, Task<bool>> openLink, Func<Task> check) : ObservableObject, IDisposable
 {
     /// <summary>Said beside the button, before it is pressed.</summary>
-    public const string WhatSignInDoes = "Opens a window where the Azure CLI signs you in on this computer. Other tools that use it are then signed in too.";
+    public const string WhatSignInDoes = "\"Sign in\" opens a window where the Azure CLI signs you in on this computer. Other tools that use it are then signed in too.";
 
     /// <summary>What the Azure CLI's own page of how to install it is.</summary>
     public static readonly Uri InstallPage = new("https://learn.microsoft.com/cli/azure/install-azure-cli");
@@ -32,7 +32,7 @@ public sealed partial class AzureCliWay(AzureCliSignIn signIn, ActionPipeline ac
 
     /// <summary>What is wrong; null while nothing is, or nothing was asked yet.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(Command), nameof(CanSignIn), nameof(ShowsInstall), nameof(CheckText))]
+    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(Command), nameof(CanSignIn), nameof(ShowsInstall), nameof(CheckText), nameof(IsCheckMain))]
     [NotifyCanExecuteChangedFor(nameof(SignInCommand))]
     public partial AzureCliProblem? Problem { get; private set; }
 
@@ -48,6 +48,9 @@ public sealed partial class AzureCliWay(AzureCliSignIn signIn, ActionPipeline ac
 
     /// <summary>The label of the button that asks: another after something was wrong.</summary>
     public string CheckText => HasProblem ? "Check again" : "Check it";
+
+    /// <summary>Whether that button is the main one: not where signing in is what helps.</summary>
+    public bool IsCheckMain => !CanSignIn;
 
     /// <summary>The window is open, and the app waits for it to close.</summary>
     [ObservableProperty]
