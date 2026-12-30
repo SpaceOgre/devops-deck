@@ -42,6 +42,9 @@ internal sealed class IosPhone : IPhoneBrowser, IPhoneTexts, IPhoneLock, IPhoneF
 
     public bool EmptyClipboardOf(string? field) => false;
 
+    // This build only shows invented data: there is nowhere to type a token.
+    public bool TakesToken => false;
+
     public string TokenKept => "Kept in memory only, until the app is closed.";
 
     public bool IsOnThisPhone => false;

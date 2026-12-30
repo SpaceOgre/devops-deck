@@ -41,6 +41,9 @@ internal interface IPhoneTexts
     /// <summary>Empties the clipboard when the text of the field is still on it; false when it is not, or nothing says so.</summary>
     bool EmptyClipboardOf(string? field);
 
+    /// <summary>A token can be typed or pasted here; without it the app only shows invented data, and has no field.</summary>
+    bool TakesToken { get; }
+
     /// <summary>The line under the field of a new token, on where it is kept.</summary>
     string TokenKept { get; }
 }
@@ -118,11 +121,10 @@ internal static class Host
 {
     private static PhoneDevice? _device;
 
-    internal static PhoneDevice Device
-    {
-        get => _device ?? throw new InvalidOperationException("No app has given the phone.");
-        set => _device = value;
-    }
+    internal static PhoneDevice Device => _device ?? throw new InvalidOperationException("No app has given the phone.");
 
     internal static Phone.PhoneApp App => Device.App();
+
+    /// <summary>The app gives the phone, once, before the first screen: what was given first stays.</summary>
+    internal static void Give(PhoneDevice device) => _device ??= device;
 }

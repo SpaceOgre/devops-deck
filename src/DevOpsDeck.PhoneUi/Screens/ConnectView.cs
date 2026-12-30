@@ -172,6 +172,13 @@ internal sealed class ConnectView : ScreenView
         }
 
         _header.Child = Part("header", [_flow.Step, _flow.Report?.UserName, _app.CanGoBack], Header);
+        if (!Host.Device.Texts.TakesToken && _flow.Step is ConnectStep.Address or ConnectStep.Token)
+        {
+            Fill(_body, Part("no token", [_flow.Reason, _app.CanGoBack], NoToken));
+            _footer.Child = null;
+            return;
+        }
+
         switch (_flow.Step)
         {
             case ConnectStep.Address:
@@ -228,6 +235,7 @@ internal sealed class ConnectView : ScreenView
     {
         var (name, step) = _flow.Step switch
         {
+            ConnectStep.Address or ConnectStep.Token when !Host.Device.Texts.TakesToken => ("Not connected", (string?)null),
             ConnectStep.Address => ("Connect", "Step 1 of 3"),
             ConnectStep.Token => _flow.IsNewToken ? ("New token", "The old one stops being used") : ("Token", "Step 2 of 3"),
             ConnectStep.Ready => _flow.Choice switch
@@ -252,6 +260,23 @@ internal sealed class ConnectView : ScreenView
 
         var words = Ui.Padded(Ui.Column(2, title, under), _app.CanGoBack ? 0 : Sizes.IconGap);
         return _app.CanGoBack ? Ui.Column(0, Ui.BackButton(_app.Back), words) : words;
+    }
+
+    // In place of the address and the token where neither can be typed (<see cref="IPhoneTexts.TakesToken"/>).
+    private Control NoToken()
+    {
+        var column = Ui.Column(Sizes.Gap, Ui.Text("This version only shows invented data, so there is no token to type."));
+        if (_flow.Reason is { } reason)
+        {
+            column.Children.Add(Ui.Text(reason));
+        }
+
+        if (!_app.CanGoBack)
+        {
+            column.Children.Add(Ui.Small("Close the app and open it again to see the invented data."));
+        }
+
+        return Ui.Padded(column, Sizes.Edge);
     }
 
     private Control Address()

@@ -10,9 +10,9 @@ on:
   pull_request:
     paths:
       - src/DevOpsDeck.iOS/**
-      # What the app has to give the shared screens, and what they are built with.
-      - src/DevOpsDeck.PhoneUi/Device.cs
-      - src/DevOpsDeck.PhoneUi/DevOpsDeck.PhoneUi.csproj
+      # The shared screens and what they run on: a change there can break the iPhone's build, which only a Mac sees.
+      - src/DevOpsDeck.PhoneUi/**
+      - src/DevOpsDeck.Phone/**
       - .github/workflows/iphone.yml
   workflow_dispatch:
 
@@ -110,8 +110,9 @@ jobs:
           }
           failed=0
 
-          # The ten screens that are compared with Android's: a name for the picture, and what the app is asked for.
-          screens="mywork sprints pullrequests pipelines code item:4101 pr:4821 run:9111 settings about"
+          # The ten screens that are compared with Android's, and the one where this build takes no token: a name for the
+          # picture, and what the app is asked for.
+          screens="mywork sprints pullrequests pipelines code item:4101 pr:4821 run:9111 settings about token"
           for theme in light dark; do
             xcrun simctl ui "$device" appearance "$theme"
             for screen in $screens; do

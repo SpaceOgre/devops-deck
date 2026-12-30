@@ -18,7 +18,7 @@ public abstract record CannotAsk
     internal abstract string Refusal(string when, string? instead);
 
     /// <summary>What the locked app says when it can no longer ask.</summary>
-    internal abstract string Locked { get; }
+    public abstract string Locked { get; }
 
     /// <summary>The phone has nothing to ask with.</summary>
     /// <param name="Settings">Where one is set, in the system's words: "Android's settings".</param>
@@ -27,7 +27,7 @@ public abstract record CannotAsk
         internal override string Refusal(string when, string? instead) =>
             $"This phone has no screen lock, and the app asks who you are {when}. Set one in {Settings}{(instead is null ? " first" : $", or {instead}")}.";
 
-        internal override string Locked => "The app is locked, and this phone has no fingerprint or screen lock any more. "
+        public override string Locked => "The app is locked, and this phone has no fingerprint or screen lock any more. "
             + $"Set one in {Settings} and open the app again, or remove everything and connect anew.";
     }
 
@@ -37,6 +37,6 @@ public abstract record CannotAsk
         internal override string Refusal(string when, string? instead) =>
             $"This version cannot ask who you are yet, which the app does {when}.{(instead is null ? string.Empty : $" You can {instead}.")}";
 
-        internal override string Locked => "The app is locked, and this version cannot ask who you are yet. Remove everything and connect anew.";
+        public override string Locked => "The app is locked, and this version cannot ask who you are yet. Remove everything and connect anew.";
     }
 }

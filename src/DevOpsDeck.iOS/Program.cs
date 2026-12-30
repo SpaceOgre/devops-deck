@@ -18,7 +18,7 @@ Trial.Start = new TrialStart(
 
 // Before the first screen, which asks the phone for what only it has.
 var app = new Lazy<DevOpsDeck.Phone.PhoneApp>(() => Trial.Open(Trial.Start));
-Host.Device = IosPhone.Device(() => app.Value);
+Host.Give(IosPhone.Device(() => app.Value));
 
 UIApplication.Main(args, null, typeof(AppDelegate));
 

@@ -144,6 +144,35 @@ public sealed partial class AndroidProjectTests
 
     /// <summary>Beside every button that sends a comment stands who is told of it.</summary>
     [Test]
+    public async Task Only_the_two_apps_give_the_phone_and_ask_who_it_is()
+    {
+        // What the screens ask who it is with is given once, at the start, and nothing else can give another.
+        var all = Sources().ToList();
+        await Assert.That(Naming(all, "Host.Give(")).IsEquivalentTo(["AndroidPhone.cs", "Program.cs"]);
+        await Assert.That(Naming(all, "IPhoneLock")).IsEquivalentTo(["AndroidPhone.cs", "Device.cs", "IosPhone.cs"]);
+        await Assert.That(Files("phone-ui").Single(f => f.Name == "Device.cs").Text).Contains("=> _device ??= device;");
+        await Assert.That(Naming(all, "_device =")).IsEmpty();
+
+        static IEnumerable<string> Naming(List<(string Name, string Text)> files, string what) =>
+            files.Where(f => f.Text.Contains(what, StringComparison.Ordinal)).Select(f => Path.GetFileName(f.Name));
+    }
+
+    [Test]
+    public async Task A_build_that_takes_no_token_has_no_field_for_one()
+    {
+        await Assert.That(Files("ios").Single(f => f.Name == "IosPhone.cs").Text).Contains("public bool TakesToken => false;");
+        await Assert.That(Files("android").Single(f => f.Name == "AndroidPhone.cs").Text).Contains("public bool TakesToken => true;");
+
+        // Only the connect screen has a field for a token, and it leaves before it draws the address or the field.
+        await Assert.That(Sources().Where(s => s.Text.Contains("TokenBox _", StringComparison.Ordinal)).Select(s => Path.GetFileName(s.Name)))
+            .IsEquivalentTo(["ConnectView.cs"]);
+        var draw = Regex.Replace(Body(App().Single(f => f.Name.EndsWith("ConnectView.cs", StringComparison.Ordinal)).Text, "    private void Draw()"), @"\s+", " ");
+        var leaves = draw.IndexOf("if (!Host.Device.Texts.TakesToken && _flow.Step is ConnectStep.Address or ConnectStep.Token) {", StringComparison.Ordinal);
+        await Assert.That(leaves).IsGreaterThan(0);
+        await Assert.That(draw[leaves..draw.IndexOf("switch (_flow.Step)", StringComparison.Ordinal)]).Contains("_footer.Child = null; return;");
+    }
+
+    [Test]
     public async Task Who_is_told_stands_before_each_button_that_sends_a_comment()
     {
         var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == "CommentView.cs").Text, @"\s+", " ");

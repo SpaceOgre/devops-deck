@@ -13,12 +13,12 @@ internal sealed class AndroidPhone : IPhoneBrowser, IPhoneTexts, IPhoneLock, IPh
     internal static void Give()
     {
         var phone = new AndroidPhone();
-        Host.Device = new(static () => AndroidHost.App, phone, phone, phone, phone, phone)
+        Host.Give(new(static () => AndroidHost.App, phone, phone, phone, phone, phone)
         {
 #if FIXTURES
             SettingsRows = FixtureRows.Of,
 #endif
-        };
+        });
         ScrollHandlePhone.Register();
     }
 
@@ -53,6 +53,8 @@ internal sealed class AndroidPhone : IPhoneBrowser, IPhoneTexts, IPhoneLock, IPh
     public string? TakeFromClipboard() => MainActivity.Current?.TakeFromClipboard();
 
     public bool EmptyClipboardOf(string? field) => MainActivity.Current?.EmptyClipboardOf(field) == true;
+
+    public bool TakesToken => true;
 
     public string TokenKept => "Kept encrypted by Android.";
 

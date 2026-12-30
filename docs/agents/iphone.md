@@ -24,8 +24,8 @@ phone app is.
 
 ## Building it
 
-Only on a Mac, so only GitHub's: `.github/workflows/iphone.yml`, on a pull request that changes the project, the
-workflow or what the app gives the screens, or by hand. It builds for the simulator, starts ten screens light and dark and
+Only on a Mac, so only GitHub's: `.github/workflows/iphone.yml`, on a pull request that changes this project,
+`DevOpsDeck.Phone`, `DevOpsDeck.PhoneUi` or the workflow, or by hand. It builds for the simulator, starts eleven screens light and dark and
 My work on its side, keeps the
 pictures, then builds for a phone without signing and packs `Payload/DevOpsDeck.iOS.app` as `DevOpsDeck-invented.ipa`.
 The pictures and the `.ipa` are the run's artifacts; its summary has the size.
@@ -35,7 +35,7 @@ The pictures and the `.ipa` are the run's artifacts; its summary has the size.
 - Native AOT is what `dotnet publish` does; the workflow gets it in a build with `_IsPublishing=true`, for the simulator
   too.
 - The app takes `--screen <name>` (`sprints`, `pullrequests`, `pipelines`, `code`, `item:<number>`, `pr:<number>`,
-  `run:<number>`, `settings`, `about`; else My work) and `--landscape`, and writes `ready.txt` in its
+  `run:<number>`, `settings`, `about`, `token`; else My work) and `--landscape`, and writes `ready.txt` in its
   documents when the screen is there, with what it found out (the system, the runtime, SQLite), or `FAILED` and why.
 
 ## Installing it

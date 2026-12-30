@@ -70,7 +70,15 @@ internal static class Trial
                 await Task.Delay(100);
             }
 
-            Go(app.Navigation, start.Screen);
+            if (start.Screen == "token")
+            {
+                app.PasteNewToken();
+            }
+            else
+            {
+                Go(app.Navigation, start.Screen);
+            }
+
             Shown(Checks(start));
         }
 #pragma warning disable CA1031 // A trial: whatever fails here is what it looks for.
