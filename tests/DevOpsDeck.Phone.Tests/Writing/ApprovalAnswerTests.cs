@@ -627,7 +627,7 @@ public sealed partial class ApprovalAnswerTests
         using var phone = await OpenAsync(wire, Orders);
         phone.HasScreenLock = false;
         var page = Page(phone, Orders);
-        await Assert.That(Answers(phone).Check(page).Reason).IsEqualTo(ApprovalAnswers.NoScreenLock);
+        await Assert.That(Answers(phone).Check(page).Reason).IsEqualTo(ApprovalAnswers.Refusal(InventedApp.NoLock));
         Answers(phone).Tap(page, approves: true);
         await Assert.That(Answers(phone).Asking).IsNull();
         await Assert.That(page.Address).IsNotNull();
@@ -638,7 +638,7 @@ public sealed partial class ApprovalAnswerTests
         phone.HasScreenLock = false;
         await Answers(phone).ConfirmAsync(question, _ => Task.FromResult(true));
         await Assert.That(wire.Written).IsEmpty();
-        await Assert.That(question.Problem).IsEqualTo(ApprovalAnswers.NoScreenLock);
+        await Assert.That(question.Problem).IsEqualTo(ApprovalAnswers.Refusal(InventedApp.NoLock));
     }
 
     /// <summary>The name is typed as the desktop's dialogs take it, for an approval only.</summary>

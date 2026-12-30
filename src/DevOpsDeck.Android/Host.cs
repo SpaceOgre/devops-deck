@@ -35,7 +35,9 @@ internal static class AndroidHost
 
     private static string Device => $"{Android.OS.Build.Manufacturer} {Android.OS.Build.Model}";
 
-    private static bool HasScreenLock() => Fingerprint.IsPossible(Android.App.Application.Context);
+    private static readonly PhoneOs _os = new("Android", "clear the storage of this app in Android's settings");
+
+    private static CannotAsk? WhyNotAsk() => Fingerprint.IsPossible(Android.App.Application.Context) ? null : new CannotAsk.NoLockSet("Android's settings");
 
     // No backup takes this folder, whatever its rules say.
     private static string Private(string name) => Path.Combine(Android.App.Application.Context.NoBackupFilesDir!.AbsolutePath, name);
@@ -46,12 +48,12 @@ internal static class AndroidHost
     private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, Invented.Time, () => Invented.Network, Version)
     {
         Moment = PhoneState.Now,
-        HasScreenLock = HasScreenLock,
+        WhyNotAsk = WhyNotAsk,
         MakeSmaller = PhotoScaler.Run,
         Keys = _keys,
         Invented = (Invented.Connection, InventedAzureDevOps.Token),
         Commit = Commit,
-        SystemName = SystemName,
+        Os = _os, SystemName = SystemName,
         Device = Device,
     });
 
@@ -75,6 +77,6 @@ internal static class AndroidHost
             notRead.Count == 0 ? "Every file could be read." : "Not readable: " + string.Join(", ", notRead));
     }
 #else
-    private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, TimeProvider.System, PhoneSession.Network, Version) { Moment = PhoneState.Now, HasScreenLock = HasScreenLock, MakeSmaller = PhotoScaler.Run, Keys = _keys, Commit = Commit, SystemName = SystemName, Device = Device, IsRelease = IsRelease });
+    private static Phone.PhoneApp Create() => new(new PhoneEnvironment(Private("app"), _secrets, TimeProvider.System, PhoneSession.Network, Version) { Moment = PhoneState.Now, WhyNotAsk = WhyNotAsk, MakeSmaller = PhotoScaler.Run, Keys = _keys, Commit = Commit, Os = _os, SystemName = SystemName, Device = Device, IsRelease = IsRelease });
 #endif
 }

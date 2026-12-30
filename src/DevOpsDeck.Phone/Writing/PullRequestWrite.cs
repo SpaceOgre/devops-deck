@@ -70,8 +70,8 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
     /// <summary>What is asked now, until it is confirmed or closed; else null.</summary>
     public TQuestion? Asking { get; private set; }
 
-    /// <summary>Whether the phone has a screen lock to ask for. Without a word from the phone it has none.</summary>
-    public Func<bool> HasScreenLock { get; set; } = static () => false;
+    /// <summary>Why the phone cannot ask who you are, or null. Without a word from the phone it cannot.</summary>
+    public Func<CannotAsk?> WhyNotAsk { get; set; } = static () => new CannotAsk.NotBuilt();
 
     /// <summary>How many writes to pull requests have ended without being known. A read begun before the last one says nothing about it.</summary>
     internal int Moment => _turn.Moment;
@@ -126,7 +126,7 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
     private protected TimeProvider Time { get; }
 
     /// <summary>Why it is not asked about on a phone without a screen lock.</summary>
-    private protected abstract string NoLockWords { get; }
+    private protected abstract string NoLockWords(CannotAsk why);
 
     /// <summary>That it is on its way; without a number where the pull request itself is shown.</summary>
     private protected abstract string SendingWords(TChange change, int? id = null);
@@ -246,9 +246,9 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
             return;
         }
 
-        if (asked.AsksWho && !HasScreenLock())
+        if (asked.AsksWho && WhyNotAsk() is { } why)
         {
-            asked.Problem = NoLockWords;
+            asked.Problem = NoLockWords(why);
             Changed?.Invoke();
             return;
         }

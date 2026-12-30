@@ -11,6 +11,7 @@ public sealed class AboutTests
         var phone = new PhoneEnvironment(app.Folder, app.Secrets, TimeProvider.System, () => app.Invented.Network, "1.0.0")
         {
             Commit = "2453aa1",
+            Os = InventedApp.Android,
             SystemName = "Android 16 (API 36)",
             Device = "Acme Phone 1",
         };

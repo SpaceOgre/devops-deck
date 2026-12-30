@@ -19,6 +19,7 @@
     <None Include="..\..\src\DevOpsDeck.Android\**\*.cs;..\..\src\DevOpsDeck.Android\*.csproj;..\..\src\DevOpsDeck.Android\*.targets;..\..\src\DevOpsDeck.Android\**\AndroidManifest.xml"
           Exclude="..\..\src\DevOpsDeck.Android\bin\**;..\..\src\DevOpsDeck.Android\obj\**"
           Link="android\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\DevOpsDeck.Phone\**\*.cs" Exclude="..\..\src\DevOpsDeck.Phone\bin\**;..\..\src\DevOpsDeck.Phone\obj\**" Link="phone\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\DevOpsDeck.PhoneUi\**\*.cs;..\..\src\DevOpsDeck.PhoneUi\*.csproj;..\..\src\DevOpsDeck.PhoneUi\App.axaml;..\..\src\DevOpsDeck.PhoneUi\MarkdownStyles.axaml"
           Exclude="..\..\src\DevOpsDeck.PhoneUi\bin\**;..\..\src\DevOpsDeck.PhoneUi\obj\**"
           Link="phone-ui\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -25,7 +25,7 @@ public sealed record TeamProfile
     /// <summary>What a profile would give, while there is none.</summary>
     public const string Offer = "With your team's profile, a file exported on the computer, Pipelines also shows deployments and releases.";
 
-    public const string NotReadable = "Android could not open the file. Copy it to this phone and choose it there.";
+    public static string NotReadable(PhoneOs os) => $"{os.Name} could not open the file. Copy it to this phone and choose it there.";
 
     public const string TooLarge = "The file is too large for a team profile. Nothing was changed.";
 

@@ -19,7 +19,7 @@ internal sealed class AnswerSheets
     /// <summary>The app is connected anew.</summary>
     internal void Follow(PhoneSession session)
     {
-        session.Answers.HasScreenLock = _app.Environment.HasScreenLock;
+        session.Answers.WhyNotAsk = _app.Environment.WhyNotAsk;
         session.Answers.Asks += question => Ask(session, question);
         session.Answers.Changed += () => Close(session);
         session.Answers.Ended += (question, result) => Ended(session, question, result);

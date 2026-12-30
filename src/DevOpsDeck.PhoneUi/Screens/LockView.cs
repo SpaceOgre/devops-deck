@@ -74,7 +74,7 @@ internal sealed class LockView : ScreenView
         }
         else
         {
-            body.Children.Add(Ui.Padded(Ui.Text(LockWords.NoScreenLock), Sizes.IconGap));
+            body.Children.Add(Ui.Padded(Ui.Text(_app.Environment.WhyNotAsk()?.Locked ?? new CannotAsk.NotBuilt().Locked), Sizes.IconGap));
             body.Children.Add(new DisconnectBlock(_app));
         }
 

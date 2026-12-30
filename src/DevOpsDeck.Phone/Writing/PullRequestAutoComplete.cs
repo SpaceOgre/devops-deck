@@ -16,8 +16,7 @@ namespace DevOpsDeck.Phone.Writing;
 /// </summary>
 public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuestion, AutoCompleteChange>
 {
-    internal const string NoScreenLock =
-        "This phone has no screen lock, and the app asks who you are before it sets auto-complete, which merges the pull request. Set one in Android's settings, or do it in the browser.";
+    internal static string Refusal(CannotAsk why) => why.Refusal("before it sets auto-complete, which merges the pull request", "do it in the browser");
 
     private readonly Func<ConnectionProfile?> _profile;
 
@@ -31,7 +30,7 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
 
     internal override string SeenIn => "whether it is set";
 
-    private protected override string NoLockWords => NoScreenLock;
+    private protected override string NoLockWords(CannotAsk why) => Refusal(why);
 
     /// <summary>Whether I can set or cancel it now, or why not.</summary>
     public ActionAvailability Check(PullRequestPage page, AutoCompleteChange change)

@@ -202,7 +202,7 @@ public sealed class UnsureChanges
             }
             else if (!Flush())
             {
-                throw new IOException("Android could not remove the changes without an answer.");
+                throw new IOException("The phone could not remove the changes without an answer.");
             }
         }
     }
@@ -252,7 +252,7 @@ public sealed class UnsureChanges
         _isRead = true;
         if (_file?.Delete() == false)
         {
-            throw new IOException("Android could not remove the changes without an answer.");
+            throw new IOException("The phone could not remove the changes without an answer.");
         }
     }
 

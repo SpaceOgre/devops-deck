@@ -14,8 +14,7 @@ namespace DevOpsDeck.Phone.Writing;
 /// </summary>
 public sealed class ApprovalAnswers
 {
-    internal const string NoScreenLock =
-        "This phone has no screen lock, and the app asks who you are before each answer. Set one in Android's settings, or answer in the browser.";
+    internal static string Refusal(CannotAsk why) => why.Refusal("before each answer", "answer in the browser");
 
     private readonly SendStep _send;
     private readonly UnsureChanges _unsure;
@@ -66,8 +65,8 @@ public sealed class ApprovalAnswers
     /// <summary>What is asked now, until Android has said who it is, or the question is closed; else null.</summary>
     public AnswerQuestion? Asking { get; private set; }
 
-    /// <summary>Whether the phone has a screen lock to ask for. Without a word from the phone it has none.</summary>
-    public Func<bool> HasScreenLock { get; set; } = static () => false;
+    /// <summary>Why the phone cannot ask who you are, or null. Without a word from the phone it cannot.</summary>
+    public Func<CannotAsk?> WhyNotAsk { get; set; } = static () => new CannotAsk.NotBuilt();
 
     /// <summary>How many answers have ended without being known. A read begun before the last one says nothing about it.</summary>
     internal int Moment { get; private set; }
@@ -128,7 +127,7 @@ public sealed class ApprovalAnswers
         return ApprovalAnswerRules.Check(approval) is { CanRun: false } no
                 ? no.Reason == ApprovalRules.NotReadReason(approval) && page.WhyNotRead is { } unread ? ActionAvailability.Unavailable(unread) : no
             : !page.HasButtons ? ActionAvailability.Unavailable("It waits for others. Answer for them in the browser.")
-            : !HasScreenLock() ? ActionAvailability.Unavailable(NoScreenLock)
+            : WhyNotAsk() is { } why ? ActionAvailability.Unavailable(Refusal(why))
             : _confirmed is not null ? ActionAvailability.Unavailable("Another answer is on its way.")
             : ActionAvailability.Available;
     }
@@ -182,9 +181,9 @@ public sealed class ApprovalAnswers
             return;
         }
 
-        if (!HasScreenLock())
+        if (WhyNotAsk() is { } why)
         {
-            asked.Problem = NoScreenLock;
+            asked.Problem = Refusal(why);
             Changed?.Invoke();
             return;
         }

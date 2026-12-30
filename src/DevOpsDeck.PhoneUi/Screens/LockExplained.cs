@@ -28,7 +28,7 @@ internal sealed class LockExplained : StackPanel
         }
 
         var words = Ui.Column(Sizes.Gap);
-        words.Children.AddRange(LockWords.Explained.Select(p => Ui.Small(p, "Text.Secondary")));
+        words.Children.AddRange(LockWords.Explained(Host.App.Environment.Os).Select(p => Ui.Small(p, "Text.Secondary")));
         if (_app.TokenPage is { } page)
         {
             words.Children.Add(Ui.Small(page.AbsoluteUri, "Text.Secondary"));

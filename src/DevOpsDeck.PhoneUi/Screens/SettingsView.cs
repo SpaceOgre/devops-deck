@@ -111,7 +111,7 @@ internal sealed class SettingsView : ScreenView
             ],
             Part("theme", [settings.Theme], () => ThemeRow(settings.Theme)),
             Part("lists", [settings.RememberLists], () => Ui.Switch(
-                "Remember the lists", LockWords.UnderLists(settings.RememberLists), settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
+                "Remember the lists", LockWords.UnderLists(settings.RememberLists, _app.Environment.Os), settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
             Part("disconnect", [_app.IsDisconnecting], () => new DisconnectBlock(_app)),
         ];
         rows.AddRange(Host.Device.SettingsRows(_app).Select(r => Part(r.Name, r.From, r.Draw)));

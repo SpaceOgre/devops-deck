@@ -44,7 +44,9 @@ internal static class Trial
         var app = new Phone.PhoneApp(new PhoneEnvironment(folder, new InMemorySecretStore(), invented.Time, () => invented.Network, "trial")
         {
             Invented = (invented.Connection, InventedAzureDevOps.Token),
+            Os = new("iOS", "delete this app from the phone"),
             SystemName = start.System,
+            WhyNotAsk = static () => new CannotAsk.NotBuilt(),
         });
         Dispatcher.UIThread.Post(() => _ = GoAsync(app, start));
         return app;

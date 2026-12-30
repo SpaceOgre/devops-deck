@@ -10,6 +10,9 @@ phone app is.
 - The phone app's screens, `DevOpsDeck.PhoneUi`, the same as Android's; only `IosPhone` is its own.
 - The app of `DevOpsDeck.Phone` on `DevOpsDeck.Phone.Fixtures`, with `fixtures/default` as files in the app. Its token is
   the fixtures' fixed word, kept in memory.
+- **No shared text names a system.** Each app says what its system is called (`PhoneOs`) and why it cannot ask who you
+  are (`CannotAsk`: no screen lock is set, or this version has no way to ask yet). `SharedWordsTests` names the three
+  files that only an Android phone ever reads.
 - `WithInterFont` stays: without it Avalonia drew spaces and digits far too wide in the simulator.
 - The shell goes in a border, which Avalonia pads clear of the status bar and the home bar.
 - **What is not built yet says so** ("Copying is not on this phone yet.") or is left out: the lock and hiding in recent
