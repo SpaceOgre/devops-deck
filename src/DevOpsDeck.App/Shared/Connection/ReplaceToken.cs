@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.AzureCli;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Secrets;
@@ -11,7 +12,23 @@ using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Shared.Connection;
 
-/// <summary>The "Replace the token" dialog while it is open (<see cref="Current"/>); the window draws it.</summary>
+/// <summary>What the dialog changes about how the person is signed in.</summary>
+public enum SignInChange
+{
+    /// <summary>Another access token in place of the one there is.</summary>
+    ReplaceToken,
+
+    /// <summary>The Azure CLI in place of the access token, which is then removed.</summary>
+    ToAzureCli,
+
+    /// <summary>An access token in place of the Azure CLI.</summary>
+    ToToken,
+}
+
+/// <summary>
+/// The "Replace the token" dialog, which also changes the way to sign in, while it is open (<see cref="Current"/>); the window
+/// draws it.
+/// </summary>
 public sealed partial class ReplaceTokenPrompt(
     ConnectionService connection, ActionPipeline actions, Func<Uri, Task<bool>> openLink, Func<string, Task> clearPictures,
     IReadOnlyList<IUnsentDraft> drafts, IAppLog log) : ObservableObject
@@ -23,15 +40,15 @@ public sealed partial class ReplaceTokenPrompt(
 
     public bool IsOpen => Current is not null;
 
-    /// <summary>Opens the dialog for the current connection; true once the token was replaced, false when it was closed.</summary>
-    public async Task<bool> AskAsync()
+    /// <summary>Opens the dialog for the current connection; true once the change was made, false when it was closed.</summary>
+    public async Task<bool> AskAsync(SignInChange change = SignInChange.ReplaceToken)
     {
         if (IsOpen || connection.Primary is not { } current)
         {
             return false;
         }
 
-        using var dialog = new ReplaceTokenViewModel(connection, current, actions, openLink, clearPictures, drafts, log);
+        using var dialog = new ReplaceTokenViewModel(change, connection, current, actions, openLink, clearPictures, drafts, log);
         Current = dialog;
         try
         {
@@ -53,11 +70,13 @@ public sealed partial class ReplaceTokenPrompt(
 /// another of the projects, is said so and needs a second press; another person's stored lists, which are the first
 /// person's, are then read again. Closed before that, nothing changed. The token is in its field only: never in a
 /// message, a log or this class after it was used. The log gets one line for each press: times and how it ended.
+/// Changing between a token and the Azure CLI goes the same way (<see cref="SignInChange"/>).
 /// </summary>
 public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposable
 {
     private const string TokenChanged = "token changed";
 
+    private readonly SignInChange _change;
     private readonly ConnectionService _connection;
     private readonly ActiveConnection _current;
     private readonly ActionPipeline _actions;
@@ -71,10 +90,14 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     private (Guid Id, string Name, bool IsOtherPerson)? _confirmed;
     private bool _saving;
 
+    // The Azure CLI's sign-in that was checked, until the connection has it.
+    private AzureCliCredential? _checked;
+
     public ReplaceTokenViewModel(
-        ConnectionService connection, ActiveConnection current, ActionPipeline actions, Func<Uri, Task<bool>> openLink, Func<string, Task> clearPictures,
+        SignInChange change, ConnectionService connection, ActiveConnection current, ActionPipeline actions, Func<Uri, Task<bool>> openLink, Func<string, Task> clearPictures,
         IReadOnlyList<IUnsentDraft> drafts, IAppLog log)
     {
+        _change = change;
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
         _current = current ?? throw new ArgumentNullException(nameof(current));
         _actions = actions ?? throw new ArgumentNullException(nameof(actions));
@@ -82,13 +105,37 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         _drafts = drafts ?? throw new ArgumentNullException(nameof(drafts));
         _log = log ?? throw new ArgumentNullException(nameof(log));
         Guide = new TokenGuide(() => _current.Organization, actions, openLink);
+        Cli = new AzureCliWay(connection.AzureCli, actions, openLink, () => CheckCommand.ExecuteAsync(null)) { Organization = current.Organization.Name };
+        Cli.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PrimaryText));
     }
+
+    public string Title => _change switch
+    {
+        SignInChange.ReplaceToken => "Replace the token",
+        SignInChange.ToAzureCli => "Sign in with the Azure CLI instead",
+        SignInChange.ToToken => "Sign in with an access token instead",
+    };
+
+    /// <summary>Whether the new way is the Azure CLI, so there is no token to type.</summary>
+    public bool UsesAzureCli => _change == SignInChange.ToAzureCli;
+
+    public bool UsesToken => !UsesAzureCli;
+
+    /// <summary>What the Azure CLI's half shows.</summary>
+    public AzureCliWay Cli { get; }
 
     /// <summary>What to tick, and the link to the page where a token is made.</summary>
     public TokenGuide Guide { get; }
 
-    /// <summary>Where the token is kept.</summary>
-    public string Consequence => TokenGuide.KeptIn(_connection.SecretStoreDescription);
+    /// <summary>Where the token is kept, and what goes and stays when the way changes.</summary>
+    public string Consequence => _change switch
+    {
+        SignInChange.ReplaceToken => TokenGuide.KeptIn(_connection.SecretStoreDescription),
+        SignInChange.ToAzureCli => $"Once it has worked, your access token is removed from {_connection.SecretStoreDescription}. {Stays} In Azure DevOps the token still exists: revoke it there if you no longer need it.",
+        SignInChange.ToToken => $"{TokenGuide.KeptIn(_connection.SecretStoreDescription)} Once it has worked, the app no longer uses the Azure CLI, which stays signed in. {Stays}",
+    };
+
+    private const string Stays = "Your projects, teams, lists and drafts stay.";
 
     /// <summary>The new token as typed (masked in the view). Emptied once used, or when the dialog closes.</summary>
     [ObservableProperty]
@@ -99,7 +146,7 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(CheckCommand))]
     public partial bool IsChecking { get; private set; }
 
-    /// <summary>Why the new token cannot be used, or null. The old one is still in use.</summary>
+    /// <summary>Why the new sign-in cannot be used, or null. The old one is still in use.</summary>
     [ObservableProperty]
     public partial string? Error { get; private set; }
 
@@ -111,7 +158,11 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     [NotifyPropertyChangedFor(nameof(PrimaryText))]
     public partial string? Notice { get; private set; }
 
-    public string PrimaryText => Notice is null ? "Check and replace" : "Replace it anyway";
+    public string PrimaryText => _change == SignInChange.ReplaceToken
+        ? Notice is null ? "Check and replace" : "Replace it anyway"
+        : Notice is not null ? "Change it anyway" : Cli.HasProblem ? "Check again" : "Check and change";
+
+    private string StillInUse => _change == SignInChange.ToToken ? "The Azure CLI is still in use." : UsesAzureCli ? "Your access token is still in use." : "The old token is still in use.";
 
     internal Task<bool> Completed => _completed.Task;
 
@@ -135,7 +186,7 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         }
         finally
         {
-            _log.Info("connection", $"Replace the token: {string.Concat(times.Select(t => $"{t}, "))}{ending}.");
+            _log.Info("connection", $"{(_change == SignInChange.ReplaceToken ? "Replace the token" : "Change the sign-in")}: {string.Concat(times.Select(t => $"{t}, "))}{ending}.");
         }
     }
 
@@ -145,7 +196,12 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         IsChecking = true;
         try
         {
-            var core = new CoreClient(_connection.CreateHttp(_current.Organization, token));
+            if (await TransportAsync(token, closed) is not { } http)
+            {
+                return "failed";
+            }
+
+            var core = new CoreClient(http);
             var (me, projects) = await AskBothAsync(core, times, closed);
             if (closed.IsCancellationRequested)
             {
@@ -163,7 +219,7 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
 
             if (!Sees(_current))
             {
-                Error = $"This token cannot see {_current.Project}. The old token is still in use.";
+                Error = $"{(UsesAzureCli ? "Your account in the Azure CLI" : "This token")} cannot see {_current.Project}. {StillInUse}";
                 return "project not seen";
             }
 
@@ -173,15 +229,15 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
             List<string> notice = [];
             if (isOtherPerson)
             {
-                notice.Add($"This is {name}'s token, and you are signed in as {_connection.SignedInAs ?? "someone else"}. "
-                    + $"With it the app works as {name}: the stored lists are removed and read again, and pipeline runs you hid show again."
+                notice.Add((UsesAzureCli ? $"The Azure CLI is signed in as {name}" : $"This is {name}'s token")
+                    + $", and you are signed in as {_connection.SignedInAs ?? "someone else"}. With it the app works as {name}: the stored lists are removed and read again, and pipeline runs you hid show again."
                     + (TypedHere() is { Any: true } typed ? $" Your {typed.Noun} {typed.Is} dropped ({typed.Unsent}); Cancel keeps {typed.It}." : string.Empty));
             }
 
             string[] unseen = [.. _connection.Projects.Where(p => p.Key != _current.Key && !Sees(p)).Select(p => p.Project)];
             if (unseen.Length > 0)
             {
-                notice.Add($"This token cannot see {WordText.Join(unseen)}. {(unseen.Length == 1 ? "Its" : "Their")} lists will not load until a token can.");
+                notice.Add($"{(UsesAzureCli ? "Your account in the Azure CLI" : "This token")} cannot see {WordText.Join(unseen)}. {(unseen.Length == 1 ? "Its" : "Their")} lists will not load until {(UsesAzureCli ? "it" : "a token")} can.");
             }
 
             if (notice.Count > 0)
@@ -199,7 +255,7 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         }
         catch (AdoApiException ex)
         {
-            Error = $"{ConnectionErrors.Describe(ex)} The old token is still in use.";
+            Error = $"{ConnectionErrors.Describe(ex)} {StillInUse}";
             return "failed";
         }
         catch (OperationCanceledException) when (closed.IsCancellationRequested)
@@ -211,6 +267,39 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         {
             IsChecking = false;
         }
+    }
+
+    // What the new way's requests go through, or null when the Azure CLI gave no token: then its half says why.
+    private async Task<AdoHttp?> TransportAsync(string token, CancellationToken closed)
+    {
+        if (!UsesAzureCli)
+        {
+            return _connection.CreateHttp(_current.Organization, token);
+        }
+
+        DropChecked();
+        switch (await _connection.AzureCli.TryAsync(_current.Organization, closed))
+        {
+            case AzureCliCredential credential when closed.IsCancellationRequested:
+                credential.Dispose();
+                return null;
+            case AzureCliCredential credential:
+                Cli.StopWaiting();
+                Cli.Show(null);
+                _checked = credential;
+                return _connection.AzureCli.CreateHttp(_current.Organization, credential);
+            case AzureCliProblem problem:
+                Cli.Show(problem);
+                return null;
+            default:
+                throw new UnreachableException();
+        }
+    }
+
+    private void DropChecked()
+    {
+        _checked?.Dispose();
+        _checked = null;
     }
 
     // Both at once. The one that fails stops the other, and both have ended on return. Of two failures the first
@@ -270,6 +359,7 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         if (!_saving)
         {
             _closed.Cancel();
+            Cli.StopWaiting();
             Close(false);
         }
     }
@@ -278,6 +368,8 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     {
         Token = string.Empty;
         _confirmed = null;
+        DropChecked();
+        Cli.Dispose();
         _closed.Dispose();
     }
 
@@ -290,7 +382,7 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     // What the person signed in now typed and did not send: never the next person's.
     private UnsentDrafts TypedHere() => UnsentDrafts.Of(_drafts.Where(d => d.IsPersonal));
 
-    private bool CanCheck() => !IsChecking && !string.IsNullOrWhiteSpace(Token);
+    private bool CanCheck() => !IsChecking && (UsesAzureCli || !string.IsNullOrWhiteSpace(Token));
 
     // How it ended, as the log's word.
     private async Task<string> SaveAsync(string token, Guid userId, string name, bool isOtherPerson, List<string> times)
@@ -304,11 +396,14 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         // From here it is replaced: the window closes the dialog when the connection changes, which must not count as Cancel.
         _saving = true;
         var from = Stopwatch.GetTimestamp();
+        var cli = _checked;
+        _checked = null;
+        string? left;
         try
         {
-            await _connection.SaveAsync(
+            left = await _connection.SaveAsync(
                 _current.Organization, token, _current.Project, _current.ProjectId, _current.Team, _current.TeamId,
-                name, userId, _current.Profile, _connection.ProfileDocument);
+                name, userId, _current.Profile, _connection.ProfileDocument, azureCli: cli);
             if (isOtherPerson)
             {
                 // Only now: a save that failed leaves them.
@@ -317,7 +412,7 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
 
             if (isOtherPerson && !await ClearListsAsync())
             {
-                _actions.ReportFailure($"The token is replaced and you are signed in as {name}, but the stored lists could not be removed. Clear stored lists tries again.");
+                _actions.ReportFailure($"{Done} and you are signed in as {name}, but the stored lists could not be removed. Clear stored lists tries again.");
                 Close(true);
                 return "replaced, lists kept";
             }
@@ -331,6 +426,7 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         catch (SecretStoreException ex)
         {
             _saving = false;
+            _checked = cli;
             Error = ex.Message;
             return "not saved";
         }
@@ -339,10 +435,25 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
             times.Add($"save {Milliseconds(from)}");
         }
 
-        _actions.ReportSuccess(isOtherPerson ? $"The token is replaced. You are signed in as {name}." : "The token is replaced.");
+        if (left is not null)
+        {
+            _actions.ReportFailure(left);
+        }
+        else
+        {
+            _actions.ReportSuccess(isOtherPerson ? $"{Done}. You are signed in as {name}." : $"{Done}.");
+        }
+
         Close(true);
         return "replaced";
     }
+
+    private string Done => _change switch
+    {
+        SignInChange.ReplaceToken => "The token is replaced",
+        SignInChange.ToAzureCli => "The app now uses the Azure CLI, and the access token is removed",
+        SignInChange.ToToken => "The app now uses the access token",
+    };
 
     private async Task<bool> ClearListsAsync()
     {

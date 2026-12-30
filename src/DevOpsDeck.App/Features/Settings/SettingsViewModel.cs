@@ -465,6 +465,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
             return true;
         }
 
+        if (Is(name, ConnectionSettingsViewModel.ChangeSignInActionName))
+        {
+            Tab = SettingsTab.Connection;
+            Started = Connection.ChangeSignInAsync();
+            return true;
+        }
+
         if (Is(name, TokenTabViewModel.ScopesActionName))
         {
             Tab = SettingsTab.Connection;

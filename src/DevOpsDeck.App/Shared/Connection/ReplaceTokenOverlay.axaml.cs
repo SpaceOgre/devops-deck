@@ -8,7 +8,7 @@ using DevOpsDeck.App.Shared.Actions;
 namespace DevOpsDeck.App.Shared.Connection;
 
 /// <summary>
-/// Draws <see cref="ReplaceTokenPrompt"/>: the dialog takes the keyboard focus (its token box) and gives it back to where it
+/// Draws <see cref="ReplaceTokenPrompt"/>: the dialog takes the keyboard focus (its token box, or its button without one) and gives it back to where it
 /// was when it closes, else to <see cref="FocusFallback"/>.
 /// </summary>
 public partial class ReplaceTokenOverlay : UserControl
@@ -42,7 +42,8 @@ public partial class ReplaceTokenOverlay : UserControl
         {
             _focusBefore = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
             Dispatcher.UIThread.Post(
-                () => this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.Focus(NavigationMethod.Tab),
+                () => (this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(b => b.IsEffectivelyVisible)
+                    ?? this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "PrimaryButton") as Control)?.Focus(NavigationMethod.Tab),
                 DispatcherPriority.Loaded);
             return;
         }

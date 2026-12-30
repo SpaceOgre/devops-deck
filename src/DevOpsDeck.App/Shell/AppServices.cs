@@ -125,6 +125,9 @@ public sealed class AppServices
     /// <summary>The "Replace the token" dialog.</summary>
     public ReplaceTokenPrompt ReplaceToken => field ??= new ReplaceTokenPrompt(Connection, Actions, Launcher.OpenAsync, Avatars.ClearAsync, Drafts, Log);
 
+    /// <summary>The line at the top of the window while the Azure CLI's sign-in does not work.</summary>
+    public SignInLine SignInLine => field ??= new SignInLine(Connection, Sync, Actions, Launcher.OpenAsync);
+
     /// <summary>The team profile kept with the connection, and its export.</summary>
     public KeptProfile KeptProfile => field ??= new KeptProfile(Connection, Dialogs.SaveFileAsync, Actions, Log);
 

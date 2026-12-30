@@ -72,7 +72,7 @@ public closed record AzureCliProblem(string Message, string Advice, AzureCliLogi
     /// person's, and what is sent would go in the other's name.
     /// </summary>
     public sealed record AnotherPerson(string Organization, Guid? Tenant) : AzureCliProblem(
-        "The Azure CLI is now signed in as someone else.", $"Sign in as before, or connect to {Organization} again.", new AzureCliLogin(Tenant));
+        "The Azure CLI is now signed in as someone else.", "Sign in as before. To go on as the other person, disconnect in Settings and connect again.", new AzureCliLogin(Tenant));
 
     /// <summary>Nobody could be asked: no network, or Azure DevOps has a problem. It says nothing about the sign-in.</summary>
     public sealed record NotAsked(AdoErrorKind Why) : AzureCliProblem(

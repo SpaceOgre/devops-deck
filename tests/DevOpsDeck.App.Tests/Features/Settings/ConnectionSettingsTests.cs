@@ -25,7 +25,7 @@ public class ConnectionSettingsTests
         await page.WhenIdleAsync();
         await Assert.That(test.Handler.Requests).IsEmpty();
         await Assert.That(page.Organization).IsEqualTo("https://dev.azure.com/sample-org");
-        await Assert.That(page.SignedInAs).IsEqualTo("Signed in as Test User");
+        await Assert.That(page.SignedInAs).IsEqualTo("Access token, as Test User");
         await Assert.That(page.Projects.Rows.Single().Name).IsEqualTo("Sample Project");
         await Assert.That(page.Projects.Rows[0].Description).IsEqualTo("Team: Sample Project Team. No profile");
         await Assert.That(page.DisconnectNote).DoesNotContain("profile");
