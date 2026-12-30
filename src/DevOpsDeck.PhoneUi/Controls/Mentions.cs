@@ -176,6 +176,9 @@ internal sealed class MentionLines(IMarkdownMentions mentions, ICommand open) : 
         ArgumentNullException.ThrowIfNull(renderer);
         renderer.ObjectRenderers.Insert(0, new Links(mentions, open));
         renderer.ObjectRenderers.Insert(0, new Words(mentions));
+
+        // Every Markdown text of the phone is given this, so its tables are too.
+        PhoneTables.Register(renderer);
     }
 
     private sealed class Links(IMarkdownMentions mentions, ICommand open) : AvaloniaObjectRenderer<MentionInline>
