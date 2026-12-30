@@ -25,6 +25,8 @@ public sealed class NullArmTests
         var enums = 0;
         foreach (var project in _projects.Union(sources.Select(g => g.Key)))
         {
+            // A project whose files are not found would pass by having no switch in it.
+            await Assert.That(sources[project].Any()).IsTrue().Because($"{project} has no files under src");
             compiled.Add(NullArms.Compile(project, sources[project], compiled));
             var found = NullArms.Check(compiled[^1]);
             wrong.AddRange(found.Wrong);
