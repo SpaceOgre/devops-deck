@@ -13,6 +13,7 @@ on:
       # The shared screens and what they run on: a change there can break the iPhone's build, which only a Mac sees.
       - src/DevOpsDeck.PhoneUi/**
       - src/DevOpsDeck.Phone/**
+      - tools/licences/make_notices.py
       - .github/workflows/iphone.yml
   workflow_dispatch:
 
@@ -146,6 +147,22 @@ jobs:
           mkdir -p dist/Payload
           cp -R "$app" dist/Payload/
           (cd dist && zip -qry DevOpsDeck-invented.ipa Payload)
+
+      # The app's list of licences can only be written here, from this build (tools/licences/make_notices.py). The artifact
+      # is what to commit when the warning says that the committed one differs.
+      - name: Write the licences of what the iPhone app ships
+        run: |
+          set -euo pipefail
+          python3 tools/licences/make_notices.py --iphone
+          git add -N THIRD-PARTY-NOTICES-IPHONE.md
+          git diff --quiet -- THIRD-PARTY-NOTICES-IPHONE.md || echo "::warning::THIRD-PARTY-NOTICES-IPHONE.md differs from the build: commit the artifact iphone-notices."
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-notices
+          path: THIRD-PARTY-NOTICES-IPHONE.md
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Check the ipa
         run: |

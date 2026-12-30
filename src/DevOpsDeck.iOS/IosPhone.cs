@@ -13,7 +13,7 @@ internal sealed class IosPhone : IPhoneBrowser, IPhoneTexts, IPhoneLock, IPhoneF
     internal static PhoneDevice Device(Func<Phone.PhoneApp> app)
     {
         var phone = new IosPhone();
-        return new(app, phone, phone, phone, phone, phone);
+        return new(app, phone, phone, phone, phone, phone) { Licensed = typeof(IosPhone).Assembly };
     }
 
     public string? Open(Uri address) => NotYet("Opening a web page");

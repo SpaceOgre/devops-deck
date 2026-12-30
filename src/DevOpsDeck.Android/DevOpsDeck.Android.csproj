@@ -107,4 +107,9 @@
       <PublishReadyToRunCrossgen2ExtraArgs>$(PublishReadyToRunCrossgen2ExtraArgs);@(_LeftOut->'-r:%(Identity)', ';')</PublishReadyToRunCrossgen2ExtraArgs>
     </PropertyGroup>
   </Target>
+  <!-- The licences as About shows them (Shared/About/LicenceText in Core); an app has no other copy of them. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../LICENSE" LogicalName="licences/LICENSE" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../THIRD-PARTY-NOTICES-PHONE.md" LogicalName="licences/THIRD-PARTY-NOTICES.md" />
+  </ItemGroup>
 </Project>

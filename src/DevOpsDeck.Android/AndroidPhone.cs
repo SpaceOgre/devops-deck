@@ -15,6 +15,7 @@ internal sealed class AndroidPhone : IPhoneBrowser, IPhoneTexts, IPhoneLock, IPh
         var phone = new AndroidPhone();
         Host.Give(new(static () => AndroidHost.App, phone, phone, phone, phone, phone)
         {
+            Licensed = typeof(AndroidPhone).Assembly,
 #if FIXTURES
             SettingsRows = FixtureRows.Of,
 #endif

@@ -10,7 +10,7 @@ namespace DevOpsDeck.PhoneUi.Screens;
 /// <summary>The licences the app holds, read from itself and only when they are opened.</summary>
 internal static class Licences
 {
-    internal static IReadOnlyList<LicenceSection> Read() => LicenceText.Of(typeof(Licences).Assembly);
+    internal static IReadOnlyList<LicenceSection> Read() => LicenceText.Of(Host.Device.Licensed);
 
     internal static Control Header(Shell shell, string title, Control? way = null)
     {

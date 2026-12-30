@@ -112,6 +112,9 @@ internal sealed record SettingsRow(string Name, object?[] From, Func<Control> Dr
 internal sealed record PhoneDevice(
     Func<Phone.PhoneApp> App, IPhoneBrowser Browser, IPhoneTexts Texts, IPhoneLock Lock, IPhoneFiles Files, IPhoneWindow Window)
 {
+    /// <summary>The app's own assembly, which holds its licences: each app ships other packages.</summary>
+    public required System.Reflection.Assembly Licensed { get; init; }
+
     /// <summary>Rows of this app's own, above About.</summary>
     public Func<Phone.PhoneApp, IEnumerable<SettingsRow>> SettingsRows { get; init; } = static _ => [];
 }
