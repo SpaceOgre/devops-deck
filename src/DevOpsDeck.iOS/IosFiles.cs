@@ -58,7 +58,7 @@ internal static class IosFiles
     private static ChosenFile Read(NSItemProvider provider, CancellationToken ends)
     {
         (UTType Type, string Extension)[] known = [(UTTypes.Jpeg, ".jpg"), (UTTypes.Png, ".png"), (UTTypes.Gif, ".gif")];
-        var (type, extension) = known.FirstOrDefault(k => provider.HasItemConformingTo(k.Type.Identifier), (UTTypes.Image, string.Empty));
+        var (type, extension) = known.FirstOrDefault(k => provider.HasItemConformingTo(k.Type.Identifier), (Type: UTTypes.Image, Extension: string.Empty));
         var loaded = new TaskCompletionSource<NSData?>();
         provider.LoadDataRepresentation(type.Identifier, (data, _) => loaded.TrySetResult(data));
         loaded.Task.Wait(ends);
