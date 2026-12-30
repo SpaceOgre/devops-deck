@@ -359,7 +359,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
             {
                 if (Find(await ListProjectsAsync(current.Core), profile.Project) is not { } wanted)
                 {
-                    return (null, $"Its project, {profile.Project}, was not found in {current.Organization.Name}, or the token cannot see it.");
+                    return (null, $"Its project, {profile.Project}, was not found in {current.Organization.Name}, or you may not see it.");
                 }
 
                 project = wanted;
@@ -384,7 +384,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
 
         return DefaultTeam(teams, project.Name, current.Team) is { } picked
             ? (new Target(project, picked, profile.Team is null ? null : $"Team {profile.Team} was not found, so {picked.Name} was picked."), null)
-            : (null, $"{project.Name} has no team the token can see.");
+            : (null, $"{project.Name} has no team you can see.");
     }
 
     // Which project a file is applied to, beside the one on the screen: what the question says of it.

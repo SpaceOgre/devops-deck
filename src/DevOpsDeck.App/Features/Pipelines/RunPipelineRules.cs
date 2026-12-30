@@ -137,7 +137,7 @@ public static class RunPipelineRules
         return ex.StatusCode switch
         {
             HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized =>
-                $"You have no permission to queue {pipeline} (it needs \"Queue builds\" on the pipeline, and a token with the Build read and execute scope). {ex.Message}",
+                $"You have no permission to queue {pipeline} (it needs \"Queue builds\" on the pipeline{(ex.SignIn.HasScopes ? ", and a token with the Build read and execute scope" : string.Empty)}). {ex.Message}",
             HttpStatusCode.NotFound => $"Azure DevOps did not find {pipeline}: it may have been deleted, or you may not see it. {ex.Message}",
             HttpStatusCode.TooManyRequests => $"Azure DevOps asked the app to slow down; try again in a moment. {ex.Message}",
             _ when queueStatus == DefinitionQueueStatus.Disabled =>

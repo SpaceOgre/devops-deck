@@ -139,7 +139,7 @@ public static class CommentReactions
         return ex.Kind switch
         {
             AdoErrorKind.Forbidden or AdoErrorKind.Unauthorized =>
-                $"You may not react to this comment: the token needs {TokenScopes.WorkItems.Label}, or your account lacks the permission.",
+                $"You may not react to this comment: {ex.SignIn.Lacks(TokenScopes.WorkItems.Label, "your account lacks the permission")}.",
             AdoErrorKind.SignInRequired => $"Azure DevOps asks to sign in again, so the {what} was not sent.",
             AdoErrorKind.NotFound => $"The comment was not found (it may have been deleted), so the {what} was not sent.",
             AdoErrorKind.Network => $"Not known whether the {what} was sent: Azure DevOps did not answer.{later}",

@@ -87,7 +87,7 @@ public static class LoadWorkItemDetails
     {
         ArgumentNullException.ThrowIfNull(connection);
         var item = await connection.WorkItems.GetDetailsAsync(id, cancellationToken)
-            ?? throw new AdoApiException(AdoErrorKind.NotFound, $"Azure DevOps returned no work item {id}: it was deleted, or the token cannot read it.");
+            ?? throw new AdoApiException(AdoErrorKind.NotFound, $"Azure DevOps returned no work item {id}: it was deleted, or you may not read it.");
         return Map(item);
     }
 

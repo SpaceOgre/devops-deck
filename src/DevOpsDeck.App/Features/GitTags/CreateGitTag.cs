@@ -115,7 +115,10 @@ public static class CreateGitTag
         if (tag.HasMessage && error.Kind is (AdoErrorKind.Forbidden or AdoErrorKind.Unauthorized))
         {
             return new TagOutcome.MessageRefused(
-                $"{tag.Name} was not created. Azure DevOps refused a tag with a message and did not say why: most likely the token lacks the scope {TokenScopes.TagMessages.Label}. Without the message {TokenScopes.Code.Label} is enough.",
+                $"{tag.Name} was not created. Azure DevOps refused a tag with a message and did not say why"
+                    + (error.SignIn.HasScopes
+                        ? $": most likely the token lacks the scope {TokenScopes.TagMessages.Label}. Without the message {TokenScopes.Code.Label} is enough."
+                        : ". It may still create the tag without the message."),
                 error);
         }
 

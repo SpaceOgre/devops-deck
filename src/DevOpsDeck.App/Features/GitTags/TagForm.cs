@@ -90,8 +90,9 @@ public abstract partial class TagForm : ActionForm, IDisposable
     [ObservableProperty]
     public partial string Message { get; set; } = string.Empty;
 
-    /// <summary>Under the message: what it needs.</summary>
-    public string MessageNote => _context.MessageWasRefused
+    /// <summary>Under the message: what it needs; null when the sign-in has no scopes.</summary>
+    public string? MessageNote => !_context.Reads.Connection.Http.SignIn.HasScopes ? null
+        : _context.MessageWasRefused
         ? $"Left empty: Azure DevOps refused a message with this token before. It most likely needs {TokenScopes.TagMessages.Label}."
         : $"Only a message needs the token scope {TokenScopes.TagMessages.Label}.";
 

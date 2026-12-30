@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Auth;
 
 namespace DevOpsDeck.App.Features.PullRequests;
 
@@ -17,6 +18,9 @@ public sealed record CheckTests(RunTests? Tests, RunCoverage? Coverage)
     /// <summary>Azure DevOps refused the read (HTTP 403: a missing scope or permission).</summary>
     public bool IsRefused { get; init; }
 
+    /// <summary>How the person was signed in when it was refused, which says what may be missing.</summary>
+    public AdoSignIn SignIn { get; init; }
+
     /// <summary>Why the test results could not be read (not a refusal), or null.</summary>
     public string? TestsError { get; init; }
 
@@ -29,7 +33,7 @@ public sealed record CheckTests(RunTests? Tests, RunCoverage? Coverage)
     public DateTimeOffset FinishedAt { get; init; }
 
     /// <summary>A refusal: nothing to show, the scope named on the row.</summary>
-    public static CheckTests Refused(DateTimeOffset finishedAt) => new(null, null) { IsRefused = true, FinishedAt = finishedAt };
+    public static CheckTests Refused(DateTimeOffset finishedAt, AdoSignIn signIn) => new(null, null) { IsRefused = true, FinishedAt = finishedAt, SignIn = signIn };
 
     /// <summary>Either part is empty: no test runs, or no coverage published.</summary>
     public bool HasEmpty => Tests is null or { IsEmpty: true } || Coverage is null or { IsEmpty: true };
@@ -47,7 +51,7 @@ public sealed record CheckTests(RunTests? Tests, RunCoverage? Coverage)
 
     /// <summary>The row's short line, or null when the build published neither tests nor coverage.</summary>
     public string? Summary => IsRefused
-        ? $"Test results not shown: the token needs the {TokenScopes.TestManagement.Label} scope"
+        ? $"Test results not shown: {(SignIn.HasScopes ? $"the token needs the {TokenScopes.TestManagement.Label} scope" : "you may not see them")}"
         : RunTestRules.CheckSummary(Tests, Coverage);
 
     /// <summary>The first failed tests' names (<see cref="RunTestRules.MaxCheckNames"/>, then "and N more"), or null.</summary>
@@ -72,7 +76,7 @@ public sealed record CheckTests(RunTests? Tests, RunCoverage? Coverage)
         }
         catch (AdoApiException ex) when (ex.Kind == AdoErrorKind.Forbidden)
         {
-            return Refused(finishedAt);
+            return Refused(finishedAt, ex.SignIn);
         }
         catch (AdoApiException ex)
         {
@@ -87,7 +91,7 @@ public sealed record CheckTests(RunTests? Tests, RunCoverage? Coverage)
         }
         catch (AdoApiException ex) when (ex.Kind == AdoErrorKind.Forbidden)
         {
-            return Refused(finishedAt) with { Tests = tests };
+            return Refused(finishedAt, ex.SignIn) with { Tests = tests };
         }
         catch (AdoApiException ex)
         {

@@ -15,5 +15,10 @@ public static class SignInWords
 
         /// <summary>Who sees or does not see something: "the token" or "your account".</summary>
         public string Who => signIn.HasScopes ? "the token" : "your account";
+
+        /// <summary>Why something was refused: the token's scope, or else what the person may not do; only the latter without scopes.</summary>
+        /// <param name="scope">The scope as the page of tokens names it (<see cref="TokenScope.Label"/>).</param>
+        /// <param name="person">What the person may lack: <c>you may not change this wiki</c>.</param>
+        public string Lacks(string scope, string person) => signIn.HasScopes ? $"the token needs {scope}, or {person}" : person;
     }
 }

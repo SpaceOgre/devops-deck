@@ -141,7 +141,7 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
             var read = await _links.LoadWithStatesAsync([Id], cancellationToken);
             if (read.Count != 1)
             {
-                throw new AdoApiException(AdoErrorKind.NotFound, $"Azure DevOps returned no work item {IdText(Id)}: it was deleted, or the token cannot read it.");
+                throw new AdoApiException(AdoErrorKind.NotFound, $"Azure DevOps returned no work item {IdText(Id)}: it was deleted, or you may not read it.");
             }
 
             (item, type) = read[0];

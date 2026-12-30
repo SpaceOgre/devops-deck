@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Auth;
 
 namespace DevOpsDeck.App.Shell;
 
@@ -76,6 +77,8 @@ public sealed class PaletteSearch(FeatureRegistry registry, FeatureContext conte
         return error switch
         {
             AdoApiException api when source.Explain?.Invoke(api) is { } explained => explained,
+            AdoApiException { Kind: AdoErrorKind.SignInRequired or AdoErrorKind.Unauthorized, SignIn: AdoSignIn.AzureCli } cli => "Could not search: " + cli.Message,
+            AdoApiException { Kind: AdoErrorKind.Forbidden, SignIn: AdoSignIn.AzureCli } => "No access: you may not search here.",
             AdoApiException { Kind: AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden or AdoErrorKind.SignInRequired } =>
                 $"No access: the token needs the {source.Scope} (Read) scope, or it has expired.",
             AdoApiException api => "Could not search: " + api.Message,

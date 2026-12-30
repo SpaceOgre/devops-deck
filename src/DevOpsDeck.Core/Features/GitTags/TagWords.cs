@@ -8,7 +8,7 @@ public static class TagWords
 {
     /// <summary>For a person who may not create tags: no scope of a token changes that.</summary>
     public const string Permission =
-        "You may not create tags in this repository: it needs the permission \"Create tag\", which an administrator of the repository gives. Another token does not help.";
+        "You may not create tags in this repository: it needs the permission \"Create tag\", which an administrator of the repository gives.";
 
     /// <summary>Whether a refusal is about the person's permission on the repository, which no scope of the token changes.</summary>
     public static bool IsPermission(AdoApiException error)

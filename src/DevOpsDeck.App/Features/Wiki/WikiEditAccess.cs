@@ -31,7 +31,7 @@ internal sealed class WikiEditAccess : IDisposable
 
     /// <summary>Why <paramref name="place"/> cannot be written in, or null.</summary>
     public string? Problem(WikiPlace place) => WriteScopes.For(SaveName(place)) is { } write && _refused.Contains(write.What)
-        ? $"Azure DevOps refused the last save here: the token needs {TokenScopes.WikiEditing.Label}, or you may not change this wiki. F5 lets you try again."
+        ? $"Azure DevOps refused the last save here: {_connection.Http.SignIn.Lacks(TokenScopes.WikiEditing.Label, "you may not change this wiki")}. F5 lets you try again."
         : null;
 
     /// <summary>What was refused until now no longer counts.</summary>

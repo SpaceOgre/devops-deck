@@ -145,7 +145,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     public string Heading => IsFinding ? "Pages found" : "Pages";
 
     public string? Error => Lists?.Error is { } error
-        ? Lists.IsRefused ? $"{error} The Wiki page needs the token's scope {TokenScopes.Wiki.Label}." : error
+        ? Lists.IsRefused && Connection.Http.SignIn.HasScopes ? $"{error} The Wiki page needs the token's scope {TokenScopes.Wiki.Label}." : error
         : TreeLoad.Error ?? FindLoad.Error ?? Rows.Select(r => r.Below.Error).FirstOrDefault(e => e is not null);
 
     /// <summary>What stands in place of the rows: nothing read yet, no wiki, no page, none found; else null.</summary>

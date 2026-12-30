@@ -444,7 +444,7 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
 
         if (!found)
         {
-            throw new AdoApiException(AdoErrorKind.NotFound, $"Nothing was sent: work item {number} was deleted, or the token cannot read it.") { NothingWasSent = true };
+            throw new AdoApiException(AdoErrorKind.NotFound, $"Nothing was sent: work item {number} was deleted, or you may not read it.") { NothingWasSent = true };
         }
 
         if (!own)

@@ -22,14 +22,16 @@ public static class Disconnect
         return $"Disconnect from {connection.Organization.Name}?";
     }
 
-    /// <param name="secretStore">Where the token is.</param>
+    /// <param name="secretStore">Where the token is; null when the person signed in with the Azure CLI, which has none stored.</param>
     /// <param name="profile">The team profiles in words, or null without one.</param>
-    public static string Description(string secretStore, string? profile = null) =>
-        $"The token is removed from {secretStore}. The saved organisation, project and team, "
+    public static string Description(string? secretStore, string? profile = null) =>
+        (secretStore is null ? string.Empty : $"The token is removed from {secretStore}. ") + "The saved organisation, project and team, "
         + (profile is null ? string.Empty : $"{profile}, ")
         + "and this connection's stored lists (sprints and everything else the app keeps for offline use), and the files written for \"Send to Claude\", "
         + "are deleted from this computer, as is which pipeline runs you hid on My work and which wiki you chose. "
-        + "Nothing changes in Azure DevOps: revoke the token there if you no longer need it.";
+        + (secretStore is null
+            ? "Nothing changes in Azure DevOps, and the Azure CLI stays signed in on this computer."
+            : "Nothing changes in Azure DevOps: revoke the token there if you no longer need it.");
 
     /// <summary>Only with a connection.</summary>
     public static ActionAvailability Check(ConnectionService connection)
@@ -44,7 +46,8 @@ public static class Disconnect
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(current);
         var profile = kept?.AllInWords;
-        var description = Description(connection.SecretStoreDescription, profile)
+        var hasToken = connection.CliSignIn is null;
+        var description = Description(hasToken ? connection.SecretStoreDescription : null, profile)
             + (kept?.UnappliedInWords is { } changes ? $" {WordText.Capital(changes)} go too." : string.Empty)
             + (InWords(drafts) is { } comments ? $" {char.ToUpperInvariant(comments[0])}{comments[1..]} on pull requests, never published, go too: this computer has the only copy." : string.Empty)
             + (InWords(pages) is { } texts ? $" {char.ToUpperInvariant(texts[0])}{texts[1..]}, never saved to the wiki, go too: this computer has the only copy." : string.Empty);
@@ -59,7 +62,7 @@ public static class Disconnect
             "Disconnecting…",
             $"Disconnected from {current.Organization.Name}.",
             $"Deleted from this computer:\n"
-                + $"token {ConnectionService.SecretKey(current.Organization)}\n"
+                + (hasToken ? $"token {ConnectionService.SecretKey(current.Organization)}\n" : string.Empty)
                 + $"saved connection {current.Organization.Name} · {current.Project} · {current.Team}\n"
                 + (profile is null ? string.Empty : $"{profile}\n")
                 + $"stored lists of {current.Organization.Name}\n"
@@ -95,6 +98,7 @@ public static class Disconnect
     private static async Task SendAsync(ConnectionService connection, HandoffFiles? handoff, ConnectionDrafts? drafts, ConnectionWikiDrafts? pages)
     {
         Exception? failure = null;
+        var hadToken = connection.CliSignIn is null;
         try
         {
             await connection.DisconnectAsync();
@@ -117,7 +121,7 @@ public static class Disconnect
             .. filesDeleted ? Array.Empty<string>() : ["the files written for Send to Claude"],
             .. draftsDeleted ? Array.Empty<string>() : ["your draft comments"],
             .. pagesDeleted ? Array.Empty<string>() : ["your wiki texts"]]);
-        var message = $"Disconnected, and the token is deleted, but {left} could not {(filesDeleted && draftsDeleted && pagesDeleted ? "be" : "all be")} deleted from this computer.";
+        var message = $"Disconnected{(hadToken ? ", and the token is deleted" : string.Empty)}, but {left} could not {(filesDeleted && draftsDeleted && pagesDeleted ? "be" : "all be")} deleted from this computer.";
         throw failure is null
             ? new ActionFailedException(message) { PartWay = true }
             : new ActionFailedException(message, failure) { PartWay = true };

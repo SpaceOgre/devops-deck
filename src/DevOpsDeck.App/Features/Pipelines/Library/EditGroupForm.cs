@@ -75,7 +75,7 @@ public sealed partial class EditGroupForm : ActionForm, ITableForm, IDisposable
         ActiveConnection connection, GroupState group, ITextClipboard clipboard, TimeProvider clock, bool wasRefused)
     {
         (_connection, _group, _clipboard, _clock) = (connection, group, clipboard, clock);
-        _notice = wasRefused ? $"Azure DevOps refused a save with this token before. {EditVariableGroup.NeedsText}" : null;
+        _notice = wasRefused ? $"Azure DevOps refused a save before. {EditVariableGroup.NeedsText(connection.Http.SignIn)}" : null;
         Show(group, GroupEdits.None);
     }
 

@@ -282,7 +282,7 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
                 var there = _connection.Projects.Select(p => p.ProjectId).ToHashSet();
                 List<ConnectOption> others = [.. projects.Where(p => !there.Contains(p.Id))];
                 Fill(Projects, others, null, o => SelectedProject = o);
-                ProjectsError = others.Count == 0 ? $"The token sees no other project of {_current.Organization.Name}." : null;
+                ProjectsError = others.Count == 0 ? $"You can see no other project of {_current.Organization.Name}." : null;
             }
             else
             {
@@ -323,7 +323,7 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
             }
 
             Fill(Teams, teams, ConnectionSwitcher.DefaultTeam(teams, project.Name, Adds ? null : _current.Team), o => SelectedTeam = o);
-            TeamsError = teams.Count == 0 ? $"{project.Name} has no team the token can see. Pick another project." : null;
+            TeamsError = teams.Count == 0 ? $"{project.Name} has no team you can see. Pick another project." : null;
         }
         catch (AdoApiException ex) when (read == _teamReads)
         {

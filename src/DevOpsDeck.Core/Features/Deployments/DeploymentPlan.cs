@@ -68,9 +68,9 @@ public abstract class DeploymentPlan(ActiveConnection connection, TargetDeployme
     /// <summary>Whether the target's own environment is production.</summary>
     protected bool IsProduction => Connection.Profile.IsProduction(Target.Target.Environment);
 
-    /// <summary>Who Azure DevOps records as requesting it: the token's user.</summary>
+    /// <summary>Who Azure DevOps records as requesting it: the person who is signed in.</summary>
     protected string RequesterLine =>
-        $"Azure DevOps records it as requested by {Connection.UserName ?? "the token's user"} (the token's user).";
+        $"Azure DevOps records it as requested by {Connection.UserName ?? "the person who is signed in"}.";
 
     /// <summary>What an environment runs now and what it gets: <c>Prod (production): v2.7.1 (run 9119) → v2.8.0</c>.</summary>
     protected static string ReplacesLine(DeployEnvironment environment, string what)

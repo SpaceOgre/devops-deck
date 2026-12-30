@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Auth;
 using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Features.Pipelines;
@@ -190,8 +191,9 @@ public static class RunTestRules
     public const int MaxCheckNames = 3;
 
     /// <summary>What the pane and a check say for a 403: the scope in the app's words.</summary>
-    public static readonly string ForbiddenText =
-        $"Azure DevOps refused to show the test results (HTTP 403): the token needs the {TokenScopes.TestManagement.Label} scope, or your account the permission to view test results.";
+    private static string ForbiddenText(AdoSignIn signIn) => signIn.HasScopes
+        ? $"Azure DevOps refused to show the test results (HTTP 403): the token needs the {TokenScopes.TestManagement.Label} scope, or your account the permission to view test results."
+        : "Azure DevOps refused to show the test results (HTTP 403): your account lacks the permission to view test results.";
 
     /// <summary>The outcomes counted as failed.</summary>
     private static readonly string[] _failedOutcomes = ["Failed", "Error", "Timeout", "Aborted"];
@@ -508,7 +510,7 @@ public static class RunTestRules
     }
 
     private static AdoApiException Forbidden(AdoApiException ex) =>
-        new(AdoErrorKind.Forbidden, ForbiddenText, ex.StatusCode, ex.RequestPath, innerException: ex);
+        new(AdoErrorKind.Forbidden, ForbiddenText(ex.SignIn), ex.StatusCode, ex.RequestPath, innerException: ex) { SignIn = ex.SignIn };
 
     /// <summary>The web page of a test run, only when the answer's address is https on the organisation's own host.</summary>
     public static Uri? OwnedWebUrl(string? address, ActiveConnection? connection) =>

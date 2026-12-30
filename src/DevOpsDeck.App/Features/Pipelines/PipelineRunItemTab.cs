@@ -238,7 +238,7 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
         var runs = await Connection.Builds.ListRunsByIdAsync(Connection.Project, [Id], cancellationToken);
         return runs.FirstOrDefault(r => r.Id == Id) is { } run
             ? new Snapshot<PipelineRunSnapshot>(LoadPipelineRuns.Map(run), Now)
-            : throw new AdoApiException(AdoErrorKind.NotFound, $"Azure DevOps returned no run {IdText(Id)}: it was deleted, or the token cannot read it.");
+            : throw new AdoApiException(AdoErrorKind.NotFound, $"Azure DevOps returned no run {IdText(Id)}: it was deleted, or you may not read it.");
     }
 
     private PipelineRunSnapshot? Listed(PipelineRunLists? lists) => lists?.Find(Id);
