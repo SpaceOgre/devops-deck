@@ -13,6 +13,12 @@ public sealed record PhoneOs(string Name, string Clearing)
 
     /// <summary>What a person gives it, after "ask for" and "Use".</summary>
     public string Given { get; init; } = "your finger, face or PIN";
+
+    /// <summary>
+    /// The system says whether the phone was locked while the app was away. Where it does not, the app asks every time it
+    /// is on screen again.
+    /// </summary>
+    public bool TellsWhetherLocked { get; init; } = true;
 }
 
 /// <summary>Why the phone cannot ask who you are, which only its app knows. Where it can, there is none of these.</summary>

@@ -358,8 +358,8 @@ public sealed class LockTests
     public async Task The_words_are_what_it_does()
     {
         await Assert.That(LockRule.Wait).IsEqualTo(TimeSpan.FromMinutes(1));
-        await Assert.That(LockWords.Under(isOn: true)).IsEqualTo("When you open the app, and when you have been away for more than a minute.");
-        await Assert.That(LockWords.Under(isOn: false)).IsEqualTo("Off: anyone who holds your unlocked phone can read and change things in your name.");
+        await Assert.That(LockWords.Under(isOn: true, InventedApp.Android)).IsEqualTo("When you open the app, and when you have been away for more than a minute.");
+        await Assert.That(LockWords.Under(isOn: false, InventedApp.Android)).IsEqualTo("Off: anyone who holds your unlocked phone can read and change things in your name.");
         await Assert.That(LockWords.Explained(InventedApp.Android)[1]).StartsWith("These ask for your finger, face or PIN every time, also with the lock off:");
 
         using var phone = await OpenAsync();

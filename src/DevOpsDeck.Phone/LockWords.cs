@@ -7,7 +7,9 @@ public static class LockWords
     public static string Ask(PhoneOs os) => $"Ask for {os.Proof}";
 
     /// <summary>Under the switch while it is on: when it asks, and nothing more.</summary>
-    public const string On = "When you open the app, and when you have been away for more than a minute.";
+    public static string On(PhoneOs os) => os.TellsWhetherLocked
+        ? "When you open the app, and when you have been away for more than a minute."
+        : "When you open the app, and each time you come back to it.";
 
     /// <summary>Under it while it is off: what that risks. The rest is behind <see cref="How"/>.</summary>
     public const string Off = "Off: anyone who holds your unlocked phone can read and change things in your name.";
@@ -33,14 +35,16 @@ public static class LockWords
             + "• turning on Start deployments, starting each deployment and creating a tag\n"
             + "• setting auto-complete\n"
             + "• approving a pull request, or publishing a draft, that can merge by it",
-        $"The app also asks within the minute when it sees that the phone was locked meanwhile, and whenever {os.Name} had stopped the app.",
+        os.TellsWhetherLocked
+            ? $"The app also asks within the minute when it sees that the phone was locked meanwhile, and whenever {os.Name} had stopped the app."
+            : $"{os.Name} does not say whether the phone was locked meanwhile, so the app asks each time you come back to it.",
         $"The token is stored encrypted, and {os.Name} decrypts it only while the phone is unlocked. While the app runs, the token is in the phone's memory too.",
         "The lock closes the app's screens. It is not what encrypts the token.",
         "If you lose the phone, revoke the token in the browser. It then stops working everywhere.",
     ];
 
     /// <summary>What is under the switch.</summary>
-    public static string Under(bool isOn) => isOn ? On : Off;
+    public static string Under(bool isOn, PhoneOs os) => isOn ? On(os) : Off;
 
     /// <summary>What is under "Remember the lists".</summary>
     public static string UnderLists(bool isOn, PhoneOs os) => isOn
