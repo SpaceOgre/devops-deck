@@ -23,10 +23,7 @@ emoji shortcodes; YAML front matter is hidden. A single newline inside a paragra
 it (`UseSoftlineBreakAsHardlineBreak`; code keeps its own lines). Mermaid is [drawn](diagrams.md). Footnotes, math and other extensions show as text. The text is
 selectable. Theme: `Markdown/MarkdownTheme.axaml` maps MarkView's resource keys to our tokens in both themes (included
 in `App.axaml` as XAML, which keeps it AOT clean; including it from code gives IL2026), plus `Inset.Code` and
-`Inset.Cell`. Tables size each column by its longest cell (`WeightedTables`, clamped 10 to 40) instead of equal widths,
-and no column is narrower than its longest word (`TableWidths`: up to 24 characters, past which a word may break; a short
-text stays in one line up to 12). A table that then does not fit moves sideways in itself (`ScrollingTable`: a scroll bar,
-a sideways wheel or Shift and the wheel; the phone's `WideBlock`: a finger). `MarkdownTableTests` holds this.
+`Inset.Cell`. Tables: [below](#tables).
 
 - **HTML**: `.DisableHtml()` parses every tag as literal text, so `<script>`, `<img>`, `<a>` or `<div>` show as
   written and nothing is run or loaded. The exceptions are `<details>` and a short fixed list of inline tags (both
@@ -236,6 +233,13 @@ warnings; and the run cost (a dense block at `MaxRuns` with `--timing-probe`).
 Unverified against Azure DevOps: the attachment address forms (`{org}/{projectId}/_apis/git/repositories/
 {repoId}/pullRequests/{id}/attachments/{name}` is from the REST reference; an organisation on `*.visualstudio.com`
 whose attachments use dev.azure.com addresses would load them without the token and fail).
+
+## Tables
+
+Each column is weighted by its longest cell (`WeightedTables`) and is never narrower than its longest word
+(`TableWidths`, which has the limits). A table that then does not fit moves sideways in itself: on the desktop a scroll bar,
+a sideways wheel or Shift and the wheel (`ScrollingTable`), on the phone a finger (`PhoneTables`). `MarkdownTableTests`
+holds this.
 
 ## Selecting on the phone
 

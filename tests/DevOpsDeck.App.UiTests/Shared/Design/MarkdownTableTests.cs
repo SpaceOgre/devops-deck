@@ -20,7 +20,7 @@ public class MarkdownTableTests
         | From | To | What changes in the release | `dependency name` | Version |
         |---|---|---|---|---|
         | 4.2 | 4.3 | The retry budget is counted for each request | `retryBudgetPerRequest` | 2026-12-30 |
-        | Friday | Monday | [Release notes](https://example.com/notes) | services/orders/src/Orders.Api/RetryBudget.cs | pneumonoultramicroscopicsilicovolcanoconiosis |
+        | `HttpRetryStrategyOptions` | Monday | [Release notes](https://example.com/notes) | services/orders/src/Orders.Api/RetryBudget.cs | pneumonoultramicroscopicsilicovolcanoconiosis |
         """;
 
     private const string Unbreakable = "pneumonoultramicroscopicsilicovolcanoconiosis";
@@ -52,7 +52,7 @@ public class MarkdownTableTests
         await Assert.That(broken).IsEmpty();
         await Assert.That(bars[240]).IsTrue();
         await Assert.That(bars[1000]).IsFalse();
-        await Assert.That(selected).Contains("pneumono").And.Contains("Friday");
+        await Assert.That(selected).Contains("pneumono").And.Contains("Monday");
     }
 
     [Test]

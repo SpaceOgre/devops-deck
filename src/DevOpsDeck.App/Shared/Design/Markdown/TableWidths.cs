@@ -61,7 +61,7 @@ internal static class TableWidths
 
         line.EndWord();
         var character = Width("n", new Typeface(text.FontFamily), text.FontSize);
-        return Math.Max(Math.Min(line.Whole, Words * character), Math.Min(line.Longest, LongestWord * character));
+        return Math.Max(Math.Min(line.Whole, Words * character), line.Longest);
     }
 
     private static void Read(InlineCollection inlines, Line line)
@@ -81,7 +81,7 @@ internal static class TableWidths
                     break;
                 case InlineUIContainer { Child: { } child }:
                     child.Measure(Size.Infinity);
-                    line.Add(child.DesiredSize.Width);
+                    line.Add(child.DesiredSize.Width, 1);
                     break;
             }
         }
@@ -95,6 +95,7 @@ internal static class TableWidths
     {
         private readonly StringBuilder _piece = new();
         private double _word;
+        private int _letters;
 
         internal double Longest { get; private set; }
 
@@ -122,23 +123,26 @@ internal static class TableWidths
             Flush(typeface, size);
         }
 
-        internal void Add(double width)
+        internal void Add(double width, int letters)
         {
             _word += width;
+            _letters += letters;
             Whole += width;
         }
 
         internal void EndWord()
         {
-            Longest = Math.Max(Longest, _word);
+            // Counted in the word's own letters: code is wider than the text around it.
+            Longest = Math.Max(Longest, _letters > LongestWord ? _word * LongestWord / _letters : _word);
             _word = 0;
+            _letters = 0;
         }
 
         private void Flush(Typeface typeface, double size)
         {
             if (_piece.Length > 0)
             {
-                Add(Width(_piece.ToString(), typeface, size));
+                Add(Width(_piece.ToString(), typeface, size), _piece.Length);
                 _piece.Clear();
             }
         }
