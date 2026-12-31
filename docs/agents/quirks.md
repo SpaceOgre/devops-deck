@@ -838,3 +838,9 @@ policy's `settings.buildDefinitionId`), and that a higher build id is a newer ru
 - `{organisation}/_usersSettings/tokens` as the address of the tokens page is assumed.
 - Microsoft is retiring tokens made for all organisations; its pages give two different dates, so the app gives none.
 **Creating a tag**: a message without its scope gets 403 or 401 (not known). [Documented and assumed](tags.md#documented-and-assumed).
+
+## A run's YAML
+
+[Which stage waits for which](pipelines.md#which-stage-waits-for-which) rests on: seen, not documented, a run's log 1
+is its YAML after templates, with `stages:` written out. Assumed: it keeps each `dependsOn` as written (documented:
+none waits for the stage before) and names stages as the timeline's `identifier`.

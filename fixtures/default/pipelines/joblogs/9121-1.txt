@@ -1,0 +1,18 @@
+trigger: none
+pool:
+  vmImage: ubuntu-24.04
+stages:
+- stage: build
+  displayName: Build
+  jobs:
+  - job: build_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"
+- stage: test
+  displayName: Test
+  jobs:
+  - job: test_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"

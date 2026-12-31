@@ -210,10 +210,10 @@ seldom touch the same line.
   `open-job[:<job name>]` (its first failed job, else that one), `open-failed-job` (its first failed job, and nothing when
   none failed), `open-step:<step name or number>`, `close-log`, `refresh-log` (the job again: its timeline, then the shown
   step's log), `find[:<text>]`, `log-times:on|off` and
-  `focus-log-steps` (F: the keyboard between the steps and the log) (see [Job logs](run-logs-and-tests.md#job-logs)), and
+  `focus-log-steps` (F: between steps and log) (see [Job logs](run-logs-and-tests.md#job-logs)), and
   `show-tests` (closes the log and shows the Tests tab at its failed tests; see [Tests and coverage](run-logs-and-tests.md#tests)),
   and `tab:stages|tests|coverage` (or `tab:1` to `tab:3`: the run pane's tabs; see [Run pane tabs](pipelines.md#the-run-pane)),
-  `coverage-open:<folder>` (opens the coverage tree's folder row of that name) and `coverage-filter:<text>` (its filter
+  `choose-stage:<stage>` (clicks its [box](pipelines.md#which-stage-waits-for-which)), `coverage-open:<folder>` (opens that folder in the coverage tree) and `coverage-filter:<text>` (its filter
   box), each showing the Coverage tab (see [Tests and coverage](run-logs-and-tests.md#tests)).
 - **The Pull requests page**: `view:<name>` (`view:all`, `view:Mine` or a saved view), `filter:<field>=<value>`
   (`repository`, `author`, `reviewer`, `target`, `tag`, `text`, `draft=only|no|any`, `flagged=yes|no`, `abandoned=yes|no` (the

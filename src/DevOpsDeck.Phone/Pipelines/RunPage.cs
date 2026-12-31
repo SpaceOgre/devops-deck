@@ -28,6 +28,8 @@ public sealed class RunPage
     private readonly AnsweredApprovals _answered;
     private readonly TimeProvider _time;
     private readonly HashSet<string> _toggled = [];
+    private DeclaredStages? _declared;
+    private IReadOnlyList<StageSnapshot>? _askedFor;
     private DateTimeOffset? _stagesOf;
     private Task? _reading;
     private bool _isClosed;
@@ -58,6 +60,12 @@ public sealed class RunPage
     public Load<PipelineRunSnapshot> Run { get; }
 
     public Load<IReadOnlyList<StageSnapshot>> Stages { get; }
+
+    /// <summary>
+    /// Which stage waits for which, of the stages as they are now; null while that is not known, and for good when the
+    /// run's YAML does not say it of these stages.
+    /// </summary>
+    public StageGraph? Graph => _declared is { } declared && Shown?.Stages is { } stages ? StageGraph.Match(declared, stages) : null;
 
     /// <summary>Its test runs with their numbers, and none of their tests (<see cref="WantsTests"/>).</summary>
     public Load<OfRun<RunTests>> Tests { get; }
@@ -231,6 +239,9 @@ public sealed class RunPage
                 return;
             }
 
+            // Which stage waits for which comes after the stages and holds nothing up.
+            var declared = DeclaredAsync();
+
             if (WaitingStages.Any() && (pulled || Approvals.Trouble is null || Approvals.IsDue)
                 && await Approvals.RunAsync(ct => LoadApprovals.PendingAsync(_connection, ct)) && Approvals.Value is { } pending)
             {
@@ -254,6 +265,8 @@ public sealed class RunPage
                 var end = Run.Value!.FinishedAt;
                 await Tests.RunAsync(async ct => new OfRun<RunTests>(Same(await RunTestRules.ReadTestRunsAsync(_connection, Id, ct), end), end));
             }
+
+            await declared;
         }
 
         // False when one of the two could not be read.
@@ -292,6 +305,31 @@ public sealed class RunPage
         }
 
         Task StagesAsync() => Stages.RunAsync(ct => LoadPipelineRuns.StagesAsync(_connection, Id, ct));
+    }
+
+    // Read once, of a run with two stages or more (StageLists keeps it); a failure says nothing. Not stopped when the page
+    // closes: the one small answer is kept for the next time.
+    private async Task DeclaredAsync()
+    {
+        // Once for the stages as read: after a failure it is asked again when they are read again.
+        if (_declared is not null || Shown is not { Stages: { } stages } run || !StageGraph.CanHave(stages) || ReferenceEquals(_askedFor, stages))
+        {
+            return;
+        }
+
+        _askedFor = stages;
+
+        var lists = StageLists.For(_connection);
+        if (!lists.IsKnown(Id, out var declared))
+        {
+            declared = await lists.ReadAsync(Id, !run.IsActive, CancellationToken.None);
+        }
+
+        if (declared is not null && !_isClosed)
+        {
+            _declared = declared;
+            OnChanged();
+        }
     }
 
     // The same numbers again are the ones from before, so that what was read for them is not read again.

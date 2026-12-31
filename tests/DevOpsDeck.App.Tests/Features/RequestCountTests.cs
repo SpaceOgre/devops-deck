@@ -365,7 +365,8 @@ public class RequestCountTests
         // With them, once a minute, the run itself by id (its timeline is not read twice).
         await Wait.ForAsync(tab.BeatParkedAsync(beat));
         await tab.WhenIdleAsync();
-        await Assert.That(fixtures.Requests.Count - before).IsEqualTo(3);
+        // (The run's YAML, which it has none to give while it runs, is asked with each timeline and is left out here.)
+        await Assert.That(fixtures.Requests.Skip(before).Count(r => !DefaultFixtures.IsYamlRead(r))).IsEqualTo(3);
 
         // Hidden (another tab shown, the side pane hidden): nothing.
         tab.OnHidden();

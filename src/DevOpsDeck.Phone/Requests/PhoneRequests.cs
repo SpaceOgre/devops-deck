@@ -129,6 +129,7 @@ public static class PhoneRequests
         new("BuildClient.GetRunAsync", "GET", Runs + "/{n}", "a run the app started, until the lists have it"),
         new("BuildClient.GetTimelineAsync", "GET", Runs + "/{n}/timeline", "a run's stages, jobs and steps"),
         new("BuildClient.GetEarlierTimelineAsync", "GET", Runs + "/{n}/timeline/{id}", "how a deploy stage ended before it was run again"),
+        new("BuildClient.GetRunYamlAsync", "GET", Runs + "/{n}/logs/{n}", "a run's YAML, for which stage waits for which"),
         new("BuildClient.GetLogTailAsync", "GET", Runs + "/{n}/logs/{n}", "the end of a step's log"),
         new("BuildClient.GetLogTailAsync", "GET", Runs + "/{n}/logs", "how many lines a long log has"),
         new("ApprovalsClient.ListPendingAsync", "GET", "{name}/_apis/pipelines/approvals", "the approvals that wait"),

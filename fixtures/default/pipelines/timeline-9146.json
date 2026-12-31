@@ -47,9 +47,9 @@
       "errorCount": 0,
       "issues": [],
       "log": {
-        "id": 1,
+        "id": 9,
         "type": "Container",
-        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9146/logs/1"
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9146/logs/9"
       }
     },
     {

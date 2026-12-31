@@ -19,6 +19,31 @@
         <Style Selector="StackPanel.stage.implicit > :is(Control).nested">
             <Setter Property="Margin" Value="0" />
         </Style>
+        <!-- A stage's box of the picture: the chosen one filled, the ones it waits for outlined. -->
+        <Style Selector="Button.stagebox">
+            <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.stagebox:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+        </Style>
+        <Style Selector="Button.stagebox.lit, Button.stagebox.chosen">
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="Button.stagebox.lit /template/ ContentPresenter#PART_ContentPresenter, Button.stagebox.chosen /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="Button.stagebox.chosen">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+        </Style>
+        <Style Selector="Button.stagebox.chosen /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+        </Style>
     </UserControl.Styles>
     <Panel>
     <!-- The run: its top (header, what needs attention, actions, facts), then the tabs
@@ -98,7 +123,7 @@
         </c:TabBar>
 
         <Panel IsVisible="{Binding HasSelection}">
-            <DockPanel IsVisible="{Binding IsStagesTab}">
+            <DockPanel IsVisible="{Binding IsStagesTab}" design:ListKeyboard.EscapeCommand="{Binding Picture.UnchooseCommand}">
                 <c:ReadableWidth DockPanel.Dock="Top" Margin="{StaticResource Inset.PaneTabs}" IsVisible="{Binding HasFoldableJobs}">
                     <DockPanel HorizontalSpacing="{StaticResource Space.1}">
                         <Button DockPanel.Dock="Right" Classes="ghost" Content="Collapse all" Command="{Binding CollapseAllJobsCommand}" />
@@ -110,12 +135,56 @@
                 <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.6}">
                 <!-- Stages, with each failed job's first error; "Jobs" for a run whose only stage is the implicit one
                      (a pipeline whose YAML has no stages): that stage's line is hidden and its jobs are not indented. -->
+                <!-- Which stage waits for which, as boxes above the list; in a narrow pane the lines stand at the left of the
+                     list's rows instead. -->
+                <Border x:Name="PictureSection" IsVisible="{Binding Picture.ShowsBoxes}" BorderBrush="{DynamicResource Border.Subtle}"
+                        BorderThickness="{StaticResource Edge.Bottom}" Padding="{StaticResource Inset.PictureBottom}">
+                    <Panel DataContext="{Binding Picture}" x:DataType="pl:RunStagePicture">
+                    <pl:StageLinesView />
+                    <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <pl:StageBoxesPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="pl:StageBoxItem">
+                                <Button Classes="stagebox" Classes.chosen="{Binding IsChosen}" Classes.lit="{Binding IsLit}" Click="OnStageBoxClick"
+                                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                        AutomationProperties.Name="{Binding Spoken}" ToolTip.Tip="{Binding Tip}">
+                                    <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                        <c:StatusDot DockPanel.Dock="Left" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Classes="small title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="small muted" Text="{Binding State}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    </Panel>
+                </Border>
                 <StackPanel x:Name="StagesSection">
-                    <ItemsControl ItemsSource="{Binding Selected.Stages}">
+                    <ItemsControl x:Name="StageList" ItemsSource="{Binding Picture.Rows}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="pl:StageRow">
+                                <DockPanel>
+                                <pl:StageLaneGutter DockPanel.Dock="Left" Row="{Binding Lane}" Lanes="{Binding Lanes}" IsVisible="{Binding HasLane}"
+                                                    LaneWidth="{StaticResource Size.StageLane}" HeadHeight="{StaticResource Size.Row.Compact}">
+                                    <Border Background="{DynamicResource Surface.App}" CornerRadius="{StaticResource Radius.Pill}">
+                                        <c:StatusDot Status="{Binding Status}" ShowGlyph="True" />
+                                    </Border>
+                                </pl:StageLaneGutter>
                                 <StackPanel Classes="stage" Classes.implicit="{Binding IsImplicit}">
-                                    <c:ListRow Status="{Binding Status}" Title="{Binding Name}" Metadata="{Binding State}" IsVisible="{Binding !IsImplicit}" />
+                                    <c:ListRow Status="{Binding Status}" Title="{Binding Name}" Metadata="{Binding State}" IsVisible="{Binding ShowsListRow}" />
+                                    <SelectableTextBlock Classes="small muted nested" Text="{Binding After}" TextWrapping="Wrap" IsVisible="{Binding HasAfterLine}" />
+                                    <StackPanel IsVisible="{Binding HasLane}" Margin="{StaticResource Inset.Row}">
+                                        <Border Height="{StaticResource Size.Row.Compact}">
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Classes="small muted" Text="{Binding Under}" TextWrapping="Wrap" />
+                                    </StackPanel>
                                     <!-- The approval the stage waits for: a link, as the pull request above. -->
                                     <Panel Classes="nested" IsVisible="{Binding HasApproval}">
                         <c:LinkButton DataContext="{Binding Approval}" x:DataType="pl:ItemLinkRow" Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnLinkClick"
@@ -220,6 +289,7 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </StackPanel>
+                                </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

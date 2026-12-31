@@ -115,7 +115,12 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
 
     protected override bool StartContentAction(string name) => Detail.StartAction(name);
 
-    protected override Task ContentLoaded() => Task.WhenAll(Detail.TimelineLoaded, Detail.PullRequestRead.Loaded);
+    protected override async Task ContentLoaded()
+    {
+        await Task.WhenAll(Detail.TimelineLoaded, Detail.PullRequestRead.Loaded);
+        // Read only once the stages are known.
+        await Detail.Picture.Loaded;
+    }
 
     protected override void ShownChanged()
     {

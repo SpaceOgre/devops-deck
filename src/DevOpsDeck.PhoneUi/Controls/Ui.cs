@@ -410,6 +410,12 @@ internal static class Ui
             MinHeight = Sizes.Touch,
             BorderThickness = new Thickness(0, 0, 0, 1),
         }.Token(Border.BorderBrushProperty, "Border.Subtle");
+        return Tappable(line, name, tap);
+    }
+
+    /// <summary>A row the whole width that a tap does something with; with none it is only the row.</summary>
+    internal static Control Tappable(Control line, string name, Action? tap)
+    {
         if (tap is null)
         {
             return line;
