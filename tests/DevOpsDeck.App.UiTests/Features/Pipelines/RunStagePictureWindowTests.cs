@@ -65,7 +65,8 @@ public class RunStagePictureWindowTests
                 found.Add($"lit {string.Join(", ", lit)}");
             }
 
-            foreach (var width in LayoutWidths.Sweep(440, 900))
+            // And one after the other, so that the four columns do not divide them all.
+            foreach (var width in LayoutWidths.Sweep(440, 900).Concat([847, 848, 849, 850]))
             {
                 window.Width = width;
                 Layouts.Settle(window);
@@ -86,7 +87,8 @@ public class RunStagePictureWindowTests
                     .Select(b => b.TranslatePoint(new Point(b.Bounds.Width, 0), view)!.Value.X)
                     .DefaultIfEmpty(0)
                     .Max();
-                if (right > view.Bounds.Width + 0.5)
+                var section = view.FindControl<Border>("PictureSection")!;
+                if (fits && right > section.TranslatePoint(new Point(section.Bounds.Width, 0), view)!.Value.X + 0.1)
                 {
                     found.Add($"{width} px cuts a box off at {right:0}");
                 }

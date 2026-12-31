@@ -36,8 +36,11 @@ public sealed record StageBoxSizes(double Min, double Max, double Gap, double He
         return boxes.Tallest <= MostInColumn && (boxes.Columns * Min) + ((boxes.Columns - 1) * Gap) <= width;
     }
 
-    /// <summary>The box width for the room there is.</summary>
-    public double WidthFor(int columns, double width) => Math.Clamp((width - ((columns - 1) * Gap)) / columns, Min, Max);
+    /// <summary>
+    /// The box width for the room there is, a whole number: a broken one is rounded up at each box, and the last one's edge
+    /// was then cut off.
+    /// </summary>
+    public double WidthFor(int columns, double width) => Math.Clamp(Math.Floor((width - ((columns - 1) * Gap)) / columns), Min, Max);
 }
 
 /// <summary>A box of the picture: what the list says of the stage, and whether the chosen one waits for it.</summary>
