@@ -19,12 +19,33 @@ public sealed class StageWaitsTests
         await run.OpenAsync();
         await run.OpenAsync();
         await run.RefreshAsync();
+        await run.YamlRead;
 
         var names = run.Shown!.Stages!.Select(s => s.Name).ToList();
         await Assert.That(run.Graph!.After(names.IndexOf("Deploy to Prod"), names)).IsEqualTo("after Smoke tests and Deploy to Demo");
         await Assert.That(run.Graph.Lanes().Fits).IsTrue();
         await Assert.That(OfYaml.Count()).IsEqualTo(1);
         await Assert.That(phone.Unanswered).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_slow_YAML_holds_up_no_read_and_one_that_arrives_after_a_touch_waits_until_the_page_is_shown_again()
+    {
+        var release = new TaskCompletionSource();
+        using var phone = _watched.Open(around: inner => new WaitingNetwork(inner,
+            r => r.RequestUri!.AbsolutePath.EndsWith("/logs/1", StringComparison.Ordinal) ? release.Task : Task.CompletedTask));
+        var run = phone.Session.Run(9200);
+
+        await run.OpenAsync();
+        await run.RefreshAsync();
+        await Assert.That(run.YamlRead.IsCompleted).IsFalse();
+        run.Touched();
+        release.SetResult();
+        await run.YamlRead;
+        await Assert.That(run.Graph).IsNull();
+
+        await run.OpenAsync();
+        await Assert.That(run.Graph).IsNotNull();
     }
 
     [Test]
@@ -35,6 +56,7 @@ public sealed class StageWaitsTests
         {
             var run = phone.Session.Run(id);
             await run.OpenAsync();
+            await run.YamlRead;
 
             await Assert.That(run.Graph).IsNull();
             await Assert.That(run.Stages.Trouble).IsNull();

@@ -133,8 +133,6 @@
             <ScrollViewer x:Name="StagesScroll">
                 <c:ReadableWidth>
                 <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.6}">
-                <!-- Stages, with each failed job's first error; "Jobs" for a run whose only stage is the implicit one
-                     (a pipeline whose YAML has no stages): that stage's line is hidden and its jobs are not indented. -->
                 <!-- Which stage waits for which, as boxes above the list; in a narrow pane the lines stand at the left of the
                      list's rows instead. -->
                 <Border x:Name="PictureSection" IsVisible="{Binding Picture.ShowsBoxes}" BorderBrush="{DynamicResource Border.Subtle}"
@@ -165,6 +163,8 @@
                     </ItemsControl>
                     </Panel>
                 </Border>
+                <!-- Stages, with each failed job's first error; "Jobs" for a run whose only stage is the implicit one
+                     (a pipeline whose YAML has no stages): that stage's line is hidden and its jobs are not indented. -->
                 <StackPanel x:Name="StagesSection">
                     <ItemsControl x:Name="StageList" ItemsSource="{Binding Picture.Rows}">
                         <ItemsControl.ItemTemplate>

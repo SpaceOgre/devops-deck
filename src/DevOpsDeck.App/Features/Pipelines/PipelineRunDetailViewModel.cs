@@ -59,7 +59,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         Tests.FailedTestsChanged += (_, _) => ShowJobs(keep: true);
         Tests.CoverageRowsChanged += (_, _) => KeepCoverageCursor();
         Top = new PipelineRunPaneTop(this);
-        Picture = new RunStagePicture(() => StageLists.For(_lists.Connection), () => ShowJobs(keep: true));
+        Picture = new RunStagePicture(() => StageLists.For(_lists.Connection), () => _lists.Now, () => ShowJobs(keep: true));
         Jobs.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(LinkCursor.Current) or nameof(LinkCursor.Items))
@@ -577,6 +577,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         if (e.PropertyName == nameof(PipelineRunRowViewModel.FetchedAt))
         {
             Top.RefreshRead();
+            Picture.Refreshed(Selected);
             return;
         }
 
@@ -657,7 +658,6 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
     // F5's mark while RefreshInPane runs the job's refresh, and the run the last timeline read was for.
     private long? _refreshSince;
     private int? _timelineReadFor;
-
     // The selected row got a new snapshot and has not finished showing it (OnSelectedRowChanged).
     private bool _newSnapshot;
 

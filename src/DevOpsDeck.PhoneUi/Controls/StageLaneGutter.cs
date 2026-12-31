@@ -14,6 +14,9 @@ internal sealed class StageLaneGutter : Decorator
 {
     private const double Corner = 8;
 
+    // A line ends at the ring of the status icon, not inside it.
+    private const double Ring = Sizes.Icon / 2;
+
     /// <summary>A lane holds a row's status icon.</summary>
     internal const double LaneWidth = Sizes.Icon + Sizes.SmallGap;
 
@@ -105,16 +108,18 @@ internal sealed class StageLaneGutter : Decorator
         using (var path = geometry.Open())
         {
             path.BeginFigure(far, isFilled: false);
+            var down = far.Y < node.Y ? -1 : 1;
+            var end = new Point(node.X, node.Y + (down * Ring));
             if (Math.Abs(far.X - node.X) >= 0.5)
             {
                 var radius = Math.Min(Corner, Math.Abs(far.X - node.X));
-                var down = far.Y < node.Y ? -1 : 1;
                 var across = node.X > far.X ? 1 : -1;
+                end = new Point(node.X - (across * Ring), node.Y);
                 path.LineTo(new Point(far.X, node.Y + (down * radius)));
                 path.QuadraticBezierTo(new Point(far.X, node.Y), new Point(far.X + (across * radius), node.Y));
             }
 
-            path.LineTo(node);
+            path.LineTo(end);
             path.EndFigure(isClosed: false);
         }
 

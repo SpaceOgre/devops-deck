@@ -20,9 +20,28 @@ public class StageGraphTests
     private static StageSnapshot Stage(string name) => new(name, name, 0, StageState.Pending, StageResult.None, []);
 
     private static string Boxes(StageGraph graph, IReadOnlyList<string> names) =>
-        string.Join(" ", graph.Boxes().Boxes.Select((b, i) => FormattableString.Invariant($"{names[i]}{b.Column}:{b.Row}")));
+        string.Join(" ", graph.Boxes()!.Boxes.Select((b, i) => FormattableString.Invariant($"{names[i]}{b.Column}:{b.Row}")));
 
     private static string Lanes(StageGraph graph, IReadOnlyList<string> names) => string.Join(" ", graph.Lanes().Rows.Select(r => $"{names[r.Stage]}{r.Lane}"));
+
+    [Test]
+    public async Task A_boxs_second_line_is_the_time_and_the_states_words_where_there_is_none_or_they_say_more()
+    {
+        var now = new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero);
+        static StageSnapshot Ran(StageState state, StageResult result, int seconds, DateTimeOffset now) => Stage("a") with
+        {
+            State = state,
+            Result = result,
+            Jobs = [new JobSnapshot(Guid.Empty, "job", 0, state, result, now.AddSeconds(-seconds), state == StageState.Completed ? now : null, null, null, [])],
+        };
+
+        await Assert.That(StageTimes.StageBoxLine(Ran(StageState.Completed, StageResult.Succeeded, 204, now), now)).IsEqualTo("3m 24s");
+        await Assert.That(StageTimes.StageBoxLine(Ran(StageState.Running, StageResult.None, 60, now), now)).IsEqualTo("1m 0s so far");
+        await Assert.That(StageTimes.StageBoxLine(Ran(StageState.Completed, StageResult.Failed, 123, now), now)).IsEqualTo("failed · 2m 3s");
+        await Assert.That(StageTimes.StageBoxLine(Ran(StageState.Completed, StageResult.Skipped, 5, now), now))
+            .IsEqualTo(PipelineRunRules.StateText(Ran(StageState.Completed, StageResult.Skipped, 5, now)));
+        await Assert.That(StageTimes.StageBoxLine(Stage("a"), now)).IsEqualTo(PipelineRunRules.StateText(Stage("a")));
+    }
 
     [Test]
     public async Task Stages_are_matched_by_reference_name_ignoring_case_and_the_sets_must_be_the_same()
@@ -51,7 +70,7 @@ public class StageGraphTests
     {
         var (graph, names) = Of("tag, api, web, test<api web");
 
-        await Assert.That(graph!.Boxes().Columns).IsEqualTo(2);
+        await Assert.That(graph!.Boxes()!.Columns).IsEqualTo(2);
         await Assert.That(graph.LinesInto(0)).IsEmpty();
         await Assert.That(graph.Lanes().Rows[0].In).IsEmpty();
         await Assert.That(graph.Lanes().Rows[0].Out).IsEmpty();
@@ -65,14 +84,14 @@ public class StageGraphTests
 
         await Assert.That(graph!.LinesInto(2)).IsEquivalentTo([1]);
         await Assert.That(graph.After(2, names)).IsEqualTo("after a and b");
-        await Assert.That(graph.Boxes().Lines.Count).IsEqualTo(2);
+        await Assert.That(graph.Boxes()!.Lines.Count).IsEqualTo(2);
     }
 
     [Test]
     public async Task A_line_over_a_column_goes_round_the_boxes_there()
     {
         var (graph, names) = Of("a, b<a, c<b, lint, ship<c lint");
-        var boxes = graph!.Boxes();
+        var boxes = graph!.Boxes()!;
         var line = boxes.Lines.Single(l => names[l.From] == "lint");
 
         await Assert.That(line.Between.Count).IsEqualTo(2);
@@ -98,7 +117,7 @@ public class StageGraphTests
     {
         var (graph, _) = Of("s0, s1<s0, s2<s1, s3<s2, s4<s3, s5<s4, s6<s5, s7<s6, s8<s7, s9<s8, s10<s9, s11<s10");
 
-        await Assert.That((graph!.Boxes().Columns, graph.Boxes().Tallest)).IsEqualTo((12, 1));
+        await Assert.That((graph!.Boxes()!.Columns, graph.Boxes()!.Tallest)).IsEqualTo((12, 1));
         await Assert.That(graph.Lanes().Count).IsEqualTo(1);
     }
 
@@ -108,6 +127,6 @@ public class StageGraphTests
         var (graph, _) = Of("root, a<root, b<root, c<root, d<root, e<root");
 
         await Assert.That(graph!.Lanes().Fits).IsFalse();
-        await Assert.That(graph.Boxes().Tallest).IsEqualTo(5);
+        await Assert.That(graph.Boxes()!.Tallest).IsEqualTo(5);
     }
 }

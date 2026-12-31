@@ -102,5 +102,7 @@ public class StageYamlTests
     [Arguments("stages:\n- stage: a\nstages:\n- stage: b", "UnknownForm")]
     [Arguments("stages:\n    - stage: a\n  other: x", "UnknownForm")]
     [Arguments("stages:\n- stage: a\n\tdependsOn: []", "UnknownForm")]
+    [Arguments("stages:\n- stage: a\n  \tdependsOn: []", "UnknownForm")]
+    [Arguments("stages:\n- stage: a\n  dependsOn:\n  \t- a", "UnknownForm")]
     public async Task What_it_does_not_know_gives_no_answer(string yaml, string reason) => await Assert.That(Said(yaml)).IsEqualTo(reason);
 }

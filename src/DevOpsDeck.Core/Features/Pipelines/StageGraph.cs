@@ -2,8 +2,11 @@ using DevOpsDeck.App.Shared.Lists;
 
 namespace DevOpsDeck.App.Features.Pipelines;
 
-/// <summary>A line of the boxes: from one stage to one that waits for it, with the rows it passes the columns between at.</summary>
-public sealed record StageLine(int From, int To, IReadOnlyList<double> Between);
+/// <summary>
+/// A line of the boxes: from one stage to one that waits for it, with the rows it passes the columns between at and the
+/// corners it is drawn through (<see cref="StageRouting"/>).
+/// </summary>
+public sealed record StageLine(int From, int To, IReadOnlyList<double> Between, IReadOnlyList<StagePoint> Corners);
 
 /// <summary>Where a stage's box stands: its column, and its row in box heights (with their gaps), which may be half.</summary>
 public readonly record struct StageBox(int Column, double Row);
@@ -123,8 +126,11 @@ public sealed class StageGraph
     public string? After(int stage, int? above, IReadOnlyList<string> names) =>
         _waitsFor[stage] is [var only] && only == above ? null : After(stage, names);
 
-    /// <summary>The boxes, ordered within each column so that lines cross little and the file's order is otherwise kept.</summary>
-    public StageBoxes Boxes()
+    /// <summary>
+    /// The boxes, ordered within each column so that lines cross little and the file's order is otherwise kept; null when
+    /// their lines cannot be drawn without saying more than is so (<see cref="StageRouting"/>).
+    /// </summary>
+    public StageBoxes? Boxes()
     {
         var columns = new int[Count];
         foreach (var stage in Order())
@@ -163,10 +169,16 @@ public sealed class StageGraph
             Stack([.. all.Where(p => p.Column == column)]);
         }
 
-        var lines = Enumerable.Range(0, Count)
-            .SelectMany(to => _drawn[to].Select(from => new StageLine(
-                from, to, [.. Enumerable.Range(columns[from] + 1, columns[to] - columns[from] - 1).Select(c => passing[(from, c)].Row)])))
+        var ways = Enumerable.Range(0, Count)
+            .SelectMany(to => _drawn[to].Select(from => (From: from, To: to,
+                Between: (IReadOnlyList<double>)[.. Enumerable.Range(columns[from] + 1, columns[to] - columns[from] - 1).Select(c => passing[(from, c)].Row)])))
             .ToList();
+        if (StageRouting.Route([.. ways.Select(w => (columns[w.From], (IReadOnlyList<double>)[places[w.From].Row, .. w.Between, places[w.To].Row]))]) is not { } corners)
+        {
+            return null;
+        }
+
+        var lines = ways.Select((w, i) => new StageLine(w.From, w.To, w.Between, corners[i])).ToList();
         return new StageBoxes(
             [.. places.Select(p => new StageBox(p.Column, p.Row))],
             lines,

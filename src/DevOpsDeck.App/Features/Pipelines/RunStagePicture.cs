@@ -96,8 +96,11 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
 
     private readonly Action _rowsChanged;
 
-    public RunStagePicture(Func<StageLists> lists, Action rowsChanged)
+    private readonly Func<DateTimeOffset> _now;
+
+    public RunStagePicture(Func<StageLists> lists, Func<DateTimeOffset> now, Action rowsChanged)
     {
+        _now = now ?? throw new ArgumentNullException(nameof(now));
         _lists = lists ?? throw new ArgumentNullException(nameof(lists));
         _rowsChanged = rowsChanged ?? throw new ArgumentNullException(nameof(rowsChanged));
     }
@@ -199,6 +202,21 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// The run was read again (a list's refresh, F5): a YAML that could not be read is asked for once more, and the times
+    /// of what runs are those of now.
+    /// </summary>
+    public void Refreshed(PipelineRunRowViewModel? row)
+    {
+        // A run that goes on has its stages read with it, and their arrival asks.
+        if (row?.Snapshot?.IsActive == false)
+        {
+            _askedFor = null;
+        }
+
+        Show(row);
+    }
+
     /// <summary>Follows the selected run and its stages (again after each refresh).</summary>
     public void Show(PipelineRunRowViewModel? row)
     {
@@ -233,7 +251,8 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
         var lists = _lists();
         if (lists.IsKnown(row.Id, out var known))
         {
-            _declared = known;
+            _declared = _touched ? null : known;
+            _held = _touched ? known : null;
             return;
         }
 
@@ -282,7 +301,7 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
         _boxes = Graph?.Boxes();
         _lanes = Graph?.Lanes();
         // A run read again comes without its stages for a moment: the choice stays through that.
-        if (_chosen is not null && stages is { Count: > 0 } && !stages.Any(s => s.RefName == _chosen))
+        if (_chosen is not null && stages is { Count: > 0 } && Graph is not null && !stages.Any(s => s.RefName == _chosen))
         {
             _chosen = null;
         }
@@ -303,10 +322,11 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
         for (var i = 0; i < stages.Count; i++)
         {
             var (item, stage) = (items[i], stages[i]);
-            var state = PipelineRunRules.StateText(stage);
+            var time = StageTimes.StageTime(stage, _now());
+            var state = time is null ? PipelineRunRules.StateText(stage) : $"{PipelineRunRules.StateText(stage)}, {time}";
             var after = Graph!.After(i, names);
             item.Name = stage.Name;
-            item.State = state;
+            item.State = StageTimes.StageBoxLine(stage, _now());
             item.Status = PipelineRunRules.Status(stage);
             item.Spoken = after is null ? $"{stage.Name}, {state}" : $"{stage.Name}, {state}, {after}";
             item.Tip = after is null ? $"{stage.Name}\n{state}" : $"{stage.Name}\n{state}\n{after}";
@@ -335,9 +355,9 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
     {
         var rows = _row?.Stages ?? [];
         var mode = StagePictureMode.None;
-        if (Graph is not null && _boxes is not null && _lanes is not null && _row?.Snapshot?.Stages is { } stages && rows.Count == stages.Count)
+        if (Graph is not null && _lanes is not null && _row?.Snapshot?.Stages is { } stages && rows.Count == stages.Count)
         {
-            mode = Sizes.Fits(_boxes, _width) ? StagePictureMode.Boxes : _lanes.Fits ? StagePictureMode.Lanes : StagePictureMode.Words;
+            mode = _boxes is not null && Sizes.Fits(_boxes, _width) ? StagePictureMode.Boxes : _lanes.Fits ? StagePictureMode.Lanes : StagePictureMode.Words;
             if (mode != StagePictureMode.Boxes)
             {
                 var names = stages.Select(s => s.Name).ToList();
@@ -345,12 +365,21 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
                 {
                     Lane = mode == StagePictureMode.Lanes ? lane : null,
                     Lanes = mode == StagePictureMode.Lanes ? _lanes.Count : 0,
-                    After = Graph.After(lane.Stage, at == 0 ? null : _lanes.Rows[at - 1].Stage, names),
+                    // Without the lines, "waits for the row above" would look like "waits for nothing".
+                    After = Graph.After(lane.Stage, at == 0 || mode == StagePictureMode.Words ? null : _lanes.Rows[at - 1].Stage, names),
                 })];
             }
         }
 
         Mode = mode;
+
+        // A choice without its boxes could not be seen, and would still take Esc.
+        if (_chosen is not null && _width > 0 && mode is StagePictureMode.Lanes or StagePictureMode.Words)
+        {
+            _chosen = null;
+            Light();
+        }
+
         if (!rows.SequenceEqual(Rows))
         {
             Rows = rows;

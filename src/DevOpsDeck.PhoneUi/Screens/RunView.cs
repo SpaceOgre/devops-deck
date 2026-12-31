@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Design;
@@ -29,6 +31,7 @@ internal sealed class RunView : ScreenView
         Children.Add(_header);
         (var whole, _body) = Scrolled(_page.RefreshAsync);
         Children.Add(whole.At(row: 1));
+        whole.AddHandler(PointerPressedEvent, (_, _) => _page.Touched(), RoutingStrategies.Tunnel, handledEventsToo: true);
         _page.Changed += Draw;
         Draw();
     }
@@ -186,7 +189,8 @@ internal sealed class RunView : ScreenView
         int? above = null;
         foreach (var row in lanes.Rows)
         {
-            var after = graph.After(row.Stage, above, names);
+            // Without the lines, "waits for the row above" would look like "waits for nothing".
+            var after = graph.After(row.Stage, lanes.Fits ? above : null, names);
             above = row.Stage;
             foreach (var control in Stage(stages[row.Stage], isNamed: true, after, lanes.Fits ? new Lane(row, lanes.Count) : null))
             {

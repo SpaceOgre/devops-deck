@@ -29,6 +29,8 @@ public sealed class RunPage
     private readonly TimeProvider _time;
     private readonly HashSet<string> _toggled = [];
     private DeclaredStages? _declared;
+    private DeclaredStages? _held;
+    private bool _touched;
     private IReadOnlyList<StageSnapshot>? _askedFor;
     private DateTimeOffset? _stagesOf;
     private Task? _reading;
@@ -175,9 +177,29 @@ public sealed class RunPage
             .FirstOrDefault();
     }
 
-    public Task OpenAsync() => ReadAsync(pulled: false);
+    /// <summary>
+    /// The read of which stage waits for which, which no other read waits for; completed when none is under way (tests and
+    /// pictures wait for it).
+    /// </summary>
+    public Task YamlRead { get; private set; } = Task.CompletedTask;
 
-    public Task RefreshAsync() => ReadAsync(pulled: true);
+    public Task OpenAsync()
+    {
+        Release();
+        return ReadAsync(pulled: false);
+    }
+
+    public Task RefreshAsync()
+    {
+        Release();
+        return ReadAsync(pulled: true);
+    }
+
+    /// <summary>
+    /// The user touched the page with its stages shown: what stage waits for which, arriving now, would move the rows
+    /// under the finger, so it waits until the page is shown again or pulled down.
+    /// </summary>
+    public void Touched() => _touched |= Shown?.Stages is { Count: > 0 };
 
     /// <summary>An approval of it was answered here, or may have been: its stages are not those of now.</summary>
     internal void Outdate()
@@ -239,8 +261,8 @@ public sealed class RunPage
                 return;
             }
 
-            // Which stage waits for which comes after the stages and holds nothing up.
-            var declared = DeclaredAsync();
+            // Which stage waits for which comes after the stages and holds nothing up, not even the next pull.
+            YamlRead = DeclaredAsync();
 
             if (WaitingStages.Any() && (pulled || Approvals.Trouble is null || Approvals.IsDue)
                 && await Approvals.RunAsync(ct => LoadApprovals.PendingAsync(_connection, ct)) && Approvals.Value is { } pending)
@@ -265,8 +287,6 @@ public sealed class RunPage
                 var end = Run.Value!.FinishedAt;
                 await Tests.RunAsync(async ct => new OfRun<RunTests>(Same(await RunTestRules.ReadTestRunsAsync(_connection, Id, ct), end), end));
             }
-
-            await declared;
         }
 
         // False when one of the two could not be read.
@@ -312,7 +332,7 @@ public sealed class RunPage
     private async Task DeclaredAsync()
     {
         // Once for the stages as read: after a failure it is asked again when they are read again.
-        if (_declared is not null || Shown is not { Stages: { } stages } run || !StageGraph.CanHave(stages) || ReferenceEquals(_askedFor, stages))
+        if (_declared is not null || _held is not null || Shown is not { Stages: { } stages } run || !StageGraph.CanHave(stages) || ReferenceEquals(_askedFor, stages))
         {
             return;
         }
@@ -325,9 +345,28 @@ public sealed class RunPage
             declared = await lists.ReadAsync(Id, !run.IsActive, CancellationToken.None);
         }
 
-        if (declared is not null && !_isClosed)
+        if (declared is null || _isClosed)
         {
-            _declared = declared;
+            return;
+        }
+
+        if (_touched)
+        {
+            _held = declared;
+            return;
+        }
+
+        _declared = declared;
+        OnChanged();
+    }
+
+    private void Release()
+    {
+        _touched = false;
+        if (_held is { } held)
+        {
+            _held = null;
+            _declared = held;
             OnChanged();
         }
     }

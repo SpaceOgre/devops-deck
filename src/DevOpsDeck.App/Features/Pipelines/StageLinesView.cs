@@ -67,72 +67,52 @@ public sealed class StageLinesView : Control
 
         var sizes = _picture.Sizes;
         var boxWidth = sizes.WidthFor(boxes.Columns, Bounds.Width);
-        double Left(int column) => column * (boxWidth + sizes.Gap);
-        double Middle(double row) => (row * (sizes.Height + sizes.RowGap)) + (sizes.Height / 2);
+        Point At(StagePoint point) => new(
+            (point.Column * (boxWidth + sizes.Gap)) + boxWidth + (point.Gap * sizes.Gap),
+            (point.Row * (sizes.Height + sizes.RowGap)) + (sizes.Height / 2));
 
         var chosen = Enumerable.Range(0, _picture.Items.Count).Where(i => _picture.Items[i].IsChosen).Select(i => (int?)i).FirstOrDefault();
         var plain = new Pen(Brush("Border.Strong"), 1.5);
         var lit = new Pen(Brush("Accent"), 2);
 
-        // Where lines of a gap go down or up: one place for each set of stages they come from, so they are not mixed up.
-        var sources = boxes.Lines
-            .GroupBy(l => (Column: boxes.Boxes[l.To].Column - 1, l.To))
-            .ToDictionary(g => g.Key.To, g => string.Join(',', g.Select(l => l.From).Order()));
-        var lanes = boxes.Lines
-            .GroupBy(l => boxes.Boxes[l.To].Column - 1)
-            .ToDictionary(g => g.Key, g => g.Select(l => sources[l.To]).Distinct().Order(StringComparer.Ordinal).ToList());
-
         // The lit lines last, over the others.
         foreach (var line in boxes.Lines.OrderBy(l => l.To == chosen))
         {
-            var geometry = new StreamGeometry();
-            using (var path = geometry.Open())
-            {
-                var from = boxes.Boxes[line.From];
-                var to = boxes.Boxes[line.To];
-                var row = from.Row;
-                path.BeginFigure(new Point(Left(from.Column) + boxWidth, Middle(row)), isFilled: false);
-                for (var column = from.Column; column < to.Column; column++)
-                {
-                    var last = column == to.Column - 1;
-                    var next = last ? to.Row : line.Between[column - from.Column];
-                    var set = lanes[to.Column - 1];
-                    var key = sources[line.To];
-                    var share = last ? (set.IndexOf(key) + 1.0) / (set.Count + 1) : 0.5;
-                    var turn = Left(column) + boxWidth + (sizes.Gap * share);
-                    Step(path, turn, Middle(row), Middle(next), Left(column + 1));
-                    if (!last)
-                    {
-                        path.LineTo(new Point(Left(column + 1) + boxWidth, Middle(next)));
-                    }
+            Draw(context, line.To == chosen ? lit : plain, [.. line.Corners.Select(At)]);
+        }
+    }
 
-                    row = next;
+    // Through the corners, each one rounded as far as the stretches at it allow.
+    private static void Draw(DrawingContext context, Pen pen, IReadOnlyList<Point> points)
+    {
+        var geometry = new StreamGeometry();
+        using (var path = geometry.Open())
+        {
+            path.BeginFigure(points[0], isFilled: false);
+            for (var i = 1; i + 1 < points.Count; i++)
+            {
+                var (before, corner, after) = (points[i - 1], points[i], points[i + 1]);
+                var (into, away) = (Length(corner - before), Length(after - corner));
+                var turns = Math.Abs(before.X - corner.X) < 0.5 != Math.Abs(corner.X - after.X) < 0.5;
+                if (!turns || into < 0.5 || away < 0.5)
+                {
+                    path.LineTo(corner);
+                    continue;
                 }
 
-                path.EndFigure(isClosed: false);
+                var radius = Math.Min(Corner, Math.Min(into, away) / 2);
+                path.LineTo(corner + ((before - corner) * (radius / into)));
+                path.QuadraticBezierTo(corner, corner + ((after - corner) * (radius / away)));
             }
 
-            context.DrawGeometry(null, line.To == chosen ? lit : plain, geometry);
-        }
-    }
-
-    // Across to the turn, up or down with rounded corners, and on to the next column.
-    private static void Step(StreamGeometryContext path, double turn, double from, double to, double end)
-    {
-        if (Math.Abs(to - from) < 0.5)
-        {
-            path.LineTo(new Point(end, to));
-            return;
+            path.LineTo(points[^1]);
+            path.EndFigure(isClosed: false);
         }
 
-        var radius = Math.Min(Corner, Math.Abs(to - from) / 2);
-        var sign = to > from ? 1 : -1;
-        path.LineTo(new Point(turn - radius, from));
-        path.QuadraticBezierTo(new Point(turn, from), new Point(turn, from + (sign * radius)));
-        path.LineTo(new Point(turn, to - (sign * radius)));
-        path.QuadraticBezierTo(new Point(turn, to), new Point(turn + radius, to));
-        path.LineTo(new Point(end, to));
+        context.DrawGeometry(null, pen, geometry);
     }
+
+    private static double Length(Point point) => Math.Sqrt((point.X * point.X) + (point.Y * point.Y));
 
     private IBrush? Brush(string key) => this.TryFindResource(key, ActualThemeVariant, out var value) ? value as IBrush : null;
 }

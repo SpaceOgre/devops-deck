@@ -119,11 +119,18 @@ The timeline does not say it; the run's own YAML after templates does, its log 1
   stages, ignoring case. The pane then looks as it did before.
 - `StageGraph`: a column is one after the last stage waited for. A line that other lines already say is not drawn, but the
   words and a chosen box name every stage waited for directly.
+- **A line never suggests a wait that is not there** (`StageRouting`). In each gap the pieces whose left ends all lead
+  to all their right ends share a turn; others turn at places of their own, the one leaving a row before the one
+  entering it. When no order does that, or a gap needs over 5 turns, there are no boxes (lanes instead).
+  `StageRoutingTests` reads thousands of drawn graphs as a person would.
 - **The desktop** (`RunStagePicture`): boxes above the list while the columns fit at `Size.StageBox.Min` and no column has
   over 8; else lanes at the left of the rows with "after …"; more than 4 lanes, the words alone. Never a sideways scroll.
-  A click on a box lights it and what it waits for and scrolls to the stage; again or Esc ends it.
-- **A picture that arrives after the user scrolled or clicked in the tab is held** until the tab or the run is shown
-  again, so that nothing moves under the pointer.
+  A click on a box lights it and what it waits for and scrolls to the stage; again, Esc or a pane too narrow for boxes
+  ends it. A box's second line is the time (`StageTimes`), with the state's words where they say more or there is none.
+  With the words alone, every stage that waits says "after …", also for the row above.
+- **What arrives after the user scrolled or clicked in the stages is held** until the tab, the side pane's tab or the
+  run is shown again, so that nothing moves under the pointer. On the phone, after a touch, until the page is shown
+  again or pulled down.
 - **The phone** has lanes only (`PhoneUi/Controls/StageLaneGutter`), with the words after the state; they go on past the
   jobs of an opened stage.
 
@@ -144,8 +151,8 @@ The timeline does not say it; the run's own YAML after templates does, its log 1
 - The run's YAML (`StageLists`, 1 request): only for a run that is selected or opened and has two or more real stages,
   never for a list or an approval, and after the stages, which do not wait for it. Names and dependencies are kept in
   memory per connection (at most 200 runs); the text is not stored, logged or put in an error. Over 2 MB it is left out.
-  A failure says nothing. An empty or missing log is asked again when the run is read again, except a finished run that
-  answered 404 or 403.
+  A failure says nothing and is asked once with each later read of the run, never in a loop; not again after a 403, or a
+  404 of a finished run. No other read of the phone waits for it.
 
 ## Actions on a run
 

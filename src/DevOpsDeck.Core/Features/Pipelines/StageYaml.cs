@@ -100,6 +100,12 @@ public static class StageYamlReader
 
             var indent = Indent(line);
             var text = line[indent..];
+            // How far in it stands is not known. Deeper than the stages' keys it is part of a value either way.
+            if (text.StartsWith('\t') && (keyIndent < 0 || indent <= keyIndent))
+            {
+                throw new Refused(NoStagesReason.UnknownForm);
+            }
+
             var isItem = text == "-" || text.StartsWith("- ", StringComparison.Ordinal);
             if (itemIndent < 0)
             {
@@ -243,6 +249,11 @@ public static class StageYamlReader
 
             var indent = Indent(line);
             var text = line[indent..];
+            if (indent <= keyIndent && text.StartsWith('\t'))
+            {
+                throw new Refused(NoStagesReason.UnknownForm);
+            }
+
             if (indent < keyIndent || !text.StartsWith('-') || (listIndent >= 0 && indent != listIndent))
             {
                 if (listIndent >= 0 && indent > listIndent)

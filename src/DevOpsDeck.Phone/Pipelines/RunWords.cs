@@ -125,12 +125,9 @@ public static class RunWords
             return "Did not run";
         }
 
-        var jobs = stage.Jobs ?? [];
-        var started = jobs.Min(j => j.StartTime);
-        var finished = stage.State == StageState.Completed ? jobs.Max(j => j.FinishTime) : null;
-        return stage.StoppedBy is null && started is not null && (stage.State == StageState.Running || finished is not null)
-            ? PipelineRunRules.Duration(started, finished, now)
-            : Capital(PipelineRunRules.StateText(stage));
+        // Beside its mark a stage that runs says the time alone.
+        return StageTimes.StageTime(stage, now)?.Replace(" so far", string.Empty, StringComparison.Ordinal)
+            ?? Capital(PipelineRunRules.StateText(stage));
     }
 
     /// <summary>What stands beside a job or a step.</summary>

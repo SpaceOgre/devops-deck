@@ -34,7 +34,7 @@ public sealed class StageLists
 
     /// <summary>
     /// The run's stages (1 request, none when known), or null. A failure says nothing: it is asked again with the run's
-    /// next refresh, except that a finished run without the log, or one that may not be read, is not asked twice.
+    /// next refresh, except that a run that may not be read, or a finished one without the log, is not asked twice.
     /// </summary>
     public async Task<DeclaredStages?> ReadAsync(int runId, bool isFinished, CancellationToken cancellationToken)
     {
@@ -53,13 +53,15 @@ public sealed class StageLists
                 return null;
             }
 
-            var stages = lines is not null && StageYamlReader.Read(lines) is { Value: DeclaredStages declared } ? declared : null;
+            // Up to 2 MB of lines: read off the caller's thread, which is the UI's.
+            var stages = lines is not null && await Task.Run(() => StageYamlReader.Read(lines), cancellationToken) is { Value: DeclaredStages declared } ? declared : null;
             Keep(runId, stages);
             return stages;
         }
         catch (AdoApiException e)
         {
-            if (isFinished && e.Kind is AdoErrorKind.NotFound or AdoErrorKind.Forbidden)
+            // The right to read it does not come back during a run; a log that is not there yet can.
+            if (e.Kind == AdoErrorKind.Forbidden || isFinished && e.Kind == AdoErrorKind.NotFound)
             {
                 Keep(runId, null);
             }

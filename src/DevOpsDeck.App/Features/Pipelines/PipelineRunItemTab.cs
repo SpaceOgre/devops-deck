@@ -125,7 +125,12 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
     protected override void ShownChanged()
     {
         base.ShownChanged();
-        if (!IsShown)
+        if (IsShown)
+        {
+            // Shown again: a picture held back while the list was touched shows now.
+            Detail.Picture.Release();
+        }
+        else
         {
             Detail.StopPreparing();
         }
