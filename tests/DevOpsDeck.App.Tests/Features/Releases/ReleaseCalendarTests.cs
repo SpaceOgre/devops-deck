@@ -85,9 +85,9 @@ public class ReleaseCalendarTests
                 Sample.Ran("Test", "v2.8.0", 3, DeployStageState.Failed, 12),
             ]);
 
-        await Assert.That(environment.Spans.Select(s => (s.Word!, s.IsNow, s.IsVersion))).IsEquivalentTo(
+        await Assert.That(environment.Spans.Select(s => (CalendarTables.Words(s.Running).Version!, s.IsNow, s.IsVersion))).IsEquivalentTo(
             [("v2.7.0", false, true), ("v2.7.1", true, true)], CollectionOrdering.Matching);
-        await Assert.That((environment.Runs, environment.Since)).IsEqualTo(("v2.7.1", "since 9 Dec"));
+        await Assert.That((Version(environment), environment.Since)).IsEqualTo(("v2.7.1", "since 9 Dec"));
         await Assert.That(environment.Failures.Single().Tip).StartsWith("v2.8.0 failed, ");
         await Assert.That(environment.Note).IsEqualTo(new CalendarNote("v2.8.0 failed", StatusKind.Failed));
         await Assert.That(environment.Said).Contains("runs v2.7.1 since 9 Dec. v2.8.0 failed.");
@@ -124,7 +124,7 @@ public class ReleaseCalendarTests
             ["Test"], Sample.Targets(given, unread: "api/Test")).Environments.Single();
         var none = Of([Section("Sprint 23", "2026-11-30", "2026-12-18", "2026-12-14", "2026-12-21", ReleasePhase.Test)], ["Prod"], []).Environments.Single();
 
-        await Assert.That((unread.Spans.Count, unread.Runs, unread.Since)).IsEqualTo((0, (string?)null, (string?)null));
+        await Assert.That((unread.Spans.Count, Version(unread), unread.Since)).IsEqualTo((0, (string?)null, (string?)null));
         await Assert.That((none.Spans.Count, none.Note)).IsEqualTo((0, (CalendarNote?)null));
         await Assert.That(none.Said).IsEqualTo("Prod: what runs there is not known.");
     }
@@ -139,7 +139,7 @@ public class ReleaseCalendarTests
             ]);
 
         var span = environment.Spans.Single();
-        await Assert.That((span.Word, environment.Runs)).IsEqualTo(((string?)null, (string?)null));
+        await Assert.That((CalendarTables.Words(span.Running).Version, Version(environment))).IsEqualTo(((string?)null, (string?)null));
         await Assert.That(span.Tip).StartsWith("api: v2.7.0, web: v2.7.1 on Test, ");
     }
 
@@ -155,7 +155,7 @@ public class ReleaseCalendarTests
                 Sample.Ran("Test", "v2.7.1", 3, DeployStageState.Succeeded, 8),
             ]);
 
-        await Assert.That(environment.Spans.Select(s => (s.Word!, s.From, s.To))).IsEquivalentTo(
+        await Assert.That(environment.Spans.Select(s => (CalendarTables.Words(s.Running).Version!, s.From, s.To))).IsEquivalentTo(
             [("v2.6.0", 1.375, 3 + (8d / 24)), ("v2.7.0", 10.375, 14.5)], CollectionOrdering.Matching);
         await Assert.That(environment.Since).IsNull();
     }
@@ -169,7 +169,7 @@ public class ReleaseCalendarTests
                 Rerun(Sample.Ran("Test", "v2.7.0", 2, DeployStageState.Succeeded, 10), queued: 3),
             ]);
 
-        await Assert.That((environment.Runs, environment.Since)).IsEqualTo(("v2.7.0", (string?)null));
+        await Assert.That((Version(environment), environment.Since)).IsEqualTo(("v2.7.0", (string?)null));
         await Assert.That(environment.Said).StartsWith("Test: runs v2.7.0.");
     }
 
@@ -184,7 +184,7 @@ public class ReleaseCalendarTests
                 Rerun(Sample.Ran("Test", "v2.7.0", 2, state, 10), queued: 3),
             ]);
 
-        await Assert.That((environment.Runs, environment.Since)).IsEqualTo(((string?)null, (string?)null));
+        await Assert.That((Version(environment), environment.Since)).IsEqualTo(((string?)null, (string?)null));
         await Assert.That(environment.Spans.Single().To).IsLessThan(3.5);
         await Assert.That(environment.Said).Contains("what runs there is not known");
     }
@@ -195,7 +195,7 @@ public class ReleaseCalendarTests
         var environment = Environment(
             [Branch("main @ aaaaaaa", 1, 2), Branch("main @ bbbbbbb", 2, 9)]);
 
-        await Assert.That(environment.Spans.Select(s => s.Word!)).IsEquivalentTo(["main", "main"], CollectionOrdering.Matching);
+        await Assert.That(environment.Spans.Select(s => CalendarTables.Words(s.Running).Version!)).IsEquivalentTo(["main", "main"], CollectionOrdering.Matching);
         await Assert.That(environment.Since).IsEqualTo("since 9 Dec");
         await Assert.That(environment.Spans[0].Tip).StartsWith("main @ aaaaaaa on Test, ");
         await Assert.That(environment.Said).StartsWith("Test: runs main @ bbbbbbb since 9 Dec.");
@@ -230,7 +230,7 @@ public class ReleaseCalendarTests
 
         var environment = Of([Section("Sprint 23", "2026-11-30", "2026-12-18", "2026-12-14", "2026-12-21", ReleasePhase.Test)], ["Test"], reached).Environments.Single();
 
-        await Assert.That(environment.Spans.Select(s => (s.Word!, s.From))).IsEquivalentTo([("v2.6.0", 7d), ("v2.7.0", 9.375)], CollectionOrdering.Matching);
+        await Assert.That(environment.Spans.Select(s => (CalendarTables.Words(s.Running).Version!, s.From))).IsEquivalentTo([("v2.6.0", 7d), ("v2.7.0", 9.375)], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -253,8 +253,8 @@ public class ReleaseCalendarTests
         await Assert.That((run.Name, run.Label, run.OnlyText)).IsEqualTo(("main", "main @ 4c1d9e2", "Only API and Web"));
         await Assert.That(run.OnlyParts).IsEquivalentTo(["API", "Web"], CollectionOrdering.Matching);
 
-        // The desktop's words are as they were.
-        await Assert.That(environment.Runs).IsEqualTo("main (API, Web only)");
+        // Beside the bar the branch alone; a screen reader hears the parts.
+        await Assert.That(Version(environment)).IsEqualTo("main");
         await Assert.That(environment.Said).StartsWith("Test: runs main @ 4c1d9e2 (API, Web only) since 9 Dec.");
     }
 
@@ -296,7 +296,7 @@ public class ReleaseCalendarTests
         var environment = Environment([Sample.Ran("Test", "v2.7.0", 1, DeployStageState.Running, 9)]);
 
         await Assert.That(environment.Running).IsTypeOf<RunningUnknown>();
-        await Assert.That(environment.Runs).IsNull();
+        await Assert.That(Version(environment)).IsNull();
     }
 
     [Test]
@@ -315,6 +315,9 @@ public class ReleaseCalendarTests
             (Sample.Day("2026-12-14"), Sample.Day("2026-12-21"), (string?)null, (string?)null));
         await Assert.That((sprint.Tags.Single().Name, sprint.Tags.Single().Day)).IsEqualTo(("v2.8.0", Sample.Day("2026-12-14")));
     }
+
+    // The version or branch beside the row, or null where the apps have none in common or it is not known.
+    private static string? Version(CalendarEnvironment environment) => CalendarTables.Words(environment.Running).Version;
 
     private static VersionDeployment Some(VersionDeployment given, params string[] parts) => given with { Deployment = given.Deployment with { OnlyParts = parts } };
 

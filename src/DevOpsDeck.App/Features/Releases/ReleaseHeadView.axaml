@@ -32,7 +32,8 @@
             </DockPanel>
             <TextBlock Classes="small secondary" Text="{Binding Words.Then}" TextWrapping="Wrap" IsVisible="{Binding ShowsThen}" />
 
-            <Grid Margin="{StaticResource Inset.CalendarBody}" IsVisible="{Binding ShowsCalendar}">
+            <!-- The rows, their labels and drawing: a row pointed at has its table (ReleaseCalendarHover). -->
+            <Grid x:Name="Body" Margin="{StaticResource Inset.CalendarBody}" Background="Transparent" IsVisible="{Binding ShowsCalendar}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" MinWidth="{StaticResource Size.Calendar.Label.Min}" MaxWidth="{StaticResource Size.Calendar.Label.Max}" />
                     <ColumnDefinition Width="*" />
@@ -43,8 +44,8 @@
                     <ItemsControl ItemsSource="{Binding Calendar.Sprints}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="rel:CalendarSprint">
-                                <DockPanel Height="{StaticResource Size.Calendar.Row}" HorizontalSpacing="{StaticResource Space.2}" Background="Transparent"
-                                           ToolTip.Tip="{Binding Said}">
+                                <DockPanel Height="{StaticResource Size.Calendar.Row}" HorizontalSpacing="{StaticResource Space.2}"
+                                           Margin="{StaticResource Inset.CalendarLabel}">
                                     <TextBlock DockPanel.Dock="Left" Classes="mono small" FontWeight="SemiBold" Text="{Binding Line}" VerticalAlignment="Center"
                                                IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                     <TextBlock Classes="small muted" Text="{Binding Sprint}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -56,14 +57,14 @@
                     <ItemsControl ItemsSource="{Binding Labels}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="rel:CalendarEnvironmentLabel">
-                                <DockPanel Height="{StaticResource Size.Calendar.Row}" HorizontalSpacing="{StaticResource Space.2}" Background="Transparent">
-                                    <TextBlock DockPanel.Dock="Right" Classes="mono small" FontWeight="SemiBold" Text="{Binding Runs}" TextTrimming="CharacterEllipsis"
-                                               VerticalAlignment="Center" MaxWidth="{StaticResource Size.ReleaseCell}" Margin="{StaticResource Inset.CalendarLabel}"
-                                               ToolTip.Tip="{Binding Runs}" />
+                                <DockPanel Height="{StaticResource Size.Calendar.Row}" HorizontalSpacing="{StaticResource Space.2}">
+                                    <TextBlock DockPanel.Dock="Right" Classes="small" Classes.mono="{Binding IsName}" FontWeight="SemiBold" Text="{Binding Runs}" TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" MaxWidth="{StaticResource Size.Calendar.Version}" Margin="{StaticResource Inset.CalendarLabel}"
+                                               AutomationProperties.Name="{Binding Said}" />
                                     <c:ColourDot DockPanel.Dock="Left" Status="Neutral" IsVisible="{Binding Header.HasColour}" VerticalAlignment="Center"
                                                  Colour="{Binding Header.Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
                                     <c:Badge Text="{Binding Header.Name}" Tone="{Binding Header.Tone}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left"
-                                             VerticalAlignment="Center" ToolTip.Tip="{Binding Header.Name}" />
+                                             VerticalAlignment="Center" />
                                 </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

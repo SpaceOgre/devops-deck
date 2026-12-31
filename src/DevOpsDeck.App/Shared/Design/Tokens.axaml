@@ -622,6 +622,17 @@
     <x:Double x:Key="Size.Calendar.Diamond">8</x:Double>
     <x:Double x:Key="Size.Calendar.Line">2</x:Double>
     <x:Double x:Key="Size.Calendar.Pad">8</x:Double>
+    <!-- The version, branch or "different versions" beside an environment's row. -->
+    <x:Double x:Key="Size.Calendar.Version">128</x:Double>
+    <!-- A row's table under the calendar (CalendarTableBox): at least as wide, its inner inset, its square and the space
+         between it and the calendar. -->
+    <x:Double x:Key="Size.Calendar.Table">520</x:Double>
+    <x:Double x:Key="Size.Calendar.Table.Max">640</x:Double>
+    <x:Double x:Key="Size.Calendar.Table.Square">10</x:Double>
+    <x:Double x:Key="Size.Calendar.Table.Gap">6</x:Double>
+    <Thickness x:Key="Inset.CalendarTable">12,8</Thickness>
+    <Thickness x:Key="Inset.CalendarSquare">0,3,0,0</Thickness>
+    <x:Double x:Key="Size.Calendar.Table.Right">28</x:Double>
     <Thickness x:Key="Inset.CalendarHead">16,16,16,20</Thickness>
     <Thickness x:Key="Inset.CalendarBody">0,16,0,0</Thickness>
     <Thickness x:Key="Inset.CalendarLabel">0,0,8,0</Thickness>

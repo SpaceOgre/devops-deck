@@ -28,9 +28,10 @@ internal sealed record CalendarDraw(CalendarPiece Piece, Rect Rect, string Brush
 
 /// <summary>
 /// The Releases page's calendar, drawn (see <see cref="ReleaseCalendar"/>): the line of dates, a row per sprint and, after a
-/// space, a row per environment, all on the same days. Each row's parts are transparent children with their tooltip and
-/// name, under which the drawing lies; a word that does not fit is not drawn. The row labels are not this panel's: they
-/// stand beside it, at the same row heights (<c>Size.Calendar.*</c>). Takes no focus.
+/// space, a row per environment, all on the same days. Each row's parts are transparent children with their name, under
+/// which the drawing lies; a word that does not fit is not drawn. The row labels are not this panel's: they stand beside
+/// it, at the same row heights (<c>Size.Calendar.*</c>). A row pointed at has a table (<see cref="ReleaseCalendarHover"/>).
+/// Takes no focus.
 /// </summary>
 public sealed class ReleaseCalendarPanel : Panel
 {
@@ -39,6 +40,40 @@ public sealed class ReleaseCalendarPanel : Panel
 
     public static readonly StyledProperty<IReadOnlyList<EnvironmentHeader>?> EnvironmentsProperty =
         AvaloniaProperty.Register<ReleaseCalendarPanel, IReadOnlyList<EnvironmentHeader>?>(nameof(Environments));
+
+    /// <summary>The row at <paramref name="y"/> from the top, or null on the line of dates, the space and below.</summary>
+    internal HoveredRow? RowAt(double y) => Rows().FirstOrDefault(r => y >= r.Top && y < r.Top + r.Height);
+
+    /// <summary>The sprints' rows and then the environments', each with where it is.</summary>
+    internal IEnumerable<HoveredRow> Rows()
+    {
+        if (Calendar is not { } calendar)
+        {
+            yield break;
+        }
+
+        var row = Token("Size.Calendar.Row", 30.0);
+        var top = Token("Size.Calendar.Axis", 26.0);
+        foreach (var sprint in calendar.Sprints)
+        {
+            yield return new HoveredSprint(sprint, top, row);
+            top += row;
+        }
+
+        top += Token("Size.Calendar.Gap", 24.0);
+        for (var i = 0; i < calendar.Environments.Count; i++)
+        {
+            yield return new HoveredEnvironment(calendar.Environments[i], i, top, row);
+            top += row;
+        }
+    }
+
+    /// <summary>The colour of the environment at a place in the calendar, of which its bars and squares are.</summary>
+    internal string ColourOf(int index)
+    {
+        var tone = Environments is { } headers && index < headers.Count ? headers[index].Tone : BadgeTone.Neutral;
+        return tone is BadgeTone.Orange or BadgeTone.Green or BadgeTone.Teal or BadgeTone.Slate ? $"Environment.{tone}" : "Status.Neutral";
+    }
 
     // A child per part that has something to say, and the places it covers.
     private readonly List<(Control Child, Func<Layout, Rect> Place)> _parts = [];
@@ -103,7 +138,7 @@ public sealed class ReleaseCalendarPanel : Panel
         return finalSize;
     }
 
-    // The children that carry the tooltips and names: a row's, then its parts' over it.
+    // The children that carry the names: a row's, then its parts' over it.
     private void Build()
     {
         foreach (var (child, _) in _parts)
@@ -152,7 +187,6 @@ public sealed class ReleaseCalendarPanel : Panel
         void Add(string tip, Func<Layout, Rect> place)
         {
             var child = new Border { Background = Brushes.Transparent };
-            ToolTip.SetTip(child, tip);
             AutomationProperties.SetName(child, tip);
             _parts.Add((child, place));
             Children.Add(child);
@@ -432,8 +466,7 @@ public sealed class ReleaseCalendarPanel : Panel
         private void Environment(double top, CalendarEnvironment environment, int index, double today, List<CalendarWeek> mondays)
         {
             Grid(top, mondays);
-            var tone = _panel.Environments is { } headers && index < headers.Count ? headers[index].Tone : BadgeTone.Neutral;
-            var colour = tone is BadgeTone.Orange or BadgeTone.Green or BadgeTone.Teal or BadgeTone.Slate ? $"Environment.{tone}" : "Status.Neutral";
+            var colour = _panel.ColourOf(index);
             var barTop = top + ((_row - _bar) / 2);
             var marks = environment.Failures
                 .Select(m => new Rect(Math.Clamp(X(m.At) - 6, 0, Width - 12), top + ((_row - 12) / 2), 12, 12))
@@ -450,7 +483,7 @@ public sealed class ReleaseCalendarPanel : Panel
                 var fill = span.IsVersion ? colour : "Status.Neutral";
                 var bar = new Rect(x, barTop, width, _bar);
                 Fill(bar, span.IsNow ? $"{fill}.Foreground" : $"{fill}.Background", 2);
-                if (span.Word is { } label && Word(bar, [label], marks, today, span.IsNow, isBold: false, isMono: true) is { } word)
+                if (CalendarTables.Words(span.Running).Version is { } label && Word(bar, [label], marks, today, span.IsNow, isBold: false, isMono: true) is { } word)
                 {
                     Text(word.Text, word.X, barTop, _bar, span.IsNow ? "Text.OnSolid" : $"{fill}.Foreground", isMono: true);
                 }
@@ -465,18 +498,24 @@ public sealed class ReleaseCalendarPanel : Panel
             After(top, environment, today);
         }
 
-        // "since 9 Dec · v2.8.0 waits" after today's line: what does not fit is left out, "since" first.
+        // "3 parts only · since 9 Dec · v2.8.0 waits" after today's line. What does not fit is left out: "since" first, then
+        // the parts note; what waits, deploys or failed is kept the longest.
         private void After(double top, CalendarEnvironment environment, double today)
         {
             var x = today + 12;
             var room = Width - x;
-            var since = environment.Since;
-            var sinceWidth = since is null ? 0 : Measure(since).Width;
+            var parts = environment.Running is RunningUnknown ? null : CalendarTables.Words(environment.Running).Note;
             var note = environment.Note;
+            var partsWidth = parts is null ? 0 : Measure(parts).Width;
+            var sinceWidth = environment.Since is { } day ? Measure(day).Width : 0;
             var noteWidth = note is null ? 0 : 16 + Measure(note.Text).Width;
-            var showsNote = note is not null && noteWidth <= room;
-            var showsSince = since is not null && sinceWidth + (showsNote ? _pad + noteWidth : 0) <= room;
-            var width = (showsSince ? sinceWidth : 0) + (showsNote ? noteWidth : 0) + (showsSince && showsNote ? _pad : 0);
+            bool Fits(params double[] widths) => widths.Where(w => w > 0).Sum() + (_pad * Math.Max(0, widths.Count(w => w > 0) - 1)) <= room;
+            var showsNote = noteWidth > 0 && Fits(noteWidth);
+            var showsParts = partsWidth > 0 && Fits(partsWidth, showsNote ? noteWidth : 0);
+            // "since" never stands where the parts note had to be left out.
+            var showsSince = sinceWidth > 0 && (showsParts || partsWidth == 0) && Fits(partsWidth, sinceWidth, showsNote ? noteWidth : 0);
+            double[] shown = [showsParts ? partsWidth : 0, showsSince ? sinceWidth : 0, showsNote ? noteWidth : 0];
+            var width = shown.Sum() + (_pad * Math.Max(0, shown.Count(w => w > 0) - 1));
             if (width <= 0)
             {
                 return;
@@ -484,9 +523,15 @@ public sealed class ReleaseCalendarPanel : Panel
 
             // A ground of the panel's colour, so the week lines do not cross the words.
             Fill(new Rect(x - 2, top + 3, width + 6, _row - 6), "Surface.Panel");
+            if (showsParts)
+            {
+                Text(parts!, x, top, _row, "Text.Secondary");
+                x += partsWidth + _pad;
+            }
+
             if (showsSince)
             {
-                Text(since!, x, top, _row, "Text.Muted");
+                Text(environment.Since!, x, top, _row, "Text.Muted");
                 x += sinceWidth + _pad;
             }
 

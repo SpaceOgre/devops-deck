@@ -604,6 +604,7 @@ What it shows:
   environments). Phases are in `Phase.*`. **Nothing is claimed that is not known** (`EnvironmentHistory` and its tests,
   `DeploymentList.ReachedSince`): a stage run again keeps only its latest time, so what ran between is left empty (the same `RerunRules`).
   A version is "in test" only when an environment that is not production has it (`ReleaseHead`).
+  Parts follow today's line (`CalendarTables.Words`); a row's table is `ReleaseCalendarHover`.
 - **One group per shown sprint** (`ReleaseSprints.Shown`, under Release rules), headed on one line: sprint and line
   (`v2.9 expected` for a derived one), phase, days left and the environments. Its dates line
   (`ReleaseGroups.DatesLine`) shows **only where the calendar does not draw the sprint**: opened by the
@@ -616,9 +617,9 @@ What it shows:
 - **Rows are versions** (`ReleaseGroups.Build`): with `perSprint`, the line's tags newest patch first
   (`VersionRules.OfLine`), then one row for what is not tagged yet: the next patch on the line's release branch
   (`release/2.7` since v2.7.1, only when `releaseBranch` is set), or, for the line right after the newest `x.y.0`, the
-  coming `x.y.0` on `mainBranch` since that tag, expected at its sprint's freeze ("next · main since v2.8.0 · freeze
-  Mon 28 Dec · w53"), or, for an expected line further ahead, its `x.y.0` with the expected day and no range ("next ·
-  expected Mon 11 Jan · w2, after v2.9.0"; its pane says there is nothing to read until the line before is tagged). Without
+  coming `x.y.0` on `mainBranch` since that tag, expected at its sprint's freeze, or, for an expected line further ahead,
+  its `x.y.0` with the expected day and no range (its pane says there is nothing to read until the line before is
+  tagged). Without
   `perSprint`, the tags dated within the sprint, newest first. A next row is muted, has no cells, and its key is
   `next:2.8.1`. A group without rows says why (`ReleaseGroups.EmptyText`).
 - **How many** (decided): a group shows its newest `ReleaseGroups.ShownTags` (5) tags, and the selected one when it is
