@@ -358,20 +358,22 @@ public class PlanWindowTests
             var above = Row(window, first).TranslatePoint(new Point(40, 3), window)!.Value;
             var other = Centre(window, Row(window, 4170));
 
+            // The cursor says whether it can be let go; the line and the frame say what that would do.
             window.MouseDown(own, MouseButton.Left, RawInputModifiers.None);
-            foreach (var (where, at, cursor, marked) in new[]
+            foreach (var (where, at, cursor, line, marked) in new[]
             {
-                ("own row", own + new Point(6, 0), "Arrow", false),
-                ("own side, another place", above, "SizeNorthSouth", false),
-                ("the other side", other, "DragMove", true),
-                ("outside", new Point(window.Bounds.Width / 2, 4), "No", false),
+                ("own row", own + new Point(6, 0), HandCursors.Shown, false, false),
+                ("own side, another place", above, HandCursors.Shown, true, false),
+                ("the other side", other, HandCursors.Shown, true, true),
+                ("outside", new Point(window.Bounds.Width / 2, 4), "No", false, false),
             })
             {
                 window.MouseMove(at, RawInputModifiers.LeftMouseButton);
                 await Layouts.SettleAsync(window);
-                if (view.Cursor?.ToString() != cursor || Marked(1).IsVisible != marked || Marked(0).IsVisible || Cards(window).Count() != 1)
+                var lined = sides.Any(s => s.Drop is not null);
+                if (view.Cursor?.ToString() != cursor || lined != line || Marked(1).IsVisible != marked || Marked(0).IsVisible || Cards(window).Count() != 1)
                 {
-                    found.Add($"{where}: cursor {view.Cursor}, marked {Marked(0).IsVisible}/{Marked(1).IsVisible}, {Cards(window).Count()} cards");
+                    found.Add($"{where}: cursor {view.Cursor}, line {lined}, marked {Marked(0).IsVisible}/{Marked(1).IsVisible}, {Cards(window).Count()} cards");
                 }
             }
 
@@ -408,7 +410,7 @@ public class PlanWindowTests
             window.MouseMove(Centre(window, choice), RawInputModifiers.LeftMouseButton);
             await Layouts.SettleAsync(window);
             var card = Cards(window).SingleOrDefault();
-            if (card is not { Text: "2 stories", Data: null } || view.Cursor?.ToString() != "DragMove" || !choice.Classes.Contains("plan-drop"))
+            if (card is not { Text: "2 stories", Data: null } || view.Cursor?.ToString() != HandCursors.Shown || !choice.Classes.Contains("plan-drop"))
             {
                 found.Add($"card {card?.Text}, cursor {view.Cursor}, marked {choice.Classes.Contains("plan-drop")}");
             }
@@ -440,9 +442,10 @@ public class PlanWindowTests
             await Layouts.SettleAsync(window);
             window.MouseUp(other, MouseButton.Left, RawInputModifiers.None);
             await Layouts.SettleAsync(window);
-            if (Cards(window).Any() || page.Plan.Draft.Count != 0)
+            var view = window.GetVisualDescendants().OfType<PlanView>().Single();
+            if (Cards(window).Any() || view.Cursor is not null || page.Plan.Draft.Count != 0)
             {
-                found.Add($"{Cards(window).Count()} cards, draft {page.Plan.Draft.Count}");
+                found.Add($"{Cards(window).Count()} cards, cursor {view.Cursor}, draft {page.Plan.Draft.Count}");
             }
         });
 
@@ -583,6 +586,110 @@ public class PlanWindowTests
         });
 
         await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task The_rows_menu_opens_the_story_beside_first_and_by_Enter()
+    {
+        var problems = await ShellWindow.RunAsync(async (window, shell, test, found) =>
+        {
+            await Open(window, shell);
+            var page = (SprintsViewModel)shell.CurrentPage!;
+            var title = page.Plan.Left.Rows.Single(r => r.Id == 4165).Item.Title;
+
+            // By the menu key, on the row that has the keyboard (Shift+F10 is Windows' own, the same request).
+            window.GetVisualDescendants().OfType<PlanView>().Single().FocusRows();
+            await Layouts.SettleAsync(window);
+            await Press(window, Key.Apps, PhysicalKey.ContextMenu);
+            var menu = MenuKeys.MenuOf(window.FocusManager?.GetFocusedElement())
+                ?? window.GetVisualDescendants().OfType<ContextMenu>().FirstOrDefault();
+            var first = menu?.Items.OfType<MenuItem>().First();
+            if (first is not { Header: RowContextMenu.OpenBesideHeader, InputGesture: { Key: Key.Enter, KeyModifiers: KeyModifiers.None } })
+            {
+                found.Add($"the menu starts with {first?.Header ?? "nothing"}, {first?.InputGesture}");
+                return;
+            }
+
+            var shownKey = first.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Name == "PART_InputGestureText")?.Text;
+            if (shownKey != "Enter")
+            {
+                found.Add($"the menu shows the key as {shownKey ?? "nothing"}");
+            }
+
+            // Enter right after it opened, and Enter on a line that was gone to, which is that line's.
+            await Press(window, Key.Enter, PhysicalKey.Enter);
+            if (shell.SidePane.ActiveTab?.Title != title)
+            {
+                found.Add($"Enter: {shell.SidePane.ActiveTab?.Title ?? "nothing"} beside, not {title}");
+            }
+
+            shell.SidePane.CloseAll();
+            await Layouts.SettleAsync(window);
+            window.GetVisualDescendants().OfType<PlanView>().Single().FocusRows();
+            await Layouts.SettleAsync(window);
+            await Press(window, Key.Apps, PhysicalKey.ContextMenu);
+            await Press(window, Key.Down, PhysicalKey.ArrowDown);
+            await Press(window, Key.Down, PhysicalKey.ArrowDown);
+            await Press(window, Key.Enter, PhysicalKey.Enter);
+            if (shell.SidePane.ActiveTab is not null || test.Clipboard.Copied.Count != 1)
+            {
+                found.Add($"Enter on the second line: {shell.SidePane.ActiveTab?.Title ?? "nothing"} beside, {test.Clipboard.Copied.Count} copied");
+            }
+        });
+
+        await Assert.That(string.Join('\n', problems)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task The_send_window_shows_no_picture_for_nobody_and_keeps_the_texts_in_line()
+    {
+        var problems = await OnPlan(async (window, page, found) =>
+        {
+            var board = page.Plan;
+            var stories = board.Left.Rows.Where(r => !r.IsChild).ToList();
+            var assigned = stories.First(r => r.Item.AssignedToPerson is not null);
+            var nobody = stories.FirstOrDefault(r => r.Item.AssignedToPerson is null);
+            if (nobody is null)
+            {
+                found.Add("no story of the left side is unassigned");
+                return;
+            }
+
+            board.Left.Selection.SelectRow(assigned);
+            board.Tick(assigned);
+            board.Tick(nobody);
+            board.MoveAcross();
+            _ = board.ReviewAsync();
+            await Layouts.UntilAsync(window, () => window.GetVisualDescendants().OfType<PlanReviewView>().Any(), "the send window");
+            await Layouts.SettleAsync(window);
+
+            var view = window.GetVisualDescendants().OfType<PlanReviewView>().Single();
+            var lines = view.GetVisualDescendants().OfType<Avatar>()
+                .Select(a => (Avatar: a, Line: (PlanReviewLine)a.DataContext!, Title: a.FindAncestorOfType<Grid>()!.GetVisualDescendants().OfType<TextBlock>()
+                    .First(t => t.Text == ((PlanReviewLine)a.DataContext!).Title)))
+                .ToList();
+            if (lines.Count != 2 || lines.Count(l => l.Line.Person is null) != 1)
+            {
+                found.Add($"{lines.Count} lines, {lines.Count(l => l.Line.Person is null)} of nobody");
+                return;
+            }
+
+            foreach (var (avatar, line, _) in lines)
+            {
+                if (avatar.IsEffectivelyVisible != line.Person is not null)
+                {
+                    found.Add($"{line.Title}: picture shown {avatar.IsEffectivelyVisible}");
+                }
+            }
+
+            var starts = lines.Select(l => l.Title.TranslatePoint(default, window)!.Value.X).ToList();
+            if (Math.Abs(starts[0] - starts[1]) > 0.5 || starts[0] <= view.TranslatePoint(default, window)!.Value.X)
+            {
+                found.Add($"the titles start at {starts[0]} and {starts[1]}");
+            }
+        });
+
+        await Assert.That(string.Join('\n', problems)).IsEqualTo(string.Empty);
     }
 
     [Test]

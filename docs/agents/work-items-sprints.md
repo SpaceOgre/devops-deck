@@ -343,19 +343,19 @@ The request (`ReorderBacklogStory.Request` and `SendAsync`, used by the plan's s
 | A sprint | `PATCH {project}/{team}/_apis/work/iterations/{id}/workitemsorder` | the same and `iterationPath` |
 
 The drag is `Shared/Design/RowDrag` (`IRowDragHandler`, also Plan's; lists and drop line are the page's): a `DragCard`
-follows the pointer, the cursor says what a drop would do (`RowDropKind`). `--action
+follows the pointer, the cursor is a hand or "no". `--action
 move-up|move-down|move-top|move-bottom` moves the selected story (sent at once by the screenshot's wait; fixture mode
 only) and `drop-line:<id>` shows the drop line above that story and sends nothing.
 
-What must change together: `BacklogOrder`, `OrderQueue`, `ReorderBacklogStory`, `BacklogBoard.Reorder`, `BacklogMoveSend`, `SprintsViewModel.MoveRow`,
+Changes together: `BacklogOrder`, `OrderQueue`, `ReorderBacklogStory`, `BacklogBoard.Reorder`, `BacklogMoveSend`, `SprintsViewModel.MoveRow`,
 `PaneKeys.RowMoveFor`, `SprintsView` (the drop line), `RowDrag`, `DirectActions.Names`, the help topic,
 `BacklogReorderTests`, `BacklogExitTests`, `BacklogOrderListsTests`, `BacklogDragWindowTests` and the fixtures' order values and `PATCH`
 lines (`tools/fixtures/make_backlog.py`).
 
 ### Plan view
 
-The third tab of the page (`view:plan`, saved like the others; `Features/Sprints/Plan*.cs`). Two lists side by side over
-the page's full width, with no detail pane (`SprintsViewModel.HasList` is false; Enter opens a story beside), where
+The page's third tab (`view:plan`, saved like the others; `Features/Sprints/Plan*.cs`). Two lists side by side over
+the full width, with no detail pane (`SprintsViewModel.HasList` is false; Enter opens a story beside), where
 stories are moved into a **draft** that one review sends.
 
 - **Sides**: each has a chooser with the backlog, every current and coming sprint and the latest finished one. The same
@@ -365,7 +365,7 @@ stories are moved into a **draft** that one review sends.
   the choice and the open stories are kept until the app closes. Two sprints of one name are told apart by their parent
   path, as Move to sprint's picker does. A finished sprint that cannot be read is asked for again only by F5 or by
   choosing it.
-- A side lists its unfinished stories in backlog order with chevrons and "1/4 done". An open story says on each task and
+- A side lists unfinished stories in backlog order with chevrons and "1/4 done". An open story says on each task and
   bug whether it comes along, stays or is already there (`MoveWorkItemToSprint.Split` to the other side). The right side
   counts stories per person and those without anyone. A story moved in says where it is from; the side it left counts
   "moved out". Moving it back takes it out of the draft.
@@ -383,7 +383,8 @@ stories are moved into a **draft** that one review sends.
   (held over the chooser button, it opens; an open chooser covers its rows for a drop, `IRowDragHandler.Covers`). Stories
   only; a task or bug is not ticked, moved or ordered on its own. After S the row beside the moved one is selected; a held
   S, Space or Delete acts once; a drop-down that has the focus keeps every key.
-- **Mouse**: a double click opens a row beside; the row's menu, Ctrl+C and O copy and open.
+- **Mouse**: a double click opens a row beside; the row's menu, Ctrl+C and O copy and open. The menu has Open
+  beside.
 - **The draft** (`PlanDraft`, kept in `PlanStore` for the run): one for all sprints, never written to disk. **Nothing is
   sent while planning**, the order included: here a move is not the direct action of the Backlog view. It stays over the
   views, pages and a page made again.

@@ -11,7 +11,7 @@ namespace DevOpsDeck.App.Shared.Design;
 /// <summary>
 /// The keys while a menu of a page is open. As in a Windows menu, whose underlined letter chooses its line: the key a line
 /// shows chooses that line and closes the menu, and a line that is off does nothing. Every other key is the menu's own
-/// (arrows, Home, End, Enter, Esc) or nobody's, never the page's.
+/// (arrows, Home, End, Esc, and Enter while a line is selected) or nobody's, never the page's.
 /// </summary>
 internal static class MenuKeys
 {
@@ -52,7 +52,8 @@ internal static class MenuKeys
             return;
         }
 
-        if (e.Key is Key.Enter or Key.Space or Key.Escape)
+        // With no line selected (just opened) Enter is the key a line shows, like any other letter.
+        if (e.Key is Key.Space or Key.Escape || (e.Key == Key.Enter && menu.SelectedItem is not null))
         {
             e.Handled = repeats;
             return;
