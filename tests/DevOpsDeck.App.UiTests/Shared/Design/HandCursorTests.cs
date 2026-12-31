@@ -32,6 +32,14 @@ public class HandCursorTests
                 {
                     found.Add($"{scaling}: palm {palm}, corner {corner}, {edges} dark pixels");
                 }
+
+                // As wide as Windows' own hand for a link, 17 of 32, so it does not look out of place among its cursors.
+                var columns = Enumerable.Range(0, side).Where(x => Enumerable.Range(0, side).Any(y => pixels[(y * side) + x].A > 128)).ToList();
+                var width = (columns[^1] - columns[0] + 1) / scaling;
+                if (width is < 16 or > 18.5)
+                {
+                    found.Add($"{scaling}: {width} wide");
+                }
             }
 
             return Task.FromResult(found);

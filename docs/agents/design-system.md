@@ -66,7 +66,7 @@ Diff/                   the diff model, no Avalonia types: DiffText (bytes to li
                         newline), MyersDiff (lines and words), FileDiff (hunks, word changes, notes), DiffLayout (rows in
                         either mode, gaps, changes, positions)
 RowDrag.cs              dragging a list row: the card that follows the pointer (Controls/DragCard), the cursor of a drop, no tooltips
-HandCursor.cs           the hand that holds a dragged row, drawn into a bitmap at the window's scaling (tokens Cursor.Hand.*)
+HandCursor.cs           the hand that holds a dragged row (a Clarity icon), drawn into a bitmap at the window's scaling (tokens Cursor.Hand.*)
 ListKeyboard.cs         the key router's view side (Shared/Panes/PaneKeys): keys, copy, pane focus kept in step with the keyboard focus
 RowContextMenu.cs       a list row's right-click menu: Open beside (IOpensRowsBeside), Copy id, Copy link, Open in browser
 ListSelection.cs        shows a page's IRowSelection on each of its ListBoxes, one way (see "Adding a list slice")

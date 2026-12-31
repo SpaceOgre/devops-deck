@@ -48,6 +48,7 @@ GROUPS = [
     ('ANGLE', ['Avalonia.Angle.Windows.Natives'], 'Google\'s ANGLE (`av_libglesv2.dll`), built by the Avalonia project.',
      ['package:Avalonia.Angle.Windows.Natives/LICENSE']),
     ('Inter', [], 'The typeface inside `Avalonia.Fonts.Inter`, under the SIL Open Font License 1.1.', ['inter.txt']),
+    ('Clarity icons', [], 'The shape of the hand that holds a dragged row, from VMware\'s Clarity icons.', ['clarity.txt']),
     ('SkiaSharp and HarfBuzzSharp', ['SkiaSharp', 'SkiaSharp.*', 'HarfBuzzSharp', 'HarfBuzzSharp.*'],
      'Drawing and text shaping: Skia (`libSkiaSharp`) and HarfBuzz (`libHarfBuzzSharp`) with the libraries built into '
      'them. The second text is their own list; it also names parts that are used only to build or test them.',
@@ -70,6 +71,9 @@ GROUPS = [
     ('.NET', ['Microsoft.Data.Sqlite.Core', 'Microsoft.Extensions.ObjectPool'], 'The .NET runtime and libraries, compiled into the '
      'app, Microsoft.Data.Sqlite and Microsoft.Extensions.ObjectPool.', ['runtime:LICENSE.TXT', 'runtime:THIRD-PARTY-NOTICES.TXT']),
 ]
+
+# What the phone apps do not have.
+DESKTOP_ONLY = {'ANGLE', 'Clarity icons'}
 
 # What only the phone ships, or ships another file of. A title that is in GROUPS takes its place.
 ANDROID_LIBRARIES = 'AndroidX, Kotlin and Java libraries'
@@ -103,7 +107,7 @@ IPHONE_GROUPS = [
 
 def with_own(own):
     mine = {g[0]: g for g in own}
-    groups = [mine.pop(g[0], g) for g in GROUPS if g[0] != 'ANGLE']
+    groups = [mine.pop(g[0], g) for g in GROUPS if g[0] not in DESKTOP_ONLY]
     return groups + list(mine.values())
 
 
