@@ -564,7 +564,6 @@ public class PlanWindowTests
                 }
             }
 
-            var title = page.Plan.Left.Rows.Single(r => r.Id == story).Item.Title;
             var row = Row(window, story);
             var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
             window.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
@@ -579,9 +578,9 @@ public class PlanWindowTests
 
             window.MouseUp(at + new Point(0, 40), MouseButton.Left, RawInputModifiers.None);
             await Layouts.SettleAsync(window);
-            if (shell.SidePane.ActiveTab?.Title != title)
+            if (shell.SidePane.ActiveTab?.Ref != WorkItemItemTab.RefOf(story))
             {
-                found.Add($"a double click on the row opened {shell.SidePane.ActiveTab?.Title ?? "nothing"}");
+                found.Add($"a double click on the row opened {shell.SidePane.ActiveTab?.Ref.Id ?? "nothing"}");
             }
         });
 
@@ -595,7 +594,6 @@ public class PlanWindowTests
         {
             await Open(window, shell);
             var page = (SprintsViewModel)shell.CurrentPage!;
-            var title = page.Plan.Left.Rows.Single(r => r.Id == 4165).Item.Title;
 
             // By the menu key, on the row that has the keyboard (Shift+F10 is Windows' own, the same request).
             window.GetVisualDescendants().OfType<PlanView>().Single().FocusRows();
@@ -616,11 +614,12 @@ public class PlanWindowTests
                 found.Add($"the menu shows the key as {shownKey ?? "nothing"}");
             }
 
+            // By the item, not by its title, which the tab has only once the story is read.
             // Enter right after it opened, and Enter on a line that was gone to, which is that line's.
             await Press(window, Key.Enter, PhysicalKey.Enter);
-            if (shell.SidePane.ActiveTab?.Title != title)
+            if (shell.SidePane.ActiveTab?.Ref != WorkItemItemTab.RefOf(4165))
             {
-                found.Add($"Enter: {shell.SidePane.ActiveTab?.Title ?? "nothing"} beside, not {title}");
+                found.Add($"Enter: {shell.SidePane.ActiveTab?.Ref.Id ?? "nothing"} beside, not 4165");
             }
 
             shell.SidePane.CloseAll();
@@ -633,7 +632,7 @@ public class PlanWindowTests
             await Press(window, Key.Enter, PhysicalKey.Enter);
             if (shell.SidePane.ActiveTab is not null || test.Clipboard.Copied.Count != 1)
             {
-                found.Add($"Enter on the second line: {shell.SidePane.ActiveTab?.Title ?? "nothing"} beside, {test.Clipboard.Copied.Count} copied");
+                found.Add($"Enter on the second line: {shell.SidePane.ActiveTab?.Ref.Id ?? "nothing"} beside, {test.Clipboard.Copied.Count} copied");
             }
         });
 
