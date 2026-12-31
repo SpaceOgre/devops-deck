@@ -24,7 +24,8 @@ public sealed class TestsPageTests
         using var phone = _watched.Open();
         var run = phone.Session.Run(9117);
         await run.OpenAsync();
-        await Assert.That(_watched.Asked.Count).IsEqualTo(3);
+        // The run, its stages, its YAML (which stage waits for which) and its test runs.
+        await Assert.That(_watched.Asked.Count).IsEqualTo(4);
         await Assert.That(OfTests).IsEquivalentTo(["GET /fabrikam-sample/Sample Project/_apis/test/runs"]);
         await Assert.That(run.Results.Failed).IsNull();
 

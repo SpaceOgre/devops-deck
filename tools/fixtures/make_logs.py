@@ -1,4 +1,4 @@
-"""Writes the job logs of fixtures/default: the steps of runs 9117, 9120 and 9146, and their logs.
+"""Writes the job logs of fixtures/default: the steps of runs 9117, 9120 and 9146, their logs and run YAML.
 
 What it writes (all invented; nothing is copied from a real pipeline):
 
@@ -15,6 +15,9 @@ What it writes (all invented; nothing is copied from a real pipeline):
 - Run 9146 (docs-site CI, a pipeline whose YAML has no stages, so its one stage is Azure DevOps' implicit __default):
   its "Build site" job succeeded and its "Check links" job failed at "Check links" (one broken link), in
   pipelines/timeline-9146.json, whose stage, phase and job records are written by hand.
+- The run's YAML after templates (log 1) of runs 9117, 9120, 9124, 9125, 9130 and 9200, and for 9121 one that does not
+  fit its stages (see "Which stage waits for which" in pipelines.md).
+- Run 9200 (orders-api Release, seven stages, served by id only): pipelines/runs-9200.json and timeline-9200.json.
 - The manifest lines that answer Builds - Get Build Log for each of them (between the markers below).
 
 The output is the same on every run. Run from the repository root:
@@ -354,8 +357,8 @@ def make_9117():
         ("Run tests", "completed", "succeeded", tests_writer("Search.Core.Tests", BUILD_TESTS), 6, "0014"),
         ("Finalize Job", "completed", "succeeded", simple(finalize), 7, None),
     ])
-    tl.job("0013", t, end, 1)
-    tl.logs[1] = job_log(t, end, "Build")
+    tl.job("0013", t, end, 9)
+    tl.logs[9] = job_log(t, end, "Build")
 
     # Integration tests: Search API tests (failed at Run tests; Publish test results skipped, no log).
     t = datetime(2026, 12, 14, 8, 10, 5, tzinfo=timezone.utc)
@@ -406,8 +409,8 @@ def make_9120():
         ("Run tests", "completed", "succeeded", tests_writer("Orders.Core.Tests", ORDERS_TESTS), 6, "0004"),
         ("Finalize Job", "completed", "succeeded", simple(finalize), 7, None),
     ])
-    tl.job("0003", t, end, 1)
-    tl.logs[1] = job_log(t, end, "Build")
+    tl.job("0003", t, end, 9)
+    tl.logs[9] = job_log(t, end, "Build")
 
     # Test stage, Unit tests job: running in Run tests (its log so far), Publish test results not started (no log).
     t = datetime(2026, 12, 14, 9, 22, 40, tzinfo=timezone.utc)
@@ -479,8 +482,8 @@ def make_9146():
         ("Build site", "completed", "succeeded", simple(site_build), 4, None),
         ("Finalize Job", "completed", "succeeded", simple(finalize), 5, None),
     ])
-    tl.job("4602", t, end, 1)
-    tl.logs[1] = job_log(t, end, "Build site")
+    tl.job("4602", t, end, 9)
+    tl.logs[9] = job_log(t, end, "Build site")
 
     t = datetime(2026, 12, 12, 16, 0, 46, tzinfo=timezone.utc)
     end = steps(tl, "4604", t, [
@@ -493,6 +496,47 @@ def make_9146():
     tl.logs[10] = job_log(t, end, "Check links")
     tl.save()
     return tl
+
+
+SEVEN = [
+    ("tag_run", "Tag run", "completed", "succeeded", "09:00:00", "09:00:09", 2),
+    ("build_api", "Build API", "completed", "succeeded", "09:00:12", "09:03:36", 2),
+    ("build_web", "Build web", "completed", "succeeded", "09:00:12", "09:03:03", 2),
+    ("deploy_test", "Deploy to Test", "completed", "succeeded", "09:03:40", "09:06:23", 2),
+    ("smoke_tests", "Smoke tests", "inProgress", None, "09:06:30", None, 1),
+    ("deploy_demo", "Deploy to Demo", "completed", "succeeded", "09:06:30", "09:09:48", 2),
+    ("deploy_prod", "Deploy to Prod", "pending", None, None, None, 0),
+]
+
+
+def make_9200():
+    """Run 9200 (orders-api Release, running): seven stages with a fan in, a fan out and another fan in."""
+    records = []
+    at = lambda clock: None if clock is None else f"2026-12-14T{clock}Z"
+    for order, (ref, name, state, result, start, finish, jobs) in enumerate(SEVEN, start=1):
+        stage = f"5a3c1e00-0000-4000-8000-00009200{order:04d}"
+        phase = f"5a3c1e00-0000-4000-8000-00009200{order:02d}50"
+        common = {"attempt": 1, "errorCount": 0, "issues": []}
+        records.append({"id": stage, "parentId": None, "type": "Stage", "name": name, "identifier": ref, "order": order,
+                        "state": state, "result": result, "startTime": at(start), "finishTime": at(finish), **common})
+        for number in range(1, jobs + 1):
+            job_phase = f"{phase[:-1]}{number}"
+            job_name = f"{name} job {number}"
+            records.append({"id": job_phase, "parentId": stage, "type": "Phase", "name": job_name, "identifier": f"{ref}.j{number}",
+                            "order": number, "state": state, "result": result, **common})
+            records.append({"id": f"{phase[:-2]}6{number}", "parentId": job_phase, "type": "Job", "name": job_name,
+                            "identifier": f"{ref}.j{number}.__default", "order": number, "state": state, "result": result,
+                            "startTime": at(start), "finishTime": at(finish), **common})
+    (PIPELINES / "timeline-9200.json").write_text(json.dumps({"records": records}, indent=2) + "\n", encoding="utf-8", newline="\n")
+    build = json.loads((PIPELINES / "runs-9120.json").read_text(encoding="utf-8-sig"))["value"][0]
+    build.update({
+        "id": 9200, "buildNumber": "release-20261214.3", "status": "inProgress",
+        "queueTime": "2026-12-14T08:59:50Z", "startTime": "2026-12-14T09:00:00Z", "sourceBranch": "refs/heads/main",
+        "definition": {"id": 47, "name": "orders-api Release", "path": "\\Services"},
+        "triggerInfo": {"ci.message": "Release the order client"},
+    })
+    build["_links"]["web"]["href"] = build["_links"]["web"]["href"].replace("9120", "9200")
+    (PIPELINES / "runs-9200.json").write_text(json.dumps({"count": 1, "value": [build]}, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def services(log):
@@ -514,6 +558,39 @@ def job_log(start, end, job):
     return log.text()
 
 
+# The run's YAML after templates, which Azure DevOps keeps as log 1: per run, each stage's ref name, what it names in
+# dependsOn (None: no dependsOn, so it waits for the one before it) and its display name.
+STAGE_YAML = {
+    9117: [("build", None, "Build"), ("integration_tests", None, "Integration tests"), ("package", None, "Package")],
+    9120: [("build", None, "Build"), ("test", None, "Test"), ("deploy_test", None, "Deploy to Test")],
+    9124: [("build", None, "Build"), ("deploy_test", None, "Deploy to Test"), ("deploy_prod", None, "Deploy to Prod")],
+    9125: [("build", None, "Build"), ("deploy_test", None, "Deploy to Test"), ("deploy_prod", "deploy_test", "Deploy to Prod"),
+           ("deploy_demo", "deploy_test", "Deploy to Demo")],
+    9130: [("build", None, "Build"), ("deploy_test", None, "Deploy to Test"), ("deploy_prod", None, "Deploy to Prod")],
+    # A YAML that does not fit the run's stages (Build, Publish): the pane shows no picture.
+    9121: [("build", None, "Build"), ("test", None, "Test")],
+    9200: [("tag_run", [], "Tag run"), ("build_api", [], "Build API"), ("build_web", [], "Build web"),
+           ("deploy_test", ["build_api", "build_web"], "Deploy to Test"), ("smoke_tests", "deploy_test", "Smoke tests"),
+           ("deploy_demo", "deploy_test", "Deploy to Demo"), ("deploy_prod", ["smoke_tests", "deploy_demo"], "Deploy to Prod")],
+}
+
+
+def stage_yaml(stages):
+    lines = ["trigger: none", "pool:", "  vmImage: ubuntu-24.04", "stages:"]
+    for name, after, shown in stages:
+        lines += [f"- stage: {name}", f"  displayName: {shown}"]
+        if after is not None:
+            lines.append("  dependsOn: []" if after == [] else f"  dependsOn: {after}" if isinstance(after, str)
+                         else f"  dependsOn: [{', '.join(after)}]")
+        lines += ["  jobs:", f"  - job: {name}_job", "    steps:", "    - script: |", "        echo \"- stage: not_a_stage\""]
+    return "\n".join(lines) + "\n"
+
+
+def write_yaml():
+    for build, stages in STAGE_YAML.items():
+        (LOGS / f"{build}-1.txt").write_bytes(stage_yaml(stages).encode("utf-8"))
+
+
 def write_logs(tl):
     for log_id, text in sorted(tl.logs.items()):
         path = LOGS / f"{tl.build}-{log_id}.txt"
@@ -522,9 +599,15 @@ def write_logs(tl):
 
 def write_manifest(timelines):
     lines = [BEGIN]
+    for build in STAGE_YAML:
+        lines.append(f'    {{ "path": "{PROJECT}/_apis/build/builds/{build}/logs/1", "file": "pipelines/joblogs/{build}-1.txt" }},')
     for tl in timelines:
         for log_id in sorted(tl.logs):
             lines.append(f'    {{ "path": "{PROJECT}/_apis/build/builds/{tl.build}/logs/{log_id}", "file": "pipelines/joblogs/{tl.build}-{log_id}.txt" }},')
+    lines += [
+        f'    {{ "path": "{PROJECT}/_apis/build/builds", "query": "buildIds=9200", "file": "pipelines/runs-9200.json" }},',
+        f'    {{ "path": "{PROJECT}/_apis/build/builds/9200/timeline", "file": "pipelines/timeline-9200.json" }},',
+    ]
     lines.append(END)
     raw = MANIFEST.read_bytes().decode("utf-8")
     crlf = "\r\n" in raw
@@ -549,6 +632,8 @@ def main():
     timelines = [make_9117(), make_9120(), make_9146(), make_9141()]
     for tl in timelines:
         write_logs(tl)
+    write_yaml()
+    make_9200()
     write_manifest(timelines)
     long = (LOGS / "9117-23.txt").read_text(encoding="utf-8").count("\n")
     print(f"Wrote {sum(len(t.logs) for t in timelines)} logs; 9117-23.txt has {long} lines.")

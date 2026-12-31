@@ -43,9 +43,9 @@
       "startTime": "2026-12-14T08:06:20Z",
       "finishTime": "2026-12-14T08:06:44Z",
       "log": {
-        "id": 1,
+        "id": 9,
         "type": "Container",
-        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/1"
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/9"
       }
     },
     {

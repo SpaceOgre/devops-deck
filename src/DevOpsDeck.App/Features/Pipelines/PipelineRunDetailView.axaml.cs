@@ -45,6 +45,9 @@ public partial class PipelineRunDetailView : UserControl
             }
         };
         LogArea.GotFocus += (_, _) => _focusKey = null;
+        // A picture of the stages that arrives late waits while the user is at work in the list.
+        StagesScroll.AddHandler(PointerPressedEvent, OnStagesTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
+        StagesScroll.AddHandler(PointerWheelChangedEvent, OnStagesTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     /// <summary>
@@ -58,8 +61,41 @@ public partial class PipelineRunDetailView : UserControl
             log.PaneWidth = availableSize.Width;
         }
 
+        if (_model is { } model && double.IsFinite(availableSize.Width) && availableSize.Width > 0)
+        {
+            model.Picture.Width = PictureWidth(availableSize.Width);
+        }
+
         return base.MeasureOverride(availableSize);
     }
+
+    // What the Stages tab has for the picture: the pane's content at most as wide as it reads, less its insets.
+    private double PictureWidth(double pane) =>
+        Math.Min(pane, Token("Size.PaneContent.Max", double.PositiveInfinity))
+        - (this.TryFindResource("Inset.PaneBody", out var value) && value is Thickness inset ? inset.Left + inset.Right : 0);
+
+    private void OnStagesTouched(object? sender, RoutedEventArgs e) => _model?.Picture.Touched();
+
+    private void OnStageBoxClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: StageBoxItem box })
+        {
+            _model?.Picture.Choose(box.RefName);
+        }
+    }
+
+    // A box chosen: the list goes to its stage.
+    private void OnStageChosen(object? sender, string refName) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                var index = _model?.Picture.Rows.Select((row, i) => (row, i)).Where(p => p.row.RefName == refName).Select(p => (int?)p.i).FirstOrDefault();
+                if (index is { } i)
+                {
+                    StageList.ContainerFromIndex(i)?.BringIntoView();
+                }
+            },
+            DispatcherPriority.Loaded);
 
     private void OnAnyGotFocus(object? sender, FocusChangedEventArgs e) =>
         _focusInside = e.Source is Visual visual && IsInPane(visual);
@@ -128,6 +164,17 @@ public partial class PipelineRunDetailView : UserControl
         CoverageScroll.ScrollChanged += OnTabScrollChanged;
         model.PropertyChanged += OnModelChanged;
         model.TestsRequested += OnTestsRequested;
+        model.Picture.ScrollRequested += OnStageChosen;
+        model.Picture.Sizes = new StageBoxSizes(
+            Token("Size.StageBox.Min", StageBoxSizes.Standard.Min),
+            Token("Size.StageBox.Max", StageBoxSizes.Standard.Max),
+            Token("Size.StageBox.Gap", StageBoxSizes.Standard.Gap),
+            Token("Size.StageBox.Height", StageBoxSizes.Standard.Height),
+            Token("Size.StageBox.RowGap", StageBoxSizes.Standard.RowGap));
+        if (Bounds.Width > 0)
+        {
+            model.Picture.Width = PictureWidth(Bounds.Width);
+        }
         model.JobLog.FindRequested += OnFindRequested;
         model.JobLog.FocusSwitchRequested += OnFocusSwitchRequested;
         model.JobLog.PropertyChanged += OnJobLogChanged;
@@ -149,6 +196,12 @@ public partial class PipelineRunDetailView : UserControl
 
         // Another project's pane, whose selection was made before this view had it.
         RestoreScroll();
+
+        // A stage chosen before this view had the run (the item moved between the side pane and the main area).
+        if (model.Picture.Chosen is { } chosen)
+        {
+            OnStageChosen(model.Picture, chosen);
+        }
     }
 
     private double Token(string key, double fallback) =>
@@ -390,6 +443,7 @@ public partial class PipelineRunDetailView : UserControl
             CoverageScroll.ScrollChanged -= OnTabScrollChanged;
             model.PropertyChanged -= OnModelChanged;
             model.TestsRequested -= OnTestsRequested;
+            model.Picture.ScrollRequested -= OnStageChosen;
             model.JobLog.FindRequested -= OnFindRequested;
             model.JobLog.FocusSwitchRequested -= OnFocusSwitchRequested;
             model.JobLog.PropertyChanged -= OnJobLogChanged;

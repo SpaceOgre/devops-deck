@@ -59,6 +59,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         Tests.FailedTestsChanged += (_, _) => ShowJobs(keep: true);
         Tests.CoverageRowsChanged += (_, _) => KeepCoverageCursor();
         Top = new PipelineRunPaneTop(this);
+        Picture = new RunStagePicture(() => StageLists.For(_lists.Connection), () => _lists.Now, () => ShowJobs(keep: true));
         Jobs.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(LinkCursor.Current) or nameof(LinkCursor.Items))
@@ -84,6 +85,9 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
     /// <summary>What the pane shows above its tabs.</summary>
     public PipelineRunPaneTop Top { get; }
 
+    /// <summary>Which stage waits for which: the Stages tab's boxes, or the lines and words of its rows.</summary>
+    public RunStagePicture Picture { get; }
+
     /// <summary>When the list that holds the run was read, and whether that failed.</summary>
     internal (DateTimeOffset? At, bool Failed) LastRead => _lists.LastRead;
 
@@ -108,11 +112,8 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
     /// </summary>
     internal Task TimelineLoaded => Task.WhenAll(Timeline.Loaded, JobLog.Loaded);
 
-    /// <summary>
-    /// Everything the pane reads for the selected run, its tests and coverage too: what a page's <c>WhenLoadedAsync</c>
-    /// waits for, for tests and screenshots.
-    /// </summary>
-    internal Task AllLoaded => Task.WhenAll(TimelineLoaded, Tests.Loaded, PullRequestRead.Loaded);
+    /// <summary>Everything read for the selected run, tests and coverage too: a page's <c>WhenLoadedAsync</c> waits for it.</summary>
+    internal Task AllLoaded => Picture.LoadedAfter(Task.WhenAll(TimelineLoaded, Tests.Loaded, PullRequestRead.Loaded));
 
     /// <summary>The read of the validated pull request's title and state.</summary>
     internal SelectionLoad PullRequestRead => _pullRequest.Read;
@@ -160,6 +161,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
     {
         JobLog.Close();
         Tab = tab;
+        Picture.TabShown(tab);
         if (remember && Selected is { } row)
         {
             PaneMemory.SetTab(row.Id, tab);
@@ -366,6 +368,12 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         var (verb, argument) = name.IndexOf(':', StringComparison.Ordinal) is var colon and >= 0
             ? (name[..colon], name[(colon + 1)..])
             : (name, null);
+        if (Picture.ChooseFor(name))
+        {
+            ShowTab(RunPaneTab.Stages);
+            return true;
+        }
+
         if (RunPaneTabs.TryParseAction(name, out var tab))
         {
             if (Selected is null)
@@ -520,6 +528,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         JobLog.PropertyChanged -= OnJobLogChanged;
         JobLog.Dispose();
         Tests.Dispose();
+        Picture.Dispose();
         Timeline.Dispose();
         PullRequestRead.Dispose();
         Selection.SelectionChanged -= OnSelectionChanged;
@@ -535,6 +544,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         // Each run shows the tab it was left on, Stages the first time (set before the cursor's rows, which follow it).
         Tab = Selected is { } selected ? PaneMemory.TabOf(selected.Id) : RunPaneTab.Stages;
         Tests.Show(Selected?.Id, IsActive, Selected?.Snapshot?.FinishedAt);
+        Picture.Show(Selected);
         ShowJobs(keep: false);
         StartLoad(Selected);
         _pullRequest.Show(_lists.Connection, Selected);
@@ -549,6 +559,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         if (e.PropertyName == nameof(PipelineRunRowViewModel.Stages))
         {
             // New job rows (a refresh, or the timeline read on selection): the cursor and the open job follow them.
+            Picture.Show(Selected);
             ShowJobs(keep: true);
             // A run read again without its stages (a run beside read by id) has them read next (NeedsTimeline): the open
             // job waits for them instead of closing, as it would for a run that no longer has it.
@@ -566,6 +577,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         if (e.PropertyName == nameof(PipelineRunRowViewModel.FetchedAt))
         {
             Top.RefreshRead();
+            Picture.Refreshed(Selected);
             return;
         }
 
@@ -646,7 +658,6 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
     // F5's mark while RefreshInPane runs the job's refresh, and the run the last timeline read was for.
     private long? _refreshSince;
     private int? _timelineReadFor;
-
     // The selected row got a new snapshot and has not finished showing it (OnSelectedRowChanged).
     private bool _newSnapshot;
 
@@ -707,13 +718,6 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
             });
     }
 
-    private sealed class TimelineRead(int runId)
-    {
-        public int RunId { get; } = runId;
-
-        public Action<SelectionLoadEnd>? Ended { get; set; }
-    }
-
     private void StartLoad(PipelineRunRowViewModel? row)
     {
         if (row is { NeedsTimeline: true })
@@ -752,7 +756,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
             yield break;
         }
 
-        foreach (var stage in Selected?.Stages ?? [])
+        foreach (var stage in Picture.Rows)
         {
             if (stage.Approval is { } approval)
             {

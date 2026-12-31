@@ -7,7 +7,7 @@ My pipeline runs on home, a run's pane and its stages, the Pipelines page with i
 |---|---|
 | A job's steps and log, the Tests or Coverage tab | [run-logs-and-tests.md](run-logs-and-tests.md) |
 | Approve, Reject, what waits for me or for others | [deploy-approvals.md](deploy-approvals.md) |
-| What an answer's field means, what is unverified | [quirks.md](quirks.md#quirks-found), Pipelines and approvals |
+| What an answer's field means, what is unverified | [quirks.md](quirks.md#a-runs-yaml), Pipelines and approvals |
 
 `Features/Pipelines/`, what reads and decides without a view in `DevOpsDeck.Core` ([Core](core.md)). Home composes `PipelineRunPanel`, `PipelineRunSections`, `PipelineRunRow`,
 `PipelineRunDetailView`, `PipelineKeyboard` and `IPipelineRunPage`: the slice's public contract. The same run pane is
@@ -109,6 +109,31 @@ are read there; do not read records anywhere else.
 number means: a finished run's stages are never read again while the version and finish time are the same, so without
 it old runs keep their old stages.
 
+## Which stage waits for which
+
+The timeline does not say it; the run's own YAML after templates does, its log 1 ([what that rests on](quirks.md#a-runs-yaml)).
+
+- `StageYamlReader` reads only the top level `stages:` list: each `- stage:` and its `dependsOn` (none: the stage before;
+  `[]`: nothing). There is no YAML package. **It never guesses**: a form it does not know, an anchor, a name twice, a
+  name no stage has or a circle gives `NoStagesRead`, and `StageGraph.Match` gives nothing unless the names are the run's
+  stages, ignoring case. The pane then looks as it did before.
+- `StageGraph`: a column is one after the last stage waited for. A line that other lines already say is not drawn, but the
+  words and a chosen box name every stage waited for directly.
+- **A line never suggests a wait that is not there** (`StageRouting`). In each gap the pieces whose left ends all lead
+  to all their right ends share a turn; others turn at places of their own, the one leaving a row before the one
+  entering it. When no order does that, or a gap needs over 5 turns, there are no boxes (lanes instead).
+  `StageRoutingTests` reads thousands of drawn graphs as a person would.
+- **The desktop** (`RunStagePicture`): boxes above the list while the columns fit at `Size.StageBox.Min` and no column has
+  over 8; else lanes at the left of the rows with "after …"; more than 4 lanes, the words alone. Never a sideways scroll.
+  A click on a box lights it and what it waits for and scrolls to the stage; again, Esc or a pane too narrow for boxes
+  ends it. A box's second line is the time (`StageTimes`), with the state's words where they say more or there is none.
+  With the words alone, every stage that waits says "after …", also for the row above.
+- **What arrives after the user scrolled or clicked in the stages is held** until the tab, the side pane's tab or the
+  run is shown again, so that nothing moves under the pointer. On the phone, after a touch, until the page is shown
+  again or pulled down.
+- **The phone** has lanes only (`PhoneUi/Controls/StageLaneGutter`), with the words after the state; they go on past the
+  jobs of an opened stage.
+
 ## What is read, and when
 
 `PipelineRunLists` (home) and `ProjectPipelineRunLists` (the page) are `SyncSource`s shared per connection.
@@ -123,6 +148,11 @@ it old runs keep their old stages.
 - At most six at a time (`RequestGate.PerRefresh`). The lists stop at their `$top`; continuation tokens are not
   followed.
 - The run's pull request is named from a held list, else read once when the run is selected.
+- The run's YAML (`StageLists`, 1 request): only for a run that is selected or opened and has two or more real stages,
+  never for a list or an approval, and after the stages, which do not wait for it. Names and dependencies are kept in
+  memory per connection (at most 200 runs); the text is not stored, logged or put in an error. Over 2 MB it is left out.
+  A failure says nothing and is asked once with each later read of the run, never in a loop; not again after a 403, or a
+  404 of a finished run. No other read of the phone waits for it.
 
 ## Actions on a run
 
@@ -255,6 +285,9 @@ with a dry run first.
 | 9098, 9099, 9100, 9110 | gone by themselves, one per rule |
 | 9140 to 9149 | other people's; 9146 has no stages (`__default`) |
 | 9170 to 9175 | started by Run new |
+
+Run 9200 (seven stages) and a few others have a log 1. A run without one answers 404 in fixture mode, and that is not
+counted as a missing fixture.
 
 `make_pipeline_windows.py`: the pipelines and the 30- and 90-day answers, with a noisy merge queue that hits the cap.
 `make_pipeline_list.py`: the Pipelines view. `make_run_new.py`: definitions with settable, fixed and secret variables,

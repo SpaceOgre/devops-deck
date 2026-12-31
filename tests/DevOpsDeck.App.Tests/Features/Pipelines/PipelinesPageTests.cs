@@ -103,8 +103,8 @@ public class PipelinesPageTests
         page.Filters.Text = "#9146";
         await Assert.That(page.Panel.Completed.Select(r => r.Id)).IsEquivalentTo([9146]);
 
-        // Filters never ask Azure DevOps anything; only the rows they selected read their timelines, tests, coverage and pull request.
-        await Assert.That(fixtures.Requests.Skip(requests).All(r => r.Contains("/timeline?", StringComparison.Ordinal) || r.Contains("/_apis/git/pullrequests/", StringComparison.Ordinal) || DefaultFixtures.IsTestsRead(r))).IsTrue();
+        // Filters never ask Azure DevOps anything; only the rows they selected read their timelines, YAML, tests, coverage and pull request.
+        await Assert.That(fixtures.Requests.Skip(requests).All(r => r.Contains("/timeline?", StringComparison.Ordinal) || r.Contains("/_apis/git/pullrequests/", StringComparison.Ordinal) || DefaultFixtures.IsTestsRead(r) || DefaultFixtures.IsYamlRead(r))).IsTrue();
     }
 
     [Test]

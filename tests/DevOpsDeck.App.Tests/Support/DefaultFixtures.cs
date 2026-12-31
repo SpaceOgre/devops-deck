@@ -119,6 +119,13 @@ internal sealed class DefaultFixtures : IDisposable
     public static bool IsTestsRead(string request) =>
         request?.Contains("/_apis/test/", StringComparison.Ordinal) ?? throw new ArgumentNullException(nameof(request));
 
+    /// <summary>
+    /// Whether a request reads a run's YAML (which stage waits for which: log 1, once per selected run with two stages or
+    /// more), for tests about other requests that leave it out.
+    /// </summary>
+    public static bool IsYamlRead(string request) =>
+        request?.Contains("/logs/1?", StringComparison.Ordinal) ?? throw new ArgumentNullException(nameof(request));
+
     /// <summary><see cref="Requests"/> without the test result and coverage reads (<see cref="IsTestsRead"/>).</summary>
     public IReadOnlyList<string> RequestsWithoutTests => [.. Requests.Where(r => !IsTestsRead(r))];
 

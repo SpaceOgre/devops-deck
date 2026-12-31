@@ -1,0 +1,4 @@
+2026-12-14T09:13:15.0500000Z ##[section]Starting: Build
+2026-12-14T09:13:15.1000000Z Pool: Azure Pipelines
+2026-12-14T09:13:15.1500000Z Image: ubuntu-24.04
+2026-12-14T09:13:35.1500000Z ##[section]Finishing: Build

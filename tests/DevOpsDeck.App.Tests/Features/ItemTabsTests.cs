@@ -317,12 +317,12 @@ public class ItemTabsTests
         await tab.Loaded;
         await tab.Detail.AllLoaded;
 
-        // The list read its stages: nothing of the run. Its Tests and Coverage tabs read the build's test runs, the failed
+        // The list read its stages: of the run only its YAML, for which stage waits for which. Its Tests and Coverage tabs read the build's test runs, the failed
         // results of its two test runs with failures, the first and last result of each of its four counted test runs (their
         // assemblies), and the coverage summary and modules.
         var after = fixtures.Requests.Skip(before).ToList();
-        await Assert.That(after.Count(r => !DefaultFixtures.IsTestsRead(r))).IsEqualTo(0);
-        await Assert.That(after.Count).IsEqualTo(13);
+        await Assert.That(after.Where(r => !DefaultFixtures.IsTestsRead(r)).Single()).Contains("/_apis/build/builds/9117/logs/1?");
+        await Assert.That(after.Count).IsEqualTo(14);
         await Assert.That(tab.Detail.Tests.FailedTests.Count).IsEqualTo(6);
         await Assert.That(tab.Title).IsEqualTo("search-indexer CI");
         await Assert.That(tab.Status).IsEqualTo(StatusKind.Failed);
@@ -342,9 +342,10 @@ public class ItemTabsTests
         await tab.Detail.AllLoaded;
 
         // The run by id, then its timeline (the pane's, as for a selected row without stages); its tests and coverage
-        // (three reads, none published) beside.
+        // (three reads, none published) beside. Then its YAML, its stages being two or more.
         var requests = fixtures.RequestsWithoutTests;
-        await Assert.That(requests.Count).IsEqualTo(2);
+        await Assert.That(requests.Count).IsEqualTo(3);
+        await Assert.That(requests[2]).Contains("/_apis/build/builds/9132/logs/1?");
         await Assert.That(requests[0]).Contains("/_apis/build/builds?buildIds=9132");
         await Assert.That(requests[1]).Contains("/_apis/build/builds/9132/timeline?");
         await Assert.That(fixtures.Requests.Count(DefaultFixtures.IsTestsRead)).IsEqualTo(3);
@@ -411,7 +412,7 @@ public class ItemTabsTests
         await tab.Detail.AllLoaded;
 
         tab.OnShown();
-        await Assert.That(fixtures.RequestsWithoutTests.Count).IsEqualTo(2);
+        await Assert.That(fixtures.RequestsWithoutTests.Count).IsEqualTo(3);
         test.Time.Advance(ItemTabs.StaleAfter);
         tab.OnShown();
         await tab.Loaded;
@@ -419,7 +420,8 @@ public class ItemTabsTests
 
         // The run again, and its timeline (a run read again comes without stages). Its tests are not read again while it
         // runs: only once it has finished.
-        await Assert.That(fixtures.RequestsWithoutTests.Count).IsEqualTo(4);
+        // The run has no YAML to give (it is running), so that is asked again too.
+        await Assert.That(fixtures.RequestsWithoutTests.Count).IsEqualTo(6);
         await Assert.That(fixtures.Requests.Count(DefaultFixtures.IsTestsRead)).IsEqualTo(3);
     }
 

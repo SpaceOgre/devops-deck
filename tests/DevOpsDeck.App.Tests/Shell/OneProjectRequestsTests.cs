@@ -6,16 +6,17 @@ namespace DevOpsDeck.App.Tests.Shell;
 
 /// <summary>
 /// What Pull requests and Pipelines ask for with one project connected, request by request: that some pages can show all
-/// projects costs it nothing. The numbers were the same before they could.
+/// projects costs it nothing. The numbers were the same before they could
+/// (Pipelines since one more at the start: the selected run's YAML, for which stage waits for which).
 /// </summary>
 public class OneProjectRequestsTests
 {
     [Test]
     [Arguments("pullrequests", "", 26, 24, 213)]
     [Arguments("pullrequests", "view:all", 37, 6, 260)]
-    [Arguments("pipelines", "", 21, 10, 140)]
-    [Arguments("pipelines", "view:pipelines", 23, 2, 20)]
-    [Arguments("pipelines", "view:library", 23, 2, 2)]
+    [Arguments("pipelines", "", 22, 10, 140)]
+    [Arguments("pipelines", "view:pipelines", 24, 2, 20)]
+    [Arguments("pipelines", "view:library", 24, 2, 2)]
     public Task A_page_asks_for_as_much_as_it_did(string page, string action, int opened, int refreshed, int tenMinutes) => OneThread.RunAsync(async () =>
     {
         using var fixtures = new DefaultFixtures();

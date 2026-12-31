@@ -1,4 +1,25 @@
-2026-12-14T09:13:15.0500000Z ##[section]Starting: Build
-2026-12-14T09:13:15.1000000Z Pool: Azure Pipelines
-2026-12-14T09:13:15.1500000Z Image: ubuntu-24.04
-2026-12-14T09:13:35.1500000Z ##[section]Finishing: Build
+trigger: none
+pool:
+  vmImage: ubuntu-24.04
+stages:
+- stage: build
+  displayName: Build
+  jobs:
+  - job: build_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"
+- stage: test
+  displayName: Test
+  jobs:
+  - job: test_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"
+- stage: deploy_test
+  displayName: Deploy to Test
+  jobs:
+  - job: deploy_test_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"

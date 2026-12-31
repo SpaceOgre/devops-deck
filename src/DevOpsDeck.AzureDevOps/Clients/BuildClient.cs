@@ -369,6 +369,27 @@ public sealed class BuildClient(AdoHttp http, Guid ownProjectId = default)
         }
     }
 
+    /// <summary>The log of a run that holds its full YAML, after templates: seen, not documented (quirks.md).</summary>
+    public const int RunYamlLogId = 1;
+
+    /// <summary>The most of that log that is read. A longer one is cut, and a cut one is no answer.</summary>
+    public const long MostRunYamlBytes = 2 * 1024 * 1024;
+
+    // Lines are never cut: a long script line must not be.
+    private static readonly TextTailLimits _runYamlLimits = new(
+        MaxLines: 200_000, MaxKeptBytes: MostRunYamlBytes, MaxLineChars: (int)MostRunYamlBytes, MaxDownloadBytes: MostRunYamlBytes);
+
+    /// <summary>
+    /// A run's YAML as lines (Builds - Get Build Log, <c>GET {project}/_apis/build/builds/{id}/logs/1</c>, as text): one
+    /// request, and null when it could not be read whole. The caller keeps only what it takes from it: never the text.
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> GetRunYamlAsync(string project, int buildId, CancellationToken cancellationToken = default)
+    {
+        var tail = await _http.GetTextTailAsync(LogPath(project, buildId, RunYamlLogId), _runYamlLimits, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return tail.ReachedDownloadCap || tail.LeftOut > 0 || tail.CutLines > 0 ? null : tail.Lines;
+    }
+
     /// <summary>The path of one log of a run.</summary>
     public static string LogPath(string project, int buildId, int logId) =>
         $"{LogsPath(project, buildId)}/{logId.ToString(CultureInfo.InvariantCulture)}";

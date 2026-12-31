@@ -421,6 +421,8 @@
     <Thickness x:Key="Inset.PaneHeader">24,24,24,16</Thickness>
     <Thickness x:Key="Inset.PaneTabs">14,0,24,0</Thickness>
     <Thickness x:Key="Inset.PaneBody">24,16,24,24</Thickness>
+    <!-- Under a run's stage boxes, before the line to the list. -->
+    <Thickness x:Key="Inset.PictureBottom">0,0,0,16</Thickness>
     <!-- A file's diff: a tighter header than the pane's, so the code gets the room; the diff itself runs edge to edge. -->
     <Thickness x:Key="Inset.DiffHeader">16,12,16,8</Thickness>
     <Thickness x:Key="Inset.DiffBody">16,0,16,8</Thickness>
@@ -683,6 +685,14 @@
     <x:Double x:Key="Size.LogSteps.Grown">420</x:Double>
     <x:Double x:Key="Size.LogSteps.Column">320</x:Double>
     <x:Double x:Key="Size.LogSteps.Column.Min">200</x:Double>
+    <!-- A run's stages as boxes: a box's narrowest and widest, its height, the room between columns (where the lines turn)
+         and between boxes; a lane of the narrow form's lines. -->
+    <x:Double x:Key="Size.StageBox.Min">120</x:Double>
+    <x:Double x:Key="Size.StageBox.Max">180</x:Double>
+    <x:Double x:Key="Size.StageBox.Height">46</x:Double>
+    <x:Double x:Key="Size.StageBox.Gap">38</x:Double>
+    <x:Double x:Key="Size.StageBox.RowGap">12</x:Double>
+    <x:Double x:Key="Size.StageLane">16</x:Double>
     <x:Double x:Key="Size.Log.WithSteps.Min">480</x:Double>
     <!-- The gallery's log view. -->
     <x:Double x:Key="Size.LogSample">300</x:Double>

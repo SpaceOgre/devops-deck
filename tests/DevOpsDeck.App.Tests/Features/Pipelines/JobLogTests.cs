@@ -285,13 +285,13 @@ public class JobLogTests
         await Assert.That(page.StartAction("open-job:Build and test")).IsTrue();
         await log.Loaded;
         var timelines = Reads(fixtures, "9141/timeline");
-        var logs = Reads(fixtures, "9141/logs");
+        var logs = Reads(fixtures, "9141/logs") - Reads(fixtures, "9141/logs/1?");
 
         log.Refresh();
         await page.Panel.Detail.TimelineLoaded;
 
         await Assert.That(Reads(fixtures, "9141/timeline")).IsEqualTo(timelines + 1);
-        await Assert.That(Reads(fixtures, "9141/logs")).IsEqualTo(logs);
+        await Assert.That(Reads(fixtures, "9141/logs") - Reads(fixtures, "9141/logs/1?")).IsEqualTo(logs);
         await Assert.That(log.Step!.Name).IsEqualTo("Build and test");
     }
 

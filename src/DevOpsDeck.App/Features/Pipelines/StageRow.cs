@@ -30,6 +30,28 @@ public sealed record StageRow(string Name, StatusKind Status, string State, IRea
     /// <summary>The jobs that never ran because a check stopped the stage.</summary>
     public IReadOnlyList<string> NotRunJobs { get; init; } = [];
 
+    /// <summary>Its row of the lanes while the list shows lines at its left, else null.</summary>
+    public StageLaneRow? Lane { get; init; }
+
+    /// <summary>How many lanes the list shows; 0 for none.</summary>
+    public int Lanes { get; init; }
+
+    /// <summary>What it waits for in words, where the lines and the row above do not say it, else null.</summary>
+    public string? After { get; init; }
+
+    /// <summary>Its reference name: what the picture's box names it by.</summary>
+    public string RefName { get; init; } = string.Empty;
+
+    public bool HasLane => Lane is not null;
+
+    /// <summary>The row as without the picture: its status and name on one line.</summary>
+    public bool ShowsListRow => !IsImplicit && !HasLane;
+
+    public bool HasAfterLine => After is not null && !HasLane;
+
+    /// <summary>The words under the name in the lanes' row: the state, and what it waits for.</summary>
+    public string Under => After is null ? State : $"{State} · {After}";
+
     public bool HasFailedJobs => FailedJobs.Count > 0;
 
     public bool HasStoppedLine => StoppedLine is not null;
@@ -108,6 +130,7 @@ public sealed record StageRow(string Name, StatusKind Status, string State, IRea
             PipelineRunRules.StateText(stage),
             [.. stage.FailedJobs.Select(j => new FailedJobRow(j.Name, j.Error ?? "It logged no error message; open the run for its log."))])
         {
+            RefName = stage.RefName,
             IsStopped = check is not null,
             StoppedLine = check is null || toldByApprovers ? null : PipelineRunRules.StoppedLine(check),
             Approvers = check is null ? [] : PipelineRunRules.ApproverRows(check.Approvers),

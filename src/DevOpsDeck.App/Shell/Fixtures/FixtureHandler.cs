@@ -104,6 +104,10 @@ public sealed class FixtureHandler : HttpMessageHandler
         }
     }
 
+    // {project}/_apis/build/builds/{id}/logs/1: the run's YAML.
+    private static bool IsRunYaml(string path) =>
+        path.EndsWith("/logs/1", StringComparison.Ordinal) && path.Contains("/_apis/build/builds/", StringComparison.Ordinal);
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -172,6 +176,12 @@ public sealed class FixtureHandler : HttpMessageHandler
         }
 
         var response = _responses.TryGetValue(key, out var found) ? Best(found, query, body, before) : null;
+        if (response is null && request.Method == HttpMethod.Get && IsRunYaml(path))
+        {
+            // A run without its YAML, as for a log that is not there: not a fixture that is missing.
+            return Json(HttpStatusCode.NotFound, """{ "message": "The log was not found.", "typeKey": "FixtureNoRunYaml" }""");
+        }
+
         if (response is null)
         {
             var message = $"Fixture mode: no fixture for {request.Method.Method} {shown} in {Path.Combine(_folder, FixtureManifest.FileName)}.";
