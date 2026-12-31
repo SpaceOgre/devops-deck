@@ -20,7 +20,8 @@ FileType.cs             a file's kind by its name: the one mapping to words, ico
 Icons.axaml             our outline icon set as StreamGeometry (Icon.PullRequest, Icon.Search, Icon.MergeQueue: a branch with
                         a row of dots trailing from it, ...; see "Rail icons")
 StockControls.axaml     control themes for Button, CheckBox, ListBoxItem, ToolTip, Separator, ScrollBar
-Theme.axaml             app-wide styles: window defaults, text classes, the default focus ring
+Theme.axaml             app-wide styles: window defaults, text classes, the default focus ring; a dialog's
+                        ContentControl has class dialog-body, not clipping its buttons' focus ring (DialogFocusRingTests)
 Controls/               shared controls and their themes (Controls.axaml): GlyphIcon, FileIcon, ColourIcon, StatusDot, ColourDot,
                         StateLabel, Badge, KeyHint,
                         ListRow, SectionHeader, ConfirmDialog, CarefulPress (a button no Enter or double click presses), SearchPicker (+ SearchPickerItems<T>),
@@ -65,8 +66,9 @@ Diff/                   the diff model, no Avalonia types: DiffText (bytes to li
                         newline), MyersDiff (lines and words), FileDiff (hunks, word changes, notes), DiffLayout (rows in
                         either mode, gaps, changes, positions)
 RowDrag.cs              dragging a list row: the card that follows the pointer (Controls/DragCard), the cursor of a drop, no tooltips
+HandCursor.cs           the hand that holds a dragged row, drawn into a bitmap at the window's scaling (tokens Cursor.Hand.*)
 ListKeyboard.cs         the key router's view side (Shared/Panes/PaneKeys): keys, copy, pane focus kept in step with the keyboard focus
-RowContextMenu.cs       a list row's right-click menu: Copy id, Copy link, Open in browser
+RowContextMenu.cs       a list row's right-click menu: Open beside (IOpensRowsBeside), Copy id, Copy link, Open in browser
 ListSelection.cs        shows a page's IRowSelection on each of its ListBoxes, one way (see "Adding a list slice")
 ListPaneSplitter.cs     the draggable list/detail divider, saved through Shared/Settings/ListPaneWidth, kept by PaneLayout
 ItemTabStripLayout.cs   how the side pane's tabs share the strip: full, compact, then "+N" (the active tab always shows)

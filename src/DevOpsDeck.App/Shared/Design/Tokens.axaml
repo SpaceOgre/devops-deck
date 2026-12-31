@@ -748,6 +748,11 @@
     <!-- The dragged row's card: the widest its title is, and how far from the pointer it stands. -->
     <x:Double x:Key="Size.DragCard.Max">280</x:Double>
     <x:Double x:Key="Size.DragCard.Offset">12</x:Double>
+    <!-- The hand that holds a dragged row (HandCursor): the cursor's side, and its colours, the same in both themes as a
+         system cursor's are. -->
+    <x:Double x:Key="Size.CursorHand">32</x:Double>
+    <Color x:Key="Cursor.Hand.Fill">#FFFFFF</Color>
+    <Color x:Key="Cursor.Hand.Edge">#111111</Color>
     <!-- The frame of the side or name a dragged story would go to, unlike the 1 px of the side the keys are on. -->
     <Thickness x:Key="Size.DropTarget">3</Thickness>
     <Thickness x:Key="Size.FocusRing">2</Thickness>

@@ -15,7 +15,7 @@ namespace DevOpsDeck.App.Features.Sprints;
 /// Alt+arrows order, Delete take back, Enter open beside), and dragging stories across, within a side and onto a name in
 /// an open chooser. Narrower than two sides need, it shows the side the keys are on.
 /// </summary>
-public partial class PlanView : UserControl, IRowDragHandler
+public partial class PlanView : UserControl, IRowDragHandler, IOpensRowsBeside
 {
     private SprintsViewModel? _page;
     private IReadOnlyList<int> _dragged = [];
@@ -188,6 +188,9 @@ public partial class PlanView : UserControl, IRowDragHandler
         e.Handled = handled;
     }
 
+    Action? IOpensRowsBeside.OpenerOf(object row) =>
+        Board is { } board && row is PlanRow listed && board.CanOpenBeside(listed) ? () => board.OpenSelected(inBrowser: false) : null;
+
     bool IRowDragHandler.CanStart(object item) => item is PlanRow { IsStory: true } && Board is { IsSending: false };
 
     void IRowDragHandler.Refused(object item)
@@ -215,47 +218,46 @@ public partial class PlanView : UserControl, IRowDragHandler
             : new RowDragCard(row.Item.Title, row.Item.IconKey, row.Item.TypeColour);
     }
 
-    RowDropKind IRowDragHandler.Over(ListBox list, object overItem, bool lowerHalf)
+    bool IRowDragHandler.Over(ListBox list, object overItem, bool lowerHalf)
     {
         ClearTargets();
         if (Board is not { } board || _from is not { } from || overItem is not PlanRow row)
         {
-            return RowDropKind.None;
+            return false;
         }
 
         if (board.DropAt(_dragged, from, row, lowerHalf) is not { } drop)
         {
-            return board.LeavesAsIs(_dragged, from, row) ? RowDropKind.Unchanged : RowDropKind.None;
+            return board.LeavesAsIs(_dragged, from, row);
         }
 
         _drop = drop;
         var view = drop.Side.IsLeft ? LeftSide : RightSide;
         view.Drop = drop;
-        if (ReferenceEquals(drop.Side, from))
+        if (!ReferenceEquals(drop.Side, from))
         {
-            return RowDropKind.Reorder;
+            view.SetDropTarget(true);
         }
 
-        view.SetDropTarget(true);
-        return RowDropKind.Move;
+        return true;
     }
 
-    RowDropKind IRowDragHandler.Outside()
+    bool IRowDragHandler.Outside()
     {
         ClearTargets();
-        return RowDropKind.None;
+        return false;
     }
 
     // An open chooser lies over its side's rows: only its names take a drop there.
     bool IRowDragHandler.Covers(PointerEventArgs at) =>
         new[] { LeftSide, RightSide }.Any(v => v.Side is { IsChooserOpen: true } && v.IsOver(at));
 
-    RowDropKind IRowDragHandler.OutsideAt(PointerEventArgs at)
+    bool IRowDragHandler.OutsideAt(PointerEventArgs at)
     {
         ClearTargets();
         if (_from is not { } from)
         {
-            return RowDropKind.None;
+            return false;
         }
 
         foreach (var view in new[] { LeftSide, RightSide })
@@ -269,36 +271,36 @@ public partial class PlanView : UserControl, IRowDragHandler
             {
                 if (choice.Place.IsFinished || choice.Place.Key == from.Place?.Key)
                 {
-                    return RowDropKind.None;
+                    return false;
                 }
 
                 _choice = choice;
                 choice.IsDropTarget = true;
-                return RowDropKind.Move;
+                return true;
             }
 
             if (view.IsOverChooserButton(at))
             {
                 side.IsChooserOpen = true;
-                return RowDropKind.Unchanged;
+                return true;
             }
 
             if (ReferenceEquals(side, from))
             {
-                return RowDropKind.Unchanged;
+                return true;
             }
 
             if (!side.IsChooserOpen && side.Place is { IsFinished: false })
             {
                 _area = view;
                 view.SetDropTarget(true);
-                return RowDropKind.Move;
+                return true;
             }
 
-            return RowDropKind.None;
+            return false;
         }
 
-        return RowDropKind.None;
+        return false;
     }
 
     void IRowDragHandler.Drop()

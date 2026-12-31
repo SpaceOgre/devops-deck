@@ -29,6 +29,8 @@
     "PaneContentWidthTests",
     "PipelinesFilterRowLayoutTests",
     "PlanWindowTests",
+    "DialogFocusRingTests",
+    "HandCursorTests",
     "ProfileErrorLayoutTests",
     "PullRequestFilterRowTests",
     "PullRequestSectionLayoutTests",
