@@ -10,7 +10,7 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// <param name="Environments">The environments the run deploys.</param>
 /// <param name="SentAfter">How many reads had started when the send was answered: a later one may confirm it.</param>
 /// <param name="SentAt">When the send was answered.</param>
-/// <param name="RetryStage">The stage a rollback reran, else null.</param>
+/// <param name="RetryStage">The stage a rollback, or a rerun of one stage, reran; else null.</param>
 /// <param name="AttemptBefore">That stage's attempt before the rerun.</param>
 public sealed record StartedRun(
     DeployRunSnapshot Run,
@@ -21,6 +21,9 @@ public sealed record StartedRun(
     int AttemptBefore = 0)
 {
     public bool IsRetry => RetryStage is not null;
+
+    /// <summary>The stages, by identifier, that may run after <see cref="RetryStage"/>: what they deploy is never said as certain.</summary>
+    public IReadOnlyList<string> MayFollow { get; init; } = [];
 }
 
 /// <summary>
@@ -70,12 +73,14 @@ public sealed class StartedRuns
     }
 
     /// <summary>A stage of <paramref name="run"/> that was just asked to run again.</summary>
-    public void AddRetry(DeployRunSnapshot run, string stage, int attemptBefore, IReadOnlyList<string> environments)
+    /// <param name="environments">Where that stage deploys, and those that may run after it.</param>
+    /// <param name="mayFollow">The stages that may run after it, by identifier; null when nothing is said of them.</param>
+    public void AddRetry(DeployRunSnapshot run, string stage, int attemptBefore, IReadOnlyList<string> environments, IReadOnlyList<string>? mayFollow = null)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(stage);
         ArgumentNullException.ThrowIfNull(environments);
-        _sent[run.Id] = new StartedRun(run, environments, Marks.Started, Time.GetUtcNow(), stage, attemptBefore);
+        _sent[run.Id] = new StartedRun(run, environments, Marks.Started, Time.GetUtcNow(), stage, attemptBefore) { MayFollow = mayFollow ?? [] };
     }
 
     /// <summary>The run finished, was cancelled, or Azure DevOps says there is none: followed no longer.</summary>

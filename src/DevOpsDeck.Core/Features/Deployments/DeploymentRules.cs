@@ -328,7 +328,7 @@ public static class DeploymentRules
                 // One without times of its own had been asked for when its finished run last changed.
                 BeganBy = stage.StartedAt ?? stage.FinishedAt ?? (run.IsCompleted || isUnread ? run.LastChangedAt : null),
                 ChangedAt = run.LastChangedAt,
-                MayGoTo = stage.State == DeployStageState.Queued && run.MayGoTo?.Contains(target.Environment, StringComparer.OrdinalIgnoreCase) == true
+                MayGoTo = stage.State == DeployStageState.Queued && (stage.MayRun || run.MayGoTo?.Contains(target.Environment, StringComparer.OrdinalIgnoreCase) == true)
                     ? target.Environment
                     : null,
                 SourceRef = source.Ref,

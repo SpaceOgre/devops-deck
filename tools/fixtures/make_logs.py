@@ -15,9 +15,10 @@ What it writes (all invented; nothing is copied from a real pipeline):
 - Run 9146 (docs-site CI, a pipeline whose YAML has no stages, so its one stage is Azure DevOps' implicit __default):
   its "Build site" job succeeded and its "Check links" job failed at "Check links" (one broken link), in
   pipelines/timeline-9146.json, whose stage, phase and job records are written by hand.
-- The run's YAML after templates (log 1) of runs 9117, 9120, 9124, 9125, 9130 and 9200, and for 9121 one that does not
+- The run's YAML after templates (log 1) of runs 9117, 9120, 9124, 9125, 9130, 9200 and 9210, and for 9121 one that does not
   fit its stages (see "Which stage waits for which" in pipelines.md).
 - Run 9200 (orders-api Release, seven stages, served by id only): pipelines/runs-9200.json and timeline-9200.json.
+- Run 9210 (orders-api Deploy of v2.8.0, the same seven stages, failed in its smoke tests, served by id only), likewise.
 - The manifest lines that answer Builds - Get Build Log for each of them (between the markers below).
 
 The output is the same on every run. Run from the repository root:
@@ -509,25 +510,57 @@ SEVEN = [
 ]
 
 
-def make_9200():
-    """Run 9200 (orders-api Release, running): seven stages with a fan in, a fan out and another fan in."""
+# Run 9210: the same stages, finished. One of the two smoke test jobs failed, so Prod never started.
+FAILED_JOB = ("smoke_tests", 1)
+SEVEN_FAILED = [
+    *[stage for stage in SEVEN if stage[0] not in ("smoke_tests", "deploy_prod")],
+    ("smoke_tests", "Smoke tests", "completed", "failed", "09:06:30", "09:10:42", 2),
+    ("deploy_prod", "Deploy to Prod", "completed", "skipped", None, None, 0),
+]
+
+
+def write_timeline(run, stages):
     records = []
     at = lambda clock: None if clock is None else f"2026-12-14T{clock}Z"
-    for order, (ref, name, state, result, start, finish, jobs) in enumerate(SEVEN, start=1):
-        stage = f"5a3c1e00-0000-4000-8000-00009200{order:04d}"
-        phase = f"5a3c1e00-0000-4000-8000-00009200{order:02d}50"
+    names = [stage[0] for stage in SEVEN]
+    for ref, name, state, result, start, finish, jobs in sorted(stages, key=lambda s: names.index(s[0])):
+        order = names.index(ref) + 1
+        stage = f"5a3c1e00-0000-4000-8000-0000{run}{order:04d}"
+        phase = f"5a3c1e00-0000-4000-8000-0000{run}{order:02d}50"
         common = {"attempt": 1, "errorCount": 0, "issues": []}
         records.append({"id": stage, "parentId": None, "type": "Stage", "name": name, "identifier": ref, "order": order,
                         "state": state, "result": result, "startTime": at(start), "finishTime": at(finish), **common})
         for number in range(1, jobs + 1):
             job_phase = f"{phase[:-1]}{number}"
             job_name = f"{name} job {number}"
+            job_result = "succeeded" if result == "failed" and (ref, number) != FAILED_JOB else result
             records.append({"id": job_phase, "parentId": stage, "type": "Phase", "name": job_name, "identifier": f"{ref}.j{number}",
-                            "order": number, "state": state, "result": result, **common})
+                            "order": number, "state": state, "result": job_result, **common})
             records.append({"id": f"{phase[:-2]}6{number}", "parentId": job_phase, "type": "Job", "name": job_name,
-                            "identifier": f"{ref}.j{number}.__default", "order": number, "state": state, "result": result,
+                            "identifier": f"{ref}.j{number}.__default", "order": number, "state": state, "result": job_result,
                             "startTime": at(start), "finishTime": at(finish), **common})
-    (PIPELINES / "timeline-9200.json").write_text(json.dumps({"records": records}, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (PIPELINES / f"timeline-{run}.json").write_text(json.dumps({"records": records}, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def make_9210():
+    """Run 9210 (orders-api Deploy of v2.8.0, failed in its smoke tests): what rerunning one stage is shown with."""
+    write_timeline(9210, SEVEN_FAILED)
+    build = json.loads((PIPELINES / "runs-9200.json").read_text(encoding="utf-8"))["value"][0]
+    build.update({
+        "id": 9210, "status": "completed", "result": "failed", "finishTime": "2026-12-14T09:10:45Z",
+        "lastChangedDate": "2026-12-14T09:10:45Z", "reason": "manual", "sourceBranch": "refs/tags/v2.8.0",
+        "definition": {"id": 51, "name": "orders-api Deploy", "path": "\\Deploy"}, "tags": ["Test", "Demo", "Prod"],
+        "templateParameters": {"environment": "Release", "deployApi": "true", "deployWeb": "true", "includeDocs": "false"},
+    })
+    build.pop("triggerInfo")
+    build["_links"]["web"]["href"] = build["_links"]["web"]["href"].replace("9200", "9210")
+    (PIPELINES / "run-9210.json").write_text(json.dumps(build, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (PIPELINES / "runs-9210.json").write_text(json.dumps({"count": 1, "value": [build]}, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def make_9200():
+    """Run 9200 (orders-api Release, running): seven stages with a fan in, a fan out and another fan in."""
+    write_timeline(9200, SEVEN)
     build = json.loads((PIPELINES / "runs-9120.json").read_text(encoding="utf-8-sig"))["value"][0]
     build.update({
         "id": 9200, "buildNumber": "release-20261214.3", "status": "inProgress",
@@ -575,6 +608,9 @@ STAGE_YAML = {
 }
 
 
+STAGE_YAML[9210] = STAGE_YAML[9200]
+
+
 def stage_yaml(stages):
     lines = ["trigger: none", "pool:", "  vmImage: ubuntu-24.04", "stages:"]
     for name, after, shown in stages:
@@ -607,6 +643,9 @@ def write_manifest(timelines):
     lines += [
         f'    {{ "path": "{PROJECT}/_apis/build/builds", "query": "buildIds=9200", "file": "pipelines/runs-9200.json" }},',
         f'    {{ "path": "{PROJECT}/_apis/build/builds/9200/timeline", "file": "pipelines/timeline-9200.json" }},',
+        f'    {{ "path": "{PROJECT}/_apis/build/builds", "query": "buildIds=9210", "file": "pipelines/runs-9210.json" }},',
+        f'    {{ "path": "{PROJECT}/_apis/build/builds/9210", "file": "pipelines/run-9210.json" }},',
+        f'    {{ "path": "{PROJECT}/_apis/build/builds/9210/timeline", "file": "pipelines/timeline-9210.json" }},',
     ]
     lines.append(END)
     raw = MANIFEST.read_bytes().decode("utf-8")
@@ -634,6 +673,7 @@ def main():
         write_logs(tl)
     write_yaml()
     make_9200()
+    make_9210()
     write_manifest(timelines)
     long = (LOGS / "9117-23.txt").read_text(encoding="utf-8").count("\n")
     print(f"Wrote {sum(len(t.logs) for t in timelines)} logs; 9117-23.txt has {long} lines.")

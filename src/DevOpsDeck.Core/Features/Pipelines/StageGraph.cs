@@ -67,6 +67,19 @@ public sealed class StageGraph
     /// <summary>Of them, the ones a line is drawn from.</summary>
     public IReadOnlyList<int> LinesInto(int stage) => _drawn[stage];
 
+    /// <summary>The stages that wait for <paramref name="stage"/>, directly or through others, in the run's order.</summary>
+    public IReadOnlyList<int> Followers(int stage)
+    {
+        HashSet<int> found = [stage];
+        while (Enumerable.Range(0, Count).Where(s => !found.Contains(s) && _waitsFor[s].Any(found.Contains)).ToList() is { Count: > 0 } more)
+        {
+            found.UnionWith(more);
+        }
+
+        found.Remove(stage);
+        return [.. found.Order()];
+    }
+
     /// <summary>
     /// The graph of the run's stages, matched by reference name ignoring case. Null, no picture, when the sets differ or
     /// there are not at least two real stages.

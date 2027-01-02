@@ -37,6 +37,17 @@ public static class PipelineActions
             Main = 1,
         };
 
+    /// <summary>
+    /// One stage's failed jobs again, or a stage a check stopped (the same request): in the stage's own menu
+    /// (<see cref="StageRerunMenus"/>). Not in <see cref="All"/>: it acts on a stage. No key.
+    /// </summary>
+    public static ActionDescriptor RerunStageFailed { get; } =
+        new("rerun-stage-failed", "Stage: rerun failed jobs", "Rerun failed jobs", string.Empty) { Icon = "Icon.Refresh" };
+
+    /// <summary>One stage again with all its jobs, also one that succeeded: in the stage's own menu.</summary>
+    public static ActionDescriptor RerunWholeStage { get; } =
+        new("rerun-stage", "Stage: rerun the whole stage", "Rerun the whole stage", string.Empty) { Icon = "Icon.Refresh" };
+
     /// <summary>Shift+X: cancels a run that has not finished (a danger action).</summary>
     public static ActionDescriptor Cancel { get; } = new("cancel-run", "Pipeline run: cancel", "Cancel run", "Shift+X") { Icon = "Icon.Neutral", Main = 3 };
 

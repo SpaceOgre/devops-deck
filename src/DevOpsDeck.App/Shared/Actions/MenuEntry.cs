@@ -42,6 +42,9 @@ public sealed record MenuEntry(string Text, ICommand? Command = null)
     /// <summary>A dot in a colour from data before the text: a work item state's.</summary>
     public HexColour? Colour { get; init; }
 
+    /// <summary>A muted line under the text that says more of it: which jobs run again.</summary>
+    public string? Note { get; init; }
+
     /// <summary>What is chosen now (my vote, the item's state): ticked, and off.</summary>
     public bool IsCurrent { get; init; }
 

@@ -51,10 +51,10 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
   part-way:" (earlier requests of the action were already sent); without it
   the log says "failed:" (`LogSafetyTests`).
   A dialog for something done on this computer alone (Disconnect, Clear stored lists, discarding a plan) is
-  `ActionRequest.ForLocalChoice(...)`. `Offer` (`ActionOffer`) adds a button that neither confirms nor cancels, such as
-  "Export the team profile first…". What removes the token or a team profile sets `StartsOnCancel` (the keyboard's place).
+  `ActionRequest.ForLocalChoice(...)`. `Offer` (`ActionOffer`) adds a button that neither confirms nor cancels. What removes the token or a team profile sets `StartsOnCancel` (the keyboard's place).
   `ActionRequest.Copy(what, text, successMessage, copy)` is Copy id / Copy link: no confirmation, "Copying…", then the
-  toast; it sends nothing to Azure DevOps.
+  toast.
+- **Facts** (`ActionRequest.Facts`): a small table under the consequence. A warning stays a warning.
 - **Plain words and technical details**: see [the section above](#plain-words-and-technical-details).
 - **Kind**: every request is `ActionKind.Confirmed` (the default: the dialog, nothing sent before Confirm),
   `ActionKind.Local` (sends nothing to Azure DevOps: `ActionRequest.Copy` and `OpenInBrowser`, run at once) or

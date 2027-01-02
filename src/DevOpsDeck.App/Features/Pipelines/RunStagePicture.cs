@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Design;
@@ -94,6 +95,9 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
     private IReadOnlyList<StageSnapshot>? _askedFor;
     private double _width;
 
+    // One per stage for as long as the run is shown. Concurrent, as without a UI thread (a test) two reads may end at once.
+    private readonly ConcurrentDictionary<string, StageHead> _heads = new(StringComparer.Ordinal);
+
     /// <summary><c>choose-stage:Deploy to Prod</c>: chooses that stage's box of the picture (and shows the Stages tab).</summary>
     public const string ChooseStageAction = "choose-stage";
 
@@ -127,6 +131,9 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
 
     /// <summary>The graph behind it; null while there is no picture.</summary>
     public StageGraph? Graph { get; private set; }
+
+    /// <summary>What the run's YAML says, also while it waits to be shown; null while it is not known.</summary>
+    public DeclaredStages? Declared => _declared ?? _held;
 
     public bool ShowsBoxes => Mode == StagePictureMode.Boxes;
 
@@ -235,6 +242,7 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
                 _declared = _held = null;
                 _chosen = null;
                 _touched = false;
+                _heads.Clear();
             }
         }
 
@@ -302,7 +310,7 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
         var stages = _row?.Snapshot?.Stages;
         Graph = _declared is { } declared && stages is not null ? StageGraph.Match(declared, stages) : null;
         _boxes = Graph?.Boxes();
-        _lanes = Graph?.Lanes();
+        _lanes = Kept(_lanes, Graph?.Lanes());
         // A run read again comes without its stages for a moment: the choice stays through that.
         if (_chosen is not null && stages is { Count: > 0 } && Graph is not null && !stages.Any(s => s.RefName == _chosen))
         {
@@ -313,6 +321,18 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Boxes));
         Arrange();
         Redrawn?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The lanes as they were when they are drawn the same, so that the rows that hold them are the same too.
+    private static StageLanes? Kept(StageLanes? before, StageLanes? now)
+    {
+        return before is not null && now is not null && before.Count == now.Count && before.Rows.Count == now.Rows.Count
+            && before.Rows.Zip(now.Rows).All(r => IsSame(r.First, r.Second))
+            ? before
+            : now;
+
+        static bool IsSame(StageLaneRow a, StageLaneRow b) =>
+            (a.Stage, a.Lane) == (b.Stage, b.Lane) && a.Through.SequenceEqual(b.Through) && a.In.SequenceEqual(b.In) && a.Out.SequenceEqual(b.Out);
     }
 
     private IReadOnlyList<StageBoxItem> ItemsFor(IReadOnlyList<StageSnapshot> stages)
@@ -356,7 +376,15 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
     // Which form, and the rows of the list in it.
     private void Arrange()
     {
-        var rows = _row?.Stages ?? [];
+        var run = _row?.Snapshot;
+        IReadOnlyList<StageRow> rows =
+        [
+            .. (_row?.Stages ?? []).Select(row => row with
+            {
+                CanRerun = run is not null && StageRerunRules.Of(run, row.RefName) is StageRerunChoices,
+                Head = HeadOf(row.RefName),
+            }),
+        ];
         var mode = StagePictureMode.None;
         if (Graph is not null && _lanes is not null && _row?.Snapshot?.Stages is { } stages && rows.Count == stages.Count)
         {
@@ -383,6 +411,8 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
             Light();
         }
 
+        MarkHeads();
+
         if (!rows.SequenceEqual(Rows))
         {
             Rows = rows;
@@ -407,8 +437,19 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
 
     private bool HasChoice() => _chosen is not null;
 
+    private StageHead HeadOf(string refName) => _heads.GetOrAdd(refName, static _ => new StageHead());
+
+    private void MarkHeads()
+    {
+        foreach (var (refName, head) in _heads)
+        {
+            head.IsChosen = refName == _chosen;
+        }
+    }
+
     private void Light()
     {
+        MarkHeads();
         UnchooseCommand.NotifyCanExecuteChanged();
         if (Graph is not null && _row?.Snapshot?.Stages is { } stages)
         {

@@ -312,6 +312,12 @@ public static class PipelinesFeature
             yield return new PaletteCommand(action.Title, () => detail.StartAction(action.Name)) { Detail = row.Name, Shortcut = action.Shortcut }.For(action, detail.CanStart(action.Name));
         }
 
+        // The chosen stage's Rerun menu.
+        foreach (var entry in detail.IsLogOpen ? [] : detail.Reruns.ForChosen())
+        {
+            yield return new PaletteCommand(entry.Title, entry.Start) { Detail = $"{row.Name} · {entry.Detail}", Keywords = "rerun retry stage again" }.For(entry.Action, canRun: true);
+        }
+
         if (detail.CanSendToClaude)
         {
             yield return new PaletteCommand("Pipeline run: send the failed job to Claude", () => detail.StartAction(PipelineRunDetailViewModel.SendToClaudeAction))

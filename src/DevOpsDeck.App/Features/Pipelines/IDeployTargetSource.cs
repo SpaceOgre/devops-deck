@@ -13,11 +13,21 @@ public interface IDeployTargetSource
     IApprovalTargetsLease? ApprovalsOf(ActiveConnection connection);
 
     /// <summary>
-    /// What <paramref name="run"/> deploys when its failed stages run again, and what is there now. Never throws for a
+    /// What <paramref name="run"/> deploys when <paramref name="stages"/> of it run again, and what is there now. Never throws for a
     /// failed read: <see cref="RunDeploys.NotRead"/> then says why nothing could be compared.
     /// </summary>
+    /// <param name="stages">The stages the rerun reaches, for sure or perhaps.</param>
     /// <param name="readNow">Reads the targets now, however lately they were read: at Confirm on production.</param>
-    Task<RunDeploys> DeploysOfAsync(ActiveConnection connection, PipelineRunSnapshot run, bool readNow, CancellationToken cancellationToken);
+    Task<RunDeploys> DeploysOfAsync(ActiveConnection connection, PipelineRunSnapshot run, StagesRunAgain stages, bool readNow, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads <paramref name="run"/> and its stages once more, right before one stage of it is asked to run
+    /// again. Throws <see cref="Shared.Actions.ActionNotSentException"/> when it is not as it was shown, or could not be read.
+    /// </summary>
+    /// <param name="stages">The one stage, and those that may run after it.</param>
+    /// <param name="deploys">What the rerun deploys, as the dialog said.</param>
+    /// <returns>To call once it was sent: the Deployments page then knows that the stage runs again, before a list says so.</returns>
+    Task<Action> RequireSameRunAsync(ActiveConnection connection, PipelineRunSnapshot run, StagesRunAgain stages, RunDeploys deploys, CancellationToken cancellationToken);
 
     /// <summary>
     /// Compares <paramref name="approval"/> again with what its targets run now, just before it is approved. Throws
@@ -50,9 +60,14 @@ public interface ITagDeploys : IDisposable
 public closed record RunDeploys
 {
     /// <summary>The targets were read.</summary>
-    /// <param name="Targets">Each deploy target its failed stages, or the stages after them, deploy; empty when none is known.</param>
-    /// <param name="Unmatched">The failed stages that deploy none of <paramref name="Targets"/>, by name: what they replace is not known.</param>
-    public sealed record Read(IReadOnlyList<RunDeploy> Targets, IReadOnlyList<string>? Unmatched = null) : RunDeploys;
+    /// <param name="Targets">Each deploy target the stages that run again, or those that may after them, deploy; empty when none is known.</param>
+    /// <param name="Unmatched">The stages that run again and deploy none of <paramref name="Targets"/>, by name: what they replace is not known.</param>
+    public sealed record Read(IReadOnlyList<RunDeploy> Targets, IReadOnlyList<string>? Unmatched = null) : RunDeploys
+    {
+        /// <summary>The stages that only may run after them and deploy none of the profile's targets, by name.</summary>
+        public IReadOnlyList<string> UnmatchedAfter { get; init; } = [];
+    }
+
 
     /// <summary>The targets could not be read, so nothing is known of what the rerun replaces.</summary>
     /// <param name="Problem">Why (a safe message).</param>

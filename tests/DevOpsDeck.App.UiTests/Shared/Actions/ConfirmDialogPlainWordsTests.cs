@@ -124,7 +124,7 @@ public partial class ConfirmDialogPlainWordsTests
         new("reject a deployment", [typeof(RejectDeployment)], "home", ["select-approval", "reject-deployment"], ["Deploy to ", " · "]),
         new("approve for someone else", [typeof(ApproveDeployment)], "deployments", ["select-other-approval", "approve-deployment"], ["your own name", " · "]),
         new("cancel a run", [typeof(CancelPipelineRun)], "home", ["select-running-run", "cancel-run"], [" · "]),
-        new("rerun failed jobs", [typeof(RerunFailedJobs)], "home", ["select-failed-run", "rerun-failed"], [" · "]),
+        new("rerun failed jobs", [typeof(RerunFailedJobs), typeof(RerunGuards)], "home", ["select-failed-run", "rerun-failed"], [" · "]),
         new("run new", [typeof(RunPipeline)], "pipelines", ["run-pipeline:41", "branch:feature/retry-policy", "variable:runIntegrationTests=true", "check"],
             ["feature/retry-policy", "runIntegrationTests = \"true\""]),
         new("edit a variable group", [typeof(EditVariableGroup), typeof(GroupEditing)], "pipelines",
@@ -204,6 +204,10 @@ public partial class ConfirmDialogPlainWordsTests
         new("edit a work item", [typeof(EditWorkItem)], "sprints",
             ["view:sprints", "scope:everyone", "select-work-item:4121", "edit", "title:Export to Excel", "state:Closed", "description:Invented description text", "review", "show"],
             ["Card vault client → Export to Excel", "Active → Closed", "Invented description text", "cannot be undone"]),
+
+        // Last: the pane it opens beside takes the actions of any case after it.
+        new("rerun one stage", [typeof(RerunStage)], "home", ["open-beside:pipelinerun:9210", "rerun-stage-failed:Smoke tests"],
+            ["Smoke tests job 1", "May run after it", "Deploy to Prod", "→ v2.8.0"]),
     ];
 
     [Test]

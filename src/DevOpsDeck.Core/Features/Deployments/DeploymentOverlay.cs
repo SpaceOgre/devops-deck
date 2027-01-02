@@ -280,13 +280,14 @@ public static class DeploymentOverlay
     }
 
     // A rerun stage: queued until a read that started after the send shows its new attempt under way, then the read's
-    // own; null once that attempt has finished.
+    // own; null once that attempt has finished, or, with stages that may follow it, once the run has.
     private static DeployRunSnapshot? Retried(StartedRun sent, DeployRunSnapshot? held, StartedRuns started)
     {
         var stage = held?.Stages?.FirstOrDefault(s => string.Equals(s.Identifier, sent.RetryStage, StringComparison.OrdinalIgnoreCase));
         if (stage is not null && started.Marks.Applied > sent.SentAfter && stage.Attempt > sent.AttemptBefore && stage.State != DeployStageState.NotRun)
         {
-            return stage.State is DeployStageState.Running or DeployStageState.Queued or DeployStageState.Waiting ? held : null;
+            var isUnderWay = stage.State is DeployStageState.Running or DeployStageState.Queued or DeployStageState.Waiting;
+            return isUnderWay || (sent.MayFollow.Count > 0 && !held!.IsCompleted) ? WithFollowers(held!, sent, isReadSince: true) : null;
         }
 
         // The rerun never showed: stop saying it is queued.
@@ -306,7 +307,7 @@ public static class DeploymentOverlay
             null,
             null,
             sent.AttemptBefore + 1);
-        return run with
+        var retried = run with
         {
             Status = RunState.Running,
             Stages =
@@ -316,6 +317,46 @@ public static class DeploymentOverlay
                 RerunRules.Remember(queued, before),
             ],
         };
+        return WithFollowers(retried, sent, started.Marks.Applied > sent.SentAfter);
+    }
+
+    // The stages that may follow the one sent to run again: queued, and only perhaps, until a read since the send shows that
+    // one has begun. One that never ran is no rerun, so what its target runs stays known.
+    private static DeployRunSnapshot WithFollowers(DeployRunSnapshot run, StartedRun sent, bool isReadSince)
+    {
+        if (sent.MayFollow.Count == 0 || run.Stages is not { } stages)
+        {
+            return run;
+        }
+
+        return run with { Stages = [.. stages.Select(s => sent.MayFollow.Contains(s.Identifier, StringComparer.OrdinalIgnoreCase) ? Follower(s) : s)] };
+
+        DeployStageSnapshot Follower(DeployStageSnapshot stage)
+        {
+            var before = sent.Run.Stages?.FirstOrDefault(s => string.Equals(s.Identifier, stage.Identifier, StringComparison.OrdinalIgnoreCase));
+            var hasBegun = stage.State is DeployStageState.Running or DeployStageState.Waiting
+                || (isReadSince && before is not null
+                    && (stage.Attempt > before.Attempt || (before.State == DeployStageState.NotRun && stage.State != DeployStageState.NotRun)));
+            if (stage.State == DeployStageState.Queued)
+            {
+                return RerunRules.Remember(stage with { MayRun = true }, before);
+            }
+
+            if (hasBegun)
+            {
+                return stage;
+            }
+
+            var queued = new DeployStageSnapshot(
+                stage.Identifier, stage.Name, DeployStageState.Queued, null, null, stage.State == DeployStageState.NotRun ? stage.Attempt : stage.Attempt + 1)
+            {
+                MayRun = true,
+                IsUnread = stage.IsUnread,
+                Earlier = stage.Earlier,
+                Before = stage.State == DeployStageState.NotRun ? stage.Before : null,
+            };
+            return stage.State == DeployStageState.NotRun ? queued : RerunRules.Remember(queued, stage);
+        }
     }
 
     // The stages of the targets a run counts for on the environments it deploys.

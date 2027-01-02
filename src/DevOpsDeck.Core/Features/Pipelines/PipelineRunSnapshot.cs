@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -180,6 +181,9 @@ public sealed record StageSnapshot(
     Guid? WaitingApprovalId = null,
     bool ApprovalUnread = false)
 {
+    /// <summary>Which run of the stage this is, from 1; 0 when it is not known (a snapshot cached by an older version).</summary>
+    public int Attempt { get; init; }
+
     /// <summary>When the stage's approval was asked for, and when it was answered (null while it waits).</summary>
     public DateTimeOffset? ApprovalAskedAt { get; init; }
 
@@ -377,8 +381,9 @@ public sealed record PipelineRunList(
     /// pictures show. 4: every job of a stage with its steps and their log ids (<see cref="StageSnapshot.Jobs"/>). 5: a
     /// stage waiting for an approval carries the approval's id (<see cref="StageSnapshot.WaitingApprovalId"/>), its link.
     /// 6: an unread approval is recorded even when another check explains the stop (<see cref="StageSnapshot.ApprovalUnread"/>).
+    /// 7: what it changed was not written down here. 8: which attempt of the stage it is (<see cref="StageSnapshot.Attempt"/>).
     /// </summary>
-    public const int CurrentStageVersion = 7;
+    public const int CurrentStageVersion = 8;
 
     public static PipelineRunList Empty { get; } = new([], CurrentStageVersion);
 
@@ -389,6 +394,19 @@ public sealed record PipelineRunList(
     /// <summary>The list as it may be shown: with its stages when they are current, else without (to be read again).</summary>
     public PipelineRunList WithCurrentStagesOnly() =>
         HasCurrentStages ? this : this with { Runs = [.. Runs.Select(r => r with { Stages = null })], StageVersion = CurrentStageVersion };
+}
+
+/// <summary>Whether two reads of a stage hold the same.</summary>
+public static class StageReads
+{
+    /// <summary>
+    /// Whether <paramref name="a"/> and <paramref name="b"/> say the same, their jobs and steps too: as they would be cached,
+    /// since a record compares its lists by reference, and what a stage holds later is then compared as well.
+    /// </summary>
+    public static bool AreSame(StageSnapshot a, StageSnapshot b) =>
+        ReferenceEquals(a, b)
+        || JsonSerializer.SerializeToUtf8Bytes(a, PipelinesJsonContext.Default.StageSnapshot).AsSpan()
+            .SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(b, PipelinesJsonContext.Default.StageSnapshot));
 }
 
 // Enums as names, as in every cache context, so a renumbered enum never misreads a cached snapshot.

@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Design.Controls;
 
 namespace DevOpsDeck.App.Features.Pipelines;
@@ -16,6 +17,7 @@ public partial class PipelineRunDetailView : UserControl
     public static readonly Avalonia.Data.Converters.IValueConverter Indent =
         new Avalonia.Data.Converters.FuncValueConverter<int, object?, double>((depth, step) => step is double s ? Math.Max(0, depth) * s : 0d);
 
+    private StageMenuOpener? _stageMenus;
     private PipelineRunDetailViewModel? _model;
 
     // The row the cursor was last scrolled to, so a refresh that keeps it does not scroll the column again.
@@ -84,6 +86,24 @@ public partial class PipelineRunDetailView : UserControl
         }
     }
 
+    // The button asks for its lines when it opens: what the run is then.
+    private void OnStageRerunAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is ActionMenuButton button)
+        {
+            button.EntriesOnOpen = () => button.DataContext is StageRow row ? _model?.Reruns.EntriesFor(row.RefName) ?? [] : [];
+        }
+    }
+
+    // A right click, or the menu key, on a stage's line or its box.
+    private void OnStageMenuRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is Control control && _stageMenus?.Open(control, atPointer: e.TryGetPosition(control, out _)) == true)
+        {
+            e.Handled = true;
+        }
+    }
+
     // A box chosen: the list goes to its stage.
     private void OnStageChosen(object? sender, string refName) =>
         Dispatcher.UIThread.Post(
@@ -97,8 +117,16 @@ public partial class PipelineRunDetailView : UserControl
             },
             DispatcherPriority.Loaded);
 
-    private void OnAnyGotFocus(object? sender, FocusChangedEventArgs e) =>
+    private void OnAnyGotFocus(object? sender, FocusChangedEventArgs e)
+    {
         _focusInside = e.Source is Visual visual && IsInPane(visual);
+
+        // The palette is not in the pane: what it is about stays while it has the keyboard.
+        if (_focusInside && _model is { } model)
+        {
+            model.Reruns.Focused = (e.Source as Visual)?.FindAncestorOfType<ActionMenuButton>(includeSelf: true) is { DataContext: StageRow row } ? row.RefName : null;
+        }
+    }
 
     // This view, what is in it, or the pane's frame around it (where the keyboard is after a navigation, #81).
     private bool IsInPane(Visual visual) =>
@@ -165,6 +193,7 @@ public partial class PipelineRunDetailView : UserControl
         model.PropertyChanged += OnModelChanged;
         model.TestsRequested += OnTestsRequested;
         model.Picture.ScrollRequested += OnStageChosen;
+        _stageMenus = new StageMenuOpener(model, StageList, PictureSection);
         model.Picture.Sizes = new StageBoxSizes(
             Token("Size.StageBox.Min", StageBoxSizes.Standard.Min),
             Token("Size.StageBox.Max", StageBoxSizes.Standard.Max),
@@ -444,6 +473,8 @@ public partial class PipelineRunDetailView : UserControl
             model.PropertyChanged -= OnModelChanged;
             model.TestsRequested -= OnTestsRequested;
             model.Picture.ScrollRequested -= OnStageChosen;
+            _stageMenus?.Stop();
+            _stageMenus = null;
             model.JobLog.FindRequested -= OnFindRequested;
             model.JobLog.FocusSwitchRequested -= OnFocusSwitchRequested;
             model.JobLog.PropertyChanged -= OnJobLogChanged;

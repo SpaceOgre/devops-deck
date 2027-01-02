@@ -42,6 +42,12 @@ public sealed record StageRow(string Name, StatusKind Status, string State, IRea
     /// <summary>Its reference name: what the picture's box names it by.</summary>
     public string RefName { get; init; } = string.Empty;
 
+    /// <summary>It can be run again: its row keeps room for the Rerun button.</summary>
+    public bool CanRerun { get; init; }
+
+    /// <summary>What changes on the row without a new one: whether it is the chosen stage.</summary>
+    public StageHead? Head { get; init; }
+
     public bool HasLane => Lane is not null;
 
     /// <summary>The row as without the picture: its status and name on one line.</summary>
@@ -151,6 +157,14 @@ public sealed record StageRow(string Name, StatusKind Status, string State, IRea
                 : null,
         };
     }
+}
+
+/// <summary>The line of a stage in the list, kept while the same run is shown.</summary>
+public sealed partial class StageHead : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    /// <summary>Its box is the chosen one.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial bool IsChosen { get; set; }
 }
 
 /// <summary>A failed job under its stage, with its first error as plain text.</summary>

@@ -204,6 +204,7 @@ public sealed partial class PipelineRunRowViewModel(int id, Guid? project = null
 
     private void Show(PipelineRunSnapshot run, DateTimeOffset now)
     {
+        var before = Snapshot;
         Snapshot = run;
         Status = PipelineRunRules.Status(run);
         Title = run.Pipeline;
@@ -231,7 +232,7 @@ public sealed partial class PipelineRunRowViewModel(int id, Guid? project = null
         Duration = run.IsActive || PipelineRunRules.Duration(run, now) is not { Length: > 0 } took ? string.Empty : $"took {took}";
         RequestedForPerson = new PersonKey(run.RequestedForId, run.RequestedFor, Descriptor: run.RequestedForDescriptor);
         TimesLine = Times(run, _readAt is { } read && now - read > _countsFor ? read : now);
-        Stages = [.. (run.Stages ?? []).Select(s => StageRow.From(s, now, project))];
+        Stages = [.. (run.Stages ?? []).Select((s, at) => Unchanged(before, run, at) ?? StageRow.From(s, now, project))];
         OnPropertyChanged(nameof(HasBadge));
         OnPropertyChanged(nameof(HasCommit));
         OnPropertyChanged(nameof(HasDuration));
@@ -239,6 +240,14 @@ public sealed partial class PipelineRunRowViewModel(int id, Guid? project = null
         OnPropertyChanged(nameof(NeedsTimeline));
         OnPropertyChanged(nameof(Name));
     }
+
+    // A finished run's stage that was read again as it was keeps its row, so that the view keeps its controls: an open menu and
+    // the keyboard stay. While a run goes on its times move, and every row is made again.
+    private StageRow? Unchanged(PipelineRunSnapshot? before, PipelineRunSnapshot run, int at) =>
+        before is { IsActive: false, Stages: { } stages } && !run.IsActive && at < stages.Count && at < Stages.Count
+            && StageReads.AreSame(stages[at], run.Stages![at])
+            ? Stages[at]
+            : null;
 
     private static string Times(PipelineRunSnapshot run, DateTimeOffset now)
     {

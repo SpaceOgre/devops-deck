@@ -126,6 +126,13 @@ public class ActionMenuButton : Panel, IActionRowItem
         set => SetValue(MenuNameProperty, value);
     }
 
+    /// <summary>Where the menu opens: from the button's left edge, or from its right for a button at the right of its line.</summary>
+    public PlacementMode MenuPlacement
+    {
+        get => _menu.Placement;
+        set => _menu.Placement = value;
+    }
+
     /// <summary>The main part acts, and only the arrow opens the menu.</summary>
     public bool IsSplit => For is not null;
 
@@ -248,6 +255,7 @@ public class ActionMenuButton : Panel, IActionRowItem
     private void OnOpenChanged(bool isOpen)
     {
         IsOpen = isOpen;
+        PseudoClasses.Set(":open", isOpen);
         var opener = IsSplit ? _arrow : _main;
         (ControlAutomationPeer.FromElement(opener) as ActionMenuPartAutomationPeer)?.OnOpenChanged(isOpen);
         if (isOpen)
@@ -362,6 +370,11 @@ public static class ActionMenu
     {
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(Text(entry.Text, entry.Command is null ? "secondary" : null));
+        if (entry.Note is { Length: > 0 } note)
+        {
+            texts.Children.Add(Text(note, "small", "muted"));
+        }
+
         if (entry.Reason is { Length: > 0 } reason)
         {
             texts.Children.Add(Text(reason, "small", "muted"));
@@ -382,7 +395,7 @@ public static class ActionMenu
 
         var item = new MenuItem { Header = header, Icon = Icon(entry), IsEnabled = entry.CanRun };
         AutomationProperties.SetName(item, entry.IsCurrent ? $"{entry.Text}, chosen now" : entry.Text);
-        if (entry.Reason is { } why)
+        if ((entry.Reason ?? entry.Note) is { } why)
         {
             AutomationProperties.SetHelpText(item, why);
         }

@@ -60,6 +60,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         Tests.CoverageRowsChanged += (_, _) => KeepCoverageCursor();
         Top = new PipelineRunPaneTop(this);
         Picture = new RunStagePicture(() => StageLists.For(_lists.Connection), () => _lists.Now, () => ShowJobs(keep: true));
+        Reruns = new StageRerunMenus(() => Selected?.Snapshot, Picture, actions, Selection.Claim, () => _lists.Connection, (run, stages, kind) => Preparing(_rerun.Prepare(run, stages, kind, RefreshAfterSend)));
         Jobs.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(LinkCursor.Current) or nameof(LinkCursor.Items))
@@ -87,6 +88,9 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
 
     /// <summary>Which stage waits for which: the Stages tab's boxes, or the lines and words of its rows.</summary>
     public RunStagePicture Picture { get; }
+
+    /// <summary>Each stage's Rerun menu.</summary>
+    public StageRerunMenus Reruns { get; }
 
     /// <summary>When the list that holds the run was read, and whether that failed.</summary>
     internal (DateTimeOffset? At, bool Failed) LastRead => _lists.LastRead;
@@ -292,7 +296,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
             return Claude?.IsOpen == true;
         }
 
-        return StartLogAction(name) ?? _bound.Start(name);
+        return StartLogAction(name) ?? Reruns.StartAction(name) ?? _bound.Start(name);
     }
 
     /// <summary>The <c>--action</c> and palette name that opens a job: <c>open-job</c> (the first failed job) or <c>open-job:Indexer tests</c>.</summary>
@@ -475,12 +479,9 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
     /// <summary>While a rerun's deploy targets are read (before its dialog opens): what the pane says, else null.</summary>
     public string? RerunPreparing => _rerun.Preparing;
 
-    private Task<ActionRequest?> PrepareRerun(PipelineRunSnapshot run)
-    {
-        var preparing = _rerun.Prepare(run, RefreshAfterSend);
-        _preparing = preparing;
-        return preparing;
-    }
+    private Task<ActionRequest?> PrepareRerun(PipelineRunSnapshot run) => Preparing(_rerun.Prepare(run, RefreshAfterSend));
+
+    private Task<ActionRequest?> Preparing(Task<ActionRequest?> read) => (Task<ActionRequest?>)(_preparing = read);
 
     /// <summary>Completes once the dialog of Run new or a rerun has read what it needs (screenshots and tests wait for it).</summary>
     public Task WhenPreparedAsync() => _preparing;
@@ -493,12 +494,8 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
     /// pipeline, saying so in the pane, then gives the request (null when refused, busy or stopped). A second start stops
     /// the first's read, as does <see cref="StopPreparing"/> (the page left).
     /// </summary>
-    public Task<ActionRequest?> PrepareRunNew(int pipelineId, string pipelineName, string? branch, Action? refresh)
-    {
-        var preparing = _runNew.Prepare(pipelineId, pipelineName, branch, refresh);
-        _preparing = preparing;
-        return preparing;
-    }
+    public Task<ActionRequest?> PrepareRunNew(int pipelineId, string pipelineName, string? branch, Action? refresh) =>
+        Preparing(_runNew.Prepare(pipelineId, pipelineName, branch, refresh));
 
     /// <summary>Stops the read before Run new's or a rerun's dialog, if one is under way: no dialog opens from it.</summary>
     public void StopPreparing()
@@ -541,6 +538,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         Timeline.Stop();
         JobLog.Close();
         _expanded.Clear();
+        Reruns.Focused = null;
         // Each run shows the tab it was left on, Stages the first time (set before the cursor's rows, which follow it).
         Tab = Selected is { } selected ? PaneMemory.TabOf(selected.Id) : RunPaneTab.Stages;
         Tests.Show(Selected?.Id, IsActive, Selected?.Snapshot?.FinishedAt);

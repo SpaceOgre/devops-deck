@@ -184,6 +184,13 @@ public sealed record DeployStageSnapshot(
     [JsonIgnore]
     public bool IsUnread { get; init; }
 
+    /// <summary>
+    /// Whether it only may run: it may follow a stage that this app asked to run again (<see cref="StartedRun.MayFollow"/>) and
+    /// has not begun. Said of the stage, as a surer one of the run may go to the same environment; never cached.
+    /// </summary>
+    [JsonIgnore]
+    public bool MayRun { get; init; }
+
     /// <summary>How its earlier attempts ended, those that are known: seen by an earlier refresh, or read afterwards. Null for none.</summary>
     public IReadOnlyList<EarlierAttempt>? Earlier { get; init; }
 

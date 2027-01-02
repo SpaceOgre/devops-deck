@@ -1,0 +1,60 @@
+trigger: none
+pool:
+  vmImage: ubuntu-24.04
+stages:
+- stage: tag_run
+  displayName: Tag run
+  dependsOn: []
+  jobs:
+  - job: tag_run_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"
+- stage: build_api
+  displayName: Build API
+  dependsOn: []
+  jobs:
+  - job: build_api_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"
+- stage: build_web
+  displayName: Build web
+  dependsOn: []
+  jobs:
+  - job: build_web_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"
+- stage: deploy_test
+  displayName: Deploy to Test
+  dependsOn: [build_api, build_web]
+  jobs:
+  - job: deploy_test_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"
+- stage: smoke_tests
+  displayName: Smoke tests
+  dependsOn: deploy_test
+  jobs:
+  - job: smoke_tests_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"
+- stage: deploy_demo
+  displayName: Deploy to Demo
+  dependsOn: deploy_test
+  jobs:
+  - job: deploy_demo_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"
+- stage: deploy_prod
+  displayName: Deploy to Prod
+  dependsOn: [smoke_tests, deploy_demo]
+  jobs:
+  - job: deploy_prod_job
+    steps:
+    - script: |
+        echo "- stage: not_a_stage"

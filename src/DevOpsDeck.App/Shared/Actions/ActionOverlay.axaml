@@ -13,6 +13,7 @@
             <c:ConfirmDialog Name="Dialog"
                              Title="{Binding PendingTitle}"
                              Description="{Binding PendingConsequence}"
+                             c:ConfirmFacts.Rows="{Binding Pending.Facts, FallbackValue={x:Null}}"
                              Warning="{Binding PendingWarning}"
                              PrimaryText="{Binding PendingConfirmText}"
                              OfferText="{Binding PendingOfferText}"

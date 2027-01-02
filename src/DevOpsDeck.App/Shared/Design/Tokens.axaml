@@ -606,6 +606,8 @@
     <!-- The Pull requests page's view picker takes its content's width within these (a longer saved view's name trims),
          and the filter box beside it at least this; narrower than all of that, they go on two rows. -->
     <x:Double x:Key="Size.ViewPicker.Min">112</x:Double>
+    <!-- A stage's line: the least its state keeps ("succeeded" is whole), and its name before the state is cut further. -->
+    <x:Double x:Key="Size.StageState.Min">72</x:Double>
     <!-- A version row's cell per environment on the Releases page, and its column header above (the same width, so they line up). -->
     <x:Double x:Key="Size.ReleaseCell">64</x:Double>
     <!-- Inside such a column header, so two long names beside each other never touch. -->
@@ -640,6 +642,8 @@
     <Thickness x:Key="Inset.CalendarLabel">0,0,8,0</Thickness>
     <Thickness x:Key="Inset.SprintHeader">12,16,12,4</Thickness>
     <Thickness x:Key="Inset.Now">6,1</Thickness>
+    <!-- A filled line of a pane: its fill goes past the text's edges by Inset.Row, so that the text stays in line. -->
+    <Thickness x:Key="Inset.RowOutset">-12,0</Thickness>
     <!-- A release row's edge for a version on its way: at the row's own left edge (the row's inset taken back). -->
     <Thickness x:Key="Inset.RowEdge">-12,0,0,0</Thickness>
     <!-- The work item pane's Environments table: the change column takes what its widest change needs up to the first,

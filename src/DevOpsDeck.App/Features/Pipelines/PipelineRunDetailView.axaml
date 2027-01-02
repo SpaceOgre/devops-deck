@@ -19,6 +19,21 @@
         <Style Selector="StackPanel.stage.implicit > :is(Control).nested">
             <Setter Property="Margin" Value="0" />
         </Style>
+        <!-- A stage's line in the list: its Rerun button keeps its room, and shows under the pointer, on the chosen stage, with
+             the keyboard in it and while its menu is open. -->
+        <Style Selector="Border.stage-head">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+        </Style>
+        <Style Selector="Border.stage-head.chosen">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+        </Style>
+        <Style Selector="c|ActionMenuButton.stage-rerun">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Border.stage-head:pointerover c|ActionMenuButton.stage-rerun, Border.stage-head.chosen c|ActionMenuButton.stage-rerun, c|ActionMenuButton.stage-rerun:focus-within, c|ActionMenuButton.stage-rerun:open">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
         <!-- A stage's box of the picture: the chosen one filled, the ones it waits for outlined. -->
         <Style Selector="Button.stagebox">
             <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
@@ -147,7 +162,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="pl:StageBoxItem">
-                                <Button Classes="stagebox" Classes.chosen="{Binding IsChosen}" Classes.lit="{Binding IsLit}" Click="OnStageBoxClick"
+                                <Button Classes="stagebox" Classes.chosen="{Binding IsChosen}" Classes.lit="{Binding IsLit}" Click="OnStageBoxClick" ContextRequested="OnStageMenuRequested"
                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                         AutomationProperties.Name="{Binding Spoken}" ToolTip.Tip="{Binding Tip}">
                                     <DockPanel HorizontalSpacing="{StaticResource Space.2}">
@@ -166,7 +181,7 @@
                 <!-- Stages, with each failed job's first error; "Jobs" for a run whose only stage is the implicit one
                      (a pipeline whose YAML has no stages): that stage's line is hidden and its jobs are not indented. -->
                 <StackPanel x:Name="StagesSection">
-                    <ItemsControl x:Name="StageList" ItemsSource="{Binding Picture.Rows}">
+                    <ItemsControl x:Name="StageList" ItemsSource="{Binding Picture.Rows}" ClipToBounds="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="pl:StageRow">
                                 <DockPanel>
@@ -177,11 +192,36 @@
                                     </Border>
                                 </pl:StageLaneGutter>
                                 <StackPanel Classes="stage" Classes.implicit="{Binding IsImplicit}">
-                                    <c:ListRow Status="{Binding Status}" Title="{Binding Name}" Metadata="{Binding State}" IsVisible="{Binding ShowsListRow}" />
+                                    <Border Classes="stage-head" Classes.chosen="{Binding Head.IsChosen, FallbackValue=False}" IsVisible="{Binding ShowsListRow}"
+                                            Margin="{StaticResource Inset.RowOutset}" Padding="{StaticResource Inset.Row}"
+                                            ContextRequested="OnStageMenuRequested">
+                                        <!-- The state trims first, then the name; the button keeps its room. -->
+                                        <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+                                            <c:ListRow Status="{Binding Status}" Title="{Binding Name}" c:PriorityRowPanel.GiveWay="2"
+                                                       c:PriorityRowPanel.Minimum="{StaticResource Size.StageState.Min}" c:PriorityRowPanel.Drops="False" />
+                                            <c:ActionMenuButton c:PriorityRowPanel.DockRight="True" Classes="stage-rerun" MenuPlacement="BottomEdgeAlignedRight" Text="Rerun" Subject="{Binding Head}" IsVisible="{Binding CanRerun}"
+                                                                AttachedToVisualTree="OnStageRerunAttached" AutomationProperties.Name="{Binding Name, StringFormat='Rerun {0}'}">
+                                                <c:ActionMenuButton.Leading>
+                                                    <c:GlyphIcon Data="{StaticResource Icon.Refresh}" />
+                                                </c:ActionMenuButton.Leading>
+                                            </c:ActionMenuButton>
+                                            <TextBlock c:PriorityRowPanel.DockRight="True" c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Drops="False"
+                                                       c:PriorityRowPanel.Minimum="{StaticResource Size.StageState.Min}" Classes="small muted" Text="{Binding State}"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding State}" VerticalAlignment="Center" />
+                                        </c:PriorityRowPanel>
+                                    </Border>
                                     <SelectableTextBlock Classes="small muted nested" Text="{Binding After}" TextWrapping="Wrap" IsVisible="{Binding HasAfterLine}" />
                                     <StackPanel IsVisible="{Binding HasLane}" Margin="{StaticResource Inset.Row}">
-                                        <Border Height="{StaticResource Size.Row.Compact}">
-                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <Border Classes="stage-head" Height="{StaticResource Size.Row.Compact}" ContextRequested="OnStageMenuRequested">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <c:ActionMenuButton Grid.Column="1" Classes="stage-rerun" MenuPlacement="BottomEdgeAlignedRight" Text="Rerun" Subject="{Binding Head}" IsVisible="{Binding CanRerun}"
+                                                                    AttachedToVisualTree="OnStageRerunAttached" AutomationProperties.Name="{Binding Name, StringFormat='Rerun {0}'}">
+                                                    <c:ActionMenuButton.Leading>
+                                                        <c:GlyphIcon Data="{StaticResource Icon.Refresh}" />
+                                                    </c:ActionMenuButton.Leading>
+                                                </c:ActionMenuButton>
+                                            </Grid>
                                         </Border>
                                         <TextBlock Classes="small muted" Text="{Binding Under}" TextWrapping="Wrap" />
                                     </StackPanel>
