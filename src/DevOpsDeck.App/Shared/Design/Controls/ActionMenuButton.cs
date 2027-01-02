@@ -126,6 +126,13 @@ public class ActionMenuButton : Panel, IActionRowItem
         set => SetValue(MenuNameProperty, value);
     }
 
+    /// <summary>Where the menu opens: from the button's left edge, or from its right for a button at the right of its line.</summary>
+    public PlacementMode MenuPlacement
+    {
+        get => _menu.Placement;
+        set => _menu.Placement = value;
+    }
+
     /// <summary>The main part acts, and only the arrow opens the menu.</summary>
     public bool IsSplit => For is not null;
 

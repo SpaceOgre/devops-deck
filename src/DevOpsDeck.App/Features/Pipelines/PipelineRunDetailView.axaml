@@ -197,7 +197,7 @@
                                             ContextRequested="OnStageMenuRequested">
                                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
                                             <c:ListRow Status="{Binding Status}" Title="{Binding Name}" />
-                                            <c:ActionMenuButton Grid.Column="1" Classes="stage-rerun" Text="Rerun" Subject="{Binding Head}" IsVisible="{Binding CanRerun}"
+                                            <c:ActionMenuButton Grid.Column="1" Classes="stage-rerun" MenuPlacement="BottomEdgeAlignedRight" Text="Rerun" Subject="{Binding Head}" IsVisible="{Binding CanRerun}"
                                                                 AttachedToVisualTree="OnStageRerunAttached" AutomationProperties.Name="{Binding Name, StringFormat='Rerun {0}'}">
                                                 <c:ActionMenuButton.Leading>
                                                     <c:GlyphIcon Data="{StaticResource Icon.Refresh}" />
@@ -211,7 +211,7 @@
                                         <Border Classes="stage-head" Height="{StaticResource Size.Row.Compact}" ContextRequested="OnStageMenuRequested">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
                                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                <c:ActionMenuButton Grid.Column="1" Classes="stage-rerun" Text="Rerun" Subject="{Binding Head}" IsVisible="{Binding CanRerun}"
+                                                <c:ActionMenuButton Grid.Column="1" Classes="stage-rerun" MenuPlacement="BottomEdgeAlignedRight" Text="Rerun" Subject="{Binding Head}" IsVisible="{Binding CanRerun}"
                                                                     AttachedToVisualTree="OnStageRerunAttached" AutomationProperties.Name="{Binding Name, StringFormat='Rerun {0}'}">
                                                     <c:ActionMenuButton.Leading>
                                                         <c:GlyphIcon Data="{StaticResource Icon.Refresh}" />

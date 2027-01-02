@@ -58,6 +58,15 @@ public class StageRerunWindowTests
 
                 Button("Smoke tests").Open();
                 await Layouts.SettleAsync(window);
+                var opener = Button("Smoke tests");
+                var opened = (Control)TopLevel.GetTopLevel(window)!.FocusManager!.GetFocusedElement()!;
+                var menu = opened.FindAncestorOfType<MenuBase>(includeSelf: true)!;
+                var (buttonRight, menuRight) = (opener.PointToScreen(new Point(opener.Bounds.Width, 0)).X, menu.PointToScreen(new Point(menu.Bounds.Width, 0)).X);
+                if (Math.Abs(buttonRight - menuRight) > 2)
+                {
+                    found.Add($"the menu ends at {menuRight}, its button at {buttonRight}");
+                }
+
                 Keys.Press(window, Key.Enter, RawInputModifiers.None);
                 await tab.Detail.WhenPreparedAsync();
                 await test.Services.Actions.WhenConfirmingAsync();
