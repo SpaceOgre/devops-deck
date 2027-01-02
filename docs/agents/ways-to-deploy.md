@@ -290,10 +290,8 @@ the stage and [what may follow it](pipelines.md#actions-on-a-run). Right before 
 for a roll back (`IDeployTargetSource.RequireSameRunAsync`, `RunAsShown`, 2 requests): not finished, or a stage with another
 result or attempt, sends nothing. Once sent it is among the app's started runs (`StartedRuns.AddRetry`), so what it puts
 back is not called current before its new attempt has been read. What may follow (`StartedRun.MayFollow`) is at once shown as
-what may go there (`DeployStageSnapshot.MayRun`), until a later read shows that it began or that the run ended. Roll back names
-none. Of a target that only such a stage reaches the warnings say "may".
-
-Rerun failed jobs says nothing of later stages that fit no target: there they are every later stage, not what waits for it.
+what may go there (`DeployStageSnapshot.MayRun`), until a read shows that it began or the run ended; Roll back names none. Of a
+target that only such a stage reaches the warnings say "may". Rerun failed jobs says nothing of later stages without a target.
 
 **A pull request's check queued again** (`RequeueCheck.MayDeploy`) is judged as a rerun of a pull request's run is, by the
 stage: a target counts when its pipeline is the check's and its stage is one of the pipeline's named stages. Whether that
