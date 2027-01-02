@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Design;
@@ -93,7 +94,9 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
     private int? _readingFor;
     private IReadOnlyList<StageSnapshot>? _askedFor;
     private double _width;
-    private readonly Dictionary<string, StageHead> _heads = new(StringComparer.Ordinal);
+
+    // One per stage for as long as the run is shown. Concurrent, as without a UI thread (a test) two reads may end at once.
+    private readonly ConcurrentDictionary<string, StageHead> _heads = new(StringComparer.Ordinal);
 
     /// <summary><c>choose-stage:Deploy to Prod</c>: chooses that stage's box of the picture (and shows the Stages tab).</summary>
     public const string ChooseStageAction = "choose-stage";
@@ -434,7 +437,7 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
 
     private bool HasChoice() => _chosen is not null;
 
-    private StageHead HeadOf(string refName) => _heads.TryGetValue(refName, out var head) ? head : _heads[refName] = new StageHead();
+    private StageHead HeadOf(string refName) => _heads.GetOrAdd(refName, static _ => new StageHead());
 
     private void MarkHeads()
     {
