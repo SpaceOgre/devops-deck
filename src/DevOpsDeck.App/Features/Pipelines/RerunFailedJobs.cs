@@ -71,6 +71,8 @@ public static class RerunFailedJobs
     // The deploy rules, with a line per target under what runs again.
     private static ActionRequest Guard(ActionRequest request, PipelineRunSnapshot run, RunDeploys deploys)
     {
+        // What may follow is every later stage here, not what waits for these: nothing is said of those that fit no target.
+        deploys = deploys is RunDeploys.Read known ? known with { UnmatchedAfter = [] } : deploys;
         var guarded = run.HasOnlyImplicitStage
             ? RerunGuards.Of(request, deploys, run.Pipeline, "pipeline")
             : RerunGuards.Of(request, deploys, run.FailedStages[0].Name, "stage");

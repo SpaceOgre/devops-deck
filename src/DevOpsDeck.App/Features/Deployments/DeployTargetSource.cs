@@ -51,7 +51,10 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
 
             return new RunDeploys.Read(
                 DeployGuards.RerunDeploys(deployRun, stages, lists.Targets, list, profile),
-                Unmatched: DeployGuards.UnmatchedStages(deployRun, stages, profile));
+                Unmatched: DeployGuards.UnmatchedStages(deployRun, stages.Again, profile))
+            {
+                UnmatchedAfter = DeployGuards.UnmatchedStages(deployRun, stages.MayFollow, profile),
+            };
         }
         catch (AdoApiException ex)
         {
@@ -60,11 +63,12 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
     }
 
     public async Task<Action> RequireSameRunAsync(
-        ActiveConnection connection, PipelineRunSnapshot run, StageSnapshot stage, RunDeploys deploys, CancellationToken cancellationToken)
+        ActiveConnection connection, PipelineRunSnapshot run, StagesRunAgain stages, RunDeploys deploys, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(run);
-        ArgumentNullException.ThrowIfNull(stage);
+        ArgumentNullException.ThrowIfNull(stages);
+        var stage = stages.Again[0];
         DeployRunSnapshot? now;
         try
         {
@@ -80,7 +84,7 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
             throw new ActionNotSentException($"Nothing was sent. {changed} Look at it, then start the rerun again.");
         }
 
-        // Those it may reach too: a stage that follows is queued once this one has passed, and shows then.
+        // Those it may reach too: they show as what may go there.
         IReadOnlyList<string> environments = deploys switch
         {
             RunDeploys.Read read => [.. read.Targets.Select(t => t.Environment).Distinct(StringComparer.OrdinalIgnoreCase)],
@@ -89,7 +93,7 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
         var attempt = now!.Stages!.First(s => string.Equals(s.Identifier, stage.RefName, StringComparison.OrdinalIgnoreCase)).Attempt;
         return () =>
         {
-            StartedRuns.For(connection).AddRetry(now, stage.RefName, attempt, environments);
+            StartedRuns.For(connection).AddRetry(now, stage.RefName, attempt, environments, [.. stages.MayFollow.Select(s => s.RefName)]);
             DeploymentLists.Peek(connection)?.ShowStarted();
         };
     }

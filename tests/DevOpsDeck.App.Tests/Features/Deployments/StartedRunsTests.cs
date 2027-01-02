@@ -138,6 +138,70 @@ public class StartedRunsTests
     }
 
     [Test]
+    public async Task What_may_follow_a_rerun_stage_may_go_there_until_it_has_begun_or_the_run_has_ended()
+    {
+        using var fixtures = new DefaultFixtures();
+        var profile = fixtures.Connection.Profile;
+
+        // Build is no target. Prod had succeeded, was skipped, or had failed: each may be deployed after it.
+        foreach (var was in new[] { DeployStageState.Succeeded, DeployStageState.NotRun, DeployStageState.Failed })
+        {
+            var started = Store(fixtures);
+            var old = Run(9100, RunState.Completed, ["Prod"], Stage("build", DeployStageState.Succeeded), Stage("deploy_prod", was)) with
+            {
+                SourceBranch = "refs/tags/v2.6.0",
+                QueuedAt = _now.AddDays(-3),
+            };
+            var newest = Run(9119, RunState.Completed, ["Prod"], Stage("deploy_prod", DeployStageState.Succeeded)) with { QueuedAt = _now.AddDays(-1) };
+            started.AddRetry(old, "build", 1, ["Prod"], ["deploy_prod"]);
+
+            async Task MayAsync(string when, DeployRunSnapshot? held)
+            {
+                var prod = Targets(held is null ? List(newest) : List(held, newest), profile, started)["orders-api/Prod"];
+                await Assert.That((prod.Incoming.SingleOrDefault()?.RunId, prod.Incoming.SingleOrDefault()?.MayGoTo)).IsEqualTo(((int?)9100, "Prod")).Because($"{was}, {when}");
+                await Assert.That(prod.Current?.RunId).IsEqualTo(9119).Because($"{was}, {when}: what runs there stays known");
+            }
+
+            DeployRunSnapshot Now(RunState state, DeployStageState build, DeployStageSnapshot prod) =>
+                old with { Status = state, Stages = [Stage("build", build) with { Attempt = 2 }, prod] };
+
+            await MayAsync("before a read", old);
+            await MayAsync("in no list", null);
+            await ReadStartedAndAppliedAsync(started);
+            await MayAsync("read, not begun", old);
+            await MayAsync("build running", Now(RunState.Running, DeployStageState.Running, Stage("deploy_prod", was)));
+            await MayAsync("build done, Prod not shown", Now(RunState.Running, DeployStageState.Succeeded, Stage("deploy_prod", was)));
+            await MayAsync("Prod queued", Now(RunState.Running, DeployStageState.Succeeded, Stage("deploy_prod", DeployStageState.Queued) with { Attempt = was == DeployStageState.NotRun ? 1 : 2 }));
+
+            // It waits for its approval: there for certain.
+            var waiting = Targets(List(Now(RunState.Running, DeployStageState.Succeeded, Stage("deploy_prod", DeployStageState.Waiting) with { Attempt = 2 }), newest), profile, started)["orders-api/Prod"];
+            await Assert.That((waiting.Incoming.Single().State, waiting.Incoming.Single().MayGoTo)).IsEqualTo((DeployStageState.Waiting, (string?)null));
+
+            // The run ended without it.
+            var ended = Targets(List(Now(RunState.Completed, DeployStageState.Failed, Stage("deploy_prod", DeployStageState.NotRun)), newest), profile, started)["orders-api/Prod"];
+            await Assert.That(ended.Incoming).IsEmpty();
+            await Assert.That(started.Sent).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task A_rerun_stage_that_is_sure_stays_so_beside_one_that_may_follow_to_the_same_environment()
+    {
+        using var fixtures = new DefaultFixtures();
+        var profile = fixtures.Connection.Profile;
+        var prod = profile.Targets.Single(t => t.Key == "orders-api/Prod");
+        profile = profile with { Deployments = profile.Deployments! with { Targets = [.. profile.Targets, prod with { App = "orders-jobs", Stage = "deploy_jobs" }] } };
+        var started = Store(fixtures);
+        var old = Run(9100, RunState.Completed, ["Prod"], Stage("deploy_prod", DeployStageState.Succeeded), Stage("deploy_jobs", DeployStageState.Succeeded));
+        started.AddRetry(old, "deploy_prod", 1, ["Prod"], ["deploy_jobs"]);
+
+        var targets = Targets(List(old), profile, started);
+
+        await Assert.That(targets["orders-api/Prod"].Incoming.Single().MayGoTo).IsNull();
+        await Assert.That(targets["orders-jobs/Prod"].Incoming.Single().MayGoTo).IsEqualTo("Prod");
+    }
+
+    [Test]
     public async Task A_rollback_that_never_shows_stops_being_queued_after_twenty_minutes()
     {
         using var fixtures = new DefaultFixtures();

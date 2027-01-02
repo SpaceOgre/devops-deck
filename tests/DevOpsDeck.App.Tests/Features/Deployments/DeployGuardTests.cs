@@ -283,9 +283,9 @@ public class DeployGuardTests
     {
         var run = Run(3, "refs/tags/v2.8.0", 24, ("deploy_test", DeployStageState.Failed));
         IReadOnlyList<StageSnapshot> stages = [Stage("deploy_test", 1, StageResult.Failed), Stage("deploy_eu", 2, StageResult.Failed), Stage("clean_up", 3, StageResult.Skipped)];
-        await Assert.That(DeployGuards.UnmatchedStages(run, StagesRunAgain.OfFailed(stages), _profile)).IsEquivalentTo(["deploy_eu"]);
+        await Assert.That(DeployGuards.UnmatchedStages(run, StagesRunAgain.OfFailed(stages).Again, _profile)).IsEquivalentTo(["deploy_eu"]);
         // A target that the run left out is no fit either.
-        await Assert.That(DeployGuards.UnmatchedStages(run with { Parameters = new Dictionary<string, string> { ["deployApi"] = "false" } }, StagesRunAgain.OfFailed(stages), _profile)).IsEquivalentTo(["deploy_test", "deploy_eu"]);
+        await Assert.That(DeployGuards.UnmatchedStages(run with { Parameters = new Dictionary<string, string> { ["deployApi"] = "false" } }, StagesRunAgain.OfFailed(stages).Again, _profile)).IsEquivalentTo(["deploy_test", "deploy_eu"]);
 
         using var fixtures = new DefaultFixtures();
         var failed = await RunAsync(fixtures, 9125);

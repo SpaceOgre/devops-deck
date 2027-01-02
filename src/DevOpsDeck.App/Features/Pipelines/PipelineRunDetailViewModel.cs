@@ -538,6 +538,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         Timeline.Stop();
         JobLog.Close();
         _expanded.Clear();
+        Reruns.Focused = null;
         // Each run shows the tab it was left on, Stages the first time (set before the cursor's rows, which follow it).
         Tab = Selected is { } selected ? PaneMemory.TabOf(selected.Id) : RunPaneTab.Stages;
         Tests.Show(Selected?.Id, IsActive, Selected?.Snapshot?.FinishedAt);

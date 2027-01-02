@@ -124,9 +124,86 @@ public class RerunStageTests
         var request = await AskAsync(tab, test, "rerun-stage:Build");
         await Assert.That(Table(request)).Contains("May run after it | Deploy to Test, Deploy to Prod and Deploy to Demo");
         await Assert.That(request.RequiredName).IsEqualTo("Prod");
-        await Assert.That(request.Warning!).Contains("this takes Prod back");
+        await Assert.That(request.Warning!).Contains("this may take Prod back").And.DoesNotContain("this takes").And.DoesNotContain("this run deploys there");
         test.Services.Actions.Cancel();
         await Assert.That(Retries(fixtures)).IsEmpty();
+    }
+
+    [Test]
+    public async Task What_may_follow_an_earlier_stage_may_go_to_production_at_once_on_the_Deployments_page()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var tab = await OpenAsync(fixtures, test, 9109);
+
+        await AskAsync(tab, test, "rerun-stage:Build");
+        await Assert.That(await ConfirmAsync(test)).IsEqualTo(ActionOutcome.Sent);
+
+        var started = StartedRuns.For(fixtures.Connection);
+        await Assert.That(started.Sent.Single().MayFollow).IsEquivalentTo(["deploy_test", "deploy_prod", "deploy_demo"]);
+        var read = await LoadDeployments.RunAsync(fixtures.Connection, null, CancellationToken.None);
+        var prod = DeploymentOverlay.TargetsOf(read, fixtures.Connection.Profile, started, _ => null).Single(t => t.Key == "orders-api/Prod");
+        await Assert.That(prod.Incoming.Single(d => d.RunId == 9109).MayGoTo).IsEqualTo("Prod");
+        await Assert.That(prod.Current!.Label).IsEqualTo("v2.7.1");
+    }
+
+    [Test]
+    public async Task A_stage_that_may_follow_and_fits_no_target_is_said_once_and_Enter_does_not_confirm()
+    {
+        // Test alone is a target of the run: Demo and Prod, which may follow it, fit none.
+        using var fixtures = new DefaultFixtures(profile: p => p with
+        {
+            Deployments = p.Deployments! with { Targets = [.. p.Targets.Where(t => t.Stage is not ("deploy_prod" or "deploy_demo"))] },
+        });
+        using var test = fixtures.Services();
+        using var tab = await OpenAsync(fixtures, test, 9109);
+
+        var request = await AskAsync(tab, test, "rerun-stage:Deploy to Test");
+        await Assert.That(request.Warning!).Contains("Deploy to Prod and Deploy to Demo may run after it and fit none of the profile's deploy targets, so what they replace is not known.");
+        await Assert.That((request.RequiredName, request.ConfirmsOnEnter)).IsEqualTo(((string?)null, false));
+        test.Services.Actions.Cancel();
+        await test.Services.Actions.LastRun;
+
+        // The last stage has none after it.
+        request = await AskAsync(tab, test, "rerun-stage:Deploy to Demo");
+        await Assert.That(request.Warning ?? string.Empty).DoesNotContain("may run after it");
+        test.Services.Actions.Cancel();
+    }
+
+    [Test]
+    public async Task A_refresh_of_the_same_run_keeps_the_rows_and_a_changed_stage_alone_has_a_new_one()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var tab = await OpenAsync(fixtures, test, 9210);
+        var picture = tab.Detail.Picture;
+        foreach (var width in new[] { 900d, 380d })
+        {
+            picture.Width = width;
+            var rows = picture.Rows;
+            var run = tab.Detail.Selected!;
+            run.ApplyStages(Copy(run.Snapshot!.Stages!), fixtures.Time.GetUtcNow());
+            await Assert.That(ReferenceEquals(rows, picture.Rows)).IsTrue().Because($"{width} px");
+
+            run.ApplyStages([.. Copy(run.Snapshot.Stages!).Select(s => s.RefName == "deploy_demo" ? s with { Result = StageResult.SucceededWithIssues } : s)], fixtures.Time.GetUtcNow());
+            await Assert.That(picture.Rows.Where(r => !rows.Contains(r)).Select(r => r.RefName)).IsEquivalentTo(["deploy_demo"]);
+            run.ApplyStages([.. Copy(run.Snapshot.Stages!).Select(s => s.RefName == "deploy_demo" ? s with { Result = StageResult.Succeeded } : s)], fixtures.Time.GetUtcNow());
+        }
+
+        // As another read gives them: new objects all through.
+        static IReadOnlyList<StageSnapshot> Copy(IReadOnlyList<StageSnapshot> stages) =>
+            [.. stages.Select(s => s with { FailedJobs = [.. s.FailedJobs], Jobs = s.Jobs is { } jobs ? [.. jobs.Select(j => j with { })] : null })];
+    }
+
+    [Test]
+    public async Task Where_no_box_is_chosen_the_palette_is_about_the_stage_whose_button_has_the_keyboard()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var tab = await OpenAsync(fixtures, test, 9109);
+        await Assert.That(tab.Detail.Reruns.ForChosen()).IsEmpty();
+        tab.Detail.Reruns.Focused = "build";
+        await Assert.That(tab.Detail.Reruns.ForChosen().Select(e => e.Title)).IsEquivalentTo(["Stage Build: rerun the whole stage"]);
     }
 
     [Test]

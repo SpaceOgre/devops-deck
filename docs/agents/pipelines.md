@@ -160,10 +160,13 @@ The timeline does not say it; the run's own YAML after templates does, its log 1
   request per failed stage, in order. When one fails nothing after it is sent, and the toast says which were. No answer
   or a 5xx says that it is not known whether the rerun started.
 - **One stage again** (`RerunStage`, `StageRerunMenus`): a Rerun button on the stage's line, whose room is always kept, and
-  the same menu with a right click or the menu key on the line or its box; for the chosen stage in the palette. No key. What
+  the same menu with a right click or the menu key on the line or its box. The palette has it for the chosen stage, else the one
+  whose Rerun button had the keyboard last (`StageRerunMenus.Focused`: no box can be chosen in lanes or words). No key. What
   a stage can be asked is `StageRerunRules`' alone: failed: its failed jobs or the whole stage; succeeded, partly succeeded
   or cancelled: the whole stage; stopped by a check: Retry stage; skipped, not known, the implicit stage, or a run that goes
   on: no button. One request, sent once. The menu is worked out when it opens, and looked at again when an entry is chosen.
+  A refresh of a finished run keeps the row of every stage that was read the same (`StageReads.AreSame`), so its menu and the
+  keyboard stay; of a changed one the keyboard goes to its new button (`StageMenuOpener`). A long state trims before the name.
 - **What may follow a stage** (`StagesRunAgain`): what waits for it, also through others, by [the run's
   YAML](#which-stage-waits-for-which); without it every later stage. The dialog says "May run after it", never "runs", and
   the deploy rules count each of them as reached, also one that succeeded before.

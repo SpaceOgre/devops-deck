@@ -17,6 +17,7 @@ public partial class PipelineRunDetailView : UserControl
     public static readonly Avalonia.Data.Converters.IValueConverter Indent =
         new Avalonia.Data.Converters.FuncValueConverter<int, object?, double>((depth, step) => step is double s ? Math.Max(0, depth) * s : 0d);
 
+    private StageMenuOpener? _stageMenus;
     private PipelineRunDetailViewModel? _model;
 
     // The row the cursor was last scrolled to, so a refresh that keeps it does not scroll the column again.
@@ -97,68 +98,9 @@ public partial class PipelineRunDetailView : UserControl
     // A right click, or the menu key, on a stage's line or its box.
     private void OnStageMenuRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is Control control && OpenStageMenu(control, atPointer: e.TryGetPosition(control, out _)))
+        if (sender is Control control && _stageMenus?.Open(control, atPointer: e.TryGetPosition(control, out _)) == true)
         {
             e.Handled = true;
-        }
-    }
-
-    private bool OpenStageMenu(Control control, bool atPointer)
-    {
-        var refName = control.DataContext switch
-        {
-            StageRow row => row.RefName,
-            StageBoxItem box => box.RefName,
-            _ => null,
-        };
-        if (refName is null || _model is not { } model || model.Reruns.EntriesFor(refName) is not { Count: > 0 } entries)
-        {
-            return false;
-        }
-
-        var menu = new ContextMenu { Placement = atPointer ? PlacementMode.Pointer : PlacementMode.BottomEdgeAlignedLeft };
-        foreach (var item in ActionMenu.Items(entries))
-        {
-            menu.Items.Add(item);
-        }
-
-        MenuKeys.Attach(menu, () => control);
-        menu.Open(control);
-        return true;
-    }
-
-    // stage-menu and stage-box-menu: the menu as a click opens it.
-    private void OnStageMenuAsked(object? sender, EventArgs e) =>
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                if (_model is not { } model || model.Reruns.TakeMenuRequest() is not { } request)
-                {
-                    return;
-                }
-
-                // As when a person chose its box first. Its line comes into view before the menu opens, which stays where it is.
-                if (model.Picture.ShowsBoxes && model.Picture.Chosen != request.RefName)
-                {
-                    model.Picture.Choose(request.RefName);
-                }
-
-                var button = StageList.GetVisualDescendants().OfType<ActionMenuButton>()
-                    .FirstOrDefault(b => b.IsEffectivelyVisible && b.DataContext is StageRow row && row.RefName == request.RefName);
-                button?.BringIntoView();
-                Dispatcher.UIThread.Post(() => OpenAsked(request, button), DispatcherPriority.Background);
-            },
-            DispatcherPriority.Background);
-
-    private void OpenAsked(StageMenuRequest request, ActionMenuButton? button)
-    {
-        if (!request.OnBox)
-        {
-            button?.Open();
-        }
-        else if (PictureSection.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext is StageBoxItem box && box.RefName == request.RefName) is { } box)
-        {
-            _ = OpenStageMenu(box, atPointer: false);
         }
     }
 
@@ -175,8 +117,16 @@ public partial class PipelineRunDetailView : UserControl
             },
             DispatcherPriority.Loaded);
 
-    private void OnAnyGotFocus(object? sender, FocusChangedEventArgs e) =>
+    private void OnAnyGotFocus(object? sender, FocusChangedEventArgs e)
+    {
         _focusInside = e.Source is Visual visual && IsInPane(visual);
+
+        // The palette is not in the pane: what it is about stays while it has the keyboard.
+        if (_focusInside && _model is { } model)
+        {
+            model.Reruns.Focused = (e.Source as Visual)?.FindAncestorOfType<ActionMenuButton>(includeSelf: true) is { DataContext: StageRow row } ? row.RefName : null;
+        }
+    }
 
     // This view, what is in it, or the pane's frame around it (where the keyboard is after a navigation, #81).
     private bool IsInPane(Visual visual) =>
@@ -243,8 +193,7 @@ public partial class PipelineRunDetailView : UserControl
         model.PropertyChanged += OnModelChanged;
         model.TestsRequested += OnTestsRequested;
         model.Picture.ScrollRequested += OnStageChosen;
-        model.Reruns.MenuRequested += OnStageMenuAsked;
-        OnStageMenuAsked(model, EventArgs.Empty);
+        _stageMenus = new StageMenuOpener(model, StageList, PictureSection);
         model.Picture.Sizes = new StageBoxSizes(
             Token("Size.StageBox.Min", StageBoxSizes.Standard.Min),
             Token("Size.StageBox.Max", StageBoxSizes.Standard.Max),
@@ -524,7 +473,8 @@ public partial class PipelineRunDetailView : UserControl
             model.PropertyChanged -= OnModelChanged;
             model.TestsRequested -= OnTestsRequested;
             model.Picture.ScrollRequested -= OnStageChosen;
-            model.Reruns.MenuRequested -= OnStageMenuAsked;
+            _stageMenus?.Stop();
+            _stageMenus = null;
             model.JobLog.FindRequested -= OnFindRequested;
             model.JobLog.FocusSwitchRequested -= OnFocusSwitchRequested;
             model.JobLog.PropertyChanged -= OnJobLogChanged;

@@ -606,6 +606,8 @@
     <!-- The Pull requests page's view picker takes its content's width within these (a longer saved view's name trims),
          and the filter box beside it at least this; narrower than all of that, they go on two rows. -->
     <x:Double x:Key="Size.ViewPicker.Min">112</x:Double>
+    <!-- A stage's line: the least its state keeps ("succeeded" is whole), and its name before the state is cut further. -->
+    <x:Double x:Key="Size.StageState.Min">72</x:Double>
     <!-- A version row's cell per environment on the Releases page, and its column header above (the same width, so they line up). -->
     <x:Double x:Key="Size.ReleaseCell">64</x:Double>
     <!-- Inside such a column header, so two long names beside each other never touch. -->

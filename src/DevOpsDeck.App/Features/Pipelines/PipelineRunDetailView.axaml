@@ -195,16 +195,20 @@
                                     <Border Classes="stage-head" Classes.chosen="{Binding Head.IsChosen, FallbackValue=False}" IsVisible="{Binding ShowsListRow}"
                                             Margin="{StaticResource Inset.RowOutset}" Padding="{StaticResource Inset.Row}"
                                             ContextRequested="OnStageMenuRequested">
-                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
-                                            <c:ListRow Status="{Binding Status}" Title="{Binding Name}" />
-                                            <c:ActionMenuButton Grid.Column="1" Classes="stage-rerun" MenuPlacement="BottomEdgeAlignedRight" Text="Rerun" Subject="{Binding Head}" IsVisible="{Binding CanRerun}"
+                                        <!-- The state trims first, then the name; the button keeps its room. -->
+                                        <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+                                            <c:ListRow Status="{Binding Status}" Title="{Binding Name}" c:PriorityRowPanel.GiveWay="2"
+                                                       c:PriorityRowPanel.Minimum="{StaticResource Size.StageState.Min}" c:PriorityRowPanel.Drops="False" />
+                                            <c:ActionMenuButton c:PriorityRowPanel.DockRight="True" Classes="stage-rerun" MenuPlacement="BottomEdgeAlignedRight" Text="Rerun" Subject="{Binding Head}" IsVisible="{Binding CanRerun}"
                                                                 AttachedToVisualTree="OnStageRerunAttached" AutomationProperties.Name="{Binding Name, StringFormat='Rerun {0}'}">
                                                 <c:ActionMenuButton.Leading>
                                                     <c:GlyphIcon Data="{StaticResource Icon.Refresh}" />
                                                 </c:ActionMenuButton.Leading>
                                             </c:ActionMenuButton>
-                                            <TextBlock Grid.Column="2" Classes="small muted" Text="{Binding State}" VerticalAlignment="Center" />
-                                        </Grid>
+                                            <TextBlock c:PriorityRowPanel.DockRight="True" c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Drops="False"
+                                                       c:PriorityRowPanel.Minimum="{StaticResource Size.StageState.Min}" Classes="small muted" Text="{Binding State}"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding State}" VerticalAlignment="Center" />
+                                        </c:PriorityRowPanel>
                                     </Border>
                                     <SelectableTextBlock Classes="small muted nested" Text="{Binding After}" TextWrapping="Wrap" IsVisible="{Binding HasAfterLine}" />
                                     <StackPanel IsVisible="{Binding HasLane}" Margin="{StaticResource Inset.Row}">

@@ -66,7 +66,7 @@ public class StageRerunRulesTests
         await Assert.That(StageRerunRules.RunsAgain(two, StageRerunKind.WholeStage)).IsEqualTo("one and two");
 
         var waited = Stage("a", StageResult.Failed, 1, Job("one", StageResult.Failed), Job("two", StageResult.Skipped));
-        await Assert.That(StageRerunRules.Jobs(waited, StageRerunKind.FailedJobs)).IsEqualTo("1 of 2 jobs: one, and the jobs that wait for it");
+        await Assert.That(StageRerunRules.Jobs(waited, StageRerunKind.FailedJobs)).IsEqualTo("1 of 2 jobs: one, and jobs that may wait for it");
 
         var many = Stage("a", StageResult.Failed, 1, [.. Enumerable.Range(1, 5).Select(i => Job($"j{i}", StageResult.Failed)), Job("good", StageResult.Succeeded)]);
         await Assert.That(StageRerunRules.Jobs(many, StageRerunKind.FailedJobs)).IsEqualTo("5 of 6 jobs");

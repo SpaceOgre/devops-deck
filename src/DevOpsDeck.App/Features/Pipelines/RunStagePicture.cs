@@ -307,7 +307,7 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
         var stages = _row?.Snapshot?.Stages;
         Graph = _declared is { } declared && stages is not null ? StageGraph.Match(declared, stages) : null;
         _boxes = Graph?.Boxes();
-        _lanes = Graph?.Lanes();
+        _lanes = Kept(_lanes, Graph?.Lanes());
         // A run read again comes without its stages for a moment: the choice stays through that.
         if (_chosen is not null && stages is { Count: > 0 } && Graph is not null && !stages.Any(s => s.RefName == _chosen))
         {
@@ -318,6 +318,18 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Boxes));
         Arrange();
         Redrawn?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The lanes as they were when they are drawn the same, so that the rows that hold them are the same too.
+    private static StageLanes? Kept(StageLanes? before, StageLanes? now)
+    {
+        return before is not null && now is not null && before.Count == now.Count && before.Rows.Count == now.Rows.Count
+            && before.Rows.Zip(now.Rows).All(r => IsSame(r.First, r.Second))
+            ? before
+            : now;
+
+        static bool IsSame(StageLaneRow a, StageLaneRow b) =>
+            (a.Stage, a.Lane) == (b.Stage, b.Lane) && a.Through.SequenceEqual(b.Through) && a.In.SequenceEqual(b.In) && a.Out.SequenceEqual(b.Out);
     }
 
     private IReadOnlyList<StageBoxItem> ItemsFor(IReadOnlyList<StageSnapshot> stages)

@@ -189,7 +189,8 @@ public static class StageRerunRules
         return $"{(jobs.Count == 2 ? "Both jobs" : $"All {jobs.Count} jobs")}{also}";
     }
 
-    // Azure DevOps also runs what waits for a failed job; those did not run, or were cancelled.
+    // Azure DevOps also runs what waits for a failed job. Those did not run or were cancelled, but the timeline does not say
+    // what waits for what, so it is said as what may be.
     private static string Waiting(StageSnapshot stage) =>
-        stage.Jobs?.Any(j => j.Result is StageResult.Skipped or StageResult.Canceled) == true ? ", and the jobs that wait for it" : string.Empty;
+        stage.Jobs?.Any(j => j.Result is StageResult.Skipped or StageResult.Canceled) == true ? $", and jobs that may wait for {(stage.FailedJobs.Count == 1 ? "it" : "them")}" : string.Empty;
 }

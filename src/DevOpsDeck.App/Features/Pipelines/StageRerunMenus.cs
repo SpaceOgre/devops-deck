@@ -7,7 +7,7 @@ namespace DevOpsDeck.App.Features.Pipelines;
 /// <summary>A stage whose menu opens: in the list, or on its box of the picture.</summary>
 public sealed record StageMenuRequest(string RefName, bool OnBox);
 
-/// <summary>One thing a stage can be asked, for the palette: the chosen stage's.</summary>
+/// <summary>One thing a stage can be asked, for the palette: the chosen stage's, or that of the button with the keyboard.</summary>
 public sealed record StageRerunEntry(ActionDescriptor Action, string Title, string Detail, Action Start);
 
 /// <summary>
@@ -87,9 +87,17 @@ public sealed class StageRerunMenus
             ];
     }
 
-    /// <summary>The palette's entries for the chosen stage; none while no stage is chosen.</summary>
+    /// <summary>
+    /// The stage whose Rerun button has the keyboard, or had it last in this pane (the palette takes it), by its reference
+    /// name: what the palette is about where no box can be chosen. Null for none.
+    /// </summary>
+    public string? Focused { get; set; }
+
+    private string? About => _picture.Chosen ?? Focused;
+
+    /// <summary>The palette's entries for the chosen stage, or the one whose button has the keyboard; none without one.</summary>
     public IReadOnlyList<StageRerunEntry> ForChosen() =>
-        _picture.Chosen is not { } chosen || _run() is not { } run || StageRerunRules.Of(run, chosen) is not StageRerunChoices choices
+        About is not { } chosen || _run() is not { } run || StageRerunRules.Of(run, chosen) is not StageRerunChoices choices
             ? []
             :
             [
@@ -121,7 +129,7 @@ public sealed class StageRerunMenus
         }
 
         if (_run() is not { Stages: { } stages } run
-            || stages.FirstOrDefault(s => argument is null ? s.RefName == _picture.Chosen : Is(s.Name, argument)) is not { } stage
+            || stages.FirstOrDefault(s => argument is null ? s.RefName == About : Is(s.Name, argument)) is not { } stage
             || StageRerunRules.Of(run, stage.RefName) is not StageRerunChoices)
         {
             return false;
@@ -146,7 +154,7 @@ public sealed class StageRerunMenus
             return false;
         }
 
-        // While one is asked or sent Start only says so: what that one acts on stays.
+        // Also while another is asked or sent: that one was given its own subject, and Start then only says that it is busy.
         _subject = subject;
         return _bound.Start(ActionOf(kind).Name);
     }

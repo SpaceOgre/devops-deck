@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Lists;
 
 namespace DevOpsDeck.App.Features.Pipelines;
 
@@ -83,13 +84,16 @@ internal static class RerunGuards
         var warnings = deploys.Targets
             .Select(t => t.Age switch
             {
-                RunDeployAge.Older => $"{t.Deploys} is older than what {t.Target} runs now, {t.Now}: this takes {t.Environment} back.",
+                RunDeployAge.Older => $"{t.Deploys} is older than what {t.Target} runs now, {t.Now}: {(t.After is null ? $"this takes {t.Environment} back" : $"this may take {t.Environment} back")}.",
                 RunDeployAge.Unknown => $"{t.Deploys} could not be compared with what {t.Target} runs now, {t.Now}: it may be older.",
                 RunDeployAge.NotOlder => null,
             })
             .Concat(deploys.Targets.Select(t => t.NotAllowed).Distinct(StringComparer.Ordinal))
-            .Concat(deploys.Targets.Select(t => t.InFlight is { } other ? $"{t.Target} has {other} already: this run deploys there as well." : null))
+            .Concat(deploys.Targets.Select(t => t.InFlight is { } other ? $"{t.Target} has {other} already: this run {(t.After is null ? "deploys" : "may deploy")} there as well." : null))
             .Concat((deploys.Unmatched ?? []).Select(s => $"{s} fits none of the profile's deploy targets, so what it replaces is not known. It may put an older version back."))
+            .Append(deploys.UnmatchedAfter is { Count: > 0 } after
+                ? $"{WordText.Join(after)} may run after it and {(after.Count == 1 ? "fits" : "fit")} none of the profile's deploy targets, so what {(after.Count == 1 ? "it replaces" : "they replace")} is not known."
+                : null)
             .OfType<string>()
             .ToList();
 
@@ -101,7 +105,7 @@ internal static class RerunGuards
         {
             Warning = warnings.Count == 0 ? request.Warning : string.Join('\n', warnings),
             IsDestructive = request.IsDestructive || takesBack.Count > 0,
-            ConfirmsOnEnter = !deploys.Targets.Any(t => t.IsProduction),
+            ConfirmsOnEnter = deploys.UnmatchedAfter.Count == 0 && !deploys.Targets.Any(t => t.IsProduction),
             RequiredName = production?.Text,
             RequiredNameOf = production?.Of ?? "environment",
         };

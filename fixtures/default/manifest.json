@@ -1651,6 +1651,7 @@
     // One chosen stage again: of the failed v2.8.0 (9210, made by make_logs.py), and of v2.7.0 that succeeded (9109).
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9210/stages/smoke_tests", "file": "pipelines/stage-updated.json" },
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9210/stages/deploy_demo", "file": "pipelines/stage-updated.json" },
+    { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9109/stages/build", "file": "pipelines/stage-updated.json" },
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9109/stages/deploy_demo", "file": "pipelines/stage-updated.json" },
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9080/stages/deploy_prod", "file": "pipelines/stage-updated.json" },
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9080/stages/deploy_demo", "file": "pipelines/stage-updated.json" },

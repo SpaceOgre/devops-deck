@@ -79,15 +79,15 @@ public static class DeployGuards
         return $"The profile does not allow {what} for {target.Environment}.";
     }
 
-    /// <summary>The names of the stages that run again for sure and deploy no target of the profile, in order.</summary>
-    public static IReadOnlyList<string> UnmatchedStages(DeployRunSnapshot run, StagesRunAgain stages, ConnectionProfile profile)
+    /// <summary>The names of those of <paramref name="stages"/> that deploy no target of the profile, in their order.</summary>
+    public static IReadOnlyList<string> UnmatchedStages(DeployRunSnapshot run, IReadOnlyList<StageSnapshot> stages, ConnectionProfile profile)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(stages);
         ArgumentNullException.ThrowIfNull(profile);
         return
         [
-            .. stages.Again
+            .. stages
                 .Where(s => !profile.Targets.Any(t => string.Equals(t.Stage, s.RefName, StringComparison.OrdinalIgnoreCase) && MayDeploy(t, run, profile)))
                 .Select(s => s.Name),
         ];

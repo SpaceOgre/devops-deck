@@ -47,7 +47,7 @@ public sealed partial class RerunStarter(Func<ActiveConnection> connection, Acti
             refresh,
             deploys,
             readAgain,
-            source is null || deploys is null ? null : ct => source.RequireSameRunAsync(active, run, stages.Again[0], deploys, ct)));
+            source is null || deploys is null ? null : ct => source.RequireSameRunAsync(active, run, stages, deploys, ct)));
     }
 
     private async Task<ActionRequest?> Prepare(

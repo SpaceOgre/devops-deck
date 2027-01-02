@@ -12,10 +12,12 @@ namespace DevOpsDeck.App.UiTests.Features.Pipelines;
 
 /// <summary>
 /// The Rerun button and menu of a stage in the app's window: seen under the pointer, on the chosen stage and with the
-/// keyboard in it, without anything moving; the same menu on a line, a box and with the menu key, in boxes and in lanes.
+/// keyboard in it, without anything moving or a refresh closing it; beside a long state; the same menu on a line, a box and with the menu key, in boxes and in lanes.
 /// </summary>
 public class StageRerunWindowTests
 {
+    private static readonly bool[] _withAndWithoutMenu = [true, false];
+
     [Test]
     public async Task The_button_shows_without_moving_anything_and_the_menu_opens_from_the_line_the_box_and_the_keyboard()
     {
@@ -78,6 +80,68 @@ public class StageRerunWindowTests
                 }
 
                 test.Services.Actions.Cancel();
+
+                // A refresh: of the same, with the menu open or the keyboard on the button, nothing moves; of a changed stage the
+                // keyboard stays on that stage's button.
+                var run = tab.Detail.Selected!;
+                foreach (var hasMenu in _withAndWithoutMenu)
+                {
+                    Press(Button("Smoke tests")).Focus(NavigationMethod.Tab);
+                    if (hasMenu)
+                    {
+                        Button("Smoke tests").Open();
+                    }
+
+                    await Layouts.SettleAsync(window);
+                    var had = Focused();
+                    run.ApplyStages(Copy(run.Snapshot!.Stages!), run.Snapshot.FinishedAt!.Value);
+                    await Layouts.SettleAsync(window);
+                    if (!ReferenceEquals(had, Focused()) || Open().Count != (hasMenu ? 2 : 0))
+                    {
+                        found.Add($"a refresh of the same left {Open().Count} lines open and the keyboard on {Focused()}, which was on {had}");
+                    }
+
+                    run.ApplyStages(
+                        [.. Copy(run.Snapshot.Stages!).Select(s => s.RefName == "smoke_tests" ? s with { Unexplained = hasMenu ? new StageUnexplained(StageUnexplainedReason.NoCheckFound, null) : null } : s)],
+                        run.Snapshot.FinishedAt!.Value);
+                    await Layouts.SettleAsync(window);
+                    if (!ReferenceEquals(Press(Button("Smoke tests")), Focused()) || Open().Count > 0)
+                    {
+                        found.Add($"after a changed stage (menu open: {hasMenu}) the keyboard is on {Focused()}, {Open().Count} lines open");
+                    }
+                }
+
+                // A check with a long name, in the side pane at its narrowest and wider: the state trims, the name does not.
+                var plain = (PipelineRunItemTab)shell.OpenBeside(new ItemRef("pipelinerun", "9109"))!;
+                await shell.WhenIdleAsync();
+                await plain.Detail.Picture.Loaded;
+                var read = plain.Detail.Selected!;
+                var check = new StageCheckSnapshot(StageCheckOutcome.CheckFailed, "Business hours of every region that this environment serves", null, null, null, []);
+                read.ApplyStages(
+                    [.. read.Snapshot!.Stages!.Select(s => s.RefName == "deploy_prod" ? s with { Result = StageResult.Failed, StoppedBy = check } : s)], read.Snapshot.FinishedAt!.Value);
+                foreach (var width in new[] { LayoutWidths.Token("Size.Window.MinWidth"), 1200, 1440 })
+                {
+                    window.Width = width;
+                    await Layouts.SettleAsync(window);
+                    var button = Button("Deploy to Prod");
+                    var line = button.FindAncestorOfType<PriorityRowPanel>()!;
+                    var texts = line.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).ToList();
+                    var name = texts.Single(t => t.Text == "Deploy to Prod");
+                    var state = texts.Single(t => t.Text!.StartsWith("check failed: Business", StringComparison.Ordinal));
+                    if (name.TextLayout.TextLines[0].HasCollapsed || name.Bounds.Width < 60 || Boxes.Of(state, line).Right > line.Bounds.Width + 0.5
+                        || Boxes.Of(button, line).Right > Boxes.Of(state, line).Left + 0.5 || (string?)ToolTip.GetTip(state) != state.Text)
+                    {
+                        found.Add($"{width} px: the name is {name.Bounds.Width:0} wide, the button at {Boxes.Of(button, line)}, the state at {Boxes.Of(state, line)} of {line.Bounds.Width:0}");
+                    }
+                }
+
+                static Button Press(ActionMenuButton button) => button.GetVisualDescendants().OfType<Button>().First();
+
+                object? Focused() => TopLevel.GetTopLevel(window)!.FocusManager!.GetFocusedElement();
+
+                // As another read gives them: new objects all through.
+                static IReadOnlyList<StageSnapshot> Copy(IReadOnlyList<StageSnapshot> stages) =>
+                    [.. stages.Select(s => s with { FailedJobs = [.. s.FailedJobs], Jobs = s.Jobs is { } jobs ? [.. jobs.Select(j => j with { })] : null })];
 
                 async Task CheckAsync(string form, StagePictureMode mode)
                 {
