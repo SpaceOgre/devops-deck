@@ -219,7 +219,7 @@ Prod-US"); the line under the box says to type it exactly as written.
 | Redeploy | `redeploy` | the target | Enter never confirms | the environment's name typed | a source not newest counts as older; the environment's name when what runs there is not known | never |
 | Roll back | `roll-back` | the target, and the later stages that may run again | Enter never confirms | the environment's name always typed, also for a later stage's or one that shares the stage | the same: always typed; [stages that are not known count as production](#rules-of-single-ways) | never |
 | Rerun failed jobs, Retry stage or jobs (a run of a deploy pipeline) | `rerun-failed` | per target of the failed stages and those after them | Enter never confirms | the environment's name typed | on production the environment's name; no target read or found: the first failed stage's name (the pipeline's, for the implicit stage); a failed stage that fits none beside one that does is only named in the warning | never |
-| Rerun one stage's failed jobs, or Retry stage (a run of a deploy pipeline) | `rerun-stage-failed` | per target of the stage and of those that may run after it | Enter never confirms | the environment's name typed | on production the environment's name; no target read or found: the stage's name; stages that only may follow and fit none: one sentence, and Enter never confirms | never |
+| Rerun one stage's failed jobs, or Retry stage (a run of a deploy pipeline) | `rerun-stage-failed` | per target of the stage and of those that may run after it | Enter never confirms | the environment's name typed | on production the environment's name; no target read or found: the stage's name | never |
 | Rerun one whole stage, also one that succeeded (the same) | `rerun-stage` | the same | Enter never confirms | the environment's name typed | the same | never |
 | Approve, in a list or opened beside | `approve-deployment` | the verdict of every target the stage deploys | Enter confirms, unless it is older or cannot be compared | Enter never confirms, the environment's name typed | on production the environment's name; no target waits for it: the stage's name (the pipeline's, for the implicit stage); it cannot be answered until the approval and the targets are read | never |
 | Approve on the phone | `AnswerApprovalAsync` | the same, with every part of it read in this visit | Android asks who it is, always | the environment's name typed, then Android asks | as Approve; read and compared again after Android's yes, and not sent when anything differs | never |
@@ -291,7 +291,8 @@ for a roll back (`IDeployTargetSource.RequireSameRunAsync`, `RunAsShown`, 2 requ
 result or attempt, sends nothing. Once sent it is among the app's started runs (`StartedRuns.AddRetry`), so what it puts
 back is not called current before its new attempt has been read. What may follow (`StartedRun.MayFollow`) is at once shown as
 what may go there (`DeployStageSnapshot.MayRun`), until a read shows that it began or the run ended; Roll back names none. Of a
-target that only such a stage reaches the warnings say "may". Rerun failed jobs says nothing of later stages without a target.
+target that only such a stage reaches the warnings say "may". When the stage has a target and some that may follow have none, one sentence says that what those
+replace is not known, and Enter does not confirm; Rerun failed jobs says nothing of them.
 
 **A pull request's check queued again** (`RequeueCheck.MayDeploy`) is judged as a rerun of a pull request's run is, by the
 stage: a target counts when its pipeline is the check's and its stage is one of the pipeline's named stages. Whether that
