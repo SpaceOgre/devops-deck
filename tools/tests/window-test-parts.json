@@ -86,6 +86,7 @@
     "RowMenuTests",
     "RunPaneTabsViewTests",
     "RunStagePictureWindowTests",
+    "StageRerunWindowTests",
     "RunTestsLayoutTests",
     "SideTabKeysTests",
     "UprightPictureTests",

@@ -70,6 +70,8 @@ public static class WriteScopes
 
         var build = TokenScopes.Build;
         yield return ("rerun-failed", new(build, "you reran a run"));
+        yield return ("rerun-stage-failed", new(build, "you reran a stage"));
+        yield return ("rerun-stage", new(build, "you reran a stage"));
         yield return ("cancel-run", new(build, "you cancelled a run"));
         yield return ("run-new", new(build, "you started a run"));
         yield return ("pipeline-run-new", new(build, "you started a run"));

@@ -10,6 +10,9 @@ using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shared.Actions;
 
+/// <summary>A line of a dialog's table: <c>May run after it</c>, <c>Deploy to Prod</c>.</summary>
+public sealed record ActionFact(string Label, string Text);
+
 /// <summary>
 /// One write (or other action) as the user sees it before it runs: what it is, what it is about, what it changes and
 /// the exact request that will be sent (shown only while Show technical details is on). A slice's action file (<c>VotePullRequest.cs</c>) builds it; <see cref="ActionPipeline"/>
@@ -60,6 +63,9 @@ public sealed record ActionRequest(
     /// on a work item, which need different token scopes. Null: the name.
     /// </summary>
     public string? ScopeKey { get; init; }
+
+    /// <summary>What happens, line by line: a small table under the consequence, for an action that says it better so.</summary>
+    public IReadOnlyList<ActionFact> Facts { get; init; } = [];
 
     /// <summary>What it is about, in plain words under the title, whatever the settings: <c>orders-api · Add retries</c>.</summary>
     public string? Subject { get; init; }

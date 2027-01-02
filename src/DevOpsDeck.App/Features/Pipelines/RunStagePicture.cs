@@ -93,6 +93,7 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
     private int? _readingFor;
     private IReadOnlyList<StageSnapshot>? _askedFor;
     private double _width;
+    private readonly Dictionary<string, StageHead> _heads = new(StringComparer.Ordinal);
 
     /// <summary><c>choose-stage:Deploy to Prod</c>: chooses that stage's box of the picture (and shows the Stages tab).</summary>
     public const string ChooseStageAction = "choose-stage";
@@ -127,6 +128,9 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
 
     /// <summary>The graph behind it; null while there is no picture.</summary>
     public StageGraph? Graph { get; private set; }
+
+    /// <summary>What the run's YAML says, also while it waits to be shown; null while it is not known.</summary>
+    public DeclaredStages? Declared => _declared ?? _held;
 
     public bool ShowsBoxes => Mode == StagePictureMode.Boxes;
 
@@ -235,6 +239,7 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
                 _declared = _held = null;
                 _chosen = null;
                 _touched = false;
+                _heads.Clear();
             }
         }
 
@@ -356,7 +361,15 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
     // Which form, and the rows of the list in it.
     private void Arrange()
     {
-        var rows = _row?.Stages ?? [];
+        var run = _row?.Snapshot;
+        IReadOnlyList<StageRow> rows =
+        [
+            .. (_row?.Stages ?? []).Select(row => row with
+            {
+                CanRerun = run is not null && StageRerunRules.Of(run, row.RefName) is StageRerunChoices,
+                Head = HeadOf(row.RefName),
+            }),
+        ];
         var mode = StagePictureMode.None;
         if (Graph is not null && _lanes is not null && _row?.Snapshot?.Stages is { } stages && rows.Count == stages.Count)
         {
@@ -383,6 +396,8 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
             Light();
         }
 
+        MarkHeads();
+
         if (!rows.SequenceEqual(Rows))
         {
             Rows = rows;
@@ -407,8 +422,19 @@ public sealed partial class RunStagePicture : ObservableObject, IDisposable
 
     private bool HasChoice() => _chosen is not null;
 
+    private StageHead HeadOf(string refName) => _heads.TryGetValue(refName, out var head) ? head : _heads[refName] = new StageHead();
+
+    private void MarkHeads()
+    {
+        foreach (var (refName, head) in _heads)
+        {
+            head.IsChosen = refName == _chosen;
+        }
+    }
+
     private void Light()
     {
+        MarkHeads();
         UnchooseCommand.NotifyCanExecuteChanged();
         if (Graph is not null && _row?.Snapshot?.Stages is { } stages)
         {

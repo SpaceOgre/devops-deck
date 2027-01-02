@@ -5,7 +5,7 @@ using DevOpsDeck.App.Shared.Connection;
 namespace DevOpsDeck.App.Features.Pipelines;
 
 /// <summary>
-/// Starts a rerun from a pane: for a run that deploys (<see cref="RerunFailedJobs.Deploys"/>) it first reads what its
+/// Starts a rerun from a pane: for one that deploys (<see cref="RerunGuards.Deploys"/>) it first reads what its
 /// targets run now, saying so in <see cref="Preparing"/>, then gives the dialog's request; any other run's comes at once.
 /// A second start stops the first's read, as does <see cref="Stop"/> (the page left), so no dialog opens late.
 /// </summary>
@@ -23,18 +23,46 @@ public sealed partial class RerunStarter(Func<ActiveConnection> connection, Acti
     [ObservableProperty]
     public partial string? Preparing { get; private set; }
 
-    /// <summary>Gives the request for <paramref name="run"/> (null when busy or stopped).</summary>
-    public async Task<ActionRequest?> Prepare(PipelineRunSnapshot run, Action? refresh)
+    /// <summary>Gives the request that reruns the failed jobs of <paramref name="run"/> (null when busy or stopped).</summary>
+    public Task<ActionRequest?> Prepare(PipelineRunSnapshot run, Action? refresh)
     {
         ArgumentNullException.ThrowIfNull(run);
+        var active = connection();
+        return Prepare(active, run, StagesRunAgain.OfFailed(run.Stages ?? []), (_, deploys, readAgain) => RerunFailedJobs.Create(active, run, refresh, deploys, readAgain));
+    }
+
+    /// <summary>Gives the request that runs one stage of <paramref name="run"/> again (null when busy or stopped).</summary>
+    /// <param name="stages">The stage, and what may run after it.</param>
+    /// <param name="kind">What the stage is asked.</param>
+    public Task<ActionRequest?> Prepare(PipelineRunSnapshot run, StagesRunAgain stages, StageRerunKind kind, Action? refresh)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(stages);
+        var active = connection();
+        return Prepare(active, run, stages, (source, deploys, readAgain) => RerunStage.Create(
+            active,
+            run,
+            stages,
+            kind,
+            refresh,
+            deploys,
+            readAgain,
+            source is null || deploys is null ? null : ct => source.RequireSameRunAsync(active, run, stages.Again[0], deploys, ct)));
+    }
+
+    private async Task<ActionRequest?> Prepare(
+        ActiveConnection active,
+        PipelineRunSnapshot run,
+        StagesRunAgain stages,
+        Func<IDeployTargetSource?, RunDeploys?, Func<CancellationToken, Task<RunDeploys>>?, ActionRequest> create)
+    {
         _reading?.Cancel();
         _reading?.Dispose();
         _reading = null;
-        var active = connection();
-        if (!RerunFailedJobs.Deploys(active, run) || targets() is not { } source)
+        if (!RerunGuards.Deploys(active, run, stages) || targets() is not { } source)
         {
             Preparing = null;
-            return RerunFailedJobs.Create(active, run, refresh);
+            return create(null, null, null);
         }
 
         var stop = _reading = new CancellationTokenSource();
@@ -42,7 +70,7 @@ public sealed partial class RerunStarter(Func<ActiveConnection> connection, Acti
         Preparing = $"Reading what runs now where {run.Name} deploys…";
         try
         {
-            var deploys = await source.DeploysOfAsync(active, run, readNow: false, token);
+            var deploys = await source.DeploysOfAsync(active, run, stages, readNow: false, token);
             if (token.IsCancellationRequested)
             {
                 return null;
@@ -54,7 +82,8 @@ public sealed partial class RerunStarter(Func<ActiveConnection> connection, Acti
                 return null;
             }
 
-            return RerunFailedJobs.Create(active, run, refresh, deploys, ct => source.DeploysOfAsync(active, run, readNow: deploys is RunDeploys.Read { Targets: var targets } && targets.Any(t => t.IsProduction), ct));
+            var isProduction = deploys is RunDeploys.Read { Targets: var read } && read.Any(t => t.IsProduction);
+            return create(source, deploys, ct => source.DeploysOfAsync(active, run, stages, readNow: isProduction, ct));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {

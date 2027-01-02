@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Design.Controls;
 
 namespace DevOpsDeck.App.Features.Pipelines;
@@ -81,6 +82,83 @@ public partial class PipelineRunDetailView : UserControl
         if (sender is Control { DataContext: StageBoxItem box })
         {
             _model?.Picture.Choose(box.RefName);
+        }
+    }
+
+    // The button asks for its lines when it opens: what the run is then.
+    private void OnStageRerunAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is ActionMenuButton button)
+        {
+            button.EntriesOnOpen = () => button.DataContext is StageRow row ? _model?.Reruns.EntriesFor(row.RefName) ?? [] : [];
+        }
+    }
+
+    // A right click, or the menu key, on a stage's line or its box.
+    private void OnStageMenuRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is Control control && OpenStageMenu(control, atPointer: e.TryGetPosition(control, out _)))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private bool OpenStageMenu(Control control, bool atPointer)
+    {
+        var refName = control.DataContext switch
+        {
+            StageRow row => row.RefName,
+            StageBoxItem box => box.RefName,
+            _ => null,
+        };
+        if (refName is null || _model is not { } model || model.Reruns.EntriesFor(refName) is not { Count: > 0 } entries)
+        {
+            return false;
+        }
+
+        var menu = new ContextMenu { Placement = atPointer ? PlacementMode.Pointer : PlacementMode.BottomEdgeAlignedLeft };
+        foreach (var item in ActionMenu.Items(entries))
+        {
+            menu.Items.Add(item);
+        }
+
+        MenuKeys.Attach(menu, () => control);
+        menu.Open(control);
+        return true;
+    }
+
+    // stage-menu and stage-box-menu: the menu as a click opens it.
+    private void OnStageMenuAsked(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (_model is not { } model || model.Reruns.TakeMenuRequest() is not { } request)
+                {
+                    return;
+                }
+
+                // As when a person chose its box first. Its line comes into view before the menu opens, which stays where it is.
+                if (model.Picture.ShowsBoxes && model.Picture.Chosen != request.RefName)
+                {
+                    model.Picture.Choose(request.RefName);
+                }
+
+                var button = StageList.GetVisualDescendants().OfType<ActionMenuButton>()
+                    .FirstOrDefault(b => b.IsEffectivelyVisible && b.DataContext is StageRow row && row.RefName == request.RefName);
+                button?.BringIntoView();
+                Dispatcher.UIThread.Post(() => OpenAsked(request, button), DispatcherPriority.Background);
+            },
+            DispatcherPriority.Background);
+
+    private void OpenAsked(StageMenuRequest request, ActionMenuButton? button)
+    {
+        if (!request.OnBox)
+        {
+            button?.Open();
+        }
+        else if (PictureSection.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext is StageBoxItem box && box.RefName == request.RefName) is { } box)
+        {
+            _ = OpenStageMenu(box, atPointer: false);
         }
     }
 
@@ -165,6 +243,8 @@ public partial class PipelineRunDetailView : UserControl
         model.PropertyChanged += OnModelChanged;
         model.TestsRequested += OnTestsRequested;
         model.Picture.ScrollRequested += OnStageChosen;
+        model.Reruns.MenuRequested += OnStageMenuAsked;
+        OnStageMenuAsked(model, EventArgs.Empty);
         model.Picture.Sizes = new StageBoxSizes(
             Token("Size.StageBox.Min", StageBoxSizes.Standard.Min),
             Token("Size.StageBox.Max", StageBoxSizes.Standard.Max),
@@ -444,6 +524,7 @@ public partial class PipelineRunDetailView : UserControl
             model.PropertyChanged -= OnModelChanged;
             model.TestsRequested -= OnTestsRequested;
             model.Picture.ScrollRequested -= OnStageChosen;
+            model.Reruns.MenuRequested -= OnStageMenuAsked;
             model.JobLog.FindRequested -= OnFindRequested;
             model.JobLog.FocusSwitchRequested -= OnFocusSwitchRequested;
             model.JobLog.PropertyChanged -= OnJobLogChanged;

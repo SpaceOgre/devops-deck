@@ -137,6 +137,7 @@ public static partial class PipelineRunRules
                     waiting?.Id,
                     unread)
                 {
+                    Attempt = stage.Attempt,
                     ApprovalAskedAt = allChecks.Where(TimelineIndex.IsApprovalCheck).Min(r => r.StartTime),
                     ApprovalAnsweredAt = waiting is null ? allChecks.Where(TimelineIndex.IsApprovalCheck).Max(r => r.FinishTime) : null,
                 };

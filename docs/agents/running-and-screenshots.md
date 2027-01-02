@@ -135,8 +135,7 @@ was too, and there it can: Demo still runs it.
 
 ### Action names
 
-`--action` takes these names, each where its page or pane is shown. Each page has its own item, so two changes
-seldom touch the same line.
+`--action` takes these names, each where its page or pane is shown. Each page has its own item.
 
 - **A pull request (any pane that shows one)**: `approve`, `approve-suggestions`, `wait`, `reject`, `reset`,
   `autocomplete` (asking: `merge-strategy:squash|noFastForward|rebase|rebaseMerge`), `cancel-autocomplete`, `select-draft,publish`, `mark-draft`, `tab:overview|comments|files|commits` (or
@@ -156,7 +155,8 @@ seldom touch the same line.
   `acceptance:<text>` (`\n` for a line break; no comma in a text), `review`, `back`, `check`; nothing creates it. A title
   with "Refused" shows the fixture's refused check. `expand-all` and `collapse-all` bulk fold the current Sprints or Backlog
   list, including Backlog groups. Selecting a hidden task by id opens its story.
-- **A pipeline run**: `rerun-failed`, `cancel-run`, `open` and `run-new` (Run new's dialog; then `branch:<name>`,
+- **A pipeline run**: `rerun-stage-failed:<stage>` and `rerun-stage:<stage>` (dialogs), `stage-menu:<stage>`,
+  `stage-box-menu:<stage>`, `rerun-failed`, `cancel-run`, `open` and `run-new` (Run new's dialog; then `branch:<name>`,
   `variable:<name>=<value>` and `check` act on it).
 - **Pipelines**: `run-pipeline:<id or name>` (Run new's dialog for that pipeline at its default branch; a deploy
   pipeline is refused).

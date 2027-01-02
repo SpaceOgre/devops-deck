@@ -1248,6 +1248,7 @@
     { "path": "Sample Project/_apis/build/builds/9130/logs/1", "file": "pipelines/joblogs/9130-1.txt" },
     { "path": "Sample Project/_apis/build/builds/9121/logs/1", "file": "pipelines/joblogs/9121-1.txt" },
     { "path": "Sample Project/_apis/build/builds/9200/logs/1", "file": "pipelines/joblogs/9200-1.txt" },
+    { "path": "Sample Project/_apis/build/builds/9210/logs/1", "file": "pipelines/joblogs/9210-1.txt" },
     { "path": "Sample Project/_apis/build/builds/9117/logs/2", "file": "pipelines/joblogs/9117-2.txt" },
     { "path": "Sample Project/_apis/build/builds/9117/logs/3", "file": "pipelines/joblogs/9117-3.txt" },
     { "path": "Sample Project/_apis/build/builds/9117/logs/4", "file": "pipelines/joblogs/9117-4.txt" },
@@ -1294,6 +1295,9 @@
     { "path": "Sample Project/_apis/build/builds/9141/logs/3", "file": "pipelines/joblogs/9141-3.txt" },
     { "path": "Sample Project/_apis/build/builds", "query": "buildIds=9200", "file": "pipelines/runs-9200.json" },
     { "path": "Sample Project/_apis/build/builds/9200/timeline", "file": "pipelines/timeline-9200.json" },
+    { "path": "Sample Project/_apis/build/builds", "query": "buildIds=9210", "file": "pipelines/runs-9210.json" },
+    { "path": "Sample Project/_apis/build/builds/9210", "file": "pipelines/run-9210.json" },
+    { "path": "Sample Project/_apis/build/builds/9210/timeline", "file": "pipelines/timeline-9210.json" },
     // End of the job logs.
     // 9125 (web Deploy) stopped at Deploy to Prod: its approval was rejected (by me, three others never answered); 9124
     // (orders-api Deploy) stopped at Deploy to Test: its approval timed out. Their approvals are read to tell.
@@ -1644,6 +1648,10 @@
     { "path": "Sample Project/_apis/build/builds", "query": "buildIds=9175", "file": "pipelines/runnew/runs-9175.json" },
     { "path": "Sample Project/_apis/build/builds/9175/timeline", "file": "pipelines/runnew/timeline-9175.json" },
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9109/stages/deploy_prod", "file": "pipelines/stage-updated.json" },
+    // One chosen stage again: of the failed v2.8.0 (9210, made by make_logs.py), and of v2.7.0 that succeeded (9109).
+    { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9210/stages/smoke_tests", "file": "pipelines/stage-updated.json" },
+    { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9210/stages/deploy_demo", "file": "pipelines/stage-updated.json" },
+    { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9109/stages/deploy_demo", "file": "pipelines/stage-updated.json" },
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9080/stages/deploy_prod", "file": "pipelines/stage-updated.json" },
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9080/stages/deploy_demo", "file": "pipelines/stage-updated.json" },
     { "method": "PATCH", "path": "Sample Project/_apis/build/builds/9125/stages/deploy_test", "file": "pipelines/stage-updated.json" },

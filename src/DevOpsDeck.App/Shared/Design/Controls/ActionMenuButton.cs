@@ -248,6 +248,7 @@ public class ActionMenuButton : Panel, IActionRowItem
     private void OnOpenChanged(bool isOpen)
     {
         IsOpen = isOpen;
+        PseudoClasses.Set(":open", isOpen);
         var opener = IsSplit ? _arrow : _main;
         (ControlAutomationPeer.FromElement(opener) as ActionMenuPartAutomationPeer)?.OnOpenChanged(isOpen);
         if (isOpen)
@@ -362,6 +363,11 @@ public static class ActionMenu
     {
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(Text(entry.Text, entry.Command is null ? "secondary" : null));
+        if (entry.Note is { Length: > 0 } note)
+        {
+            texts.Children.Add(Text(note, "small", "muted"));
+        }
+
         if (entry.Reason is { Length: > 0 } reason)
         {
             texts.Children.Add(Text(reason, "small", "muted"));
@@ -382,7 +388,7 @@ public static class ActionMenu
 
         var item = new MenuItem { Header = header, Icon = Icon(entry), IsEnabled = entry.CanRun };
         AutomationProperties.SetName(item, entry.IsCurrent ? $"{entry.Text}, chosen now" : entry.Text);
-        if (entry.Reason is { } why)
+        if ((entry.Reason ?? entry.Note) is { } why)
         {
             AutomationProperties.SetHelpText(item, why);
         }

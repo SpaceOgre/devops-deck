@@ -17,10 +17,11 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
 {
     public IApprovalTargetsLease? ApprovalsOf(ActiveConnection connection) => DeploymentApprovalTargets.For(connection, sync, settings);
 
-    public async Task<RunDeploys> DeploysOfAsync(ActiveConnection connection, PipelineRunSnapshot run, bool readNow, CancellationToken cancellationToken)
+    public async Task<RunDeploys> DeploysOfAsync(ActiveConnection connection, PipelineRunSnapshot run, StagesRunAgain stages, bool readNow, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(stages);
         var profile = connection.Profile;
         if (profile.Targets.Count == 0)
         {
@@ -49,13 +50,48 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
             }
 
             return new RunDeploys.Read(
-                DeployGuards.RerunDeploys(deployRun, run.Stages ?? [], lists.Targets, list, profile),
-                Unmatched: DeployGuards.UnmatchedStages(deployRun, run.Stages ?? [], profile));
+                DeployGuards.RerunDeploys(deployRun, stages, lists.Targets, list, profile),
+                Unmatched: DeployGuards.UnmatchedStages(deployRun, stages, profile));
         }
         catch (AdoApiException ex)
         {
             return new RunDeploys.NotRead(ex.Message);
         }
+    }
+
+    public async Task<Action> RequireSameRunAsync(
+        ActiveConnection connection, PipelineRunSnapshot run, StageSnapshot stage, RunDeploys deploys, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(stage);
+        DeployRunSnapshot? now;
+        try
+        {
+            now = await LoadDeployments.RunAgainAsync(connection, run.Id, cancellationToken);
+        }
+        catch (AdoApiException ex)
+        {
+            throw new ActionNotSentException($"Nothing was sent: the run could not be read again just before: {ex.Message}");
+        }
+
+        if (RunAsShown.Change(run, now) is { } changed)
+        {
+            throw new ActionNotSentException($"Nothing was sent. {changed} Look at it, then start the rerun again.");
+        }
+
+        // Those it may reach too: a stage that follows is queued once this one has passed, and shows then.
+        IReadOnlyList<string> environments = deploys switch
+        {
+            RunDeploys.Read read => [.. read.Targets.Select(t => t.Environment).Distinct(StringComparer.OrdinalIgnoreCase)],
+            RunDeploys.NotRead => [.. DeployGuards.TargetsOf(now!, connection.Profile).Select(t => t.Environment).Distinct(StringComparer.OrdinalIgnoreCase)],
+        };
+        var attempt = now!.Stages!.First(s => string.Equals(s.Identifier, stage.RefName, StringComparison.OrdinalIgnoreCase)).Attempt;
+        return () =>
+        {
+            StartedRuns.For(connection).AddRetry(now, stage.RefName, attempt, environments);
+            DeploymentLists.Peek(connection)?.ShowStarted();
+        };
     }
 
     public ITagDeploys TagDeploysOf(ActiveConnection connection) => new TagDeploysReader(connection ?? throw new ArgumentNullException(nameof(connection)), sync);

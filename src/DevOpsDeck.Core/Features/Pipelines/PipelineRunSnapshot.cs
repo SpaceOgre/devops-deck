@@ -180,6 +180,9 @@ public sealed record StageSnapshot(
     Guid? WaitingApprovalId = null,
     bool ApprovalUnread = false)
 {
+    /// <summary>Which run of the stage this is, from 1; 0 when it is not known (a snapshot cached by an older version).</summary>
+    public int Attempt { get; init; }
+
     /// <summary>When the stage's approval was asked for, and when it was answered (null while it waits).</summary>
     public DateTimeOffset? ApprovalAskedAt { get; init; }
 
@@ -377,8 +380,9 @@ public sealed record PipelineRunList(
     /// pictures show. 4: every job of a stage with its steps and their log ids (<see cref="StageSnapshot.Jobs"/>). 5: a
     /// stage waiting for an approval carries the approval's id (<see cref="StageSnapshot.WaitingApprovalId"/>), its link.
     /// 6: an unread approval is recorded even when another check explains the stop (<see cref="StageSnapshot.ApprovalUnread"/>).
+    /// 8: which attempt of the stage it is (<see cref="StageSnapshot.Attempt"/>).
     /// </summary>
-    public const int CurrentStageVersion = 7;
+    public const int CurrentStageVersion = 8;
 
     public static PipelineRunList Empty { get; } = new([], CurrentStageVersion);
 

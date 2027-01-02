@@ -13,19 +13,18 @@ namespace DevOpsDeck.App.Features.Deployments;
 public static class DeployGuards
 {
     /// <summary>
-    /// The targets <paramref name="run"/> deploys when its failed stages run again, in profile order: those of its failed
-    /// stages and of every stage after the first of them (Azure DevOps runs what depends on a stage again, and the timeline
-    /// does not say what does), each with what runs there now.
+    /// The targets <paramref name="run"/> deploys when stages of it run again, in profile order: those of the stages that do
+    /// and of every stage that may after them, however each ended, with what runs there now.
     /// </summary>
-    /// <param name="stages">The run's stages with how each ended.</param>
+    /// <param name="stages">The stages the rerun reaches.</param>
     public static IReadOnlyList<RunDeploy> RerunDeploys(
-        DeployRunSnapshot run, IReadOnlyList<StageSnapshot> stages, IReadOnlyList<TargetDeployments> targets, DeploymentList list, ConnectionProfile profile)
+        DeployRunSnapshot run, StagesRunAgain stages, IReadOnlyList<TargetDeployments> targets, DeploymentList list, ConnectionProfile profile)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(stages);
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(profile);
-        var reached = PipelineRunRules.StagesThatRunAgain(stages).ToList();
+        var reached = stages.Reached.ToList();
         return
         [
             .. from target in targets
@@ -42,7 +41,7 @@ public static class DeployGuards
                    AgeOf(run, target, list, profile),
                    // One that only may go there is not there already.
                    target.Incoming.FirstOrDefault(d => d.RunId != run.Id && d.MayGoTo is null) is { } other ? DeploymentPresenter.InFlightRun(other) : null,
-                   stage.Result == StageResult.Failed ? null : stage.Name,
+                   stages.OnlyMay(stage) ? stage.Name : null,
                    NotAllowed(run, target.Target, list, profile)),
         ];
     }
@@ -80,17 +79,16 @@ public static class DeployGuards
         return $"The profile does not allow {what} for {target.Environment}.";
     }
 
-    /// <summary>The names of <paramref name="run"/>'s failed stages that deploy no target of the profile, in order.</summary>
-    public static IReadOnlyList<string> UnmatchedStages(DeployRunSnapshot run, IReadOnlyList<StageSnapshot> stages, ConnectionProfile profile)
+    /// <summary>The names of the stages that run again for sure and deploy no target of the profile, in order.</summary>
+    public static IReadOnlyList<string> UnmatchedStages(DeployRunSnapshot run, StagesRunAgain stages, ConnectionProfile profile)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(stages);
         ArgumentNullException.ThrowIfNull(profile);
         return
         [
-            .. stages.OrderBy(s => s.Order)
-                .Where(s => s.Result == StageResult.Failed
-                    && !profile.Targets.Any(t => string.Equals(t.Stage, s.RefName, StringComparison.OrdinalIgnoreCase) && MayDeploy(t, run, profile)))
+            .. stages.Again
+                .Where(s => !profile.Targets.Any(t => string.Equals(t.Stage, s.RefName, StringComparison.OrdinalIgnoreCase) && MayDeploy(t, run, profile)))
                 .Select(s => s.Name),
         ];
     }

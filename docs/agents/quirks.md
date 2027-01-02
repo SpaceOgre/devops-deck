@@ -578,8 +578,8 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   `forceRetryAllJobs`) is documented as 7.1, not preview, with no response body; the stage ref name is taken from the
   timeline record's `identifier` ("consistent across attempts"); the record's `refName` is not documented. Roll back
   also sends `retryDependencies: false`, from the SDK's `UpdateStageParameters` ([ext]), not on the 7.1 page: whether it
-  is accepted or ignored is not known, and so is whether the stages after the retried one run again: the dialog says that
-  they may (to try for real, on a run with a later stage: roll back an earlier environment and see what the later ones do). Whether a stage of a run whose artifacts retention deleted can still be retried,
+  is accepted or ignored is not known, nor for sure whether the stages after the retried one run again: [what the documents
+  say](pipelines.md#what-a-stages-retry-rests-on). Whether a stage of a run whose artifacts retention deleted can still be retried,
   and what Azure DevOps answers then (the fixture's 400 is invented), is not known.
 - The implicit stage: documented (YAML schema, "stages") is that a pipeline without `stages` has one stage, made by
   Azure DevOps; its name `__default` in the timeline and in the Stages - Update path is not documented, only seen (the

@@ -159,6 +159,14 @@ The timeline does not say it; the run's own YAML after templates does, its log 1
 - **Rerun failed jobs** (`RerunFailedJobs`; Retry stage on a stopped one, where the approval is asked for again): one
   request per failed stage, in order. When one fails nothing after it is sent, and the toast says which were. No answer
   or a 5xx says that it is not known whether the rerun started.
+- **One stage again** (`RerunStage`, `StageRerunMenus`): a Rerun button on the stage's line, whose room is always kept, and
+  the same menu with a right click or the menu key on the line or its box; for the chosen stage in the palette. No key. What
+  a stage can be asked is `StageRerunRules`' alone: failed: its failed jobs or the whole stage; succeeded, partly succeeded
+  or cancelled: the whole stage; stopped by a check: Retry stage; skipped, not known, the implicit stage, or a run that goes
+  on: no button. One request, sent once. The menu is worked out when it opens, and looked at again when an entry is chosen.
+- **What may follow a stage** (`StagesRunAgain`): what waits for it, also through others, by [the run's
+  YAML](#which-stage-waits-for-which); without it every later stage. The dialog says "May run after it", never "runs", and
+  the deploy rules count each of them as reached, also one that succeeded before.
 - **On a run of a deploy pipeline a rerun deploys that run's version again**, so its dialog has the deploy rules, with
   what each target runs now: [Every way to production](ways-to-deploy.md#every-way-to-production). That is
   [compared again at Confirm](ways-to-deploy.md#compared-again-at-confirm).
@@ -167,6 +175,17 @@ The timeline does not say it; the run's own YAML after templates does, its log 1
 - **Run new** has no key, on purpose: it starts a build. Nor has **New tag…** in More, which tags the run's commit
   ([Creating a tag](tags.md#the-parts)).
 - The browser address is `_links.web.href` only when it is https, else the run's results page.
+
+### What a stage's retry rests on
+
+Documented: a retry of a failed stage runs its failed jobs and those that depend on them; a successful stage can be rerun,
+"but it triggers all stages that depend on it to rerun as well" (a roadmap page, so the app says "may"). Not known, and what
+the app does then:
+
+- Release notes of 2020 say that a stage that was explicitly cancelled cannot be retried, and nothing newer says it can:
+  the whole stage is offered, and Azure DevOps' refusal is shown.
+- Whether a stage is accepted before its run has finished: not offered.
+- Whether a retry of failed jobs asks for a passed approval again: not said.
 
 ## Pipelines page
 
@@ -264,6 +283,8 @@ with a dry run first.
   `PipelineRunRulesTests`, `RequestCountTests`.
 - **A new action**: [the list](actions.md#a-new-action), in `PipelineRunDetailViewModel` and `PipelineKeyboard`, as a
   button of the row or in `PipelineRunPaneTop.More`; `PipelineRunPaneTopTests` fails while it is in neither.
+- **What a stage can be asked**: `StageRerunRules`, `RerunStage`, `StageRerunMenus`, `StageRerunRulesTests`, `RerunStageTests`,
+  `StageRerunWindowTests`.
 - **What the box says**: `RunAttention`, `PipelineRunPaneTopTests`, `PipelineRunPaneTopViewTests`.
 - **A stopped or unexplained stage's words**: `StageCheckSnapshot`, `StageUnexplained`, `StoppedStageRulesTests`,
   `StageCacheAndShapeTests`.
@@ -285,6 +306,9 @@ with a dry run first.
 | 9098, 9099, 9100, 9110 | gone by themselves, one per rule |
 | 9140 to 9149 | other people's; 9146 has no stages (`__default`) |
 | 9170 to 9175 | started by Run new |
+
+Run 9210 is v2.8.0 with 9200's seven stages, failed in its smoke tests, served by id only: one stage again. Run 9109 (v2.7.0)
+succeeded everywhere, and Prod runs v2.7.1: its stages put an older version back.
 
 Run 9200 (seven stages) and a few others have a log 1. A run without one answers 404 in fixture mode, and that is not
 counted as a missing fixture.

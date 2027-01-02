@@ -283,9 +283,9 @@ public class DeployGuardTests
     {
         var run = Run(3, "refs/tags/v2.8.0", 24, ("deploy_test", DeployStageState.Failed));
         IReadOnlyList<StageSnapshot> stages = [Stage("deploy_test", 1, StageResult.Failed), Stage("deploy_eu", 2, StageResult.Failed), Stage("clean_up", 3, StageResult.Skipped)];
-        await Assert.That(DeployGuards.UnmatchedStages(run, stages, _profile)).IsEquivalentTo(["deploy_eu"]);
+        await Assert.That(DeployGuards.UnmatchedStages(run, StagesRunAgain.OfFailed(stages), _profile)).IsEquivalentTo(["deploy_eu"]);
         // A target that the run left out is no fit either.
-        await Assert.That(DeployGuards.UnmatchedStages(run with { Parameters = new Dictionary<string, string> { ["deployApi"] = "false" } }, stages, _profile)).IsEquivalentTo(["deploy_test", "deploy_eu"]);
+        await Assert.That(DeployGuards.UnmatchedStages(run with { Parameters = new Dictionary<string, string> { ["deployApi"] = "false" } }, StagesRunAgain.OfFailed(stages), _profile)).IsEquivalentTo(["deploy_test", "deploy_eu"]);
 
         using var fixtures = new DefaultFixtures();
         var failed = await RunAsync(fixtures, 9125);
@@ -758,7 +758,7 @@ public class DeployGuardTests
         var list = new DeploymentList([now, failed], [], DeploymentList.CurrentVersion);
 
         var deploys = DeployGuards.RerunDeploys(
-            failed, [Stage("deploy_test", 2, StageResult.Failed), Stage("deploy_prod", 3, StageResult.Skipped)], DeploymentRules.StateOfAll(list, profile), list, profile);
+            failed, StagesRunAgain.OfFailed([Stage("deploy_test", 2, StageResult.Failed), Stage("deploy_prod", 3, StageResult.Skipped)]), DeploymentRules.StateOfAll(list, profile), list, profile);
         await Assert.That(deploys.Single(d => d.Environment == "Prod").NotAllowed).IsEqualTo(prod);
         await Assert.That(deploys.Single(d => d.Environment == "Test").NotAllowed).IsEqualTo(test);
 
@@ -825,7 +825,7 @@ public class DeployGuardTests
     private static IReadOnlyList<RunDeploy> Deploys(DeployRunSnapshot run, IReadOnlyList<StageSnapshot> stages, params DeployRunSnapshot[] runs)
     {
         var list = new DeploymentList(runs, [], DeploymentList.CurrentVersion);
-        return DeployGuards.RerunDeploys(run, stages, DeploymentRules.StateOfAll(list, _profile), list, _profile);
+        return DeployGuards.RerunDeploys(run, StagesRunAgain.OfFailed(stages), DeploymentRules.StateOfAll(list, _profile), list, _profile);
     }
 
     private static ApprovalGuard? GuardOf(DeployTarget target, params DeployRunSnapshot[] runs) => GuardOf(target, _profile, runs);

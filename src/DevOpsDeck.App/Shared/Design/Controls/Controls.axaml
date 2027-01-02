@@ -4,6 +4,7 @@
                     xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
                     xmlns:panes="using:DevOpsDeck.App.Shared.Panes"
                     xmlns:mv="using:MarkView.Avalonia"
+                    xmlns:a="using:DevOpsDeck.App.Shared.Actions"
                     xmlns:design="using:DevOpsDeck.App.Shared.Design">
 
     <!-- GlyphIcon: an outline icon drawn on the 16 px grid with 1.5 px round strokes, scaled to its size. -->
@@ -2122,6 +2123,21 @@
                                            Text="{TemplateBinding Description}"
                                            TextWrapping="Wrap"
                                            IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <!-- What happens, line by line: what runs again, what may after it, what each environment gets. -->
+                                <ItemsControl Name="PART_Facts" ItemsSource="{TemplateBinding c:ConfirmFacts.Rows}"
+                                              IsVisible="{Binding #PART_Facts.ItemCount}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="a:ActionFact">
+                                            <Border BorderBrush="{DynamicResource Border.Default}" BorderThickness="{StaticResource Edge.Bottom}"
+                                                    Padding="{StaticResource Inset.Rail}">
+                                                <Grid ColumnDefinitions="2*,3*" ColumnSpacing="{StaticResource Space.3}">
+                                                    <TextBlock Classes="secondary" Text="{Binding Label}" TextWrapping="Wrap" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <!-- An offer alone is a button; with a heading (:offer-box) it stands in a box that says why. -->
                                 <Border Name="PART_OfferBox" IsVisible="{TemplateBinding OfferText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" RowDefinitions="Auto,Auto">

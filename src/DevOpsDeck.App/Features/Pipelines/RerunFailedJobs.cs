@@ -43,13 +43,8 @@ public static class RerunFailedJobs
     /// </summary>
     public static bool Deploys(ActiveConnection connection, PipelineRunSnapshot run)
     {
-        ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(run);
-        return DeployPipelines.Of(connection.Profile.Deployments).Contains(run.PipelineId)
-            && (!run.SourceBranch.StartsWith("refs/pull/", StringComparison.OrdinalIgnoreCase)
-                || PipelineRunRules.StagesThatRunAgain(run.Stages ?? []).Any(s => !PipelineRunRules.IsImplicitStage(s.RefName)
-                    && connection.Profile.Targets.Any(t => t.Pipelines.Contains(run.PipelineId)
-                        && string.Equals(t.Stage, s.RefName, StringComparison.OrdinalIgnoreCase))));
+        return RerunGuards.Deploys(connection, run, StagesRunAgain.OfFailed(run.Stages ?? []));
     }
 
     /// <summary>The dialog for <paramref name="run"/>.</summary>
@@ -67,82 +62,21 @@ public static class RerunFailedJobs
     {
         // What was compared when the dialog opened; with nothing compared, the dialog said so and took the stage's name.
         Func<CancellationToken, Task>? check = deploys is RunDeploys.Read { Targets.Count: > 0 } shown && readAgain is not null
-            ? async ct => RequireSame(shown, await readAgain(ct))
+            ? async ct => RerunGuards.RequireSame(shown, await readAgain(ct))
             : null;
         var request = CreateRequest(connection, run, refresh, check);
         return Deploys(connection, run) ? Guard(request, run, deploys ?? new RunDeploys.NotRead("The deploy targets were not read.")) : request;
     }
 
-    // What runs now is what the dialog said: else nothing is sent.
-    private static void RequireSame(RunDeploys.Read shown, RunDeploys now)
+    // The deploy rules, with a line per target under what runs again.
+    private static ActionRequest Guard(ActionRequest request, PipelineRunSnapshot run, RunDeploys deploys)
     {
-        var read = now switch
-        {
-            RunDeploys.Read r => r,
-            RunDeploys.NotRead n => throw new ActionNotSentException($"Nothing was sent: what runs now where this run deploys could not be read again: {n.Problem}"),
-        };
-
-        var changed = read.Targets
-            .Where(t => shown.Targets.FirstOrDefault(s => s.Target == t.Target) is not { } before || before.Now != t.Now || before.Age != t.Age)
-            .Select(t => $"{t.Target} runs {t.Now} now")
-            .ToList();
-        if (changed.Count > 0)
-        {
-            throw new ActionNotSentException(
-                $"Nothing was sent: what this run would replace changed since the dialog opened ({string.Join("; ", changed)}). Start the rerun again to see it compared.");
-        }
-    }
-
-    // The deploy rules (DeployToTarget): what each target runs now and gets; on production Enter never confirms, and an
-    // older version, or one that cannot be compared, takes the environment's name.
-    private static ActionRequest Guard(ActionRequest request, PipelineRunSnapshot run, RunDeploys deploys) => deploys switch
-    {
-        RunDeploys.NotRead n => NotCompared(request, run,
-            $"What runs now where this run deploys could not be read, so it could not be compared: {n.Problem} It may put an older version back."),
-        RunDeploys.Read { Targets.Count: 0 } => NotCompared(request, run,
-            "None of the profile's deploy targets matches the stages that run again, so what they replace is not known. It may put an older version back."),
-        RunDeploys.Read read => Compared(request, read),
-    };
-
-    // Nothing to compare with: said, never confirmed by Enter, and the stage's (or pipeline's) name is typed.
-    private static ActionRequest NotCompared(ActionRequest request, PipelineRunSnapshot run, string why) => request with
-    {
-        Warning = why,
-        IsDestructive = true,
-        ConfirmsOnEnter = false,
-        RequiredName = run.HasOnlyImplicitStage ? run.Pipeline : run.FailedStages[0].Name,
-        RequiredNameOf = run.HasOnlyImplicitStage ? "pipeline" : "stage",
-    };
-
-    private static ActionRequest Compared(ActionRequest request, RunDeploys.Read deploys)
-    {
-        var lines = deploys.Targets.Select(t =>
-            $"{t.Target}{(t.IsProduction ? " (production)" : string.Empty)}: {t.Now} → {t.Deploys}{(t.After is { } stage ? $", if {stage} runs after it" : string.Empty)}");
-        var warnings = deploys.Targets
-            .Select(t => t.Age switch
-            {
-                RunDeployAge.Older => $"{t.Deploys} is older than what {t.Target} runs now, {t.Now}: this takes {t.Environment} back.",
-                RunDeployAge.Unknown => $"{t.Deploys} could not be compared with what {t.Target} runs now, {t.Now}: it may be older.",
-                RunDeployAge.NotOlder => null,
-            })
-            .Concat(deploys.Targets.Select(t => t.NotAllowed).Distinct(StringComparer.Ordinal))
-            .Concat(deploys.Targets.Select(t => t.InFlight is { } other ? $"{t.Target} has {other} already: this run deploys there as well." : null))
-            .Concat((deploys.Unmatched ?? []).Select(s => $"{s} fits none of the profile's deploy targets, so what it replaces is not known. It may put an older version back."))
-            .OfType<string>()
-            .ToList();
-        // A stage that fits no target beside one that does (a build, the tests) is only said: a name asked for too often is
-        // typed without reading.
-        var takesBack = deploys.Targets.Where(t => t.Age != RunDeployAge.NotOlder).ToList();
-        var production = TypedNames.For(takesBack.Where(t => t.IsProduction).Select(t => t.Environment));
-        return request with
-        {
-            Consequence = $"{request.Consequence}\n\n{string.Join('\n', lines)}",
-            Warning = warnings.Count == 0 ? request.Warning : string.Join('\n', warnings),
-            IsDestructive = request.IsDestructive || takesBack.Count > 0,
-            ConfirmsOnEnter = !deploys.Targets.Any(t => t.IsProduction),
-            RequiredName = production?.Text,
-            RequiredNameOf = production?.Of ?? "environment",
-        };
+        var guarded = run.HasOnlyImplicitStage
+            ? RerunGuards.Of(request, deploys, run.Pipeline, "pipeline")
+            : RerunGuards.Of(request, deploys, run.FailedStages[0].Name, "stage");
+        return deploys is RunDeploys.Read { Targets: { Count: > 0 } targets }
+            ? guarded with { Consequence = $"{request.Consequence}\n\n{string.Join('\n', targets.Select(t => $"{RerunGuards.Where(t)}: {RerunGuards.Change(t)}"))}" }
+            : guarded;
     }
 
     private static ActionRequest CreateRequest(ActiveConnection connection, PipelineRunSnapshot run, Action? refresh, Func<CancellationToken, Task>? check)

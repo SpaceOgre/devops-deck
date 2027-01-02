@@ -20,6 +20,7 @@ public partial class WaysToProductionTests
         ["Features/Deployments/RollBackTarget.cs"] = ["roll-back"],
         ["Features/GitTags/CreateGitTag.cs"] = ["create-git-tag", "create-git-tag-message"],
         ["Features/Pipelines/RerunFailedJobs.cs"] = ["rerun-failed"],
+        ["Features/Pipelines/RerunStage.cs"] = ["rerun-stage-failed", "rerun-stage"],
         ["Features/Pipelines/RunPipelineForm.cs"] = ["run-new", "pipeline-run-new"],
         ["Features/Pipelines/AnswerApproval.cs"] = ["approve-deployment", "reject-deployment"],
         ["Features/Pipelines/CancelPipelineRun.cs"] = ["cancel-run"],

@@ -640,6 +640,8 @@
     <Thickness x:Key="Inset.CalendarLabel">0,0,8,0</Thickness>
     <Thickness x:Key="Inset.SprintHeader">12,16,12,4</Thickness>
     <Thickness x:Key="Inset.Now">6,1</Thickness>
+    <!-- A filled line of a pane: its fill goes past the text's edges by Inset.Row, so that the text stays in line. -->
+    <Thickness x:Key="Inset.RowOutset">-12,0</Thickness>
     <!-- A release row's edge for a version on its way: at the row's own left edge (the row's inset taken back). -->
     <Thickness x:Key="Inset.RowEdge">-12,0,0,0</Thickness>
     <!-- The work item pane's Environments table: the change column takes what its widest change needs up to the first,

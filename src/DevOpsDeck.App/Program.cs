@@ -48,8 +48,12 @@ internal static class Program
             takesPart ? () => Shell.InstanceHandOver.Message(arguments) : null,
             HandsOver,
             UseLibraries,
-            () => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args));
+            () => WithMenusInPictures(BuildAvaloniaApp(), arguments).StartWithClassicDesktopLifetime(args));
     }
+
+    // A menu is a window of its own, which --screenshot's picture of the app's window would not hold.
+    private static AppBuilder WithMenusInPictures(AppBuilder builder, Shell.AppArguments arguments) =>
+        arguments.ScreenshotPath is not null ? builder.With(new Win32PlatformOptions { OverlayPopups = true }) : builder;
 
     /// <summary>This process's start, which the app takes from here; null without one, as in the designer.</summary>
     internal static Shell.AppStart? Start { get; set; }

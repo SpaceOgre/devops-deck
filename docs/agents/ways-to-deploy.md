@@ -219,6 +219,8 @@ Prod-US"); the line under the box says to type it exactly as written.
 | Redeploy | `redeploy` | the target | Enter never confirms | the environment's name typed | a source not newest counts as older; the environment's name when what runs there is not known | never |
 | Roll back | `roll-back` | the target, and the later stages that may run again | Enter never confirms | the environment's name always typed, also for a later stage's or one that shares the stage | the same: always typed; [stages that are not known count as production](#rules-of-single-ways) | never |
 | Rerun failed jobs, Retry stage or jobs (a run of a deploy pipeline) | `rerun-failed` | per target of the failed stages and those after them | Enter never confirms | the environment's name typed | on production the environment's name; no target read or found: the first failed stage's name (the pipeline's, for the implicit stage); a failed stage that fits none beside one that does is only named in the warning | never |
+| Rerun one stage's failed jobs, or Retry stage (a run of a deploy pipeline) | `rerun-stage-failed` | per target of the stage and of those that may run after it | Enter never confirms | the environment's name typed | on production the environment's name; no target read or found: the stage's name | never |
+| Rerun one whole stage, also one that succeeded (the same) | `rerun-stage` | the same | Enter never confirms | the environment's name typed | the same | never |
 | Approve, in a list or opened beside | `approve-deployment` | the verdict of every target the stage deploys | Enter confirms, unless it is older or cannot be compared | Enter never confirms, the environment's name typed | on production the environment's name; no target waits for it: the stage's name (the pipeline's, for the implicit stage); it cannot be answered until the approval and the targets are read | never |
 | Approve on the phone | `AnswerApprovalAsync` | the same, with every part of it read in this visit | Android asks who it is, always | the environment's name typed, then Android asks | as Approve; read and compared again after Android's yes, and not sent when anything differs | never |
 | Deploy or Redeploy on the phone | `StartRunAsync` | per environment, read again after Android's yes and not sent when anything differs | Android asks who it is, always | the name of each production environment always typed (`QueuedRunPlan.NamesAlways`), another app's too, also without anything older; one [not known](#rules-of-single-ways) counts as production | the same: always typed; a dry run is always needed first | never |
@@ -261,7 +263,7 @@ and reads its run again, always ([what has to be the same](#rules-of-single-ways
 
 A read takes at most 30 s (`MaxWait`), and opening a dialog never forces one. Changed, or not read: nothing is sent, the
 toast says what runs there now or why it is not known, and the dialog has to be opened again
-(`DeployLastLook`, `RerunFailedJobs`' `readAgain`, `IDeployTargetSource.RequireSameAsync`). What
+(`DeployLastLook`, the reruns' `readAgain`, `IDeployTargetSource.RequireSameAsync`). What
 took the stage's name because nothing could be compared is not compared again. `DeployConfirmTests` checks each.
 
 ### Rules of single ways
@@ -282,6 +284,12 @@ targets of the failed stages and of every stage after the first of them, since t
 depends on which. An older version elsewhere than on production warns and turns to the danger style, as Deploy does. "Has
 v2.8.0 waiting for approval already" names a deployment that is there for sure, never one that only may go there
 (`Deployment.MayGoTo`).
+
+**One stage again** (`RerunStage`) has the same rules by the same code (`RerunGuards`), however the stage ended. It reaches
+the stage and [what may follow it](pipelines.md#actions-on-a-run). Right before the send the run and its stages are read again as
+for a roll back (`IDeployTargetSource.RequireSameRunAsync`, `RunAsShown`, 2 requests): not finished, or a stage with another
+result or attempt, sends nothing. Once sent it is among the app's started runs (`StartedRuns.AddRetry`), so what it puts
+back is not called current before its new attempt has been read.
 
 **A pull request's check queued again** (`RequeueCheck.MayDeploy`) is judged as a rerun of a pull request's run is, by the
 stage: a target counts when its pipeline is the check's and its stage is one of the pipeline's named stages. Whether that
